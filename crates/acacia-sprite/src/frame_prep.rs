@@ -55,6 +55,22 @@ impl SpriteInstanceBuffer {
         }
     }
 
+    /// Construct an instance buffer wrapping a pre-uploaded `wgpu::Buffer`.
+    ///
+    /// The caller guarantees: (1) `buffer` was created with usage
+    /// `VERTEX | COPY_DST`; (2) it contains at least `written` valid
+    /// `SpriteInstance` records starting at byte offset 0; (3) `capacity`
+    /// is the total record count the buffer can hold. Used by integration
+    /// tests and by downstream consumers that drive sprite rendering
+    /// outside the production `prepare_sprite_frame_system`.
+    pub fn from_buffer(buffer: wgpu::Buffer, capacity: usize, written: usize) -> Self {
+        Self {
+            buffer: Some(buffer),
+            capacity,
+            written,
+        }
+    }
+
     /// The underlying GPU buffer, or `None` if no sprite has ever been
     /// uploaded.
     pub fn buffer(&self) -> Option<&wgpu::Buffer> {
