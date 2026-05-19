@@ -2,8 +2,13 @@
 
 use acacia::Plugins2D;
 use acacia_app::App;
+use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
-use acacia_sprite::{Camera2D, IsometricSort, ParallaxLayer, SortLayers, YSort};
+use acacia_loader::Handle;
+use acacia_sprite::{
+    AnimatedSpritePlayer, Camera2D, IsometricSort, ParallaxLayer, ParallaxOffset, SortLayers,
+    Sprite, SpriteAnimation, SpriteRenderer, YSort,
+};
 
 #[test]
 fn plugins_2d_registers_without_panic() {
@@ -37,10 +42,25 @@ fn plugins_2d_registers_all_2d_components() {
     app.world.add_component(entity, YSort);
     app.world.add_component(entity, IsometricSort);
     app.world.add_component(entity, ParallaxLayer::default());
+    app.world.add_component(entity, ParallaxOffset::default());
+    app.world.add_component(
+        entity,
+        SpriteRenderer::new(Handle::<Sprite>::new(AssetId::new())),
+    );
+    app.world.add_component(
+        entity,
+        AnimatedSpritePlayer::new(Handle::<SpriteAnimation>::new(AssetId::new())),
+    );
 
     assert!(app.world.get_component::<LocalTransform2D>(entity).is_some());
     assert!(app.world.get_component::<Camera2D>(entity).is_some());
     assert!(app.world.get_component::<YSort>(entity).is_some());
+    assert!(app.world.get_component::<SpriteRenderer>(entity).is_some());
+    assert!(app
+        .world
+        .get_component::<AnimatedSpritePlayer>(entity)
+        .is_some());
+    assert!(app.world.get_component::<ParallaxOffset>(entity).is_some());
 }
 
 #[test]

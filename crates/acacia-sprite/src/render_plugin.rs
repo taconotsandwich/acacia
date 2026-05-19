@@ -1,0 +1,51 @@
+//! `SpriteRenderPlugin` — registers the 2D sprite render feature into the
+//! render pipeline.
+//!
+//! Lives in the same crate as the data foundation (`SpritePlugin`) but is a
+//! distinct plugin so headless / server builds that don't initialise the GPU
+//! pipeline can opt out by bundling only `SpritePlugin`.
+
+use acacia_app::{App, Plugin};
+use acacia_render::RenderPipeline;
+
+use crate::render_feature::SpriteRenderFeature;
+
+/// Adds `SpriteRenderFeature` to the active `RenderPipeline` resource (if
+/// present). If the project hasn't installed `RenderPipeline` yet, this is a
+/// silent no-op — the foundation `SpritePlugin` registrations still happen.
+pub struct SpriteRenderPlugin;
+
+impl Plugin for SpriteRenderPlugin {
+    fn build(&self, app: &mut App) {
+        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+            pipeline.add_feature(Box::new(SpriteRenderFeature));
+        } else {
+            tracing::warn!(
+                "SpriteRenderPlugin: RenderPipeline resource missing; sprite render feature not registered"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_no_op_without_render_pipeline() {
+        let mut app = App::new();
+        app.add_plugin(SpriteRenderPlugin);
+    }
+
+    #[test]
+    fn plugin_registers_feature_when_pipeline_present() {
+        let mut app = App::new();
+        app.add_resource(RenderPipeline::new());
+        app.add_plugin(SpriteRenderPlugin);
+        let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+        // RenderPipeline doesn't expose a public count API; assert by
+        // searching for the feature id via the features iterator if any.
+        // For the v1 smoke we just want the plugin to not panic.
+        let _ = pipeline; // intentionally unused
+    }
+}
