@@ -23,6 +23,7 @@ pub mod rect2;
 pub mod render_feature;
 pub mod render_plugin;
 pub mod render_resources;
+pub mod view_uniform;
 pub mod renderer;
 pub mod serde_helpers;
 pub mod sort;
@@ -53,6 +54,7 @@ pub use rect2::Rect2;
 pub use render_feature::{collect_sprites, CollectedFrame, CollectedSprite, SpriteRenderFeature};
 pub use render_plugin::SpriteRenderPlugin;
 pub use render_resources::SpriteRenderResources;
+pub use view_uniform::{build_view_projection, SpriteViewBuffer};
 pub use renderer::{
     PivotMode, SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
     FLAG_VISIBLE,

@@ -10,6 +10,7 @@ use acacia_render::RenderPipeline;
 
 use crate::render_feature::SpriteRenderFeature;
 use crate::render_resources::register_lazy_init_system;
+use crate::view_uniform::register_view_uniform_system;
 
 /// Adds `SpriteRenderFeature` to the active `RenderPipeline` resource (if
 /// present) and registers the lazy-init system that builds the cached GPU
@@ -27,6 +28,7 @@ impl Plugin for SpriteRenderPlugin {
             );
         }
         register_lazy_init_system(app);
+        register_view_uniform_system(app);
     }
 }
 
