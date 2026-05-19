@@ -114,7 +114,14 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     // per-frame atlas index map deterministically.
     struct Candidate {
         renderer: SpriteRenderer,
+        /// World position with `ParallaxOffset` applied. Sort-derivation uses
+        /// `transform.position` directly (no parallax) so backgrounds don't
+        /// shuffle order with the camera.
         position: Vec2,
+        /// Rotation in radians, copied from `GlobalTransform2D.rotation`.
+        rotation: f32,
+        /// World-space scale, copied from `GlobalTransform2D.scale`.
+        scale: Vec2,
         order_override: Option<i16>,
     }
     let ysort_tid = ComponentTypeId::of::<YSort>();
@@ -213,6 +220,8 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             candidates.push(Candidate {
                 renderer,
                 position: effective_position,
+                rotation: transform.rotation,
+                scale: transform.scale,
                 order_override,
             });
             // Drop the local refs explicitly so we don't hold them while we
@@ -254,7 +263,15 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             0, // tag reserved
         );
 
-        let instance = build_instance(&c.renderer, c.position, &sprite, &atlas, atlas_index);
+        let instance = build_instance(
+            &c.renderer,
+            c.position,
+            c.rotation,
+            c.scale,
+            &sprite,
+            &atlas,
+            atlas_index,
+        );
         sprites.push(CollectedSprite {
             sort_key,
             instance,
@@ -271,9 +288,18 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
 }
 
 /// Build a `SpriteInstance` from a collected renderer + sprite + atlas.
+///
+/// The 2D affine encodes the composition `T(position) * R(rotation) *
+/// S(scale * sprite_size_world)`, so the shader can do `world = affine *
+/// (quad_corner - pivot)` and land in world space with the entity's full
+/// translate/rotate/scale applied. Sprite-size-in-world scaling is folded
+/// into the scale factor so the quad's `[0, 1]²` corners map to a `world_w
+/// × world_h` rectangle around the pivot.
 fn build_instance(
     renderer: &SpriteRenderer,
     position: Vec2,
+    rotation: f32,
+    scale: Vec2,
     sprite: &Sprite,
     atlas: &TextureAtlas,
     atlas_index: u32,
@@ -289,21 +315,8 @@ fn build_instance(
     let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
     let sprite_size_world = Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu);
 
-    // 2D affine: from local quad [0,1]² to world space, accounting for the
-    // sprite's world size and the entity's transform. The shader does
-    // `world = affine * (quad_corner - pivot)`, so we want
-    // `affine = T(position) * R(rotation) * S(scale * sprite_size_world)`.
-    // We don't have rotation/scale on the renderer; the affine is just
-    // T(position) * S(sprite_size_world). The entity's `GlobalTransform2D`
-    // rotation/scale is already folded into `position` for the simple case;
-    // for full rotation/scale propagation, the collect step would build the
-    // affine from `glam::Affine2::from_scale_angle_translation` instead.
-    // For v1 the simple translation + sprite-size-scale form is sufficient
-    // for the foundation; tests assert this matches the documented contract.
-    let sx = sprite_size_world.x;
-    let sy = sprite_size_world.y;
-    let affine_row0 = [sx, 0.0, position.x];
-    let affine_row1 = [0.0, sy, position.y];
+    let (affine_row0, affine_row1) =
+        compose_affine(position, rotation, scale, sprite_size_world);
 
     // Region UV in atlas-normalized coords. `sprite.rect` is in atlas pixels;
     // divide by atlas dimensions to get [0, 1] UVs.
@@ -322,6 +335,42 @@ fn build_instance(
         color: quantize_color(renderer.color),
         flags_atlas: pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
     }
+}
+
+/// Compose the 2×3 row-major affine `T(position) * R(rotation) * S(scale *
+/// sprite_size_world)` used by the shader. Extracted from `build_instance`
+/// for direct unit testing.
+///
+///   M = [ cos·sx   -sin·sy   tx ]
+///       [ sin·sx    cos·sy   ty ]
+///
+/// where `sx = scale.x * sprite_size_world.x`, `sy = scale.y *
+/// sprite_size_world.y`, `(tx, ty) = position`. Positive rotation is
+/// counter-clockwise in world space (standard glam convention; +Y up).
+///
+/// Pivot subtraction happens in the shader (`world = affine * (corner -
+/// pivot)`), not in this matrix — the affine maps a pivot-relative
+/// `[-pivot, 1-pivot]²` quad into world space.
+///
+/// Under non-uniform scale (`sx ≠ sy`) the resulting quad is a parallelogram
+/// rather than a rectangle once `rotation ≠ 0` — that's the intended
+/// `T·R·S` semantics and matches glam's `Affine2::from_scale_angle_translation`.
+/// The world-space CCW convention assumes the camera's view-projection does
+/// not flip Y; the default `Camera2D` orthographic projection is consistent
+/// with this.
+pub(crate) fn compose_affine(
+    position: Vec2,
+    rotation: f32,
+    scale: Vec2,
+    sprite_size_world: Vec2,
+) -> ([f32; 3], [f32; 3]) {
+    let cos_r = rotation.cos();
+    let sin_r = rotation.sin();
+    let sx = scale.x * sprite_size_world.x;
+    let sy = scale.y * sprite_size_world.y;
+    let row0 = [cos_r * sx, -sin_r * sy, position.x];
+    let row1 = [sin_r * sx, cos_r * sy, position.y];
+    (row0, row1)
 }
 
 fn clamp_to_i16(value: f32) -> i16 {
@@ -580,5 +629,164 @@ mod tests {
         // The renderer's authored sprite is preserved.
         let r = world.get_component::<SpriteRenderer>(e).unwrap();
         assert_eq!(r.sprite.id(), authored.id());
+    }
+
+    // -- compose_affine math (no GPU) -------------------------------------
+
+    fn approx(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-5
+    }
+
+    fn approx_row(actual: [f32; 3], expected: [f32; 3]) {
+        assert!(
+            approx(actual[0], expected[0])
+                && approx(actual[1], expected[1])
+                && approx(actual[2], expected[2]),
+            "row {actual:?} does not match expected {expected:?}"
+        );
+    }
+
+    #[test]
+    fn affine_pure_translation_matches_simple_case() {
+        // Identity rotation + scale = 1 reduces the affine to a pure
+        // translate + sprite-size scale, matching the pre-TRS form so
+        // existing scenes that don't set rotation/scale don't regress.
+        let (r0, r1) = compose_affine(
+            Vec2::new(2.0, 3.0),
+            0.0,
+            Vec2::ONE,
+            Vec2::new(0.5, 0.25),
+        );
+        approx_row(r0, [0.5, 0.0, 2.0]);
+        approx_row(r1, [0.0, 0.25, 3.0]);
+    }
+
+    #[test]
+    fn affine_zero_scale_produces_degenerate_matrix_preserving_translation() {
+        // Pathological entity scale of (0, 0) collapses the rotated/scaled
+        // submatrix to zero but still preserves the translation column.
+        // Degeneracy is well-defined here so callers can pass scale.zero()
+        // without producing NaN.
+        let (r0, r1) = compose_affine(
+            Vec2::new(5.0, -7.0),
+            0.0,
+            Vec2::ZERO,
+            Vec2::new(1.0, 1.0),
+        );
+        approx_row(r0, [0.0, 0.0, 5.0]);
+        approx_row(r1, [0.0, 0.0, -7.0]);
+    }
+
+    #[test]
+    fn affine_with_identity_rotation_and_scale_matches_legacy_form() {
+        // Regression-proof: prior to the TRS rewrite the affine was
+        //   row0 = [sprite_size_world.x, 0.0, position.x]
+        //   row1 = [0.0, sprite_size_world.y, position.y]
+        // For rotation=0, scale=ONE the new `compose_affine` must agree
+        // exactly. If a future refactor flips a sign or swaps an axis,
+        // this test fails before any existing scene visually regresses.
+        for &(pos, size) in &[
+            (Vec2::new(0.0, 0.0), Vec2::new(1.0, 1.0)),
+            (Vec2::new(-3.5, 7.25), Vec2::new(0.5, 0.25)),
+            (Vec2::new(100.0, 0.0), Vec2::new(2.0, 0.5)),
+        ] {
+            let (r0, r1) = compose_affine(pos, 0.0, Vec2::ONE, size);
+            let legacy_row0 = [size.x, 0.0, pos.x];
+            let legacy_row1 = [0.0, size.y, pos.y];
+            approx_row(r0, legacy_row0);
+            approx_row(r1, legacy_row1);
+        }
+    }
+
+    #[test]
+    fn affine_rotation_around_non_centered_pivot() {
+        // Lock in the pivot math: pivot is subtracted in the shader, so the
+        // entity rotates around its (renderer-side) pivot point regardless
+        // of where in the quad's [0,1]² the pivot lives. Manually walk a
+        // bottom-left-pivoted (0, 0) corner through a 90° CCW rotation.
+        let (r0, r1) = compose_affine(
+            Vec2::new(10.0, 20.0),
+            std::f32::consts::FRAC_PI_2,
+            Vec2::ONE,
+            Vec2::ONE,
+        );
+        // Corner (0, 0) with pivot (0, 0) → pivoted (0, 0) → world = (tx, ty).
+        let wx = r0[0] * 0.0 + r0[1] * 0.0 + r0[2];
+        let wy = r1[0] * 0.0 + r1[1] * 0.0 + r1[2];
+        assert!(approx(wx, 10.0) && approx(wy, 20.0));
+        // Corner (1, 0) with pivot (0, 0) → pivoted (1, 0) → world.
+        //   row0 = [0, -1, 10]; world.x = 0*1 + -1*0 + 10 = 10
+        //   row1 = [1,  0, 20]; world.y = 1*1 +  0*0 + 20 = 21
+        let wx = r0[0] * 1.0 + r0[1] * 0.0 + r0[2];
+        let wy = r1[0] * 1.0 + r1[1] * 0.0 + r1[2];
+        assert!(approx(wx, 10.0), "expected 10, got {wx}");
+        assert!(approx(wy, 21.0), "expected 21, got {wy}");
+    }
+
+    #[test]
+    fn affine_scale_multiplies_sprite_size() {
+        // Entity scale composes with sprite_size_world before the matrix
+        // build, so a 2× scale stretches the quad to 2 × sprite size.
+        let (r0, r1) = compose_affine(
+            Vec2::ZERO,
+            0.0,
+            Vec2::new(2.0, 3.0),
+            Vec2::new(0.5, 0.5),
+        );
+        approx_row(r0, [1.0, 0.0, 0.0]);
+        approx_row(r1, [0.0, 1.5, 0.0]);
+    }
+
+    #[test]
+    fn affine_90_deg_rotation_maps_corner_correctly() {
+        // CCW rotation by π/2 sends the local-right edge (corner.x = 1,
+        // y = 0 in shader space) to world up. Pre-pivot subtraction in the
+        // shader turns this into a vector `(0.5, -0.5)` after pivot
+        // (0.5, 0.5); applying the matrix should map that vector to
+        // `(0.5, 0.5)` in world space (since cos(π/2) = 0, sin(π/2) = 1).
+        let (r0, r1) = compose_affine(
+            Vec2::ZERO,
+            std::f32::consts::FRAC_PI_2,
+            Vec2::ONE,
+            Vec2::ONE,
+        );
+        // Apply matrix manually to pivoted corner (0.5, -0.5):
+        //   world.x = r0[0] * 0.5 + r0[1] * -0.5 = 0 * 0.5 + (-1) * -0.5 = 0.5
+        //   world.y = r1[0] * 0.5 + r1[1] * -0.5 = 1 * 0.5 + 0 * -0.5 = 0.5
+        let world_x = r0[0] * 0.5 + r0[1] * -0.5 + r0[2];
+        let world_y = r1[0] * 0.5 + r1[1] * -0.5 + r1[2];
+        assert!(approx(world_x, 0.5), "expected world_x=0.5, got {world_x}");
+        assert!(approx(world_y, 0.5), "expected world_y=0.5, got {world_y}");
+    }
+
+    #[test]
+    fn affine_180_deg_rotation_negates_axes() {
+        // cos(π) = -1, sin(π) = 0. With scale = 1 the matrix becomes
+        // [-1 0 tx; 0 -1 ty], which negates both axes around the pivot —
+        // the same as a vertical+horizontal mirror.
+        let (r0, r1) = compose_affine(
+            Vec2::new(4.0, 8.0),
+            std::f32::consts::PI,
+            Vec2::ONE,
+            Vec2::ONE,
+        );
+        approx_row(r0, [-1.0, 0.0, 4.0]);
+        approx_row(r1, [0.0, -1.0, 8.0]);
+    }
+
+    #[test]
+    fn affine_rotation_plus_scale_compose() {
+        // Combined transform: scale (2, 0.5), then rotate 90° CCW, translate (3, 4).
+        // Matrix should be:
+        //   [ cos·sx -sin·sy tx ] = [ 0   -0.5  3 ]
+        //   [ sin·sx  cos·sy ty ]   [ 2    0    4 ]
+        let (r0, r1) = compose_affine(
+            Vec2::new(3.0, 4.0),
+            std::f32::consts::FRAC_PI_2,
+            Vec2::new(2.0, 0.5),
+            Vec2::ONE,
+        );
+        approx_row(r0, [0.0, -0.5, 3.0]);
+        approx_row(r1, [2.0, 0.0, 4.0]);
     }
 }
