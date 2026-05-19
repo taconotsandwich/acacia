@@ -678,6 +678,47 @@ mod tests {
     }
 
     #[test]
+    fn affine_matches_explicit_formula_across_rotations() {
+        // Lock in the documented `[cos·sx, -sin·sy, tx; sin·sx, cos·sy, ty]`
+        // form across multiple rotations. Any sign flip, transposition, or
+        // operand swap inside `compose_affine` breaks at least one row of
+        // at least one case. Pairs with the GPU smoke test in
+        // `tests/draw_smoke.rs` which validates the same convention through
+        // an actual draw (independent reproduction of the same math).
+        let cases = [
+            (Vec2::ZERO, 0.0, Vec2::ONE, Vec2::ONE),
+            (
+                Vec2::new(1.5, -2.5),
+                std::f32::consts::FRAC_PI_4,
+                Vec2::ONE,
+                Vec2::ONE,
+            ),
+            (
+                Vec2::ZERO,
+                std::f32::consts::FRAC_PI_2,
+                Vec2::new(2.0, 0.5),
+                Vec2::ONE,
+            ),
+            (
+                Vec2::new(-3.0, 4.0),
+                -std::f32::consts::FRAC_PI_2,
+                Vec2::ONE,
+                Vec2::new(0.5, 0.25),
+            ),
+            (Vec2::ZERO, std::f32::consts::PI, Vec2::ONE, Vec2::ONE),
+        ];
+        for (pos, rot, entity_scale, size) in cases {
+            let (r0, r1) = compose_affine(pos, rot, entity_scale, size);
+            let cos_r = rot.cos();
+            let sin_r = rot.sin();
+            let sx = entity_scale.x * size.x;
+            let sy = entity_scale.y * size.y;
+            approx_row(r0, [cos_r * sx, -sin_r * sy, pos.x]);
+            approx_row(r1, [sin_r * sx, cos_r * sy, pos.y]);
+        }
+    }
+
+    #[test]
     fn affine_with_identity_rotation_and_scale_matches_legacy_form() {
         // Regression-proof: prior to the TRS rewrite the affine was
         //   row0 = [sprite_size_world.x, 0.0, position.x]
