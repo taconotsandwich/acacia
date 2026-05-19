@@ -91,6 +91,21 @@ const COMPONENT_BLOB_SIZE: usize = std::mem::size_of::<BinaryComponentBlob>();
 /// 4. Node header (TOML-encoded string)
 /// 5. String table: concatenated null-terminated strings
 pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
+    // Fail-fast: the foundation ACND binary format (version 1) carries a
+    // single 3D transform per node. 2D entities cannot be losslessly encoded
+    // in v1 without a dimension discriminator + variable-width transform
+    // region. The sprite/tilemap T1 branches that need 2D in binary will
+    // extend the format with a `dim` byte; until then, save 2D node files as
+    // TOML only.
+    for node in &tree.nodes {
+        if node.transform_2d.is_some() {
+            return Err(NodeError::BinarySer(format!(
+                "node {} has [node.transform_2d]; ACND binary format v1 supports 3D only — save as TOML",
+                node.id
+            )));
+        }
+    }
+
     let mut string_table = StringTableBuilder::new();
 
     // Pre-compute all string table entries.
@@ -442,6 +457,7 @@ pub fn read_binary(data: &[u8]) -> Result<NodeFile, NodeError> {
             order,
             parent,
             transform,
+            transform_2d: None,
             components,
             scripts,
             instance,
@@ -529,6 +545,7 @@ mod tests {
                         rotation: [0.0, 0.0, 0.0, 1.0],
                         scale: [1.0, 1.0, 1.0],
                     },
+                    transform_2d: None,
                     components: components.clone(),
                     scripts: toml::Table::new(),
                     instance: None,
@@ -540,6 +557,7 @@ mod tests {
                     order: 10,
                     parent: Some(root_id),
                     transform: TransformData::default(),
+                    transform_2d: None,
                     components: toml::Table::new(),
                     scripts: toml::Table::new(),
                     instance: None,
@@ -609,6 +627,7 @@ mod tests {
                 order: 0,
                 parent: None,
                 transform: TransformData::default(),
+                transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
                 instance: Some("prefabs/enemy.acacia".to_string()),
@@ -643,6 +662,7 @@ mod tests {
                 order: 0,
                 parent: None,
                 transform: TransformData::default(),
+                transform_2d: None,
                 components: toml::Table::new(),
                 scripts,
                 instance: None,

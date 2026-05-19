@@ -7,6 +7,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::tags::Name;
 use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::DynamicScriptFields;
 use acacia_ecs::PendingScriptFields;
 use acacia_ecs::World;
@@ -16,7 +17,7 @@ use uuid::Uuid;
 use crate::error::NodeError;
 use crate::file::{
     component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
-    TransformData,
+    Transform2DData, TransformData,
 };
 use crate::instance::NodeInstance;
 use crate::registry::NodeComponentRegistry;
@@ -49,13 +50,30 @@ pub fn save_node(
             .get_entity_id(entity)
             .ok_or_else(|| missing_entity_uuid_error(entity))?;
 
-        let transform_data = match world.get_component::<LocalTransform>(entity) {
-            Some(lt) => TransformData {
-                position: [lt.position.x, lt.position.y, lt.position.z],
-                rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
-                scale: [lt.scale.x, lt.scale.y, lt.scale.z],
-            },
-            None => TransformData::default(),
+        // Branch on which transform component the entity has. Entities should
+        // have at most one (the cross-dim guard enforces this at load time);
+        // if both somehow appear, prefer 3D and zero out 2D for backward
+        // compatibility with the legacy save shape.
+        let lt2d = world.get_component::<LocalTransform2D>(entity).copied();
+        let lt3d = world.get_component::<LocalTransform>(entity).copied();
+        let (transform_data, transform_2d_data) = match (lt3d, lt2d) {
+            (Some(lt), _) => (
+                TransformData {
+                    position: [lt.position.x, lt.position.y, lt.position.z],
+                    rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
+                    scale: [lt.scale.x, lt.scale.y, lt.scale.z],
+                },
+                None,
+            ),
+            (None, Some(lt2)) => (
+                TransformData::default(),
+                Some(Transform2DData {
+                    position: [lt2.position.x, lt2.position.y],
+                    rotation: lt2.rotation,
+                    scale: [lt2.scale.x, lt2.scale.y],
+                }),
+            ),
+            (None, None) => (TransformData::default(), None),
         };
 
         let parent_uuid = match world
@@ -74,9 +92,16 @@ pub fn save_node(
 
         let mut components = toml::Table::new();
         for descriptor in registry.descriptors() {
-            // LocalTransform is stored in the dedicated `transform` field.
-            // GlobalTransform is derived at runtime and should not be persisted.
-            if matches!(descriptor.name, "LocalTransform" | "GlobalTransform") {
+            // LocalTransform / LocalTransform2D are stored in the dedicated
+            // `transform` / `transform_2d` fields. GlobalTransform[2D] is
+            // derived at runtime and should not be persisted.
+            if matches!(
+                descriptor.name,
+                "LocalTransform"
+                    | "GlobalTransform"
+                    | "LocalTransform2D"
+                    | "GlobalTransform2D"
+            ) {
                 continue;
             }
             if let Some(value) = (descriptor.serialize_fn)(world, entity) {
@@ -117,6 +142,7 @@ pub fn save_node(
             order,
             parent: parent_uuid,
             transform: transform_data,
+            transform_2d: transform_2d_data,
             components,
             scripts,
             instance,

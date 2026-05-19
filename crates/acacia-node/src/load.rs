@@ -6,8 +6,9 @@ use std::path::Path;
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
 use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::World;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
 use acacia_ecs::PendingScriptFields;
@@ -15,7 +16,7 @@ use acacia_ecs::PendingScriptFields;
 use crate::error::NodeError;
 use crate::file::{
     decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
-    NodeFile, TransformData,
+    NodeFile, Transform2DData, TransformData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource, NodeOverrideSet};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -186,6 +187,89 @@ fn local_transform_from_data(
     })
 }
 
+fn local_transform_2d_from_data(
+    node_id: Uuid,
+    transform: &Transform2DData,
+) -> Result<LocalTransform2D, NodeError> {
+    validate_finite_array(node_id, "position", &transform.position)?;
+    validate_finite_array(node_id, "scale", &transform.scale)?;
+    if !transform.rotation.is_finite() {
+        return Err(transform_error(
+            node_id,
+            format!("rotation must be finite, got {}", transform.rotation),
+        ));
+    }
+    Ok(LocalTransform2D {
+        position: Vec2::new(transform.position[0], transform.position[1]),
+        rotation: transform.rotation,
+        scale: Vec2::new(transform.scale[0], transform.scale[1]),
+    })
+}
+
+/// Pre-parse pass: walk the raw TOML for `[[node]]` entries that explicitly
+/// declare both `[node.transform]` and `[node.transform_2d]` (rejected as
+/// [`NodeError::ConflictingTransforms`]). Runs before the typed parse so the
+/// conflict-detection logic doesn't depend on serde resolution.
+fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
+    let raw: toml::Value = toml::from_str(toml_str)?;
+    let Some(nodes_value) = raw.get("node") else {
+        return Ok(());
+    };
+    let Some(nodes) = nodes_value.as_array() else {
+        return Ok(());
+    };
+    for node in nodes {
+        let Some(table) = node.as_table() else {
+            continue;
+        };
+        let has_3d = table.contains_key("transform");
+        let has_2d = table.contains_key("transform_2d");
+        if has_3d && has_2d {
+            // Extract the id for the error so the user can locate the offender.
+            let id_str = table.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let id = Uuid::parse_str(id_str).unwrap_or(Uuid::nil());
+            return Err(NodeError::ConflictingTransforms(id));
+        }
+    }
+    Ok(())
+}
+
+/// What dimension does a node have? Used by [`validate_dimensional_hierarchy`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NodeDim {
+    D3,
+    D2,
+}
+
+fn node_dim(node: &NodeData) -> NodeDim {
+    if node.transform_2d.is_some() {
+        NodeDim::D2
+    } else {
+        NodeDim::D3
+    }
+}
+
+/// Walk the parent graph and reject mixed-dimension edges (a 2D child under a
+/// 3D parent or vice versa). Runs after `validate_parent_refs` so every parent
+/// UUID is known to resolve.
+fn validate_dimensional_hierarchy(nodes: &[NodeData]) -> Result<(), NodeError> {
+    let dims: std::collections::HashMap<Uuid, NodeDim> =
+        nodes.iter().map(|n| (n.id, node_dim(n))).collect();
+    for node in nodes {
+        if let Some(parent_uuid) = node.parent {
+            let child_d = dims[&node.id];
+            let parent_d = dims[&parent_uuid];
+            if child_d != parent_d {
+                return Err(NodeError::MixedDimensionHierarchy {
+                    child: node.id,
+                    parent: parent_uuid,
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 fn validate_root_transform_override(
     node_id: Uuid,
     transform: LocalTransform,
@@ -253,6 +337,10 @@ pub fn load_node(
     registry: &NodeComponentRegistry,
     toml_str: &str,
 ) -> Result<NodeLoadResult, NodeError> {
+    // Pre-parse pass: reject files that explicitly declare both
+    // `[node.transform]` and `[node.transform_2d]` on the same node.
+    detect_transform_conflicts(toml_str)?;
+
     let node_file: NodeFile = toml::from_str(toml_str)?;
 
     // Validate UUID uniqueness within the file before spawning anything.
@@ -265,6 +353,11 @@ pub fn load_node(
         }
     }
     validate_parent_refs(&node_file.nodes)?;
+
+    // Reject mixed-dimension parent/child edges (2D child under 3D parent or
+    // vice versa). Runs after `validate_parent_refs` so all parent UUIDs are
+    // known to resolve.
+    validate_dimensional_hierarchy(&node_file.nodes)?;
 
     let sorted_nodes = topological_sort(&node_file.nodes);
     validate_sorted_node_count(sorted_nodes.len(), node_file.nodes.len())?;
@@ -292,16 +385,28 @@ pub fn load_node(
             }
         };
 
-        let local_transform = match local_transform_from_data(node.id, &node.transform) {
-            Ok(local_transform) => local_transform,
-            Err(err) => {
-                despawn_entities(world, &all_entities);
-                return Err(err);
-            }
-        };
-
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.add_component(entity, local_transform);
+        // Branch on dimension: 2D nodes use LocalTransform2D, 3D use LocalTransform.
+        if let Some(t2) = &node.transform_2d {
+            let local_2d = match local_transform_2d_from_data(node.id, t2) {
+                Ok(local) => local,
+                Err(err) => {
+                    despawn_entities(world, &all_entities);
+                    return Err(err);
+                }
+            };
+            world.register_component::<LocalTransform2D>("LocalTransform2D");
+            world.add_component(entity, local_2d);
+        } else {
+            let local_transform = match local_transform_from_data(node.id, &node.transform) {
+                Ok(local_transform) => local_transform,
+                Err(err) => {
+                    despawn_entities(world, &all_entities);
+                    return Err(err);
+                }
+            };
+            world.register_component::<LocalTransform>("LocalTransform");
+            world.add_component(entity, local_transform);
+        }
 
         world.register_component::<Name>("Name");
         if let Err(err) = validate_node_name(node.id, &node.name) {
@@ -407,8 +512,10 @@ pub fn load_node(
         }
     }
 
-    // Propagate transforms.
+    // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
+    // both is safe and required when a single file mixes 2D and 3D root nodes.
     world.propagate_transforms();
+    world.propagate_transforms_2d();
 
     for warning in &warnings {
         eprintln!("[node] warning: {}", warning);
@@ -493,6 +600,9 @@ fn instantiate_node_file_internal(
 ) -> Result<NodeInstantiationResult, NodeError> {
     validate_unique_node_ids(&node_file.nodes)?;
     validate_parent_refs(&node_file.nodes)?;
+    // Mixed-dimension parent/child edges are rejected here too so reusable
+    // node assets respect the same invariant as raw file loads.
+    validate_dimensional_hierarchy(&node_file.nodes)?;
 
     let sorted_nodes = topological_sort(&node_file.nodes);
     validate_sorted_node_count(sorted_nodes.len(), node_file.nodes.len())?;
@@ -522,13 +632,35 @@ fn instantiate_node_file_internal(
 
         let is_root = node.parent.is_none();
 
-        let local_transform = if is_root {
-            if let Some(t) = root_transform {
-                match validate_root_transform_override(node.id, t) {
-                    Ok(local_transform) => local_transform,
-                    Err(err) => {
-                        despawn_entities(world, &all_entities);
-                        return Err(err);
+        // Branch on dimension. The `root_transform` override is a 3D-only
+        // affordance; if the file is 2D we always use the file's transform_2d.
+        if let Some(t2) = &node.transform_2d {
+            let local_2d = match local_transform_2d_from_data(node.id, t2) {
+                Ok(local) => local,
+                Err(err) => {
+                    despawn_entities(world, &all_entities);
+                    return Err(err);
+                }
+            };
+            world.register_component::<LocalTransform2D>("LocalTransform2D");
+            world.add_component(entity, local_2d);
+        } else {
+            let local_transform = if is_root {
+                if let Some(t) = root_transform {
+                    match validate_root_transform_override(node.id, t) {
+                        Ok(local_transform) => local_transform,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    }
+                } else {
+                    match local_transform_from_data(node.id, &node.transform) {
+                        Ok(local_transform) => local_transform,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
                     }
                 }
             } else {
@@ -539,19 +671,10 @@ fn instantiate_node_file_internal(
                         return Err(err);
                     }
                 }
-            }
-        } else {
-            match local_transform_from_data(node.id, &node.transform) {
-                Ok(local_transform) => local_transform,
-                Err(err) => {
-                    despawn_entities(world, &all_entities);
-                    return Err(err);
-                }
-            }
-        };
-
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.add_component(entity, local_transform);
+            };
+            world.register_component::<LocalTransform>("LocalTransform");
+            world.add_component(entity, local_transform);
+        }
 
         world.register_component::<Name>("Name");
         if let Err(err) = validate_node_name(node.id, &node.name) {
@@ -654,8 +777,10 @@ fn instantiate_node_file_internal(
         }
     }
 
-    // Propagate transforms.
+    // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
+    // both is safe and required when a single file mixes 2D and 3D root nodes.
     world.propagate_transforms();
+    world.propagate_transforms_2d();
 
     for warning in &warnings {
         eprintln!("[node] warning: {}", warning);

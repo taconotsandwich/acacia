@@ -1,0 +1,352 @@
+//! `Camera2D` component + the system that syncs its data to the 3D `Camera`
+//! component for the renderer to consume.
+//!
+//! The 2D camera is a convenience wrapper over `acacia_render::Camera`:
+//! attaching `Camera2D` to an entity (alongside `Camera`) causes
+//! `sync_camera2d_projection_system` to override the entity's `Camera.projection`
+//! to an orthographic projection derived from the active screen size, the
+//! project-wide `PixelsPerUnit`, and the `Camera2D.zoom`. Active-camera
+//! selection (highest `priority` wins) is delegated to the existing 3D camera
+//! infrastructure via the same `priority: i32` field.
+
+use acacia_core::{Entity, Resource};
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::Component;
+use acacia_render::camera::{Camera, CameraClearMode, Projection};
+use glam::Vec2;
+
+use crate::rect2::Rect2;
+
+/// Default ortho near plane (matches pinned 2D convention).
+pub const DEFAULT_NEAR: f32 = -1000.0;
+/// Default ortho far plane (matches pinned 2D convention).
+pub const DEFAULT_FAR: f32 = 1000.0;
+/// Default zoom (matches pinned 2D convention).
+pub const DEFAULT_ZOOM: f32 = 1.0;
+/// Default `pixels_per_unit` (matches pinned 2D convention).
+pub const DEFAULT_PIXELS_PER_UNIT: f32 = 100.0;
+
+/// 2D camera marker + zoom + clear color.
+///
+/// Spec section "Conventions and Defaults":
+/// - `zoom = 1.0`
+/// - `background_color = [0, 0, 0, 1]` (opaque black)
+/// - `priority = 0` (active camera selected by highest priority; ties broken
+///   by entity index)
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct Camera2D {
+    pub zoom: f32,
+    pub background_color: [f32; 4],
+    pub priority: i32,
+}
+
+impl Default for Camera2D {
+    fn default() -> Self {
+        Self {
+            zoom: DEFAULT_ZOOM,
+            background_color: [0.0, 0.0, 0.0, 1.0],
+            priority: 0,
+        }
+    }
+}
+
+/// Screen resolution in pixels. Updated each frame by the window/winit layer;
+/// `sync_camera2d_projection_system` reads it to derive the ortho rect.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScreenSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Resource for ScreenSize {}
+
+/// Project-wide pixels-per-unit. Default `100.0` (matches Unity's convention
+/// and the pinned 2D defaults).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PixelsPerUnit(pub f32);
+
+impl Default for PixelsPerUnit {
+    fn default() -> Self {
+        Self(DEFAULT_PIXELS_PER_UNIT)
+    }
+}
+
+impl Resource for PixelsPerUnit {}
+
+/// Compute the orthographic projection bounds for the given camera + screen +
+/// pixels-per-unit. Used both by the projection-sync system and by the
+/// `viewport_rect` helper.
+///
+/// Defended against `zoom = 0.0` (clamped to `EPSILON`) and against
+/// `pixels_per_unit = 0.0` (also clamped) so foundation never produces a
+/// divide-by-zero.
+fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &PixelsPerUnit) -> (f32, f32) {
+    let zoom = cam2d.zoom.abs().max(f32::EPSILON);
+    let ppu = ppu.0.abs().max(f32::EPSILON);
+    let h_pixels = screen.height.max(1) as f32;
+    let w_pixels = screen.width.max(1) as f32;
+    let half_h = h_pixels / (2.0 * ppu * zoom);
+    let aspect = w_pixels / h_pixels;
+    let half_w = half_h * aspect;
+    (half_w, half_h)
+}
+
+/// Per-frame system: for every entity with both `Camera2D` and `Camera`,
+/// overwrite the `Camera`'s projection, priority, and clear color from the
+/// `Camera2D`'s data. Existing 3D camera infrastructure handles active-camera
+/// selection by highest priority.
+///
+/// Exclusive (`&mut World`) because we touch multiple components on the same
+/// entity set; this matches how `propagate_transforms_2d` is registered.
+pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
+    use acacia_core::ComponentTypeId;
+
+    let cam2d_tid = ComponentTypeId::of::<Camera2D>();
+    let camera_tid = ComponentTypeId::of::<Camera>();
+
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .copied()
+        .unwrap_or_default();
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .copied()
+        .unwrap_or_default();
+
+    let mut entities: Vec<Entity> = Vec::new();
+    for table in world.archetypes().tables_iter() {
+        if table.has_component(cam2d_tid) && table.has_component(camera_tid) {
+            entities.extend_from_slice(table.entities());
+        }
+    }
+
+    for entity in entities {
+        let cam2d = match world.get_component::<Camera2D>(entity) {
+            Some(c) => *c,
+            None => continue,
+        };
+        let mut camera = match world.get_component::<Camera>(entity) {
+            Some(c) => c.clone(),
+            None => continue,
+        };
+
+        let (half_w, half_h) = ortho_half_extents(&cam2d, &screen, &ppu);
+        camera.projection = Projection::Orthographic {
+            left: -half_w,
+            right: half_w,
+            bottom: -half_h,
+            top: half_h,
+            near: DEFAULT_NEAR,
+            far: DEFAULT_FAR,
+        };
+        camera.priority = cam2d.priority;
+        camera.clear_color = cam2d.background_color;
+        // Camera2D background_color is meant to paint the whole frame; force
+        // SolidColor mode so the 3D pipeline's default Skybox clear doesn't
+        // override the 2D background.
+        camera.clear_mode = CameraClearMode::SolidColor;
+
+        world.add_component(entity, camera);
+    }
+}
+
+/// Compute the camera's viewport rect in world space.
+///
+/// Matches the spec formula:
+/// `[p.x - w/(2z), p.x + w/(2z)] x [p.y - h/(2z), p.y + h/(2z)]`
+/// where `p` is the camera world position, `z` is the effective zoom, and
+/// `w/h` are the screen dimensions in world units (i.e., divided by `ppu`).
+pub fn viewport_rect(
+    cam2d: &Camera2D,
+    cam_position: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> Rect2 {
+    let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
+    Rect2::from_center_size(cam_position, Vec2::new(2.0 * half_w, 2.0 * half_h))
+}
+
+/// Convert a screen-space point (pixels, origin top-left, +Y down) into a
+/// world-space point (origin at camera position, +Y up).
+pub fn screen_to_world(
+    cam2d: &Camera2D,
+    cam_position: Vec2,
+    screen_point: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> Vec2 {
+    let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
+    let w = screen.width.max(1) as f32;
+    let h = screen.height.max(1) as f32;
+    // Map [0, w] x [0, h] to [-half_w, half_w] x [half_h, -half_h] (+Y up).
+    let nx = screen_point.x / w * 2.0 - 1.0;
+    let ny = 1.0 - screen_point.y / h * 2.0;
+    Vec2::new(cam_position.x + nx * half_w, cam_position.y + ny * half_h)
+}
+
+/// Convert a world-space point into screen-space pixels (origin top-left, +Y
+/// down).
+pub fn world_to_screen(
+    cam2d: &Camera2D,
+    cam_position: Vec2,
+    world_point: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> Vec2 {
+    let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
+    let w = screen.width.max(1) as f32;
+    let h = screen.height.max(1) as f32;
+    let rel = world_point - cam_position;
+    let nx = rel.x / half_w;
+    let ny = rel.y / half_h;
+    Vec2::new((nx + 1.0) * 0.5 * w, (1.0 - ny) * 0.5 * h)
+}
+
+/// Compute viewport rect using an entity's `GlobalTransform2D` as the camera
+/// position. Convenience helper for systems that already have the global
+/// transform handy.
+pub fn viewport_rect_from_transform(
+    cam2d: &Camera2D,
+    transform: &GlobalTransform2D,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> Rect2 {
+    viewport_rect(cam2d, transform.position, screen, ppu)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn approx_eq(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-4
+    }
+
+    fn vec2_approx_eq(a: Vec2, b: Vec2) -> bool {
+        approx_eq(a.x, b.x) && approx_eq(a.y, b.y)
+    }
+
+    #[test]
+    fn default_camera2d_matches_spec() {
+        let c = Camera2D::default();
+        assert_eq!(c.zoom, 1.0);
+        assert_eq!(c.background_color, [0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(c.priority, 0);
+    }
+
+    #[test]
+    fn default_constants_match_spec() {
+        assert_eq!(DEFAULT_NEAR, -1000.0);
+        assert_eq!(DEFAULT_FAR, 1000.0);
+        assert_eq!(DEFAULT_ZOOM, 1.0);
+        assert_eq!(DEFAULT_PIXELS_PER_UNIT, 100.0);
+    }
+
+    #[test]
+    fn viewport_rect_matches_spec_formula() {
+        // zoom=2, ppu=100, screen=(800,600), camera at (10,20).
+        // half_w = 800 / (2*100*2) = 2.0
+        // half_h = 600 / (2*100*2) = 1.5
+        // Wait — formula uses half_h = screen.height / (2*ppu*zoom), then
+        // half_w = half_h * aspect.
+        // half_h = 600 / (2*100*2) = 1.5
+        // aspect = 800 / 600 = 1.333..
+        // half_w = 1.5 * 1.333 = 2.0
+        // rect: [10-2, 10+2] x [20-1.5, 20+1.5] = [8,12] x [18.5, 21.5]
+        let cam = Camera2D {
+            zoom: 2.0,
+            ..Default::default()
+        };
+        let r = viewport_rect(
+            &cam,
+            Vec2::new(10.0, 20.0),
+            &ScreenSize {
+                width: 800,
+                height: 600,
+            },
+            &PixelsPerUnit(100.0),
+        );
+        assert!(vec2_approx_eq(r.min, Vec2::new(8.0, 18.5)));
+        assert!(vec2_approx_eq(r.max, Vec2::new(12.0, 21.5)));
+    }
+
+    #[test]
+    fn viewport_rect_zoom_zero_is_finite() {
+        // Spec failure mode: zoom = 0 must not panic and must produce a
+        // finite rect.
+        let cam = Camera2D {
+            zoom: 0.0,
+            ..Default::default()
+        };
+        let r = viewport_rect(
+            &cam,
+            Vec2::ZERO,
+            &ScreenSize {
+                width: 800,
+                height: 600,
+            },
+            &PixelsPerUnit(100.0),
+        );
+        assert!(r.min.x.is_finite() && r.min.y.is_finite());
+        assert!(r.max.x.is_finite() && r.max.y.is_finite());
+    }
+
+    #[test]
+    fn viewport_rect_ppu_zero_is_finite() {
+        let cam = Camera2D::default();
+        let r = viewport_rect(
+            &cam,
+            Vec2::ZERO,
+            &ScreenSize {
+                width: 800,
+                height: 600,
+            },
+            &PixelsPerUnit(0.0),
+        );
+        assert!(r.min.x.is_finite() && r.min.y.is_finite());
+        assert!(r.max.x.is_finite() && r.max.y.is_finite());
+    }
+
+    #[test]
+    fn screen_world_round_trip_center() {
+        // The screen center maps to the camera position.
+        let cam = Camera2D::default();
+        let screen = ScreenSize {
+            width: 800,
+            height: 600,
+        };
+        let ppu = PixelsPerUnit(100.0);
+        let world = screen_to_world(
+            &cam,
+            Vec2::new(5.0, 7.0),
+            Vec2::new(400.0, 300.0),
+            &screen,
+            &ppu,
+        );
+        assert!(vec2_approx_eq(world, Vec2::new(5.0, 7.0)));
+
+        let screen_back = world_to_screen(
+            &cam,
+            Vec2::new(5.0, 7.0),
+            Vec2::new(5.0, 7.0),
+            &screen,
+            &ppu,
+        );
+        assert!(vec2_approx_eq(screen_back, Vec2::new(400.0, 300.0)));
+    }
+
+    #[test]
+    fn screen_world_round_trip_offset_point() {
+        let cam = Camera2D::default();
+        let screen = ScreenSize {
+            width: 800,
+            height: 600,
+        };
+        let ppu = PixelsPerUnit(100.0);
+        let cam_pos = Vec2::new(5.0, 7.0);
+        let world_pt = Vec2::new(6.0, 8.0);
+        let screen_pt = world_to_screen(&cam, cam_pos, world_pt, &screen, &ppu);
+        let world_back = screen_to_world(&cam, cam_pos, screen_pt, &screen, &ppu);
+        assert!(vec2_approx_eq(world_back, world_pt));
+    }
+}

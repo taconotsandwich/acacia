@@ -21,6 +21,7 @@ pub mod script_type_map;
 pub mod system;
 pub mod tags;
 pub mod transform;
+pub mod transform2d;
 pub mod world;
 pub mod world_cell;
 
@@ -52,5 +53,6 @@ pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
 pub use tags::{GameTag, Layers, Name};
 pub use transform::{GlobalTransform, LocalTransform};
+pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
 pub use world::World;
 pub use world_cell::UnsafeWorldCell;

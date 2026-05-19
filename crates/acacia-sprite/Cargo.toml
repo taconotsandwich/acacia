@@ -1,0 +1,19 @@
+[package]
+name = "acacia-sprite"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-render = { path = "../acacia-render" }
+acacia-animation = { path = "../acacia-animation" }
+glam.workspace = true
+serde.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+insta.workspace = true

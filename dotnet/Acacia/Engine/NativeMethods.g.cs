@@ -460,6 +460,22 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_camera_set_culling_mask(Entity entity, uint mask);
 
+    /// <summary>Read the entity's Camera2D component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_camera_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the entity's Camera2D component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_camera_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Convert a screen-space point (pixels, +Y down) into a world-space point using the entity's Camera2D and active ScreenSize/PixelsPerUnit resources.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_camera_2d_screen_to_world(Entity entity, IntPtr screen_point, IntPtr @out);
+
+    /// <summary>Convert a world-space point into screen-space pixels (+Y down).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_camera_2d_world_to_screen(Entity entity, IntPtr world_point, IntPtr @out);
+
     /// <summary>Queue a character movement for the current frame.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_character_move(Entity entity, float x, float y, float z);
@@ -1959,6 +1975,42 @@ internal static partial class NativeMethods
     /// <summary>Read the entity's world-space rotation.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_entity_get_global_rotation(Entity entity, IntPtr @out);
+
+    /// <summary>Read the entity's local 2D transform into the output pointer.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_get_transform_2d(Entity entity, IntPtr @out);
+
+    /// <summary>Write a new local 2D transform to the entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_set_transform_2d(Entity entity, IntPtr transform);
+
+    /// <summary>Read just the position component of the entity's local 2D transform.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_get_position_2d(Entity entity, IntPtr @out);
+
+    /// <summary>Write just the position component of the entity's local 2D transform.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_set_position_2d(Entity entity, IntPtr position);
+
+    /// <summary>Read the entity's local 2D rotation (radians).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_get_rotation_2d(Entity entity, IntPtr @out);
+
+    /// <summary>Write the entity's local 2D rotation (radians).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_set_rotation_2d(Entity entity, IntPtr rotation);
+
+    /// <summary>Read the entity's computed world-space 2D transform.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_get_global_transform_2d(Entity entity, IntPtr @out);
+
+    /// <summary>Read the entity's world-space 2D position.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_get_global_position_2d(Entity entity, IntPtr @out);
+
+    /// <summary>Read the entity's world-space 2D rotation (radians).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_get_global_rotation_2d(Entity entity, IntPtr @out);
 
     /// <summary>Get UICanvas data for an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

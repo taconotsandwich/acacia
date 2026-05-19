@@ -402,6 +402,7 @@ name = "Root"
                 order: 0,
                 parent: None,
                 transform: Default::default(),
+                transform_2d: None,
                 components,
                 scripts: toml::Table::new(),
                 instance: None,

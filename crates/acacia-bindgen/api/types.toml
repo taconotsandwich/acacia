@@ -80,6 +80,29 @@ fields = [
 ]
 
 [[types]]
+name = "Transform2D"
+kind = "struct"
+csharp_name = "FfiTransform2D"
+fields = [
+    { name = "position", type = "Vec2" },
+    { name = "rotation", type = "f32" },
+    { name = "scale", type = "Vec2" },
+]
+
+[[types]]
+name = "Camera2D"
+kind = "struct"
+csharp_name = "FfiCamera2D"
+fields = [
+    { name = "zoom", type = "f32" },
+    { name = "background_color_r", type = "f32" },
+    { name = "background_color_g", type = "f32" },
+    { name = "background_color_b", type = "f32" },
+    { name = "background_color_a", type = "f32" },
+    { name = "priority", type = "i32" },
+]
+
+[[types]]
 name = "ComponentTypeId"
 kind = "struct"
 fields = [

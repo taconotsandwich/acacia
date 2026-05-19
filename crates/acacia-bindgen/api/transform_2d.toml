@@ -1,0 +1,80 @@
+[[functions]]
+name = "acacia_entity_get_transform_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Transform2D" },
+]
+doc = "Read the entity's local 2D transform into the output pointer."
+
+[[functions]]
+name = "acacia_entity_set_transform_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "transform", type = "*const Transform2D" },
+]
+doc = "Write a new local 2D transform to the entity."
+
+[[functions]]
+name = "acacia_entity_get_position_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read just the position component of the entity's local 2D transform."
+
+[[functions]]
+name = "acacia_entity_set_position_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "position", type = "*const Vec2" },
+]
+doc = "Write just the position component of the entity's local 2D transform."
+
+[[functions]]
+name = "acacia_entity_get_rotation_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the entity's local 2D rotation (radians)."
+
+[[functions]]
+name = "acacia_entity_set_rotation_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "rotation", type = "*const f32" },
+]
+doc = "Write the entity's local 2D rotation (radians)."
+
+[[functions]]
+name = "acacia_entity_get_global_transform_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Transform2D" },
+]
+doc = "Read the entity's computed world-space 2D transform."
+
+[[functions]]
+name = "acacia_entity_get_global_position_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read the entity's world-space 2D position."
+
+[[functions]]
+name = "acacia_entity_get_global_rotation_2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the entity's world-space 2D rotation (radians)."

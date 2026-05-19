@@ -9,5 +9,7 @@ pub mod hierarchy;
 pub mod name;
 pub mod query;
 pub mod time;
+pub mod camera_2d;
 pub mod transform;
+pub mod transform_2d;
 pub mod world_ptr;

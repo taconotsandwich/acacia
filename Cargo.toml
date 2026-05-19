@@ -49,6 +49,10 @@ members = [
     "crates/acacia-animation",
     "crates/acacia-cloth",
     "crates/acacia-api-desc",
+    "crates/acacia-sprite",
+    "crates/acacia-physics2d",
+    "crates/acacia-tilemap",
+    "crates/acacia-light2d",
 ]
 
 [workspace.package]
@@ -81,6 +85,7 @@ flume = "0.11"
 wgpu = "24"
 pollster = "0.4"
 rapier3d = { version = "0.32", features = ["simd-stable"] }
+rapier2d = { version = "0.32", features = ["simd-stable"] }
 insta = { version = "1", features = ["json"] }
 serde_json = "1"
 cpal = "0.15"
@@ -134,6 +139,12 @@ opt-level = 3
 [profile.dev.package.acacia-material]
 opt-level = 3
 [profile.dev.package.rapier3d]
+opt-level = 3
+[profile.dev.package.rapier2d]
+opt-level = 3
+[profile.dev.package.acacia-physics2d]
+opt-level = 3
+[profile.dev.package.acacia-sprite]
 opt-level = 3
 [profile.dev.package.acacia-animation]
 opt-level = 3

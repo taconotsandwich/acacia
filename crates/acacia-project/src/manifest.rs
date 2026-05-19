@@ -47,6 +47,32 @@ pub struct ProjectManifest {
 
     #[serde(default)]
     pub registry: Option<RegistryConfig>,
+
+    /// Project-wide ordered list of 2D sort layers. Default: `["Default", "UI"]`.
+    #[serde(default)]
+    pub sort_layers: SortLayersConfig,
+}
+
+/// `[sort_layers]` table in `acacia.toml`. Maps the project's 2D sort layer
+/// names to `u8` indices used by sprites and tilemaps.
+///
+/// The default (when missing or `order` is empty) is `["Default", "UI"]`,
+/// matching the pinned 2D conventions.
+#[derive(Debug, Default, Deserialize)]
+pub struct SortLayersConfig {
+    /// Ordered list of layer names. Index `i` corresponds to `sort_layer = i`.
+    pub order: Option<Vec<String>>,
+}
+
+impl SortLayersConfig {
+    /// Resolve the effective layer list — user-provided `order` if non-empty,
+    /// otherwise the project default `["Default", "UI"]`.
+    pub fn resolved(&self) -> Vec<String> {
+        match &self.order {
+            Some(v) if !v.is_empty() => v.clone(),
+            _ => vec!["Default".to_string(), "UI".to_string()],
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -559,5 +585,47 @@ version = "0.1.0"
 "#;
         let manifest = ProjectManifest::from_toml(toml).unwrap();
         assert!(manifest.native_plugins.is_empty());
+    }
+
+    #[test]
+    fn sort_layers_default_when_absent() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.sort_layers.resolved(), vec!["Default", "UI"]);
+    }
+
+    #[test]
+    fn sort_layers_default_when_empty_order() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[sort_layers]
+order = []
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.sort_layers.resolved(), vec!["Default", "UI"]);
+    }
+
+    #[test]
+    fn sort_layers_user_provided_order_honored() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[sort_layers]
+order = ["Background", "Default", "Foreground", "UI"]
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(
+            manifest.sort_layers.resolved(),
+            vec!["Background", "Default", "Foreground", "UI"]
+        );
     }
 }

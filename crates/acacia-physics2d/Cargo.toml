@@ -1,0 +1,11 @@
+[package]
+name = "acacia-physics2d"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+glam.workspace = true
+rapier2d.workspace = true

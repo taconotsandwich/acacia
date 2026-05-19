@@ -236,6 +236,17 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTransform, position) == 0);
     assert!(std::mem::offset_of!(FfiTransform, rotation) == 12);
     assert!(std::mem::offset_of!(FfiTransform, scale) == 28);
+    assert!(std::mem::size_of::<FfiTransform2D>() == 20);
+    assert!(std::mem::offset_of!(FfiTransform2D, position) == 0);
+    assert!(std::mem::offset_of!(FfiTransform2D, rotation) == 8);
+    assert!(std::mem::offset_of!(FfiTransform2D, scale) == 12);
+    assert!(std::mem::size_of::<FfiCamera2D>() == 24);
+    assert!(std::mem::offset_of!(FfiCamera2D, zoom) == 0);
+    assert!(std::mem::offset_of!(FfiCamera2D, background_color_r) == 4);
+    assert!(std::mem::offset_of!(FfiCamera2D, background_color_g) == 8);
+    assert!(std::mem::offset_of!(FfiCamera2D, background_color_b) == 12);
+    assert!(std::mem::offset_of!(FfiCamera2D, background_color_a) == 16);
+    assert!(std::mem::offset_of!(FfiCamera2D, priority) == 20);
     assert!(std::mem::size_of::<FfiScriptTypeId>() == 8);
     assert!(std::mem::offset_of!(FfiScriptTypeId, id) == 0);
     assert!(std::mem::size_of::<FfiGCHandle>() == 8);

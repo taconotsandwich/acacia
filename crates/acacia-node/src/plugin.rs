@@ -119,6 +119,10 @@ pub fn register_node_runtime_components(world: &mut World) {
     world.register_component::<NodeMarker>("NodeMarker");
     world.register_component::<LocalTransform>("LocalTransform");
     world.register_component::<GlobalTransform>("GlobalTransform");
+    world
+        .register_component::<acacia_ecs::transform2d::LocalTransform2D>("LocalTransform2D");
+    world
+        .register_component::<acacia_ecs::transform2d::GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<Layers>("Layers");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
@@ -857,6 +861,7 @@ name = "Root"
                 order: 0,
                 parent: None,
                 transform: Default::default(),
+                transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
                 instance: None,

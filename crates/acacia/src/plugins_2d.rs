@@ -1,0 +1,29 @@
+//! `Plugins2D` — opt-in plugin group bundling 2D-focused subsystems.
+//!
+//! Lives in the `acacia` facade crate (rather than `acacia-app`) because
+//! `acacia-sprite` already depends on `acacia-app` for the `Plugin` trait,
+//! which would create a cycle if `acacia-app` depended back on the 2D crates.
+//! The facade is downstream of everything and is the natural place to bundle
+//! cross-cutting plugin groups.
+//!
+//! Composition (per spec the design notes):
+//! - `SpritePlugin` — registers 2D transform components, propagation, and
+//!   the `Camera2D` projection-sync system.
+//! - `Physics2DPlugin` — scaffold for now; runtime ships in `2d/physics`.
+//! - `TilemapPlugin` — scaffold for now; runtime ships in `2d/tilemap`.
+//!
+//! `Light2DPlugin` is **intentionally excluded**: 2D lighting is an opt-in
+//! plugin that games include only when they need it.
+
+use acacia_app::{App, PluginGroup};
+
+pub struct Plugins2D;
+
+impl PluginGroup for Plugins2D {
+    fn build(self, app: &mut App) {
+        app.add_plugin(acacia_sprite::SpritePlugin);
+        app.add_plugin(acacia_physics2d::Physics2DPlugin);
+        app.add_plugin(acacia_tilemap::TilemapPlugin);
+        // Light2DPlugin intentionally NOT included — opt-in per spec.
+    }
+}

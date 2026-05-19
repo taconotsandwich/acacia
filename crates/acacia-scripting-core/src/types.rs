@@ -43,6 +43,28 @@ pub struct FfiTransform {
     pub scale: FfiVec3,
 }
 
+/// FFI-safe 2D transform: Vec2 position, scalar (radian) rotation, Vec2 scale.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTransform2D {
+    pub position: FfiVec2,
+    pub rotation: f32,
+    pub scale: FfiVec2,
+}
+
+/// FFI-safe Camera2D layout. The 4-channel background color is flattened so
+/// the C# side can use a `Color` struct directly without unsafe-pointer math.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiCamera2D {
+    pub zoom: f32,
+    pub background_color_r: f32,
+    pub background_color_g: f32,
+    pub background_color_b: f32,
+    pub background_color_a: f32,
+    pub priority: i32,
+}
+
 /// FFI-safe component type identifier.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

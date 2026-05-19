@@ -425,6 +425,25 @@ internal struct FfiTransform
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTransform2D
+{
+    public Vec2 Position;
+    public float Rotation;
+    public Vec2 Scale;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiCamera2D
+{
+    public float Zoom;
+    public float BackgroundColorR;
+    public float BackgroundColorG;
+    public float BackgroundColorB;
+    public float BackgroundColorA;
+    public int Priority;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct ComponentTypeId
 {
     public UIntPtr Id;

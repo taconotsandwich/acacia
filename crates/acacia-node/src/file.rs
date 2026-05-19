@@ -46,6 +46,15 @@ fn default_ambient_color() -> [f32; 3] {
 }
 
 /// Per-node data in the node file.
+///
+/// **Transform mutual exclusion**: when `[node.transform_2d]` is present in
+/// the source TOML, the node is a 2D node and the renderer uses
+/// `transform_2d`. Otherwise the node is 3D and uses `transform`. The pre-parse
+/// pass [`crate::load::detect_transform_conflicts`] rejects files where both
+/// tables explicitly appear on the same `[[node]]` entry with
+/// [`crate::error::NodeError::ConflictingTransforms`]; once that passes,
+/// `transform` is always populated (either explicitly or as identity) and
+/// `transform_2d` is `Some` iff the node is 2D.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct NodeData {
     pub id: Uuid,
@@ -56,6 +65,8 @@ pub struct NodeData {
     pub parent: Option<Uuid>,
     #[serde(default)]
     pub transform: TransformData,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transform_2d: Option<Transform2DData>,
     #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
     pub components: toml::Table,
     /// Per-script field values (e.g., `[node.scripts.EnemyAI]` with named fields).
@@ -97,6 +108,35 @@ fn default_rotation() -> [f32; 4] {
 } // identity quaternion (x,y,z,w)
 fn default_scale() -> [f32; 3] {
     [1.0, 1.0, 1.0]
+}
+
+/// 2D transform data as stored in TOML. `[node.transform_2d]` table.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Transform2DData {
+    #[serde(default = "default_position_2d")]
+    pub position: [f32; 2],
+    /// Rotation in radians (on the wire; Rust uses radians, C# wrappers convert to degrees).
+    #[serde(default)]
+    pub rotation: f32,
+    #[serde(default = "default_scale_2d")]
+    pub scale: [f32; 2],
+}
+
+impl Default for Transform2DData {
+    fn default() -> Self {
+        Self {
+            position: default_position_2d(),
+            rotation: 0.0,
+            scale: default_scale_2d(),
+        }
+    }
+}
+
+fn default_position_2d() -> [f32; 2] {
+    [0.0, 0.0]
+}
+fn default_scale_2d() -> [f32; 2] {
+    [1.0, 1.0]
 }
 
 #[derive(Debug, Clone, PartialEq)]

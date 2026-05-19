@@ -389,6 +389,21 @@ typedef struct acacia_transform {
     acacia_vec3 scale;
 } acacia_transform;
 
+typedef struct acacia_transform2_d {
+    acacia_vec2 position;
+    float rotation;
+    acacia_vec2 scale;
+} acacia_transform2_d;
+
+typedef struct acacia_camera2_d {
+    float zoom;
+    float background_color_r;
+    float background_color_g;
+    float background_color_b;
+    float background_color_a;
+    int32_t priority;
+} acacia_camera2_d;
+
 typedef struct acacia_component_type_id {
     size_t id;
 } acacia_component_type_id;
@@ -560,6 +575,10 @@ acacia_status_code acacia_camera_world_to_screen(acacia_entity entity, const aca
 acacia_status_code acacia_camera_screen_to_world(acacia_entity entity, const acacia_vec3* screen_point, float viewport_w, float viewport_h, acacia_vec3* out);
 uint32_t acacia_camera_get_culling_mask(acacia_entity entity);
 acacia_status_code acacia_camera_set_culling_mask(acacia_entity entity, uint32_t mask);
+acacia_status_code acacia_camera_2d_get(acacia_entity entity, acacia_camera2_d* out);
+acacia_status_code acacia_camera_2d_set(acacia_entity entity, const acacia_camera2_d* data);
+acacia_status_code acacia_camera_2d_screen_to_world(acacia_entity entity, const acacia_vec2* screen_point, acacia_vec2* out);
+acacia_status_code acacia_camera_2d_world_to_screen(acacia_entity entity, const acacia_vec2* world_point, acacia_vec2* out);
 acacia_status_code acacia_character_move(acacia_entity entity, float x, float y, float z);
 acacia_status_code acacia_character_get_is_grounded(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_character_get_ground_normal(acacia_entity entity, acacia_vec3* out);
@@ -935,6 +954,15 @@ acacia_status_code acacia_entity_set_position(acacia_entity entity, const acacia
 acacia_status_code acacia_entity_get_global_transform(acacia_entity entity, acacia_transform* out);
 acacia_status_code acacia_entity_get_global_position(acacia_entity entity, acacia_vec3* out);
 acacia_status_code acacia_entity_get_global_rotation(acacia_entity entity, acacia_quat* out);
+acacia_status_code acacia_entity_get_transform_2d(acacia_entity entity, acacia_transform2_d* out);
+acacia_status_code acacia_entity_set_transform_2d(acacia_entity entity, const acacia_transform2_d* transform);
+acacia_status_code acacia_entity_get_position_2d(acacia_entity entity, acacia_vec2* out);
+acacia_status_code acacia_entity_set_position_2d(acacia_entity entity, const acacia_vec2* position);
+acacia_status_code acacia_entity_get_rotation_2d(acacia_entity entity, float* out);
+acacia_status_code acacia_entity_set_rotation_2d(acacia_entity entity, const float* rotation);
+acacia_status_code acacia_entity_get_global_transform_2d(acacia_entity entity, acacia_transform2_d* out);
+acacia_status_code acacia_entity_get_global_position_2d(acacia_entity entity, acacia_vec2* out);
+acacia_status_code acacia_entity_get_global_rotation_2d(acacia_entity entity, float* out);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

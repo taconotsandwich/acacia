@@ -10,9 +10,13 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-input = { path = "../acacia-input" }
 acacia-light = { path = "../acacia-light" }
+acacia-light2d = { path = "../acacia-light2d" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-physics = { path = "../acacia-physics" }
+acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
+acacia-sprite = { path = "../acacia-sprite" }
+acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-window = { path = "../acacia-window" }
 
 [dev-dependencies]

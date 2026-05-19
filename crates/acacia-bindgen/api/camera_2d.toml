@@ -1,0 +1,37 @@
+[[functions]]
+name = "acacia_camera_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Camera2D" },
+]
+doc = "Read the entity's Camera2D component."
+
+[[functions]]
+name = "acacia_camera_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Camera2D" },
+]
+doc = "Write the entity's Camera2D component."
+
+[[functions]]
+name = "acacia_camera_2d_screen_to_world"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "screen_point", type = "*const Vec2" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Convert a screen-space point (pixels, +Y down) into a world-space point using the entity's Camera2D and active ScreenSize/PixelsPerUnit resources."
+
+[[functions]]
+name = "acacia_camera_2d_world_to_screen"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_point", type = "*const Vec2" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Convert a world-space point into screen-space pixels (+Y down)."

@@ -35,6 +35,17 @@ pub enum NodeError {
     #[error("duplicate node ID: {0} is already loaded")]
     DuplicateNodeId(uuid::Uuid),
 
+    #[error(
+        "mixed-dimension hierarchy: child {child} has a different transform type than parent {parent}"
+    )]
+    MixedDimensionHierarchy {
+        child: uuid::Uuid,
+        parent: uuid::Uuid,
+    },
+
+    #[error("node {0} has both [node.transform] and [node.transform_2d]; pick one")]
+    ConflictingTransforms(uuid::Uuid),
+
     #[error("node file must have exactly 1 root node, found {0}")]
     InvalidRootCount(usize),
 }
