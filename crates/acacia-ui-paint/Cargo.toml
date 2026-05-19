@@ -1,0 +1,16 @@
+[package]
+name = "acacia-ui-paint"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-render = { path = "../acacia-render" }
+acacia-ui-layout = { path = "../acacia-ui-layout" }
+acacia-ui-text = { path = "../acacia-ui-text" }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+glam = { workspace = true }
+thiserror = { workspace = true }

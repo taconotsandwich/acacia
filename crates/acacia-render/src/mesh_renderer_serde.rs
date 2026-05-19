@@ -1,0 +1,238 @@
+use std::sync::Arc;
+
+use acacia_api_desc as desc;
+use acacia_core::{AssetId, ComponentTypeId};
+use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+
+use crate::components::{MaterialId, MeshRenderer};
+
+pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
+    let schema_name: &'static str = "MeshRenderer";
+    let type_id = ComponentTypeId::of::<MeshRenderer>();
+
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+        let renderer = world.get_component::<MeshRenderer>(entity)?;
+        let mut table = toml::map::Map::new();
+        table.insert(
+            "Material".to_string(),
+            toml::Value::String(renderer.material.0.to_string()),
+        );
+        table.insert(
+            "Enabled".to_string(),
+            toml::Value::Boolean(renderer.enabled),
+        );
+        table.insert(
+            "SortLayer".to_string(),
+            toml::Value::Integer(renderer.sort_layer as i64),
+        );
+        table.insert(
+            "SortOrder".to_string(),
+            toml::Value::Integer(renderer.sort_order as i64),
+        );
+        table.insert(
+            "CastsShadows".to_string(),
+            toml::Value::Boolean(renderer.casts_shadows),
+        );
+        Some(toml::Value::Table(table))
+    });
+
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
+        let table = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: schema_name.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
+
+        let renderer = MeshRenderer {
+            material: MaterialId(parse_asset_id_field(
+                schema_name,
+                table,
+                "Material",
+                AssetId::NIL,
+            )?),
+            enabled: bool_field(schema_name, table, "Enabled", true)?,
+            sort_layer: integer_field(schema_name, table, "SortLayer", 0, u8::MAX as i64)? as u8,
+            sort_order: integer_field(schema_name, table, "SortOrder", 0, u16::MAX as i64)? as u16,
+            casts_shadows: bool_field(schema_name, table, "CastsShadows", true)?,
+        };
+        world.add_component(entity, renderer);
+        Ok(())
+    });
+
+    let mut default_table = toml::map::Map::new();
+    default_table.insert("Enabled".to_string(), toml::Value::Boolean(true));
+    default_table.insert(
+        "Material".to_string(),
+        toml::Value::String(AssetId::NIL.to_string()),
+    );
+    default_table.insert("SortLayer".to_string(), toml::Value::Integer(0));
+    default_table.insert("SortOrder".to_string(), toml::Value::Integer(0));
+    default_table.insert("CastsShadows".to_string(), toml::Value::Boolean(true));
+    let default_fn: Option<acacia_node::DefaultFn> =
+        Some(Arc::new(move || toml::Value::Table(default_table.clone())));
+
+    let mut component_descriptor = desc::ComponentDescriptor::new(
+        desc::DescriptorKey::new("acacia.render.MeshRenderer").unwrap(),
+        schema_name,
+        "Mesh Renderer",
+        desc::ComponentCategory::Rendering,
+        desc::ComponentClassification::authoring(),
+    );
+    component_descriptor.fields.push(desc::FieldDescriptor::new(
+        "Material",
+        "Material",
+        desc::FieldType::AssetRef { asset_type: None },
+    ));
+    component_descriptor.fields.push(desc::FieldDescriptor::new(
+        "Enabled",
+        "Enabled",
+        desc::FieldType::Bool,
+    ));
+    component_descriptor.fields.push(desc::FieldDescriptor::new(
+        "SortLayer",
+        "Sort Layer",
+        desc::FieldType::U32,
+    ));
+    component_descriptor.fields.push(desc::FieldDescriptor::new(
+        "SortOrder",
+        "Sort Order",
+        desc::FieldType::U32,
+    ));
+    component_descriptor.fields.push(desc::FieldDescriptor::new(
+        "CastsShadows",
+        "Casts Shadows",
+        desc::FieldType::Bool,
+    ));
+
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        schema_name,
+        component_descriptor,
+        type_id,
+        serialize_fn,
+        deserialize_fn,
+        default_fn,
+        Vec::new(),
+    ));
+}
+
+fn parse_asset_id_field(
+    component: &'static str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: AssetId,
+) -> Result<AssetId, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    let Some(text) = value.as_str() else {
+        return Err(NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be an asset id string"),
+        });
+    };
+    text.parse::<AssetId>()
+        .map_err(|err| NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be a valid asset id: {err}"),
+        })
+}
+
+fn bool_field(
+    component: &'static str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: bool,
+) -> Result<bool, NodeError> {
+    match table.get(name) {
+        Some(toml::Value::Boolean(value)) => Ok(*value),
+        Some(_) => Err(NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be a boolean"),
+        }),
+        None => Ok(default),
+    }
+}
+
+fn integer_field(
+    component: &'static str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: i64,
+    max: i64,
+) -> Result<i64, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    let Some(value) = value.as_integer() else {
+        return Err(NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be an integer"),
+        });
+    };
+    if !(0..=max).contains(&value) {
+        return Err(NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be between 0 and {max}"),
+        });
+    }
+    Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::World;
+
+    #[test]
+    fn mesh_renderer_descriptor_round_trips_runtime_component() {
+        let mut world = World::new();
+        world.register_component::<MeshRenderer>("MeshRenderer");
+        let mut registry = NodeComponentRegistry::new();
+        register_mesh_renderer_descriptor(&mut registry);
+
+        let material = AssetId::new();
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            MeshRenderer {
+                material: MaterialId(material),
+                enabled: false,
+                sort_layer: 3,
+                sort_order: 42,
+                casts_shadows: false,
+            },
+        );
+
+        let descriptor = registry.get_by_name("MeshRenderer").unwrap();
+        let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+
+        let loaded = world.spawn();
+        (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
+
+        let renderer = world.get_component::<MeshRenderer>(loaded).unwrap();
+        assert_eq!(renderer.material.0, material);
+        assert!(!renderer.enabled);
+        assert_eq!(renderer.sort_layer, 3);
+        assert_eq!(renderer.sort_order, 42);
+        assert!(!renderer.casts_shadows);
+    }
+
+    #[test]
+    fn mesh_renderer_descriptor_rejects_integer_bool() {
+        let mut world = World::new();
+        world.register_component::<MeshRenderer>("MeshRenderer");
+        let mut registry = NodeComponentRegistry::new();
+        register_mesh_renderer_descriptor(&mut registry);
+
+        let entity = world.spawn();
+        let descriptor = registry.get_by_name("MeshRenderer").unwrap();
+        let mut table = toml::map::Map::new();
+        table.insert("Enabled".into(), toml::Value::Integer(1));
+
+        let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
+
+        assert!(result.is_err());
+        assert!(world.get_component::<MeshRenderer>(entity).is_none());
+    }
+}

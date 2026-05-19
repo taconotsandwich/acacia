@@ -1,0 +1,199 @@
+# --- Static Audio functions ---
+
+[[functions]]
+name = "acacia_audio_get_master_volume"
+returns = "f32"
+params = []
+doc = "Get the master volume (0.0 to 1.0)."
+
+[[functions]]
+name = "acacia_audio_set_master_volume"
+returns = "StatusCode"
+params = [{ name = "volume", type = "f32" }]
+doc = "Set the master volume."
+
+[[functions]]
+name = "acacia_audio_get_paused"
+returns = "u8"
+params = []
+doc = "Check if the audio DSP clock is paused."
+
+[[functions]]
+name = "acacia_audio_set_paused"
+returns = "StatusCode"
+params = [{ name = "paused", type = "u8" }]
+doc = "Pause or resume the audio DSP clock."
+
+[[functions]]
+name = "acacia_audio_get_speed_of_sound"
+returns = "f32"
+params = []
+doc = "Get the speed of sound in m/s."
+
+[[functions]]
+name = "acacia_audio_set_speed_of_sound"
+returns = "StatusCode"
+params = [{ name = "speed", type = "f32" }]
+doc = "Set the speed of sound."
+
+[[functions]]
+name = "acacia_audio_get_dsp_time"
+returns = "f64"
+params = []
+doc = "Get the current DSP time in seconds."
+
+# --- Voice handle functions ---
+
+[[functions]]
+name = "acacia_audio_voice_stop"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "fade_ms", type = "u32" },
+]
+doc = "Stop a voice with optional fade-out."
+
+[[functions]]
+name = "acacia_audio_voice_pause"
+returns = "StatusCode"
+params = [{ name = "voice_id", type = "u32" }]
+doc = "Pause a voice."
+
+[[functions]]
+name = "acacia_audio_voice_resume"
+returns = "StatusCode"
+params = [{ name = "voice_id", type = "u32" }]
+doc = "Resume a paused voice."
+
+[[functions]]
+name = "acacia_audio_voice_set_volume"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "volume", type = "f32" },
+]
+doc = "Set voice volume."
+
+[[functions]]
+name = "acacia_audio_voice_set_pitch"
+returns = "StatusCode"
+params = [
+    { name = "voice_id", type = "u32" },
+    { name = "pitch", type = "f32" },
+]
+doc = "Set voice pitch multiplier."
+
+[[functions]]
+name = "acacia_audio_voice_get_volume"
+returns = "f32"
+params = [{ name = "voice_id", type = "u32" }]
+doc = "Get voice volume."
+
+[[functions]]
+name = "acacia_audio_voice_get_pitch"
+returns = "f32"
+params = [{ name = "voice_id", type = "u32" }]
+doc = "Get voice pitch multiplier."
+
+[[functions]]
+name = "acacia_audio_voice_is_finished"
+returns = "u8"
+params = [{ name = "voice_id", type = "u32" }]
+doc = "Check if a voice has finished playback."
+
+# --- Bus/mixer functions ---
+
+[[functions]]
+name = "acacia_audio_mixer_set_bus_volume"
+returns = "StatusCode"
+params = [
+    { name = "bus_id", type = "u32" },
+    { name = "volume", type = "f32" },
+]
+doc = "Set the volume of a bus."
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_volume"
+returns = "f32"
+params = [{ name = "bus_id", type = "u32" }]
+doc = "Get the volume of a bus."
+
+[[functions]]
+name = "acacia_audio_mixer_set_bus_muted"
+returns = "StatusCode"
+params = [
+    { name = "bus_id", type = "u32" },
+    { name = "muted", type = "u8" },
+]
+doc = "Mute or unmute a bus."
+
+[[functions]]
+name = "acacia_audio_mixer_get_bus_muted"
+returns = "u8"
+params = [{ name = "bus_id", type = "u32" }]
+doc = "Check if a bus is muted."
+
+# --- AudioComponent functions ---
+
+[[functions]]
+name = "acacia_audio_component_stop_all"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "fade_ms", type = "u32" },
+]
+doc = "Stop all voices on an entity's AudioComponent."
+
+# --- AudioListener component functions ---
+
+[[functions]]
+name = "acacia_audio_listener_get_volume"
+returns = "f32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the AudioListener volume for an entity."
+
+[[functions]]
+name = "acacia_audio_listener_set_volume"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "volume", type = "f32" },
+]
+doc = "Set the AudioListener volume for an entity."
+
+# --- AudioComponent get/set (struct-based) ---
+
+[[types]]
+name = "FfiAudioComponent"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioComponent"
+fields = [
+    { name = "bus_id", type = "u32" },
+    { name = "volume", type = "f32" },
+    { name = "pitch", type = "f32" },
+    { name = "pan", type = "f32" },
+    { name = "min_distance", type = "f32" },
+    { name = "max_distance", type = "f32" },
+    { name = "falloff_model", type = "u8" },
+    { name = "loop_enabled", type = "u8" },
+    { name = "is_playing", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_component_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut FfiAudioComponent" },
+]
+doc = "Read the AudioComponent properties from an entity."
+
+[[functions]]
+name = "acacia_audio_component_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiAudioComponent" },
+]
+doc = "Write the AudioComponent properties to an entity."

@@ -1,0 +1,27 @@
+[package]
+name = "acacia-scripting"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+dotnet = ["dep:libloading"]
+
+[dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
+acacia-ecs = { path = "../acacia-ecs" }
+libloading = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-node = { path = "../acacia-node" }
+acacia-physics = { path = "../acacia-physics" }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+crossbeam-channel.workspace = true
+xxhash-rust.workspace = true
+proptest.workspace = true
+insta.workspace = true
+uuid.workspace = true

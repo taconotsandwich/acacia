@@ -1,0 +1,17 @@
+[package]
+name = "acacia-post"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-render = { path = "../acacia-render" }
+wgpu.workspace = true
+tracing.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+
+[dev-dependencies]
+acacia-material = { path = "../acacia-material" }

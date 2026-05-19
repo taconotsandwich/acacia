@@ -1,0 +1,221 @@
+using System;
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Render mode for a UICanvas component. Controls how the canvas is
+/// composited into the final frame.
+/// </summary>
+public enum RenderMode : byte
+{
+    ScreenSpaceOverlay = 0,
+    ScreenSpaceCamera = 1,
+    WorldSpace = 2,
+}
+
+/// <summary>
+/// A UICanvas component attached to an entity. Controls the render mode
+/// and sort order for an in-world or screen-space UI document.
+/// </summary>
+public sealed class UICanvas : Component
+{
+    internal UICanvas(EntityRef entity)
+    {
+        Entity = entity;
+        Transform = new Transform(entity.Inner);
+    }
+
+    /// <summary>
+    /// Add a UICanvas component to an entity at runtime. The document asset is
+    /// identified by its UUID (as registered in the project's asset registry).
+    /// Returns a <see cref="UICanvas"/> wrapper for the newly added component.
+    /// </summary>
+    internal static UICanvas Add(
+        EntityRef entity,
+        Guid documentId,
+        RenderMode mode = RenderMode.ScreenSpaceOverlay,
+        int sortOrder = 0,
+        EntityRef? targetCamera = null)
+    {
+        unsafe
+        {
+            FfiUiCanvas data = default;
+            UuidConvert.ToBigEndian(documentId, data.DocumentId);
+            data.RenderMode = (byte)mode;
+            data.SortOrder = sortOrder;
+            data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Bits : 0;
+            data.PixelsPerUnit = 100.0f;
+            data.WorldSizeX = 1.0f;
+            data.WorldSizeY = 1.0f;
+            data.DepthTest = 1;
+            data.FaceCamera = 0;
+            ThrowIfFailed(
+                NativeMethods.acacia_ui_canvas_add(entity.Inner, (nint)(&data)),
+                "Failed to add UICanvas");
+        }
+        return new UICanvas(entity);
+    }
+
+    /// <summary>Remove the UICanvas component from an entity.</summary>
+    public static void Remove(EntityRef entity) =>
+        ThrowIfFailed(NativeMethods.acacia_ui_canvas_remove(entity.Inner), "Failed to remove UICanvas");
+
+    /// <summary>Get or set the UI document asset UUID used by this canvas.</summary>
+    public Guid DocumentId
+    {
+        get
+        {
+            var data = ReadData();
+            unsafe
+            {
+                return UuidConvert.FromBigEndian(data.DocumentId);
+            }
+        }
+        set
+        {
+            var data = ReadData();
+            unsafe
+            {
+                UuidConvert.ToBigEndian(value, data.DocumentId);
+            }
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Get or set the render mode of this canvas.</summary>
+    public RenderMode Mode
+    {
+        get
+        {
+            var data = ReadData();
+            return (RenderMode)data.RenderMode;
+        }
+        set
+        {
+            var data = ReadData();
+            data.RenderMode = (byte)value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Get or set the sort order. Higher values render on top of lower values
+    /// for canvases using the same render mode.
+    /// </summary>
+    public int SortOrder
+    {
+        get
+        {
+            var data = ReadData();
+            return data.SortOrder;
+        }
+        set
+        {
+            var data = ReadData();
+            data.SortOrder = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Camera entity used by <see cref="RenderMode.ScreenSpaceCamera"/>. Null means the main camera.
+    /// </summary>
+    public EntityRef? TargetCamera
+    {
+        get
+        {
+            var data = ReadData();
+            return data.TargetCamera == 0
+                ? null
+                : new EntityRef(new Entity { Bits = data.TargetCamera });
+        }
+        set
+        {
+            var data = ReadData();
+            data.TargetCamera = value.HasValue ? value.Value.Inner.Bits : 0;
+            WriteData(data);
+        }
+    }
+
+    public void SetTargetCamera(Camera? camera) =>
+        TargetCamera = camera?.Entity;
+
+    /// <summary>UI pixels represented by one world unit for world-space canvases.</summary>
+    public float PixelsPerUnit
+    {
+        get => ReadData().PixelsPerUnit;
+        set
+        {
+            if (!float.IsFinite(value) || value <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), "PixelsPerUnit must be finite and greater than zero.");
+            var data = ReadData();
+            data.PixelsPerUnit = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>World-space canvas size in world units.</summary>
+    public Vector2 WorldSize
+    {
+        get
+        {
+            var data = ReadData();
+            return new Vector2(data.WorldSizeX, data.WorldSizeY);
+        }
+        set
+        {
+            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || value.X <= 0f || value.Y <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), "WorldSize must be finite and greater than zero.");
+            var data = ReadData();
+            data.WorldSizeX = value.X;
+            data.WorldSizeY = value.Y;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Whether world-space UI participates in depth testing.</summary>
+    public bool DepthTest
+    {
+        get => ReadData().DepthTest != 0;
+        set
+        {
+            var data = ReadData();
+            data.DepthTest = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Whether world-space UI should face the active camera.</summary>
+    public bool FaceCamera
+    {
+        get => ReadData().FaceCamera != 0;
+        set
+        {
+            var data = ReadData();
+            data.FaceCamera = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
+    }
+
+    private unsafe FfiUiCanvas ReadData()
+    {
+        FfiUiCanvas data;
+        ThrowIfFailed(
+            NativeMethods.acacia_ui_canvas_get(Entity.Inner, (nint)(&data)),
+            "Failed to read UICanvas");
+        return data;
+    }
+
+    private unsafe void WriteData(FfiUiCanvas data) =>
+        ThrowIfFailed(
+            NativeMethods.acacia_ui_canvas_set(Entity.Inner, (nint)(&data)),
+            "Failed to write UICanvas");
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+}

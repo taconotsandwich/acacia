@@ -1,0 +1,364 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Bridge between the Rust dispatcher and managed script instances.
+/// These methods are called from Rust via function pointers.
+/// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public static class ScriptBridge
+{
+    /// <summary>Invokes Awake on a managed behaviour and binds its entity handles.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_awake")]
+    public static void OnAwake(ulong gcHandle, ulong entityBits)
+    {
+        InvokeAwake(gcHandle, entityBits);
+    }
+
+    public static void InvokeAwake(ulong gcHandle, ulong entityBits)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        BuiltinSync.CurrentScript = behaviour;
+        ((IAwake)behaviour).Awake();
+        BuiltinSync.CurrentScript = null;
+    }
+
+    /// <summary>Invokes OnEnable on a managed behaviour.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_enable")]
+    public static void OnEnable(ulong gcHandle, ulong entityBits)
+    {
+        InvokeEnable(gcHandle, entityBits);
+    }
+
+    public static void InvokeEnable(ulong gcHandle, ulong entityBits)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        behaviour.ResetDisableToken();
+        behaviour.SetManagedEnabled(true);
+        ((IOnEnable)behaviour).OnEnable();
+    }
+
+    /// <summary>Invokes OnDisable on a managed behaviour.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_disable")]
+    public static void OnDisable(ulong gcHandle, ulong entityBits)
+    {
+        InvokeDisable(gcHandle, entityBits);
+    }
+
+    public static void InvokeDisable(ulong gcHandle, ulong entityBits)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        behaviour.CancelDisable();
+        behaviour.SetManagedEnabled(false);
+        ((IOnDisable)behaviour).OnDisable();
+    }
+
+    /// <summary>Invokes Start on a managed behaviour and binds its entity handles.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_start")]
+    public static void OnStart(ulong gcHandle, ulong entityBits)
+    {
+        InvokeStart(gcHandle, entityBits);
+    }
+
+    public static void InvokeStart(ulong gcHandle, ulong entityBits)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        BuiltinSync.CurrentScript = behaviour;
+        ((IStart)behaviour).Start();
+        BuiltinSync.CurrentScript = null;
+    }
+
+    /// <summary>Invokes Update on a managed behaviour with the current delta time.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_update")]
+    public static void OnUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    {
+        InvokeUpdate(gcHandle, entityBits, deltaTime);
+    }
+
+    public static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        Acacia.CurrentPhase = Phase.Update;
+        Time.DeltaTime = deltaTime;
+        BuiltinSync.CurrentScript = behaviour;
+        ((IUpdate)behaviour).Update();
+        BuiltinSync.CurrentScript = null;
+    }
+
+    /// <summary>Invokes FixedUpdate on a managed behaviour with the fixed delta time.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_fixed_update")]
+    public static void OnFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
+    {
+        InvokeFixedUpdate(gcHandle, entityBits, fixedDeltaTime);
+    }
+
+    public static void InvokeFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        Acacia.CurrentPhase = Phase.FixedUpdate;
+        Time.FixedDeltaTime = fixedDeltaTime;
+        BuiltinSync.CurrentScript = behaviour;
+        ((IFixedUpdate)behaviour).FixedUpdate();
+        BuiltinSync.CurrentScript = null;
+    }
+
+    /// <summary>Invokes LateUpdate on a managed behaviour.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_late_update")]
+    public static void OnLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    {
+        InvokeLateUpdate(gcHandle, entityBits, deltaTime);
+    }
+
+    public static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        Acacia.CurrentPhase = Phase.LateUpdate;
+        BuiltinSync.CurrentScript = behaviour;
+        ((ILateUpdate)behaviour).LateUpdate();
+        BuiltinSync.CurrentScript = null;
+    }
+
+    /// <summary>Invokes OnDestroy on a managed behaviour and frees its GCHandle.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_destroy")]
+    public static void OnDestroy(ulong gcHandle, ulong entityBits)
+    {
+        InvokeDestroy(gcHandle, entityBits);
+    }
+
+    public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        // Cancel async tokens and purge orphaned continuations before OnDestroy.
+        behaviour.CancelDestroy();
+        behaviour.SetManagedEnabled(false);
+        ContinuationScheduler.PurgeEntity(entityBits);
+        ((IOnDestroy)behaviour).OnDestroy();
+        ManagedComponentStore.Untrack(behaviour);
+        MarshalHelper.Free(gcHandle);
+    }
+
+    /// <summary>Dispatches a collision event to the managed event bus.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_collision")]
+    public static void OnCollision(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind,
+        IntPtr contactsPtr,
+        int contactsLen,
+        float totalImpulse)
+    {
+        InvokeCollision(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse);
+    }
+
+    public static void InvokeCollision(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind,
+        IntPtr contactsPtr,
+        int contactsLen,
+        float totalImpulse)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        var contacts = new ContactPoint[contactsLen];
+        unsafe
+        {
+            var ptr = (FfiContactPoint*)contactsPtr;
+            for (int i = 0; i < contactsLen; i++)
+            {
+                var c = ptr[i];
+                contacts[i] = new ContactPoint(
+                    new System.Numerics.Vector3(c.PositionX, c.PositionY, c.PositionZ),
+                    new System.Numerics.Vector3(c.NormalX, c.NormalY, c.NormalZ),
+                    c.Penetration,
+                    c.Impulse);
+            }
+        }
+
+        var selfEntity = new Entity { Bits = entityBits };
+        var otherEntity = new Entity { Bits = otherEntityBits };
+        var evt = new CollisionEvent(
+            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+            Node.TryFromEntity(otherEntity),
+            contacts,
+            totalImpulse,
+            (PhysicsEventPhase)kind);
+
+        Events.SendTo(behaviour, evt);
+    }
+
+    /// <summary>Dispatches a trigger event to the managed event bus.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_trigger")]
+    public static void OnTrigger(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind)
+    {
+        InvokeTrigger(gcHandle, entityBits, otherEntityBits, kind);
+    }
+
+    public static void InvokeTrigger(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        var selfEntity = new Entity { Bits = entityBits };
+        var otherEntity = new Entity { Bits = otherEntityBits };
+        var evt = new TriggerEvent(
+            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+            Node.TryFromEntity(otherEntity),
+            (PhysicsEventPhase)kind);
+
+        Events.SendTo(behaviour, evt);
+    }
+
+    /// <summary>Copies managed serialized fields into the ECS blob (managed -> ECS).</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_sync_to_ecs")]
+    public static void SyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    {
+        InvokeSyncToEcs(gcHandle, blobPtr, blobSize, builtinOffset);
+    }
+
+    public static void InvokeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        behaviour.WriteBuiltinToBlob(blobPtr, blobSize, builtinOffset);
+
+        if (SyncRegistry.TryGet(behaviour.ScriptTypeId, out var entry))
+            entry.ToEcs(behaviour, blobPtr);
+    }
+
+    /// <summary>Copies ECS blob into managed serialized fields (ECS -> managed).</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_sync_from_ecs")]
+    public static void SyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    {
+        InvokeSyncFromEcs(gcHandle, blobPtr, blobSize, builtinOffset);
+    }
+
+    public static void InvokeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        if (SyncRegistry.TryGet(behaviour.ScriptTypeId, out var entry))
+            entry.FromEcs(blobPtr, behaviour);
+
+        behaviour.ReadBuiltinFromBlob(blobPtr, blobSize, builtinOffset);
+    }
+
+    private static void BindScript(AcaciaScript behaviour, ulong entityBits)
+    {
+        if (entityBits == 0)
+            return;
+
+        var entity = new Entity { Bits = entityBits };
+        behaviour.Entity = new EntityRef(entity);
+        behaviour.Transform = new Transform(entity);
+        ManagedComponentStore.Track(behaviour);
+    }
+
+    /// <summary>Swaps event buffers, drains input callbacks, and ticks continuations.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_swap_events")]
+    public static void SwapEvents()
+    {
+        InvokeSwapEvents();
+    }
+
+    public static void InvokeSwapEvents()
+    {
+        UI.DispatchEventsToEventBus();
+        Events.Swap();
+        InputCallbackDispatcher.DrainAndDispatch();
+        SchemeChangedDispatcher.DrainAndDispatch();
+        ContinuationScheduler.Tick();
+    }
+
+    /// <summary>
+    /// Register a native plugin library path so DllImport can resolve it.
+    /// Called from Rust after a plugin dylib is loaded.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_register_plugin_library")]
+    public static void RegisterPluginLibrary(nint namePtr, int nameLen, nint pathPtr, int pathLen)
+    {
+        InvokeRegisterPluginLibrary(namePtr, nameLen, pathPtr, pathLen);
+    }
+
+    public static void InvokeRegisterPluginLibrary(nint namePtr, int nameLen, nint pathPtr, int pathLen)
+    {
+        try
+        {
+            var name = Marshal.PtrToStringUTF8(namePtr, nameLen)!;
+            var path = Marshal.PtrToStringUTF8(pathPtr, pathLen)!;
+            NativeLibraryResolver.RegisterPluginLibrary(name, path);
+        }
+        catch
+        {
+            // Best-effort -- don't crash the engine
+        }
+    }
+
+    /// <summary>
+    /// Unregister a native plugin library so DllImport no longer resolves it.
+    /// Called from Rust when a plugin is unloaded.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_unregister_plugin_library")]
+    public static void UnregisterPluginLibrary(nint namePtr, int nameLen)
+    {
+        InvokeUnregisterPluginLibrary(namePtr, nameLen);
+    }
+
+    public static void InvokeUnregisterPluginLibrary(nint namePtr, int nameLen)
+    {
+        try
+        {
+            var name = Marshal.PtrToStringUTF8(namePtr, nameLen)!;
+            NativeLibraryResolver.UnregisterPluginLibrary(name);
+        }
+        catch
+        {
+            // Best-effort
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Play mode lifecycle is handled by PlayModeRuntime.cs (unified dispatch)
+    // -----------------------------------------------------------------------
+}

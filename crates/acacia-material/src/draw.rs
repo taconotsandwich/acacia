@@ -1,0 +1,850 @@
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::Resource;
+use acacia_gpu::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
+    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
+    Tex2DRegistry, TextureHandle, TextureStore,
+};
+use acacia_image::{Image, ImageFormat};
+use acacia_loader::Handle;
+use acacia_render::gpu_mesh::GpuMesh;
+use acacia_render::{DrawIndexedIndirectArgs, IndirectDrawBuffer, MaterialId};
+use glam::Mat4;
+
+use crate::material::{
+    AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind,
+    MaterialTextureBindings, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_EMISSIVE,
+    PBR_TEXTURE_METALLIC_ROUGHNESS, PBR_TEXTURE_NORMAL, PBR_TEXTURE_OCCLUSION,
+    PBR_TEXTURE_SLOT_COUNT,
+};
+use crate::sort_key::SortKey;
+
+/// A single draw command.
+pub struct DrawCommand {
+    pub entity_index: u32,
+    pub gpu_mesh: GpuMesh,
+    pub vertex_buffer_override: Option<BufferHandle>,
+    pub model_matrix: Mat4,
+    pub material_bind_groups: MaterialPassBindGroups,
+    pub model_bind_group: BindGroupHandle,
+    pub alpha_mode: AlphaMode,
+    pub pipeline_kind: MaterialPipelineKind,
+    pub material_passes: MaterialPassMask,
+    pub casts_shadows: bool,
+    pub indirect_args_offset: Option<u64>,
+    pub sort_key: SortKey,
+}
+
+impl DrawCommand {
+    pub fn vertex_buffer(&self) -> BufferHandle {
+        self.vertex_buffer_override
+            .unwrap_or(self.gpu_mesh.vertex_buffer)
+    }
+
+    pub fn material_bind_group_for(&self, pass: MaterialPassMask) -> Option<BindGroupHandle> {
+        self.material_bind_groups.for_pass(pass)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MaterialPassBindGroups {
+    pub depth: Option<BindGroupHandle>,
+    pub gbuffer: Option<BindGroupHandle>,
+    pub forward: Option<BindGroupHandle>,
+    pub shadow: Option<BindGroupHandle>,
+    pub transparent: Option<BindGroupHandle>,
+}
+
+impl MaterialPassBindGroups {
+    pub fn for_passes(passes: MaterialPassMask, bind_group: BindGroupHandle) -> Self {
+        Self {
+            depth: passes
+                .contains(MaterialPassMask::DEPTH)
+                .then_some(bind_group),
+            gbuffer: passes
+                .contains(MaterialPassMask::GBUFFER)
+                .then_some(bind_group),
+            forward: passes
+                .contains(MaterialPassMask::FORWARD)
+                .then_some(bind_group),
+            shadow: passes
+                .contains(MaterialPassMask::SHADOW)
+                .then_some(bind_group),
+            transparent: passes
+                .contains(MaterialPassMask::TRANSPARENT)
+                .then_some(bind_group),
+        }
+    }
+
+    pub fn for_pass(self, pass: MaterialPassMask) -> Option<BindGroupHandle> {
+        if pass == MaterialPassMask::DEPTH {
+            return self.depth;
+        }
+        if pass == MaterialPassMask::GBUFFER {
+            return self.gbuffer;
+        }
+        if pass == MaterialPassMask::FORWARD {
+            return self.forward;
+        }
+        if pass == MaterialPassMask::SHADOW {
+            return self.shadow;
+        }
+        if pass == MaterialPassMask::TRANSPARENT {
+            return self.transparent;
+        }
+        None
+    }
+}
+
+/// Default material bind groups created during GPU pipeline initialization.
+pub struct DefaultMaterialBindGroups {
+    pub unlit: BindGroupHandle,
+    pub lit: BindGroupHandle,
+    pub pbr: BindGroupHandle,
+    pub stylized: BindGroupHandle,
+    pub unlit_layout: BindGroupLayoutHandle,
+    pub lit_layout: BindGroupLayoutHandle,
+    pub pbr_layout: BindGroupLayoutHandle,
+    pub stylized_layout: BindGroupLayoutHandle,
+    pub model_layout: BindGroupLayoutHandle,
+    pub white_texture: TextureHandle,
+    pub material_sampler: SamplerHandle,
+}
+
+impl Resource for DefaultMaterialBindGroups {}
+
+impl DefaultMaterialBindGroups {
+    pub fn for_pipeline(&self, pipeline: MaterialPipelineKind) -> BindGroupHandle {
+        match pipeline {
+            MaterialPipelineKind::Unlit => self.unlit,
+            MaterialPipelineKind::Lit => self.lit,
+            MaterialPipelineKind::Pbr => self.pbr,
+            MaterialPipelineKind::Stylized => self.stylized,
+        }
+    }
+
+    pub fn layout_for_pipeline(&self, pipeline: MaterialPipelineKind) -> BindGroupLayoutHandle {
+        match pipeline {
+            MaterialPipelineKind::Unlit => self.unlit_layout,
+            MaterialPipelineKind::Lit => self.lit_layout,
+            MaterialPipelineKind::Pbr => self.pbr_layout,
+            MaterialPipelineKind::Stylized => self.stylized_layout,
+        }
+    }
+
+    pub fn for_passes(
+        &self,
+        pipeline: MaterialPipelineKind,
+        passes: MaterialPassMask,
+    ) -> MaterialPassBindGroups {
+        MaterialPassBindGroups::for_passes(passes, self.for_pipeline(pipeline))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MaterialTextureSignature {
+    width: u32,
+    height: u32,
+    format: u8,
+    data_hash: u64,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct MaterialTextureEntry {
+    texture: TextureHandle,
+    signature: MaterialTextureSignature,
+    version: u64,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct MaterialBindGroupEntry {
+    buffer: BufferHandle,
+    bind_group: BindGroupHandle,
+    signature: MaterialGpuSignature,
+}
+
+pub struct MaterialBindGroupStore {
+    entries: HashMap<MaterialId, MaterialBindGroupEntry>,
+    textures: HashMap<AssetId, MaterialTextureEntry>,
+    next_texture_version: u64,
+}
+
+impl Resource for MaterialBindGroupStore {}
+
+impl MaterialBindGroupStore {
+    pub fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+            textures: HashMap::new(),
+            next_texture_version: 1,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn get_or_update(
+        &mut self,
+        material_id: MaterialId,
+        material: &dyn Material,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &mut TextureStore,
+        runtime_textures: &mut Tex2DRegistry,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        white_texture: TextureHandle,
+        material_sampler: SamplerHandle,
+    ) -> Option<BindGroupHandle> {
+        let texture_bindings = self.resolve_material_textures(
+            material,
+            gpu,
+            textures,
+            runtime_textures,
+            white_texture,
+            material_sampler,
+        );
+        let signature = material.gpu_signature_for_textures(&texture_bindings);
+
+        if let Some(entry) = self.entries.get(&material_id) {
+            if entry.signature == signature {
+                return Some(entry.bind_group);
+            }
+        }
+
+        if let Some(entry) = self.entries.remove(&material_id) {
+            let _ = buffers.destroy(entry.buffer);
+            let _ = bind_groups.destroy_group(entry.bind_group);
+        }
+
+        let (buffer, bind_group) = material.create_gpu_bind_group_with_textures(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            texture_bindings,
+        )?;
+
+        self.entries.insert(
+            material_id,
+            MaterialBindGroupEntry {
+                buffer,
+                bind_group,
+                signature,
+            },
+        );
+        Some(bind_group)
+    }
+
+    fn resolve_material_textures(
+        &mut self,
+        material: &dyn Material,
+        gpu: &GpuDevice,
+        textures: &mut TextureStore,
+        runtime_textures: &mut Tex2DRegistry,
+        white_texture: TextureHandle,
+        material_sampler: SamplerHandle,
+    ) -> MaterialTextureBindings {
+        let mut ready_mask = 0;
+        let mut versions = [0; PBR_TEXTURE_SLOT_COUNT];
+
+        let (base, base_ready, base_version) = if let Some(runtime_texture) =
+            material.base_runtime_texture()
+        {
+            self.texture_for_runtime_material(
+                runtime_texture,
+                gpu,
+                textures,
+                runtime_textures,
+                white_texture,
+            )
+        } else {
+            self.texture_for_asset_material(material.base_texture(), gpu, textures, white_texture)
+        };
+        if base_ready {
+            ready_mask |= PBR_TEXTURE_BASE_COLOR;
+            versions[0] = base_version;
+        }
+
+        let (normal, normal_ready, normal_version) = self.texture_for_asset_material(
+            material.normal_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if normal_ready {
+            ready_mask |= PBR_TEXTURE_NORMAL;
+            versions[1] = normal_version;
+        }
+
+        let (metallic_roughness, mr_ready, mr_version) = self.texture_for_asset_material(
+            material.metallic_roughness_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if mr_ready {
+            ready_mask |= PBR_TEXTURE_METALLIC_ROUGHNESS;
+            versions[2] = mr_version;
+        }
+
+        let (occlusion, occlusion_ready, occlusion_version) = self.texture_for_asset_material(
+            material.occlusion_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if occlusion_ready {
+            ready_mask |= PBR_TEXTURE_OCCLUSION;
+            versions[3] = occlusion_version;
+        }
+
+        let (emissive, emissive_ready, emissive_version) = self.texture_for_asset_material(
+            material.emissive_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if emissive_ready {
+            ready_mask |= PBR_TEXTURE_EMISSIVE;
+            versions[4] = emissive_version;
+        }
+
+        let (alpha, alpha_ready, alpha_version) =
+            self.texture_for_asset_material(material.alpha_texture(), gpu, textures, white_texture);
+        if alpha_ready {
+            ready_mask |= crate::material::PBR_TEXTURE_ALPHA;
+            versions[5] = alpha_version;
+        }
+
+        MaterialTextureBindings {
+            base,
+            normal,
+            metallic_roughness,
+            occlusion,
+            emissive,
+            alpha,
+            sampler: material_sampler,
+            ready_mask,
+            versions,
+        }
+    }
+
+    pub fn cleanup_stale(
+        &mut self,
+        live_materials: &HashSet<MaterialId>,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+    ) -> usize {
+        let stale = self
+            .entries
+            .keys()
+            .copied()
+            .filter(|material| !live_materials.contains(material))
+            .collect::<Vec<_>>();
+        let count = stale.len();
+        for material in stale {
+            if let Some(entry) = self.entries.remove(&material) {
+                let _ = buffers.destroy(entry.buffer);
+                let _ = bind_groups.destroy_group(entry.bind_group);
+            }
+        }
+        count
+    }
+
+    fn texture_for_asset_material(
+        &mut self,
+        base_texture: Option<&Handle<Image>>,
+        gpu: &GpuDevice,
+        textures: &mut TextureStore,
+        white_texture: TextureHandle,
+    ) -> (TextureHandle, bool, u64) {
+        let Some(base_texture) = base_texture else {
+            return (white_texture, false, 0);
+        };
+        let Some(image) = base_texture.get() else {
+            return (white_texture, false, 0);
+        };
+        let Some(signature) = texture_signature(&image) else {
+            return (white_texture, false, 0);
+        };
+
+        let id = base_texture.id();
+        if let Some(entry) = self.textures.get(&id) {
+            if entry.signature == signature {
+                return (entry.texture, true, entry.version);
+            }
+        }
+
+        if let Some(entry) = self.textures.remove(&id) {
+            let _ = textures.destroy(entry.texture);
+        }
+
+        let Some(texture) = upload_image_texture(gpu, textures, &image) else {
+            return (white_texture, false, 0);
+        };
+        let version = self.next_texture_version;
+        self.next_texture_version = self.next_texture_version.saturating_add(1).max(1);
+        self.textures.insert(
+            id,
+            MaterialTextureEntry {
+                texture,
+                signature,
+                version,
+            },
+        );
+        (texture, true, version)
+    }
+
+    fn texture_for_runtime_material(
+        &mut self,
+        base_texture: GpuHandle<RuntimeTexture>,
+        gpu: &GpuDevice,
+        textures: &mut TextureStore,
+        runtime_textures: &mut Tex2DRegistry,
+        white_texture: TextureHandle,
+    ) -> (TextureHandle, bool, u64) {
+        let Some(texture) = runtime_textures.ensure_gpu_texture(base_texture, gpu, textures) else {
+            return (white_texture, false, 0);
+        };
+        (texture, true, base_texture.to_bits())
+    }
+}
+
+impl Default for MaterialBindGroupStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn texture_signature(image: &Image) -> Option<MaterialTextureSignature> {
+    if !image.is_data_complete() {
+        return None;
+    }
+
+    let mut hasher = DefaultHasher::new();
+    image.width.hash(&mut hasher);
+    image.height.hash(&mut hasher);
+    image_format_key(image.format).hash(&mut hasher);
+    image.mip_count().hash(&mut hasher);
+    image.data.hash(&mut hasher);
+    for level in 1..image.mip_count() {
+        let mip = image.mip_level(level)?;
+        mip.width.hash(&mut hasher);
+        mip.height.hash(&mut hasher);
+        mip.data.hash(&mut hasher);
+    }
+
+    Some(MaterialTextureSignature {
+        width: image.width,
+        height: image.height,
+        format: image_format_key(image.format),
+        data_hash: hasher.finish(),
+    })
+}
+
+fn image_format_key(format: ImageFormat) -> u8 {
+    match format {
+        ImageFormat::Rgba8 => 0,
+        ImageFormat::Bc7 => 1,
+        ImageFormat::Astc4x4 => 2,
+        ImageFormat::Etc2 => 3,
+    }
+}
+
+fn upload_image_texture(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    image: &Image,
+) -> Option<TextureHandle> {
+    if !image.is_data_complete() {
+        return None;
+    }
+
+    let texture_format = image_wgpu_format(image.format);
+    if !gpu.features().contains(texture_format.required_features()) {
+        return None;
+    }
+
+    let label = format!("material_texture_{}x{}", image.width, image.height);
+    let handle = textures.create(
+        gpu,
+        &acacia_gpu::TextureDescriptor {
+            label: &label,
+            size: wgpu::Extent3d {
+                width: image.width,
+                height: image.height,
+                depth_or_array_layers: 1,
+            },
+            format: texture_format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            mip_level_count: image.mip_count(),
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+        },
+    );
+
+    for level in 0..image.mip_count() {
+        let mip = image.mip_level(level)?;
+        if textures
+            .write_mip(
+                gpu,
+                handle,
+                level,
+                mip.data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
+                    rows_per_image: Some(image.format.rows_per_image(mip.height)),
+                },
+                wgpu::Extent3d {
+                    width: mip.width,
+                    height: mip.height,
+                    depth_or_array_layers: 1,
+                },
+            )
+            .is_err()
+        {
+            let _ = textures.destroy(handle);
+            return None;
+        }
+    }
+
+    Some(handle)
+}
+
+fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
+    match format {
+        ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
+        ImageFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
+        ImageFormat::Astc4x4 => wgpu::TextureFormat::Astc {
+            block: wgpu::AstcBlock::B4x4,
+            channel: wgpu::AstcChannel::UnormSrgb,
+        },
+        ImageFormat::Etc2 => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct ModelBindGroupEntry {
+    buffer: BufferHandle,
+    bind_group: BindGroupHandle,
+}
+
+/// Reusable per-entity model matrix GPU bindings.
+pub struct ModelBindGroupStore {
+    entries: HashMap<Entity, ModelBindGroupEntry>,
+}
+
+impl Resource for ModelBindGroupStore {}
+
+impl ModelBindGroupStore {
+    pub fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+        }
+    }
+
+    pub fn get_or_update(
+        &mut self,
+        entity: Entity,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        layout: BindGroupLayoutHandle,
+        model_matrix: &Mat4,
+    ) -> BindGroupHandle {
+        if let Some(entry) = self.entries.get(&entity) {
+            let cols = model_matrix.to_cols_array_2d();
+            let data = bytemuck::bytes_of(&cols);
+            if buffers.write(gpu, entry.buffer, 0, data).is_ok() {
+                return entry.bind_group;
+            }
+        }
+
+        if let Some(entry) = self.entries.remove(&entity) {
+            let _ = buffers.destroy(entry.buffer);
+            let _ = bind_groups.destroy_group(entry.bind_group);
+        }
+
+        let (buffer, bind_group) =
+            create_model_bind_group(gpu, buffers, bind_groups, layout, model_matrix);
+        self.entries
+            .insert(entity, ModelBindGroupEntry { buffer, bind_group });
+        bind_group
+    }
+
+    pub fn cleanup_stale(
+        &mut self,
+        live_entities: &HashSet<Entity>,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+    ) -> usize {
+        let stale = self
+            .entries
+            .keys()
+            .copied()
+            .filter(|entity| !live_entities.contains(entity))
+            .collect::<Vec<_>>();
+        let count = stale.len();
+        for entity in stale {
+            if let Some(entry) = self.entries.remove(&entity) {
+                let _ = buffers.destroy(entry.buffer);
+                let _ = bind_groups.destroy_group(entry.bind_group);
+            }
+        }
+        count
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+impl Default for ModelBindGroupStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// ECS resource holding sorted draw lists for the current frame.
+pub struct DrawLists {
+    pub unlit: Vec<DrawCommand>,
+    pub lit: Vec<DrawCommand>,
+    pub gbuffer: Vec<DrawCommand>,
+    pub stylized: Vec<DrawCommand>,
+    pub transparent: Vec<DrawCommand>,
+}
+
+impl Resource for DrawLists {}
+
+impl DrawLists {
+    pub fn new() -> Self {
+        Self {
+            unlit: Vec::new(),
+            lit: Vec::new(),
+            gbuffer: Vec::new(),
+            stylized: Vec::new(),
+            transparent: Vec::new(),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.unlit.clear();
+        self.lit.clear();
+        self.gbuffer.clear();
+        self.stylized.clear();
+        self.transparent.clear();
+    }
+
+    /// Sort each draw list bucket by sort key.
+    pub fn sort(&mut self) {
+        self.unlit.sort_by_key(|cmd| cmd.sort_key);
+        self.lit.sort_by_key(|cmd| cmd.sort_key);
+        self.gbuffer.sort_by_key(|cmd| cmd.sort_key);
+        self.stylized.sort_by_key(|cmd| cmd.sort_key);
+        self.transparent.sort_by_key(|cmd| cmd.sort_key);
+    }
+
+    pub fn rebuild_indirect_draws(&mut self, indirect: &mut IndirectDrawBuffer) {
+        indirect.clear();
+        for cmd in self
+            .gbuffer
+            .iter_mut()
+            .chain(self.unlit.iter_mut())
+            .chain(self.lit.iter_mut())
+            .chain(self.stylized.iter_mut())
+            .chain(self.transparent.iter_mut())
+        {
+            cmd.indirect_args_offset = indirect.push_draw(
+                cmd.entity_index,
+                DrawIndexedIndirectArgs {
+                    index_count: cmd.gpu_mesh.index_count,
+                    instance_count: 1,
+                    first_index: 0,
+                    base_vertex: 0,
+                    first_instance: 0,
+                },
+            );
+        }
+    }
+}
+
+impl Default for DrawLists {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Create a bind group layout for per-object model matrix (group 2).
+pub fn create_model_bind_group_layout(
+    gpu: &GpuDevice,
+    bind_groups: &mut BindGroupStore,
+) -> BindGroupLayoutHandle {
+    bind_groups.create_layout(
+        gpu,
+        &wgpu::BindGroupLayoutDescriptor {
+            label: Some("model_matrix"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        },
+    )
+}
+
+/// Create a model matrix buffer and bind group for a single draw command.
+pub fn create_model_bind_group(
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+    bind_groups: &mut BindGroupStore,
+    layout: BindGroupLayoutHandle,
+    model_matrix: &Mat4,
+) -> (BufferHandle, BindGroupHandle) {
+    let cols = model_matrix.to_cols_array_2d();
+    let data = bytemuck::bytes_of(&cols);
+    let buffer = buffers.create_init(
+        gpu,
+        "model_matrix",
+        data,
+        wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    );
+    let textures = TextureStore::new();
+    let samplers = SamplerCache::new();
+    let bind_group = bind_groups
+        .create_group(
+            gpu,
+            layout,
+            &[BindGroupEntry::Buffer {
+                binding: 0,
+                handle: buffer,
+            }],
+            buffers,
+            &textures,
+            &samplers,
+        )
+        .expect("failed to create model bind group");
+    (buffer, bind_group)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draw_lists_clear() {
+        let mut lists = DrawLists::new();
+        assert!(lists.unlit.is_empty());
+        assert!(lists.lit.is_empty());
+        assert!(lists.gbuffer.is_empty());
+        lists.clear();
+        assert!(lists.unlit.is_empty());
+    }
+
+    #[test]
+    fn draw_command_prefers_vertex_buffer_override() {
+        let gpu_mesh = GpuMesh {
+            vertex_buffer: BufferHandle::PLACEHOLDER,
+            index_buffer: BufferHandle::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: acacia_mesh::VertexFormat::Position,
+        };
+        let override_buffer = unsafe { BufferHandle::from_bits(1 << 32) };
+        let cmd = DrawCommand {
+            entity_index: 0,
+            gpu_mesh,
+            vertex_buffer_override: Some(override_buffer),
+            model_matrix: Mat4::IDENTITY,
+            material_bind_groups: MaterialPassBindGroups::for_passes(
+                MaterialPassMask::FORWARD,
+                BindGroupHandle::PLACEHOLDER,
+            ),
+            model_bind_group: BindGroupHandle::PLACEHOLDER,
+            alpha_mode: AlphaMode::Opaque,
+            pipeline_kind: MaterialPipelineKind::Unlit,
+            material_passes: MaterialPassMask::FORWARD,
+            casts_shadows: true,
+            indirect_args_offset: None,
+            sort_key: SortKey::default(),
+        };
+
+        assert_eq!(cmd.vertex_buffer(), override_buffer);
+        assert_eq!(
+            cmd.material_bind_group_for(MaterialPassMask::FORWARD),
+            Some(BindGroupHandle::PLACEHOLDER)
+        );
+        assert_eq!(cmd.material_bind_group_for(MaterialPassMask::GBUFFER), None);
+    }
+
+    #[test]
+    fn texture_signature_includes_mip_data() {
+        let mut image = Image {
+            width: 2,
+            height: 2,
+            format: ImageFormat::Rgba8,
+            data: vec![255; 16],
+            mips: vec![acacia_image::ImageMip {
+                width: 1,
+                height: 1,
+                data: vec![128; 4],
+            }],
+        };
+
+        let first = texture_signature(&image).expect("valid image");
+        image.mips[0].data[0] = 64;
+        let second = texture_signature(&image).expect("valid image");
+        assert_ne!(first.data_hash, second.data_hash);
+    }
+
+    #[test]
+    fn texture_signature_rejects_incomplete_mip_data() {
+        let image = Image {
+            width: 4,
+            height: 4,
+            format: ImageFormat::Bc7,
+            data: vec![0; 16],
+            mips: vec![acacia_image::ImageMip {
+                width: 2,
+                height: 2,
+                data: vec![0; 15],
+            }],
+        };
+
+        assert!(texture_signature(&image).is_none());
+    }
+
+    #[test]
+    fn compressed_image_formats_map_to_gpu_formats() {
+        assert_eq!(
+            image_wgpu_format(ImageFormat::Bc7),
+            wgpu::TextureFormat::Bc7RgbaUnormSrgb
+        );
+        assert_eq!(
+            image_wgpu_format(ImageFormat::Etc2),
+            wgpu::TextureFormat::Etc2Rgba8UnormSrgb
+        );
+        assert_eq!(
+            image_wgpu_format(ImageFormat::Astc4x4),
+            wgpu::TextureFormat::Astc {
+                block: wgpu::AstcBlock::B4x4,
+                channel: wgpu::AstcChannel::UnormSrgb,
+            }
+        );
+    }
+}

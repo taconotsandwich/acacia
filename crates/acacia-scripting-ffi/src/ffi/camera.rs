@@ -1,0 +1,1235 @@
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::{FfiEntity, FfiVec3};
+
+/// Default perspective FoV (60 degrees) used when the real value is unavailable.
+const DEFAULT_FOV: f32 = std::f32::consts::FRAC_PI_3;
+
+/// FFI-safe camera component with flat fields (no nested enum).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiCamera {
+    pub fov: f32,
+    pub aspect: f32,
+    pub orthographic_size: f32,
+    pub near: f32,
+    pub far: f32,
+    pub clear_color_r: f32,
+    pub clear_color_g: f32,
+    pub clear_color_b: f32,
+    pub clear_color_a: f32,
+    pub viewport_x: f32,
+    pub viewport_y: f32,
+    pub viewport_width: f32,
+    pub viewport_height: f32,
+    pub priority: i32,
+    pub target_texture: u64,
+    pub culling_mask: u32,
+    pub enabled: u8,
+    pub projection_type: FfiProjectionType,
+    pub clear_mode: FfiCameraClearMode,
+    pub render_type: FfiCameraRenderType,
+}
+
+/// FFI-safe projection type enum.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiProjectionType(pub u8);
+
+impl FfiProjectionType {
+    pub const PERSPECTIVE: Self = Self(0);
+    pub const ORTHOGRAPHIC: Self = Self(1);
+}
+
+/// FFI-safe camera clear mode enum.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiCameraClearMode(pub u8);
+
+impl FfiCameraClearMode {
+    pub const SKYBOX: Self = Self(0);
+    pub const SOLID_COLOR: Self = Self(1);
+    pub const DEPTH_ONLY: Self = Self(2);
+    pub const DONT_CLEAR: Self = Self(3);
+}
+
+/// FFI-safe camera render type enum.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiCameraRenderType(pub u8);
+
+impl FfiCameraRenderType {
+    pub const BASE: Self = Self(0);
+    pub const OVERLAY: Self = Self(1);
+}
+
+impl Default for FfiCamera {
+    fn default() -> Self {
+        acacia_render::Camera::default().into()
+    }
+}
+
+fn render_type_to_ffi(render_type: acacia_render::CameraRenderType) -> FfiCameraRenderType {
+    match render_type {
+        acacia_render::CameraRenderType::Base => FfiCameraRenderType::BASE,
+        acacia_render::CameraRenderType::Overlay => FfiCameraRenderType::OVERLAY,
+    }
+}
+
+fn render_type_from_ffi(render_type: FfiCameraRenderType) -> acacia_render::CameraRenderType {
+    match render_type {
+        FfiCameraRenderType::OVERLAY => acacia_render::CameraRenderType::Overlay,
+        _ => acacia_render::CameraRenderType::Base,
+    }
+}
+
+fn clear_mode_to_ffi(mode: acacia_render::CameraClearMode) -> FfiCameraClearMode {
+    match mode {
+        acacia_render::CameraClearMode::Skybox => FfiCameraClearMode::SKYBOX,
+        acacia_render::CameraClearMode::SolidColor => FfiCameraClearMode::SOLID_COLOR,
+        acacia_render::CameraClearMode::DepthOnly => FfiCameraClearMode::DEPTH_ONLY,
+        acacia_render::CameraClearMode::DontClear => FfiCameraClearMode::DONT_CLEAR,
+    }
+}
+
+fn clear_mode_from_ffi(mode: FfiCameraClearMode) -> acacia_render::CameraClearMode {
+    match mode {
+        FfiCameraClearMode::SOLID_COLOR => acacia_render::CameraClearMode::SolidColor,
+        FfiCameraClearMode::DEPTH_ONLY => acacia_render::CameraClearMode::DepthOnly,
+        FfiCameraClearMode::DONT_CLEAR => acacia_render::CameraClearMode::DontClear,
+        _ => acacia_render::CameraClearMode::Skybox,
+    }
+}
+
+fn ffi_camera_from_parts(
+    cam: &acacia_render::Camera,
+    fov: f32,
+    aspect: f32,
+    orthographic_size: f32,
+    near: f32,
+    far: f32,
+    projection_type: FfiProjectionType,
+) -> FfiCamera {
+    FfiCamera {
+        fov,
+        aspect,
+        orthographic_size,
+        near,
+        far,
+        clear_color_r: cam.clear_color[0],
+        clear_color_g: cam.clear_color[1],
+        clear_color_b: cam.clear_color[2],
+        clear_color_a: cam.clear_color[3],
+        viewport_x: cam.viewport.x,
+        viewport_y: cam.viewport.y,
+        viewport_width: cam.viewport.width,
+        viewport_height: cam.viewport.height,
+        priority: cam.priority,
+        target_texture: cam.target_texture,
+        culling_mask: cam.culling_mask,
+        enabled: if cam.enabled { 1 } else { 0 },
+        projection_type,
+        clear_mode: clear_mode_to_ffi(cam.clear_mode),
+        render_type: render_type_to_ffi(cam.render_type),
+    }
+}
+
+impl From<acacia_render::Camera> for FfiCamera {
+    fn from(cam: acacia_render::Camera) -> Self {
+        match cam.projection {
+            acacia_render::Projection::Perspective {
+                fov_y,
+                aspect,
+                near,
+                far,
+            } => ffi_camera_from_parts(
+                &cam,
+                fov_y,
+                aspect,
+                20.0,
+                near,
+                far,
+                FfiProjectionType::PERSPECTIVE,
+            ),
+            acacia_render::Projection::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            } => ffi_camera_from_parts(
+                &cam,
+                DEFAULT_FOV,
+                ((right - left) / (top - bottom).max(1e-6)).max(1e-6),
+                (top - bottom).abs().max(1e-6),
+                near,
+                far,
+                FfiProjectionType::ORTHOGRAPHIC,
+            ),
+        }
+    }
+}
+
+impl From<FfiCamera> for acacia_render::Camera {
+    fn from(ffi: FfiCamera) -> Self {
+        let aspect = if ffi.aspect.is_finite() && ffi.aspect > 1e-6 {
+            ffi.aspect
+        } else {
+            16.0 / 9.0
+        };
+        let projection = if ffi.projection_type == FfiProjectionType::ORTHOGRAPHIC {
+            let height = if ffi.orthographic_size.is_finite() && ffi.orthographic_size > 1e-6 {
+                ffi.orthographic_size
+            } else {
+                20.0
+            };
+            let width = height * aspect;
+            acacia_render::Projection::Orthographic {
+                left: -width * 0.5,
+                right: width * 0.5,
+                bottom: -height * 0.5,
+                top: height * 0.5,
+                near: ffi.near,
+                far: ffi.far,
+            }
+        } else {
+            let fov_y = if ffi.fov > 1e-6 { ffi.fov } else { DEFAULT_FOV };
+            acacia_render::Projection::Perspective {
+                fov_y,
+                aspect,
+                near: ffi.near,
+                far: ffi.far,
+            }
+        };
+        acacia_render::Camera {
+            projection,
+            priority: ffi.priority,
+            enabled: ffi.enabled != 0,
+            clear_mode: clear_mode_from_ffi(ffi.clear_mode),
+            render_type: render_type_from_ffi(ffi.render_type),
+            clear_color: [
+                ffi.clear_color_r,
+                ffi.clear_color_g,
+                ffi.clear_color_b,
+                ffi.clear_color_a,
+            ],
+            viewport: acacia_render::CameraViewport {
+                x: ffi.viewport_x,
+                y: ffi.viewport_y,
+                width: ffi.viewport_width,
+                height: ffi.viewport_height,
+            }
+            .sanitized(),
+            culling_mask: ffi.culling_mask,
+            target_texture: ffi.target_texture,
+        }
+    }
+}
+
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiCamera`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_get(entity: FfiEntity, out: *mut FfiCamera) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<acacia_render::Camera>(e) {
+            Some(cam) => {
+                unsafe { *out = FfiCamera::from(cam.clone()) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no Camera");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiCamera`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_set(
+    entity: FfiEntity,
+    data: *const FfiCamera,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        let ffi_cam = unsafe { *data };
+        crate::domain_commands::push_domain_command(
+            crate::domain_commands::DomainCommand::SetCamera {
+                entity: acacia_core::Entity::from(entity),
+                data: ffi_cam,
+            },
+        );
+        return StatusCode::Ok;
+    }
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let ffi_cam = unsafe { *data };
+        let cam: acacia_render::Camera = ffi_cam.into();
+        world.add_component(e, cam);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiEntity`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_get_main(out: *mut FfiEntity) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let mut best: Option<(acacia_core::Entity, i32)> = None;
+        for entity in world.all_entities() {
+            if let Some(cam) = world.get_component::<acacia_render::Camera>(entity) {
+                if cam.enabled
+                    && cam.render_type == acacia_render::CameraRenderType::Base
+                    && best.is_none_or(|(_, p)| cam.priority > p)
+                {
+                    best = Some((entity, cam.priority));
+                }
+            }
+        }
+        match best {
+            Some((entity, _)) => {
+                unsafe { *out = FfiEntity::from(entity) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("no enabled camera found");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+fn validate_base_camera(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+) -> Result<(), StatusCode> {
+    if !world.is_alive(entity) {
+        set_last_error("entity is not alive");
+        return Err(StatusCode::EntityDead);
+    }
+
+    let Some(camera) = world.get_component::<acacia_render::Camera>(entity) else {
+        set_last_error("entity has no Camera");
+        return Err(StatusCode::ComponentNotFound);
+    };
+
+    if camera.render_type != acacia_render::CameraRenderType::Base {
+        set_last_error("camera stack owner must use CameraRenderType.Base");
+        return Err(StatusCode::InvalidArgument);
+    }
+
+    Ok(())
+}
+
+fn validate_overlay_camera(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+) -> Result<(), StatusCode> {
+    if !world.is_alive(entity) {
+        set_last_error("overlay entity is not alive");
+        return Err(StatusCode::EntityDead);
+    }
+
+    let Some(camera) = world.get_component::<acacia_render::Camera>(entity) else {
+        set_last_error("overlay entity has no Camera");
+        return Err(StatusCode::ComponentNotFound);
+    };
+
+    if camera.render_type != acacia_render::CameraRenderType::Overlay {
+        set_last_error("overlay camera must use CameraRenderType.Overlay");
+        return Err(StatusCode::InvalidArgument);
+    }
+
+    Ok(())
+}
+
+fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render::CameraOverlayStack {
+    if world
+        .get_resource::<acacia_render::CameraOverlayStack>()
+        .is_none()
+    {
+        world.insert_resource(acacia_render::CameraOverlayStack::default());
+    }
+    world.resource_mut::<acacia_render::CameraOverlayStack>()
+}
+
+/// Get the number of overlay cameras assigned to a base camera.
+#[no_mangle]
+pub extern "C" fn acacia_camera_get_overlay_count(entity: FfiEntity) -> i32 {
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return 0;
+        }
+        world
+            .get_resource::<acacia_render::CameraOverlayStack>()
+            .map(|stack| stack.overlays(e).len() as i32)
+            .unwrap_or(0)
+    })
+    .unwrap_or_default()
+}
+
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiEntity`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_get_overlay(
+    entity: FfiEntity,
+    index: i32,
+    out: *mut FfiEntity,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if index < 0 {
+        set_last_error("overlay index must be non-negative");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if let Err(status) = validate_base_camera(world, e) {
+            return status;
+        }
+
+        let Some(stack) = world.get_resource::<acacia_render::CameraOverlayStack>() else {
+            set_last_error("overlay index out of range");
+            return StatusCode::InvalidArgument;
+        };
+
+        let overlays = stack.overlays(e);
+        let idx = index as usize;
+        if idx >= overlays.len() {
+            set_last_error("overlay index out of range");
+            return StatusCode::InvalidArgument;
+        }
+
+        unsafe { *out = FfiEntity::from(overlays[idx]) };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_camera_add_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
+    let base = acacia_core::Entity::from(entity);
+    let overlay_entity = acacia_core::Entity::from(overlay);
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            if let Err(status) = validate_base_camera(world, base) {
+                return status;
+            }
+            if let Err(status) = validate_overlay_camera(world, overlay_entity) {
+                return status;
+            }
+            if base == overlay_entity {
+                set_last_error("base camera cannot be added to its own overlay stack");
+                return StatusCode::InvalidArgument;
+            }
+
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::AddCameraOverlay {
+                    entity: base,
+                    overlay: overlay_entity,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
+    match with_world_mut(|world| {
+        if let Err(status) = validate_base_camera(world, base) {
+            return status;
+        }
+        if let Err(status) = validate_overlay_camera(world, overlay_entity) {
+            return status;
+        }
+        if base == overlay_entity {
+            set_last_error("base camera cannot be added to its own overlay stack");
+            return StatusCode::InvalidArgument;
+        }
+
+        ensure_overlay_stack(world).add_overlay(base, overlay_entity);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_camera_remove_overlay(
+    entity: FfiEntity,
+    overlay: FfiEntity,
+) -> StatusCode {
+    let base = acacia_core::Entity::from(entity);
+    let overlay_entity = acacia_core::Entity::from(overlay);
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            if let Err(status) = validate_base_camera(world, base) {
+                return status;
+            }
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::RemoveCameraOverlay {
+                    entity: base,
+                    overlay: overlay_entity,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
+    match with_world_mut(|world| {
+        if let Err(status) = validate_base_camera(world, base) {
+            return status;
+        }
+        ensure_overlay_stack(world).remove_overlay(base, overlay_entity);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_camera_clear_overlays(entity: FfiEntity) -> StatusCode {
+    let base = acacia_core::Entity::from(entity);
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            if let Err(status) = validate_base_camera(world, base) {
+                return status;
+            }
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::ClearCameraOverlayStack { entity: base },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
+    match with_world_mut(|world| {
+        if let Err(status) = validate_base_camera(world, base) {
+            return status;
+        }
+        ensure_overlay_stack(world).clear(base);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `world_point` must point to a valid, readable `FfiVec3`.
+/// `out` must point to a valid, writable `FfiVec3`. Neither must be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_world_to_screen(
+    entity: FfiEntity,
+    world_point: *const FfiVec3,
+    viewport_w: f32,
+    viewport_h: f32,
+    out: *mut FfiVec3,
+) -> StatusCode {
+    if world_point.is_null() || out.is_null() {
+        set_last_error("null pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let cam = match world.get_component::<acacia_render::Camera>(e) {
+            Some(c) => c.clone(),
+            None => {
+                set_last_error("entity has no Camera");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+        let gt = match world.get_component::<acacia_ecs::GlobalTransform>(e) {
+            Some(t) => *t,
+            None => {
+                set_last_error("entity has no GlobalTransform");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+
+        let wp: glam::Vec3 = unsafe { (*world_point).into() };
+        let view = cam.view_matrix(&gt);
+        let proj = cam.projection_matrix();
+        let vp = proj * view;
+        let clip = vp * glam::Vec4::new(wp.x, wp.y, wp.z, 1.0);
+
+        if clip.w.abs() < 1e-6 {
+            set_last_error("point is at camera position");
+            return StatusCode::InvalidArgument;
+        }
+
+        let ndc = glam::Vec3::new(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
+        let screen_x = (ndc.x + 1.0) * 0.5 * viewport_w;
+        let screen_y = (1.0 - ndc.y) * 0.5 * viewport_h;
+        let depth = ndc.z;
+
+        unsafe {
+            *out = FfiVec3 {
+                x: screen_x,
+                y: screen_y,
+                z: depth,
+            }
+        };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `screen_point` must point to a valid, readable `FfiVec3`.
+/// `out` must point to a valid, writable `FfiVec3`. Neither must be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_screen_to_world(
+    entity: FfiEntity,
+    screen_point: *const FfiVec3,
+    viewport_w: f32,
+    viewport_h: f32,
+    out: *mut FfiVec3,
+) -> StatusCode {
+    if screen_point.is_null() || out.is_null() {
+        set_last_error("null pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let cam = match world.get_component::<acacia_render::Camera>(e) {
+            Some(c) => c.clone(),
+            None => {
+                set_last_error("entity has no Camera");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+        let gt = match world.get_component::<acacia_ecs::GlobalTransform>(e) {
+            Some(t) => *t,
+            None => {
+                set_last_error("entity has no GlobalTransform");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+
+        let sp: glam::Vec3 = unsafe { (*screen_point).into() };
+        let ndc_x = sp.x / viewport_w * 2.0 - 1.0;
+        let ndc_y = 1.0 - sp.y / viewport_h * 2.0;
+        let depth = sp.z;
+
+        let view = cam.view_matrix(&gt);
+        let proj = cam.projection_matrix();
+        let vp = proj * view;
+
+        if vp.determinant().abs() < 1e-10 {
+            set_last_error("view-projection matrix is not invertible");
+            return StatusCode::InternalError;
+        }
+
+        let inv_vp = vp.inverse();
+        let clip = glam::Vec4::new(ndc_x, ndc_y, depth, 1.0);
+        let world_h = inv_vp * clip;
+
+        if world_h.w.abs() < 1e-6 {
+            set_last_error("degenerate projection");
+            return StatusCode::InternalError;
+        }
+
+        let world_pos = glam::Vec3::new(
+            world_h.x / world_h.w,
+            world_h.y / world_h.w,
+            world_h.z / world_h.w,
+        );
+
+        unsafe { *out = FfiVec3::from(world_pos) };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Get the camera's culling mask bitmask.
+///
+/// Returns `u32::MAX` (all layers visible) as default if no Camera component
+/// is found or no world is set.
+///
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_get_culling_mask(entity: FfiEntity) -> u32 {
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return u32::MAX;
+        }
+        world
+            .get_component::<acacia_render::Camera>(e)
+            .map(|camera| camera.culling_mask)
+            .unwrap_or(u32::MAX)
+    })
+    .unwrap_or(u32::MAX)
+}
+
+/// Set the camera's culling mask bitmask.
+///
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera_set_culling_mask(
+    entity: FfiEntity,
+    mask: u32,
+) -> StatusCode {
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            let mut data = world
+                .get_component::<acacia_render::Camera>(e)
+                .cloned()
+                .map(FfiCamera::from)
+                .unwrap_or_default();
+            data.culling_mask = mask;
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::SetCamera { entity: e, data },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let mut camera = world
+            .get_component::<acacia_render::Camera>(e)
+            .cloned()
+            .unwrap_or_default();
+        camera.culling_mask = mask;
+        world.add_component(e, camera);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acacia_ecs::world::World;
+
+    use super::*;
+    use acacia_scripting_core::ffi::entity::acacia_entity_create;
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+    fn setup_world() -> World {
+        let mut world = World::new();
+        world.register_component::<acacia_render::Camera>("Camera");
+        world
+    }
+
+    #[test]
+    fn ffi_camera_layout_matches_generated_contract() {
+        assert_eq!(std::mem::size_of::<FfiCamera>(), 72);
+        assert_eq!(std::mem::offset_of!(FfiCamera, fov), 0);
+        assert_eq!(std::mem::offset_of!(FfiCamera, aspect), 4);
+        assert_eq!(std::mem::offset_of!(FfiCamera, orthographic_size), 8);
+        assert_eq!(std::mem::offset_of!(FfiCamera, near), 12);
+        assert_eq!(std::mem::offset_of!(FfiCamera, far), 16);
+        assert_eq!(std::mem::offset_of!(FfiCamera, clear_color_r), 20);
+        assert_eq!(std::mem::offset_of!(FfiCamera, clear_color_g), 24);
+        assert_eq!(std::mem::offset_of!(FfiCamera, clear_color_b), 28);
+        assert_eq!(std::mem::offset_of!(FfiCamera, clear_color_a), 32);
+        assert_eq!(std::mem::offset_of!(FfiCamera, viewport_x), 36);
+        assert_eq!(std::mem::offset_of!(FfiCamera, viewport_y), 40);
+        assert_eq!(std::mem::offset_of!(FfiCamera, viewport_width), 44);
+        assert_eq!(std::mem::offset_of!(FfiCamera, viewport_height), 48);
+        assert_eq!(std::mem::offset_of!(FfiCamera, priority), 52);
+        assert_eq!(std::mem::offset_of!(FfiCamera, target_texture), 56);
+        assert_eq!(std::mem::offset_of!(FfiCamera, culling_mask), 64);
+        assert_eq!(std::mem::offset_of!(FfiCamera, enabled), 68);
+        assert_eq!(std::mem::offset_of!(FfiCamera, projection_type), 69);
+        assert_eq!(std::mem::offset_of!(FfiCamera, clear_mode), 70);
+        assert_eq!(std::mem::offset_of!(FfiCamera, render_type), 71);
+    }
+
+    #[test]
+    fn camera_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+
+        let cam = FfiCamera {
+            fov: 1.047,
+            aspect: 4.0 / 3.0,
+            orthographic_size: 20.0,
+            near: 0.1,
+            far: 1000.0,
+            priority: 5,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            clear_mode: FfiCameraClearMode::SOLID_COLOR,
+            render_type: FfiCameraRenderType::OVERLAY,
+            clear_color_r: 0.1,
+            clear_color_g: 0.2,
+            clear_color_b: 0.3,
+            clear_color_a: 1.0,
+            viewport_x: 0.25,
+            viewport_y: 0.0,
+            viewport_width: 0.5,
+            viewport_height: 1.0,
+            target_texture: 99,
+            culling_mask: 0b101,
+        };
+
+        let status = unsafe { acacia_camera_set(entity, &cam as *const FfiCamera) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut out = FfiCamera::default();
+        let status = unsafe { acacia_camera_get(entity, &mut out as *mut FfiCamera) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out.fov, 1.047);
+        assert_eq!(out.aspect, 4.0 / 3.0);
+        assert_eq!(out.orthographic_size, 20.0);
+        assert_eq!(out.near, 0.1);
+        assert_eq!(out.far, 1000.0);
+        assert_eq!(out.priority, 5);
+        assert_eq!(out.enabled, 1);
+        assert_eq!(out.projection_type, FfiProjectionType::PERSPECTIVE);
+        assert_eq!(out.clear_mode, FfiCameraClearMode::SOLID_COLOR);
+        assert_eq!(out.render_type, FfiCameraRenderType::OVERLAY);
+        assert_eq!(out.clear_color_r, 0.1);
+        assert_eq!(out.clear_color_g, 0.2);
+        assert_eq!(out.clear_color_b, 0.3);
+        assert_eq!(out.clear_color_a, 1.0);
+        assert_eq!(out.viewport_x, 0.25);
+        assert_eq!(out.viewport_y, 0.0);
+        assert_eq!(out.viewport_width, 0.5);
+        assert_eq!(out.viewport_height, 1.0);
+        assert_eq!(out.target_texture, 99);
+        assert_eq!(out.culling_mask, 0b101);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_no_component() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut out = FfiCamera::default();
+        let status = unsafe { acacia_camera_get(entity, &mut out as *mut FfiCamera) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn culling_mask_accessors_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let status = unsafe { acacia_camera_set_culling_mask(entity, 0b1010) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mask = unsafe { acacia_camera_get_culling_mask(entity) };
+        assert_eq!(mask, 0b1010);
+
+        let camera = world
+            .get_component::<acacia_render::Camera>(acacia_core::Entity::from(entity))
+            .unwrap();
+        assert_eq!(camera.culling_mask, 0b1010);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_overlay_stack_round_trips() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let base = acacia_entity_create();
+        let base_cam = FfiCamera {
+            render_type: FfiCameraRenderType::BASE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera_set(base, &base_cam) };
+
+        let overlay = acacia_entity_create();
+        let overlay_cam = FfiCamera {
+            render_type: FfiCameraRenderType::OVERLAY,
+            ..Default::default()
+        };
+        unsafe { acacia_camera_set(overlay, &overlay_cam) };
+
+        let status = acacia_camera_add_overlay(base, overlay);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_camera_get_overlay_count(base), 1);
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera_get_overlay(base, 0, &mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, overlay);
+
+        let status = acacia_camera_remove_overlay(base, overlay);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_camera_get_overlay_count(base), 0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_overlay_stack_rejects_non_overlay_camera() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let base = acacia_entity_create();
+        let base_cam = FfiCamera {
+            render_type: FfiCameraRenderType::BASE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera_set(base, &base_cam) };
+
+        let invalid_overlay = acacia_entity_create();
+        unsafe { acacia_camera_set(invalid_overlay, &base_cam) };
+
+        let status = acacia_camera_add_overlay(base, invalid_overlay);
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_null_ptr() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let status = unsafe { acacia_camera_get(entity, std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_dead_entity() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
+
+        let mut out = FfiCamera::default();
+        let status = unsafe { acacia_camera_get(entity, &mut out as *mut FfiCamera) };
+        assert_eq!(status, StatusCode::EntityDead);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_no_world() {
+        clear_world_ptr();
+        let mut out = FfiCamera::default();
+        let status = unsafe { acacia_camera_get(FfiEntity(1), &mut out as *mut FfiCamera) };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn get_main_null_ptr() {
+        let status = unsafe { acacia_camera_get_main(std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn get_main_no_world() {
+        clear_world_ptr();
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn get_main_no_cameras() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_main_picks_highest_priority() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let e1 = acacia_entity_create();
+        let cam1 = FfiCamera {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 1,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera_set(e1, &cam1) };
+
+        let e2 = acacia_entity_create();
+        let cam2 = FfiCamera {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 10,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera_set(e2, &cam2) };
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, e2);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_main_skips_disabled() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let e1 = acacia_entity_create();
+        let cam1 = FfiCamera {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 100,
+            enabled: 0,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera_set(e1, &cam1) };
+
+        let e2 = acacia_entity_create();
+        let cam2 = FfiCamera {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 1,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera_set(e2, &cam2) };
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, e2);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn world_to_screen_null_ptrs() {
+        let status = unsafe {
+            acacia_camera_world_to_screen(
+                FfiEntity(1),
+                std::ptr::null(),
+                800.0,
+                600.0,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn world_to_screen_no_world() {
+        clear_world_ptr();
+        let wp = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let mut out = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera_world_to_screen(
+                FfiEntity(1),
+                &wp as *const FfiVec3,
+                800.0,
+                600.0,
+                &mut out as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn screen_to_world_null_ptrs() {
+        let status = unsafe {
+            acacia_camera_screen_to_world(
+                FfiEntity(1),
+                std::ptr::null(),
+                800.0,
+                600.0,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn screen_to_world_no_world() {
+        clear_world_ptr();
+        let sp = FfiVec3 {
+            x: 400.0,
+            y: 300.0,
+            z: 0.5,
+        };
+        let mut out = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera_screen_to_world(
+                FfiEntity(1),
+                &sp as *const FfiVec3,
+                800.0,
+                600.0,
+                &mut out as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+}

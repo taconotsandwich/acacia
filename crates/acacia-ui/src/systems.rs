@@ -1,0 +1,1381 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_app::Time;
+use acacia_ecs::World;
+use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
+use acacia_ui_paint::{
+    BatchKind, PaintList, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
+    UiPainter, UiPipelineRes, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
+    UiTextInstance, UiWorldSpaceDrawList,
+};
+use acacia_ui_style::{ComputedStyle, Display, LengthPercentage, Overflow, StyleResolver};
+use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText, TextShaper};
+
+use crate::transition;
+
+use crate::canvas::UICanvas;
+use crate::canvas_state::{
+    UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
+};
+use crate::dom::DomTree;
+use crate::geometry_cache::{GeometryCache, NodeGeometry};
+
+// ---------------------------------------------------------------------------
+// Canvas sync: bridges UICanvas entities -> UiDocumentStore
+// ---------------------------------------------------------------------------
+
+pub fn ui_canvas_sync_system(world: &mut World) {
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+    let store_ptr: *mut UiDocumentStore = store;
+    let event_queue_ptr = world
+        .get_resource_mut::<UiEventQueue>()
+        .map(|queue| queue as *mut UiEventQueue)
+        .unwrap_or(std::ptr::null_mut());
+
+    let assets_ptr: *const UiDocumentAssets = match world.get_resource::<UiDocumentAssets>() {
+        Some(a) => a as *const UiDocumentAssets,
+        None => std::ptr::null(),
+    };
+
+    let mut active_entities: Vec<acacia_core::Entity> = Vec::new();
+
+    world.query_each::<(acacia_core::Entity, &UICanvas), ()>(|(entity, canvas)| {
+        active_entities.push(entity);
+
+        // SAFETY: UiDocumentStore and UICanvas component storage are disjoint
+        let store = unsafe { &mut *store_ptr };
+        if let Some(state) = store.get_mut(entity) {
+            let old_mode = state.render_mode;
+            let old_pixels_per_unit = state.pixels_per_unit;
+            let old_world_size = state.world_size;
+            state.render_mode = canvas.mode;
+            state.sort_order = canvas.sort_order;
+            state.target_camera = canvas.target_camera;
+            state.pixels_per_unit = canvas.pixels_per_unit;
+            state.world_size = canvas.world_size;
+            state.depth_test = canvas.depth_test;
+            state.face_camera = canvas.face_camera;
+            if old_mode != state.render_mode
+                || old_pixels_per_unit != state.pixels_per_unit
+                || old_world_size != state.world_size
+            {
+                mark_canvas_layout_dirty(state);
+            }
+            return;
+        }
+
+        // If the handle hasn't been loaded yet, try to populate it from the
+        // pre-loaded UiDocumentAssets cache.
+        if canvas.document.get().is_none()
+            && canvas.document.state() == acacia_loader::HandleState::NotLoaded
+            && !assets_ptr.is_null()
+        {
+            // SAFETY: UiDocumentAssets is a separate resource from the
+            // component storage being queried.
+            let assets = unsafe { &*assets_ptr };
+            if let Some(doc) = assets.get(canvas.document.id()) {
+                canvas.document.set_loading();
+                canvas.document.set_loaded(crate::document::UIDocument {
+                    dom: doc.dom.clone(),
+                    stylesheets: doc.stylesheets.clone(),
+                    css_hrefs: doc.css_hrefs.clone(),
+                });
+            }
+        }
+
+        if let Some(doc) = canvas.document.get() {
+            let state = build_canvas_state_from_doc(
+                &doc,
+                canvas.mode,
+                canvas.sort_order,
+                canvas.target_camera,
+                canvas.pixels_per_unit,
+                canvas.world_size,
+                canvas.depth_test,
+                canvas.face_camera,
+            );
+            push_ui_event(
+                event_queue_ptr,
+                UiEventType::Mounted,
+                entity,
+                state.dom.root,
+                [0.0, 0.0],
+                [0.0, 0.0],
+                0,
+            );
+            store.insert(entity, state);
+        }
+    });
+
+    // SAFETY: query borrow has ended
+    let store = unsafe { &mut *store_ptr };
+    let active_set: HashSet<acacia_core::Entity> = active_entities.into_iter().collect();
+    let existing_entities: Vec<_> = store.iter().map(|(&entity, _)| entity).collect();
+    for entity in existing_entities {
+        if active_set.contains(&entity) {
+            continue;
+        }
+        if let Some(state) = store.remove(entity) {
+            push_ui_event(
+                event_queue_ptr,
+                UiEventType::Unmounted,
+                entity,
+                state.dom.root,
+                [0.0, 0.0],
+                [0.0, 0.0],
+                0,
+            );
+        }
+    }
+}
+
+fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
+    for node in &mut state.dom.nodes {
+        node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+        node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+    }
+    state.shaped_text.clear();
+    state.geometry_cache.clear();
+}
+
+fn build_canvas_state_from_doc(
+    doc: &crate::document::UIDocument,
+    mode: crate::canvas::RenderMode,
+    sort_order: i32,
+    target_camera: Option<acacia_core::Entity>,
+    pixels_per_unit: f32,
+    world_size: [f32; 2],
+    depth_test: bool,
+    face_camera: bool,
+) -> UICanvasState {
+    let mut dom = DomTree {
+        nodes: doc.dom.nodes.clone(),
+        root: doc.dom.root,
+    };
+
+    let mut layout_tree = LayoutTree::new();
+
+    for i in 0..dom.nodes.len() {
+        let style = computed_to_taffy(&dom.nodes[i].computed_style);
+        let taffy_id = layout_tree.add_node(style, i as u32);
+        dom.nodes[i].taffy_node = Some(taffy_id);
+    }
+
+    for i in 0..dom.nodes.len() {
+        let children: Vec<u32> = dom.nodes[i].children.clone();
+        for &child_idx in &children {
+            if let (Some(parent_taffy), Some(child_taffy)) = (
+                dom.nodes[i].taffy_node,
+                dom.nodes[child_idx as usize].taffy_node,
+            ) {
+                layout_tree.add_child(parent_taffy, child_taffy);
+            }
+        }
+    }
+
+    for node in &mut dom.nodes {
+        node.dirty = DirtyFlags::all();
+    }
+
+    UICanvasState {
+        dom,
+        layout_tree,
+        paint_list: PaintList::new(),
+        shaped_text: HashMap::new(),
+        stylesheets: doc.stylesheets.clone(),
+        needs_full_rebuild: true,
+        render_mode: mode,
+        sort_order,
+        target_camera,
+        pixels_per_unit,
+        world_size,
+        depth_test,
+        face_camera,
+        transitions: HashMap::new(),
+        geometry_cache: GeometryCache::new(),
+        hovered_node: None,
+        pressed_node: None,
+        compositor_opacity: HashMap::new(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Style resolution: cascade CSS rules onto dirty nodes
+// ---------------------------------------------------------------------------
+
+pub fn ui_style_resolution_system(world: &mut World) {
+    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+    for (_entity, state) in store.iter_mut() {
+        resolve_styles_for_canvas(state, time_secs);
+    }
+}
+
+fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f64) {
+    let node_count = state.dom.nodes.len();
+    for i in 0..node_count {
+        let idx = i as u32;
+        if !state.dom.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
+            continue;
+        }
+
+        let old_style = state.dom.nodes[i].computed_style.clone();
+
+        let parent_style = state.dom.nodes[i]
+            .parent
+            .map(|pi| state.dom.nodes[pi as usize].computed_style.clone());
+
+        let computed =
+            StyleResolver::resolve(&state.dom, idx, parent_style.as_ref(), &state.stylesheets);
+
+        // Detect transitions before overwriting the style.
+        if !computed.transition.is_empty() {
+            let existing = state.transitions.entry(idx).or_default();
+            transition::detect_transitions(&old_style, &computed, existing, time_secs);
+        }
+
+        state.dom.nodes[i].computed_style = computed;
+        state.dom.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
+        state.dom.nodes[i].dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+
+        let taffy_style = computed_to_taffy(&state.dom.nodes[i].computed_style);
+        if let Some(taffy_id) = state.dom.nodes[i].taffy_node {
+            state.layout_tree.set_style(taffy_id, taffy_style);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Transition tick: advance active CSS transitions each frame
+// ---------------------------------------------------------------------------
+
+pub fn ui_transition_system(world: &mut World) {
+    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+
+    for (_entity, state) in store.iter_mut() {
+        let mut empty_nodes = Vec::new();
+
+        for (&node_idx, transitions) in state.transitions.iter_mut() {
+            let node = match state.dom.nodes.get_mut(node_idx as usize) {
+                Some(n) => n,
+                None => {
+                    empty_nodes.push(node_idx);
+                    continue;
+                }
+            };
+
+            let mut any_layout = false;
+            let mut any_paint = false;
+            // Track whether a compositor-promoted opacity transition completed
+            // this frame so we can bake the final value back into the cache.
+            let mut compositor_opacity_completed = false;
+
+            transitions.retain(|ts| {
+                let elapsed = (time_secs - ts.start_time_secs) as f32;
+                let raw_t = (elapsed / ts.duration_secs).clamp(0.0, 1.0);
+                let eased_t = transition::apply_easing(ts.timing_function, raw_t);
+                let value = transition::interpolate(&ts.start_value, &ts.end_value, eased_t);
+
+                // Compositor layer promotion: opacity transitions update a
+                // separate multiplier instead of dirtying the paint cache.
+                if transition::is_compositor_promoted(&ts.property) {
+                    if let transition::AnimatableValue::Float(v) = &value {
+                        if raw_t < 1.0 {
+                            // Mid-transition: store the interpolated opacity
+                            // without marking the node dirty.
+                            state.compositor_opacity.insert(node_idx, *v);
+                            // Still apply to computed_style so reads reflect
+                            // the current value, but do NOT mark paint dirty.
+                            transition::apply_animatable(
+                                &mut node.computed_style,
+                                &ts.property,
+                                &value,
+                            );
+                            return true; // keep transition alive
+                        }
+                        // Transition complete: apply final value and schedule
+                        // a repaint so the geometry cache bakes the final
+                        // opacity into the instances.
+                        transition::apply_animatable(
+                            &mut node.computed_style,
+                            &ts.property,
+                            &value,
+                        );
+                        compositor_opacity_completed = true;
+                        return false; // remove transition
+                    }
+                }
+
+                transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
+
+                if transition::is_layout_affecting(&ts.property) {
+                    any_layout = true;
+                }
+                any_paint = true;
+
+                // Keep the transition if not yet complete.
+                raw_t < 1.0
+            });
+
+            if compositor_opacity_completed {
+                state.compositor_opacity.remove(&node_idx);
+                any_paint = true;
+            }
+
+            if any_paint {
+                node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+            }
+            if any_layout {
+                node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+                // Also update the taffy style so layout reflects the
+                // interpolated value.
+                let taffy_style = computed_to_taffy(&node.computed_style);
+                if let Some(taffy_id) = node.taffy_node {
+                    state.layout_tree.set_style(taffy_id, taffy_style);
+                }
+            }
+
+            if transitions.is_empty() {
+                empty_nodes.push(node_idx);
+            }
+        }
+
+        for idx in empty_nodes {
+            state.transitions.remove(&idx);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Layout: run Taffy at the current viewport size
+// ---------------------------------------------------------------------------
+
+pub fn ui_layout_system(world: &mut World) {
+    let (vp_w, vp_h) = viewport_size(world);
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+    for (_entity, state) in store.iter_mut() {
+        let (canvas_w, canvas_h) = canvas_layout_size(state, vp_w, vp_h);
+        let has_dirty = state
+            .dom
+            .nodes
+            .iter()
+            .any(|n| n.dirty.intersects(DirtyFlags::LAYOUT_DIRTY));
+        if !has_dirty {
+            continue;
+        }
+        state.layout_tree.compute(canvas_w, canvas_h);
+        for node in &mut state.dom.nodes {
+            if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) {
+                node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
+                node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+            }
+        }
+    }
+}
+
+fn viewport_size(world: &mut World) -> (f32, f32) {
+    if let Some(ws) = world.get_resource::<acacia_window::WindowState>() {
+        (ws.width as f32, ws.height as f32)
+    } else {
+        (1920.0, 1080.0)
+    }
+}
+
+fn canvas_layout_size(
+    state: &UICanvasState,
+    viewport_width: f32,
+    viewport_height: f32,
+) -> (f32, f32) {
+    match state.render_mode {
+        crate::canvas::RenderMode::WorldSpace => (
+            (state.world_size[0] * state.pixels_per_unit).max(1.0),
+            (state.world_size[1] * state.pixels_per_unit).max(1.0),
+        ),
+        crate::canvas::RenderMode::ScreenSpaceOverlay
+        | crate::canvas::RenderMode::ScreenSpaceCamera => (viewport_width, viewport_height),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Text shaping
+// ---------------------------------------------------------------------------
+
+pub fn ui_text_shaping_system(world: &mut World) {
+    let (vp_w, vp_h) = viewport_size(world);
+
+    let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
+        return;
+    };
+    let font_system_ptr: *mut FontSystem = font_system;
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+
+    for (_entity, state) in store.iter_mut() {
+        let (canvas_w, _) = canvas_layout_size(state, vp_w, vp_h);
+        let node_count = state.dom.nodes.len();
+        for i in 0..node_count {
+            let node = &state.dom.nodes[i];
+            if node.text_content.is_none() || !node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+                continue;
+            }
+
+            let text = match node.text_content {
+                Some(ref t) => t.clone(),
+                None => continue,
+            };
+            let font_size = node.computed_style.font_size;
+            let line_height = node.computed_style.line_height * font_size;
+            let family = node.computed_style.font_family.clone();
+            let weight = node.computed_style.font_weight;
+
+            // SAFETY: FontSystem and UiDocumentStore are disjoint resources
+            let fs = unsafe { &mut *font_system_ptr };
+            let mut shaper = TextShaper::new(fs, font_size, line_height);
+            let family_ref = if family == "sans-serif" {
+                None
+            } else {
+                Some(family.as_str())
+            };
+            let shaped = shaper.shape(fs, &text, family_ref, Some(weight), canvas_w);
+            state.shaped_text.insert(i as u32, shaped);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Paint: depth-first traversal with borders and overflow clipping
+// ---------------------------------------------------------------------------
+
+pub fn ui_paint_system(world: &mut World) {
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+
+    let mut overlay_builder = DrawListBuilder::new();
+    let mut overlay_entries = Vec::new();
+    let mut camera_entries = Vec::new();
+    let mut world_entries = Vec::new();
+
+    for (entity, state) in store.iter_mut() {
+        overlay_builder.flush();
+        let batch_start = overlay_builder.batch_len();
+
+        let mut painter = UiPainter::new();
+        paint_node_cached(
+            &state.dom,
+            &state.layout_tree,
+            &state.shaped_text,
+            &mut state.geometry_cache,
+            &state.compositor_opacity,
+            state.dom.root,
+            &mut painter,
+            &mut overlay_builder,
+        );
+        overlay_builder.flush();
+        let batch_count = overlay_builder.batch_len() - batch_start;
+
+        let entry = UiCanvasDrawEntry {
+            entity: *entity,
+            sort_order: state.sort_order,
+            target_camera: state.target_camera,
+            pixels_per_unit: state.pixels_per_unit,
+            world_size: state.world_size,
+            depth_test: state.depth_test,
+            face_camera: state.face_camera,
+            batch_start,
+            batch_count,
+        };
+        match state.render_mode {
+            crate::canvas::RenderMode::ScreenSpaceOverlay => overlay_entries.push(entry),
+            crate::canvas::RenderMode::ScreenSpaceCamera => camera_entries.push(entry),
+            crate::canvas::RenderMode::WorldSpace => world_entries.push(UiCanvasDrawEntry {
+                target_camera: None,
+                ..entry
+            }),
+        }
+
+        for node in &mut state.dom.nodes {
+            node.dirty.remove(DirtyFlags::PAINT_DIRTY);
+        }
+    }
+
+    let draw_list = overlay_builder.finish();
+    if let Some(existing) = world.get_resource_mut::<UiDrawList>() {
+        *existing = draw_list;
+    }
+
+    overlay_entries.sort_by_key(|entry| entry.sort_order);
+    camera_entries.sort_by_key(|entry| entry.sort_order);
+    world_entries.sort_by_key(|entry| entry.sort_order);
+
+    if let Some(overlay_list) = world.get_resource_mut::<UiOverlayDrawList>() {
+        overlay_list.entries = overlay_entries;
+    }
+    if let Some(sc_list) = world.get_resource_mut::<UiScreenCameraDrawList>() {
+        sc_list.entries = camera_entries;
+    }
+    if let Some(ws_list) = world.get_resource_mut::<UiWorldSpaceDrawList>() {
+        ws_list.entries = world_entries;
+    }
+}
+
+/// Walk the DOM tree depth-first, using the geometry cache for incremental
+/// paint updates. Dirty nodes re-emit their geometry and update the cache;
+/// clean nodes replay their cached instances directly.
+///
+/// Nodes with an active compositor-promoted opacity transition replay cached
+/// geometry with the alpha channel multiplied by the compositor opacity value,
+/// avoiding style resolution, layout, and tessellation.
+#[allow(clippy::too_many_arguments)]
+fn paint_node_cached(
+    dom: &DomTree,
+    layout_tree: &LayoutTree,
+    shaped_text: &HashMap<u32, ShapedText>,
+    cache: &mut GeometryCache,
+    compositor_opacity: &HashMap<u32, f32>,
+    idx: u32,
+    painter: &mut UiPainter,
+    builder: &mut DrawListBuilder,
+) {
+    let node = &dom.nodes[idx as usize];
+    let style = &node.computed_style;
+
+    if style.display == Display::None {
+        return;
+    }
+    let taffy_id = match node.taffy_node {
+        Some(id) => id,
+        None => return,
+    };
+    let layout = layout_tree.layout(taffy_id);
+
+    // Clip management always runs regardless of dirty state so that the
+    // scissor stack remains correct for child nodes.
+    let clip_pushed = style.overflow == Overflow::Hidden;
+    if clip_pushed {
+        painter.push_clip(layout.x, layout.y, layout.width, layout.height);
+        builder.set_scissor(painter.current_scissor());
+    }
+
+    if node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+        // Node is dirty: re-emit geometry and store in cache.
+        if let Some(&opacity) = compositor_opacity.get(&idx) {
+            // Compositor layer promotion: emit geometry at opacity=1.0 so the
+            // cache stores opacity-neutral instances. Then replay with the
+            // current interpolated opacity applied.
+            let geo = emit_node_geometry_with_opacity(style, &layout, shaped_text.get(&idx), 1.0);
+            replay_geometry_with_opacity(&geo, builder, opacity);
+            cache.insert(idx, geo);
+        } else {
+            let geo = emit_node_geometry(style, &layout, shaped_text.get(&idx));
+            replay_geometry(&geo, builder);
+            cache.insert(idx, geo);
+        }
+    } else if let Some(&opacity) = compositor_opacity.get(&idx) {
+        // Compositor layer promotion: the node's geometry is clean but it has
+        // an active opacity transition. Replay the cached geometry with the
+        // interpolated opacity multiplied into the alpha channels.
+        if let Some(geo) = cache.get(idx) {
+            replay_geometry_with_opacity(geo, builder, opacity);
+        }
+    } else if let Some(geo) = cache.get(idx) {
+        // Node is clean: replay cached instances.
+        replay_geometry(geo, builder);
+    }
+
+    // Recurse into children.
+    let children: Vec<u32> = node.children.clone();
+    for child_idx in children {
+        paint_node_cached(
+            dom,
+            layout_tree,
+            shaped_text,
+            cache,
+            compositor_opacity,
+            child_idx,
+            painter,
+            builder,
+        );
+    }
+
+    if clip_pushed {
+        painter.pop_clip();
+        builder.set_scissor(painter.current_scissor());
+    }
+}
+
+/// Emit geometry for a single DOM node (not its children) and return it as a
+/// [`NodeGeometry`] suitable for caching.
+fn emit_node_geometry(
+    style: &ComputedStyle,
+    layout: &acacia_ui_layout::LayoutResult,
+    shaped: Option<&ShapedText>,
+) -> NodeGeometry {
+    emit_node_geometry_with_opacity(style, layout, shaped, style.opacity)
+}
+
+/// Emit geometry for a single DOM node with an explicit opacity override.
+///
+/// Used by compositor layer promotion to emit geometry at opacity=1.0 so the
+/// cache stores opacity-neutral instances that can be cheaply adjusted each
+/// frame.
+fn emit_node_geometry_with_opacity(
+    style: &ComputedStyle,
+    layout: &acacia_ui_layout::LayoutResult,
+    shaped: Option<&ShapedText>,
+    opacity: f32,
+) -> NodeGeometry {
+    let mut geo = NodeGeometry::default();
+    let corner_radius = resolve_lp(&style.border_radius.top_left, layout.width);
+
+    // Outset box shadows (rendered behind the element)
+    for shadow in &style.box_shadow {
+        if shadow.inset {
+            continue;
+        }
+        let sc = shadow.color;
+        let expand = shadow.spread_radius + shadow.blur_radius;
+        let sx = layout.x + shadow.offset_x - expand;
+        let sy = layout.y + shadow.offset_y - expand;
+        let sw = layout.width + 2.0 * expand;
+        let sh = layout.height + 2.0 * expand;
+        geo.shadows.push(UiShadowInstance {
+            position: [sx, sy],
+            size: [sw, sh],
+            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            corner_radius,
+            blur_radius: shadow.blur_radius,
+            inset: 0.0,
+            _padding: 0.0,
+        });
+    }
+
+    // Background
+    let bg = style.background_color;
+    if bg.a > 0.0 && layout.width > 0.0 && layout.height > 0.0 {
+        geo.rects.push(UiRectInstance {
+            position: [layout.x, layout.y],
+            size: [layout.width, layout.height],
+            color: [bg.r, bg.g, bg.b, bg.a * opacity],
+            corner_radius,
+            _padding: [0.0; 3],
+        });
+    }
+
+    // Background image
+    if !style.background_image.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
+        geo.images.push(UiTextInstance {
+            position: [layout.x, layout.y],
+            size: [layout.width, layout.height],
+            uv_min: [0.0, 0.0],
+            uv_max: [1.0, 1.0],
+            color: [1.0, 1.0, 1.0, opacity],
+        });
+    }
+
+    // Borders
+    emit_borders_to_geo(
+        style,
+        layout.x,
+        layout.y,
+        layout.width,
+        layout.height,
+        opacity,
+        &mut geo.rects,
+    );
+
+    // Inset box shadows (rendered inside the element, after background/borders)
+    for shadow in &style.box_shadow {
+        if !shadow.inset {
+            continue;
+        }
+        let sc = shadow.color;
+        let sx = layout.x + shadow.offset_x;
+        let sy = layout.y + shadow.offset_y;
+        let sw = layout.width;
+        let sh = layout.height;
+        geo.shadows.push(UiShadowInstance {
+            position: [sx, sy],
+            size: [sw, sh],
+            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            corner_radius,
+            blur_radius: shadow.blur_radius,
+            inset: 1.0,
+            _padding: 0.0,
+        });
+    }
+
+    // Text
+    if let Some(shaped) = shaped {
+        let c = style.color;
+        for line in &shaped.lines {
+            for glyph in &line.glyphs {
+                if glyph.width > 0.0 && glyph.height > 0.0 {
+                    geo.text.push(UiTextInstance {
+                        position: [layout.x + glyph.x, layout.y + line.y + glyph.y],
+                        size: [glyph.width, glyph.height],
+                        uv_min: [0.0, 0.0],
+                        uv_max: [1.0, 1.0],
+                        color: [c.r, c.g, c.b, c.a * opacity],
+                    });
+                }
+            }
+        }
+    }
+
+    geo
+}
+
+/// Push all instances from a [`NodeGeometry`] into the draw-list builder.
+fn replay_geometry(geo: &NodeGeometry, builder: &mut DrawListBuilder) {
+    replay_geometry_with_opacity(geo, builder, 1.0);
+}
+
+/// Push all instances from a [`NodeGeometry`] into the draw-list builder,
+/// multiplying every instance's alpha channel by `opacity`. When `opacity`
+/// is 1.0 the multiplication is skipped, avoiding needless copies.
+fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilder, opacity: f32) {
+    let apply = (opacity - 1.0).abs() > f32::EPSILON;
+    for s in &geo.shadows {
+        let mut s = *s;
+        if apply {
+            s.color[3] *= opacity;
+        }
+        builder.push_shadow(s);
+    }
+    for r in &geo.rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
+    }
+    for i in &geo.images {
+        let mut i = *i;
+        if apply {
+            i.color[3] *= opacity;
+        }
+        builder.push_image(i);
+    }
+    for t in &geo.text {
+        let mut t = *t;
+        if apply {
+            t.color[3] *= opacity;
+        }
+        builder.push_text(t);
+    }
+}
+
+/// Emit border rects into a vec (for geometry cache collection).
+#[allow(clippy::too_many_arguments)]
+fn emit_borders_to_geo(
+    style: &ComputedStyle,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    opacity: f32,
+    rects: &mut Vec<UiRectInstance>,
+) {
+    let bc = style.border_color;
+    if bc.a <= 0.0 {
+        return;
+    }
+    let color = [bc.r, bc.g, bc.b, bc.a * opacity];
+
+    let top = resolve_lp(&style.border_width.top, h);
+    let right = resolve_lp(&style.border_width.right, w);
+    let bottom = resolve_lp(&style.border_width.bottom, h);
+    let left = resolve_lp(&style.border_width.left, w);
+
+    if top > 0.0 {
+        rects.push(UiRectInstance {
+            position: [x, y],
+            size: [w, top],
+            color,
+            corner_radius: 0.0,
+            _padding: [0.0; 3],
+        });
+    }
+    if bottom > 0.0 {
+        rects.push(UiRectInstance {
+            position: [x, y + h - bottom],
+            size: [w, bottom],
+            color,
+            corner_radius: 0.0,
+            _padding: [0.0; 3],
+        });
+    }
+    if left > 0.0 {
+        rects.push(UiRectInstance {
+            position: [x, y + top],
+            size: [left, h - top - bottom],
+            color,
+            corner_radius: 0.0,
+            _padding: [0.0; 3],
+        });
+    }
+    if right > 0.0 {
+        rects.push(UiRectInstance {
+            position: [x + w - right, y + top],
+            size: [right, h - top - bottom],
+            color,
+            corner_radius: 0.0,
+            _padding: [0.0; 3],
+        });
+    }
+}
+
+fn resolve_lp(lp: &LengthPercentage, reference: f32) -> f32 {
+    match lp {
+        LengthPercentage::Px(px) => *px,
+        LengthPercentage::Percent(pct) => reference * pct / 100.0,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Draw list builder: batches rects/text with per-region scissors
+// ---------------------------------------------------------------------------
+
+struct DrawListBuilder {
+    draw_list: UiDrawList,
+    current_scissor: Option<[u32; 4]>,
+    shadow_batch_start: u32,
+    rect_batch_start: u32,
+    text_batch_start: u32,
+    image_batch_start: u32,
+}
+
+impl DrawListBuilder {
+    fn new() -> Self {
+        Self {
+            draw_list: UiDrawList::new(),
+            current_scissor: None,
+            shadow_batch_start: 0,
+            rect_batch_start: 0,
+            text_batch_start: 0,
+            image_batch_start: 0,
+        }
+    }
+
+    fn set_scissor(&mut self, scissor: Option<[u32; 4]>) {
+        if scissor != self.current_scissor {
+            self.flush();
+            self.current_scissor = scissor;
+        }
+    }
+
+    fn batch_len(&self) -> usize {
+        self.draw_list.batches.len()
+    }
+
+    fn push_shadow(&mut self, shadow: UiShadowInstance) {
+        self.draw_list.shadow_instances.push(shadow);
+    }
+
+    fn push_rect(&mut self, rect: UiRectInstance) {
+        self.draw_list.rect_instances.push(rect);
+    }
+
+    fn push_text(&mut self, text: UiTextInstance) {
+        self.draw_list.text_instances.push(text);
+    }
+
+    fn push_image(&mut self, image: UiTextInstance) {
+        self.draw_list.image_instances.push(image);
+    }
+
+    fn flush(&mut self) {
+        // Shadows first so outset shadows render behind elements
+        let shadow_end = self.draw_list.shadow_instances.len() as u32;
+        let shadow_count = shadow_end - self.shadow_batch_start;
+        if shadow_count > 0 {
+            self.draw_list.batches.push(UiBatch {
+                kind: BatchKind::Shadow,
+                instance_start: self.shadow_batch_start,
+                instance_count: shadow_count,
+                scissor: self.current_scissor,
+            });
+            self.shadow_batch_start = shadow_end;
+        }
+
+        let rect_end = self.draw_list.rect_instances.len() as u32;
+        let rect_count = rect_end - self.rect_batch_start;
+        if rect_count > 0 {
+            self.draw_list.batches.push(UiBatch {
+                kind: BatchKind::Rect,
+                instance_start: self.rect_batch_start,
+                instance_count: rect_count,
+                scissor: self.current_scissor,
+            });
+            self.rect_batch_start = rect_end;
+        }
+
+        let text_end = self.draw_list.text_instances.len() as u32;
+        let text_count = text_end - self.text_batch_start;
+        if text_count > 0 {
+            self.draw_list.batches.push(UiBatch {
+                kind: BatchKind::Text,
+                instance_start: self.text_batch_start,
+                instance_count: text_count,
+                scissor: self.current_scissor,
+            });
+            self.text_batch_start = text_end;
+        }
+
+        let image_end = self.draw_list.image_instances.len() as u32;
+        let image_count = image_end - self.image_batch_start;
+        if image_count > 0 {
+            self.draw_list.batches.push(UiBatch {
+                kind: BatchKind::Image,
+                instance_start: self.image_batch_start,
+                instance_count: image_count,
+                scissor: self.current_scissor,
+            });
+            self.image_batch_start = image_end;
+        }
+    }
+
+    fn finish(mut self) -> UiDrawList {
+        self.flush();
+        self.draw_list
+    }
+}
+
+// ---------------------------------------------------------------------------
+// GPU upload: push draw list + glyph atlas to GPU
+// ---------------------------------------------------------------------------
+
+pub fn ui_gpu_upload_system(world: &mut World) {
+    let target_format = world
+        .get_resource::<acacia_render::RenderTargetSettings>()
+        .copied()
+        .unwrap_or_default()
+        .ldr_format;
+    let depth_format = world
+        .get_resource::<acacia_render::RenderTargetSettings>()
+        .copied()
+        .unwrap_or_default()
+        .depth_format;
+    let needs_pipeline = world
+        .get_resource::<UiPipelineRes>()
+        .map_or(true, |pipeline| {
+            pipeline.target_format != target_format || pipeline.depth_format != depth_format
+        });
+
+    if needs_pipeline {
+        if let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() {
+            let pipeline_res = UiPipelineRes::new(gpu, target_format, depth_format);
+            world.insert_resource(pipeline_res);
+        }
+    }
+
+    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+        return;
+    };
+    if draw_list.batches.is_empty() {
+        return;
+    }
+    let draw_list_ptr: *const UiDrawList = draw_list;
+
+    let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() else {
+        return;
+    };
+    let gpu_ptr: *const acacia_gpu::GpuDevice = gpu;
+
+    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+        return;
+    };
+    let pipeline_ptr: *const UiPipelineRes = pipeline_res;
+
+    let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() else {
+        return;
+    };
+    let atlas_ptr: *mut GlyphAtlas = atlas;
+
+    let (vp_w, vp_h) = viewport_size(world);
+    let view_matrix_count = world
+        .get_resource::<UiWorldSpaceDrawList>()
+        .map_or(1, |list| list.entries.len() + 1);
+
+    let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
+        return;
+    };
+
+    // SAFETY: All pointed-to resources occupy separate slots in the resource map.
+    // We only write through gpu_buffers and atlas (clear_dirty), which are disjoint.
+    unsafe {
+        let draw_list = &*draw_list_ptr;
+        let gpu = &*gpu_ptr;
+        let pipeline_res = &*pipeline_ptr;
+        let atlas = &mut *atlas_ptr;
+
+        let device = gpu.device();
+        let queue = gpu.queue();
+
+        gpu_buffers.ensure_buffers(
+            device,
+            view_matrix_count,
+            draw_list.rect_instances.len(),
+            draw_list.text_instances.len(),
+            draw_list.shadow_instances.len(),
+            draw_list.image_instances.len(),
+            pipeline_res,
+        );
+        gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
+        gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
+        gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
+        gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
+        gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
+        gpu_buffers.upload_image_instances(queue, &draw_list.image_instances);
+
+        if atlas.is_dirty() {
+            gpu_buffers.upload_atlas(queue, atlas.data(), atlas.width(), atlas.height());
+            atlas.clear_dirty();
+        }
+    }
+}
+
+/// Like [`ui_gpu_upload_system`] but accepts an external GPU device reference
+/// instead of reading it from the world. Use this when the `GpuDevice` is not
+/// stored as a world resource (e.g. in the editor where it lives on the engine
+/// struct behind an `Arc`).
+pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice) {
+    let target_format = world
+        .get_resource::<acacia_render::RenderTargetSettings>()
+        .copied()
+        .unwrap_or_default()
+        .ldr_format;
+    let depth_format = world
+        .get_resource::<acacia_render::RenderTargetSettings>()
+        .copied()
+        .unwrap_or_default()
+        .depth_format;
+    let needs_pipeline = world
+        .get_resource::<UiPipelineRes>()
+        .map_or(true, |pipeline| {
+            pipeline.target_format != target_format || pipeline.depth_format != depth_format
+        });
+
+    if needs_pipeline {
+        let pipeline_res = UiPipelineRes::new(gpu, target_format, depth_format);
+        world.insert_resource(pipeline_res);
+    }
+
+    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+        return;
+    };
+    if draw_list.batches.is_empty() {
+        return;
+    }
+    let draw_list_ptr: *const UiDrawList = draw_list;
+
+    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+        return;
+    };
+    let pipeline_ptr: *const UiPipelineRes = pipeline_res;
+
+    let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() else {
+        return;
+    };
+    let atlas_ptr: *mut GlyphAtlas = atlas;
+
+    let (vp_w, vp_h) = viewport_size(world);
+    let view_matrix_count = world
+        .get_resource::<UiWorldSpaceDrawList>()
+        .map_or(1, |list| list.entries.len() + 1);
+
+    let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
+        return;
+    };
+
+    // SAFETY: All pointed-to resources occupy separate slots in the resource map.
+    unsafe {
+        let draw_list = &*draw_list_ptr;
+        let pipeline_res = &*pipeline_ptr;
+        let atlas = &mut *atlas_ptr;
+
+        let device = gpu.device();
+        let queue = gpu.queue();
+
+        gpu_buffers.ensure_buffers(
+            device,
+            view_matrix_count,
+            draw_list.rect_instances.len(),
+            draw_list.text_instances.len(),
+            draw_list.shadow_instances.len(),
+            draw_list.image_instances.len(),
+            pipeline_res,
+        );
+        gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
+        gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
+        gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
+        gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
+        gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
+        gpu_buffers.upload_image_instances(queue, &draw_list.image_instances);
+
+        if atlas.is_dirty() {
+            gpu_buffers.upload_atlas(queue, atlas.data(), atlas.width(), atlas.height());
+            atlas.clear_dirty();
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Input: hit-test mouse against layout rects, update pseudo-state
+// ---------------------------------------------------------------------------
+
+fn push_ui_event(
+    event_queue: *mut UiEventQueue,
+    event_type: UiEventType,
+    canvas: acacia_core::Entity,
+    dom_index: u32,
+    position: [f32; 2],
+    delta: [f32; 2],
+    button: u8,
+) {
+    if event_queue.is_null() {
+        return;
+    }
+    unsafe {
+        (*event_queue).push(UiEvent {
+            event_type,
+            canvas,
+            dom_index,
+            position,
+            delta,
+            button,
+        });
+    }
+}
+
+pub fn ui_input_system(world: &mut World) {
+    let (mx, my, any_held, pointer_down, pointer_up, scroll_delta) = {
+        let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
+            return;
+        };
+        let [mx, my] = input.raw_state.mouse.position;
+        let held = !input.raw_state.mouse.held.is_empty();
+        let pointer_down = input
+            .raw_state
+            .mouse
+            .down_this_frame
+            .iter()
+            .next()
+            .map(|id| id.0.min(u8::MAX as u32) as u8);
+        let pointer_up = input
+            .raw_state
+            .mouse
+            .up_this_frame
+            .iter()
+            .next()
+            .map(|id| id.0.min(u8::MAX as u32) as u8);
+        let scroll = input.raw_state.mouse.scroll_delta;
+        (mx, my, held, pointer_down, pointer_up, scroll)
+    };
+
+    let event_queue_ptr = world
+        .get_resource_mut::<UiEventQueue>()
+        .map(|queue| queue as *mut UiEventQueue)
+        .unwrap_or(std::ptr::null_mut());
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+
+    for (&entity, state) in store.iter_mut() {
+        // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
+        let mut hovered_node: Option<u32> = None;
+
+        for i in 0..state.dom.nodes.len() {
+            let node = &state.dom.nodes[i];
+            if node.computed_style.display == Display::None {
+                continue;
+            }
+            if node.computed_style.pointer_events == acacia_ui_style::PointerEvents::None {
+                continue;
+            }
+            let taffy_id = match node.taffy_node {
+                Some(id) => id,
+                None => continue,
+            };
+            let layout = state.layout_tree.layout(taffy_id);
+            if mx >= layout.x
+                && mx <= layout.x + layout.width
+                && my >= layout.y
+                && my <= layout.y + layout.height
+            {
+                hovered_node = Some(i as u32);
+            }
+        }
+
+        if state.hovered_node != hovered_node {
+            if let Some(previous) = state.hovered_node {
+                push_ui_event(
+                    event_queue_ptr,
+                    UiEventType::PointerExit,
+                    entity,
+                    previous,
+                    [mx, my],
+                    [0.0, 0.0],
+                    0,
+                );
+            }
+            if let Some(current) = hovered_node {
+                push_ui_event(
+                    event_queue_ptr,
+                    UiEventType::PointerEnter,
+                    entity,
+                    current,
+                    [mx, my],
+                    [0.0, 0.0],
+                    0,
+                );
+            }
+            state.hovered_node = hovered_node;
+        }
+
+        if let (Some(button), Some(target)) = (pointer_down, hovered_node) {
+            state.pressed_node = Some(target);
+            push_ui_event(
+                event_queue_ptr,
+                UiEventType::PointerDown,
+                entity,
+                target,
+                [mx, my],
+                [0.0, 0.0],
+                button,
+            );
+        }
+
+        if let Some(button) = pointer_up {
+            if let Some(target) = state.pressed_node {
+                push_ui_event(
+                    event_queue_ptr,
+                    UiEventType::PointerUp,
+                    entity,
+                    target,
+                    [mx, my],
+                    [0.0, 0.0],
+                    button,
+                );
+                if hovered_node == Some(target) {
+                    push_ui_event(
+                        event_queue_ptr,
+                        UiEventType::Click,
+                        entity,
+                        target,
+                        [mx, my],
+                        [0.0, 0.0],
+                        button,
+                    );
+                }
+            }
+            state.pressed_node = None;
+        }
+
+        for i in 0..state.dom.nodes.len() {
+            let idx = i as u32;
+            let mut new_state = acacia_ui_style::PseudoState::empty();
+
+            if hovered_node == Some(idx) {
+                new_state |= acacia_ui_style::PseudoState::HOVER;
+            }
+            if any_held && state.pressed_node == Some(idx) {
+                new_state |= acacia_ui_style::PseudoState::ACTIVE;
+            }
+
+            let node = &state.dom.nodes[i];
+            if node.pseudo_state != new_state {
+                let _ = node;
+                state.dom.nodes[i].pseudo_state = new_state;
+                state.dom.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+            }
+        }
+
+        // Scroll handling: find the scrollable ancestor of the hovered node
+        // and apply the mouse wheel delta.
+        if let Some(hovered) = hovered_node {
+            if scroll_delta[0] != 0.0 || scroll_delta[1] != 0.0 {
+                if let Some(target_idx) = find_scrollable_ancestor(state, hovered) {
+                    apply_scroll(state, target_idx, scroll_delta);
+                    push_ui_event(
+                        event_queue_ptr,
+                        UiEventType::Scroll,
+                        entity,
+                        target_idx,
+                        [mx, my],
+                        scroll_delta,
+                        0,
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Walk from `start` up through ancestors to find the nearest node with
+/// `overflow: scroll`.
+fn find_scrollable_ancestor(state: &UICanvasState, start: u32) -> Option<u32> {
+    let mut current = Some(start);
+    while let Some(idx) = current {
+        if state.dom.nodes[idx as usize].computed_style.overflow == Overflow::Scroll {
+            return Some(idx);
+        }
+        current = state.dom.nodes[idx as usize].parent;
+    }
+    None
+}
+
+/// Apply scroll delta to a scrollable node, clamping within content bounds.
+fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
+    let node = &state.dom.nodes[node_idx as usize];
+    let taffy_id = match node.taffy_node {
+        Some(id) => id,
+        None => return,
+    };
+    let layout = state.layout_tree.layout(taffy_id);
+    let container_w = layout.width;
+    let container_h = layout.height;
+
+    // Sum up children content size to determine scroll bounds
+    let mut content_w: f32 = 0.0;
+    let mut content_h: f32 = 0.0;
+    for &child_idx in &node.children {
+        if let Some(child_taffy) = state.dom.nodes[child_idx as usize].taffy_node {
+            let child_layout = state.layout_tree.layout(child_taffy);
+            let right = child_layout.x + child_layout.width;
+            let bottom = child_layout.y + child_layout.height;
+            content_w = content_w.max(right);
+            content_h = content_h.max(bottom);
+        }
+    }
+
+    let max_scroll_x = (content_w - container_w).max(0.0);
+    let max_scroll_y = (content_h - container_h).max(0.0);
+
+    let scroll_speed = 20.0;
+    let node = &mut state.dom.nodes[node_idx as usize];
+    node.scroll_offset[0] =
+        (node.scroll_offset[0] + delta[0] * scroll_speed).clamp(0.0, max_scroll_x);
+    node.scroll_offset[1] =
+        (node.scroll_offset[1] + delta[1] * scroll_speed).clamp(0.0, max_scroll_y);
+
+    state
+        .dom
+        .mark_dirty(node_idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+}

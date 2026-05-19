@@ -1,0 +1,445 @@
+#nullable enable
+using System;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Acacia.Engine;
+
+/// <summary>FFI-safe montage handle matching Rust FfiMontageHandle layout.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMontageHandle
+{
+    public ulong Id;
+}
+
+/// <summary>FFI-safe root motion delta matching Rust FfiRootMotionDelta layout.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRootMotionDelta
+{
+    public float TranslationX, TranslationY, TranslationZ;
+    public float RotationX, RotationY, RotationZ, RotationW;
+}
+
+/// <summary>
+/// Controls animation playback on an entity via a compiled animation graph.
+/// </summary>
+public sealed partial class Animator : Component
+{
+    internal Animator(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+
+    // -----------------------------------------------------------------------
+    // Parameter API
+    // -----------------------------------------------------------------------
+
+    public void Set(AnimationFloat parameter, float value)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetFloatByName(parameter.Name, value);
+    }
+
+    public void Set(AnimationBool parameter, bool value)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetBoolByName(parameter.Name, value);
+    }
+
+    public void Set(AnimationInt parameter, int value)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetIntByName(parameter.Name, value);
+    }
+
+    public void Set(AnimationVector3 parameter, Vector3 value)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetVector3ByName(parameter.Name, value);
+    }
+
+    public void Trigger(AnimationTrigger parameter)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetTriggerByName(parameter.Name);
+    }
+
+    public float Get(AnimationFloat parameter)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        return GetFloatByName(parameter.Name);
+    }
+
+    public bool Get(AnimationBool parameter)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        return GetBoolByName(parameter.Name);
+    }
+
+    public int Get(AnimationInt parameter)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        return GetIntByName(parameter.Name);
+    }
+
+    public Vector3 Get(AnimationVector3 parameter)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        return GetVector3ByName(parameter.Name);
+    }
+
+    private void SetFloatByName(string name, float value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_set_float(Entity.Inner, (nint)ptr, bytes.Length, value),
+                    "Animation float parameter write failed");
+            }
+        }
+    }
+
+    private void SetBoolByName(string name, bool value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_set_bool(Entity.Inner, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
+                    "Animation bool parameter write failed");
+            }
+        }
+    }
+
+    private void SetIntByName(string name, int value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_set_int(Entity.Inner, (nint)ptr, bytes.Length, value),
+                    "Animation int parameter write failed");
+            }
+        }
+    }
+
+    private void SetTriggerByName(string name)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_set_trigger(Entity.Inner, (nint)ptr, bytes.Length),
+                    "Animation trigger parameter write failed");
+            }
+        }
+    }
+
+    private void SetVector3ByName(string name, Vector3 value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            var v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_set_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&v)),
+                    "Animation vector parameter write failed");
+            }
+        }
+    }
+
+    private float GetFloatByName(string name)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            float result;
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_get_float(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    "Animation float parameter read failed");
+            }
+            return result;
+        }
+    }
+
+    private bool GetBoolByName(string name)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            byte result;
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_get_bool(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    "Animation bool parameter read failed");
+            }
+            return result != 0;
+        }
+    }
+
+    private int GetIntByName(string name)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            int result;
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_get_int(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    "Animation int parameter read failed");
+            }
+            return result;
+        }
+    }
+
+    private Vector3 GetVector3ByName(string name)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            Vec3 result;
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_get_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    "Animation vector parameter read failed");
+            }
+            return new Vector3(result.X, result.Y, result.Z);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Properties
+    // -----------------------------------------------------------------------
+
+    public float Speed
+    {
+        get
+        {
+            unsafe
+            {
+                float result;
+                NativeMethods.acacia_animator_get_speed(Entity.Inner, (nint)(&result));
+                return result;
+            }
+        }
+        set => NativeMethods.acacia_animator_set_speed(Entity.Inner, value);
+    }
+
+    public override bool Enabled
+    {
+        get
+        {
+            unsafe
+            {
+                byte result;
+                NativeMethods.acacia_animator_get_enabled(Entity.Inner, (nint)(&result));
+                return result != 0;
+            }
+        }
+        set => NativeMethods.acacia_animator_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0);
+    }
+
+    public RootMotionMode RootMotionMode
+    {
+        get
+        {
+            unsafe
+            {
+                byte result;
+                NativeMethods.acacia_animator_get_root_motion_mode(Entity.Inner, (nint)(&result));
+                return (RootMotionMode)result;
+            }
+        }
+        set => NativeMethods.acacia_animator_set_root_motion_mode(Entity.Inner, (byte)value);
+    }
+
+    // -----------------------------------------------------------------------
+    // Root motion
+    // -----------------------------------------------------------------------
+
+    /// <summary>Root motion translation delta for the current frame.</summary>
+    public Vector3 DeltaPosition
+    {
+        get
+        {
+            unsafe
+            {
+                FfiRootMotionDelta delta;
+                NativeMethods.acacia_animator_get_root_motion_delta(Entity.Inner, (nint)(&delta));
+                return new Vector3(delta.TranslationX, delta.TranslationY, delta.TranslationZ);
+            }
+        }
+    }
+
+    /// <summary>Root motion rotation delta for the current frame.</summary>
+    public Quaternion DeltaRotation
+    {
+        get
+        {
+            unsafe
+            {
+                FfiRootMotionDelta delta;
+                NativeMethods.acacia_animator_get_root_motion_delta(Entity.Inner, (nint)(&delta));
+                return new Quaternion(delta.RotationX, delta.RotationY, delta.RotationZ, delta.RotationW);
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Tag queries
+    // -----------------------------------------------------------------------
+
+    /// <summary>Returns true if the animation tag is currently active.</summary>
+    public bool IsTagActive(AnimationTag tag)
+    {
+        RequireName(tag.Name, nameof(tag));
+        var bytes = Encoding.UTF8.GetBytes(tag.Name);
+        unsafe
+        {
+            byte result;
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_is_tag_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    "Animation tag query failed");
+            }
+            return result != 0;
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Montage control
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Play a montage on this animator. The montage asset must already be loaded.
+    /// </summary>
+    /// <param name="montage">Loaded montage asset.</param>
+    /// <param name="speed">Playback speed multiplier.</param>
+    /// <returns>A handle to the active montage playback.</returns>
+    public MontageHandle PlayMontage(AssetHandle<MontageAsset> montage, float speed = 1f)
+    {
+        ArgumentNullException.ThrowIfNull(montage);
+        var handle = montage.Handle;
+        if (handle == 0)
+            throw new InvalidOperationException($"Montage asset '{montage.Ref}' is not loaded.");
+
+        unsafe
+        {
+            FfiMontageHandle result;
+            ThrowIfFailed(
+                NativeMethods.acacia_animator_play_montage(Entity.Inner, handle, speed, (nint)(&result)),
+                "Montage play failed");
+            return new MontageHandle(result.Id);
+        }
+    }
+
+    /// <summary>Stop a playing montage, initiating its blend-out phase.</summary>
+    public void StopMontage(MontageHandle handle)
+    {
+        var ffi = new FfiMontageHandle { Id = handle._id };
+        ThrowIfFailed(
+            NativeMethods.acacia_animator_stop_montage(Entity.Inner, ffi),
+            "Montage stop failed");
+    }
+
+    /// <summary>Check if a montage is active on the given slot.</summary>
+    public bool IsMontageActive(AnimationSlot slot)
+    {
+        RequireName(slot.Name, nameof(slot));
+        var bytes = Encoding.UTF8.GetBytes(slot.Name);
+        unsafe
+        {
+            byte result;
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_is_montage_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    "Montage active query failed");
+            }
+            return result != 0;
+        }
+    }
+
+    /// <summary>Jump to a named section within an active montage.</summary>
+    public void JumpToMontageSection(MontageHandle handle, MontageSection section)
+    {
+        RequireName(section.Name, nameof(section));
+        var ffi = new FfiMontageHandle { Id = handle._id };
+        var bytes = Encoding.UTF8.GetBytes(section.Name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator_montage_jump(Entity.Inner, ffi, (nint)ptr, bytes.Length),
+                    "Montage section jump failed");
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Skeleton queries
+    // -----------------------------------------------------------------------
+
+    /// <summary>Get the number of bones in the entity's skeleton.</summary>
+    public int BoneCount
+    {
+        get
+        {
+            unsafe
+            {
+                uint result;
+                NativeMethods.acacia_skeleton_bone_count(Entity.Inner, (nint)(&result));
+                return (int)result;
+            }
+        }
+    }
+
+    /// <summary>Get the index of a bone by name. Returns -1 if not found.</summary>
+    public int GetBoneIndex(string name)
+    {
+        var bytes = Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            int result;
+            fixed (byte* ptr = bytes)
+            {
+                NativeMethods.acacia_skeleton_get_bone_index(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result));
+            }
+            return result;
+        }
+    }
+
+    private static void RequireParameter(AnimationParameterId id, string name, string argumentName)
+    {
+        if (id.IsEmpty || string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Animation parameter handle is empty.", argumentName);
+    }
+
+    private static void RequireName(string name, string argumentName)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name must not be empty.", argumentName);
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+}

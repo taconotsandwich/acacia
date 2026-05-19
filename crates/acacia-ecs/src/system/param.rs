@@ -1,0 +1,659 @@
+use std::any::TypeId;
+use std::marker::PhantomData;
+
+use acacia_core::ArchetypeId;
+
+use crate::change_detection::ConsumerId;
+use crate::event::{Event, Events};
+use crate::query::access::Access;
+use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
+use crate::query::filter::QueryFilter;
+use crate::query::iter::QueryIter;
+use crate::query::state::QueryState;
+use crate::resource::Resource;
+use crate::world::World;
+use crate::world_cell::UnsafeWorldCell;
+
+/// Trait for types that can be extracted from a `World` as system parameters.
+///
+/// # Safety
+///
+/// Implementors must correctly report their access via `update_access`. The
+/// scheduler relies on this to prevent aliasing.
+pub unsafe trait SystemParam {
+    type State: Send + Sync + 'static;
+    type Item<'w>: SystemParam<State = Self::State>;
+
+    fn init_state(world: &mut World) -> Self::State;
+    fn update_access(state: &Self::State, access: &mut Access);
+
+    /// Extract the parameter from the world.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure that the access reported by `update_access` is
+    /// not violated -- i.e. no concurrent aliasing reads/writes exist.
+    unsafe fn get_param<'w>(
+        state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w>;
+
+    /// Flush any pending deferred operations (e.g. command queues) to the world.
+    /// Returns true if any work was performed. Default: no-op.
+    fn flush(_state: &mut Self::State, _world: &mut World) -> bool {
+        false
+    }
+
+    /// Collect consumer ids from this param's state. Default: none.
+    fn consumer_ids(_state: &Self::State) -> Vec<ConsumerId> {
+        Vec::new()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Query<'w, Q, F> -- component query parameter
+// ---------------------------------------------------------------------------
+
+pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
+    world: UnsafeWorldCell<'w>,
+    /// When running inside a system, this holds the cached list of matched
+    /// archetype IDs from the system's `QueryState`. Ad-hoc queries created
+    /// outside systems set this to `None` and fall back to a full scan.
+    matched_archetypes: Option<&'w [ArchetypeId]>,
+    /// The consumer id for per-consumer change detection. `None` for ad-hoc queries.
+    consumer_id: Option<ConsumerId>,
+    _marker: PhantomData<(Q, F)>,
+}
+
+impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
+    fn par_iterate_table(
+        table: &crate::archetype::ArchetypeTable,
+        consumer: Option<ConsumerId>,
+        f: &(impl Fn(Q::Item<'_>) + Send + Sync),
+    ) {
+        const MIN_BATCH_SIZE: usize = 64;
+        let len = table.len();
+        if len == 0 {
+            return;
+        }
+        let fetch = unsafe { Q::init_fetch(table) };
+        let batch_size = MIN_BATCH_SIZE.max(len / rayon::current_num_threads());
+
+        rayon::scope(|scope| {
+            let mut start = 0;
+            while start < len {
+                let end = (start + batch_size).min(len);
+                let batch_start = start;
+                let batch_end = end;
+                let fetch_ref = &fetch;
+                let f_ref = &f;
+
+                scope.spawn(move |_| {
+                    for row in batch_start..batch_end {
+                        if !F::matches_row(table, row, consumer) {
+                            continue;
+                        }
+                        let item = unsafe { Q::fetch(fetch_ref, row) };
+                        f_ref(item);
+                    }
+                });
+
+                start = end;
+            }
+        });
+    }
+
+    pub fn iter_mut<'q>(&'q mut self) -> QueryIter<'q, Q, F>
+    where
+        'w: 'q,
+    {
+        // SAFETY: the scheduler has verified that our access is non-conflicting.
+        // &mut self guarantees no aliasing between mutable iterators created
+        // from this query value.
+        let archetypes = unsafe { self.world.archetypes() };
+        let matched_archetypes = self.matched_archetypes.map(|ids| ids as &'q [ArchetypeId]);
+        QueryIter::new(archetypes, matched_archetypes, self.consumer_id)
+    }
+
+    /// Iterate over all matching entities with exclusive query access.
+    pub fn each_mut(&mut self, mut f: impl FnMut(Q::Item<'_>)) {
+        for item in self.iter_mut() {
+            f(item);
+        }
+    }
+
+    /// Iterate over all matching entities in parallel using rayon.
+    ///
+    /// Mutable queries require `&mut self` so callers cannot create multiple
+    /// overlapping iterators from the same query parameter. Rows are split into
+    /// disjoint batches before `Q::fetch` is called.
+    pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
+        let archetypes = unsafe { self.world.archetypes() };
+
+        if let Some(cached) = self.matched_archetypes {
+            for &id in cached {
+                let table = archetypes.get(id);
+                Self::par_iterate_table(table, self.consumer_id, &f);
+            }
+        } else {
+            for table in archetypes.tables_iter() {
+                if !Q::matches_archetype(table) || !F::matches_archetype(table) {
+                    continue;
+                }
+                Self::par_iterate_table(table, self.consumer_id, &f);
+            }
+        }
+    }
+}
+
+impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
+    pub fn iter(&self) -> QueryIter<'w, Q, F> {
+        // SAFETY: the scheduler has verified that our access is non-conflicting.
+        let archetypes = unsafe { self.world.archetypes() };
+        QueryIter::new(archetypes, self.matched_archetypes, self.consumer_id)
+    }
+
+    /// Iterate over all matching entities, calling `f` for each.
+    pub fn each(&self, mut f: impl FnMut(Q::Item<'_>)) {
+        for item in self.iter() {
+            f(item);
+        }
+    }
+
+    /// Iterate over all matching entities in parallel using rayon.
+    ///
+    /// The closure takes `Fn` (not `FnMut`) because it may be called from
+    /// multiple threads simultaneously. For accumulation patterns, use atomics
+    /// or thread-local state.
+    ///
+    /// Rows are split into batches of at least `MIN_BATCH_SIZE` for efficient
+    /// work distribution.
+    pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
+        let archetypes = unsafe { self.world.archetypes() };
+
+        if let Some(cached) = self.matched_archetypes {
+            for &id in cached {
+                let table = archetypes.get(id);
+                Self::par_iterate_table(table, self.consumer_id, &f);
+            }
+        } else {
+            for table in archetypes.tables_iter() {
+                if !Q::matches_archetype(table) || !F::matches_archetype(table) {
+                    continue;
+                }
+                Self::par_iterate_table(table, self.consumer_id, &f);
+            }
+        }
+    }
+}
+
+/// State for a Query system param: caches matched archetypes and the consumer id.
+pub struct QueryParamState<Q: WorldQuery, F: QueryFilter> {
+    pub query_state: QueryState<Q, F>,
+    pub consumer_id: ConsumerId,
+}
+
+// SAFETY: QueryParamState only contains QueryState (Send+Sync) and a ConsumerId (Copy).
+unsafe impl<Q: WorldQuery, F: QueryFilter> Send for QueryParamState<Q, F> {}
+unsafe impl<Q: WorldQuery, F: QueryFilter> Sync for QueryParamState<Q, F> {}
+
+// SAFETY: Query correctly reports component access via WorldQuery::update_access.
+unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_, Q, F> {
+    type State = QueryParamState<Q, F>;
+    type Item<'w> = Query<'w, Q, F>;
+
+    fn init_state(world: &mut World) -> Self::State {
+        let consumer_id = world.register_consumer(std::any::type_name::<Query<'_, Q, F>>());
+        QueryParamState {
+            query_state: QueryState::new(world),
+            consumer_id,
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        Q::update_access(access);
+        let mut filter_access = Access::new();
+        F::update_access(&mut filter_access);
+        access.merge(&filter_access);
+    }
+
+    unsafe fn get_param<'w>(
+        state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        // SAFETY: we only read archetypes metadata, no component data.
+        state
+            .query_state
+            .update_archetypes(unsafe { world.archetypes() });
+        Query {
+            world,
+            matched_archetypes: Some(state.query_state.matched_archetypes()),
+            consumer_id: Some(state.consumer_id),
+            _marker: PhantomData,
+        }
+    }
+
+    fn consumer_ids(state: &Self::State) -> Vec<ConsumerId> {
+        vec![state.consumer_id]
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Res<'w, R> -- shared resource reference
+// ---------------------------------------------------------------------------
+
+pub struct Res<'w, R: Resource> {
+    value: &'w R,
+}
+
+impl<R: Resource> std::ops::Deref for Res<'_, R> {
+    type Target = R;
+    fn deref(&self) -> &R {
+        self.value
+    }
+}
+
+pub struct ResState<R: Resource> {
+    _marker: PhantomData<R>,
+}
+
+unsafe impl<R: Resource> Send for ResState<R> {}
+unsafe impl<R: Resource> Sync for ResState<R> {}
+
+// SAFETY: Res reports a resource read.
+unsafe impl<R: Resource> SystemParam for Res<'_, R> {
+    type State = ResState<R>;
+    type Item<'w> = Res<'w, R>;
+
+    fn init_state(_world: &mut World) -> Self::State {
+        ResState {
+            _marker: PhantomData,
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        access.add_resource_read(TypeId::of::<R>());
+    }
+
+    unsafe fn get_param<'w>(
+        _state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        let value = world
+            .get_resource::<R>()
+            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
+        Res { value }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ResMut<'w, R> -- exclusive resource reference
+// ---------------------------------------------------------------------------
+
+pub struct ResMut<'w, R: Resource> {
+    value: &'w mut R,
+}
+
+impl<R: Resource> std::ops::Deref for ResMut<'_, R> {
+    type Target = R;
+    fn deref(&self) -> &R {
+        self.value
+    }
+}
+
+impl<R: Resource> std::ops::DerefMut for ResMut<'_, R> {
+    fn deref_mut(&mut self) -> &mut R {
+        self.value
+    }
+}
+
+pub struct ResMutState<R: Resource> {
+    _marker: PhantomData<R>,
+}
+
+unsafe impl<R: Resource> Send for ResMutState<R> {}
+unsafe impl<R: Resource> Sync for ResMutState<R> {}
+
+// SAFETY: ResMut reports a resource write.
+unsafe impl<R: Resource> SystemParam for ResMut<'_, R> {
+    type State = ResMutState<R>;
+    type Item<'w> = ResMut<'w, R>;
+
+    fn init_state(_world: &mut World) -> Self::State {
+        ResMutState {
+            _marker: PhantomData,
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        access.add_resource_write(TypeId::of::<R>());
+    }
+
+    unsafe fn get_param<'w>(
+        _state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        let value = world
+            .get_resource_mut::<R>()
+            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
+        ResMut { value }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Option<Res<'w, R>> -- optional shared resource reference
+// ---------------------------------------------------------------------------
+
+// SAFETY: reports the same resource read as Res<R> so the scheduler prevents
+// aliasing. Returns None instead of panicking when the resource is absent.
+unsafe impl<R: Resource> SystemParam for Option<Res<'_, R>> {
+    type State = ResState<R>;
+    type Item<'w> = Option<Res<'w, R>>;
+
+    fn init_state(_world: &mut World) -> Self::State {
+        ResState {
+            _marker: PhantomData,
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        access.add_resource_read(TypeId::of::<R>());
+    }
+
+    unsafe fn get_param<'w>(
+        _state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        world.get_resource::<R>().map(|value| Res { value })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Option<ResMut<'w, R>> -- optional exclusive resource reference
+// ---------------------------------------------------------------------------
+
+// SAFETY: reports the same resource write as ResMut<R> so the scheduler
+// prevents aliasing. Returns None instead of panicking when absent.
+unsafe impl<R: Resource> SystemParam for Option<ResMut<'_, R>> {
+    type State = ResMutState<R>;
+    type Item<'w> = Option<ResMut<'w, R>>;
+
+    fn init_state(_world: &mut World) -> Self::State {
+        ResMutState {
+            _marker: PhantomData,
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        access.add_resource_write(TypeId::of::<R>());
+    }
+
+    unsafe fn get_param<'w>(
+        _state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        world.get_resource_mut::<R>().map(|value| ResMut { value })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Commands -- deferred world mutations
+// ---------------------------------------------------------------------------
+
+use crate::command::CommandQueue;
+use crate::command::Commands;
+
+pub struct CommandsState {
+    pub(crate) queue: CommandQueue,
+}
+
+// SAFETY: CommandsState is only accessed by one system at a time.
+unsafe impl Send for CommandsState {}
+unsafe impl Sync for CommandsState {}
+
+// SAFETY: Commands declares entity allocator and structural allocation write
+// access for immediate entity reservations. Deferred structural writes are only
+// applied during flush.
+unsafe impl SystemParam for Commands<'_> {
+    type State = CommandsState;
+    type Item<'w> = Commands<'w>;
+
+    fn init_state(_world: &mut World) -> Self::State {
+        CommandsState {
+            queue: CommandQueue::new(),
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        access.add_entity_allocator_write();
+        access.add_world_structural_allocation_write();
+    }
+
+    unsafe fn get_param<'w>(
+        state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        Commands::new(&mut state.queue, world)
+    }
+
+    fn flush(state: &mut Self::State, world: &mut World) -> bool {
+        state.queue.apply(world)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// EventWriter<E> -- sends events to the current frame's back buffer
+// ---------------------------------------------------------------------------
+
+pub struct EventWriter<'w, E: Event> {
+    events: &'w Events,
+    _marker: PhantomData<E>,
+}
+
+impl<E: Event> EventWriter<'_, E> {
+    pub fn send(&mut self, event: E) {
+        // SAFETY: EventWriter declares a write to event type E, so the
+        // scheduler prevents concurrent readers or writers for this event type.
+        unsafe { self.events.send_unchecked::<E>(event) };
+    }
+}
+
+pub struct EventWriterState<E: Event> {
+    _marker: PhantomData<E>,
+}
+
+unsafe impl<E: Event> Send for EventWriterState<E> {}
+unsafe impl<E: Event> Sync for EventWriterState<E> {}
+
+// SAFETY: EventWriter reports an event write for conflict tracking.
+unsafe impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
+    type State = EventWriterState<E>;
+    type Item<'w> = EventWriter<'w, E>;
+
+    fn init_state(_world: &mut World) -> Self::State {
+        EventWriterState {
+            _marker: PhantomData,
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        access.add_event_write(TypeId::of::<E>());
+    }
+
+    unsafe fn get_param<'w>(
+        _state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        EventWriter {
+            events: world.events(),
+            _marker: PhantomData,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// EventReader<'w, E> -- reads events from the current frame's front buffer
+// ---------------------------------------------------------------------------
+
+pub struct EventReader<'w, E: Event> {
+    events: &'w Events,
+    _marker: PhantomData<E>,
+}
+
+impl<E: Event> EventReader<'_, E> {
+    pub fn read(&self) -> &[E] {
+        self.events.read::<E>().unwrap_or(&[])
+    }
+}
+
+pub struct EventReaderState<E: Event> {
+    _marker: PhantomData<E>,
+}
+
+unsafe impl<E: Event> Send for EventReaderState<E> {}
+unsafe impl<E: Event> Sync for EventReaderState<E> {}
+
+// SAFETY: EventReader reports an event read for conflict tracking.
+unsafe impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
+    type State = EventReaderState<E>;
+    type Item<'w> = EventReader<'w, E>;
+
+    fn init_state(_world: &mut World) -> Self::State {
+        EventReaderState {
+            _marker: PhantomData,
+        }
+    }
+
+    fn update_access(_state: &Self::State, access: &mut Access) {
+        access.add_event_read(TypeId::of::<E>());
+    }
+
+    unsafe fn get_param<'w>(
+        _state: &'w mut Self::State,
+        world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+        EventReader {
+            events: world.events(),
+            _marker: PhantomData,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tuple impls for SystemParam (0..=12 elements)
+// ---------------------------------------------------------------------------
+
+// SAFETY: no access.
+unsafe impl SystemParam for () {
+    type State = ();
+    type Item<'w> = ();
+
+    fn init_state(_world: &mut World) -> Self::State {}
+    fn update_access(_state: &Self::State, _access: &mut Access) {}
+    unsafe fn get_param<'w>(
+        _state: &'w mut Self::State,
+        _world: UnsafeWorldCell<'w>,
+    ) -> Self::Item<'w> {
+    }
+
+    fn flush(_state: &mut Self::State, _world: &mut World) -> bool {
+        false
+    }
+}
+
+macro_rules! impl_system_param_tuple {
+    ($($name:ident),+) => {
+        #[allow(non_snake_case)]
+        // SAFETY: each sub-param reports its access; the tuple aggregates all of them.
+        // init_state validates that no two params conflict.
+        unsafe impl<$($name: SystemParam),+> SystemParam for ($($name,)+) {
+            type State = ($($name::State,)+);
+            type Item<'w> = ($($name::Item<'w>,)+);
+
+            fn init_state(world: &mut World) -> Self::State {
+                let state = ($($name::init_state(world),)+);
+                let ($($name,)+) = &state;
+                let mut accumulated = Access::new();
+                $(
+                    {
+                        let mut param_access = Access::new();
+                        $name::update_access($name, &mut param_access);
+                        assert!(
+                            !accumulated.conflicts_with(&param_access),
+                            "system parameter conflict detected: {} conflicts with a preceding parameter",
+                            std::any::type_name::<$name>(),
+                        );
+                        accumulated.merge(&param_access);
+                    }
+                )+
+                state
+            }
+
+            fn update_access(state: &Self::State, access: &mut Access) {
+                let ($($name,)+) = state;
+                $($name::update_access($name, access);)+
+            }
+
+            #[allow(clippy::unused_unit)]
+            unsafe fn get_param<'w>(
+                state: &'w mut Self::State,
+                world: UnsafeWorldCell<'w>,
+            ) -> Self::Item<'w> {
+                let ($($name,)+) = state;
+                ($($name::get_param($name, world),)+)
+            }
+
+            fn flush(state: &mut Self::State, world: &mut World) -> bool {
+                let ($($name,)+) = state;
+                let mut any = false;
+                $(if $name::flush($name, world) { any = true; })+
+                any
+            }
+
+            fn consumer_ids(state: &Self::State) -> Vec<ConsumerId> {
+                let ($($name,)+) = state;
+                let mut ids = Vec::new();
+                $(ids.extend($name::consumer_ids($name));)+
+                ids
+            }
+        }
+    };
+}
+
+impl_system_param_tuple!(P0);
+impl_system_param_tuple!(P0, P1);
+impl_system_param_tuple!(P0, P1, P2);
+impl_system_param_tuple!(P0, P1, P2, P3);
+impl_system_param_tuple!(P0, P1, P2, P3, P4);
+impl_system_param_tuple!(P0, P1, P2, P3, P4, P5);
+impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6);
+impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6, P7);
+impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6, P7, P8);
+impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9);
+impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10);
+impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commands_declares_entity_allocator_write_access() {
+        let state = CommandsState {
+            queue: CommandQueue::new(),
+        };
+        let mut access = Access::new();
+        <Commands<'_> as SystemParam>::update_access(&state, &mut access);
+        assert!(access.writes_entity_allocator());
+    }
+
+    #[test]
+    fn commands_declares_world_structural_allocation_write_access() {
+        let state = CommandsState {
+            queue: CommandQueue::new(),
+        };
+        let mut access = Access::new();
+        <Commands<'_> as SystemParam>::update_access(&state, &mut access);
+        assert!(access.writes_world_structural_allocation());
+    }
+}

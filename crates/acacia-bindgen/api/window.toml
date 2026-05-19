@@ -1,0 +1,144 @@
+[[functions]]
+name = "acacia_window_get_width"
+returns = "i32"
+params = []
+doc = "Get the main window width in physical pixels."
+
+[[functions]]
+name = "acacia_window_get_height"
+returns = "i32"
+params = []
+doc = "Get the main window height in physical pixels."
+
+[[functions]]
+name = "acacia_window_set_size"
+returns = "StatusCode"
+params = [
+    { name = "width", type = "i32" },
+    { name = "height", type = "i32" },
+]
+doc = "Request a main window size in physical pixels."
+
+[[functions]]
+name = "acacia_window_get_title"
+returns = "i32"
+params = [
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Get the main window title. Returns bytes written, or negative required length when the buffer is too small."
+
+[[functions]]
+name = "acacia_window_set_title"
+returns = "StatusCode"
+params = [
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Set the main window title from UTF-8 bytes."
+
+[[functions]]
+name = "acacia_window_get_scale_factor"
+returns = "f64"
+params = []
+doc = "Get the main window scale factor."
+
+[[functions]]
+name = "acacia_window_is_focused"
+returns = "u8"
+params = []
+doc = "Return 1 when the main window is focused."
+
+[[functions]]
+name = "acacia_window_is_minimized"
+returns = "u8"
+params = []
+doc = "Return 1 when the main window is minimized."
+
+[[functions]]
+name = "acacia_window_is_close_requested"
+returns = "u8"
+params = []
+doc = "Return 1 after the main window has requested close."
+
+[[functions]]
+name = "acacia_window_is_resized_this_frame"
+returns = "u8"
+params = []
+doc = "Return 1 when the main window was resized this frame."
+
+[[functions]]
+name = "acacia_window_get_mode"
+returns = "u8"
+params = []
+doc = "Get the main window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive."
+
+[[functions]]
+name = "acacia_window_set_mode"
+returns = "StatusCode"
+params = [
+    { name = "mode", type = "u8" },
+]
+doc = "Set the main window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive."
+
+[[functions]]
+name = "acacia_window_is_resizable"
+returns = "u8"
+params = []
+doc = "Return 1 when the main window is resizable."
+
+[[functions]]
+name = "acacia_window_set_resizable"
+returns = "StatusCode"
+params = [
+    { name = "resizable", type = "u8" },
+]
+doc = "Set whether the main window is resizable."
+
+[[functions]]
+name = "acacia_window_is_vsync_enabled"
+returns = "u8"
+params = []
+doc = "Return 1 when vsync is enabled for the main window surface."
+
+[[functions]]
+name = "acacia_window_set_vsync"
+returns = "StatusCode"
+params = [
+    { name = "vsync", type = "u8" },
+]
+doc = "Set vsync for the main window surface."
+
+[[functions]]
+name = "acacia_window_is_cursor_visible"
+returns = "u8"
+params = []
+doc = "Return 1 when the OS cursor is visible for the main window."
+
+[[functions]]
+name = "acacia_window_set_cursor_visible"
+returns = "StatusCode"
+params = [
+    { name = "visible", type = "u8" },
+]
+doc = "Set whether the OS cursor is visible for the main window."
+
+[[functions]]
+name = "acacia_window_get_cursor_lock_mode"
+returns = "u8"
+params = []
+doc = "Get the cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
+
+[[functions]]
+name = "acacia_window_set_cursor_lock_mode"
+returns = "StatusCode"
+params = [
+    { name = "mode", type = "u8" },
+]
+doc = "Set the cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
+
+[[functions]]
+name = "acacia_window_request_close"
+returns = "StatusCode"
+params = []
+doc = "Request that the main window closes."

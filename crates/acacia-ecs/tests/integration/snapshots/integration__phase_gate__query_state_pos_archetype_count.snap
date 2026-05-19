@@ -1,0 +1,5 @@
+---
+source: crates/acacia-ecs/tests/integration/phase_gate.rs
+expression: matched_pos_count
+---
+2

@@ -1,0 +1,17 @@
+---
+source: crates/acacia-scripting/tests/script_lifecycle.rs
+assertion_line: 791
+expression: x_positions
+---
+[
+    0.167,
+    0.333,
+    0.5,
+    0.667,
+    0.833,
+    1.0,
+    1.167,
+    1.333,
+    1.5,
+    1.667,
+]

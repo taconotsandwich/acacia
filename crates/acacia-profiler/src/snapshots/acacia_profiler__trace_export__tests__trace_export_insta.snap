@@ -1,0 +1,87 @@
+---
+source: crates/acacia-profiler/src/trace_export.rs
+expression: parsed
+---
+[
+  {
+    "cat": "phase",
+    "dur": 50.0,
+    "name": "EarlyUpdate",
+    "ph": "X",
+    "pid": 1,
+    "tid": 0,
+    "ts": 699972.0
+  },
+  {
+    "cat": "phase",
+    "dur": 3000.0,
+    "name": "FixedUpdate",
+    "ph": "X",
+    "pid": 1,
+    "tid": 0,
+    "ts": 700022.0
+  },
+  {
+    "cat": "phase",
+    "dur": 4000.0,
+    "name": "Update",
+    "ph": "X",
+    "pid": 1,
+    "tid": 0,
+    "ts": 703022.0
+  },
+  {
+    "cat": "phase",
+    "dur": 200.0,
+    "name": "LateUpdate",
+    "ph": "X",
+    "pid": 1,
+    "tid": 0,
+    "ts": 707022.0
+  },
+  {
+    "cat": "phase",
+    "dur": 800.0,
+    "name": "PreRender",
+    "ph": "X",
+    "pid": 1,
+    "tid": 0,
+    "ts": 707222.0
+  },
+  {
+    "cat": "phase",
+    "dur": 7000.0,
+    "name": "Render",
+    "ph": "X",
+    "pid": 1,
+    "tid": 0,
+    "ts": 708022.0
+  },
+  {
+    "cat": "phase",
+    "dur": 450.0,
+    "name": "PostRender",
+    "ph": "X",
+    "pid": 1,
+    "tid": 0,
+    "ts": 715022.0
+  },
+  {
+    "cat": "system",
+    "dur": 2800.0,
+    "name": "physics",
+    "ph": "X",
+    "pid": 1,
+    "tid": 1,
+    "ts": 699972.0
+  },
+  {
+    "cat": "system",
+    "dur": 1500.0,
+    "name": "movement",
+    "ph": "X",
+    "pid": 1,
+    "tid": 1,
+    "ts": 702772.0
+  }
+]

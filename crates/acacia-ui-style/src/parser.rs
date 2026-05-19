@@ -1,0 +1,987 @@
+use cssparser::{
+    AtRuleParser, CowRcStr, DeclarationParser, ParseError, ParseErrorKind, Parser, ParserInput,
+    QualifiedRuleParser, RuleBodyItemParser, StyleSheetParser, Token,
+};
+use selectors::parser::ParseRelative;
+use selectors::SelectorList;
+
+use crate::property::*;
+use crate::selector::{AcaciaSelector, SelectorParser};
+
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum StyleParseError {
+    #[error("failed to parse stylesheet: {0}")]
+    Parse(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct StyleRule {
+    pub selectors: SelectorList<AcaciaSelector>,
+    pub declarations: Vec<Declaration>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Declaration {
+    pub property: CssProperty,
+    pub important: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Stylesheet {
+    pub rules: Vec<StyleRule>,
+}
+
+pub fn parse_stylesheet(css: &str) -> Result<Stylesheet, StyleParseError> {
+    let mut input = ParserInput::new(css);
+    let mut parser = Parser::new(&mut input);
+    let mut rule_parser = TopLevelParser;
+    let iter = StyleSheetParser::new(&mut parser, &mut rule_parser);
+    let mut rules = Vec::new();
+    for result in iter {
+        match result {
+            Ok(rule) => rules.push(rule),
+            Err((err, _slice)) => {
+                tracing::warn!("CSS parse error: {:?}", err);
+            }
+        }
+    }
+    Ok(Stylesheet { rules })
+}
+
+pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
+    let mut input = ParserInput::new(style);
+    let mut parser = Parser::new(&mut input);
+    let mut decl_parser = PropertyParser;
+    let iter = cssparser::RuleBodyParser::new(&mut parser, &mut decl_parser);
+    let mut declarations = Vec::new();
+    for result in iter {
+        match result {
+            Ok(decl) => declarations.push(decl),
+            Err((err, _slice)) => {
+                tracing::trace!("Skipping invalid inline style declaration: {:?}", err);
+            }
+        }
+    }
+    declarations
+}
+
+pub fn parse_inline_declaration(name: &str, value: &str) -> Option<Declaration> {
+    let mut input = ParserInput::new(value);
+    let mut parser = Parser::new(&mut input);
+    let property = parse_property(name, &mut parser).ok()?;
+    let important = parser.try_parse(cssparser::parse_important).is_ok();
+    Some(Declaration {
+        property,
+        important,
+    })
+}
+
+struct TopLevelParser;
+
+type CssParseError<'i> = ParseError<'i, ()>;
+
+impl<'i> AtRuleParser<'i> for TopLevelParser {
+    type Prelude = ();
+    type AtRule = StyleRule;
+    type Error = ();
+}
+
+impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
+    type Prelude = SelectorList<AcaciaSelector>;
+    type QualifiedRule = StyleRule;
+    type Error = ();
+
+    fn parse_prelude<'t>(
+        &mut self,
+        input: &mut Parser<'i, 't>,
+    ) -> Result<Self::Prelude, CssParseError<'i>> {
+        SelectorList::parse(&SelectorParser, input, ParseRelative::No).map_err(|e| ParseError {
+            kind: ParseErrorKind::Custom(()),
+            location: e.location,
+        })
+    }
+
+    fn parse_block<'t>(
+        &mut self,
+        prelude: Self::Prelude,
+        _start: &cssparser::ParserState,
+        input: &mut Parser<'i, 't>,
+    ) -> Result<Self::QualifiedRule, CssParseError<'i>> {
+        let mut decl_parser = PropertyParser;
+        let mut declarations = Vec::new();
+        let iter = cssparser::RuleBodyParser::new(input, &mut decl_parser);
+        for result in iter {
+            match result {
+                Ok(decl) => declarations.push(decl),
+                Err((err, _slice)) => {
+                    tracing::trace!("Skipping invalid declaration: {:?}", err);
+                }
+            }
+        }
+        Ok(StyleRule {
+            selectors: prelude,
+            declarations,
+        })
+    }
+}
+
+impl<'i> DeclarationParser<'i> for TopLevelParser {
+    type Declaration = StyleRule;
+    type Error = ();
+}
+
+impl<'i> RuleBodyItemParser<'i, StyleRule, ()> for TopLevelParser {
+    fn parse_qualified(&self) -> bool {
+        true
+    }
+    fn parse_declarations(&self) -> bool {
+        false
+    }
+}
+
+struct PropertyParser;
+
+impl<'i> AtRuleParser<'i> for PropertyParser {
+    type Prelude = ();
+    type AtRule = Declaration;
+    type Error = ();
+}
+
+impl<'i> QualifiedRuleParser<'i> for PropertyParser {
+    type Prelude = ();
+    type QualifiedRule = Declaration;
+    type Error = ();
+}
+
+impl<'i> DeclarationParser<'i> for PropertyParser {
+    type Declaration = Declaration;
+    type Error = ();
+
+    fn parse_value<'t>(
+        &mut self,
+        name: CowRcStr<'i>,
+        input: &mut Parser<'i, 't>,
+    ) -> Result<Self::Declaration, CssParseError<'i>> {
+        let property = parse_property(&name, input).map_err(|_| ParseError {
+            kind: ParseErrorKind::Custom(()),
+            location: input.current_source_location(),
+        })?;
+        let important = input.try_parse(cssparser::parse_important).is_ok();
+        Ok(Declaration {
+            property,
+            important,
+        })
+    }
+}
+
+impl<'i> RuleBodyItemParser<'i, Declaration, ()> for PropertyParser {
+    fn parse_qualified(&self) -> bool {
+        false
+    }
+    fn parse_declarations(&self) -> bool {
+        true
+    }
+}
+
+fn parse_property<'i, 't>(name: &str, input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+    match name {
+        "display" => parse_display(input).map(CssProperty::Display),
+        "flex-direction" => parse_flex_direction(input).map(CssProperty::FlexDirection),
+        "justify-content" => parse_justify_content(input).map(CssProperty::JustifyContent),
+        "align-items" => parse_align_items(input).map(CssProperty::AlignItems),
+        "flex-grow" => parse_number(input).map(CssProperty::FlexGrow),
+        "flex-shrink" => parse_number(input).map(CssProperty::FlexShrink),
+        "flex-basis" => parse_length_percentage_auto(input).map(CssProperty::FlexBasis),
+        "flex-wrap" => parse_flex_wrap(input).map(CssProperty::FlexWrap),
+        "gap" => parse_length_percentage(input).map(CssProperty::Gap),
+
+        "width" => parse_length_percentage_auto(input).map(CssProperty::Width),
+        "height" => parse_length_percentage_auto(input).map(CssProperty::Height),
+        "min-width" => parse_length_percentage_auto(input).map(CssProperty::MinWidth),
+        "max-width" => parse_length_percentage_auto(input).map(CssProperty::MaxWidth),
+        "min-height" => parse_length_percentage_auto(input).map(CssProperty::MinHeight),
+        "max-height" => parse_length_percentage_auto(input).map(CssProperty::MaxHeight),
+
+        "margin" => parse_margin_shorthand(input),
+        "margin-top" => parse_length_percentage_auto(input).map(CssProperty::MarginTop),
+        "margin-right" => parse_length_percentage_auto(input).map(CssProperty::MarginRight),
+        "margin-bottom" => parse_length_percentage_auto(input).map(CssProperty::MarginBottom),
+        "margin-left" => parse_length_percentage_auto(input).map(CssProperty::MarginLeft),
+
+        "padding" => parse_padding_shorthand(input),
+        "padding-top" => parse_length_percentage(input).map(CssProperty::PaddingTop),
+        "padding-right" => parse_length_percentage(input).map(CssProperty::PaddingRight),
+        "padding-bottom" => parse_length_percentage(input).map(CssProperty::PaddingBottom),
+        "padding-left" => parse_length_percentage(input).map(CssProperty::PaddingLeft),
+
+        "border-width" => parse_border_width_shorthand(input),
+        "border-top-width" => parse_length_percentage(input).map(CssProperty::BorderTopWidth),
+        "border-right-width" => parse_length_percentage(input).map(CssProperty::BorderRightWidth),
+        "border-bottom-width" => parse_length_percentage(input).map(CssProperty::BorderBottomWidth),
+        "border-left-width" => parse_length_percentage(input).map(CssProperty::BorderLeftWidth),
+
+        "color" => parse_color(input).map(CssProperty::Color),
+        "background-color" => parse_color(input).map(CssProperty::BackgroundColor),
+        "border-color" => parse_color(input).map(CssProperty::BorderColor),
+
+        "border-radius" => parse_border_radius_shorthand(input),
+        "border-top-left-radius" => {
+            parse_length_percentage(input).map(CssProperty::BorderTopLeftRadius)
+        }
+        "border-top-right-radius" => {
+            parse_length_percentage(input).map(CssProperty::BorderTopRightRadius)
+        }
+        "border-bottom-right-radius" => {
+            parse_length_percentage(input).map(CssProperty::BorderBottomRightRadius)
+        }
+        "border-bottom-left-radius" => {
+            parse_length_percentage(input).map(CssProperty::BorderBottomLeftRadius)
+        }
+
+        "opacity" => parse_number(input).map(CssProperty::Opacity),
+        "font-family" => parse_font_family(input).map(CssProperty::FontFamily),
+        "font-size" => parse_length_percentage(input).map(CssProperty::FontSize),
+        "font-weight" => parse_font_weight(input).map(CssProperty::FontWeight),
+        "line-height" => parse_number(input).map(CssProperty::LineHeight),
+        "text-align" => parse_text_align(input).map(CssProperty::TextAlign),
+        "overflow" => parse_overflow(input).map(CssProperty::Overflow),
+        "pointer-events" => parse_pointer_events(input).map(CssProperty::PointerEvents),
+        "cursor" => parse_cursor(input).map(CssProperty::Cursor),
+
+        "grid-template-columns" => parse_track_list(input).map(CssProperty::GridTemplateColumns),
+        "grid-template-rows" => parse_track_list(input).map(CssProperty::GridTemplateRows),
+        "grid-column" => parse_grid_line(input).map(CssProperty::GridColumn),
+        "grid-row" => parse_grid_line(input).map(CssProperty::GridRow),
+
+        "position" => parse_position(input).map(CssProperty::Position),
+
+        "transition" => parse_transition(input).map(CssProperty::Transition),
+        "background-image" => parse_background_image(input).map(CssProperty::BackgroundImage),
+        "box-shadow" => parse_box_shadow(input).map(CssProperty::BoxShadow),
+
+        _ => {
+            tracing::trace!("Unknown CSS property: {}", name);
+            Err(())
+        }
+    }
+}
+
+fn parse_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+    input.expect_number().map_err(|_| ())
+}
+
+fn parse_length_percentage_auto<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<LengthPercentageAuto, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(LengthPercentageAuto::Auto);
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(v) => Ok(LengthPercentageAuto::Px(v)),
+        LengthPercentage::Percent(v) => Ok(LengthPercentageAuto::Percent(v)),
+    }
+}
+
+fn parse_length_percentage<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LengthPercentage, ()> {
+    if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
+        return Ok(LengthPercentage::Percent(pct * 100.0));
+    }
+    let token = input.next().map_err(|_| ())?;
+    match *token {
+        Token::Dimension {
+            value, ref unit, ..
+        } if unit.eq_ignore_ascii_case("px") => Ok(LengthPercentage::Px(value)),
+        Token::Number { value: 0.0, .. } => Ok(LengthPercentage::Px(0.0)),
+        _ => Err(()),
+    }
+}
+
+fn parse_display<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Display, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "flex" => Ok(Display::Flex),
+        "grid" => Ok(Display::Grid),
+        "block" => Ok(Display::Block),
+        "none" => Ok(Display::None),
+        _ => Err(()),
+    }
+}
+
+fn parse_flex_direction<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FlexDirection, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "row" => Ok(FlexDirection::Row),
+        "column" => Ok(FlexDirection::Column),
+        "row-reverse" => Ok(FlexDirection::RowReverse),
+        "column-reverse" => Ok(FlexDirection::ColumnReverse),
+        _ => Err(()),
+    }
+}
+
+fn parse_justify_content<'i, 't>(input: &mut Parser<'i, 't>) -> Result<JustifyContent, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "flex-start" => Ok(JustifyContent::FlexStart),
+        "flex-end" => Ok(JustifyContent::FlexEnd),
+        "center" => Ok(JustifyContent::Center),
+        "space-between" => Ok(JustifyContent::SpaceBetween),
+        "space-around" => Ok(JustifyContent::SpaceAround),
+        "space-evenly" => Ok(JustifyContent::SpaceEvenly),
+        _ => Err(()),
+    }
+}
+
+fn parse_align_items<'i, 't>(input: &mut Parser<'i, 't>) -> Result<AlignItems, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "flex-start" => Ok(AlignItems::FlexStart),
+        "flex-end" => Ok(AlignItems::FlexEnd),
+        "center" => Ok(AlignItems::Center),
+        "stretch" => Ok(AlignItems::Stretch),
+        "baseline" => Ok(AlignItems::Baseline),
+        _ => Err(()),
+    }
+}
+
+fn parse_flex_wrap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FlexWrap, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "nowrap" => Ok(FlexWrap::NoWrap),
+        "wrap" => Ok(FlexWrap::Wrap),
+        "wrap-reverse" => Ok(FlexWrap::WrapReverse),
+        _ => Err(()),
+    }
+}
+
+fn parse_text_align<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TextAlign, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "left" => Ok(TextAlign::Left),
+        "center" => Ok(TextAlign::Center),
+        "right" => Ok(TextAlign::Right),
+        "justify" => Ok(TextAlign::Justify),
+        _ => Err(()),
+    }
+}
+
+fn parse_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overflow, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "visible" => Ok(Overflow::Visible),
+        "hidden" => Ok(Overflow::Hidden),
+        "scroll" => Ok(Overflow::Scroll),
+        _ => Err(()),
+    }
+}
+
+fn parse_pointer_events<'i, 't>(input: &mut Parser<'i, 't>) -> Result<PointerEvents, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "auto" => Ok(PointerEvents::Auto),
+        "none" => Ok(PointerEvents::None),
+        _ => Err(()),
+    }
+}
+
+fn parse_cursor<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Cursor, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "default" => Ok(Cursor::Default),
+        "pointer" => Ok(Cursor::Pointer),
+        "text" => Ok(Cursor::Text),
+        "grab" => Ok(Cursor::Grab),
+        "grabbing" => Ok(Cursor::Grabbing),
+        "not-allowed" => Ok(Cursor::NotAllowed),
+        "none" => Ok(Cursor::CursorNone),
+        _ => Err(()),
+    }
+}
+
+fn parse_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Position, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "static" => Ok(Position::Static),
+        "relative" => Ok(Position::Relative),
+        _ => Err(()),
+    }
+}
+
+fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, ()> {
+    let token = input.next().map_err(|_| ())?;
+    match token {
+        Token::Hash(ref value) | Token::IDHash(ref value) => {
+            let (r, g, b, a) =
+                cssparser::color::parse_hash_color(value.as_bytes()).map_err(|_| ())?;
+            Ok(Color {
+                r: f32::from(r) / 255.0,
+                g: f32::from(g) / 255.0,
+                b: f32::from(b) / 255.0,
+                a,
+            })
+        }
+        Token::Ident(ref name) => {
+            if name.eq_ignore_ascii_case("transparent") {
+                return Ok(Color::TRANSPARENT);
+            }
+            let (r, g, b) = cssparser::color::parse_named_color(name).map_err(|_| ())?;
+            Ok(Color {
+                r: f32::from(r) / 255.0,
+                g: f32::from(g) / 255.0,
+                b: f32::from(b) / 255.0,
+                a: 1.0,
+            })
+        }
+        Token::Function(ref name)
+            if name.eq_ignore_ascii_case("rgb") || name.eq_ignore_ascii_case("rgba") =>
+        {
+            input
+                .parse_nested_block(|input| {
+                    let r = input.expect_number()?;
+                    input.try_parse(|i| i.expect_comma()).ok();
+                    let g = input.expect_number()?;
+                    input.try_parse(|i| i.expect_comma()).ok();
+                    let b = input.expect_number()?;
+                    let a = if input.try_parse(|i| i.expect_comma()).is_ok()
+                        || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
+                    {
+                        input.expect_number().unwrap_or(1.0)
+                    } else {
+                        1.0
+                    };
+                    Ok(Color {
+                        r: r / 255.0,
+                        g: g / 255.0,
+                        b: b / 255.0,
+                        a,
+                    })
+                })
+                .map_err(|_: ParseError<'i, ()>| ())
+        }
+        Token::Function(ref name)
+            if name.eq_ignore_ascii_case("hsl") || name.eq_ignore_ascii_case("hsla") =>
+        {
+            input
+                .parse_nested_block(|input| {
+                    let h = input.expect_number()?;
+                    input.try_parse(|i| i.expect_comma()).ok();
+                    let s = input.expect_percentage()?;
+                    input.try_parse(|i| i.expect_comma()).ok();
+                    let l = input.expect_percentage()?;
+                    let a = if input.try_parse(|i| i.expect_comma()).is_ok()
+                        || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
+                    {
+                        input.expect_number().unwrap_or(1.0)
+                    } else {
+                        1.0
+                    };
+                    let (r, g, b) = hsl_to_rgb(h, s, l);
+                    Ok(Color { r, g, b, a })
+                })
+                .map_err(|_: ParseError<'i, ()>| ())
+        }
+        _ => Err(()),
+    }
+}
+
+/// Convert HSL to RGB.
+///
+/// * `h` - hue in degrees (0-360)
+/// * `s` - saturation as a unit value (0.0-1.0, from `expect_percentage`)
+/// * `l` - lightness as a unit value (0.0-1.0, from `expect_percentage`)
+///
+/// Returns (r, g, b) each in 0.0-1.0.
+fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
+    let h = ((h % 360.0) + 360.0) % 360.0;
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+    let m = l - c / 2.0;
+
+    let (r1, g1, b1) = if h < 60.0 {
+        (c, x, 0.0)
+    } else if h < 120.0 {
+        (x, c, 0.0)
+    } else if h < 180.0 {
+        (0.0, c, x)
+    } else if h < 240.0 {
+        (0.0, x, c)
+    } else if h < 300.0 {
+        (x, 0.0, c)
+    } else {
+        (c, 0.0, x)
+    };
+
+    (r1 + m, g1 + m, b1 + m)
+}
+
+fn parse_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+    if let Ok(s) = input.try_parse(|i| i.expect_string_cloned()) {
+        return Ok(s.as_ref().to_owned());
+    }
+    let ident = input.expect_ident().map_err(|_| ())?;
+    Ok(ident.as_ref().to_owned())
+}
+
+fn parse_font_weight<'i, 't>(input: &mut Parser<'i, 't>) -> Result<u16, ()> {
+    if let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
+        return match ident.as_ref() {
+            "normal" => Ok(400),
+            "bold" => Ok(700),
+            _ => Err(()),
+        };
+    }
+    let n = input.expect_number().map_err(|_| ())?;
+    if !(1.0..=1000.0).contains(&n) {
+        return Err(());
+    }
+    Ok(n as u16)
+}
+
+fn parse_track_list<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<TrackSize>, ()> {
+    let mut tracks = Vec::new();
+    loop {
+        let result = input.try_parse(|i| {
+            let token = i.next().map_err(|_| ())?;
+            match *token {
+                Token::Dimension {
+                    value, ref unit, ..
+                } => {
+                    if unit.eq_ignore_ascii_case("px") {
+                        Ok(TrackSize::Px(value))
+                    } else if unit.eq_ignore_ascii_case("fr") {
+                        Ok(TrackSize::Fr(value))
+                    } else {
+                        Err(())
+                    }
+                }
+                Token::Percentage { unit_value, .. } => Ok(TrackSize::Percent(unit_value * 100.0)),
+                Token::Ident(ref name) => match name.as_ref() {
+                    "auto" => Ok(TrackSize::Auto),
+                    "min-content" => Ok(TrackSize::MinContent),
+                    "max-content" => Ok(TrackSize::MaxContent),
+                    _ => Err(()),
+                },
+                _ => Err(()),
+            }
+        });
+        match result {
+            Ok(track) => tracks.push(track),
+            Err(()) => break,
+        }
+    }
+    if tracks.is_empty() {
+        Err(())
+    } else {
+        Ok(tracks)
+    }
+}
+
+fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridLine, ()> {
+    let start = parse_grid_line_value(input)?;
+    let end = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+        parse_grid_line_value(input)?
+    } else {
+        start + 1
+    };
+    Ok(GridLine { start, end })
+}
+
+fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i16, ()> {
+    let n = input.expect_number().map_err(|_| ())?;
+    Ok(n as i16)
+}
+
+fn parse_timing_function<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TimingFunction, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "ease" => Ok(TimingFunction::Ease),
+        "linear" => Ok(TimingFunction::Linear),
+        "ease-in" => Ok(TimingFunction::EaseIn),
+        "ease-out" => Ok(TimingFunction::EaseOut),
+        "ease-in-out" => Ok(TimingFunction::EaseInOut),
+        _ => Err(()),
+    }
+}
+
+fn parse_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<Transition>, ()> {
+    let mut transitions = Vec::new();
+    loop {
+        let property = input.expect_ident().map_err(|_| ())?.as_ref().to_owned();
+        let duration_secs = parse_duration(input)?;
+        let timing_function = input
+            .try_parse(parse_timing_function)
+            .unwrap_or(TimingFunction::Ease);
+        transitions.push(Transition {
+            property,
+            duration_secs,
+            timing_function,
+        });
+        if input.try_parse(|i| i.expect_comma()).is_err() {
+            break;
+        }
+    }
+    if transitions.is_empty() {
+        Err(())
+    } else {
+        Ok(transitions)
+    }
+}
+
+fn parse_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+    let token = input.next().map_err(|_| ())?;
+    match *token {
+        Token::Dimension {
+            value, ref unit, ..
+        } => {
+            if unit.eq_ignore_ascii_case("s") {
+                Ok(value)
+            } else if unit.eq_ignore_ascii_case("ms") {
+                Ok(value / 1000.0)
+            } else {
+                Err(())
+            }
+        }
+        _ => Err(()),
+    }
+}
+
+fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(String::new());
+    }
+    if let Ok(url) = input.try_parse(|i| i.expect_url_or_string()) {
+        return Ok(url.as_ref().to_owned());
+    }
+    input.expect_function_matching("url").map_err(|_| ())?;
+    input
+        .parse_nested_block(|inner| {
+            inner
+                .expect_url_or_string()
+                .map(|u| u.as_ref().to_owned())
+                .map_err(|e| e.into())
+        })
+        .map_err(|_: ParseError<'i, ()>| ())
+}
+
+fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<BoxShadow>, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(Vec::new());
+    }
+    let mut shadows = Vec::new();
+    loop {
+        let shadow = parse_single_box_shadow(input)?;
+        shadows.push(shadow);
+        if input.try_parse(|i| i.expect_comma()).is_err() {
+            break;
+        }
+    }
+    Ok(shadows)
+}
+
+fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BoxShadow, ()> {
+    let inset = input
+        .try_parse(|i| i.expect_ident_matching("inset"))
+        .is_ok();
+
+    let offset_x = parse_px_value(input)?;
+    let offset_y = parse_px_value(input)?;
+    let blur_radius = input.try_parse(parse_px_value).unwrap_or(0.0);
+    let spread_radius = input.try_parse(parse_px_value).unwrap_or(0.0);
+    let color = input.try_parse(parse_color).unwrap_or(Color::BLACK);
+
+    Ok(BoxShadow {
+        offset_x,
+        offset_y,
+        blur_radius,
+        spread_radius,
+        color,
+        inset,
+    })
+}
+
+fn parse_px_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+    let token = input.next().map_err(|_| ())?;
+    match *token {
+        Token::Dimension {
+            value, ref unit, ..
+        } if unit.eq_ignore_ascii_case("px") => Ok(value),
+        Token::Number { value: 0.0, .. } => Ok(0.0),
+        _ => Err(()),
+    }
+}
+
+fn parse_margin_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+    let values = parse_shorthand_lpa(input)?;
+    let (t, r, b, l) = expand_four(values)?;
+    Ok(CssProperty::Margin(t, r, b, l))
+}
+
+fn parse_padding_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+    let values = parse_shorthand_lp(input)?;
+    let (t, r, b, l) = expand_four(values)?;
+    Ok(CssProperty::Padding(t, r, b, l))
+}
+
+fn parse_border_width_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+    let values = parse_shorthand_lp(input)?;
+    let (t, r, b, l) = expand_four(values)?;
+    Ok(CssProperty::BorderWidth(t, r, b, l))
+}
+
+fn parse_border_radius_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+    let values = parse_shorthand_lp(input)?;
+    let (t, r, b, l) = expand_four(values)?;
+    Ok(CssProperty::BorderRadius(t, r, b, l))
+}
+
+/// Expand 1-4 values to (top, right, bottom, left) per CSS shorthand rules.
+fn expand_four<T: Copy>(values: Vec<T>) -> Result<(T, T, T, T), ()> {
+    match values.len() {
+        1 => Ok((values[0], values[0], values[0], values[0])),
+        2 => Ok((values[0], values[1], values[0], values[1])),
+        3 => Ok((values[0], values[1], values[2], values[1])),
+        4 => Ok((values[0], values[1], values[2], values[3])),
+        _ => Err(()),
+    }
+}
+
+fn parse_shorthand_lpa<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<Vec<LengthPercentageAuto>, ()> {
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_length_percentage_auto) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if values.is_empty() {
+        Err(())
+    } else {
+        Ok(values)
+    }
+}
+
+fn parse_shorthand_lp<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<LengthPercentage>, ()> {
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_length_percentage) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if values.is_empty() {
+        Err(())
+    } else {
+        Ok(values)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_basic_stylesheet() {
+        let css = r#"
+            .container {
+                display: flex;
+                flex-direction: column;
+                width: 100px;
+                height: 50%;
+                color: #ff0000;
+            }
+        "#;
+        let sheet = parse_stylesheet(css).unwrap();
+        assert_eq!(sheet.rules.len(), 1);
+        assert_eq!(sheet.rules[0].declarations.len(), 5);
+    }
+
+    #[test]
+    fn parse_multiple_rules() {
+        let css = r#"
+            .a { display: flex; }
+            .b { display: grid; }
+        "#;
+        let sheet = parse_stylesheet(css).unwrap();
+        assert_eq!(sheet.rules.len(), 2);
+    }
+
+    #[test]
+    fn parse_named_color() {
+        let css = ".x { color: red; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        let decl = &sheet.rules[0].declarations[0];
+        match &decl.property {
+            CssProperty::Color(c) => {
+                assert!((c.r - 1.0).abs() < 0.01);
+                assert!(c.g.abs() < 0.01);
+                assert!(c.b.abs() < 0.01);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_hex_color_variants() {
+        let css = ".x { color: #00ff00; background-color: #0000ff80; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(c) => {
+                assert!(c.r.abs() < 0.01);
+                assert!((c.g - 1.0).abs() < 0.01);
+                assert!(c.b.abs() < 0.01);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+        match &sheet.rules[0].declarations[1].property {
+            CssProperty::BackgroundColor(c) => {
+                assert!(c.r.abs() < 0.01);
+                assert!(c.g.abs() < 0.01);
+                assert!((c.b - 1.0).abs() < 0.01);
+                assert!((c.a - 0.502).abs() < 0.01);
+            }
+            other => panic!("expected BackgroundColor, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_important() {
+        let css = ".x { color: red !important; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        assert!(sheet.rules[0].declarations[0].important);
+    }
+
+    #[test]
+    fn invalid_value_skipped() {
+        let css = ".x { width: banana; color: red; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        assert_eq!(sheet.rules[0].declarations.len(), 1);
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(_) => {}
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_zero_without_unit() {
+        let css = ".x { padding-top: 0; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::PaddingTop(LengthPercentage::Px(v)) => {
+                assert!((v - 0.0).abs() < f32::EPSILON);
+            }
+            other => panic!("expected PaddingTop(Px(0)), got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_font_weight_keywords() {
+        let css = ".x { font-weight: bold; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::FontWeight(700) => {}
+            other => panic!("expected FontWeight(700), got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_hsl_red() {
+        let css = ".x { color: hsl(0, 100%, 50%); }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(c) => {
+                assert!((c.r - 1.0).abs() < 0.01, "r={}", c.r);
+                assert!(c.g.abs() < 0.01, "g={}", c.g);
+                assert!(c.b.abs() < 0.01, "b={}", c.b);
+                assert!((c.a - 1.0).abs() < 0.01, "a={}", c.a);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_hsl_green() {
+        let css = ".x { color: hsl(120, 100%, 50%); }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(c) => {
+                assert!(c.r.abs() < 0.01, "r={}", c.r);
+                assert!((c.g - 1.0).abs() < 0.01, "g={}", c.g);
+                assert!(c.b.abs() < 0.01, "b={}", c.b);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_hsl_blue() {
+        let css = ".x { color: hsl(240, 100%, 50%); }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(c) => {
+                assert!(c.r.abs() < 0.01, "r={}", c.r);
+                assert!(c.g.abs() < 0.01, "g={}", c.g);
+                assert!((c.b - 1.0).abs() < 0.01, "b={}", c.b);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_hsl_black() {
+        let css = ".x { color: hsl(0, 0%, 0%); }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(c) => {
+                assert!(c.r.abs() < 0.01);
+                assert!(c.g.abs() < 0.01);
+                assert!(c.b.abs() < 0.01);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_hsl_white() {
+        let css = ".x { color: hsl(0, 0%, 100%); }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(c) => {
+                assert!((c.r - 1.0).abs() < 0.01);
+                assert!((c.g - 1.0).abs() < 0.01);
+                assert!((c.b - 1.0).abs() < 0.01);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_hsla_with_alpha() {
+        let css = ".x { color: hsla(0, 100%, 50%, 0.5); }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::Color(c) => {
+                assert!((c.r - 1.0).abs() < 0.01, "r={}", c.r);
+                assert!(c.g.abs() < 0.01, "g={}", c.g);
+                assert!(c.b.abs() < 0.01, "b={}", c.b);
+                assert!((c.a - 0.5).abs() < 0.01, "a={}", c.a);
+            }
+            other => panic!("expected Color, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn parse_grid_template() {
+        let css = ".x { grid-template-columns: 100px 1fr auto; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::GridTemplateColumns(tracks) => {
+                assert_eq!(tracks.len(), 3);
+                assert_eq!(tracks[0], TrackSize::Px(100.0));
+                assert_eq!(tracks[1], TrackSize::Fr(1.0));
+                assert_eq!(tracks[2], TrackSize::Auto);
+            }
+            other => panic!("expected GridTemplateColumns, got {:?}", other),
+        }
+    }
+}

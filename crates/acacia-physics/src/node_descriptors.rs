@@ -1,0 +1,203 @@
+use acacia_api_desc as desc;
+use acacia_node::NodeComponentRegistry;
+
+use crate::components::{CharacterController, Collider, ColliderProps, Rigidbody};
+
+pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_component_descriptor::<Collider>(
+        "Collider",
+        physics_descriptor(
+            "Collider",
+            "Collider",
+            vec![
+                field(
+                    "type",
+                    "Type",
+                    desc::FieldType::Enum {
+                        variants: vec![
+                            "Sphere".to_string(),
+                            "Box".to_string(),
+                            "Capsule".to_string(),
+                            "Cylinder".to_string(),
+                            "Cone".to_string(),
+                            "ConvexHull".to_string(),
+                            "TriMesh".to_string(),
+                            "Heightfield".to_string(),
+                        ],
+                    },
+                ),
+                field("radius", "Radius", desc::FieldType::F32),
+                field("half_height", "Half Height", desc::FieldType::F32),
+                field("half_extents", "Half Extents", desc::FieldType::Vec3),
+                field(
+                    "points",
+                    "Points",
+                    desc::FieldType::Array {
+                        element: Box::new(desc::FieldType::Vec3),
+                    },
+                ),
+                field(
+                    "vertices",
+                    "Vertices",
+                    desc::FieldType::Array {
+                        element: Box::new(desc::FieldType::Vec3),
+                    },
+                ),
+                field(
+                    "indices",
+                    "Indices",
+                    desc::FieldType::Array {
+                        element: Box::new(desc::FieldType::Array {
+                            element: Box::new(desc::FieldType::U32),
+                        }),
+                    },
+                ),
+                field(
+                    "heights",
+                    "Heights",
+                    desc::FieldType::Array {
+                        element: Box::new(desc::FieldType::Array {
+                            element: Box::new(desc::FieldType::F32),
+                        }),
+                    },
+                ),
+                field("scale", "Scale", desc::FieldType::Vec3),
+            ],
+        ),
+    );
+}
+
+pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<ColliderProps>(
+        "ColliderProps",
+        physics_descriptor(
+            "ColliderProps",
+            "Collider Properties",
+            vec![
+                field("offset", "Offset", desc::FieldType::Vec3),
+                field("is_trigger", "Is Trigger", desc::FieldType::Bool),
+                field(
+                    "material",
+                    "Material",
+                    desc::FieldType::Table {
+                        fields: vec![
+                            field("friction", "Friction", desc::FieldType::F32),
+                            field("restitution", "Restitution", desc::FieldType::F32),
+                            combine_mode_field("friction_combine", "Friction Combine"),
+                            combine_mode_field("restitution_combine", "Restitution Combine"),
+                        ],
+                    },
+                ),
+                field("density", "Density", desc::FieldType::F32),
+                field("contact_skin", "Contact Skin", desc::FieldType::F32),
+            ],
+        ),
+    );
+}
+
+pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<Rigidbody>(
+        "Rigidbody",
+        physics_descriptor(
+            "Rigidbody",
+            "Rigidbody",
+            vec![
+                field(
+                    "body_type",
+                    "Body Type",
+                    desc::FieldType::Enum {
+                        variants: vec![
+                            "Dynamic".to_string(),
+                            "Kinematic".to_string(),
+                            "Static".to_string(),
+                        ],
+                    },
+                ),
+                field("gravity_scale", "Gravity Scale", desc::FieldType::F32),
+                field("linear_damping", "Linear Damping", desc::FieldType::F32),
+                field("angular_damping", "Angular Damping", desc::FieldType::F32),
+                field(
+                    "freeze_rotation",
+                    "Freeze Rotation",
+                    custom_ref("acacia.physics.BVec3"),
+                ),
+                field(
+                    "freeze_position",
+                    "Freeze Position",
+                    custom_ref("acacia.physics.BVec3"),
+                ),
+                field("ccd_enabled", "CCD Enabled", desc::FieldType::Bool),
+                field("mass_override", "Mass Override", desc::FieldType::F32),
+            ],
+        ),
+    );
+}
+
+pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<CharacterController>(
+        "CharacterController",
+        physics_descriptor(
+            "CharacterController",
+            "Character Controller",
+            vec![
+                field(
+                    "shape",
+                    "Shape",
+                    custom_ref("acacia.physics.CharacterShape"),
+                ),
+                field("skin_width", "Skin Width", desc::FieldType::F32),
+                field("slope_limit", "Slope Limit", desc::FieldType::F32),
+                field("step_height", "Step Height", desc::FieldType::F32),
+                field("gravity_scale", "Gravity Scale", desc::FieldType::F32),
+                field("snap_to_ground", "Snap To Ground", desc::FieldType::F32),
+                field("layers", "Layers", desc::FieldType::U32),
+                field("max_iterations", "Max Iterations", desc::FieldType::U32),
+            ],
+        ),
+    );
+}
+
+fn physics_descriptor(
+    name: &'static str,
+    display_name: &'static str,
+    fields: Vec<desc::FieldDescriptor>,
+) -> desc::ComponentDescriptor {
+    let mut descriptor = desc::ComponentDescriptor::new(
+        desc::DescriptorKey::new(format!("acacia.physics.{name}")).unwrap(),
+        name,
+        display_name,
+        desc::ComponentCategory::Physics,
+        desc::ComponentClassification::authoring(),
+    );
+    descriptor.fields = fields;
+    descriptor
+}
+
+fn field(
+    name: &'static str,
+    display_name: &'static str,
+    ty: desc::FieldType,
+) -> desc::FieldDescriptor {
+    desc::FieldDescriptor::new(name, display_name, ty)
+}
+
+fn combine_mode_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
+    field(
+        name,
+        display_name,
+        desc::FieldType::Enum {
+            variants: vec![
+                "Average".to_string(),
+                "Minimum".to_string(),
+                "Maximum".to_string(),
+                "Multiply".to_string(),
+            ],
+        },
+    )
+}
+
+fn custom_ref(key: &'static str) -> desc::FieldType {
+    desc::FieldType::Custom {
+        descriptor: desc::DescriptorRef::new(desc::DescriptorKey::new(key).unwrap()),
+    }
+}

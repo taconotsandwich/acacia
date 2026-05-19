@@ -1,0 +1,25 @@
+#nullable enable
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Static helper class for GPU operations such as texture blitting.
+/// </summary>
+public static class Graphics
+{
+    /// <summary>
+    /// Blit a source Texture2D into a destination RenderTexture.
+    /// </summary>
+    public static void Blit(Texture2D source, RenderTexture dest)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(dest);
+        ThrowIfFailed(NativeMethods.acacia_graphics_blit(source.Handle, dest.Handle));
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Graphics.Blit failed", status));
+    }
+}

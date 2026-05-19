@@ -1,0 +1,274 @@
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+use acacia_cli::build::cmd_build;
+use acacia_cli::import_fbx::cmd_import_fbx;
+use acacia_cli::merge_tool::cmd_merge_tool;
+use acacia_cli::migrate::cmd_migrate_settings;
+use acacia_cli::new_project::cmd_new;
+use acacia_cli::pkg;
+use acacia_cli::platform::TargetPlatform;
+use acacia_cli::validate_dlc::validate_dlc;
+
+#[derive(Parser)]
+#[command(name = "acacia", about = "Acacia game engine CLI")]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Build an Acacia project for a target platform.
+    Build {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// Build profile: dev or release.
+        #[arg(long, default_value = "dev")]
+        profile: String,
+
+        /// Target platform (e.g. windows, linux, macos, web). Defaults to host.
+        #[arg(long)]
+        target: Option<String>,
+
+        /// Path to a DLC catalog to validate. Requires --validate-against.
+        #[arg(long)]
+        dlc: Option<PathBuf>,
+
+        /// Path to the base catalog to validate the DLC against. Requires --dlc.
+        #[arg(long, requires = "dlc")]
+        validate_against: Option<PathBuf>,
+    },
+
+    /// Create a new Acacia project.
+    New {
+        /// Name of the project (also the directory name).
+        name: String,
+
+        /// Overwrite existing directory.
+        #[arg(long)]
+        force: bool,
+    },
+
+    /// Three-way merge driver for .acacia node files.
+    MergeTool {
+        /// Base (ancestor) file.
+        base: PathBuf,
+
+        /// Ours (current) file.
+        ours: PathBuf,
+
+        /// Theirs (other) file.
+        theirs: PathBuf,
+
+        /// Path label for diagnostics.
+        #[arg(long)]
+        path_label: Option<String>,
+    },
+
+    /// Migrate subsystem settings from acacia.toml to ProjectSettings/.
+    MigrateSettings {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// Import an external FBX file into this project's assets/imported folder.
+    ImportFbx {
+        /// Path to an external .fbx source file.
+        path: PathBuf,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// Manage package dependencies.
+    Pkg {
+        #[command(subcommand)]
+        action: PkgAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum PkgAction {
+    /// Add a package dependency.
+    Add {
+        /// Git URL or package name (or local path with --path).
+        name_or_url: String,
+
+        /// Pin to a specific git tag.
+        #[arg(long)]
+        tag: Option<String>,
+
+        /// Track a git branch.
+        #[arg(long)]
+        branch: Option<String>,
+
+        /// Treat the argument as a local path.
+        #[arg(long)]
+        path: bool,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// Remove a package dependency.
+    Remove {
+        /// Package name to remove.
+        name: String,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// Update package dependencies.
+    Update {
+        /// Update only this package (and its transitive deps).
+        name: Option<String>,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// Install packages from lockfile.
+    Install {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// List installed packages.
+    List {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// Create a new package scaffold.
+    New {
+        /// Package name (also the directory name).
+        name: String,
+    },
+
+    /// Publish a package (bump version, tag, and push).
+    Publish {
+        /// Path to the package directory.
+        #[arg(long, default_value = ".")]
+        package: PathBuf,
+
+        /// Version to publish (semver).
+        version: String,
+    },
+}
+
+fn main() {
+    let cli = Cli::parse();
+
+    let result = match cli.command {
+        Commands::Build {
+            project,
+            profile,
+            target,
+            dlc,
+            validate_against,
+        } => {
+            if let (Some(dlc_path), Some(base_path)) = (dlc, validate_against) {
+                match validate_dlc(&dlc_path, &base_path) {
+                    Ok(errors) if errors.is_empty() => {
+                        eprintln!("DLC validation passed: no errors found");
+                        Ok(())
+                    }
+                    Ok(errors) => {
+                        for err in &errors {
+                            eprintln!("error: {err}");
+                        }
+                        eprintln!("{} validation error(s) found", errors.len());
+                        std::process::exit(1);
+                    }
+                    Err(e) => Err(e),
+                }
+            } else {
+                let profile = match profile.parse() {
+                    Ok(p) => p,
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        std::process::exit(1);
+                    }
+                };
+                let target = match target {
+                    Some(t) => match t.parse() {
+                        Ok(t) => t,
+                        Err(e) => {
+                            eprintln!("error: {e}");
+                            std::process::exit(1);
+                        }
+                    },
+                    None => TargetPlatform::detect_host(),
+                };
+                cmd_build(&project, profile, target)
+            }
+        }
+
+        Commands::New { name, force } => cmd_new(&name, force),
+
+        Commands::MergeTool {
+            base,
+            ours,
+            theirs,
+            path_label,
+        } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
+
+        Commands::MigrateSettings { project } => cmd_migrate_settings(&project),
+
+        Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path).map(|report| {
+            eprintln!("imported FBX: {}", report.staged_path.display());
+            eprintln!("  asset id: {}", report.asset_id);
+            if !report.staged_sidecars.is_empty() {
+                eprintln!("  staged {} sidecar(s)", report.staged_sidecars.len());
+            }
+            if !report.imported_sidecar_ids.is_empty() {
+                eprintln!(
+                    "  imported {} sidecar asset(s)",
+                    report.imported_sidecar_ids.len()
+                );
+            }
+            for missing in &report.missing_sidecars {
+                eprintln!("  warning: missing referenced sidecar {}", missing);
+            }
+        }),
+
+        Commands::Pkg { action } => match action {
+            PkgAction::Add {
+                name_or_url,
+                tag,
+                branch,
+                path,
+                project,
+            } => pkg::cmd_pkg_add(
+                &project,
+                &name_or_url,
+                tag.as_deref(),
+                branch.as_deref(),
+                path,
+            ),
+            PkgAction::Remove { name, project } => pkg::cmd_pkg_remove(&project, &name),
+            PkgAction::Update { name, project } => pkg::cmd_pkg_update(&project, name.as_deref()),
+            PkgAction::Install { project } => pkg::cmd_pkg_install(&project),
+            PkgAction::List { project } => pkg::cmd_pkg_list(&project),
+            PkgAction::New { name } => pkg::cmd_pkg_new(&name),
+            PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
+        },
+    };
+
+    if let Err(e) = result {
+        eprintln!("error: {e}");
+        std::process::exit(1);
+    }
+}

@@ -1,0 +1,529 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+
+use crate::compression::{bake_atex_texture, resolve_texture_format, InputColorSpace};
+#[cfg(feature = "acacia-render2d")]
+use crate::sprite_emit::{
+    emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
+};
+use crate::sprite_settings::{sidecar_path, SpriteImportSettings};
+#[cfg(feature = "acacia-render2d")]
+use crate::sprite_slicing::slice_sprites;
+use acacia_asset::profile::TextureFormatOverride;
+
+/// Importer for common image formats.
+///
+/// Decodes source images, clamps to `max_texture_size`, generates a full mip
+/// chain in linear colour space, optionally premultiplies alpha so the
+/// renderer avoids edge halos, then optionally compresses to a GPU format
+/// (BC7/ASTC/ETC2). The output is sRGB-tagged for diffuse content so the
+/// GPU sampler can linearise at draw time.
+pub struct ImageImporter {
+    pub max_texture_size: u32,
+    pub texture_format: TextureFormatOverride,
+    /// When `true`, premultiply alpha before mip generation. Default `true`
+    /// matches the renderer's `ONE, ONE_MINUS_SRC_ALPHA` blend setup.
+    pub premultiply: bool,
+    /// Input colour space. sRGB inputs are linearised before resampling and
+    /// re-encoded as sRGB for the output mips.
+    pub input_color_space: InputColorSpace,
+}
+
+impl Default for ImageImporter {
+    fn default() -> Self {
+        Self {
+            max_texture_size: 4096,
+            texture_format: TextureFormatOverride::Original,
+            premultiply: true,
+            input_color_space: InputColorSpace::Srgb,
+        }
+    }
+}
+
+/// V1 importer logic fingerprint.
+pub const IMAGE_IMPORTER_V1: &str = "v1";
+
+impl Importer for ImageImporter {
+    fn id(&self) -> &'static str {
+        "image"
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &[
+            "png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "gif", "tif", "tiff",
+        ]
+    }
+
+    fn version(&self) -> &'static str {
+        IMAGE_IMPORTER_V1
+    }
+
+    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
+        // Sidecar lives next to the image: `hero.png` + `hero.png.spriteimport`.
+        // Returning the path unconditionally is fine — the pipeline filters
+        // missing entries out before hashing, so the fingerprint correctly
+        // covers "no sidecar" vs "sidecar exists" vs "sidecar content".
+        let mut inputs: Vec<PathBuf> = Vec::new();
+        inputs.extend(sidecar_path(source));
+        // A `.terrainimport` sidecar reroutes the image through the terrain
+        // conversion path (see `import`), so the sidecar and the companion
+        // images it names must be part of the fingerprint too.
+        #[cfg(feature = "acacia-terrain")]
+        inputs.extend(crate::terrain_data_importer::terrain_input_files_for(
+            source,
+        ));
+        inputs
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        // The importer registry maps each extension to exactly one importer,
+        // so `TerrainTileImporter` cannot claim `png`/`tiff`/... without
+        // hijacking every ordinary image import. Instead, a source image
+        // that carries a `.terrainimport` sidecar declaring
+        // `role = "heightmap"` is rerouted here, before the texture
+        // pipeline runs; everything else falls through unchanged.
+        #[cfg(feature = "acacia-terrain")]
+        if let Some(result) = crate::terrain_data_importer::try_import_terrain_source_image(ctx)? {
+            return Ok(result);
+        }
+
+        // Parse the sidecar (if any). Resolved settings layer
+        // defaults -> top-level -> `[platform.<active>]`.
+        let sidecar = SpriteImportSettings::load_for_source(Path::new(&ctx.source_path))?;
+        let resolved = sidecar
+            .as_ref()
+            .map(|s| s.resolve_for_profile(&ctx.active_profile.name));
+
+        // Profile-driven overrides win over importer-default settings. The
+        // pipeline threads the active profile through `ctx.active_profile`.
+        // Sidecar `[texture]` max_size further narrows the cap, if specified.
+        let mut max_size = ctx
+            .active_profile
+            .max_texture_size
+            .min(self.max_texture_size);
+        if let Some(resolved) = resolved.as_ref() {
+            if let Some(sidecar_cap) = resolved.texture.max_size {
+                max_size = max_size.min(sidecar_cap);
+            }
+        }
+        let texture_format = resolve_texture_format(
+            self.texture_format,
+            ctx.active_profile.texture_format,
+            resolved.as_ref().and_then(|r| r.texture.compression),
+        );
+        // Effective sidecar color-space: explicit setting wins. If the image
+        // is tagged as a normal map (`normal_map = true`) without an explicit
+        // color-space, fall back to Linear — normal-vector data must not be
+        // gamma-encoded.
+        let sidecar_color_space = resolved.as_ref().and_then(|r| {
+            r.texture.color_space.or_else(|| {
+                if matches!(r.texture.normal_map, Some(true)) {
+                    Some(crate::sprite_settings::SidecarColorSpace::Linear)
+                } else {
+                    None
+                }
+            })
+        });
+        let input_color_space = sidecar_color_space
+            .map(|cs| match cs {
+                crate::sprite_settings::SidecarColorSpace::Linear => InputColorSpace::Linear,
+                crate::sprite_settings::SidecarColorSpace::Srgb => InputColorSpace::Srgb,
+            })
+            .unwrap_or(self.input_color_space);
+        let premultiply = resolved
+            .as_ref()
+            .and_then(|r| r.texture.premultiply)
+            .unwrap_or(self.premultiply);
+
+        let bytes = fs::read(&ctx.source_path)?;
+        let dynamic = image::load_from_memory(&bytes)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+        let rgba = dynamic.to_rgba8();
+        let (src_w, src_h) = rgba.dimensions();
+
+        // Clamp, mip, premultiply, compress, and serialize the ATEX container
+        // through the shared baking path, so a standalone image import and a
+        // model's embedded texture produce byte-identical output.
+        let baked = bake_atex_texture(
+            rgba.into_raw(),
+            src_w,
+            src_h,
+            max_size,
+            texture_format,
+            premultiply,
+            input_color_space,
+        )
+        .map_err(AssetRegistryError::Import)?;
+        #[cfg(feature = "acacia-render2d")]
+        let (w, h) = (baked.width, baked.height);
+
+        // Resolve the per-profile cache file. Per-profile keying lives in
+        // `ImportContext::cache_path`. We override the `.bin` extension with
+        // `.tex` to match the ATEX format convention.
+        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin_path = Path::new(&cache_bin);
+        let cache_parent = cache_bin_path
+            .parent()
+            .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
+        let output_path = cache_parent.join(format!("{}.tex", ctx.asset_id));
+        fs::create_dir_all(cache_parent)?;
+
+        fs::write(&output_path, &baked.atex)?;
+        let output_hash = hash_file(&output_path)?;
+
+        let dependencies = std::mem::take(&mut ctx.dependencies);
+        let primary = acacia_asset::ImportOutput {
+            asset_id: ctx.asset_id,
+            subasset: None,
+            type_name: "Texture".to_string(),
+            output_path: output_path.to_string_lossy().to_string(),
+            output_hash: output_hash.clone(),
+            dependencies: dependencies.clone(),
+        };
+
+        // Without a sidecar, emit the texture as the sole import output.
+        let Some(resolved_settings) = resolved else {
+            return Ok(ImportResult {
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: output_hash.clone(),
+                dependencies,
+                outputs: vec![primary],
+            });
+        };
+
+        #[cfg(not(feature = "acacia-render2d"))]
+        {
+            let _ = resolved_settings;
+            return Ok(ImportResult {
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: output_hash.clone(),
+                dependencies,
+                outputs: vec![primary],
+            });
+        }
+
+        #[cfg(feature = "acacia-render2d")]
+        {
+            // Sidecar present: slice the *decoded* RGBA so per-pixel modes
+            // (automatic) operate on the same bytes the GPU eventually sees.
+            // `baked.rgba` is post-downscale but pre-premultiply, so alpha
+            // thresholds match what the artist sees.
+            let emissions = slice_sprites(w, h, &baked.rgba, &resolved_settings)
+                .map_err(AssetRegistryError::Import)?;
+            // Resolve the companion normal-map reference (if any) into an
+            // AssetId so every emitted StoredSprite carries it. The path is
+            // resolved through the same project-relative pipeline used by
+            // `AnimationClip2D` `.acaciadata` frame refs.
+            let normal_map = match resolved_settings.texture.sibling_normal.as_deref() {
+                Some(reference) => {
+                    let id = ctx.resolve_asset_reference(reference).ok_or_else(|| {
+                        AssetRegistryError::Import(format!(
+                            "sprite '{}' sibling_normal '{}' did not resolve",
+                            ctx.source_path, reference
+                        ))
+                    })?;
+                    ctx.dependencies.push(id);
+                    Some(id)
+                }
+                None => None,
+            };
+            let common = StoredSpriteCommon {
+                pixels_per_unit: resolved_settings
+                    .sprite
+                    .pixels_per_unit
+                    .unwrap_or(acacia_render2d::sprite_asset::DEFAULT_PIXELS_PER_UNIT),
+                color_space: map_color_space(sidecar_color_space),
+                premultiplied: premultiply,
+                filter: map_filter(resolved_settings.texture.filter),
+                wrap: map_wrap(resolved_settings.texture.wrap),
+                normal_map,
+            };
+            let mut subasset_outputs =
+                emit_sprite_outputs(ctx, ctx.asset_id, w, h, &emissions, &common)?;
+
+            let mut outputs = Vec::with_capacity(1 + subasset_outputs.len());
+            outputs.push(primary);
+            outputs.append(&mut subasset_outputs);
+
+            Ok(ImportResult {
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash,
+                dependencies,
+                outputs,
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::AssetId;
+    use acacia_loader::{AssetLoader, LoadContext};
+    use image::RgbaImage;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn make_temp_dir() -> PathBuf {
+        let id = AssetId::new();
+        let dir = std::env::temp_dir().join(format!("acacia-img-test-{}", id));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    fn minimal_png_rgba(r: u8, g: u8, b: u8, a: u8) -> Vec<u8> {
+        let mut buf = Vec::new();
+        let encoder = image::codecs::png::PngEncoder::new(&mut buf);
+        use image::ImageEncoder;
+        encoder
+            .write_image(&[r, g, b, a], 1, 1, image::ExtendedColorType::Rgba8)
+            .expect("encode png");
+        buf
+    }
+
+    fn make_png(width: u32, height: u32) -> Vec<u8> {
+        let pixels: Vec<u8> = (0..width * height)
+            .flat_map(|i| {
+                let v = (i % 256) as u8;
+                [v, v, v, 255]
+            })
+            .collect();
+        let mut buf = Vec::new();
+        let encoder = image::codecs::png::PngEncoder::new(&mut buf);
+        use image::ImageEncoder;
+        encoder
+            .write_image(&pixels, width, height, image::ExtendedColorType::Rgba8)
+            .expect("encode png");
+        buf
+    }
+
+    #[test]
+    fn extensions_include_all_image_formats() {
+        let importer = ImageImporter::default();
+        let exts = importer.extensions();
+        assert!(exts.contains(&"png"));
+        assert!(exts.contains(&"jpg"));
+        assert!(exts.contains(&"jpeg"));
+        assert!(exts.contains(&"tga"));
+        assert!(exts.contains(&"bmp"));
+        assert!(exts.contains(&"hdr"));
+        assert!(exts.contains(&"webp"));
+        assert!(exts.contains(&"gif"));
+        assert!(exts.contains(&"tiff"));
+    }
+
+    #[test]
+    fn importer_reports_v1() {
+        let importer = ImageImporter::default();
+        assert_eq!(importer.version(), IMAGE_IMPORTER_V1);
+    }
+
+    #[test]
+    fn import_copies_png_to_cache() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("texture.png");
+        let png_data = minimal_png_rgba(255, 0, 0, 255);
+        fs::write(&source_file, &png_data).expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext::new(
+            asset_id,
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let result = ImageImporter::default()
+            .import(&mut ctx)
+            .expect("import should succeed");
+
+        let cached = fs::read(&result.output_path).expect("read cached file");
+        assert_eq!(&cached[..4], b"ATEX");
+        assert!(!result.output_hash.is_empty());
+        assert!(result.output_path.ends_with(".tex"));
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_copies_jpg_to_cache() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("photo.jpg");
+        let img = RgbaImage::from_pixel(1, 1, image::Rgba([0, 128, 255, 255]));
+        let rgb = image::DynamicImage::ImageRgba8(img).to_rgb8();
+        let mut jpg_data = Vec::new();
+        let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg_data, 90);
+        use image::ImageEncoder;
+        encoder
+            .write_image(rgb.as_raw(), 1, 1, image::ExtendedColorType::Rgb8)
+            .expect("encode jpg");
+        fs::write(&source_file, &jpg_data).expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext::new(
+            asset_id,
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let result = ImageImporter::default()
+            .import(&mut ctx)
+            .expect("import should succeed");
+
+        let cached = fs::read(&result.output_path).expect("read cached file");
+        assert_eq!(&cached[..4], b"ATEX");
+        assert!(result.output_path.ends_with(".tex"));
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_generates_mip_chain() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("mips.png");
+        let png_data = make_png(2, 2);
+        fs::write(&source_file, &png_data).expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext::new(
+            asset_id,
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let result = ImageImporter::default()
+            .import(&mut ctx)
+            .expect("import should succeed");
+
+        let cached = fs::read(&result.output_path).expect("read cached file");
+        assert_eq!(&cached[..4], b"ATEX");
+        let mip_count = u32::from_le_bytes(cached[20..24].try_into().expect("mip_count slice"));
+        assert_eq!(
+            mip_count, 2,
+            "2x2 image should produce 2 mip levels (2x2 and 1x1)"
+        );
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn imported_texture_loads_as_runtime_image() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("runtime.png");
+        let png_data = make_png(2, 2);
+        fs::write(&source_file, &png_data).expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext::new(
+            asset_id,
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let result = ImageImporter::default()
+            .import(&mut ctx)
+            .expect("import should succeed");
+        let cached = fs::read(&result.output_path).expect("read cached file");
+        let loader = acacia_image::ImageLoader;
+        let mut load_ctx = LoadContext::new(asset_id);
+        let image = loader
+            .load(&cached, &mut load_ctx)
+            .expect("runtime loader should decode imported texture");
+
+        assert_eq!(image.width, 2);
+        assert_eq!(image.height, 2);
+        assert_eq!(image.format, acacia_image::ImageFormat::Rgba8);
+        assert_eq!(image.mip_count(), 2);
+        assert!(image.is_data_complete());
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_downscales_oversized_image() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("big.png");
+        let png_data = make_png(4, 4);
+        fs::write(&source_file, &png_data).expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext::new(
+            asset_id,
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let importer = ImageImporter {
+            max_texture_size: 2,
+            texture_format: TextureFormatOverride::Original,
+            premultiply: true,
+            input_color_space: InputColorSpace::Srgb,
+        };
+        let result = importer.import(&mut ctx).expect("import should succeed");
+
+        let cached = fs::read(&result.output_path).expect("read cached file");
+        let width = u32::from_le_bytes(cached[8..12].try_into().expect("width slice"));
+        let height = u32::from_le_bytes(cached[12..16].try_into().expect("height slice"));
+        assert_eq!(width, 2);
+        assert_eq!(height, 2);
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_writes_compressed_pixel_format() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("compressed.png");
+        let png_data = make_png(4, 4);
+        fs::write(&source_file, &png_data).expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext::new(
+            asset_id,
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let importer = ImageImporter {
+            max_texture_size: 4096,
+            texture_format: TextureFormatOverride::Bc,
+            premultiply: true,
+            input_color_space: InputColorSpace::Srgb,
+        };
+        let result = importer.import(&mut ctx).expect("import should succeed");
+
+        let cached = fs::read(&result.output_path).expect("read cached file");
+        let pixel_format =
+            u32::from_le_bytes(cached[16..20].try_into().expect("pixel_format slice"));
+        assert_eq!(pixel_format, crate::compression::FORMAT_BC7);
+
+        let loader = acacia_image::ImageLoader;
+        let mut load_ctx = LoadContext::new(asset_id);
+        let image = loader
+            .load(&cached, &mut load_ctx)
+            .expect("runtime loader should decode compressed texture");
+        assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
+        assert!(image.is_data_complete());
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+}

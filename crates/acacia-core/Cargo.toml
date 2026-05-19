@@ -1,0 +1,14 @@
+[package]
+name = "acacia-core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-reflect = { path = "../acacia-reflect" }
+uuid.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+proptest.workspace = true

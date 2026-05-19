@@ -1,0 +1,875 @@
+use acacia_app::{App, MinimalPlugins};
+
+pub fn init_logging() {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .try_init();
+}
+
+pub fn build_app() -> App {
+    retain_managed_pinvoke_exports();
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    add_platform_plugins(&mut app);
+    boot_project(&mut app);
+    app
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn retain_managed_pinvoke_exports() {
+    use std::hint::black_box;
+
+    macro_rules! retain {
+        ($symbol:path) => {
+            black_box($symbol as *const () as usize);
+        };
+    }
+
+    retain!(acacia_scripting::acacia_clear_error);
+    retain!(acacia_scripting::acacia_get_last_error);
+    retain!(acacia_scripting::ffi::script::acacia_field_map_load);
+    retain!(acacia_scripting::ffi::script::acacia_script_register_type);
+    retain!(acacia_scripting::ffi::script::acacia_script_register_field_blob);
+    retain!(acacia_scripting::ffi::script::acacia_script_get_dynamic_field);
+    retain!(acacia_scripting::ffi::script::acacia_script_set_dynamic_field);
+    retain!(acacia_scripting::ffi::script::acacia_script_set_execution_order);
+    retain!(acacia_scripting::ffi::script::acacia_script_set_required_components);
+    retain!(acacia_scripting::ffi::script::acacia_script_set_disallow_multiple);
+    retain!(acacia_scripting::ffi::data_asset::acacia_data_register_type);
+
+    retain!(acacia_scripting::ffi::debug::acacia_debug_log);
+    retain!(acacia_scripting::ffi::time::acacia_time_get_elapsed);
+
+    retain!(acacia_scripting::ffi::entity::acacia_entity_is_alive);
+    retain!(acacia_scripting::ffi::name::acacia_entity_get_name);
+    retain!(acacia_scripting::ffi::name::acacia_entity_set_name);
+    retain!(acacia_scripting::ffi::active::acacia_entity_get_active);
+    retain!(acacia_scripting::ffi::active::acacia_entity_set_active);
+    retain!(acacia_scripting::ffi::active::acacia_entity_get_active_in_hierarchy);
+    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_parent);
+    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_set_parent);
+    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_remove_parent);
+    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_child_count);
+    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_child);
+    retain!(acacia_scripting::ffi::transform::acacia_entity_get_transform);
+    retain!(acacia_scripting::ffi::transform::acacia_entity_set_transform);
+    retain!(acacia_scripting::ffi::transform::acacia_entity_get_position);
+    retain!(acacia_scripting::ffi::transform::acacia_entity_set_position);
+    retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_transform);
+    retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_position);
+    retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_rotation);
+
+    retain!(acacia_scripting::ffi::node::acacia_node_create);
+    retain!(acacia_scripting::ffi::node::acacia_node_is_node);
+    retain!(acacia_scripting::ffi::node::acacia_node_get_id);
+    retain!(acacia_scripting::ffi::node::acacia_node_destroy);
+    retain!(acacia_scripting::ffi::node::acacia_node_destroy_deferred);
+    retain!(acacia_scripting::ffi::node::acacia_node_find_by_id);
+    retain!(acacia_scripting::ffi::node::acacia_node_get_root_count);
+    retain!(acacia_scripting::ffi::node::acacia_node_get_roots);
+    retain!(acacia_scripting::ffi::node::acacia_node_find_by_group);
+
+    retain!(acacia_scripting::ffi::asset::acacia_asset_load);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_load_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_type_name_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_type_compatible_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_path_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_dependency_count_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_dependency_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_dependent_count_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_dependent_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_reload_ref);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_load_label);
+    retain!(acacia_scripting::ffi::asset::acacia_handle_state);
+    retain!(acacia_scripting::ffi::asset::acacia_handle_progress);
+    retain!(acacia_scripting::ffi::asset::acacia_handle_error);
+    retain!(acacia_scripting::ffi::asset::acacia_handle_release);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_preload);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_load_group);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_add_catalog);
+    retain!(acacia_scripting::ffi::asset::acacia_asset_unload_label);
+    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_duration);
+    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_channels);
+    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_sample_rate);
+    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_load_type);
+
+    retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_down);
+    retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_held);
+    retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_up);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_delta);
+
+    retain!(acacia_scripting::ffi::physics_query::acacia_physics_get_gravity);
+    retain!(acacia_scripting::ffi::physics_query::acacia_physics_set_gravity);
+
+    retain!(acacia_scripting::ffi::audio::acacia_audio_play);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_play_at);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_get_paused);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_set_paused);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_get_master_volume);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_set_master_volume);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_get_speed_of_sound);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_set_speed_of_sound);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_get_dsp_time);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_listener_get_volume);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_listener_set_volume);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_stop);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_pause);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_resume);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_set_volume);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_set_pitch);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_set_pan);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_is_finished);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_volume);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_pitch);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_pan);
+    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_state);
+    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_set_bus_volume);
+    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_volume);
+    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_set_bus_muted);
+    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_muted);
+    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_set_bus_paused);
+    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_paused);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_add);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_play);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_set_sound);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_clear_sound);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_has_sound);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_pause_all);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_resume_all);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_stop_all);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_get);
+    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_set);
+
+    retain!(
+        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_set_blend_shape_weight
+    );
+    retain!(
+        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_weight
+    );
+    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_clear_blend_shape_weights);
+    retain!(
+        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_count
+    );
+    retain!(
+        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_name
+    );
+    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_find_blend_shape);
+    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_set_blend_shape_weight_index);
+    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_weight_index);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn retain_managed_pinvoke_exports() {}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn add_platform_plugins(app: &mut App) {
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    app.add_plugin(acacia_mesh::MeshPlugin);
+    app.add_plugin(acacia_image::ImagePlugin);
+    app.add_plugin(acacia_input::InputPlugin);
+    app.add_plugin(acacia_physics::PhysicsPlugin);
+    app.add_plugin(acacia_animation::AnimationPlugin);
+    app.add_plugin(acacia_scripting::ScriptingPlugin);
+    app.add_plugin(acacia_audio::AudioPlugin);
+    app.add_plugin(acacia_render::RenderGraphPlugin);
+    app.add_plugin(acacia_gpu::GpuPlugin);
+    app.add_plugin(acacia_material::UnlitPlugin);
+    app.add_plugin(acacia_material::LitPlugin);
+    app.add_plugin(acacia_material::PbrPlugin);
+    app.add_plugin(acacia_ui::UiPlugin);
+    app.add_plugin(acacia_winit::WinitPlugin);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn add_platform_plugins(_app: &mut App) {}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn boot_project(app: &mut App) {
+    let Some(data_dir) = discover_data_dir() else {
+        tracing::info!("acacia runtime data directory not found; starting default scene");
+        ensure_visible_scene(app);
+        return;
+    };
+
+    let config = match RuntimeConfig::load(&data_dir) {
+        Ok(config) => config,
+        Err(err) => {
+            tracing::warn!(
+                "failed to load runtime metadata from {}: {err}",
+                data_dir.display()
+            );
+            RuntimeConfig::default()
+        }
+    };
+    if !config.project_name.is_empty() {
+        tracing::info!("starting Acacia project '{}'", config.project_name);
+        if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
+            window.title = config.project_name.clone();
+        }
+    }
+
+    mount_asset_data(app, &data_dir);
+    load_managed_scripts(app, &data_dir);
+    load_startup_node(app, &data_dir, &config);
+    attach_pending_managed_scripts(app);
+    ensure_visible_scene(app);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn boot_project(_app: &mut App) {}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Default, serde::Deserialize)]
+struct RuntimeConfig {
+    #[serde(default)]
+    project_name: String,
+    #[serde(default)]
+    startup_scene: Option<String>,
+    #[serde(default)]
+    startup_node_bin: Option<String>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl RuntimeConfig {
+    fn load(data_dir: &std::path::Path) -> Result<Self, RuntimeError> {
+        let path = data_dir.join("runtime.toml");
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let text = std::fs::read_to_string(&path)?;
+        Ok(toml::from_str(&text)?)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, thiserror::Error)]
+enum RuntimeError {
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
+    #[error("{0}")]
+    Toml(#[from] toml::de::Error),
+    #[error("{0}")]
+    Asset(#[from] acacia_loader::AssetError),
+    #[error("{0}")]
+    Node(#[from] acacia_node::NodeError),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct ManagedNativeRuntimeResource {
+    _runtime: acacia_scripting::hosting::nativeaot::NativeAotRuntime,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct ManagedCoreClrRuntimeResource {
+    _host: acacia_scripting::hosting::bridge::CoreClrHost,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn discover_data_dir() -> Option<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os("ACACIA_DATA_DIR").map(std::path::PathBuf::from) {
+        if path.exists() {
+            return Some(path);
+        }
+    }
+
+    let exe = std::env::current_exe().ok();
+    let mut candidates = Vec::new();
+    if let Some(exe) = exe.as_ref() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("data"));
+            if let Some(contents) = parent.parent() {
+                candidates.push(contents.join("Resources/data"));
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("data"));
+    }
+
+    candidates.into_iter().find(|path| path.exists())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) {
+    let result = (|| -> Result<(), RuntimeError> {
+        let server = app.world.resource_mut::<acacia_loader::AssetServer>();
+        let catalog_path = data_dir.join("catalog.bin");
+        if catalog_path.exists() {
+            let bytes = std::fs::read(&catalog_path)?;
+            let catalog = acacia_loader::BinaryCatalog::from_bytes(&bytes)?;
+            server.add_catalog(catalog);
+        }
+        server.add_provider(acacia_loader::LocalProvider::new(data_dir));
+        Ok(())
+    })();
+
+    if let Err(err) = result {
+        tracing::warn!("failed to mount runtime asset data: {err}");
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
+    let Some(scripts_dir) = data_dir.parent().map(|parent| parent.join("scripts")) else {
+        return;
+    };
+    if !scripts_dir.exists() {
+        return;
+    }
+    if load_native_scripts(app, &scripts_dir) {
+        return;
+    }
+    load_coreclr_scripts(app, &scripts_dir);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
+    let Some(library) = first_native_script_library(&scripts_dir) else {
+        return false;
+    };
+
+    let result = (|| -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
+        let runtime = acacia_scripting::hosting::nativeaot::NativeAotRuntime::load(&library)?;
+        let (dispatcher, data_dispatcher) = {
+            let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+                &mut app.world as *mut acacia_ecs::World,
+            ) else {
+                return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
+            };
+            runtime.initialize()?
+        };
+        let play_dispatcher = runtime.play_dispatcher();
+        app.world.insert_resource(dispatcher);
+        app.world.insert_resource(data_dispatcher);
+        app.world.insert_resource(play_dispatcher);
+        app.world
+            .insert_resource(ManagedNativeRuntimeResource { _runtime: runtime });
+        Ok(())
+    })();
+
+    match result {
+        Ok(()) => {
+            tracing::info!("loaded NativeAOT scripts from {}", library.display());
+            true
+        }
+        Err(err) => {
+            tracing::error!("failed to load NativeAOT scripts: {err}");
+            false
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
+    let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
+        return;
+    };
+    let Some(assembly_stem) = coreclr_runtime_config_stem(&runtime_config) else {
+        tracing::error!(
+            "failed to determine CoreCLR assembly name from {}",
+            runtime_config.display()
+        );
+        return;
+    };
+    let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
+
+    let result = (|| -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
+        let host = acacia_scripting::hosting::bridge::CoreClrHost::init(&runtime_config)?;
+        {
+            let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+                &mut app.world as *mut acacia_ecs::World,
+            ) else {
+                return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
+            };
+            host.initialize_project_assembly(&assembly)?;
+        }
+        let (dispatcher, data_dispatcher, play_dispatcher) =
+            host.resolve_project_dispatchers(&assembly, &assembly_stem)?;
+        app.world.insert_resource(dispatcher);
+        app.world.insert_resource(data_dispatcher);
+        app.world.insert_resource(play_dispatcher);
+        app.world
+            .insert_resource(ManagedCoreClrRuntimeResource { _host: host });
+        Ok(())
+    })();
+
+    match result {
+        Ok(()) => tracing::info!("loaded CoreCLR scripts from {}", assembly.display()),
+        Err(err) => tracing::error!("failed to load CoreCLR scripts: {err}"),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let extension = native_script_extension();
+    let mut files = collect_files(scripts_dir).ok()?;
+    files.sort();
+    files.into_iter().find(|path| {
+        path.extension()
+            .and_then(|value| value.to_str())
+            .is_some_and(|value| value == extension)
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn first_coreclr_runtime_config(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let mut files = collect_files(scripts_dir).ok()?;
+    files.sort();
+    files.into_iter().find(|path| {
+        path.file_name()
+            .and_then(|value| value.to_str())
+            .is_some_and(|value| value.ends_with(".runtimeconfig.json"))
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn coreclr_runtime_config_stem(path: &std::path::Path) -> Option<String> {
+    path.file_name()
+        .and_then(|value| value.to_str())
+        .and_then(|value| value.strip_suffix(".runtimeconfig.json"))
+        .map(str::to_string)
+}
+
+#[cfg(all(not(target_arch = "wasm32"), target_os = "macos"))]
+fn native_script_extension() -> &'static str {
+    "dylib"
+}
+
+#[cfg(all(not(target_arch = "wasm32"), target_os = "linux"))]
+fn native_script_extension() -> &'static str {
+    "so"
+}
+
+#[cfg(all(not(target_arch = "wasm32"), target_os = "windows"))]
+fn native_script_extension() -> &'static str {
+    "dll"
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+))]
+fn native_script_extension() -> &'static str {
+    "so"
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &RuntimeConfig) {
+    let Some(node_path) = config
+        .startup_node_bin
+        .as_deref()
+        .map(|path| data_dir.join(path))
+    else {
+        tracing::info!("no startup node configured; starting default scene");
+        return;
+    };
+
+    if !node_path.exists() {
+        tracing::warn!("startup node {} does not exist", node_path.display());
+        return;
+    }
+
+    let result = (|| -> Result<(), RuntimeError> {
+        let bytes = std::fs::read(&node_path)?;
+        let node_file = acacia_node::binary::read_binary(&bytes)?;
+        let node_id = node_file.header.id;
+        if app
+            .world
+            .resource::<acacia_node::LoadedNodeRegistry>()
+            .is_loaded(node_id)
+        {
+            return Err(RuntimeError::Node(acacia_node::NodeError::DuplicateNodeId(
+                node_id,
+            )));
+        }
+
+        let load = acacia_node::load_node_file_into_world(&mut app.world, &node_file)?;
+        app.world
+            .register_component::<acacia_node::LoadedNodeOwner>("LoadedNodeOwner");
+        for &entity in &load.all_entities {
+            app.world
+                .add_component(entity, acacia_node::LoadedNodeOwner(load.node_id));
+        }
+        app.world
+            .resource_mut::<acacia_node::LoadedNodeRegistry>()
+            .register_node(acacia_node::LoadedNode {
+                node_id: load.node_id,
+                name: load.node_name,
+                path: node_path.display().to_string(),
+                root_entities: load.root_entities,
+            });
+        Ok(())
+    })();
+
+    match result {
+        Ok(()) => tracing::info!(
+            "loaded startup node {}{}",
+            node_path.display(),
+            config
+                .startup_scene
+                .as_deref()
+                .map(|scene| format!(" from {scene}"))
+                .unwrap_or_default()
+        ),
+        Err(err) => tracing::error!("failed to load startup node {}: {err}", node_path.display()),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug)]
+struct PendingManagedScriptEntry {
+    entity_bits: u64,
+    script_name: String,
+    field_toml: Vec<u8>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn attach_pending_managed_scripts(app: &mut App) {
+    let Some(play) = app
+        .world
+        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .copied()
+    else {
+        return;
+    };
+
+    let entries = collect_pending_managed_script_entries(&app.world);
+    if entries.is_empty() {
+        return;
+    }
+
+    let buffer = encode_pending_managed_script_entries(&entries);
+    if buffer.len() > i32::MAX as usize {
+        tracing::error!(
+            "managed script attach buffer is too large: {} bytes",
+            buffer.len()
+        );
+        return;
+    }
+
+    let mut out_ptr: *mut u8 = std::ptr::null_mut();
+    let mut out_len: i32 = 0;
+    let mut attached = 0usize;
+    let mut failed = 0usize;
+    {
+        let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+            &mut app.world as *mut acacia_ecs::World,
+        ) else {
+            tracing::error!("failed to enter world pointer while attaching managed scripts");
+            unsafe { (play.free)(out_ptr) };
+            return;
+        };
+
+        let created = unsafe {
+            (play.enter)(
+                buffer.as_ptr(),
+                buffer.len() as i32,
+                &mut out_ptr,
+                &mut out_len,
+            )
+        };
+        if created < 0 {
+            tracing::error!("managed play enter failed while attaching node scripts");
+            if !out_ptr.is_null() {
+                unsafe { (play.free)(out_ptr) };
+            }
+            return;
+        }
+        if out_ptr.is_null() || out_len <= 0 {
+            tracing::warn!(
+                "managed play enter created no scripts from {} authored entries",
+                entries.len()
+            );
+            if !out_ptr.is_null() {
+                unsafe { (play.free)(out_ptr) };
+            }
+            return;
+        }
+
+        let response =
+            unsafe { std::slice::from_raw_parts(out_ptr as *const u8, out_len as usize) };
+        for chunk in response.chunks_exact(32) {
+            let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
+            let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
+            let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
+            let status = acacia_scripting::ffi::script::acacia_script_attach(
+                acacia_scripting::types::FfiEntity(entity_bits),
+                acacia_scripting::types::FfiScriptTypeId(type_id),
+                acacia_scripting::types::FfiGCHandle(gc_handle),
+            );
+            if status == acacia_scripting::StatusCode::Ok {
+                attached += 1;
+            } else {
+                failed += 1;
+                tracing::warn!(
+                    "failed to attach managed script entity={entity_bits:#x} type={type_id:#x}: {:?}",
+                    status
+                );
+            }
+        }
+    }
+    unsafe { (play.free)(out_ptr) };
+
+    if failed == 0 {
+        tracing::info!(
+            "attached {attached}/{} managed scripts from node data",
+            entries.len()
+        );
+    } else {
+        tracing::warn!(
+            "attached {attached}/{} managed scripts from node data ({failed} failed)",
+            entries.len()
+        );
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn collect_pending_managed_script_entries(
+    world: &acacia_ecs::World,
+) -> Vec<PendingManagedScriptEntry> {
+    let type_id = acacia_core::ComponentTypeId::of::<acacia_ecs::PendingScriptFields>();
+    let mut entries = Vec::new();
+
+    for (entity, ptr) in world.iter_component_by_id(type_id) {
+        let pending = unsafe { &*(ptr as *const acacia_ecs::PendingScriptFields) };
+        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+        for (script_name, field_toml) in &pending.scripts {
+            entries.push(PendingManagedScriptEntry {
+                entity_bits,
+                script_name: script_name.clone(),
+                field_toml: field_toml.clone(),
+            });
+        }
+    }
+
+    entries.sort_by(|a, b| {
+        a.entity_bits
+            .cmp(&b.entity_bits)
+            .then_with(|| a.script_name.cmp(&b.script_name))
+    });
+    entries
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) -> Vec<u8> {
+    let mut buffer = Vec::new();
+    for entry in entries {
+        let name_bytes = entry.script_name.as_bytes();
+        if name_bytes.len() > u16::MAX as usize {
+            tracing::warn!(
+                "skipping managed script with overlong type name: {}",
+                entry.script_name
+            );
+            continue;
+        }
+        if entry.field_toml.len() > u32::MAX as usize {
+            tracing::warn!(
+                "skipping managed script {} because field data is too large",
+                entry.script_name
+            );
+            continue;
+        }
+
+        buffer.extend_from_slice(&entry.entity_bits.to_le_bytes());
+        buffer.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+        buffer.extend_from_slice(name_bytes);
+        buffer.extend_from_slice(&(entry.field_toml.len() as u32).to_le_bytes());
+        buffer.extend_from_slice(&entry.field_toml);
+    }
+    buffer
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn ensure_visible_scene(app: &mut App) {
+    let has_camera = app.world.all_entities().any(|entity| {
+        app.world
+            .get_component::<acacia_render::Camera>(entity)
+            .is_some()
+    });
+    let has_mesh = app.world.all_entities().any(|entity| {
+        app.world
+            .get_component::<acacia_render::MeshRenderer>(entity)
+            .is_some()
+    });
+    let has_ui = app.world.all_entities().any(|entity| {
+        app.world
+            .get_component::<acacia_ui::UICanvas>(entity)
+            .is_some()
+    });
+
+    if !has_camera {
+        spawn_default_camera(app);
+    }
+    if !has_mesh && !has_ui {
+        spawn_default_cube(app);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn_default_camera(app: &mut App) {
+    let entity = acacia_node::create_node(&mut app.world);
+    let transform = acacia_ecs::GlobalTransform {
+        position: glam::Vec3::new(0.0, 0.0, 4.0),
+        rotation: glam::Quat::IDENTITY,
+        scale: glam::Vec3::ONE,
+    };
+    app.world.add_component(
+        entity,
+        acacia_ecs::LocalTransform {
+            position: transform.position,
+            rotation: transform.rotation,
+            scale: transform.scale,
+        },
+    );
+    app.world.add_component(entity, transform);
+    let mut camera = acacia_render::Camera::default();
+    camera.clear_mode = acacia_render::CameraClearMode::SolidColor;
+    camera.clear_color = [0.035, 0.04, 0.055, 1.0];
+    app.world.add_component(entity, camera);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn_default_cube(app: &mut App) {
+    let mesh_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(
+        0xacac_1a00_0000_0000_0000_000000000001,
+    ));
+    let material_id = acacia_render::MaterialId(acacia_core::AssetId::from_uuid(
+        uuid::Uuid::from_u128(0xacac_1a00_0000_0000_0000_000000000002),
+    ));
+
+    let mesh = acacia_loader::Handle::<acacia_mesh::Mesh>::new(mesh_id);
+    mesh.set_loading();
+    mesh.set_loaded(acacia_mesh::cube_mesh());
+
+    if let Some(materials) = app
+        .world
+        .get_resource_mut::<acacia_material::MaterialStore>()
+    {
+        if !materials.contains(material_id) {
+            materials.insert(
+                material_id,
+                acacia_material::UnlitMaterial {
+                    base_color: [0.2, 0.65, 1.0, 1.0],
+                    ..Default::default()
+                },
+            );
+        }
+    }
+
+    let entity = acacia_node::create_node(&mut app.world);
+    app.world.add_component(
+        entity,
+        acacia_render::MeshFilter {
+            mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        entity,
+        acacia_render::MeshRenderer {
+            material: material_id,
+            enabled: true,
+            sort_layer: 0,
+            sort_order: 0,
+            casts_shadows: false,
+        },
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn collect_files(dir: &std::path::Path) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
+    let mut files = Vec::new();
+    collect_files_inner(dir, &mut files)?;
+    Ok(files)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn collect_files_inner(
+    dir: &std::path::Path,
+    files: &mut Vec<std::path::PathBuf>,
+) -> Result<(), std::io::Error> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files_inner(&path, files)?;
+        } else {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_native() -> Result<(), acacia_winit::WinitError> {
+    init_logging();
+    acacia_winit::run_winit(build_app())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn run_webgpu() {
+    init_logging();
+    let mut app = build_app();
+    app.run_once();
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_runtime_entry() {
+    init_logging();
+    let mut app = build_app();
+    app.run_once();
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+#[no_mangle]
+pub extern "C" fn acacia_runtime_run_native() {
+    init_logging();
+    if let Err(err) = acacia_winit::run_winit(build_app()) {
+        tracing::error!("acacia runtime failed: {err}");
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+fn android_main(android_app: acacia_winit::AndroidApp) {
+    init_logging();
+    if let Err(err) = acacia_winit::run_android(build_app(), android_app) {
+        tracing::error!("acacia runtime failed: {err}");
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_scene_has_camera_and_renderable() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(acacia_node::NodePlugin);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        app.add_plugin(acacia_render::RenderGraphPlugin);
+        app.add_plugin(acacia_material::UnlitPlugin);
+        app.add_plugin(acacia_ui::UiPlugin);
+        ensure_visible_scene(&mut app);
+
+        assert!(app.world.all_entities().any(|entity| app
+            .world
+            .get_component::<acacia_render::Camera>(entity)
+            .is_some()));
+        assert!(app.world.all_entities().any(|entity| app
+            .world
+            .get_component::<acacia_render::MeshRenderer>(entity)
+            .is_some()));
+    }
+}

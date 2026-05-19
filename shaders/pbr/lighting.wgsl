@@ -1,0 +1,338 @@
+// pbr/lighting.wgsl - Deferred lighting pass with Cook-Torrance BRDF
+#import "../common/math.wgsl"
+#import "brdf.wgsl"
+#import "../fullscreen.wgsl"
+
+// GBuffer textures - group 0
+// Note: binding 3 (depth) was removed. NDC depth is now packed into
+// gbuffer_emissive.a by the GBuffer pass, avoiding Depth32Float binding issues.
+@group(0) @binding(0) var gbuffer_albedo: texture_2d<f32>;
+@group(0) @binding(1) var gbuffer_normal: texture_2d<f32>;
+@group(0) @binding(2) var gbuffer_metallic_roughness: texture_2d<f32>;
+@group(0) @binding(3) var gbuffer_emissive: texture_2d<f32>;
+@group(0) @binding(4) var gbuffer_sampler: sampler;
+
+// Camera uniforms - group 1 (re-declared here to use group 1 instead of
+// the shared uniforms.wgsl group 0, since gbuffer occupies group 0)
+struct CameraUniforms {
+    view:            mat4x4<f32>,
+    proj:            mat4x4<f32>,
+    view_proj:       mat4x4<f32>,
+    inv_view_proj:   mat4x4<f32>,
+    camera_position: vec3<f32>,
+    near:            f32,
+    far:             f32,
+    _padding:        vec3<f32>,
+};
+
+@group(1) @binding(0)
+var<uniform> camera: CameraUniforms;
+
+// Light buffer - group 2 (re-declared here to use group 2 instead of
+// the shared light/types.wgsl group 1)
+struct GpuLight {
+    position_range:  vec4<f32>,
+    direction_type:  vec4<f32>,
+    color_intensity: vec4<f32>,
+    spot_angles:     vec4<f32>,
+};
+
+struct LightBuffer {
+    count: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
+    lights: array<GpuLight, 256>,
+};
+
+@group(2) @binding(0)
+var<storage, read> light_buffer: LightBuffer;
+
+// Optional: SSAO ambient occlusion - group 4
+#ifdef HAS_SSAO
+@group(4) @binding(0) var ao_texture: texture_2d<f32>;
+@group(4) @binding(1) var ao_sampler: sampler;
+#endif
+
+// Optional: Volumetric lighting - group 5
+#ifdef HAS_VOLUMETRICS
+@group(5) @binding(0) var volumetric_texture: texture_2d<f32>;
+@group(5) @binding(1) var volumetric_sampler: sampler;
+#endif
+
+// Shadow data - group 3
+#ifdef HAS_SHADOWS
+struct ShadowUniforms {
+    light_vp:           array<mat4x4<f32>, 4>,
+    cascade_uv_rects:   array<vec4<f32>, 4>,
+    split_depths:       vec4<f32>,
+    cascade_count:      u32,
+    local_shadow_count: u32,
+    bias:               f32,
+    normal_bias:        f32,
+    filter_radius:      u32,
+    _padding0:          u32,
+    _padding1:          u32,
+    _padding2:          u32,
+    local_light_vp:     array<mat4x4<f32>, 64>,
+    local_uv_rects:     array<vec4<f32>, 64>,
+};
+
+@group(3) @binding(0) var shadow_atlas: texture_depth_2d;
+@group(3) @binding(1) var shadow_sampler: sampler_comparison;
+@group(3) @binding(2) var<uniform> shadow_uniforms: ShadowUniforms;
+
+fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
+    if light_clip.w <= 0.0 {
+        return 1.0;
+    }
+
+    let light_ndc = light_clip.xyz / light_clip.w;
+    if light_ndc.z < 0.0 || light_ndc.z > 1.0 {
+        return 1.0;
+    }
+
+    let local_uv = vec2<f32>(
+        light_ndc.x * 0.5 + 0.5,
+        -light_ndc.y * 0.5 + 0.5,
+    );
+
+    if local_uv.x < 0.0 || local_uv.x > 1.0 || local_uv.y < 0.0 || local_uv.y > 1.0 {
+        return 1.0;
+    }
+
+    let atlas_uv = uv_rect.xy + local_uv * uv_rect.zw;
+    let compare_depth = light_ndc.z - shadow_uniforms.bias;
+    let atlas_size = vec2<f32>(textureDimensions(shadow_atlas));
+    let texel = 1.0 / atlas_size;
+    let radius = min(shadow_uniforms.filter_radius, 2u);
+    if radius == 0u {
+        return textureSampleCompare(shadow_atlas, shadow_sampler, atlas_uv, compare_depth);
+    }
+
+    var total = 0.0;
+    var count = 0.0;
+    let signed_radius = i32(radius);
+    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
+        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
+            total = total + textureSampleCompare(
+                shadow_atlas,
+                shadow_sampler,
+                atlas_uv + vec2<f32>(f32(x), f32(y)) * texel,
+                compare_depth,
+            );
+            count = count + 1.0;
+        }
+    }
+    return total / max(count, 1.0);
+}
+
+fn shadow_sample_position(world_pos: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+    return world_pos + normalize(normal) * shadow_uniforms.normal_bias;
+}
+
+fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f32 {
+    if shadow_uniforms.cascade_count == 0u {
+        return 1.0;
+    }
+
+    // Select cascade based on view-space depth
+    var cascade_idx = 0u;
+    for (var i = 0u; i < shadow_uniforms.cascade_count; i = i + 1u) {
+        if view_depth > shadow_uniforms.split_depths[i] {
+            cascade_idx = i + 1u;
+        }
+    }
+    cascade_idx = min(cascade_idx, shadow_uniforms.cascade_count - 1u);
+
+    // Project world position into light space
+    let sample_pos = shadow_sample_position(world_pos, normal);
+    let light_clip = shadow_uniforms.light_vp[cascade_idx] * vec4<f32>(sample_pos, 1.0);
+    return sample_projected_shadow(light_clip, shadow_uniforms.cascade_uv_rects[cascade_idx]);
+}
+
+fn point_shadow_face_index(light_to_fragment: vec3<f32>) -> u32 {
+    let abs_dir = abs(light_to_fragment);
+    if abs_dir.x >= abs_dir.y && abs_dir.x >= abs_dir.z {
+        if light_to_fragment.x >= 0.0 {
+            return 0u;
+        }
+        return 1u;
+    }
+    if abs_dir.y >= abs_dir.z {
+        if light_to_fragment.y >= 0.0 {
+            return 2u;
+        }
+        return 3u;
+    }
+    if light_to_fragment.z >= 0.0 {
+        return 4u;
+    }
+    return 5u;
+}
+
+fn shadow_slot_start(light: GpuLight) -> u32 {
+    return u32(max(light.spot_angles.z, 0.0));
+}
+
+fn local_shadow_enabled(light: GpuLight, required_slots: u32) -> bool {
+    return light.spot_angles.z >= 0.0 && u32(light.spot_angles.w) >= required_slots;
+}
+
+fn sample_local_shadow_slot(world_pos: vec3<f32>, normal: vec3<f32>, slot_idx: u32) -> f32 {
+    if slot_idx >= shadow_uniforms.local_shadow_count {
+        return 1.0;
+    }
+
+    let sample_pos = shadow_sample_position(world_pos, normal);
+    let light_clip = shadow_uniforms.local_light_vp[slot_idx] * vec4<f32>(sample_pos, 1.0);
+    return sample_projected_shadow(light_clip, shadow_uniforms.local_uv_rects[slot_idx]);
+}
+
+fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight) -> f32 {
+    if !local_shadow_enabled(light, 6u) {
+        return 1.0;
+    }
+
+    let light_to_fragment = world_pos - light.position_range.xyz;
+    let face_idx = point_shadow_face_index(light_to_fragment);
+    return sample_local_shadow_slot(world_pos, normal, shadow_slot_start(light) + face_idx);
+}
+
+fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight) -> f32 {
+    if !local_shadow_enabled(light, 1u) {
+        return 1.0;
+    }
+
+    return sample_local_shadow_slot(world_pos, normal, shadow_slot_start(light));
+}
+#endif
+
+fn distance_attenuation(distance: f32, range: f32) -> f32 {
+    if range <= 0.0 {
+        return 1.0;
+    }
+    let ratio = distance / range;
+    let ratio2 = ratio * ratio;
+    let ratio4 = ratio2 * ratio2;
+    let falloff = saturate(1.0 - ratio4);
+    return (falloff * falloff) / max(distance * distance, EPSILON);
+}
+
+fn spot_attenuation(cos_angle: f32, cos_inner: f32, cos_outer: f32) -> f32 {
+    return saturate((cos_angle - cos_outer) / max(cos_inner - cos_outer, EPSILON));
+}
+
+fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) -> vec3<f32> {
+    let ndc = vec4<f32>(uv * 2.0 - 1.0, depth, 1.0);
+    let world = inv_vp * ndc;
+    return world.xyz / world.w;
+}
+
+@fragment
+fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
+    let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv).rgb;
+    let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
+    let normal = normalize(normal_sample.rgb);
+    let occlusion = normal_sample.a;
+    let mr = textureSample(gbuffer_metallic_roughness, gbuffer_sampler, in.uv).rg;
+    let metallic = mr.r;
+    let roughness = max(mr.g, 0.04);
+
+    // NDC depth is packed into emissive.a by the gbuffer pass (avoids binding
+    // the Depth32Float attachment which cannot be sampled as Float).
+    let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
+    let emissive = emissive_sample.rgb;
+    let depth = emissive_sample.a;
+    let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
+    let view_dir = normalize(camera.camera_position - world_pos);
+    let n_dot_v = max(dot(normal, view_dir), EPSILON);
+
+    // Compute view-space depth for cascade selection
+    let view_pos = camera.view * vec4<f32>(world_pos, 1.0);
+    let view_depth = -view_pos.z;
+
+    let f0 = mix(vec3<f32>(0.04), albedo, metallic);
+
+    var lo = vec3<f32>(0.0);
+
+    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
+        let light = light_buffer.lights[i];
+        let light_type = light.direction_type.w;
+        let light_color = light.color_intensity.xyz * light.color_intensity.w;
+
+        var light_dir: vec3<f32>;
+        var attenuation: f32 = 1.0;
+
+        if light_type < 0.5 {
+            light_dir = normalize(-light.direction_type.xyz);
+
+            #ifdef HAS_SHADOWS
+            if light.spot_angles.z >= 0.0 {
+                attenuation = attenuation * sample_shadow(world_pos, view_depth, normal);
+            }
+            #endif
+        } else {
+            let to_light = light.position_range.xyz - world_pos;
+            let dist = length(to_light);
+            light_dir = to_light / max(dist, EPSILON);
+            attenuation = distance_attenuation(dist, light.position_range.w);
+
+            if light_type > 1.5 {
+                let cos_angle = dot(-light_dir, normalize(light.direction_type.xyz));
+                attenuation = attenuation * spot_attenuation(
+                    cos_angle,
+                    light.spot_angles.x,
+                    light.spot_angles.y,
+                );
+            }
+
+            #ifdef HAS_SHADOWS
+            if light_type > 1.5 {
+                attenuation = attenuation * sample_spot_shadow(world_pos, normal, light);
+            } else {
+                attenuation = attenuation * sample_point_shadow(world_pos, normal, light);
+            }
+            #endif
+        }
+
+        let n_dot_l = max(dot(normal, light_dir), 0.0);
+        if n_dot_l <= 0.0 { continue; }
+
+        let half_vec = normalize(view_dir + light_dir);
+        let n_dot_h = max(dot(normal, half_vec), 0.0);
+        let h_dot_v = max(dot(half_vec, view_dir), 0.0);
+
+        let d = distribution_ggx(n_dot_h, roughness);
+        let f = fresnel_schlick(h_dot_v, f0);
+        let g = geometry_smith(n_dot_v, n_dot_l, roughness);
+
+        let numerator = d * f * g;
+        let denominator = 4.0 * n_dot_v * n_dot_l;
+        let specular = numerator / max(denominator, EPSILON);
+
+        let ks = f;
+        let kd = (vec3<f32>(1.0) - ks) * (1.0 - metallic);
+        let diffuse = kd * albedo / PI;
+
+        lo = lo + (diffuse + specular) * light_color * attenuation * n_dot_l;
+    }
+
+    // emissive already sampled above (emissive.a holds packed NDC depth)
+    var ambient = vec3<f32>(0.03) * albedo * occlusion;
+
+#ifdef HAS_SSAO
+    let ao = textureSample(ao_texture, ao_sampler, in.uv).r;
+    ambient = ambient * ao;
+#endif
+
+    var color = ambient + lo + emissive;
+
+#ifdef HAS_VOLUMETRICS
+    let vol = textureSample(volumetric_texture, volumetric_sampler, in.uv);
+    // Inscattered light is additive, transmittance is multiplicative
+    color = color * (1.0 - vol.a) + vol.rgb;
+#endif
+
+    return vec4<f32>(color, 1.0);
+}

@@ -1,0 +1,17 @@
+[package]
+name = "acacia-scripting-build"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "acacia-build"
+path = "src/bin/acacia_build.rs"
+
+[dependencies]
+thiserror.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+tempfile.workspace = true

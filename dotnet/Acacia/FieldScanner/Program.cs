@@ -1,0 +1,362 @@
+// Field scanner: reads a compiled DLL via MetadataLoadContext, finds AcaciaScript
+// subclasses with ECS-backed serialized fields, and emits Rust repr(C) structs + binary metadata.
+// Unified field model: public fields are ECS-backed unless [NonSerialized].
+// [SerializeField] private fields are ECS-backed too. Enums map to underlying integer type.
+
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+
+return FieldScanner.Run(args);
+
+static class FieldScanner
+{
+    public static int Run(string[] args)
+    {
+        if (!TryParseArgs(args, out var assemblyPath, out var rustOutputDir, out var binOutputDir))
+        {
+            Console.Error.WriteLine(
+                "Usage: FieldScanner --assembly <path> --rust-output <dir> --bin-output <dir>");
+            return 1;
+        }
+
+        if (!File.Exists(assemblyPath))
+        {
+            Console.Error.WriteLine($"Assembly not found: {assemblyPath}");
+            return 1;
+        }
+
+        try
+        {
+            var types = ScanAssembly(assemblyPath);
+            EmitRust(types, rustOutputDir);
+            EmitBinary(types, binOutputDir);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return 1;
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Argument parsing
+    // -----------------------------------------------------------------------
+
+    static bool TryParseArgs(
+        string[] args,
+        out string assemblyPath,
+        out string rustOutputDir,
+        out string binOutputDir)
+    {
+        assemblyPath = "";
+        rustOutputDir = "";
+        binOutputDir = "";
+
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            switch (args[i])
+            {
+                case "--assembly":
+                    assemblyPath = args[++i];
+                    break;
+                case "--rust-output":
+                    rustOutputDir = args[++i];
+                    break;
+                case "--bin-output":
+                    binOutputDir = args[++i];
+                    break;
+            }
+        }
+
+        return assemblyPath.Length > 0 && rustOutputDir.Length > 0 && binOutputDir.Length > 0;
+    }
+
+    // -----------------------------------------------------------------------
+    // Assembly scanning
+    // -----------------------------------------------------------------------
+
+    static List<ScannedType> ScanAssembly(string assemblyPath)
+    {
+        var runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+        var assemblyDir = Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!;
+        var resolver = new PathAssemblyResolver(
+            Directory.GetFiles(runtimeDir, "*.dll")
+                .Concat(Directory.GetFiles(assemblyDir, "*.dll"))
+                .Distinct()
+                .ToArray());
+
+        using var mlc = new MetadataLoadContext(resolver, coreAssemblyName: "System.Runtime");
+        var assembly = mlc.LoadFromAssemblyPath(assemblyPath);
+
+        var manifestType = assembly.GetType("Acacia.Generated.EcsFieldManifest")
+            ?? throw new InvalidOperationException(
+                "Generated ECS field manifest not found. Ensure the Acacia source generator ran for this assembly.");
+        var jsonField = manifestType.GetField("Json", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)
+            ?? throw new InvalidOperationException("Generated ECS field manifest is missing its Json constant.");
+        var json = jsonField.GetRawConstantValue() as string
+            ?? throw new InvalidOperationException("Generated ECS field manifest Json constant is not a string.");
+
+        return ParseManifest(json);
+    }
+
+    static List<ScannedType> ParseManifest(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var schemaVersion = root.GetProperty("schemaVersion").GetInt32();
+        if (schemaVersion != 1)
+            throw new InvalidOperationException($"Unsupported ECS field manifest schema version: {schemaVersion}");
+
+        var results = new List<ScannedType>();
+        foreach (var typeElement in root.GetProperty("types").EnumerateArray())
+        {
+            var fullName = typeElement.GetProperty("fullName").GetString()
+                ?? throw new InvalidOperationException("ECS field manifest type is missing fullName.");
+            var typeId = typeElement.GetProperty("typeId").GetUInt64();
+
+            var syncFields = new List<ScannedField>();
+            foreach (var fieldElement in typeElement.GetProperty("fixedFields").EnumerateArray())
+            {
+                syncFields.Add(new ScannedField(
+                    fieldElement.GetProperty("name").GetString()
+                        ?? throw new InvalidOperationException($"ECS fixed field in {fullName} is missing name."),
+                    new MappedType(
+                        fieldElement.GetProperty("rustType").GetString()
+                            ?? throw new InvalidOperationException($"ECS fixed field in {fullName} is missing rustType."),
+                        fieldElement.GetProperty("size").GetInt32(),
+                        fieldElement.GetProperty("align").GetInt32(),
+                        (byte)fieldElement.GetProperty("typeTag").GetInt32())));
+            }
+
+            var dynamicFields = new List<ScannedDynamicField>();
+            foreach (var fieldElement in typeElement.GetProperty("dynamicFields").EnumerateArray())
+            {
+                dynamicFields.Add(new ScannedDynamicField(
+                    fieldElement.GetProperty("name").GetString()
+                        ?? throw new InvalidOperationException($"ECS dynamic field in {fullName} is missing name."),
+                    new DynamicMappedType(
+                        (byte)fieldElement.GetProperty("kind").GetInt32(),
+                        (byte)fieldElement.GetProperty("elementTag").GetInt32(),
+                        (byte)fieldElement.GetProperty("keyTag").GetInt32(),
+                        (byte)fieldElement.GetProperty("valueTag").GetInt32())));
+            }
+
+            var layout = ComputeLayout(syncFields);
+            results.Add(new ScannedType(fullName, SimpleName(fullName), typeId, syncFields, dynamicFields, layout));
+        }
+
+        return results;
+    }
+
+    record MappedType(string RustType, int Size, int Align, byte TypeTag);
+    record DynamicMappedType(byte Kind, byte ElementTag, byte KeyTag, byte ValueTag);
+
+    // -----------------------------------------------------------------------
+    // Layout computation (repr(C) rules)
+    // -----------------------------------------------------------------------
+
+    record FieldLayout(int Offset, ScannedField Field);
+    record StructLayout(int Size, int Align, List<FieldLayout> Fields);
+
+    static StructLayout ComputeLayout(List<ScannedField> fields)
+    {
+        int offset = 0;
+        int maxAlign = 1;
+        var layouts = new List<FieldLayout>();
+
+        foreach (var field in fields)
+        {
+            int align = field.Mapped.Align;
+            if (align > maxAlign)
+                maxAlign = align;
+
+            int padding = (align - (offset % align)) % align;
+            offset += padding;
+
+            layouts.Add(new FieldLayout(offset, field));
+            offset += field.Mapped.Size;
+        }
+
+        int tailPadding = (maxAlign - (offset % maxAlign)) % maxAlign;
+        offset += tailPadding;
+
+        return new StructLayout(offset, maxAlign, layouts);
+    }
+
+    // -----------------------------------------------------------------------
+    // Naming helpers
+    // -----------------------------------------------------------------------
+
+    static string SimpleName(string fullName)
+    {
+        int dot = fullName.LastIndexOf('.');
+        var name = dot >= 0 ? fullName[(dot + 1)..] : fullName;
+        return name.Replace('+', '_');
+    }
+
+    static string ToSnakeCase(string name)
+    {
+        var sb = new StringBuilder(name.Length + 4);
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (char.IsUpper(c))
+            {
+                if (i > 0 && !char.IsUpper(name[i - 1]))
+                    sb.Append('_');
+                else if (i > 0 && i + 1 < name.Length && char.IsUpper(name[i - 1]) && char.IsLower(name[i + 1]))
+                    sb.Append('_');
+                sb.Append(char.ToLowerInvariant(c));
+            }
+            else
+            {
+                sb.Append(c);
+            }
+        }
+        return sb.ToString();
+    }
+
+    // -----------------------------------------------------------------------
+    // Rust output
+    // -----------------------------------------------------------------------
+
+    static void EmitRust(List<ScannedType> types, string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var path = Path.Combine(outputDir, "script_fields.rs");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("// @generated by acacia-field-scanner -- do not edit");
+
+        if (types.Count == 0)
+        {
+            sb.AppendLine("// No script types with ECS-backed serialized fields found.");
+        }
+        else
+        {
+            foreach (var type in types)
+            {
+                var structName = type.SimpleName + "Fields";
+                sb.AppendLine();
+                if (type.Fields.Count == 0)
+                    continue;
+
+                sb.AppendLine("#[repr(C)]");
+                sb.AppendLine("#[derive(Clone, Copy)]");
+                sb.AppendLine($"pub struct {structName} {{");
+
+                foreach (var fl in type.Layout.Fields)
+                {
+                    var snakeName = ToSnakeCase(fl.Field.Name);
+                    sb.AppendLine($"    pub {snakeName}: {fl.Field.Mapped.RustType},");
+                }
+
+                sb.AppendLine("}");
+                sb.AppendLine();
+                sb.AppendLine("const _: () = {");
+                sb.AppendLine($"    assert!(std::mem::size_of::<{structName}>() == {type.Layout.Size});");
+
+                foreach (var fl in type.Layout.Fields)
+                {
+                    var snakeName = ToSnakeCase(fl.Field.Name);
+                    sb.AppendLine($"    assert!(std::mem::offset_of!({structName}, {snakeName}) == {fl.Offset});");
+                }
+
+                sb.AppendLine("};");
+            }
+        }
+
+        WriteIfChanged(path, sb.ToString());
+    }
+
+    // -----------------------------------------------------------------------
+    // Binary output
+    // -----------------------------------------------------------------------
+
+    static void EmitBinary(List<ScannedType> types, string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var path = Path.Combine(outputDir, "field_map.bin");
+
+        using var ms = new MemoryStream();
+        using var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true);
+
+        w.Write("ACSF"u8);
+        w.Write((ushort)1);
+        w.Write((ushort)types.Count);
+
+        foreach (var type in types)
+        {
+            w.Write(type.TypeId);
+            w.Write((uint)type.Layout.Size);
+            w.Write((uint)type.Layout.Align);
+            w.Write((ushort)type.Layout.Fields.Count);
+
+            foreach (var fl in type.Layout.Fields)
+            {
+                w.Write(fl.Field.Mapped.TypeTag);
+                w.Write((ushort)fl.Offset);
+
+                var nameBytes = Encoding.UTF8.GetBytes(fl.Field.Name);
+                w.Write((ushort)nameBytes.Length);
+                w.Write(nameBytes);
+            }
+
+            w.Write((ushort)type.DynamicFields.Count);
+            foreach (var field in type.DynamicFields)
+            {
+                w.Write(field.Mapped.Kind);
+                w.Write(field.Mapped.ElementTag);
+                w.Write(field.Mapped.KeyTag);
+                w.Write(field.Mapped.ValueTag);
+
+                var nameBytes = Encoding.UTF8.GetBytes(field.Name);
+                w.Write((ushort)nameBytes.Length);
+                w.Write(nameBytes);
+            }
+        }
+
+        w.Flush();
+        WriteIfChanged(path, ms.ToArray());
+    }
+
+    // -----------------------------------------------------------------------
+    // Incremental write helpers
+    // -----------------------------------------------------------------------
+
+    static void WriteIfChanged(string path, string content)
+    {
+        if (File.Exists(path))
+        {
+            var existing = File.ReadAllText(path);
+            if (existing == content)
+                return;
+        }
+
+        File.WriteAllText(path, content);
+        Console.WriteLine($"Updated: {path}");
+    }
+
+    static void WriteIfChanged(string path, byte[] content)
+    {
+        if (File.Exists(path))
+        {
+            var existing = File.ReadAllBytes(path);
+            if (existing.AsSpan().SequenceEqual(content))
+                return;
+        }
+
+        File.WriteAllBytes(path, content);
+        Console.WriteLine($"Updated: {path}");
+    }
+
+    // -----------------------------------------------------------------------
+    // Data types
+    // -----------------------------------------------------------------------
+
+    record ScannedField(string Name, MappedType Mapped);
+    record ScannedDynamicField(string Name, DynamicMappedType Mapped);
+    record ScannedType(string FullName, string SimpleName, ulong TypeId, List<ScannedField> Fields, List<ScannedDynamicField> DynamicFields, StructLayout Layout);
+}

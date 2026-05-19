@@ -1,0 +1,11 @@
+[package]
+name = "acacia-image"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-app = { path = "../acacia-app" }
+image.workspace = true
+serde.workspace = true

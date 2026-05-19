@@ -1,0 +1,302 @@
+#if ACACIA_EDITOR
+using System.ComponentModel;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Entry points called from Rust to orchestrate hot-reload.
+/// All methods are [UnmanagedCallersOnly] for direct invocation from native code.
+/// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public static class ReloadBridge
+{
+    private static byte[]? _serializedSnapshot;
+
+    /// <summary>
+    /// Cached structural fingerprint of the currently loaded gameplay assembly.
+    /// Used to detect whether a rebuild changed type layouts (requiring full reload)
+    /// or only method bodies (allowing patch reload).
+    /// </summary>
+    private static string? _lastTypeFingerprint;
+
+    /// <summary>Serializes all tracked script instances into a pinned byte buffer for Rust to read.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "reload_serialize_all")]
+    public static unsafe int SerializeAll(byte** bufferPtr, int* bufferLen)
+    {
+        try
+        {
+            var data = ScriptSerializer.SerializeAll();
+            _serializedSnapshot = data;
+            if (data.Length > 0)
+            {
+                fixed (byte* p = data)
+                {
+                    *bufferPtr = p;
+                    *bufferLen = data.Length;
+                }
+            }
+            else
+            {
+                *bufferPtr = null;
+                *bufferLen = 0;
+            }
+            return 0;
+        }
+        catch
+        {
+            *bufferPtr = null;
+            *bufferLen = 0;
+            return -1;
+        }
+    }
+
+    /// <summary>Deserializes script instance state from a Rust-provided byte buffer.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "reload_deserialize_all")]
+    public static unsafe int DeserializeAll(byte* bufferPtr, int bufferLen)
+    {
+        try
+        {
+            if (bufferPtr == null || bufferLen <= 0) return 0;
+            var span = new ReadOnlySpan<byte>(bufferPtr, bufferLen);
+            ScriptSerializer.DeserializeAll(span);
+            _serializedSnapshot = null;
+            return 0;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
+    /// <summary>Applies a metadata/IL delta patch to a loaded assembly for EnC hot-reload.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "reload_apply_patch")]
+    public static unsafe int ApplyPatch(
+        byte* assemblyNamePtr, int assemblyNameLen,
+        byte* metadataDeltaPtr, int metadataDeltaLen,
+        byte* ilDeltaPtr, int ilDeltaLen)
+    {
+        try
+        {
+            if (!System.Reflection.Metadata.MetadataUpdater.IsSupported)
+                return -1;
+
+            var assemblyName = System.Text.Encoding.UTF8.GetString(assemblyNamePtr, assemblyNameLen);
+            var metadataDelta = new ReadOnlySpan<byte>(metadataDeltaPtr, metadataDeltaLen);
+            var ilDelta = new ReadOnlySpan<byte>(ilDeltaPtr, ilDeltaLen);
+
+            var assembly = AppDomain.CurrentDomain.GetAssemblies()
+                .FirstOrDefault(a => a.GetName().Name == assemblyName);
+            if (assembly == null)
+                return -2;
+
+            System.Reflection.Metadata.MetadataUpdater.ApplyUpdate(
+                assembly, metadataDelta, ilDelta, ReadOnlySpan<byte>.Empty);
+            return 0;
+        }
+        catch
+        {
+            return -3;
+        }
+    }
+
+    /// <summary>Returns the reload mode: 0 for patch, 1 for full reload.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "reload_get_mode")]
+    public static int GetReloadMode()
+    {
+        // 0 = Patch, 1 = Full
+
+        if (!System.Reflection.Metadata.MetadataUpdater.IsSupported)
+            return 1;
+
+        var envVar = Environment.GetEnvironmentVariable("DOTNET_MODIFIABLE_ASSEMBLIES");
+        if (!string.Equals(envVar, "debug", StringComparison.OrdinalIgnoreCase))
+            return 1;
+
+        // Compare old and new assembly metadata to decide reload mode.
+        var assembly = GameplayAssemblyLoader.LoadedAssembly;
+        if (assembly == null)
+            return 1;
+
+        var assemblyPath = assembly.Location;
+        if (string.IsNullOrEmpty(assemblyPath) || !System.IO.File.Exists(assemblyPath))
+            return 1;
+
+        try
+        {
+            var newFingerprint = ComputeTypeFingerprint(assemblyPath);
+            if (_lastTypeFingerprint == null)
+            {
+                _lastTypeFingerprint = newFingerprint;
+                return 1; // First load, no baseline to compare
+            }
+
+            if (newFingerprint == _lastTypeFingerprint)
+                return 0; // No structural changes, patch is safe
+
+            return 1; // Structural change detected, full reload required
+        }
+        catch
+        {
+            return 1; // On any error, fall back to full reload
+        }
+    }
+
+    /// <summary>
+    /// Snapshot the current assembly's type fingerprint. Called after initial load
+    /// and after each successful reload to establish the baseline for comparison.
+    /// </summary>
+    internal static void SnapshotFingerprint()
+    {
+        var assembly = GameplayAssemblyLoader.LoadedAssembly;
+        if (assembly == null) return;
+        var path = assembly.Location;
+        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
+        try { _lastTypeFingerprint = ComputeTypeFingerprint(path); }
+        catch { /* leave fingerprint as-is */ }
+    }
+
+    /// <summary>
+    /// Read the PE metadata from an assembly file on disk and produce a deterministic
+    /// string fingerprint of all type definitions including their field names, field
+    /// types, base type, and implemented interfaces. Method bodies are NOT included,
+    /// so a method-body-only change produces the same fingerprint.
+    /// </summary>
+    private static string ComputeTypeFingerprint(string dllPath)
+    {
+        using var stream = System.IO.File.OpenRead(dllPath);
+        using var peReader = new PEReader(stream);
+        var reader = peReader.GetMetadataReader();
+
+        var sb = new System.Text.StringBuilder();
+
+        foreach (var typeHandle in reader.TypeDefinitions)
+        {
+            var typeDef = reader.GetTypeDefinition(typeHandle);
+            var typeName = reader.GetString(typeDef.Name);
+            var typeNamespace = reader.GetString(typeDef.Namespace);
+
+            sb.Append(typeNamespace).Append('.').Append(typeName).Append(':');
+            sb.Append((int)typeDef.Attributes).Append(':');
+
+            if (!typeDef.BaseType.IsNil)
+            {
+                sb.Append("base=");
+                sb.Append(FormatTypeRef(reader, typeDef.BaseType));
+                sb.Append(':');
+            }
+
+            foreach (var ifaceHandle in typeDef.GetInterfaceImplementations())
+            {
+                var iface = reader.GetInterfaceImplementation(ifaceHandle);
+                sb.Append("iface=");
+                sb.Append(FormatTypeRef(reader, iface.Interface));
+                sb.Append(':');
+            }
+
+            foreach (var fieldHandle in typeDef.GetFields())
+            {
+                var field = reader.GetFieldDefinition(fieldHandle);
+                sb.Append("field=");
+                sb.Append(reader.GetString(field.Name));
+                sb.Append('/');
+                sb.Append(field.Signature.GetHashCode());
+                sb.Append(':');
+            }
+
+            sb.Append('\n');
+        }
+
+        return sb.ToString();
+    }
+
+    private static string FormatTypeRef(MetadataReader reader, System.Reflection.Metadata.EntityHandle handle)
+    {
+        if (handle.Kind == HandleKind.TypeReference)
+        {
+            var typeRef = reader.GetTypeReference((TypeReferenceHandle)handle);
+            return reader.GetString(typeRef.Namespace) + "." + reader.GetString(typeRef.Name);
+        }
+        if (handle.Kind == HandleKind.TypeDefinition)
+        {
+            var typeDef = reader.GetTypeDefinition((TypeDefinitionHandle)handle);
+            return reader.GetString(typeDef.Namespace) + "." + reader.GetString(typeDef.Name);
+        }
+        return handle.ToString() ?? string.Empty;
+    }
+
+    /// <summary>Prepares for a full reload by cleaning up dead tracking references.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "reload_prepare")]
+    public static int PrepareForReload()
+    {
+        try
+        {
+            ScriptSerializer.PrepareForReload();
+            return 0;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
+    /// <summary>Completes a full reload by reloading gameplay assemblies and resetting serializer state.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "reload_complete")]
+    public static int CompleteReload()
+    {
+        try
+        {
+            GameplayAssemblyLoader.Reload();
+            ScriptSerializer.CompleteReload();
+            WarnAboutMutableStaticFields();
+            SnapshotFingerprint();
+            return 0;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// Scans the newly loaded gameplay assembly for types with mutable static fields
+    /// and logs a warning for each one. Static fields are lost during a full reload
+    /// because the old AssemblyLoadContext is unloaded.
+    /// </summary>
+    private static void WarnAboutMutableStaticFields()
+    {
+        var assembly = GameplayAssemblyLoader.LoadedAssembly;
+        if (assembly == null) return;
+
+        foreach (var type in assembly.GetTypes())
+        {
+            // Skip compiler-generated types (closures, async state machines, etc.)
+            if (type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
+                continue;
+
+            var staticFields = type.GetFields(
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+
+            foreach (var field in staticFields)
+            {
+                // Skip constants and readonly fields -- they are re-initialized from IL.
+                if (field.IsLiteral || field.IsInitOnly) continue;
+
+                // Skip compiler-generated backing fields (e.g. auto-property backing, cached delegates).
+                if (field.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
+                    continue;
+
+                var typeName = type.FullName ?? type.Name;
+                Debug.LogWarningAlways(
+                    $"[HotReload] Mutable static field '{field.Name}' on '{typeName}' " +
+                    $"will be reset to default after full reload. Consider using instance " +
+                    $"fields or a serializable singleton instead.");
+            }
+        }
+    }
+}
+#endif

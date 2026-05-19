@@ -1,0 +1,10 @@
+[package]
+name = "acacia-window"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+
+[dev-dependencies]

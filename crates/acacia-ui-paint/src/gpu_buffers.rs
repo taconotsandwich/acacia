@@ -1,0 +1,548 @@
+use std::collections::HashMap;
+
+use acacia_ecs::Resource;
+
+use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::pipeline::UiPipelineRes;
+
+const INSTANCE_SIZE: usize = 48;
+const VIEW_MATRIX_SIZE: u64 = 64;
+
+fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
+    [
+        2.0 / width,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -2.0 / height,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        1.0,
+        0.0,
+        1.0,
+    ]
+}
+
+pub struct ImageTextureEntry {
+    pub texture: wgpu::Texture,
+    pub view: wgpu::TextureView,
+    pub bind_group: wgpu::BindGroup,
+}
+
+pub struct UiGpuBuffers {
+    pub view_buffer: Option<wgpu::Buffer>,
+    pub rect_buffer: Option<wgpu::Buffer>,
+    pub text_buffer: Option<wgpu::Buffer>,
+    pub shadow_buffer: Option<wgpu::Buffer>,
+    pub image_buffer: Option<wgpu::Buffer>,
+
+    pub atlas_texture: Option<wgpu::Texture>,
+    pub atlas_view: Option<wgpu::TextureView>,
+    pub atlas_size: (u32, u32),
+
+    pub rect_bg: Option<wgpu::BindGroup>,
+    pub text_bg: Option<wgpu::BindGroup>,
+    pub text_atlas_bg: Option<wgpu::BindGroup>,
+    pub shadow_bg: Option<wgpu::BindGroup>,
+    pub image_bg: Option<wgpu::BindGroup>,
+    pub image_atlas_bg: Option<wgpu::BindGroup>,
+
+    pub rect_capacity: usize,
+    pub text_capacity: usize,
+    pub shadow_capacity: usize,
+    pub image_capacity: usize,
+    pub view_capacity: usize,
+    pub view_stride: u32,
+
+    pub image_textures: HashMap<String, ImageTextureEntry>,
+}
+
+impl Resource for UiGpuBuffers {}
+
+impl UiGpuBuffers {
+    pub fn new() -> Self {
+        Self {
+            view_buffer: None,
+            rect_buffer: None,
+            text_buffer: None,
+            shadow_buffer: None,
+            image_buffer: None,
+            atlas_texture: None,
+            atlas_view: None,
+            atlas_size: (0, 0),
+            rect_bg: None,
+            text_bg: None,
+            text_atlas_bg: None,
+            shadow_bg: None,
+            image_bg: None,
+            image_atlas_bg: None,
+            rect_capacity: 0,
+            text_capacity: 0,
+            shadow_capacity: 0,
+            image_capacity: 0,
+            view_capacity: 0,
+            view_stride: 0,
+            image_textures: HashMap::new(),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn ensure_buffers(
+        &mut self,
+        device: &wgpu::Device,
+        view_matrix_count: usize,
+        rect_count: usize,
+        text_count: usize,
+        shadow_count: usize,
+        image_count: usize,
+        pipeline_res: &UiPipelineRes,
+    ) -> bool {
+        let mut changed = false;
+
+        let needed_view = view_matrix_count.max(1);
+        if self.view_buffer.is_none()
+            || self.view_stride != pipeline_res.view_matrix_stride
+            || needed_view > self.view_capacity
+        {
+            let capacity = needed_view.next_power_of_two();
+            let size = capacity as u64 * u64::from(pipeline_res.view_matrix_stride);
+            self.view_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ui_view_buffer"),
+                size: size.max(VIEW_MATRIX_SIZE),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+            self.view_capacity = capacity;
+            self.view_stride = pipeline_res.view_matrix_stride;
+            changed = true;
+        }
+
+        let needed_rect = rect_count.max(1);
+        if needed_rect > self.rect_capacity {
+            let capacity = needed_rect.next_power_of_two();
+            self.rect_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ui_rect_buffer"),
+                size: (capacity * INSTANCE_SIZE) as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+            self.rect_capacity = capacity;
+            changed = true;
+        }
+
+        let needed_text = text_count.max(1);
+        if needed_text > self.text_capacity {
+            let capacity = needed_text.next_power_of_two();
+            self.text_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ui_text_buffer"),
+                size: (capacity * INSTANCE_SIZE) as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+            self.text_capacity = capacity;
+            changed = true;
+        }
+
+        let needed_shadow = shadow_count.max(1);
+        if needed_shadow > self.shadow_capacity {
+            let capacity = needed_shadow.next_power_of_two();
+            self.shadow_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ui_shadow_buffer"),
+                size: (capacity * INSTANCE_SIZE) as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+            self.shadow_capacity = capacity;
+            changed = true;
+        }
+
+        let needed_image = image_count.max(1);
+        if needed_image > self.image_capacity {
+            let capacity = needed_image.next_power_of_two();
+            self.image_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ui_image_buffer"),
+                size: (capacity * INSTANCE_SIZE) as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+            self.image_capacity = capacity;
+            changed = true;
+        }
+
+        if changed {
+            self.rebuild_rect_bind_group(device, pipeline_res);
+            self.rebuild_text_bind_group(device, pipeline_res);
+            self.rebuild_shadow_bind_group(device, pipeline_res);
+            self.rebuild_image_bind_group(device, pipeline_res);
+        }
+
+        changed
+    }
+
+    pub fn ensure_atlas(
+        &mut self,
+        device: &wgpu::Device,
+        atlas_width: u32,
+        atlas_height: u32,
+        pipeline_res: &UiPipelineRes,
+    ) -> bool {
+        if atlas_width == 0 || atlas_height == 0 {
+            return false;
+        }
+
+        if self.atlas_size == (atlas_width, atlas_height) && self.atlas_texture.is_some() {
+            return false;
+        }
+
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ui_glyph_atlas"),
+            size: wgpu::Extent3d {
+                width: atlas_width,
+                height: atlas_height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        self.atlas_texture = Some(texture);
+        self.atlas_view = Some(view);
+        self.atlas_size = (atlas_width, atlas_height);
+
+        self.rebuild_text_atlas_bind_group(device, pipeline_res);
+
+        true
+    }
+
+    pub fn rebuild_rect_bind_group(&mut self, device: &wgpu::Device, pipeline_res: &UiPipelineRes) {
+        let (Some(view_buf), Some(rect_buf)) = (&self.view_buffer, &self.rect_buffer) else {
+            return;
+        };
+
+        self.rect_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui_rect_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: rect_buf.as_entire_binding(),
+                },
+            ],
+        }));
+    }
+
+    pub fn rebuild_text_bind_group(&mut self, device: &wgpu::Device, pipeline_res: &UiPipelineRes) {
+        let (Some(view_buf), Some(text_buf)) = (&self.view_buffer, &self.text_buffer) else {
+            return;
+        };
+
+        self.text_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui_text_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: text_buf.as_entire_binding(),
+                },
+            ],
+        }));
+    }
+
+    pub fn rebuild_shadow_bind_group(
+        &mut self,
+        device: &wgpu::Device,
+        pipeline_res: &UiPipelineRes,
+    ) {
+        let (Some(view_buf), Some(shadow_buf)) = (&self.view_buffer, &self.shadow_buffer) else {
+            return;
+        };
+
+        self.shadow_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui_shadow_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: shadow_buf.as_entire_binding(),
+                },
+            ],
+        }));
+    }
+
+    pub fn rebuild_text_atlas_bind_group(
+        &mut self,
+        device: &wgpu::Device,
+        pipeline_res: &UiPipelineRes,
+    ) {
+        let Some(atlas_view) = &self.atlas_view else {
+            return;
+        };
+
+        self.text_atlas_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui_text_atlas_bg"),
+            layout: &pipeline_res.text_bg_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(atlas_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
+                },
+            ],
+        }));
+    }
+
+    pub fn rebuild_image_bind_group(
+        &mut self,
+        device: &wgpu::Device,
+        pipeline_res: &UiPipelineRes,
+    ) {
+        let (Some(view_buf), Some(image_buf)) = (&self.view_buffer, &self.image_buffer) else {
+            return;
+        };
+
+        self.image_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui_image_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: image_buf.as_entire_binding(),
+                },
+            ],
+        }));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn load_image_texture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipeline_res: &UiPipelineRes,
+        path: &str,
+        data: &[u8],
+        width: u32,
+        height: u32,
+    ) {
+        if width == 0 || height == 0 || data.is_empty() {
+            return;
+        }
+
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ui_bg_image"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui_image_texture_bg"),
+            layout: &pipeline_res.text_bg_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
+                },
+            ],
+        });
+
+        // Set as the current image atlas bind group (MVP: single image)
+        self.image_atlas_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui_image_atlas_bg"),
+            layout: &pipeline_res.text_bg_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
+                },
+            ],
+        }));
+
+        self.image_textures.insert(
+            path.to_string(),
+            ImageTextureEntry {
+                texture,
+                view,
+                bind_group,
+            },
+        );
+    }
+
+    pub fn view_dynamic_offset(&self, index: usize) -> u32 {
+        (index as u64 * u64::from(self.view_stride)) as u32
+    }
+
+    pub fn upload_view_matrix_at(&self, queue: &wgpu::Queue, index: usize, matrix: &[f32; 16]) {
+        let Some(buf) = &self.view_buffer else {
+            return;
+        };
+        queue.write_buffer(
+            buf,
+            u64::from(self.view_dynamic_offset(index)),
+            bytemuck::cast_slice(matrix),
+        );
+    }
+
+    pub fn upload_view_matrix(&self, queue: &wgpu::Queue, width: f32, height: f32) {
+        let mat = orthographic_2d(width, height);
+        self.upload_view_matrix_at(queue, 0, &mat);
+    }
+
+    pub fn upload_rect_instances(&self, queue: &wgpu::Queue, instances: &[UiRectInstance]) {
+        let Some(buf) = &self.rect_buffer else {
+            return;
+        };
+        if instances.is_empty() {
+            return;
+        }
+        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+    }
+
+    pub fn upload_shadow_instances(&self, queue: &wgpu::Queue, instances: &[UiShadowInstance]) {
+        let Some(buf) = &self.shadow_buffer else {
+            return;
+        };
+        if instances.is_empty() {
+            return;
+        }
+        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+    }
+
+    pub fn upload_text_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
+        let Some(buf) = &self.text_buffer else {
+            return;
+        };
+        if instances.is_empty() {
+            return;
+        }
+        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+    }
+
+    pub fn upload_image_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
+        let Some(buf) = &self.image_buffer else {
+            return;
+        };
+        if instances.is_empty() {
+            return;
+        }
+        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+    }
+
+    pub fn upload_atlas(&self, queue: &wgpu::Queue, data: &[u8], width: u32, height: u32) {
+        let Some(tex) = &self.atlas_texture else {
+            return;
+        };
+        if data.is_empty() || width == 0 || height == 0 {
+            return;
+        }
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width),
+                rows_per_image: Some(height),
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+}
+
+impl Default for UiGpuBuffers {
+    fn default() -> Self {
+        Self::new()
+    }
+}

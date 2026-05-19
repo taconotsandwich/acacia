@@ -1,0 +1,221 @@
+[[types]]
+name = "FfiRenderMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
+
+[[types]]
+name = "FfiUiCanvas"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "document_id", type = "[u8; 16]" },
+    { name = "render_mode", type = "u8" },
+    { name = "sort_order", type = "i32" },
+    { name = "target_camera", type = "u64" },
+    { name = "pixels_per_unit", type = "f32" },
+    { name = "world_size_x", type = "f32" },
+    { name = "world_size_y", type = "f32" },
+    { name = "depth_test", type = "u8" },
+    { name = "face_camera", type = "u8" },
+]
+
+[[types]]
+name = "FfiUiEvent"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "event_type", type = "u8" },
+    { name = "canvas_entity", type = "u64" },
+    { name = "element_handle", type = "u64" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "dx", type = "f32" },
+    { name = "dy", type = "f32" },
+    { name = "button", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_ui_canvas_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiUiCanvas" },
+]
+doc = "Get UICanvas data for an entity."
+
+[[functions]]
+name = "acacia_ui_canvas_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiUiCanvas" },
+]
+doc = "Set UICanvas data on an entity."
+
+[[functions]]
+name = "acacia_ui_canvas_add"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiUiCanvas" },
+]
+doc = "Add a UICanvas component to an entity."
+
+[[functions]]
+name = "acacia_ui_canvas_remove"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Remove the UICanvas component from an entity."
+
+[[functions]]
+name = "acacia_ui_query"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "selector_ptr", type = "*const u8" },
+    { name = "selector_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Query the UI DOM of a canvas by CSS selector. Returns an opaque element handle."
+
+[[functions]]
+name = "acacia_ui_query_on"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "selector_ptr", type = "*const u8" },
+    { name = "selector_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Query a specific canvas entity's UI document by CSS selector."
+
+[[functions]]
+name = "acacia_ui_element_get_text"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "out_ptr", type = "*mut *const u8" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get an element's text content as UTF-8."
+
+[[functions]]
+name = "acacia_ui_element_set_text"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+]
+doc = "Set an element's text content."
+
+[[functions]]
+name = "acacia_ui_element_set_attribute"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+]
+doc = "Set an attribute on an element."
+
+[[functions]]
+name = "acacia_ui_element_get_attribute"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_ptr", type = "*mut *const u8" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get an attribute value from an element."
+
+[[functions]]
+name = "acacia_ui_element_set_style"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "property_ptr", type = "*const u8" },
+    { name = "property_len", type = "i32" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+]
+doc = "Set a CSS style property on an element."
+
+[[functions]]
+name = "acacia_ui_element_get_style"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "property_ptr", type = "*const u8" },
+    { name = "property_len", type = "i32" },
+    { name = "out_ptr", type = "*mut *const u8" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get a computed CSS style property value."
+
+[[functions]]
+name = "acacia_ui_element_add_class"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "class_ptr", type = "*const u8" },
+    { name = "class_len", type = "i32" },
+]
+doc = "Add a CSS class to an element."
+
+[[functions]]
+name = "acacia_ui_element_remove_class"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "class_ptr", type = "*const u8" },
+    { name = "class_len", type = "i32" },
+]
+doc = "Remove a CSS class from an element."
+
+[[functions]]
+name = "acacia_ui_element_has_class"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "class_ptr", type = "*const u8" },
+    { name = "class_len", type = "i32" },
+    { name = "out_result", type = "*mut u8" },
+]
+doc = "Check if an element has a CSS class."
+
+[[functions]]
+name = "acacia_ui_element_get_pseudo_state"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "out_state", type = "*mut u8" },
+]
+doc = "Read the pseudo-state bitset of a UI element."
+
+[[functions]]
+name = "acacia_ui_events_read"
+returns = "i32"
+params = [
+    { name = "out_events", type = "*mut FfiUiEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Drain queued UI lifecycle and pointer events into the caller buffer."
+
+[[functions]]
+name = "acacia_ui_free_string"
+returns = "StatusCode"
+params = [
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Free a string returned by get_text/get_attribute/get_style."

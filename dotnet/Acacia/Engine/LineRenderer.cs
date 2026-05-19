@@ -1,0 +1,119 @@
+#nullable enable
+using System;
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Renders a camera-facing ribbon mesh from a list of user-supplied points.
+/// Supports width/color gradients, UV texture mapping, and corner smoothing.
+/// </summary>
+public sealed class LineRenderer : Renderer
+{
+    internal LineRenderer(EntityRef entity) : base(entity) { }
+
+    /// <summary>Number of points in the line.</summary>
+    public int PointCount
+    {
+        set => NativeMethods.acacia_line_renderer_set_point_count(Entity.Inner, value);
+    }
+
+    /// <summary>Set the position of a single point by index.</summary>
+    public void SetPosition(int index, Vector3 position)
+    {
+        NativeMethods.acacia_line_renderer_set_position(Entity.Inner, index, position.X, position.Y, position.Z);
+    }
+
+    /// <summary>Get the position of a single point by index.</summary>
+    public unsafe Vector3 GetPosition(int index)
+    {
+        float x, y, z;
+        NativeMethods.acacia_line_renderer_get_position(Entity.Inner, index, (nint)(&x), (nint)(&y), (nint)(&z));
+        return new Vector3(x, y, z);
+    }
+
+    /// <summary>Replace all points at once from a span of Vector3.</summary>
+    public unsafe void SetPositions(ReadOnlySpan<Vector3> positions)
+    {
+        // Vector3 is 12 bytes (3 floats), compatible with the expected layout.
+        fixed (Vector3* ptr = positions)
+        {
+            NativeMethods.acacia_line_renderer_set_positions(Entity.Inner, (nint)ptr, positions.Length);
+        }
+    }
+
+    /// <summary>Width at the start of the line. Default 1.0.</summary>
+    public float StartWidth
+    {
+        set => NativeMethods.acacia_line_renderer_set_start_width(Entity.Inner, value);
+    }
+
+    /// <summary>Width at the end of the line. Default 1.0.</summary>
+    public float EndWidth
+    {
+        set => NativeMethods.acacia_line_renderer_set_end_width(Entity.Inner, value);
+    }
+
+    /// <summary>Set the RGBA color at the start of the line.</summary>
+    public Color StartColor
+    {
+        set => NativeMethods.acacia_line_renderer_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A);
+    }
+
+    /// <summary>Set the RGBA color at the end of the line.</summary>
+    public Color EndColor
+    {
+        set => NativeMethods.acacia_line_renderer_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A);
+    }
+
+    /// <summary>Number of smoothing subdivisions at corners. Default 0.</summary>
+    public int CornerVertices
+    {
+        set => NativeMethods.acacia_line_renderer_set_corner_vertices(Entity.Inner, value);
+    }
+
+    /// <summary>Number of rounded end cap subdivisions. Default 0.</summary>
+    public int EndCapVertices
+    {
+        set => NativeMethods.acacia_line_renderer_set_end_cap_vertices(Entity.Inner, value);
+    }
+
+    /// <summary>If true, points are in world space; if false, in local space. Default true.</summary>
+    public bool UseWorldSpace
+    {
+        set => NativeMethods.acacia_line_renderer_set_use_world_space(Entity.Inner, value ? (byte)1 : (byte)0);
+    }
+
+    /// <summary>How the ribbon is oriented relative to the camera.</summary>
+    public LineAlignment Alignment
+    {
+        set => NativeMethods.acacia_line_renderer_set_alignment(Entity.Inner, (int)value);
+    }
+
+    /// <summary>How UV.x coordinates are computed along the ribbon.</summary>
+    public TextureMode TextureMode
+    {
+        set => NativeMethods.acacia_line_renderer_set_texture_mode(Entity.Inner, (int)value);
+    }
+}
+
+/// <summary>Controls how the ribbon mesh is oriented relative to the camera.</summary>
+public enum LineAlignment : int
+{
+    /// <summary>Ribbon always faces the camera (billboard). Default.</summary>
+    View = 0,
+    /// <summary>Ribbon aligned to the entity's local Z axis.</summary>
+    TransformZ = 1,
+}
+
+/// <summary>Controls how UV.x coordinates are computed along the ribbon length.</summary>
+public enum TextureMode : int
+{
+    /// <summary>UV.x stretches 0..1 across the entire line length.</summary>
+    Stretch = 0,
+    /// <summary>UV.x tiles based on world-space distance.</summary>
+    Tile = 1,
+    /// <summary>UV.x spans 0..1 within each segment.</summary>
+    DistributePerSegment = 2,
+}

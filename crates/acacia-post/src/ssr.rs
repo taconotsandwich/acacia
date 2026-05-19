@@ -1,0 +1,629 @@
+//! Screen-Space Reflections (SSR) feature. Computes reflections via
+//! hierarchical ray marching in screen space, then composites the result
+//! back into the HDR buffer.
+
+use acacia_ecs::{GlobalTransform, World};
+use acacia_render::camera::Camera;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use glam::Mat4;
+use wgpu::util::DeviceExt;
+
+use crate::SsrConfig;
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SsrParamsGpu {
+    proj: [f32; 16],
+    inv_proj: [f32; 16],
+    viewport_size: [f32; 2],
+    max_steps: u32,
+    thickness: f32,
+    max_distance: f32,
+    _pad0: [f32; 3],
+    _padding: [f32; 3],
+    _pad1: f32,
+}
+
+fn active_camera_projection(world: &World) -> (Mat4, Mat4) {
+    let mut selected: Option<(i32, Mat4)> = None;
+    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, _)| {
+        if !camera.enabled {
+            return;
+        }
+        if selected
+            .as_ref()
+            .is_some_and(|(priority, _)| *priority >= camera.priority)
+        {
+            return;
+        }
+        selected = Some((camera.priority, camera.projection_matrix()));
+    });
+
+    let proj = selected.map(|(_, proj)| proj).unwrap_or(Mat4::IDENTITY);
+    (proj, proj.inverse())
+}
+
+/// Screen-Space Reflections via hierarchical ray marching.
+///
+/// Creates two passes:
+/// 1. `"ssr"` (compute): ray-marches depth buffer to find reflection hits,
+///    writing an Rgba16Float `"ssr_result"` texture (RGB = reflected colour,
+///    A = confidence/fade).
+/// 2. `"ssr_composite"` (render): fullscreen pass that alpha-blends
+///    `"ssr_result"` over the existing `"hdr"` colour buffer.
+pub struct SsrFeature {
+    config: SsrConfig,
+}
+
+impl SsrFeature {
+    pub fn new() -> Self {
+        Self {
+            config: SsrConfig::default(),
+        }
+    }
+
+    pub fn with_config(config: SsrConfig) -> Self {
+        Self { config }
+    }
+}
+
+impl Default for SsrFeature {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RenderFeature for SsrFeature {
+    fn id(&self) -> &'static str {
+        "acacia::ssr"
+    }
+
+    fn name(&self) -> &str {
+        "Screen-Space Reflections"
+    }
+
+    fn description(&self) -> &str {
+        "Computes screen-space reflections via hierarchical ray marching"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Color("depth_linear".into()),
+            PipelineSlot::Color("normal".into()),
+            PipelineSlot::Color("metallic_roughness".into()),
+        ]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("ssr_result".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        let vp_width = graph.viewport_width();
+        let vp_height = graph.viewport_height();
+        let max_steps = self.config.max_steps;
+        let thickness = self.config.thickness;
+        let max_distance = self.config.max_distance;
+
+        // Pass 1: SSR compute — ray march to find reflection hits.
+        graph.add_compute_pass("ssr", |b| {
+            b.read("depth_linear");
+            b.read("normal");
+            b.read("metallic_roughness");
+            // Note: hdr is accessed in the execute callback but NOT declared as
+            // an explicit graph read.  Declaring it would create a cycle because
+            // ssr_composite later overwrites hdr (write_color) which makes
+            // ssr_composite the last writer — and the compile step would then
+            // add an edge from ssr_composite back to this pass.  Ordering is
+            // still correct: ssr_composite's implicit read-dep on hdr guarantees
+            // it runs after deferred_lighting, and the ssr_result dependency
+            // chains ssr -> ssr_composite.
+            b.write_color("ssr_result", wgpu::TextureFormat::Rgba16Float);
+            b.set_compute_execute_with_world(move |ctx, world, res| {
+                let Some(&depth_id) = res.resource_names.get("depth_linear") else {
+                    tracing::warn!("ssr: depth_linear resource not found");
+                    return;
+                };
+                let Some(&normal_id) = res.resource_names.get("normal") else {
+                    tracing::warn!("ssr: normal resource not found");
+                    return;
+                };
+                let Some(&mr_id) = res.resource_names.get("metallic_roughness") else {
+                    tracing::warn!("ssr: metallic_roughness resource not found");
+                    return;
+                };
+                let Some(&hdr_id) = res.resource_names.get("hdr") else {
+                    tracing::warn!("ssr: hdr resource not found");
+                    return;
+                };
+                let Some(&ssr_id) = res.resource_names.get("ssr_result") else {
+                    tracing::warn!("ssr: ssr_result resource not found");
+                    return;
+                };
+
+                let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
+                    tracing::warn!("ssr: depth_linear texture handle missing");
+                    return;
+                };
+                let Some(normal_handle) = res.allocations.texture_handle(normal_id) else {
+                    tracing::warn!("ssr: normal texture handle missing");
+                    return;
+                };
+                let Some(mr_handle) = res.allocations.texture_handle(mr_id) else {
+                    tracing::warn!("ssr: metallic_roughness texture handle missing");
+                    return;
+                };
+                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
+                    tracing::warn!("ssr: hdr texture handle missing");
+                    return;
+                };
+                let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
+                    tracing::warn!("ssr: ssr_result texture handle missing");
+                    return;
+                };
+
+                let Ok(depth_view) = res.textures.view(depth_handle) else {
+                    tracing::warn!("ssr: depth_linear texture view failed");
+                    return;
+                };
+                let Ok(normal_view) = res.textures.view(normal_handle) else {
+                    tracing::warn!("ssr: normal texture view failed");
+                    return;
+                };
+                let Ok(mr_view) = res.textures.view(mr_handle) else {
+                    tracing::warn!("ssr: metallic_roughness texture view failed");
+                    return;
+                };
+                let Ok(hdr_view) = res.textures.view(hdr_handle) else {
+                    tracing::warn!("ssr: hdr texture view failed");
+                    return;
+                };
+                let Ok(ssr_view) = res.textures.view(ssr_handle) else {
+                    tracing::warn!("ssr: ssr_result texture view failed");
+                    return;
+                };
+
+                let device = res.gpu.device();
+                let (proj, inv_proj) = active_camera_projection(world);
+
+                // Uniform buffer for SSR parameters.
+                // WGSL uniform layout rounds struct size to 16-byte alignment:
+                // mat4x4 (64) + mat4x4 (64) + vec2 (8) + u32 (4) + f32 (4)
+                // + f32 (4) + padding vec3 (12), rounded to 176 bytes.
+                let params = SsrParamsGpu {
+                    proj: proj.to_cols_array(),
+                    inv_proj: inv_proj.to_cols_array(),
+                    viewport_size: [vp_width as f32, vp_height as f32],
+                    max_steps,
+                    thickness,
+                    max_distance,
+                    _pad0: [0.0; 3],
+                    _padding: [0.0; 3],
+                    _pad1: 0.0,
+                };
+                let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("ssr_params_buffer"),
+                    contents: bytemuck::bytes_of(&params),
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+
+                let bind_group_layout =
+                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("ssr_bgl"),
+                        entries: &[
+                            // binding 0: depth texture
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: false,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 1: normal texture
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: false,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 2: metallic_roughness texture
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 2,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: false,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 3: hdr texture
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 3,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: false,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 4: ssr_result (write-only storage)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 4,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::StorageTexture {
+                                    access: wgpu::StorageTextureAccess::WriteOnly,
+                                    format: wgpu::TextureFormat::Rgba16Float,
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                },
+                                count: None,
+                            },
+                            // binding 5: SsrParams uniform
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 5,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Uniform,
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                        ],
+                    });
+
+                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("ssr_bg"),
+                    layout: &bind_group_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(depth_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(normal_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::TextureView(mr_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::TextureView(hdr_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 4,
+                            resource: wgpu::BindingResource::TextureView(ssr_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 5,
+                            resource: params_buffer.as_entire_binding(),
+                        },
+                    ],
+                });
+
+                let pipeline_layout =
+                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("ssr_layout"),
+                        bind_group_layouts: &[&bind_group_layout],
+                        push_constant_ranges: &[],
+                    });
+
+                let shader_source = include_str!("../../../shaders/post/ssr.wgsl");
+                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("ssr_shader"),
+                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+                });
+
+                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some("ssr_pipeline"),
+                    layout: Some(&pipeline_layout),
+                    module: &shader_module,
+                    entry_point: Some("cs_main"),
+                    compilation_options: Default::default(),
+                    cache: None,
+                });
+
+                let wg_x = vp_width.div_ceil(8);
+                let wg_y = vp_height.div_ceil(8);
+
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.dispatch_workgroups(wg_x, wg_y, 1);
+
+                tracing::trace!(
+                    "ssr: dispatched {}x{} workgroups ({}x{} pixels)",
+                    wg_x,
+                    wg_y,
+                    vp_width,
+                    vp_height,
+                );
+            });
+        });
+
+        // Pass 2: SSR composite — alpha blend SSR result into HDR.
+        graph.add_pass("ssr_composite", |b| {
+            b.read("ssr_result");
+            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+            b.set_execute(move |ctx, res| {
+                let Some(&ssr_id) = res.resource_names.get("ssr_result") else {
+                    tracing::warn!("ssr_composite: ssr_result resource not found");
+                    return;
+                };
+
+                let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
+                    tracing::warn!("ssr_composite: ssr_result texture handle missing");
+                    return;
+                };
+
+                let Ok(ssr_view) = res.textures.view(ssr_handle) else {
+                    tracing::warn!("ssr_composite: ssr_result texture view failed");
+                    return;
+                };
+
+                let device = res.gpu.device();
+
+                let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("ssr_composite_sampler"),
+                    mag_filter: wgpu::FilterMode::Linear,
+                    min_filter: wgpu::FilterMode::Linear,
+                    ..Default::default()
+                });
+
+                let bind_group_layout =
+                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("ssr_composite_bgl"),
+                        entries: &[
+                            // binding 0: ssr_result texture
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: true,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 1: sampler
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                                count: None,
+                            },
+                        ],
+                    });
+
+                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("ssr_composite_bg"),
+                    layout: &bind_group_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(ssr_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(&sampler),
+                        },
+                    ],
+                });
+
+                let pipeline_layout =
+                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("ssr_composite_layout"),
+                        bind_group_layouts: &[&bind_group_layout],
+                        push_constant_ranges: &[],
+                    });
+
+                let shader_source = include_str!("../../../shaders/post/ssr_composite.wgsl");
+                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("ssr_composite_shader"),
+                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+                });
+
+                let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("ssr_composite_pipeline"),
+                    layout: Some(&pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        ..Default::default()
+                    },
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader_module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: wgpu::TextureFormat::Rgba16Float,
+                            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    multiview: None,
+                    cache: None,
+                });
+
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.draw(0..3, 0..1);
+
+                tracing::trace!(
+                    "ssr_composite: drew fullscreen triangle ({}x{})",
+                    vp_width,
+                    vp_height,
+                );
+            });
+        });
+    }
+
+    fn is_active(&self) -> bool {
+        self.config.enabled
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_gpu::TextureHandle;
+    use acacia_render::debug::compiled_pass_names;
+    use acacia_render::feature::PipelineSlot;
+
+    #[test]
+    fn ssr_requires_correct_inputs() {
+        let feature = SsrFeature::new();
+        let requires = feature.requires();
+        assert_eq!(requires.len(), 4);
+        assert!(requires.contains(&PipelineSlot::Color("hdr".into())));
+        assert!(requires.contains(&PipelineSlot::Color("depth_linear".into())));
+        assert!(requires.contains(&PipelineSlot::Color("normal".into())));
+        assert!(requires.contains(&PipelineSlot::Color("metallic_roughness".into())));
+    }
+
+    #[test]
+    fn ssr_produces_ssr_result() {
+        let feature = SsrFeature::new();
+        let produces = feature.produces();
+        assert_eq!(produces.len(), 1);
+        assert!(produces.contains(&PipelineSlot::Color("ssr_result".into())));
+    }
+
+    #[test]
+    fn ssr_id_and_name() {
+        let feature = SsrFeature::new();
+        assert_eq!(feature.id(), "acacia::ssr");
+        assert_eq!(feature.name(), "Screen-Space Reflections");
+        assert!(!feature.description().is_empty());
+    }
+
+    #[test]
+    fn ssr_params_gpu_layout_matches_shader() {
+        assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 176);
+    }
+
+    /// Spec requirement: for a flat mirror with normal (0,0,-1) in view space,
+    /// the reflected ray of view direction (0,0,-1) equals (0,0,1).
+    #[test]
+    fn ssr_ray_direction_flat_mirror() {
+        let view_dir = glam::Vec3::new(0.0, 0.0, -1.0);
+        let normal = glam::Vec3::new(0.0, 0.0, -1.0);
+        // reflect(I, N) = I - 2 * dot(I, N) * N
+        let reflected = view_dir - 2.0 * view_dir.dot(normal) * normal;
+        let expected = glam::Vec3::new(0.0, 0.0, 1.0);
+        assert!(
+            (reflected - expected).length() < 1e-6,
+            "expected {expected}, got {reflected}"
+        );
+    }
+
+    #[test]
+    fn ssr_builds_two_passes() {
+        let mut graph = RenderGraph::new(1920, 1080);
+        let world = World::new();
+
+        // Provide the inputs that SSR reads
+        graph.add_pass("deferred_lighting", |b| {
+            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        });
+        graph.add_compute_pass("depth_copy", |b| {
+            b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        });
+        graph.add_pass("gbuffer", |b| {
+            b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
+        });
+
+        let before = graph.pass_count();
+        SsrFeature::new().build(&mut graph, &world);
+        assert_eq!(graph.pass_count(), before + 2);
+    }
+
+    #[test]
+    fn ssr_appears_in_compiled_graph() {
+        let mut graph = RenderGraph::new(1920, 1080);
+        let world = World::new();
+
+        // GBuffer writes normal + metallic_roughness
+        graph.add_pass("gbuffer", |b| {
+            b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
+            b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+        });
+
+        // Depth copy
+        graph.add_compute_pass("depth_copy", |b| {
+            b.read("emissive");
+            b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        });
+
+        // Deferred lighting writes HDR
+        graph.add_pass("deferred_lighting", |b| {
+            b.read("normal");
+            b.read("metallic_roughness");
+            b.read("depth_linear");
+            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        });
+
+        // SSR
+        SsrFeature::new().build(&mut graph, &world);
+
+        // Terminal consumer reads hdr (after ssr_composite has written to it)
+        graph.add_pass("tonemap", |b| {
+            b.read("hdr");
+            b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        });
+
+        graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+        graph.add_pass("blit", |b| {
+            b.read("ldr");
+            b.write_to("swapchain");
+        });
+        graph.set_output("swapchain");
+
+        let compiled = graph.compile().expect("graph should compile");
+        let names = compiled_pass_names(&graph, &compiled);
+        assert!(names.contains(&"ssr"));
+        assert!(names.contains(&"ssr_composite"));
+
+        // Verify ordering: deferred_lighting before ssr, ssr before ssr_composite
+        let dl_pos = names
+            .iter()
+            .position(|&n| n == "deferred_lighting")
+            .unwrap();
+        let ssr_pos = names.iter().position(|&n| n == "ssr").unwrap();
+        let comp_pos = names.iter().position(|&n| n == "ssr_composite").unwrap();
+        assert!(dl_pos < ssr_pos, "deferred_lighting must come before ssr");
+        assert!(ssr_pos < comp_pos, "ssr must come before ssr_composite");
+    }
+}

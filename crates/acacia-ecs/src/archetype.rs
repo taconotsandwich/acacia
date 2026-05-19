@@ -1,0 +1,847 @@
+use std::collections::HashMap;
+
+use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
+
+use crate::blob_vec::BlobVec;
+use crate::change_detection::{AtomicBitVec, ConsumerId};
+
+// ---------------------------------------------------------------------------
+// ArchetypeTable
+// ---------------------------------------------------------------------------
+
+/// A table that stores all entities sharing the exact same set of component
+/// types. Storage is SoA (Structure of Arrays): each component type occupies
+/// its own `BlobVec` column, and all columns are kept in lockstep with the
+/// `entities` vec.
+pub struct ArchetypeTable {
+    id: ArchetypeId,
+    /// Sorted list of component types that define this archetype's identity.
+    component_types: Vec<ComponentTypeId>,
+    /// Entity handles, one per row. `entities[row]` owns the data at `columns[*][row]`.
+    entities: Vec<Entity>,
+    /// Component data columns, keyed by component type.
+    columns: HashMap<ComponentTypeId, BlobVec>,
+    /// Per-component, per-consumer dirty bit vectors for change detection.
+    /// `dirty[type_id][consumer_id]` tracks mutations for that consumer.
+    dirty: HashMap<ComponentTypeId, Vec<AtomicBitVec>>,
+    /// Per-component, per-consumer added bit vectors. A bit is set when a row
+    /// is first pushed into this table (spawn or archetype move).
+    added: HashMap<ComponentTypeId, Vec<AtomicBitVec>>,
+    /// Number of registered consumers when this table was created or last grown.
+    consumer_count: u32,
+}
+
+impl ArchetypeTable {
+    /// Create a new, empty table for the given archetype id and component types.
+    ///
+    /// `component_infos` provides both the type ids and the memory/drop
+    /// metadata needed to construct each `BlobVec` column.
+    /// `consumer_count` is the number of registered change-detection consumers.
+    pub fn new(
+        id: ArchetypeId,
+        component_infos: &[(ComponentTypeId, &ComponentInfo)],
+        consumer_count: u32,
+    ) -> Self {
+        let mut component_types: Vec<ComponentTypeId> =
+            component_infos.iter().map(|(tid, _)| *tid).collect();
+        component_types.sort_unstable();
+
+        let columns = component_infos
+            .iter()
+            .map(|(tid, info)| {
+                let blob = BlobVec::new(info.layout, info.drop_fn, info.clone_fn);
+                (*tid, blob)
+            })
+            .collect();
+
+        let dirty = component_infos
+            .iter()
+            .map(|(tid, _)| {
+                let bitvecs = (0..consumer_count).map(|_| AtomicBitVec::new(0)).collect();
+                (*tid, bitvecs)
+            })
+            .collect();
+
+        let added = component_infos
+            .iter()
+            .map(|(tid, _)| {
+                let bitvecs = (0..consumer_count).map(|_| AtomicBitVec::new(0)).collect();
+                (*tid, bitvecs)
+            })
+            .collect();
+
+        Self {
+            id,
+            component_types,
+            entities: Vec::new(),
+            columns,
+            dirty,
+            added,
+            consumer_count,
+        }
+    }
+
+    /// Return this table's archetype id.
+    #[inline]
+    pub fn id(&self) -> ArchetypeId {
+        self.id
+    }
+
+    /// Return the sorted set of component types that define this archetype.
+    #[inline]
+    pub fn component_types(&self) -> &[ComponentTypeId] {
+        &self.component_types
+    }
+
+    /// Return the number of entities (rows) currently stored.
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.entities.len()
+    }
+
+    /// Return `true` if no entities are stored.
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.entities.is_empty()
+    }
+
+    /// Return the slice of entity handles, indexed by row.
+    #[inline]
+    pub fn entities(&self) -> &[Entity] {
+        &self.entities
+    }
+
+    /// Push a new row: append `entity` to the entity list and push the
+    /// corresponding component data into each column's `BlobVec`.
+    ///
+    /// `component_data` must contain exactly one entry for each component type
+    /// in this archetype; extra or missing types will cause a panic.
+    ///
+    /// Returns the row index of the newly inserted entity.
+    ///
+    /// # Safety
+    ///
+    /// Each `*const u8` in `component_data` must point to a valid,
+    /// fully-initialised value whose type matches the corresponding column.
+    pub unsafe fn push_row(
+        &mut self,
+        entity: Entity,
+        component_data: &[(ComponentTypeId, *const u8)],
+    ) -> usize {
+        assert_eq!(
+            component_data.len(),
+            self.component_types.len(),
+            "component_data length ({}) does not match archetype column count ({})",
+            component_data.len(),
+            self.component_types.len(),
+        );
+
+        let row = self.entities.len();
+        self.entities.push(entity);
+
+        for (type_id, ptr) in component_data {
+            let col = self
+                .columns
+                .get_mut(type_id)
+                .unwrap_or_else(|| panic!("component type {:?} not found in archetype", type_id));
+            // SAFETY: caller guarantees `ptr` is valid for a read of the
+            // column's item layout.
+            unsafe { col.push(*ptr) };
+        }
+
+        let new_len = self.entities.len();
+        for bitvecs in self.dirty.values_mut() {
+            for bv in bitvecs.iter_mut() {
+                bv.grow(new_len);
+            }
+        }
+        for bitvecs in self.added.values_mut() {
+            for bv in bitvecs.iter_mut() {
+                bv.grow(new_len);
+            }
+        }
+
+        // Mark every column as added for this row (all consumers).
+        for (type_id, _) in component_data {
+            if let Some(bitvecs) = self.added.get(type_id) {
+                for bv in bitvecs {
+                    bv.set(row);
+                }
+            }
+        }
+
+        row
+    }
+
+    /// Remove the entity at `row` using swap-remove across all columns.
+    ///
+    /// Returns the entity that was swapped into the vacated slot (the entity
+    /// that previously occupied the last row), or `None` if the removed entity
+    /// was already the last row.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `row >= self.len()`.
+    pub fn swap_remove_row(&mut self, row: usize) -> Option<Entity> {
+        let last = self.entities.len().checked_sub(1).expect("table is empty");
+
+        self.entities.swap(row, last);
+        self.entities.pop();
+
+        for col in self.columns.values_mut() {
+            col.swap_remove(row);
+        }
+
+        for bitvecs in self.dirty.values_mut() {
+            for bv in bitvecs.iter_mut() {
+                bv.swap_remove(row, last);
+            }
+        }
+
+        for bitvecs in self.added.values_mut() {
+            for bv in bitvecs.iter_mut() {
+                bv.swap_remove(row, last);
+            }
+        }
+
+        if row == last {
+            None
+        } else {
+            Some(self.entities[row])
+        }
+    }
+
+    /// Remove the entity at `row` using swap-remove across all columns
+    /// WITHOUT calling drop on any column data. The caller has already
+    /// transferred ownership (e.g. copied bytes to a new archetype).
+    ///
+    /// # Panics
+    ///
+    /// Panics if `row >= self.len()`.
+    pub fn swap_remove_row_forget(&mut self, row: usize) -> Option<Entity> {
+        let last = self.entities.len().checked_sub(1).expect("table is empty");
+
+        self.entities.swap(row, last);
+        self.entities.pop();
+
+        for col in self.columns.values_mut() {
+            col.swap_remove_forget(row);
+        }
+
+        for bitvecs in self.dirty.values_mut() {
+            for bv in bitvecs.iter_mut() {
+                bv.swap_remove(row, last);
+            }
+        }
+
+        for bitvecs in self.added.values_mut() {
+            for bv in bitvecs.iter_mut() {
+                bv.swap_remove(row, last);
+            }
+        }
+
+        if row == last {
+            None
+        } else {
+            Some(self.entities[row])
+        }
+    }
+
+    /// Return a shared reference to the `BlobVec` column for `type_id`, if
+    /// present.
+    #[inline]
+    pub fn get_column(&self, type_id: ComponentTypeId) -> Option<&BlobVec> {
+        self.columns.get(&type_id)
+    }
+
+    /// Return an exclusive reference to the `BlobVec` column for `type_id`,
+    /// if present.
+    #[inline]
+    pub fn get_column_mut(&mut self, type_id: ComponentTypeId) -> Option<&mut BlobVec> {
+        self.columns.get_mut(&type_id)
+    }
+
+    /// Return a shared reference to the dirty bit vector for `component` and
+    /// a specific consumer, if present.
+    #[inline]
+    pub fn dirty_bits(
+        &self,
+        component: ComponentTypeId,
+        consumer: ConsumerId,
+    ) -> Option<&AtomicBitVec> {
+        self.dirty
+            .get(&component)
+            .and_then(|v| v.get(consumer.0 as usize))
+    }
+
+    /// Return a shared reference to the added bit vector for `component` and
+    /// a specific consumer, if present.
+    #[inline]
+    pub fn added_bits(
+        &self,
+        component: ComponentTypeId,
+        consumer: ConsumerId,
+    ) -> Option<&AtomicBitVec> {
+        self.added
+            .get(&component)
+            .and_then(|v| v.get(consumer.0 as usize))
+    }
+
+    /// Return the full slice of dirty bit vectors (one per consumer) for a
+    /// component, if present. Used by `WriteFetch` to mark all consumers.
+    #[inline]
+    pub fn dirty_bits_all(&self, component: ComponentTypeId) -> Option<&[AtomicBitVec]> {
+        self.dirty.get(&component).map(|v| v.as_slice())
+    }
+
+    /// Return the full slice of added bit vectors (one per consumer) for a
+    /// component, if present.
+    #[inline]
+    pub fn added_bits_all(&self, component: ComponentTypeId) -> Option<&[AtomicBitVec]> {
+        self.added.get(&component).map(|v| v.as_slice())
+    }
+
+    /// Clear dirty and added bits for a specific consumer across all component
+    /// columns in this table.
+    pub fn clear_change_bits_for_consumer(&self, consumer: ConsumerId) {
+        let idx = consumer.0 as usize;
+        for bitvecs in self.dirty.values() {
+            if let Some(bv) = bitvecs.get(idx) {
+                bv.clear_all();
+            }
+        }
+        for bitvecs in self.added.values() {
+            if let Some(bv) = bitvecs.get(idx) {
+                bv.clear_all();
+            }
+        }
+    }
+
+    /// Clear ALL dirty and added bits for ALL consumers across all columns.
+    /// Used by the legacy `clear_change_bits()` path.
+    pub fn clear_all_change_bits(&self) {
+        for bitvecs in self.dirty.values() {
+            for bv in bitvecs {
+                bv.clear_all();
+            }
+        }
+        for bitvecs in self.added.values() {
+            for bv in bitvecs {
+                bv.clear_all();
+            }
+        }
+    }
+
+    /// Ensure this table has bitsets for at least `count` consumers.
+    /// Called when new consumers are registered after table creation.
+    pub fn grow_consumers(&mut self, count: u32) {
+        if count <= self.consumer_count {
+            return;
+        }
+        let entity_len = self.entities.len();
+        for bitvecs in self.dirty.values_mut() {
+            while (bitvecs.len() as u32) < count {
+                bitvecs.push(AtomicBitVec::new(entity_len));
+            }
+        }
+        for bitvecs in self.added.values_mut() {
+            while (bitvecs.len() as u32) < count {
+                bitvecs.push(AtomicBitVec::new(entity_len));
+            }
+        }
+        self.consumer_count = count;
+    }
+
+    /// Return the entity handle stored at `row`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `row >= self.len()`.
+    #[inline]
+    pub fn entity_at(&self, row: usize) -> Entity {
+        self.entities[row]
+    }
+
+    /// Return `true` if this archetype contains a column for `type_id`.
+    #[inline]
+    pub fn has_component(&self, type_id: ComponentTypeId) -> bool {
+        self.columns.contains_key(&type_id)
+    }
+
+    /// Produce a deep clone of this table.
+    ///
+    /// Every `BlobVec` column is deep-cloned via `BlobVec::clone_from`. This
+    /// panics for any column whose `clone_fn` was not set (i.e. whose
+    /// component type does not implement `Clone`).
+    pub fn clone_deep(&self) -> Self {
+        let columns = self
+            .columns
+            .iter()
+            .map(|(tid, blob)| (*tid, blob.clone_from()))
+            .collect();
+
+        let dirty = self
+            .dirty
+            .iter()
+            .map(|(tid, bitvecs)| (*tid, bitvecs.to_vec()))
+            .collect();
+
+        let added = self
+            .added
+            .iter()
+            .map(|(tid, bitvecs)| (*tid, bitvecs.to_vec()))
+            .collect();
+
+        Self {
+            id: self.id,
+            component_types: self.component_types.clone(),
+            entities: self.entities.clone(),
+            columns,
+            dirty,
+            added,
+            consumer_count: self.consumer_count,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Archetypes
+// ---------------------------------------------------------------------------
+
+/// The collection of all archetype tables plus caches for structural-change
+/// graph edges and identity lookups.
+pub struct Archetypes {
+    tables: Vec<ArchetypeTable>,
+    /// Identity map: sorted component-type set -> archetype id.
+    by_components: HashMap<Vec<ComponentTypeId>, ArchetypeId>,
+    /// Graph edge cache for component additions:
+    /// (source archetype, added component type) -> target archetype.
+    add_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
+    /// Graph edge cache for component removals:
+    /// (source archetype, removed component type) -> target archetype.
+    remove_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
+    /// Monotonically increasing counter bumped whenever a new archetype is created.
+    /// Used by `QueryState` to detect when it must re-scan for matching archetypes.
+    generation: u32,
+}
+
+impl Archetypes {
+    /// Create the `Archetypes` collection with the mandatory empty archetype
+    /// pre-inserted at index 0 (`ArchetypeId::EMPTY`).
+    pub fn new() -> Self {
+        let empty_table = ArchetypeTable::new(ArchetypeId::EMPTY, &[], 0);
+        let mut by_components = HashMap::new();
+        by_components.insert(Vec::new(), ArchetypeId::EMPTY);
+
+        Self {
+            tables: vec![empty_table],
+            by_components,
+            add_edges: HashMap::new(),
+            remove_edges: HashMap::new(),
+            generation: 0,
+        }
+    }
+
+    /// Return a shared reference to the table with the given id.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `id` is out of range.
+    #[inline]
+    pub fn get(&self, id: ArchetypeId) -> &ArchetypeTable {
+        &self.tables[id.0 as usize]
+    }
+
+    /// Return an exclusive reference to the table with the given id.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `id` is out of range.
+    #[inline]
+    pub fn get_mut(&mut self, id: ArchetypeId) -> &mut ArchetypeTable {
+        &mut self.tables[id.0 as usize]
+    }
+
+    /// Look up the archetype for the given set of component types, creating a
+    /// new table if one does not yet exist.
+    ///
+    /// The component types in `component_infos` need not be sorted; this
+    /// method sorts them internally for the identity lookup.
+    pub fn get_or_insert(
+        &mut self,
+        component_infos: &[(ComponentTypeId, &ComponentInfo)],
+        consumer_count: u32,
+    ) -> ArchetypeId {
+        let mut key: Vec<ComponentTypeId> = component_infos.iter().map(|(tid, _)| *tid).collect();
+        key.sort_unstable();
+
+        if let Some(&id) = self.by_components.get(&key) {
+            return id;
+        }
+
+        let new_id = ArchetypeId(self.tables.len() as u32);
+        let table = ArchetypeTable::new(new_id, component_infos, consumer_count);
+        self.tables.push(table);
+        self.generation += 1;
+        self.by_components.insert(key, new_id);
+        new_id
+    }
+
+    /// Ensure all tables have bitsets for at least `count` consumers.
+    pub fn grow_consumers(&mut self, count: u32) {
+        for table in &mut self.tables {
+            table.grow_consumers(count);
+        }
+    }
+
+    /// Check the add-edge cache for the archetype reached by adding `add` to
+    /// `source`.
+    #[inline]
+    pub fn find_add_target(
+        &self,
+        source: ArchetypeId,
+        add: ComponentTypeId,
+    ) -> Option<ArchetypeId> {
+        self.add_edges.get(&(source, add)).copied()
+    }
+
+    /// Check the remove-edge cache for the archetype reached by removing
+    /// `remove` from `source`.
+    #[inline]
+    pub fn find_remove_target(
+        &self,
+        source: ArchetypeId,
+        remove: ComponentTypeId,
+    ) -> Option<ArchetypeId> {
+        self.remove_edges.get(&(source, remove)).copied()
+    }
+
+    /// Record an add-edge in the cache.
+    #[inline]
+    pub fn cache_add_edge(
+        &mut self,
+        source: ArchetypeId,
+        component: ComponentTypeId,
+        target: ArchetypeId,
+    ) {
+        self.add_edges.insert((source, component), target);
+    }
+
+    /// Record a remove-edge in the cache.
+    #[inline]
+    pub fn cache_remove_edge(
+        &mut self,
+        source: ArchetypeId,
+        component: ComponentTypeId,
+        target: ArchetypeId,
+    ) {
+        self.remove_edges.insert((source, component), target);
+    }
+
+    /// Return the total number of archetype tables, including the empty one.
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.tables.len()
+    }
+
+    /// Return `true` if no archetypes exist (always false in practice since
+    /// the empty archetype is pre-inserted).
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.tables.is_empty()
+    }
+
+    /// Return the current generation counter. This is bumped every time a new
+    /// archetype is created, allowing caches to detect staleness.
+    #[inline]
+    pub fn generation(&self) -> u32 {
+        self.generation
+    }
+
+    /// Return the underlying slice of all archetype tables.
+    #[inline]
+    pub fn tables_slice(&self) -> &[ArchetypeTable] {
+        &self.tables
+    }
+
+    /// Iterate over all archetype tables.
+    pub fn tables_iter(&self) -> impl Iterator<Item = &ArchetypeTable> {
+        self.tables.iter()
+    }
+
+    /// Iterate over all archetype tables mutably.
+    pub fn tables_iter_mut(&mut self) -> impl Iterator<Item = &mut ArchetypeTable> {
+        self.tables.iter_mut()
+    }
+
+    /// Produce a deep clone of all archetype tables and their edge caches.
+    ///
+    /// Delegates to `ArchetypeTable::clone_deep` for every table, which will
+    /// panic for any component column that has no `clone_fn`.
+    pub fn clone_deep(&self) -> Self {
+        let tables = self.tables.iter().map(|t| t.clone_deep()).collect();
+        Self {
+            tables,
+            by_components: self.by_components.clone(),
+            add_edges: self.add_edges.clone(),
+            remove_edges: self.remove_edges.clone(),
+            generation: self.generation,
+        }
+    }
+}
+
+impl Default for Archetypes {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use std::ptr;
+
+    use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
+
+    use super::{ArchetypeTable, Archetypes};
+
+    fn test_info<T: 'static>(name: &'static str) -> (ComponentTypeId, ComponentInfo) {
+        let info = ComponentInfo::of::<T>(name);
+        (info.type_id, info)
+    }
+
+    unsafe fn read_val<T: Copy>(ptr: *const u8) -> T {
+        ptr::read(ptr.cast::<T>())
+    }
+
+    // --- empty_archetype_is_valid ---
+
+    #[test]
+    fn empty_archetype_is_valid() {
+        let archetypes = Archetypes::new();
+        let empty = archetypes.get(ArchetypeId::EMPTY);
+
+        assert_eq!(empty.id(), ArchetypeId::EMPTY);
+        assert_eq!(empty.component_types(), &[]);
+        assert_eq!(empty.len(), 0);
+        assert!(empty.is_empty());
+    }
+
+    // --- push_and_read_row ---
+
+    #[test]
+    fn push_and_read_row() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+        let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+        let mut table = ArchetypeTable::new(
+            ArchetypeId(1),
+            &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
+            0,
+        );
+
+        let entity = Entity::new(0, 1);
+        let u32_val: u32 = 42;
+        let f32_val: f32 = 2.72;
+
+        let row = unsafe {
+            table.push_row(
+                entity,
+                &[
+                    (u32_tid, &u32_val as *const u32 as *const u8),
+                    (f32_tid, &f32_val as *const f32 as *const u8),
+                ],
+            )
+        };
+
+        assert_eq!(row, 0);
+        assert_eq!(table.len(), 1);
+        assert_eq!(table.entity_at(0), entity);
+
+        let u32_col = table.get_column(u32_tid).expect("u32 column missing");
+        let f32_col = table.get_column(f32_tid).expect("f32 column missing");
+
+        let got_u32 = unsafe { read_val::<u32>(u32_col.get(0)) };
+        let got_f32 = unsafe { read_val::<f32>(f32_col.get(0)) };
+
+        assert_eq!(got_u32, 42);
+        assert!((got_f32 - 2.72f32).abs() < f32::EPSILON);
+    }
+
+    // --- swap_remove_preserves_data ---
+
+    #[test]
+    fn swap_remove_preserves_data() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+
+        let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)], 0);
+
+        let e0 = Entity::new(0, 1);
+        let e1 = Entity::new(1, 1);
+        let e2 = Entity::new(2, 1);
+
+        let vals: [(Entity, u32); 3] = [(e0, 10), (e1, 20), (e2, 30)];
+        for (entity, val) in &vals {
+            unsafe {
+                table.push_row(*entity, &[(u32_tid, val as *const u32 as *const u8)]);
+            }
+        }
+
+        // Remove middle row (index 1, entity e1, value 20).
+        // e2 (value 30) should be swapped into index 1.
+        let swapped = table.swap_remove_row(1);
+        assert_eq!(swapped, Some(e2), "e2 should have been swapped into slot 1");
+
+        assert_eq!(table.len(), 2);
+        assert_eq!(table.entity_at(0), e0);
+        assert_eq!(table.entity_at(1), e2);
+
+        let col = table.get_column(u32_tid).expect("column missing");
+        let v0 = unsafe { read_val::<u32>(col.get(0)) };
+        let v1 = unsafe { read_val::<u32>(col.get(1)) };
+        assert_eq!(v0, 10);
+        assert_eq!(v1, 30);
+    }
+
+    // --- swap_remove_last_no_swap ---
+
+    #[test]
+    fn swap_remove_last_no_swap() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+
+        let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)], 0);
+
+        let e0 = Entity::new(0, 1);
+        let e1 = Entity::new(1, 1);
+
+        let v0: u32 = 1;
+        let v1: u32 = 2;
+
+        unsafe {
+            table.push_row(e0, &[(u32_tid, &v0 as *const u32 as *const u8)]);
+            table.push_row(e1, &[(u32_tid, &v1 as *const u32 as *const u8)]);
+        }
+
+        // Remove the last row (index 1); no entity should be swapped.
+        let swapped = table.swap_remove_row(1);
+        assert_eq!(swapped, None);
+        assert_eq!(table.len(), 1);
+        assert_eq!(table.entity_at(0), e0);
+    }
+
+    // --- all_columns_same_length ---
+
+    #[test]
+    fn all_columns_same_length() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+        let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+        let mut table = ArchetypeTable::new(
+            ArchetypeId(1),
+            &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
+            0,
+        );
+
+        for i in 0..5u32 {
+            let entity = Entity::new(i, 1);
+            let f = i as f32;
+            unsafe {
+                table.push_row(
+                    entity,
+                    &[
+                        (u32_tid, &i as *const u32 as *const u8),
+                        (f32_tid, &f as *const f32 as *const u8),
+                    ],
+                );
+            }
+        }
+
+        let n = table.len();
+        assert_eq!(n, 5);
+        assert_eq!(table.get_column(u32_tid).unwrap().len(), n);
+        assert_eq!(table.get_column(f32_tid).unwrap().len(), n);
+    }
+
+    // --- archetype_identity_order_independent ---
+
+    #[test]
+    fn archetype_identity_order_independent() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+        let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+        let mut archetypes = Archetypes::new();
+
+        let id_a = archetypes.get_or_insert(&[(u32_tid, &u32_info), (f32_tid, &f32_info)], 0);
+        let id_b = archetypes.get_or_insert(&[(f32_tid, &f32_info), (u32_tid, &u32_info)], 0);
+
+        assert_eq!(
+            id_a, id_b,
+            "same component set must yield the same archetype id regardless of input order"
+        );
+        // Only one new archetype should have been created (plus the empty one).
+        assert_eq!(archetypes.len(), 2);
+    }
+
+    // --- graph_edge_caching ---
+
+    #[test]
+    fn graph_edge_caching() {
+        let (u32_tid, _) = test_info::<u32>("u32");
+
+        let mut archetypes = Archetypes::new();
+        let target = ArchetypeId(1);
+
+        archetypes.cache_add_edge(ArchetypeId::EMPTY, u32_tid, target);
+
+        assert_eq!(
+            archetypes.find_add_target(ArchetypeId::EMPTY, u32_tid),
+            Some(target),
+        );
+        assert_eq!(
+            archetypes.find_remove_target(ArchetypeId::EMPTY, u32_tid),
+            None,
+            "add edge must not appear as remove edge",
+        );
+    }
+
+    // --- get_or_insert_creates_once ---
+
+    #[test]
+    fn get_or_insert_creates_once() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+
+        let mut archetypes = Archetypes::new();
+
+        let id1 = archetypes.get_or_insert(&[(u32_tid, &u32_info)], 0);
+        let id2 = archetypes.get_or_insert(&[(u32_tid, &u32_info)], 0);
+
+        assert_eq!(id1, id2);
+        // Empty archetype + one new archetype = 2 total.
+        assert_eq!(archetypes.len(), 2);
+    }
+
+    // --- push_row_wrong_component_count (panic test) ---
+
+    #[test]
+    #[should_panic]
+    fn push_row_wrong_component_count() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+        let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+        let mut table = ArchetypeTable::new(
+            ArchetypeId(1),
+            &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
+            0,
+        );
+
+        let entity = Entity::new(0, 1);
+        let u32_val: u32 = 99;
+
+        unsafe {
+            table.push_row(entity, &[(u32_tid, &u32_val as *const u32 as *const u8)]);
+        }
+    }
+}

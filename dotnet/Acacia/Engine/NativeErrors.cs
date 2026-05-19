@@ -1,0 +1,39 @@
+using System.Text;
+
+namespace Acacia.Engine;
+
+internal static class NativeErrors
+{
+    internal static string Describe(string message, StatusCode status)
+    {
+        var detail = TakeLastError();
+        return string.IsNullOrEmpty(detail)
+            ? $"{message}: {status}"
+            : $"{message}: {status} ({detail})";
+    }
+
+    internal static string Describe(string message)
+    {
+        var detail = TakeLastError();
+        return string.IsNullOrEmpty(detail) ? message : $"{message} ({detail})";
+    }
+
+    private static string? TakeLastError()
+    {
+        unsafe
+        {
+            Span<byte> buffer = stackalloc byte[1024];
+            int len;
+            fixed (byte* ptr = buffer)
+            {
+                len = NativeMethods.acacia_get_last_error((IntPtr)ptr, buffer.Length);
+            }
+            NativeMethods.acacia_clear_error();
+
+            if (len <= 0)
+                return null;
+
+            return Encoding.UTF8.GetString(buffer[..Math.Min(len, buffer.Length)]);
+        }
+    }
+}

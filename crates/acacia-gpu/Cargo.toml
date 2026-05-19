@@ -1,0 +1,17 @@
+[package]
+name = "acacia-gpu"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+tracing.workspace = true
+wgpu.workspace = true
+pollster.workspace = true
+bytemuck.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,334 @@
+[[types]]
+name = "MeshFilter"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMeshFilter"
+fields = [
+    { name = "mesh", type = "AssetRef<Mesh>" },
+]
+
+[[types]]
+name = "MeshRenderer"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMeshRenderer"
+fields = [
+    { name = "material", type = "AssetRef<Material>" },
+    { name = "sort_order", type = "u16" },
+    { name = "enabled", type = "u8" },
+    { name = "sort_layer", type = "u8" },
+    { name = "casts_shadows", type = "u8" },
+]
+
+[[types]]
+name = "SkinInfluence"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiSkinInfluence"
+fields = [
+    { name = "joint0", type = "u16" },
+    { name = "joint1", type = "u16" },
+    { name = "joint2", type = "u16" },
+    { name = "joint3", type = "u16" },
+    { name = "weight0", type = "f32" },
+    { name = "weight1", type = "f32" },
+    { name = "weight2", type = "f32" },
+    { name = "weight3", type = "f32" },
+]
+
+[[types]]
+name = "Decal"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiDecal"
+fields = [
+    { name = "material", type = "AssetRef<Material>" },
+    { name = "priority", type = "i32" },
+    { name = "layer_mask", type = "u32" },
+    { name = "channels", type = "u8" },
+]
+
+[[types]]
+name = "BillboardRenderer"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiBillboardRenderer"
+fields = [
+    { name = "material", type = "AssetRef<Material>" },
+    { name = "size_x", type = "f32" },
+    { name = "size_y", type = "f32" },
+    { name = "sort_order", type = "u16" },
+    { name = "enabled", type = "u8" },
+    { name = "sort_layer", type = "u8" },
+]
+
+[[types]]
+name = "ParticleSystem"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleSystem"
+fields = [
+    { name = "material", type = "AssetRef<Material>" },
+    { name = "duration", type = "f32" },
+    { name = "emission_rate", type = "f32" },
+    { name = "start_lifetime", type = "f32" },
+    { name = "start_speed", type = "f32" },
+    { name = "start_size_x", type = "f32" },
+    { name = "start_size_y", type = "f32" },
+    { name = "gravity_x", type = "f32" },
+    { name = "gravity_y", type = "f32" },
+    { name = "gravity_z", type = "f32" },
+    { name = "max_particles", type = "u32" },
+    { name = "sort_order", type = "u16" },
+    { name = "enabled", type = "u8" },
+    { name = "emitting", type = "u8" },
+    { name = "looping", type = "u8" },
+    { name = "sort_layer", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_mesh_renderer_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut MeshRenderer" },
+]
+doc = "Read the MeshRenderer component from an entity."
+
+[[functions]]
+name = "acacia_mesh_renderer_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const MeshRenderer" },
+]
+doc = "Write the MeshRenderer component on an entity."
+
+[[functions]]
+name = "acacia_mesh_renderer_set_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Set the base color of the entity's unlit material."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_set_skin_matrices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "matrices", type = "*const f32" },
+    { name = "matrix_count", type = "u32" },
+]
+doc = "Set column-major skin matrices on a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_get_skin_matrix_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the skin matrix count from a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_set_skin_influences"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "influences", type = "*const SkinInfluence" },
+    { name = "influence_count", type = "u32" },
+]
+doc = "Set per-vertex skin influences on a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_get_skin_influence_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the skin influence count from a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_set_blend_shape_weight"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "weight", type = "f32" },
+]
+doc = "Set a named blend shape weight on a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_get_blend_shape_weight"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_weight", type = "*mut f32" },
+]
+doc = "Read a named blend shape weight from a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_clear_blend_shape_weights"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all explicit blend shape weights on a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_get_blend_shape_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the blend shape target count from a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_get_blend_shape_name"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Copy a blend shape target name by index. Returns required or written byte count."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_find_blend_shape"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_index", type = "*mut i32" },
+]
+doc = "Find a blend shape target by name. Writes -1 when not found."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_set_blend_shape_weight_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u32" },
+    { name = "weight", type = "f32" },
+]
+doc = "Set a blend shape weight by target index on a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u32" },
+    { name = "out_weight", type = "*mut f32" },
+]
+doc = "Read a blend shape weight by target index from a SkinnedMeshRenderer."
+
+[[functions]]
+name = "acacia_mesh_filter_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut MeshFilter" },
+]
+doc = "Read the MeshFilter component from an entity."
+
+[[functions]]
+name = "acacia_mesh_filter_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const MeshFilter" },
+]
+doc = "Write the MeshFilter component on an entity."
+
+[[functions]]
+name = "acacia_decal_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Decal" },
+]
+doc = "Read the Decal component from an entity."
+
+[[functions]]
+name = "acacia_decal_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Decal" },
+]
+doc = "Write the Decal component on an entity."
+
+[[functions]]
+name = "acacia_billboard_renderer_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut BillboardRenderer" },
+]
+doc = "Read the BillboardRenderer component from an entity."
+
+[[functions]]
+name = "acacia_billboard_renderer_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const BillboardRenderer" },
+]
+doc = "Write the BillboardRenderer component on an entity."
+
+[[functions]]
+name = "acacia_particle_system_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ParticleSystem" },
+]
+doc = "Read the ParticleSystem component from an entity."
+
+[[functions]]
+name = "acacia_particle_system_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ParticleSystem" },
+]
+doc = "Write the ParticleSystem component on an entity."
+
+[[functions]]
+name = "acacia_particle_system_emit"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "u32" },
+]
+doc = "Emit particles from a ParticleSystem immediately."
+
+[[functions]]
+name = "acacia_particle_system_clear"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear live particles from a ParticleSystem."
+
+[[functions]]
+name = "acacia_particle_system_get_particle_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the live particle count from a ParticleSystem."

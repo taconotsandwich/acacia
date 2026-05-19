@@ -1,0 +1,68 @@
+namespace Acacia.Engine;
+
+/// <summary>Typed handle to an audio mixer bus.</summary>
+public sealed class AudioBus : IEquatable<AudioBus>
+{
+    internal AudioBus(AudioBusId id) => Id = id;
+
+    /// <summary>Stable generated bus identifier.</summary>
+    public AudioBusId Id { get; }
+
+    /// <summary>Linear bus volume, where 1.0 is unity gain.</summary>
+    public float Volume
+    {
+        get => NativeMethods.acacia_audio_mixer_get_bus_volume(Id.Value);
+        set
+        {
+            StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_volume(Id.Value, value);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio bus volume change failed", status));
+        }
+    }
+
+    /// <summary>Bus volume in decibels. Values at or below -80 dB are silent.</summary>
+    public float VolumeDb
+    {
+        get => LinearToDb(Volume);
+        set => Volume = DbToLinear(value);
+    }
+
+    /// <summary>Whether this bus is muted.</summary>
+    public bool Muted
+    {
+        get => NativeMethods.acacia_audio_mixer_get_bus_muted(Id.Value) != 0;
+        set
+        {
+            StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_muted(Id.Value, value ? (byte)1 : (byte)0);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio bus mute change failed", status));
+        }
+    }
+
+    /// <summary>Whether playback routed through this bus is paused.</summary>
+    public bool Paused
+    {
+        get => NativeMethods.acacia_audio_mixer_get_bus_paused(Id.Value) != 0;
+        set
+        {
+            StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_paused(Id.Value, value ? (byte)1 : (byte)0);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio bus pause change failed", status));
+        }
+    }
+
+    public bool Equals(AudioBus? other) => other is not null && Id == other.Id;
+
+    public override bool Equals(object? obj) => obj is AudioBus other && Equals(other);
+
+    public override int GetHashCode() => Id.GetHashCode();
+
+    public static bool operator ==(AudioBus? left, AudioBus? right) =>
+        left?.Equals(right) ?? right is null;
+
+    public static bool operator !=(AudioBus? left, AudioBus? right) => !(left == right);
+
+    private static float LinearToDb(float value) => value <= 0.0001f ? -80f : 20f * MathF.Log10(value);
+
+    private static float DbToLinear(float value) => value <= -80f ? 0f : MathF.Pow(10f, value / 20f);
+}

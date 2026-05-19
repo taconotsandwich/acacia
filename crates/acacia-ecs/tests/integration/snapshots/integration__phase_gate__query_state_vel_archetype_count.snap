@@ -1,0 +1,5 @@
+---
+source: crates/acacia-ecs/tests/integration/phase_gate.rs
+expression: matched_vel_count
+---
+1

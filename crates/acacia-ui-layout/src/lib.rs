@@ -1,0 +1,208 @@
+pub mod convert;
+pub mod dirty;
+pub mod tree;
+
+pub use convert::computed_to_taffy;
+pub use dirty::DirtyFlags;
+pub use tree::{LayoutError, LayoutResult, LayoutTree, UiNodeData};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ui_style::{
+        ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentageAuto, TrackSize,
+    };
+
+    #[test]
+    fn basic_flex_column_layout() {
+        let mut tree = LayoutTree::new();
+
+        let container_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(400.0),
+            ..Default::default()
+        };
+        let container = tree.add_node(computed_to_taffy(&container_style), 0);
+
+        let child_a_style = ComputedStyle {
+            height: LengthPercentageAuto::Px(100.0),
+            ..Default::default()
+        };
+        let child_a = tree.add_node(computed_to_taffy(&child_a_style), 1);
+
+        let child_b_style = ComputedStyle {
+            height: LengthPercentageAuto::Px(150.0),
+            ..Default::default()
+        };
+        let child_b = tree.add_node(computed_to_taffy(&child_b_style), 2);
+
+        tree.add_child(container, child_a);
+        tree.add_child(container, child_b);
+        tree.compute(800.0, 600.0);
+
+        let la = tree.layout(child_a);
+        let lb = tree.layout(child_b);
+
+        assert!((la.y - 0.0).abs() < 0.01, "child_a should be at top");
+        assert!(
+            (lb.y - 100.0).abs() < 0.01,
+            "child_b should be below child_a at y=100, got {}",
+            lb.y
+        );
+        assert!(
+            (la.width - 200.0).abs() < 0.01,
+            "child_a should stretch to container width"
+        );
+    }
+
+    #[test]
+    fn flex_wrap_line_count() {
+        let mut tree = LayoutTree::new();
+
+        let container_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::Wrap,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        };
+        let container = tree.add_node(computed_to_taffy(&container_style), 0);
+
+        let child_style = ComputedStyle {
+            width: LengthPercentageAuto::Px(100.0),
+            height: LengthPercentageAuto::Px(50.0),
+            ..Default::default()
+        };
+
+        let mut children = Vec::new();
+        for i in 0..3u32 {
+            let child = tree.add_node(computed_to_taffy(&child_style), i + 1);
+            tree.add_child(container, child);
+            children.push(child);
+        }
+
+        tree.compute(800.0, 600.0);
+
+        let l0 = tree.layout(children[0]);
+        let l1 = tree.layout(children[1]);
+        let l2 = tree.layout(children[2]);
+
+        assert!((l0.y - 0.0).abs() < 0.01, "child 0 on first line");
+        assert!((l1.y - 0.0).abs() < 0.01, "child 1 on first line");
+        // align-content defaults to stretch, so 2 lines split the 200px container evenly
+        assert!(
+            l2.y > l0.y + 0.01,
+            "child 2 should wrap to second line, got y={}",
+            l2.y
+        );
+        assert!(
+            (l0.x - 0.0).abs() < 0.01 && (l1.x - 100.0).abs() < 0.01,
+            "first line: child 0 at x=0, child 1 at x=100"
+        );
+    }
+
+    #[test]
+    fn grid_fr_distribution() {
+        let mut tree = LayoutTree::new();
+
+        let container_style = ComputedStyle {
+            display: Display::Grid,
+            width: LengthPercentageAuto::Px(300.0),
+            height: LengthPercentageAuto::Px(100.0),
+            grid_template_columns: vec![TrackSize::Fr(1.0), TrackSize::Fr(2.0)],
+            ..Default::default()
+        };
+        let container = tree.add_node(computed_to_taffy(&container_style), 0);
+
+        let child_a = tree.add_node(taffy::Style::default(), 1);
+        let child_b = tree.add_node(taffy::Style::default(), 2);
+
+        tree.add_child(container, child_a);
+        tree.add_child(container, child_b);
+        tree.compute(800.0, 600.0);
+
+        let la = tree.layout(child_a);
+        let lb = tree.layout(child_b);
+
+        assert!(
+            (la.width - 100.0).abs() < 1.0,
+            "1fr column should be ~100px, got {}",
+            la.width
+        );
+        assert!(
+            (lb.width - 200.0).abs() < 1.0,
+            "2fr column should be ~200px, got {}",
+            lb.width
+        );
+    }
+
+    #[test]
+    fn display_none_exclusion() {
+        let mut tree = LayoutTree::new();
+
+        let container_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Row,
+            width: LengthPercentageAuto::Px(300.0),
+            height: LengthPercentageAuto::Px(100.0),
+            ..Default::default()
+        };
+        let container = tree.add_node(computed_to_taffy(&container_style), 0);
+
+        let visible_child_style = ComputedStyle {
+            width: LengthPercentageAuto::Px(50.0),
+            height: LengthPercentageAuto::Px(50.0),
+            ..Default::default()
+        };
+        let child_a = tree.add_node(computed_to_taffy(&visible_child_style), 1);
+
+        let hidden_child_style = ComputedStyle {
+            display: Display::None,
+            width: LengthPercentageAuto::Px(50.0),
+            height: LengthPercentageAuto::Px(50.0),
+            ..Default::default()
+        };
+        let child_b = tree.add_node(computed_to_taffy(&hidden_child_style), 2);
+
+        let child_c = tree.add_node(computed_to_taffy(&visible_child_style), 3);
+
+        tree.add_child(container, child_a);
+        tree.add_child(container, child_b);
+        tree.add_child(container, child_c);
+        tree.compute(800.0, 600.0);
+
+        let lb = tree.layout(child_b);
+        assert!(
+            lb.width.abs() < 0.01 && lb.height.abs() < 0.01,
+            "display:none child should have zero size, got {}x{}",
+            lb.width,
+            lb.height
+        );
+
+        let lc = tree.layout(child_c);
+        assert!(
+            (lc.x - 50.0).abs() < 0.01,
+            "child_c should be at x=50 (skipping hidden child), got {}",
+            lc.x
+        );
+    }
+
+    #[test]
+    fn dirty_flags_tracking() {
+        let mut tree = LayoutTree::new();
+        let node = tree.add_node(taffy::Style::default(), 0);
+
+        assert!(tree.is_dirty(node, DirtyFlags::STYLE_DIRTY));
+        assert!(tree.is_dirty(node, DirtyFlags::LAYOUT_DIRTY));
+
+        tree.clear_dirty(node);
+        assert!(!tree.is_dirty(node, DirtyFlags::STYLE_DIRTY));
+
+        tree.mark_dirty(node, DirtyFlags::PAINT_DIRTY);
+        assert!(tree.is_dirty(node, DirtyFlags::PAINT_DIRTY));
+        assert!(!tree.is_dirty(node, DirtyFlags::STYLE_DIRTY));
+    }
+}

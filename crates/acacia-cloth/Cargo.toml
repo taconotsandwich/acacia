@@ -1,0 +1,19 @@
+[package]
+name = "acacia-cloth"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-render = { path = "../acacia-render" }
+glam.workspace = true
+hashbrown.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+insta.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,563 @@
+use std::collections::HashMap;
+use std::path::Path;
+
+use acacia_core::AssetId;
+use serde::Deserialize;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ManifestError {
+    #[error("failed to parse acacia.toml: {0}")]
+    Parse(#[from] toml::de::Error),
+
+    #[error("I/O error reading manifest: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("acacia.toml not found in {0}")]
+    NotFound(String),
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ProjectManifest {
+    #[serde(default)]
+    pub project: ProjectSection,
+
+    #[serde(default)]
+    pub engine: EngineSection,
+
+    #[serde(default)]
+    pub build: BuildSection,
+
+    #[serde(default)]
+    pub audio: AudioSection,
+
+    #[serde(default)]
+    pub scripting: ScriptingSection,
+
+    #[serde(default)]
+    pub assets: AssetSection,
+
+    #[serde(default)]
+    pub editor: EditorSection,
+
+    #[serde(default)]
+    pub native_plugins: HashMap<String, NativePluginDep>,
+
+    #[serde(default)]
+    pub packages: HashMap<String, RawPackageDep>,
+
+    #[serde(default)]
+    pub registry: Option<RegistryConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct NativePluginDep {
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RawPackageDep {
+    pub git: Option<String>,
+    pub tag: Option<String>,
+    pub branch: Option<String>,
+    pub rev: Option<String>,
+    pub path: Option<String>,
+    pub registry: Option<bool>,
+    pub version: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RegistryConfig {
+    pub url: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ProjectSection {
+    #[serde(default = "default_project_name")]
+    pub name: String,
+
+    #[serde(default = "default_version")]
+    pub version: String,
+}
+
+impl Default for ProjectSection {
+    fn default() -> Self {
+        Self {
+            name: default_project_name(),
+            version: default_version(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EngineSection {
+    #[serde(default = "default_version")]
+    pub version: String,
+}
+
+impl Default for EngineSection {
+    fn default() -> Self {
+        Self {
+            version: default_version(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct BuildSection {
+    pub startup_scene: Option<String>,
+
+    #[serde(default)]
+    pub targets: Vec<String>,
+
+    #[serde(default)]
+    pub aot: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AudioSection {
+    #[serde(default = "default_audio_backend")]
+    pub backend: String,
+}
+
+impl Default for AudioSection {
+    fn default() -> Self {
+        Self {
+            backend: default_audio_backend(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ScriptingSection {
+    #[serde(default = "default_scripting_runtime")]
+    pub runtime: String,
+
+    pub entry_assembly: Option<String>,
+}
+
+impl Default for ScriptingSection {
+    fn default() -> Self {
+        Self {
+            runtime: default_scripting_runtime(),
+            entry_assembly: None,
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct AssetSection {
+    #[serde(default)]
+    pub memory: AssetMemoryConfig,
+
+    #[serde(default)]
+    pub keys: HashMap<String, AssetId>,
+
+    #[serde(default)]
+    pub labels: HashMap<String, Vec<AssetId>>,
+
+    #[serde(default)]
+    pub content_groups: HashMap<String, ContentGroupConfig>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AssetMemoryConfig {
+    #[serde(default)]
+    pub budget_mb: u32,
+
+    #[serde(default = "default_unreferenced_pool_mb")]
+    pub unreferenced_pool_mb: u32,
+}
+
+impl Default for AssetMemoryConfig {
+    fn default() -> Self {
+        Self {
+            budget_mb: 0,
+            unreferenced_pool_mb: default_unreferenced_pool_mb(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ContentGroupConfig {
+    #[serde(default)]
+    pub labels: Vec<String>,
+
+    #[serde(default)]
+    pub always_loaded: bool,
+
+    #[serde(default)]
+    pub compression: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EditorSection {
+    #[serde(default = "default_auto_save_interval")]
+    pub auto_save_interval_seconds: u32,
+
+    #[serde(default = "default_grid_size")]
+    pub grid_size: u32,
+
+    #[serde(default = "default_grid_spacing")]
+    pub grid_spacing: f32,
+
+    #[serde(default = "default_snap_translate")]
+    pub snap_translate: f32,
+
+    #[serde(default = "default_snap_rotate")]
+    pub snap_rotate: f32,
+
+    #[serde(default = "default_snap_scale")]
+    pub snap_scale: f32,
+
+    #[serde(default = "default_camera_distance")]
+    pub camera_distance: f32,
+
+    #[serde(default = "default_camera_fov_degrees")]
+    pub camera_fov_degrees: f32,
+}
+
+impl Default for EditorSection {
+    fn default() -> Self {
+        Self {
+            auto_save_interval_seconds: default_auto_save_interval(),
+            grid_size: default_grid_size(),
+            grid_spacing: default_grid_spacing(),
+            snap_translate: default_snap_translate(),
+            snap_rotate: default_snap_rotate(),
+            snap_scale: default_snap_scale(),
+            camera_distance: default_camera_distance(),
+            camera_fov_degrees: default_camera_fov_degrees(),
+        }
+    }
+}
+
+fn default_project_name() -> String {
+    "untitled".to_string()
+}
+
+fn default_version() -> String {
+    "0.1.0".to_string()
+}
+
+fn default_audio_backend() -> String {
+    "builtin".to_string()
+}
+
+fn default_scripting_runtime() -> String {
+    "coreclr".to_string()
+}
+
+fn default_unreferenced_pool_mb() -> u32 {
+    256
+}
+
+fn default_auto_save_interval() -> u32 {
+    60
+}
+
+fn default_grid_size() -> u32 {
+    50
+}
+
+fn default_grid_spacing() -> f32 {
+    1.0
+}
+
+fn default_snap_translate() -> f32 {
+    0.5
+}
+
+fn default_snap_rotate() -> f32 {
+    15.0
+}
+
+fn default_snap_scale() -> f32 {
+    0.1
+}
+
+fn default_camera_distance() -> f32 {
+    10.0
+}
+
+fn default_camera_fov_degrees() -> f32 {
+    60.0
+}
+
+impl ProjectManifest {
+    pub fn from_toml(s: &str) -> Result<Self, ManifestError> {
+        Ok(toml::from_str(s)?)
+    }
+
+    pub fn load(project_dir: &Path) -> Result<Self, ManifestError> {
+        let path = project_dir.join("acacia.toml");
+        if !path.exists() {
+            return Err(ManifestError::NotFound(project_dir.display().to_string()));
+        }
+        let content = std::fs::read_to_string(&path)?;
+        Self::from_toml(&content)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_minimal_manifest() {
+        let toml = r#"
+[engine]
+version = "0.1.0"
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.engine.version, "0.1.0");
+        assert_eq!(manifest.project.name, "untitled");
+        assert_eq!(manifest.audio.backend, "builtin");
+        assert_eq!(manifest.scripting.runtime, "coreclr");
+    }
+
+    #[test]
+    fn parse_full_manifest() {
+        let toml = r#"
+[project]
+name = "my-game"
+version = "1.0.0"
+
+[engine]
+version = "0.3.0"
+
+[build]
+startup_scene = "assets/scenes/main.acacia"
+targets = ["windows", "linux", "web"]
+aot = true
+
+[audio]
+backend = "fmod"
+
+[scripting]
+runtime = "nativeaot"
+entry_assembly = "GameAssembly"
+
+[editor]
+auto_save_interval_seconds = 120
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.project.name, "my-game");
+        assert_eq!(manifest.project.version, "1.0.0");
+        assert_eq!(manifest.engine.version, "0.3.0");
+        assert_eq!(
+            manifest.build.startup_scene.as_deref(),
+            Some("assets/scenes/main.acacia")
+        );
+        assert_eq!(manifest.build.targets, vec!["windows", "linux", "web"]);
+        assert!(manifest.build.aot);
+        assert_eq!(manifest.audio.backend, "fmod");
+        assert_eq!(manifest.scripting.runtime, "nativeaot");
+        assert_eq!(
+            manifest.scripting.entry_assembly.as_deref(),
+            Some("GameAssembly")
+        );
+        assert_eq!(manifest.editor.auto_save_interval_seconds, 120);
+    }
+
+    #[test]
+    fn parse_empty_manifest_uses_defaults() {
+        let manifest = ProjectManifest::from_toml("").unwrap();
+        assert_eq!(manifest.project.name, "untitled");
+        assert_eq!(manifest.project.version, "0.1.0");
+        assert_eq!(manifest.engine.version, "0.1.0");
+        assert!(!manifest.build.aot);
+        assert!(manifest.build.targets.is_empty());
+        assert_eq!(manifest.audio.backend, "builtin");
+        assert_eq!(manifest.scripting.runtime, "coreclr");
+        assert_eq!(manifest.editor.auto_save_interval_seconds, 60);
+    }
+
+    #[test]
+    fn malformed_toml_returns_error() {
+        let result = ProjectManifest::from_toml("[invalid toml }{");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn load_missing_file_returns_not_found() {
+        let result = ProjectManifest::load(Path::new("/nonexistent/project"));
+        assert!(matches!(result.unwrap_err(), ManifestError::NotFound(_)));
+    }
+
+    #[test]
+    fn load_from_temp_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest_path = dir.path().join("acacia.toml");
+        std::fs::write(
+            &manifest_path,
+            r#"
+[project]
+name = "test-project"
+
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let manifest = ProjectManifest::load(dir.path()).unwrap();
+        assert_eq!(manifest.project.name, "test-project");
+    }
+
+    #[test]
+    fn parse_empty_assets_uses_defaults() {
+        let toml = r#"
+[assets]
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.assets.memory.budget_mb, 0);
+        assert_eq!(manifest.assets.memory.unreferenced_pool_mb, 256);
+        assert!(manifest.assets.keys.is_empty());
+        assert!(manifest.assets.labels.is_empty());
+        assert!(manifest.assets.content_groups.is_empty());
+    }
+
+    #[test]
+    fn parse_full_assets_config() {
+        let toml = r#"
+[assets.memory]
+budget_mb = 1024
+unreferenced_pool_mb = 128
+
+[assets.keys]
+player = "a1a2a3a4-b1b2-c1c2-d1d2-e1e2e3e4e5e6"
+
+[assets.labels]
+ui = ["a1a2a3a4-b1b2-c1c2-d1d2-e1e2e3e4e5e6"]
+
+[assets.content_groups.core]
+labels = ["ui", "common"]
+always_loaded = true
+compression = "lz4"
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.assets.memory.budget_mb, 1024);
+        assert_eq!(manifest.assets.memory.unreferenced_pool_mb, 128);
+        assert_eq!(manifest.assets.keys.len(), 1);
+        assert!(manifest.assets.keys.contains_key("player"));
+        assert_eq!(manifest.assets.labels.len(), 1);
+        assert_eq!(manifest.assets.labels["ui"].len(), 1);
+        let group = &manifest.assets.content_groups["core"];
+        assert_eq!(group.labels, vec!["ui", "common"]);
+        assert!(group.always_loaded);
+        assert_eq!(group.compression, "lz4");
+    }
+
+    #[test]
+    fn parse_assets_with_content_groups() {
+        let toml = r#"
+[assets.content_groups.level1]
+labels = ["outdoor", "forest"]
+always_loaded = false
+compression = "zstd"
+
+[assets.content_groups.level2]
+labels = ["indoor", "castle"]
+always_loaded = false
+compression = "lz4"
+
+[assets.content_groups.shared]
+labels = ["common"]
+always_loaded = true
+compression = ""
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.assets.content_groups.len(), 3);
+
+        let level1 = &manifest.assets.content_groups["level1"];
+        assert_eq!(level1.labels, vec!["outdoor", "forest"]);
+        assert!(!level1.always_loaded);
+        assert_eq!(level1.compression, "zstd");
+
+        let level2 = &manifest.assets.content_groups["level2"];
+        assert_eq!(level2.labels, vec!["indoor", "castle"]);
+        assert!(!level2.always_loaded);
+        assert_eq!(level2.compression, "lz4");
+
+        let shared = &manifest.assets.content_groups["shared"];
+        assert_eq!(shared.labels, vec!["common"]);
+        assert!(shared.always_loaded);
+        assert_eq!(shared.compression, "");
+    }
+
+    #[test]
+    fn parse_assets_keys_and_labels() {
+        let id_a = "11111111-2222-3333-4444-555555555555";
+        let id_b = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+        let id_c = "12345678-1234-1234-1234-123456789abc";
+
+        let toml = format!(
+            r#"
+[assets.keys]
+player_model = "{id_a}"
+enemy_model = "{id_b}"
+
+[assets.labels]
+characters = ["{id_a}", "{id_b}"]
+world = ["{id_c}"]
+"#
+        );
+        let manifest = ProjectManifest::from_toml(&toml).unwrap();
+        assert_eq!(manifest.assets.keys.len(), 2);
+        assert!(manifest.assets.keys.contains_key("player_model"));
+        assert!(manifest.assets.keys.contains_key("enemy_model"));
+
+        assert_eq!(manifest.assets.labels.len(), 2);
+        assert_eq!(manifest.assets.labels["characters"].len(), 2);
+        assert_eq!(manifest.assets.labels["world"].len(), 1);
+
+        let expected_a = AssetId::from_uuid(uuid::Uuid::parse_str(id_a).unwrap());
+        assert_eq!(manifest.assets.keys["player_model"], expected_a);
+    }
+
+    #[test]
+    fn parse_native_plugins() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[build]
+startup_scene = "main.acacia"
+targets = ["windows"]
+aot = false
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "Acacia"
+
+[native_plugins]
+pathfinding = { path = "plugins/pathfinding" }
+noise = { path = "plugins/noise" }
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.native_plugins.len(), 2);
+        assert_eq!(
+            manifest.native_plugins["pathfinding"].path,
+            "plugins/pathfinding"
+        );
+        assert_eq!(manifest.native_plugins["noise"].path, "plugins/noise");
+    }
+
+    #[test]
+    fn parse_absent_native_plugins_defaults_to_empty() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert!(manifest.native_plugins.is_empty());
+    }
+}

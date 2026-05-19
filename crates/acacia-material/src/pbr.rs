@@ -1,0 +1,1247 @@
+use std::any::Any;
+use std::collections::BTreeSet;
+
+use acacia_core::Asset;
+use acacia_ecs::Resource;
+use acacia_gpu::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
+    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
+    TextureHandle, TextureStore,
+};
+use acacia_image::Image;
+use acacia_loader::Handle;
+use acacia_render::RenderTargetSettings;
+use acacia_shader::{preprocess, InMemorySourceProvider};
+
+use crate::material::{
+    AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings,
+    PBR_TEXTURE_BASE_COLOR,
+};
+
+/// Physically based rendering material using metallic-roughness workflow.
+#[derive(Debug, Clone)]
+pub struct PbrMaterial {
+    pub base_color: [f32; 4],
+    pub metallic: f32,
+    pub roughness: f32,
+    pub albedo_texture: Option<Handle<Image>>,
+    pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
+    pub normal_texture: Option<Handle<Image>>,
+    pub metallic_roughness_texture: Option<Handle<Image>>,
+    pub occlusion_texture: Option<Handle<Image>>,
+    pub emissive_color: [f32; 3],
+    pub emissive_texture: Option<Handle<Image>>,
+    pub alpha_texture: Option<Handle<Image>>,
+    pub normal_scale: f32,
+    pub occlusion_strength: f32,
+    pub emissive_strength: f32,
+    pub alpha_mode: AlphaMode,
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+}
+
+impl acacia_core::Resource for PbrMaterial {}
+impl Asset for PbrMaterial {}
+
+impl Material for PbrMaterial {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn pipeline_kind(&self) -> MaterialPipelineKind {
+        MaterialPipelineKind::Pbr
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+    fn base_texture(&self) -> Option<&Handle<Image>> {
+        self.albedo_texture.as_ref()
+    }
+    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
+        self.albedo_runtime_texture
+    }
+    fn normal_texture(&self) -> Option<&Handle<Image>> {
+        self.normal_texture.as_ref()
+    }
+    fn metallic_roughness_texture(&self) -> Option<&Handle<Image>> {
+        self.metallic_roughness_texture.as_ref()
+    }
+    fn occlusion_texture(&self) -> Option<&Handle<Image>> {
+        self.occlusion_texture.as_ref()
+    }
+    fn emissive_texture(&self) -> Option<&Handle<Image>> {
+        self.emissive_texture.as_ref()
+    }
+    fn alpha_texture(&self) -> Option<&Handle<Image>> {
+        self.alpha_texture.as_ref()
+    }
+    fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
+        let mut texture_versions = [0; crate::material::PBR_TEXTURE_SLOT_COUNT];
+        texture_versions[0] = texture_version;
+        let texture_ready_mask = if texture_ready {
+            PBR_TEXTURE_BASE_COLOR
+        } else {
+            0
+        };
+        MaterialGpuSignature::new_with_texture_maps(
+            MaterialPipelineKind::Pbr,
+            self.alpha_mode,
+            self.albedo_texture.as_ref().map(Handle::id),
+            self.normal_texture.as_ref().map(Handle::id),
+            self.metallic_roughness_texture.as_ref().map(Handle::id),
+            self.occlusion_texture.as_ref().map(Handle::id),
+            self.emissive_texture.as_ref().map(Handle::id),
+            self.alpha_texture.as_ref().map(Handle::id),
+            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
+            texture_ready,
+            texture_version,
+            texture_ready_mask,
+            texture_versions,
+            &[
+                self.base_color[0],
+                self.base_color[1],
+                self.base_color[2],
+                self.base_color[3],
+                self.metallic,
+                self.roughness,
+                self.emissive_color[0],
+                self.emissive_color[1],
+                self.emissive_color[2],
+                self.normal_scale,
+                self.occlusion_strength,
+                self.emissive_strength,
+                self.tiling[0],
+                self.tiling[1],
+                self.offset[0],
+                self.offset[1],
+            ],
+        )
+    }
+    fn gpu_signature_for_textures(
+        &self,
+        texture_bindings: &MaterialTextureBindings,
+    ) -> MaterialGpuSignature {
+        MaterialGpuSignature::new_with_texture_maps(
+            MaterialPipelineKind::Pbr,
+            self.alpha_mode,
+            self.albedo_texture.as_ref().map(Handle::id),
+            self.normal_texture.as_ref().map(Handle::id),
+            self.metallic_roughness_texture.as_ref().map(Handle::id),
+            self.occlusion_texture.as_ref().map(Handle::id),
+            self.emissive_texture.as_ref().map(Handle::id),
+            self.alpha_texture.as_ref().map(Handle::id),
+            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
+            texture_bindings.base_ready(),
+            texture_bindings.versions[0],
+            texture_bindings.ready_mask,
+            texture_bindings.versions,
+            &[
+                self.base_color[0],
+                self.base_color[1],
+                self.base_color[2],
+                self.base_color[3],
+                self.metallic,
+                self.roughness,
+                self.emissive_color[0],
+                self.emissive_color[1],
+                self.emissive_color[2],
+                self.normal_scale,
+                self.occlusion_strength,
+                self.emissive_strength,
+                self.tiling[0],
+                self.tiling[1],
+                self.offset[0],
+                self.offset[1],
+            ],
+        )
+    }
+    fn create_gpu_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture: TextureHandle,
+        sampler: SamplerHandle,
+        _texture_ready: bool,
+    ) -> Option<(BufferHandle, BindGroupHandle)> {
+        let mut uniforms = self.to_uniforms();
+        if _texture_ready {
+            uniforms.texture_flags[0] |= PBR_TEXTURE_BASE_COLOR;
+        }
+        Some(Self::create_bind_group_raw_full(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            &uniforms,
+            texture,
+            sampler,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ))
+    }
+    fn create_gpu_bind_group_with_textures(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture_bindings: MaterialTextureBindings,
+    ) -> Option<(BufferHandle, BindGroupHandle)> {
+        let uniforms = self.to_uniforms_with_texture_flags(texture_bindings.ready_mask);
+        Some(Self::create_bind_group_raw_full(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            &uniforms,
+            texture_bindings.base,
+            texture_bindings.sampler,
+            Some(texture_bindings.normal),
+            Some(texture_bindings.emissive),
+            Some(texture_bindings.metallic_roughness),
+            Some(texture_bindings.occlusion),
+            Some(texture_bindings.alpha),
+        ))
+    }
+}
+
+impl Default for PbrMaterial {
+    fn default() -> Self {
+        Self {
+            base_color: [1.0, 1.0, 1.0, 1.0],
+            metallic: 0.0,
+            roughness: 0.5,
+            albedo_texture: None,
+            albedo_runtime_texture: None,
+            normal_texture: None,
+            metallic_roughness_texture: None,
+            occlusion_texture: None,
+            emissive_color: [0.0, 0.0, 0.0],
+            emissive_texture: None,
+            alpha_texture: None,
+            normal_scale: 1.0,
+            occlusion_strength: 1.0,
+            emissive_strength: 1.0,
+            alpha_mode: AlphaMode::Opaque,
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+        }
+    }
+}
+
+/// GPU-side uniform data for a PBR material.
+/// Must match the `PbrMaterialUniforms` struct in `pbr/gbuffer.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct PbrMaterialUniforms {
+    pub base_color: [f32; 4],
+    pub metallic: f32,
+    pub roughness: f32,
+    pub alpha_cutoff: f32,
+    pub _padding0: f32,
+    pub emissive_color: [f32; 3],
+    pub _padding1: f32,
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+    pub normal_scale: f32,
+    pub occlusion_strength: f32,
+    pub emissive_strength: f32,
+    pub _padding2: f32,
+    pub texture_flags: [u32; 4],
+}
+
+impl PbrMaterial {
+    /// Build the GPU uniforms from this material's CPU-side data.
+    pub fn to_uniforms(&self) -> PbrMaterialUniforms {
+        self.to_uniforms_with_texture_flags(0)
+    }
+
+    pub fn to_uniforms_with_texture_flags(&self, texture_flags: u32) -> PbrMaterialUniforms {
+        let alpha_cutoff = match self.alpha_mode {
+            AlphaMode::Cutoff(c) => c,
+            _ => 0.0,
+        };
+        PbrMaterialUniforms {
+            base_color: self.base_color,
+            metallic: self.metallic,
+            roughness: self.roughness,
+            alpha_cutoff,
+            _padding0: 0.0,
+            emissive_color: self.emissive_color,
+            _padding1: 0.0,
+            tiling: self.tiling,
+            offset: self.offset,
+            normal_scale: self.normal_scale,
+            occlusion_strength: self.occlusion_strength,
+            emissive_strength: self.emissive_strength,
+            _padding2: 0.0,
+            texture_flags: [texture_flags, 0, 0, 0],
+        }
+    }
+
+    /// Build uniforms from raw parameters (used by engine when no full material is available).
+    pub fn uniforms_from_params(
+        base_color: [f32; 4],
+        metallic: f32,
+        roughness: f32,
+        alpha_cutoff: f32,
+    ) -> PbrMaterialUniforms {
+        PbrMaterialUniforms {
+            base_color,
+            metallic,
+            roughness,
+            alpha_cutoff,
+            _padding0: 0.0,
+            emissive_color: [0.0, 0.0, 0.0],
+            _padding1: 0.0,
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            normal_scale: 1.0,
+            occlusion_strength: 1.0,
+            emissive_strength: 1.0,
+            _padding2: 0.0,
+            texture_flags: [0, 0, 0, 0],
+        }
+    }
+
+    /// Create the bind group layout for PBR material (group 3):
+    /// binding 0 = uniform buffer
+    /// binding 1-2 = albedo texture + sampler
+    /// binding 3-4 = normal texture + sampler (optional)
+    /// binding 5-6 = emissive texture + sampler (optional)
+    /// binding 7-8 = metallic-roughness texture + sampler (optional)
+    /// binding 9-10 = occlusion texture + sampler (optional)
+    /// binding 11-12 = alpha texture + sampler (optional)
+    pub fn bind_group_layout(
+        gpu: &GpuDevice,
+        bind_groups: &mut BindGroupStore,
+    ) -> BindGroupLayoutHandle {
+        bind_groups.create_layout(
+            gpu,
+            &wgpu::BindGroupLayoutDescriptor {
+                label: Some("pbr_material"),
+                entries: &[
+                    // binding 0: uniform buffer
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    // binding 1: albedo texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 2: albedo sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 3: normal texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 4: normal sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 5: emissive texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 6: emissive sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 6,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 7: metallic-roughness texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 7,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 8: metallic-roughness sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 8,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 9: occlusion texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 9,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 10: occlusion sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 10,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 11: alpha texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 11,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 12: alpha sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 12,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            },
+        )
+    }
+
+    /// Create a bind group for this material's uniforms, texture, and sampler.
+    ///
+    /// `texture_handle` is the albedo texture or a white fallback.
+    /// `sampler_handle` is the sampler to use for the texture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture_handle: TextureHandle,
+        sampler_handle: SamplerHandle,
+    ) -> (BufferHandle, BindGroupHandle) {
+        let texture_flags =
+            if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
+                PBR_TEXTURE_BASE_COLOR
+            } else {
+                0
+            };
+        let uniforms = self.to_uniforms_with_texture_flags(texture_flags);
+        Self::create_bind_group_raw(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            &uniforms,
+            texture_handle,
+            sampler_handle,
+        )
+    }
+
+    /// Create a bind group from raw uniforms (no full PbrMaterial needed).
+    /// Optional texture handles (normal, emissive, MR, occlusion) use the albedo
+    /// texture as a fallback placeholder when not provided.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_bind_group_raw(
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        uniforms: &PbrMaterialUniforms,
+        texture_handle: TextureHandle,
+        sampler_handle: SamplerHandle,
+    ) -> (BufferHandle, BindGroupHandle) {
+        Self::create_bind_group_raw_full(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            uniforms,
+            texture_handle,
+            sampler_handle,
+            None, // normal
+            None, // emissive
+            None, // metallic-roughness
+            None, // occlusion
+            None, // alpha
+        )
+    }
+
+    /// Create a bind group with all optional texture slots.
+    /// When an optional texture is `None`, the albedo texture is used as a
+    /// placeholder to satisfy the bind group layout.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_bind_group_raw_full(
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        uniforms: &PbrMaterialUniforms,
+        albedo_texture: TextureHandle,
+        sampler_handle: SamplerHandle,
+        normal_texture: Option<TextureHandle>,
+        emissive_texture: Option<TextureHandle>,
+        mr_texture: Option<TextureHandle>,
+        occlusion_texture: Option<TextureHandle>,
+        alpha_texture: Option<TextureHandle>,
+    ) -> (BufferHandle, BindGroupHandle) {
+        let data = bytemuck::bytes_of(uniforms);
+        let buffer = buffers.create_init(gpu, "pbr_material", data, wgpu::BufferUsages::UNIFORM);
+
+        let normal_tex = normal_texture.unwrap_or(albedo_texture);
+        let emissive_tex = emissive_texture.unwrap_or(albedo_texture);
+        let mr_tex = mr_texture.unwrap_or(albedo_texture);
+        let occlusion_tex = occlusion_texture.unwrap_or(albedo_texture);
+        let alpha_tex = alpha_texture.unwrap_or(albedo_texture);
+
+        let bind_group = bind_groups
+            .create_group(
+                gpu,
+                layout,
+                &[
+                    BindGroupEntry::Buffer {
+                        binding: 0,
+                        handle: buffer,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 1,
+                        handle: albedo_texture,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 2,
+                        handle: sampler_handle,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 3,
+                        handle: normal_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 4,
+                        handle: sampler_handle,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 5,
+                        handle: emissive_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 6,
+                        handle: sampler_handle,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 7,
+                        handle: mr_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 8,
+                        handle: sampler_handle,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 9,
+                        handle: occlusion_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 10,
+                        handle: sampler_handle,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 11,
+                        handle: alpha_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 12,
+                        handle: sampler_handle,
+                    },
+                ],
+                buffers,
+                textures,
+                samplers,
+            )
+            .expect("failed to create pbr material bind group");
+        (buffer, bind_group)
+    }
+
+    /// Preprocess the gbuffer geometry shader from `shaders/pbr/gbuffer.wgsl`.
+    pub fn gbuffer_shader_source() -> String {
+        Self::gbuffer_shader_source_with_defines(&BTreeSet::new())
+    }
+
+    /// Preprocess the gbuffer geometry shader with fixed material bindings.
+    pub fn gbuffer_shader_source_with_defines(defines: &BTreeSet<String>) -> String {
+        let mut provider = InMemorySourceProvider::new();
+        provider.insert(
+            "shaders/common/constants.wgsl",
+            include_str!("../../../shaders/common/constants.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/math.wgsl",
+            include_str!("../../../shaders/common/math.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/uniforms.wgsl",
+            include_str!("../../../shaders/common/uniforms.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/vertex.wgsl",
+            include_str!("../../../shaders/common/vertex.wgsl"),
+        );
+        provider.insert(
+            "shaders/pbr/brdf.wgsl",
+            include_str!("../../../shaders/pbr/brdf.wgsl"),
+        );
+        provider.insert(
+            "shaders/light/types.wgsl",
+            include_str!("../../../shaders/light/types.wgsl"),
+        );
+        let root_source = include_str!("../../../shaders/pbr/gbuffer.wgsl");
+        let output = preprocess("shaders/pbr/gbuffer.wgsl", root_source, defines, &provider)
+            .expect("gbuffer shader preprocessing failed");
+        output.wgsl
+    }
+
+    /// Preprocess the deferred lighting shader from `shaders/pbr/lighting.wgsl`.
+    pub fn lighting_shader_source() -> String {
+        Self::lighting_shader_source_with_defines(&BTreeSet::new())
+    }
+
+    /// Preprocess the deferred lighting shader with custom defines
+    /// (e.g. `HAS_SHADOWS` when shadow data is available).
+    pub fn lighting_shader_source_with_defines(defines: &BTreeSet<String>) -> String {
+        let mut provider = InMemorySourceProvider::new();
+        provider.insert(
+            "shaders/common/constants.wgsl",
+            include_str!("../../../shaders/common/constants.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/math.wgsl",
+            include_str!("../../../shaders/common/math.wgsl"),
+        );
+        provider.insert(
+            "shaders/pbr/brdf.wgsl",
+            include_str!("../../../shaders/pbr/brdf.wgsl"),
+        );
+        provider.insert(
+            "shaders/fullscreen.wgsl",
+            include_str!("../../../shaders/fullscreen.wgsl"),
+        );
+        let root_source = include_str!("../../../shaders/pbr/lighting.wgsl");
+        let output = preprocess("shaders/pbr/lighting.wgsl", root_source, defines, &provider)
+            .expect("lighting shader preprocessing failed");
+        output.wgsl
+    }
+}
+
+/// ECS resource holding the PBR gbuffer render pipeline and its bind group layouts.
+pub struct PbrPipelineRes {
+    pub opaque_pipeline: wgpu::RenderPipeline,
+    pub transparent_pipeline: wgpu::RenderPipeline,
+    pub camera_bg_layout: BindGroupLayoutHandle,
+    pub light_bg_layout: BindGroupLayoutHandle,
+    pub model_bg_layout: BindGroupLayoutHandle,
+    pub material_bg_layout: BindGroupLayoutHandle,
+    pub empty_bg: wgpu::BindGroup,
+}
+
+impl Resource for PbrPipelineRes {}
+
+impl PbrPipelineRes {
+    pub fn new(
+        gpu: &GpuDevice,
+        bind_groups: &mut BindGroupStore,
+        camera_bg_layout: BindGroupLayoutHandle,
+        light_bg_layout: BindGroupLayoutHandle,
+        model_bg_layout: BindGroupLayoutHandle,
+        target_settings: &RenderTargetSettings,
+    ) -> Self {
+        let hdr_format = target_settings.hdr_format;
+        let depth_format = target_settings.depth_format;
+        let sample_count = target_settings.sample_count;
+        let material_bg_layout = PbrMaterial::bind_group_layout(gpu, bind_groups);
+
+        let shader_source = PbrMaterial::gbuffer_shader_source();
+        let shader_module = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("pbr_gbuffer_shader"),
+                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+            });
+
+        let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
+        let light_layout = bind_groups.get_layout(light_bg_layout).unwrap();
+        let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
+        let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+
+        let empty_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("empty"),
+                    entries: &[],
+                });
+
+        let empty_bg = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("empty"),
+            layout: &empty_layout,
+            entries: &[],
+        });
+
+        let pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("pbr_gbuffer_pipeline"),
+                    bind_group_layouts: &[
+                        camera_layout,
+                        &empty_layout,
+                        model_layout,
+                        material_layout,
+                    ],
+                    push_constant_ranges: &[],
+                });
+        let transparent_pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("pbr_transparent_pipeline"),
+                    bind_group_layouts: &[
+                        camera_layout,
+                        light_layout,
+                        model_layout,
+                        material_layout,
+                    ],
+                    push_constant_ranges: &[],
+                });
+
+        let vertex_layout = wgpu::VertexBufferLayout {
+            array_stride: 48,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &[
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x3,
+                    offset: 0,
+                    shader_location: 0,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x3,
+                    offset: 12,
+                    shader_location: 1,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x2,
+                    offset: 24,
+                    shader_location: 2,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x4,
+                    offset: 32,
+                    shader_location: 3,
+                },
+            ],
+        };
+
+        let opaque_pipeline =
+            gpu.device()
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("pbr_gbuffer_opaque"),
+                    layout: Some(&pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader_module,
+                        entry_point: Some("fs_main"),
+                        targets: &[
+                            Some(wgpu::ColorTargetState {
+                                format: wgpu::TextureFormat::Rgba8Unorm,
+                                blend: None,
+                                write_mask: wgpu::ColorWrites::ALL,
+                            }),
+                            Some(wgpu::ColorTargetState {
+                                format: wgpu::TextureFormat::Rgba16Float,
+                                blend: None,
+                                write_mask: wgpu::ColorWrites::ALL,
+                            }),
+                            Some(wgpu::ColorTargetState {
+                                format: wgpu::TextureFormat::Rg8Unorm,
+                                blend: None,
+                                write_mask: wgpu::ColorWrites::ALL,
+                            }),
+                            // emissive (alpha packs NDC depth for world pos reconstruction)
+                            Some(wgpu::ColorTargetState {
+                                format: wgpu::TextureFormat::Rgba16Float,
+                                blend: None,
+                                write_mask: wgpu::ColorWrites::ALL,
+                            }),
+                        ],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        front_face: wgpu::FrontFace::Ccw,
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth_format,
+                        depth_write_enabled: true,
+                        depth_compare: wgpu::CompareFunction::Less,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: sample_count,
+                        ..Default::default()
+                    },
+                    multiview: None,
+                    cache: None,
+                });
+
+        let transparent_pipeline =
+            gpu.device()
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("pbr_forward_transparent"),
+                    layout: Some(&transparent_pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader_module,
+                        entry_point: Some("fs_forward_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: hdr_format,
+                            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        front_face: wgpu::FrontFace::Ccw,
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth_format,
+                        depth_write_enabled: false,
+                        depth_compare: wgpu::CompareFunction::Less,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: sample_count,
+                        ..Default::default()
+                    },
+                    multiview: None,
+                    cache: None,
+                });
+
+        Self {
+            opaque_pipeline,
+            transparent_pipeline,
+            camera_bg_layout,
+            light_bg_layout,
+            model_bg_layout,
+            material_bg_layout,
+            empty_bg,
+        }
+    }
+}
+
+/// ECS resource holding the deferred lighting fullscreen pipeline.
+pub struct DeferredLightingPipelineRes {
+    pub pipeline: wgpu::RenderPipeline,
+    pub shadow_pipeline: wgpu::RenderPipeline,
+    pub gbuffer_bg_layout: wgpu::BindGroupLayout,
+    pub shadow_bg_layout: wgpu::BindGroupLayout,
+}
+
+impl Resource for DeferredLightingPipelineRes {}
+
+impl DeferredLightingPipelineRes {
+    pub fn new(
+        gpu: &GpuDevice,
+        camera_bg_layout_handle: BindGroupLayoutHandle,
+        light_buffer_bg_layout_handle: BindGroupLayoutHandle,
+        bind_groups: &BindGroupStore,
+        target_settings: &RenderTargetSettings,
+    ) -> Self {
+        let hdr_format = target_settings.hdr_format;
+        let gbuffer_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("gbuffer_textures"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        // binding 3: emissive gbuffer texture (alpha packs NDC depth)
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        // binding 4: gbuffer sampler
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                    ],
+                });
+
+        let shader_source = PbrMaterial::lighting_shader_source_with_defines(&BTreeSet::new());
+        let shader_module = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("deferred_lighting_shader"),
+                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+            });
+
+        let mut shadow_defines = BTreeSet::new();
+        shadow_defines.insert("HAS_SHADOWS".to_string());
+        let shadow_shader_source =
+            PbrMaterial::lighting_shader_source_with_defines(&shadow_defines);
+        let shadow_shader_module =
+            gpu.device()
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("deferred_lighting_shadow_shader"),
+                    source: wgpu::ShaderSource::Wgsl(shadow_shader_source.into()),
+                });
+
+        let shadow_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("shadow_data"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
+                });
+
+        let camera_layout = bind_groups.get_layout(camera_bg_layout_handle).unwrap();
+        let light_buffer_layout = bind_groups
+            .get_layout(light_buffer_bg_layout_handle)
+            .unwrap();
+
+        let pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("deferred_lighting_pipeline"),
+                    bind_group_layouts: &[&gbuffer_bg_layout, camera_layout, light_buffer_layout],
+                    push_constant_ranges: &[],
+                });
+
+        let shadow_pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("deferred_lighting_shadow_pipeline"),
+                    bind_group_layouts: &[
+                        &gbuffer_bg_layout,
+                        camera_layout,
+                        light_buffer_layout,
+                        &shadow_bg_layout,
+                    ],
+                    push_constant_ranges: &[],
+                });
+
+        let pipeline = Self::create_pipeline(
+            gpu,
+            "deferred_lighting",
+            &pipeline_layout,
+            &shader_module,
+            hdr_format,
+        );
+        let shadow_pipeline = Self::create_pipeline(
+            gpu,
+            "deferred_lighting_shadow",
+            &shadow_pipeline_layout,
+            &shadow_shader_module,
+            hdr_format,
+        );
+
+        Self {
+            pipeline,
+            shadow_pipeline,
+            gbuffer_bg_layout,
+            shadow_bg_layout,
+        }
+    }
+
+    fn create_pipeline(
+        gpu: &GpuDevice,
+        label: &'static str,
+        layout: &wgpu::PipelineLayout,
+        shader_module: &wgpu::ShaderModule,
+        hdr_format: wgpu::TextureFormat,
+    ) -> wgpu::RenderPipeline {
+        gpu.device()
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(layout),
+                vertex: wgpu::VertexState {
+                    module: shader_module,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: shader_module,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: hdr_format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview: None,
+                cache: None,
+            })
+    }
+}
+
+// Compile-time size assertion (must match WGSL layout: 96 bytes)
+const _: () = assert!(std::mem::size_of::<PbrMaterialUniforms>() == 96);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_is_white_pbr() {
+        let mat = PbrMaterial::default();
+        assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(mat.metallic, 0.0);
+        assert_eq!(mat.roughness, 0.5);
+        assert!(mat.albedo_texture.is_none());
+        assert!(mat.normal_texture.is_none());
+        assert!(mat.metallic_roughness_texture.is_none());
+        assert!(mat.occlusion_texture.is_none());
+        assert_eq!(mat.emissive_color, [0.0, 0.0, 0.0]);
+        assert!(mat.emissive_texture.is_none());
+        assert!(mat.alpha_texture.is_none());
+        assert_eq!(mat.normal_scale, 1.0);
+        assert_eq!(mat.occlusion_strength, 1.0);
+        assert_eq!(mat.emissive_strength, 1.0);
+        assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
+        assert_eq!(mat.tiling, [1.0, 1.0]);
+        assert_eq!(mat.offset, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn uniforms_layout_size() {
+        assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 96);
+        assert_eq!(std::mem::align_of::<PbrMaterialUniforms>(), 4);
+    }
+
+    #[test]
+    fn uniforms_from_default() {
+        let mat = PbrMaterial::default();
+        let u = mat.to_uniforms();
+        assert_eq!(u.base_color, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(u.metallic, 0.0);
+        assert_eq!(u.roughness, 0.5);
+        assert_eq!(u.alpha_cutoff, 0.0);
+        assert_eq!(u.emissive_color, [0.0, 0.0, 0.0]);
+        assert_eq!(u.normal_scale, 1.0);
+        assert_eq!(u.occlusion_strength, 1.0);
+        assert_eq!(u.emissive_strength, 1.0);
+        assert_eq!(u.tiling, [1.0, 1.0]);
+        assert_eq!(u.offset, [0.0, 0.0]);
+        assert_eq!(u.texture_flags, [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn uniforms_carry_texture_flags() {
+        let flags = crate::material::PBR_TEXTURE_BASE_COLOR
+            | crate::material::PBR_TEXTURE_NORMAL
+            | crate::material::PBR_TEXTURE_METALLIC_ROUGHNESS
+            | crate::material::PBR_TEXTURE_OCCLUSION
+            | crate::material::PBR_TEXTURE_EMISSIVE
+            | crate::material::PBR_TEXTURE_ALPHA;
+        let mat = PbrMaterial::default();
+        let u = mat.to_uniforms_with_texture_flags(flags);
+        assert_eq!(u.texture_flags, [flags, 0, 0, 0]);
+    }
+
+    #[test]
+    fn uniforms_with_emissive() {
+        let mat = PbrMaterial {
+            emissive_color: [1.0, 0.5, 0.0],
+            ..PbrMaterial::default()
+        };
+        let u = mat.to_uniforms();
+        assert_eq!(u.emissive_color, [1.0, 0.5, 0.0]);
+    }
+
+    #[test]
+    fn uniforms_alpha_cutoff_from_cutoff_mode() {
+        let mat = PbrMaterial {
+            alpha_mode: AlphaMode::Cutoff(0.5),
+            ..PbrMaterial::default()
+        };
+        let u = mat.to_uniforms();
+        assert_eq!(u.alpha_cutoff, 0.5);
+    }
+
+    #[test]
+    fn uniforms_from_params_helper() {
+        let u = PbrMaterial::uniforms_from_params([1.0, 0.0, 0.0, 1.0], 1.0, 0.2, 0.0);
+        assert_eq!(u.base_color, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(u.metallic, 1.0);
+        assert_eq!(u.roughness, 0.2);
+        assert_eq!(u.alpha_cutoff, 0.0);
+    }
+
+    #[test]
+    fn gbuffer_shader_preprocesses_successfully() {
+        let source = PbrMaterial::gbuffer_shader_source();
+        assert!(source.contains("PbrMaterialUniforms"));
+        assert!(source.contains("fn vs_main"));
+        assert!(source.contains("fn fs_main"));
+        assert!(source.contains("fn fs_forward_main"));
+        assert!(source.contains("GBufferOutput"));
+        assert!(source.contains("occlusion_texture"));
+        assert!(source.contains("alpha_texture"));
+    }
+
+    #[test]
+    fn lighting_shader_preprocesses_successfully() {
+        let source = PbrMaterial::lighting_shader_source();
+        assert!(source.contains("fn vs_main"));
+        assert!(source.contains("fn fs_main"));
+        assert!(source.contains("gbuffer_albedo"));
+        assert!(source.contains("gbuffer_emissive"));
+        assert!(source.contains("distribution_ggx"));
+        assert!(source.contains("light_buffer"));
+    }
+}

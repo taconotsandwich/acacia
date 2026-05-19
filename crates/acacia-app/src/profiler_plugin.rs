@@ -1,0 +1,172 @@
+use acacia_ecs::resource::Resource;
+use acacia_ecs::schedule::{enable_profiling, take_frame_timings};
+use acacia_ecs::Phase;
+use acacia_profiler::{FrameRecord, PhaseTimings, ProfilerConfig, ProfilerState, SystemTiming};
+
+use crate::plugin::Plugin;
+use crate::App;
+
+/// Newtype wrapper so `ProfilerConfig` can be stored as an ECS resource.
+pub struct ProfilerConfigRes(pub ProfilerConfig);
+impl Resource for ProfilerConfigRes {}
+
+/// Newtype wrapper so `ProfilerState` can be stored as an ECS resource.
+pub struct ProfilerStateRes(pub ProfilerState);
+impl Resource for ProfilerStateRes {}
+
+/// Frame counter used internally by the profiler system.
+struct ProfilerFrameCounter(u64);
+impl Resource for ProfilerFrameCounter {}
+
+/// Staging area: GPU pass timings resolved from the previous frame, waiting
+/// to be attached to the current `FrameRecord`.
+///
+/// The render system writes to this resource after reading back GPU
+/// timestamps; the profiler system drains it in `EarlyUpdate`.
+#[cfg(feature = "profiler-gpu")]
+pub struct PendingGpuPassTimings(pub Vec<acacia_profiler::GpuPassTiming>);
+
+#[cfg(feature = "profiler-gpu")]
+impl Resource for PendingGpuPassTimings {}
+
+/// Plugin that collects per-frame timing data from the ECS scheduler.
+///
+/// Inserts `ProfilerConfigRes` and `ProfilerStateRes` as resources and
+/// registers an exclusive system in `EarlyUpdate` that transfers the
+/// previous frame's timing data into the profiler ring buffer.
+///
+/// When the `profiler-gpu` feature is enabled, also inserts
+/// `PendingGpuPassTimings` so that the render system can deposit
+/// resolved GPU timings for inclusion in each `FrameRecord`.
+pub struct ProfilerPlugin;
+
+impl Plugin for ProfilerPlugin {
+    fn build(&self, app: &mut App) {
+        let config = ProfilerConfig::default();
+        let capacity = config.ring_buffer_capacity;
+
+        app.add_resource(ProfilerConfigRes(config));
+        app.add_resource(ProfilerStateRes(ProfilerState::new(capacity)));
+        app.add_resource(ProfilerFrameCounter(0));
+
+        #[cfg(feature = "profiler-gpu")]
+        {
+            app.add_resource(PendingGpuPassTimings(Vec::new()));
+        }
+
+        enable_profiling(true);
+
+        app.add_exclusive_system(Phase::EarlyUpdate, profiler_finalize);
+    }
+}
+
+fn profiler_finalize(world: &mut acacia_ecs::World) {
+    let enabled = world.resource::<ProfilerConfigRes>().0.enabled;
+    if !enabled {
+        return;
+    }
+
+    if let Some(timing_data) = take_frame_timings() {
+        let frame_number = {
+            let counter = world.resource_mut::<ProfilerFrameCounter>();
+            let n = counter.0;
+            counter.0 += 1;
+            n
+        };
+
+        let dur_from_us = |us: f64| std::time::Duration::from_secs_f64(us / 1_000_000.0);
+        let phases = PhaseTimings {
+            early_update: dur_from_us(timing_data.phase_us[0]),
+            fixed_update: dur_from_us(timing_data.phase_us[1]),
+            update: dur_from_us(timing_data.phase_us[2]),
+            late_update: dur_from_us(timing_data.phase_us[3]),
+            pre_render: dur_from_us(timing_data.phase_us[4]),
+            render: dur_from_us(timing_data.phase_us[5]),
+            post_render: dur_from_us(timing_data.phase_us[6]),
+            fixed_update_iterations: 0,
+        };
+
+        let systems: Vec<SystemTiming> = timing_data
+            .system_timings
+            .into_iter()
+            .map(|st| SystemTiming {
+                name: st.name,
+                phase: st.phase,
+                duration_us: st.duration_us,
+                thread_index: 0,
+            })
+            .collect();
+
+        // Drain any pending GPU pass timings from the previous frame.
+        #[cfg(feature = "profiler-gpu")]
+        let gpu_passes = {
+            let pending = world.resource_mut::<PendingGpuPassTimings>();
+            std::mem::take(&mut pending.0)
+        };
+        #[cfg(not(feature = "profiler-gpu"))]
+        let gpu_passes = vec![];
+
+        let record = FrameRecord {
+            frame_number,
+            total_us: timing_data.total_us,
+            phases,
+            systems,
+            spans: vec![],
+            gpu_passes,
+        };
+
+        world.resource_mut::<ProfilerStateRes>().0.push(record);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_inserts_resources() {
+        let mut app = App::new();
+        app.add_plugin(ProfilerPlugin);
+
+        assert!(app.world.get_resource::<ProfilerConfigRes>().is_some());
+        assert!(app.world.get_resource::<ProfilerStateRes>().is_some());
+        assert!(app.world.get_resource::<ProfilerFrameCounter>().is_some());
+    }
+
+    #[test]
+    fn collects_timing_after_frames() {
+        let mut app = App::new();
+        app.add_plugin(ProfilerPlugin);
+
+        // Run a few frames so timing data is generated.
+        app.update();
+        app.update();
+        app.update();
+
+        // After at least 2 updates the profiler should have recorded
+        // frames (the first update produces timing data consumed by the
+        // second update's EarlyUpdate system).
+        let state = &app.world.resource::<ProfilerStateRes>().0;
+        assert!(
+            !state.is_empty(),
+            "expected at least 1 recorded frame, got {}",
+            state.len()
+        );
+    }
+
+    #[test]
+    fn disabled_config_skips_collection() {
+        let mut app = App::new();
+        app.add_plugin(ProfilerPlugin);
+
+        // Disable profiling via config.
+        app.world.resource_mut::<ProfilerConfigRes>().0.enabled = false;
+
+        app.update();
+        app.update();
+        app.update();
+
+        let state = &app.world.resource::<ProfilerStateRes>().0;
+        assert!(state.is_empty(), "expected no frames when disabled");
+    }
+}

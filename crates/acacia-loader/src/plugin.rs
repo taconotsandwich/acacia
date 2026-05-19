@@ -1,0 +1,184 @@
+use acacia_app::Plugin;
+use acacia_ecs::{Command, Commands, Phase, Res, World};
+
+use crate::eviction::{AssetMemoryConfig, MemoryPressureEvent};
+use crate::loader::{BinaryAssetLoader, TextAssetLoader};
+use crate::server::{AssetEvent, AssetServer};
+
+/// Core asset loading plugin. Inserts the `AssetServer` resource and
+/// registers the `AssetEvent` event type.
+pub struct AssetLoaderPlugin;
+
+impl Plugin for AssetLoaderPlugin {
+    fn build(&self, app: &mut acacia_app::App) {
+        if app.world.get_resource::<AssetServer>().is_none() {
+            app.add_resource(AssetServer::new());
+        }
+        if app.world.get_resource::<AssetMemoryConfig>().is_none() {
+            app.add_resource(AssetMemoryConfig::default());
+        }
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(BinaryAssetLoader);
+            server.register_loader(TextAssetLoader);
+        }
+        app.add_event::<AssetEvent>();
+        app.add_event::<MemoryPressureEvent>();
+        app.add_system(Phase::EarlyUpdate, asset_tick_system);
+        app.add_system(Phase::EarlyUpdate, ref_count_cleanup_system);
+    }
+}
+
+/// System that processes pending dependency loads and drains completed
+/// load events from the `AssetServer`, forwarding them to the ECS event
+/// queue via commands.
+fn asset_tick_system(server: Res<AssetServer>, mut commands: Commands) {
+    server.process_dependencies();
+    let events = server.drain_events();
+    if !events.is_empty() {
+        commands.add(SendAssetEventsCommand { events });
+    }
+}
+
+/// System that scans handle ref counts, updates the eviction pool, and
+/// evicts unreferenced assets that exceed the memory budget.
+fn ref_count_cleanup_system(
+    server: Res<AssetServer>,
+    config: Res<AssetMemoryConfig>,
+    mut commands: Commands,
+) {
+    server.update_eviction_pool();
+
+    let budget_bytes = config.unreferenced_pool_mb as u64 * 1024 * 1024;
+    let evicted = server.run_eviction(budget_bytes);
+
+    // If a hard budget is configured and we're still over, emit pressure event.
+    if config.budget_mb > 0 && !evicted.is_empty() {
+        let pool_bytes = server.eviction_pool_bytes();
+        let total_budget = config.budget_mb as u64 * 1024 * 1024;
+        if pool_bytes > total_budget {
+            commands.add(SendMemoryPressureCommand {
+                event: MemoryPressureEvent {
+                    current_usage_bytes: pool_bytes,
+                    budget_bytes: total_budget,
+                    overshoot_bytes: pool_bytes - total_budget,
+                },
+            });
+        }
+    }
+}
+
+struct SendAssetEventsCommand {
+    events: Vec<AssetEvent>,
+}
+
+impl Command for SendAssetEventsCommand {
+    fn apply(self: Box<Self>, world: &mut World) {
+        for event in self.events {
+            world.send_event(event);
+        }
+    }
+}
+
+struct SendMemoryPressureCommand {
+    event: MemoryPressureEvent,
+}
+
+impl Command for SendMemoryPressureCommand {
+    fn apply(self: Box<Self>, world: &mut World) {
+        world.send_event(self.event);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_app::App;
+    use acacia_core::{Asset, AssetId, Resource};
+
+    use crate::error::AssetError;
+    use crate::handle::HandleState;
+    use crate::loader::{AssetLoader, LoadContext};
+
+    struct TextAsset {
+        content: String,
+    }
+    impl Resource for TextAsset {}
+    impl Asset for TextAsset {}
+
+    struct TextLoader;
+    impl AssetLoader for TextLoader {
+        type Asset = TextAsset;
+        fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TextAsset, AssetError> {
+            let content = String::from_utf8(bytes.to_vec())
+                .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+            Ok(TextAsset { content })
+        }
+        fn extensions(&self) -> &[&str] {
+            &["txt"]
+        }
+    }
+
+    #[test]
+    fn plugin_inserts_asset_server() {
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+        assert!(app.world.get_resource::<AssetServer>().is_some());
+    }
+
+    #[test]
+    fn plugin_inserts_memory_config() {
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+        assert!(app.world.get_resource::<AssetMemoryConfig>().is_some());
+    }
+
+    #[test]
+    fn plugin_registers_asset_event() {
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+        let events = app.world.read_events::<AssetEvent>();
+        assert!(events.is_some());
+    }
+
+    #[test]
+    fn plugin_registers_memory_pressure_event() {
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+        let events = app.world.read_events::<MemoryPressureEvent>();
+        assert!(events.is_some());
+    }
+
+    #[test]
+    fn integration_plugin_load_and_tick() {
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(TextLoader);
+        }
+
+        let id = AssetId::new();
+        let handle = {
+            let server = app.world.resource::<AssetServer>();
+            server.load_from_bytes::<TextAsset>(id, b"integrated")
+        };
+
+        assert_eq!(handle.state(), HandleState::Loaded);
+        assert_eq!(handle.get().unwrap().content, "integrated");
+
+        // First update: tick system drains events via command, commands are flushed
+        app.update();
+        // Second update: swaps event buffers so we can read from front
+        app.update();
+
+        let events = app.world.read_events::<AssetEvent>().unwrap();
+        assert_eq!(events.len(), 1);
+        assert!(matches!(&events[0], AssetEvent::Loaded { id: eid, .. } if *eid == id));
+    }
+}

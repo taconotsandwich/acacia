@@ -1,0 +1,16 @@
+[package]
+name = "acacia-project"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-bindgen = { path = "../acacia-bindgen" }
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true
+toml.workspace = true
+tracing.workspace = true
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile.workspace = true

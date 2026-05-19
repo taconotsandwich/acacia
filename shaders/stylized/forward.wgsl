@@ -1,0 +1,134 @@
+// stylized/forward.wgsl - Acacia stylized toon material shader
+#import "../common/uniforms.wgsl"
+#import "../common/vertex.wgsl"
+
+const TEX_BASE: u32 = 1u << 0u;
+const TEX_NORMAL: u32 = 1u << 1u;
+const TEX_SHADE: u32 = 1u << 2u;
+const TEX_SHADE_MASK: u32 = 1u << 3u;
+const TEX_MATCAP: u32 = 1u << 4u;
+const TEX_MATCAP_MASK: u32 = 1u << 5u;
+
+struct StylizedMaterialUniforms {
+    base_color:       vec4<f32>,
+    shade_color:      vec4<f32>,
+    rim_color:        vec4<f32>,
+    outline_color:    vec4<f32>,
+    tiling:           vec2<f32>,
+    offset:           vec2<f32>,
+    alpha_cutoff:     f32,
+    shadow_strength:  f32,
+    shadow_threshold: f32,
+    shadow_softness:  f32,
+    matcap_strength:  f32,
+    rim_strength:     f32,
+    rim_width:        f32,
+    outline_width:    f32,
+    texture_flags:    u32,
+    double_sided:     u32,
+    _padding:         vec2<u32>,
+};
+
+@group(3) @binding(0) var<uniform> material: StylizedMaterialUniforms;
+@group(3) @binding(1) var base_texture: texture_2d<f32>;
+@group(3) @binding(2) var base_sampler: sampler;
+@group(3) @binding(3) var normal_texture: texture_2d<f32>;
+@group(3) @binding(4) var normal_sampler: sampler;
+@group(3) @binding(5) var matcap_texture: texture_2d<f32>;
+@group(3) @binding(6) var matcap_sampler: sampler;
+@group(3) @binding(7) var shade_texture: texture_2d<f32>;
+@group(3) @binding(8) var shade_sampler: sampler;
+@group(3) @binding(9) var shade_mask_texture: texture_2d<f32>;
+@group(3) @binding(10) var shade_mask_sampler: sampler;
+@group(3) @binding(11) var matcap_mask_texture: texture_2d<f32>;
+@group(3) @binding(12) var matcap_mask_sampler: sampler;
+
+fn has_texture(flag: u32) -> bool {
+    return (material.texture_flags & flag) != 0u;
+}
+
+fn srgb_to_linear(color: vec3<f32>) -> vec3<f32> {
+    return pow(max(color, vec3<f32>(0.0)), vec3<f32>(2.2));
+}
+
+fn normal_from_map(world_normal: vec3<f32>, world_position: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    if (!has_texture(TEX_NORMAL)) {
+        return world_normal;
+    }
+
+    let dp1 = dpdx(world_position);
+    let dp2 = dpdy(world_position);
+    let duv1 = dpdx(uv);
+    let duv2 = dpdy(uv);
+    let dp2perp = cross(dp2, world_normal);
+    let dp1perp = cross(world_normal, dp1);
+    let tangent = dp2perp * duv1.x + dp1perp * duv2.x;
+    let bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
+    let inv_max = inverseSqrt(max(dot(tangent, tangent), dot(bitangent, bitangent)));
+    let tbn = mat3x3<f32>(tangent * inv_max, bitangent * inv_max, world_normal);
+    let sampled = textureSample(normal_texture, normal_sampler, uv).xyz * 2.0 - vec3<f32>(1.0);
+    return normalize(tbn * sampled);
+}
+
+fn matcap_uv(normal: vec3<f32>) -> vec2<f32> {
+    let view_normal = normalize((camera.view * vec4<f32>(normal, 0.0)).xyz);
+    return view_normal.xy * 0.5 + vec2<f32>(0.5);
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let uv = in.uv * material.tiling + material.offset;
+
+    var base = material.base_color;
+    if (has_texture(TEX_BASE)) {
+        let sampled = textureSample(base_texture, base_sampler, uv);
+        base = base * vec4<f32>(srgb_to_linear(sampled.rgb), sampled.a);
+    }
+    base = base * in.color;
+
+    if (material.alpha_cutoff > 0.0 && base.a < material.alpha_cutoff) {
+        discard;
+    }
+
+    let normal = normal_from_map(normalize(in.world_normal), in.world_position, uv);
+    let view_dir = normalize(camera.camera_position - in.world_position);
+    let light_dir = normalize(vec3<f32>(0.35, 0.75, 0.55));
+
+    let n_dot_l = dot(normal, light_dir) * 0.5 + 0.5;
+    let toon = smoothstep(
+        material.shadow_threshold - material.shadow_softness,
+        material.shadow_threshold + material.shadow_softness,
+        n_dot_l,
+    );
+
+    var shade_color = material.shade_color;
+    if (has_texture(TEX_SHADE)) {
+        let sampled = textureSample(shade_texture, shade_sampler, uv);
+        shade_color = shade_color * vec4<f32>(srgb_to_linear(sampled.rgb), sampled.a);
+    }
+    var shade_mask = 1.0;
+    if (has_texture(TEX_SHADE_MASK)) {
+        shade_mask = textureSample(shade_mask_texture, shade_mask_sampler, uv).r;
+    }
+    let shade_amount = clamp((1.0 - toon) * material.shadow_strength * shade_mask, 0.0, 1.0);
+    var color = mix(base.rgb, base.rgb * shade_color.rgb, shade_amount);
+
+    if (has_texture(TEX_MATCAP)) {
+        var matcap_mask = 1.0;
+        if (has_texture(TEX_MATCAP_MASK)) {
+            matcap_mask = textureSample(matcap_mask_texture, matcap_mask_sampler, uv).r;
+        }
+        let matcap = srgb_to_linear(textureSample(matcap_texture, matcap_sampler, matcap_uv(normal)).rgb);
+        color = mix(color, color * matcap, clamp(material.matcap_strength * matcap_mask, 0.0, 1.0));
+    }
+
+    let fresnel = pow(clamp(1.0 - max(dot(normal, view_dir), 0.0), 0.0, 1.0), max(material.rim_width, 0.001));
+    color = color + material.rim_color.rgb * material.rim_strength * fresnel * material.rim_color.a;
+
+    if (material.outline_width > 0.0) {
+        let edge = smoothstep(1.0 - material.outline_width, 1.0, fresnel);
+        color = mix(color, material.outline_color.rgb, edge * material.outline_color.a);
+    }
+
+    return vec4<f32>(color, base.a);
+}

@@ -1,0 +1,200 @@
+#nullable enable
+using System;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// An offscreen render target texture.
+/// Wraps a native RenderTexture handle via FFI.
+/// </summary>
+public sealed class RenderTexture : IDisposable
+{
+    private ulong _handle;
+    private bool _disposed;
+    private readonly bool _ownsHandle;
+    private readonly Format? _format;
+
+    /// <summary>Render texture format codes matching Rust RenderTextureFormat.</summary>
+    public enum Format : byte
+    {
+        /// Bgra8Unorm -- matches swapchain format.
+        Default = 0,
+        /// HDR rendering.
+        Rgba16Float = 1,
+        /// Depth-only / shadow maps.
+        R32Float = 2,
+    }
+
+    public RenderTexture(RenderTextureDescriptor descriptor)
+        : this(descriptor.Width, descriptor.Height, descriptor.Format)
+    {
+    }
+
+    /// <summary>
+    /// Create a new render texture with the given dimensions and format.
+    /// </summary>
+    public RenderTexture(int width, int height, Format format = Format.Default)
+    {
+        if (width <= 0 || height <= 0)
+            throw new ArgumentException("RenderTexture dimensions must be positive.");
+
+        ulong handle;
+        unsafe
+        {
+            var status = NativeMethods.acacia_render_texture_create(
+                (uint)width, (uint)height, (byte)format, (nint)(&handle));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException($"Failed to create RenderTexture: {status}");
+        }
+        _handle = handle;
+        _ownsHandle = true;
+        _format = format;
+    }
+
+    private RenderTexture(ulong handle, bool ownsHandle)
+    {
+        _handle = handle;
+        _ownsHandle = ownsHandle;
+        _format = null;
+    }
+
+    /// <summary>The native handle (for internal use).</summary>
+    internal ulong Handle
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _handle;
+        }
+    }
+
+    internal static RenderTexture WrapBorrowed(ulong handle)
+    {
+        return new RenderTexture(handle, ownsHandle: false);
+    }
+
+    public static RenderTexture CreateHdr(int width, int height)
+    {
+        return new RenderTexture(width, height, Format.Rgba16Float);
+    }
+
+    public static RenderTexture CreateLdr(int width, int height)
+    {
+        return new RenderTexture(width, height, Format.Default);
+    }
+
+    /// <summary>True when this wrapper was constructed with a known managed descriptor.</summary>
+    public bool IsFormatKnown => _format.HasValue;
+
+    /// <summary>Color format requested for this render texture.</summary>
+    public Format TextureFormat
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _format ?? throw new InvalidOperationException("Format is not available for a borrowed RenderTexture handle.");
+        }
+    }
+
+    /// <summary>True for RGBA16Float render textures.</summary>
+    public bool IsHdr
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _format == Format.Rgba16Float;
+        }
+    }
+
+    internal bool CanUseAsCameraTarget
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _format != Format.R32Float;
+        }
+    }
+
+    /// <summary>Width of the render texture in pixels.</summary>
+    public int Width
+    {
+        get
+        {
+            ThrowIfDisposed();
+            uint w;
+            unsafe { NativeMethods.acacia_render_texture_get_width(_handle, (nint)(&w)); }
+            return (int)w;
+        }
+    }
+
+    /// <summary>Height of the render texture in pixels.</summary>
+    public int Height
+    {
+        get
+        {
+            ThrowIfDisposed();
+            uint h;
+            unsafe { NativeMethods.acacia_render_texture_get_height(_handle, (nint)(&h)); }
+            return (int)h;
+        }
+    }
+
+    /// <summary>Release GPU resources. Can be called explicitly or via Dispose.</summary>
+    public void Release()
+    {
+        if (!_disposed)
+        {
+            if (_ownsHandle)
+            {
+                NativeMethods.acacia_render_texture_destroy(_handle);
+            }
+            _handle = 0;
+            _disposed = true;
+        }
+    }
+
+    public void Dispose()
+    {
+        Release();
+        GC.SuppressFinalize(this);
+    }
+
+    ~RenderTexture()
+    {
+        Release();
+    }
+
+    private void ThrowIfDisposed()
+    {
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(RenderTexture));
+    }
+}
+
+public readonly record struct RenderTextureDescriptor
+{
+    public RenderTextureDescriptor(int width, int height, RenderTexture.Format format = RenderTexture.Format.Default)
+    {
+        if (width <= 0 || height <= 0)
+            throw new ArgumentException("RenderTexture dimensions must be positive.");
+
+        Width = width;
+        Height = height;
+        Format = format;
+    }
+
+    public int Width { get; }
+    public int Height { get; }
+    public RenderTexture.Format Format { get; }
+    public bool IsHdr => Format == RenderTexture.Format.Rgba16Float;
+
+    public static RenderTextureDescriptor Hdr(int width, int height)
+    {
+        return new RenderTextureDescriptor(width, height, RenderTexture.Format.Rgba16Float);
+    }
+
+    public static RenderTextureDescriptor Ldr(int width, int height)
+    {
+        return new RenderTextureDescriptor(width, height, RenderTexture.Format.Default);
+    }
+}

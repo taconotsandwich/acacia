@@ -1,0 +1,19 @@
+[[functions]]
+name = "acacia_entity_get_name"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Read the entity's name into the caller-provided buffer. Returns bytes written."
+
+[[functions]]
+name = "acacia_entity_set_name"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Set the entity's name from a UTF-8 string."

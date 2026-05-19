@@ -1,0 +1,64 @@
+---
+source: crates/acacia-profiler/src/snapshot.rs
+expression: snapshot
+---
+{
+  "summaries": [
+    {
+      "frameNumber": 100,
+      "totalUs": 16666.0
+    },
+    {
+      "frameNumber": 101,
+      "totalUs": 15500.0
+    },
+    {
+      "frameNumber": 102,
+      "totalUs": 18200.0
+    }
+  ],
+  "selectedDetail": {
+    "frameNumber": 101,
+    "totalUs": 15500.0,
+    "phases": {
+      "earlyUpdateUs": 50.0,
+      "fixedUpdateUs": 3000.0,
+      "updateUs": 4000.0,
+      "lateUpdateUs": 200.0,
+      "preRenderUs": 800.0,
+      "renderUs": 7000.0,
+      "postRenderUs": 450.0,
+      "fixedUpdateIterations": 0
+    },
+    "systems": [
+      {
+        "name": "physics_step",
+        "phase": "FixedUpdate",
+        "durationUs": 2800.0,
+        "threadIndex": 0
+      },
+      {
+        "name": "movement",
+        "phase": "Update",
+        "durationUs": 1500.0,
+        "threadIndex": 0
+      },
+      {
+        "name": "animation",
+        "phase": "Update",
+        "durationUs": 2000.0,
+        "threadIndex": 0
+      }
+    ],
+    "gpuPasses": [
+      {
+        "name": "shadow_pass",
+        "durationUs": 1200.0
+      },
+      {
+        "name": "main_pass",
+        "durationUs": 5000.0
+      }
+    ]
+  }
+}

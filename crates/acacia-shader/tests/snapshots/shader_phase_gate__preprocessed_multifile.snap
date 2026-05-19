@@ -1,0 +1,7 @@
+---
+source: crates/acacia-shader/tests/shader_phase_gate.rs
+assertion_line: 246
+expression: output.wgsl
+---
+fn helper() -> f32 { return 42.0; }
+fn main_fn() -> f32 { return helper(); }

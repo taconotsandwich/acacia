@@ -1,0 +1,869 @@
+use acacia_ecs::World;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::IndirectDrawBuffer;
+use acacia_render::RenderTargetSettings;
+use wgpu::util::DeviceExt;
+
+use crate::camera_uniforms::CameraUniformBuffer;
+use crate::draw::DrawLists;
+use crate::light_buffer::LightBuffer;
+use crate::lit::LitPipelineRes;
+use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind};
+use crate::pbr::PbrPipelineRes;
+use crate::stylized::StylizedPipelineRes;
+use crate::unlit::{FullscreenPipelineRes, UnlitPipelineRes};
+
+/// Forward unlit pass for opaque geometry.
+pub struct OpaqueUnlitFeature;
+
+impl RenderFeature for OpaqueUnlitFeature {
+    fn id(&self) -> &'static str {
+        "acacia::opaque_unlit"
+    }
+
+    fn name(&self) -> &str {
+        "Opaque Unlit"
+    }
+
+    fn description(&self) -> &str {
+        "Forward unlit pass for opaque geometry"
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let target_settings = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default();
+        let hdr_format = target_settings.hdr_format;
+        let depth_format = target_settings.depth_format;
+
+        graph.add_pass("unlit_forward", |b| {
+            b.write_color("hdr", hdr_format);
+            // When the deferred pipeline has already written depth (via
+            // GBufferFeature), we must only *read* it so we do not become a
+            // new writer.  Becoming a writer would make us the last writer of
+            // depth while deferred_lighting still has a read edge on depth,
+            // creating a 1->2->1 cycle in the render graph.
+            //
+            // When used standalone (no prior depth), we create the depth
+            // resource ourselves so the render pass has a depth attachment.
+            if b.has_resource("depth") {
+                b.read_depth("depth");
+            } else {
+                b.write_depth("depth", depth_format);
+            }
+            let has_forward_plus = b.has_resource("forward_plus_params")
+                && b.has_resource("forward_plus_clusters")
+                && b.has_resource("forward_plus_light_indices");
+            if has_forward_plus {
+                b.read_buffer("forward_plus_params");
+                b.read_buffer("forward_plus_clusters");
+                b.read_buffer("forward_plus_light_indices");
+            }
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(pipeline_res) = world.get_resource::<UnlitPipelineRes>() else {
+                    tracing::warn!("unlit_forward: UnlitPipelineRes missing");
+                    return;
+                };
+                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                    tracing::warn!("unlit_forward: CameraUniformBuffer missing");
+                    return;
+                };
+                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                    tracing::warn!("unlit_forward: DrawLists missing");
+                    return;
+                };
+                let lit_pipeline = world.get_resource::<LitPipelineRes>();
+                let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
+                let light_buffer = world.get_resource::<LightBuffer>();
+                let indirect_args = world
+                    .get_resource::<IndirectDrawBuffer>()
+                    .and_then(|indirect| indirect.gpu_buffer())
+                    .and_then(|handle| res.buffers.get(handle).ok());
+                let forward_plus_bg = lit_pipeline.and_then(|pipeline| {
+                    let params_id = *res.resource_names.get("forward_plus_params")?;
+                    let clusters_id = *res.resource_names.get("forward_plus_clusters")?;
+                    let indices_id = *res.resource_names.get("forward_plus_light_indices")?;
+                    let params_handle = res.allocations.buffer_handle(params_id)?;
+                    let clusters_handle = res.allocations.buffer_handle(clusters_id)?;
+                    let indices_handle = res.allocations.buffer_handle(indices_id)?;
+                    let params_buffer = res.buffers.get(params_handle).ok()?;
+                    let clusters_buffer = res.buffers.get(clusters_handle).ok()?;
+                    let indices_buffer = res.buffers.get(indices_handle).ok()?;
+                    Some(
+                        res.gpu
+                            .device()
+                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                                label: Some("forward_plus_lighting"),
+                                layout: &pipeline.forward_plus_bg_layout,
+                                entries: &[
+                                    wgpu::BindGroupEntry {
+                                        binding: 0,
+                                        resource: params_buffer.as_entire_binding(),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 1,
+                                        resource: clusters_buffer.as_entire_binding(),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 2,
+                                        resource: indices_buffer.as_entire_binding(),
+                                    },
+                                ],
+                            }),
+                    )
+                });
+
+                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                    tracing::warn!("unlit_forward: camera bind group lookup failed");
+                    return;
+                };
+                let lit_light_bg = light_buffer.and_then(|buffer| {
+                    res.bind_groups
+                        .get_group(buffer.bind_group)
+                        .map_err(|_| {
+                            tracing::warn!("unlit_forward: light bind group lookup failed");
+                        })
+                        .ok()
+                });
+
+                // Sub-pass 1: opaque + cutoff (front-to-back)
+                let mut current_pipeline: Option<&wgpu::RenderPipeline> = None;
+                {
+                    let pass = ctx.wgpu_pass();
+                    pass.set_bind_group(0, camera_bg, &[]);
+                    pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+
+                    for cmd in &draw_lists.unlit {
+                        if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
+                            continue;
+                        }
+                        let target_pipeline = pipeline_res.pipeline_for(cmd.alpha_mode);
+                        let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                        let need_switch = current_pipeline
+                            .map(|p| !std::ptr::eq(p, target_ptr))
+                            .unwrap_or(true);
+                        if need_switch {
+                            pass.set_pipeline(target_pipeline);
+                            current_pipeline = Some(target_pipeline);
+                        }
+
+                        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
+                            continue;
+                        };
+                        pass.set_bind_group(2, model_bg, &[]);
+
+                        let Some(material_bind_group) =
+                            cmd.material_bind_group_for(MaterialPassMask::FORWARD)
+                        else {
+                            continue;
+                        };
+                        let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                            continue;
+                        };
+                        pass.set_bind_group(3, mat_bg, &[]);
+
+                        let vertex_buffer = cmd.vertex_buffer();
+                        let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                            continue;
+                        };
+                        pass.set_vertex_buffer(0, vb.slice(..));
+
+                        let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                            continue;
+                        };
+                        pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+
+                        if let (Some(indirect_buffer), Some(offset)) =
+                            (indirect_args, cmd.indirect_args_offset)
+                        {
+                            pass.draw_indexed_indirect(indirect_buffer, offset);
+                        } else {
+                            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                        }
+                    }
+
+                    if let (Some(lit_pipeline), Some(light_bg)) = (lit_pipeline, lit_light_bg) {
+                        current_pipeline = None;
+                        pass.set_bind_group(0, camera_bg, &[]);
+                        pass.set_bind_group(1, light_bg, &[]);
+                        if let Some(bg) = forward_plus_bg.as_ref() {
+                            pass.set_bind_group(4, bg, &[]);
+                        }
+                        let use_forward_plus = forward_plus_bg.is_some();
+                        for cmd in &draw_lists.lit {
+                            if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
+                                continue;
+                            }
+                            let target_pipeline =
+                                lit_pipeline.pipeline_for_mode(cmd.alpha_mode, use_forward_plus);
+                            let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                            let need_switch = current_pipeline
+                                .map(|p| !std::ptr::eq(p, target_ptr))
+                                .unwrap_or(true);
+                            if need_switch {
+                                pass.set_pipeline(target_pipeline);
+                                current_pipeline = Some(target_pipeline);
+                            }
+
+                            let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group)
+                            else {
+                                continue;
+                            };
+                            pass.set_bind_group(2, model_bg, &[]);
+
+                            let Some(material_bind_group) =
+                                cmd.material_bind_group_for(MaterialPassMask::FORWARD)
+                            else {
+                                continue;
+                            };
+                            let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                                continue;
+                            };
+                            pass.set_bind_group(3, mat_bg, &[]);
+
+                            let vertex_buffer = cmd.vertex_buffer();
+                            let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                                continue;
+                            };
+                            pass.set_vertex_buffer(0, vb.slice(..));
+
+                            let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                                continue;
+                            };
+                            pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+
+                            if let (Some(indirect_buffer), Some(offset)) =
+                                (indirect_args, cmd.indirect_args_offset)
+                            {
+                                pass.draw_indexed_indirect(indirect_buffer, offset);
+                            } else {
+                                pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                            }
+                        }
+                    }
+
+                    if let Some(stylized_pipeline) = stylized_pipeline {
+                        current_pipeline = None;
+                        pass.set_bind_group(0, camera_bg, &[]);
+                        pass.set_bind_group(1, &stylized_pipeline.empty_bg, &[]);
+                        for cmd in &draw_lists.stylized {
+                            if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
+                                continue;
+                            }
+                            let target_pipeline = stylized_pipeline.pipeline_for(cmd.alpha_mode);
+                            let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                            let need_switch = current_pipeline
+                                .map(|p| !std::ptr::eq(p, target_ptr))
+                                .unwrap_or(true);
+                            if need_switch {
+                                pass.set_pipeline(target_pipeline);
+                                current_pipeline = Some(target_pipeline);
+                            }
+
+                            let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group)
+                            else {
+                                continue;
+                            };
+                            pass.set_bind_group(2, model_bg, &[]);
+
+                            let Some(material_bind_group) =
+                                cmd.material_bind_group_for(MaterialPassMask::FORWARD)
+                            else {
+                                continue;
+                            };
+                            let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                                continue;
+                            };
+                            pass.set_bind_group(3, mat_bg, &[]);
+
+                            let vertex_buffer = cmd.vertex_buffer();
+                            let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                                continue;
+                            };
+                            pass.set_vertex_buffer(0, vb.slice(..));
+
+                            let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                                continue;
+                            };
+                            pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+
+                            if let (Some(indirect_buffer), Some(offset)) =
+                                (indirect_args, cmd.indirect_args_offset)
+                            {
+                                pass.draw_indexed_indirect(indirect_buffer, offset);
+                            } else {
+                                pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    }
+}
+
+/// Forward transparent pass for blend materials.
+pub struct TransparentFeature;
+
+impl RenderFeature for TransparentFeature {
+    fn id(&self) -> &'static str {
+        "acacia::transparent"
+    }
+
+    fn name(&self) -> &str {
+        "Transparent"
+    }
+
+    fn description(&self) -> &str {
+        "Forward transparent pass for blend materials"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let target_settings = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default();
+        let hdr_format = target_settings.hdr_format;
+
+        graph.add_pass("transparent", |b| {
+            b.write_color("hdr", hdr_format);
+            b.read_depth("depth");
+            let has_forward_plus = b.has_resource("forward_plus_params")
+                && b.has_resource("forward_plus_clusters")
+                && b.has_resource("forward_plus_light_indices");
+            if has_forward_plus {
+                b.read_buffer("forward_plus_params");
+                b.read_buffer("forward_plus_clusters");
+                b.read_buffer("forward_plus_light_indices");
+            }
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(unlit_pipeline) = world.get_resource::<UnlitPipelineRes>() else {
+                    tracing::warn!("transparent: UnlitPipelineRes missing");
+                    return;
+                };
+                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                    tracing::warn!("transparent: CameraUniformBuffer missing");
+                    return;
+                };
+                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                    tracing::warn!("transparent: DrawLists missing");
+                    return;
+                };
+                let lit_pipeline = world.get_resource::<LitPipelineRes>();
+                let pbr_pipeline = world.get_resource::<PbrPipelineRes>();
+                let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
+                let light_buffer = world.get_resource::<LightBuffer>();
+                let indirect_args = world
+                    .get_resource::<IndirectDrawBuffer>()
+                    .and_then(|indirect| indirect.gpu_buffer())
+                    .and_then(|handle| res.buffers.get(handle).ok());
+                let forward_plus_bg = lit_pipeline.and_then(|pipeline| {
+                    let params_id = *res.resource_names.get("forward_plus_params")?;
+                    let clusters_id = *res.resource_names.get("forward_plus_clusters")?;
+                    let indices_id = *res.resource_names.get("forward_plus_light_indices")?;
+                    let params_handle = res.allocations.buffer_handle(params_id)?;
+                    let clusters_handle = res.allocations.buffer_handle(clusters_id)?;
+                    let indices_handle = res.allocations.buffer_handle(indices_id)?;
+                    let params_buffer = res.buffers.get(params_handle).ok()?;
+                    let clusters_buffer = res.buffers.get(clusters_handle).ok()?;
+                    let indices_buffer = res.buffers.get(indices_handle).ok()?;
+                    Some(
+                        res.gpu
+                            .device()
+                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                                label: Some("forward_plus_lighting"),
+                                layout: &pipeline.forward_plus_bg_layout,
+                                entries: &[
+                                    wgpu::BindGroupEntry {
+                                        binding: 0,
+                                        resource: params_buffer.as_entire_binding(),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 1,
+                                        resource: clusters_buffer.as_entire_binding(),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 2,
+                                        resource: indices_buffer.as_entire_binding(),
+                                    },
+                                ],
+                            }),
+                    )
+                });
+
+                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                    tracing::warn!("transparent: camera bind group lookup failed");
+                    return;
+                };
+                let lit_light_bg = light_buffer.and_then(|buffer| {
+                    res.bind_groups
+                        .get_group(buffer.bind_group)
+                        .map_err(|_| {
+                            tracing::warn!("transparent: light bind group lookup failed");
+                        })
+                        .ok()
+                });
+
+                let pass = ctx.wgpu_pass();
+                let use_forward_plus = forward_plus_bg.is_some();
+                let mut current_pipeline: Option<MaterialPipelineKind> = None;
+                for cmd in draw_lists.transparent.iter().rev() {
+                    if !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
+                        continue;
+                    }
+
+                    match cmd.pipeline_kind {
+                        MaterialPipelineKind::Unlit => {
+                            if current_pipeline != Some(MaterialPipelineKind::Unlit) {
+                                pass.set_pipeline(unlit_pipeline.pipeline_for(AlphaMode::Blend));
+                                pass.set_bind_group(0, camera_bg, &[]);
+                                pass.set_bind_group(1, &unlit_pipeline.empty_bg, &[]);
+                                current_pipeline = Some(MaterialPipelineKind::Unlit);
+                            }
+                        }
+                        MaterialPipelineKind::Lit => {
+                            let (Some(lit_pipeline), Some(light_bg)) = (lit_pipeline, lit_light_bg)
+                            else {
+                                continue;
+                            };
+                            if current_pipeline != Some(MaterialPipelineKind::Lit) {
+                                pass.set_pipeline(
+                                    lit_pipeline
+                                        .pipeline_for_mode(AlphaMode::Blend, use_forward_plus),
+                                );
+                                pass.set_bind_group(0, camera_bg, &[]);
+                                pass.set_bind_group(1, light_bg, &[]);
+                                if let Some(bg) = forward_plus_bg.as_ref() {
+                                    pass.set_bind_group(4, bg, &[]);
+                                }
+                                current_pipeline = Some(MaterialPipelineKind::Lit);
+                            }
+                        }
+                        MaterialPipelineKind::Pbr => {
+                            let (Some(pbr_pipeline), Some(light_bg)) = (pbr_pipeline, lit_light_bg)
+                            else {
+                                continue;
+                            };
+                            if current_pipeline != Some(MaterialPipelineKind::Pbr) {
+                                pass.set_pipeline(&pbr_pipeline.transparent_pipeline);
+                                pass.set_bind_group(0, camera_bg, &[]);
+                                pass.set_bind_group(1, light_bg, &[]);
+                                current_pipeline = Some(MaterialPipelineKind::Pbr);
+                            }
+                        }
+                        MaterialPipelineKind::Stylized => {
+                            let Some(stylized_pipeline) = stylized_pipeline else {
+                                continue;
+                            };
+                            if current_pipeline != Some(MaterialPipelineKind::Stylized) {
+                                pass.set_pipeline(stylized_pipeline.pipeline_for(AlphaMode::Blend));
+                                pass.set_bind_group(0, camera_bg, &[]);
+                                pass.set_bind_group(1, &stylized_pipeline.empty_bg, &[]);
+                                current_pipeline = Some(MaterialPipelineKind::Stylized);
+                            }
+                        }
+                    }
+
+                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
+                        continue;
+                    };
+                    pass.set_bind_group(2, model_bg, &[]);
+
+                    let Some(material_bind_group) =
+                        cmd.material_bind_group_for(MaterialPassMask::TRANSPARENT)
+                    else {
+                        continue;
+                    };
+                    let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                        continue;
+                    };
+                    pass.set_bind_group(3, mat_bg, &[]);
+
+                    let vertex_buffer = cmd.vertex_buffer();
+                    let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                        continue;
+                    };
+                    pass.set_vertex_buffer(0, vb.slice(..));
+
+                    let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                        continue;
+                    };
+                    pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+
+                    if let (Some(indirect_buffer), Some(offset)) =
+                        (indirect_args, cmd.indirect_args_offset)
+                    {
+                        pass.draw_indexed_indirect(indirect_buffer, offset);
+                    } else {
+                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                    }
+                }
+            });
+        });
+    }
+}
+
+/// Settings for fullscreen tone mapping.
+#[derive(Debug, Clone)]
+pub struct TonemapConfig {
+    pub exposure: f32,
+    pub contrast: f32,
+}
+
+impl Default for TonemapConfig {
+    fn default() -> Self {
+        Self {
+            exposure: 1.0,
+            contrast: 1.0,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct TonemapParamsGpu {
+    exposure: f32,
+    contrast: f32,
+    _padding: [f32; 2],
+}
+
+/// Fullscreen ACES filmic tone mapping with linear-to-sRGB conversion.
+pub struct TonemapFeature {
+    config: TonemapConfig,
+}
+
+impl TonemapFeature {
+    pub fn new() -> Self {
+        Self {
+            config: TonemapConfig::default(),
+        }
+    }
+
+    pub fn with_config(config: TonemapConfig) -> Self {
+        Self { config }
+    }
+}
+
+impl Default for TonemapFeature {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RenderFeature for TonemapFeature {
+    fn id(&self) -> &'static str {
+        "acacia::tonemap"
+    }
+
+    fn name(&self) -> &str {
+        "Tonemap"
+    }
+
+    fn description(&self) -> &str {
+        "Fullscreen ACES filmic tone mapping with linear-to-sRGB conversion"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("ldr".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let exposure = self.config.exposure;
+        let contrast = self.config.contrast;
+        let ldr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default()
+            .ldr_format;
+
+        graph.add_pass("tonemap", |b| {
+            let input = if b.has_resource("color_graded_hdr") {
+                "color_graded_hdr"
+            } else if b.has_resource("bloomed_hdr") {
+                "bloomed_hdr"
+            } else {
+                "hdr"
+            };
+            b.read(input);
+            b.write_color("ldr", ldr_format);
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
+                    tracing::warn!("tonemap: FullscreenPipelineRes missing");
+                    return;
+                };
+
+                let Some(&hdr_id) = res.resource_names.get(input) else {
+                    tracing::warn!("tonemap: {input} resource not found");
+                    return;
+                };
+                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
+                    tracing::warn!("tonemap: {input} texture handle missing");
+                    return;
+                };
+                let Ok(hdr_view) = res.textures.view(hdr_handle) else {
+                    tracing::warn!("tonemap: {input} texture view failed");
+                    return;
+                };
+
+                let params = TonemapParamsGpu {
+                    exposure,
+                    contrast,
+                    _padding: [0.0; 2],
+                };
+                let params_buffer =
+                    res.gpu
+                        .device()
+                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("tonemap_params"),
+                            contents: bytemuck::bytes_of(&params),
+                            usage: wgpu::BufferUsages::UNIFORM,
+                        });
+
+                let bind_group = res
+                    .gpu
+                    .device()
+                    .create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("tonemap_bg"),
+                        layout: &fs_res.tonemap_bg_layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: wgpu::BindingResource::TextureView(hdr_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::Sampler(&fs_res.sampler),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: params_buffer.as_entire_binding(),
+                            },
+                        ],
+                    });
+
+                let Some(pipeline) = fs_res.tonemap_pipeline_for(ldr_format) else {
+                    tracing::warn!("tonemap: unsupported LDR format {ldr_format:?}");
+                    return;
+                };
+
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            });
+        });
+    }
+}
+
+/// Blit LDR result to the swapchain surface.
+pub struct CompositeFeature;
+
+impl RenderFeature for CompositeFeature {
+    fn id(&self) -> &'static str {
+        "acacia::composite"
+    }
+
+    fn name(&self) -> &str {
+        "Composite"
+    }
+
+    fn description(&self) -> &str {
+        "Blit LDR result to the swapchain surface"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("ldr".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        let (viewport_x, viewport_y, viewport_width, viewport_height) = graph.viewport_rect();
+
+        graph.add_pass("composite", |b| {
+            let input = if b.has_resource("anti_aliased_ldr") {
+                "anti_aliased_ldr"
+            } else {
+                "ldr"
+            };
+            b.read(input);
+            b.write_to("swapchain");
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
+                    tracing::warn!("composite: FullscreenPipelineRes missing");
+                    return;
+                };
+
+                let Some(&ldr_id) = res.resource_names.get(input) else {
+                    tracing::warn!("composite: {input} resource not found");
+                    return;
+                };
+                let Some(ldr_handle) = res.allocations.texture_handle(ldr_id) else {
+                    tracing::warn!("composite: {input} texture handle missing");
+                    return;
+                };
+                let Ok(ldr_view) = res.textures.view(ldr_handle) else {
+                    tracing::warn!("composite: {input} texture view failed");
+                    return;
+                };
+                let target_format = res
+                    .resource_names
+                    .get("swapchain")
+                    .and_then(|id| res.allocations.texture_handle(*id))
+                    .and_then(|handle| res.textures.format(handle).ok())
+                    .unwrap_or(wgpu::TextureFormat::Rgba8UnormSrgb);
+
+                let bind_group = res
+                    .gpu
+                    .device()
+                    .create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("composite_bg"),
+                        layout: &fs_res.composite_bg_layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: wgpu::BindingResource::TextureView(ldr_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::Sampler(&fs_res.sampler),
+                            },
+                        ],
+                    });
+
+                let Some(pipeline) = fs_res.composite_pipeline_for(target_format) else {
+                    tracing::warn!("composite: unsupported target format {target_format:?}");
+                    return;
+                };
+
+                let pass = ctx.wgpu_pass();
+                pass.set_viewport(
+                    viewport_x as f32,
+                    viewport_y as f32,
+                    viewport_width as f32,
+                    viewport_height as f32,
+                    0.0,
+                    1.0,
+                );
+                pass.set_scissor_rect(viewport_x, viewport_y, viewport_width, viewport_height);
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            });
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_gpu::TextureHandle;
+    use acacia_render::debug::compiled_pass_names;
+
+    #[test]
+    fn unlit_feature_requires_nothing() {
+        let feature = OpaqueUnlitFeature;
+        let requires = feature.requires();
+        assert!(requires.is_empty());
+    }
+
+    #[test]
+    fn unlit_feature_produces_hdr_and_depth() {
+        let feature = OpaqueUnlitFeature;
+        let produces = feature.produces();
+        assert!(produces.contains(&PipelineSlot::Color("hdr".into())));
+        assert!(produces.contains(&PipelineSlot::Depth("depth".into())));
+    }
+
+    #[test]
+    fn tonemap_feature_requires_hdr_produces_ldr() {
+        let feature = TonemapFeature::new();
+        assert!(feature
+            .requires()
+            .contains(&PipelineSlot::Color("hdr".into())));
+        assert!(feature
+            .produces()
+            .contains(&PipelineSlot::Color("ldr".into())));
+    }
+
+    #[test]
+    fn tonemap_params_gpu_layout() {
+        assert_eq!(std::mem::size_of::<TonemapParamsGpu>(), 16);
+    }
+
+    #[test]
+    fn composite_feature_requires_ldr() {
+        let feature = CompositeFeature;
+        assert!(feature
+            .requires()
+            .contains(&PipelineSlot::Color("ldr".into())));
+        assert!(feature.produces().is_empty());
+    }
+
+    #[test]
+    fn frame_graph_pass_order() {
+        let mut graph = RenderGraph::new(1920, 1080);
+        let world = World::new();
+
+        OpaqueUnlitFeature.build(&mut graph, &world);
+        TonemapFeature::new().build(&mut graph, &world);
+
+        graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+        CompositeFeature.build(&mut graph, &world);
+        graph.set_output("swapchain");
+
+        let compiled = graph.compile().expect("graph should compile");
+        let names = compiled_pass_names(&graph, &compiled);
+        assert_eq!(names, vec!["unlit_forward", "tonemap", "composite"]);
+    }
+
+    #[test]
+    fn pipeline_validates_with_pbr_and_unlit() {
+        use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
+        let mut pipeline = acacia_render::RenderPipeline::new();
+        pipeline.add_feature(Box::new(GBufferFeature));
+        pipeline.add_feature(Box::new(DeferredLightingFeature));
+        pipeline.add_feature(Box::new(OpaqueUnlitFeature));
+        pipeline.add_feature(Box::new(TonemapFeature::new()));
+        pipeline.add_feature(Box::new(CompositeFeature));
+        assert!(pipeline.validate().is_ok());
+    }
+
+    #[test]
+    fn no_visible_entities_no_crash() {
+        let mut graph = RenderGraph::new(64, 64);
+        let world = World::new();
+
+        OpaqueUnlitFeature.build(&mut graph, &world);
+        TonemapFeature::new().build(&mut graph, &world);
+
+        graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+        CompositeFeature.build(&mut graph, &world);
+        graph.set_output("swapchain");
+
+        let compiled = graph.compile().expect("should compile with empty world");
+        assert_eq!(compiled.pass_order.len(), 3);
+    }
+}

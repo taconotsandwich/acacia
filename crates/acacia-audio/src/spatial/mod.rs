@@ -1,0 +1,27 @@
+pub mod attenuation;
+pub mod doppler;
+pub mod panning;
+
+use glam::Vec3;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ListenerState {
+    pub position: Vec3,
+    pub forward: Vec3,
+    pub up: Vec3,
+    pub velocity: Vec3,
+}
+
+impl Default for ListenerState {
+    fn default() -> Self {
+        Self {
+            position: Vec3::ZERO,
+            forward: Vec3::NEG_Z,
+            up: Vec3::Y,
+            velocity: Vec3::ZERO,
+        }
+    }
+}
+
+impl acacia_ecs::Resource for ListenerState {}

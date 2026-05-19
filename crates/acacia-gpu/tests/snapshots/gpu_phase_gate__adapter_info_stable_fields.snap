@@ -1,0 +1,8 @@
+---
+source: crates/acacia-gpu/tests/gpu_phase_gate.rs
+expression: stable
+---
+{
+  "backend": "Vulkan",
+  "device_type": "DiscreteGpu"
+}

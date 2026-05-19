@@ -1,0 +1,97 @@
+using System.Numerics;
+
+namespace Acacia.Engine;
+
+/// <summary>Renders a single camera-facing quad from the owning node transform.</summary>
+public sealed partial class BillboardRenderer : Renderer
+{
+    internal BillboardRenderer(EntityRef entity) : base(entity) { }
+
+    public override bool Enabled
+    {
+        get => ReadData().Enabled != 0;
+        set
+        {
+            FfiBillboardRenderer data = ReadData();
+            data.Enabled = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>The material rendered on the billboard quad.</summary>
+    public Material Material
+    {
+        get
+        {
+            FfiBillboardRenderer data = ReadData();
+            var (lo, hi) = global::Acacia.Engine.Material.GuidToLoHi(data.Material.ToGuid());
+            return global::Acacia.Engine.Material.Wrap(lo, hi);
+        }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            FfiBillboardRenderer data = ReadData();
+            data.Material = FfiAssetRef.FromGuid(global::Acacia.Engine.Material.LoHiToGuid(value.IdLo, value.IdHi));
+            WriteData(data);
+        }
+    }
+
+    /// <summary>World-space billboard quad size.</summary>
+    public Vector2 Size
+    {
+        get
+        {
+            FfiBillboardRenderer data = ReadData();
+            return new Vector2(data.SizeX, data.SizeY);
+        }
+        set
+        {
+            FfiBillboardRenderer data = ReadData();
+            data.SizeX = MathF.Max(0f, value.X);
+            data.SizeY = MathF.Max(0f, value.Y);
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Coarse draw ordering layer. Higher layers render after lower layers.</summary>
+    public byte SortingLayer
+    {
+        get => ReadData().SortLayer;
+        set
+        {
+            FfiBillboardRenderer data = ReadData();
+            data.SortLayer = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Draw ordering value within <see cref="SortingLayer"/>.</summary>
+    public ushort SortingOrder
+    {
+        get => ReadData().SortOrder;
+        set
+        {
+            FfiBillboardRenderer data = ReadData();
+            data.SortOrder = value;
+            WriteData(data);
+        }
+    }
+
+    private unsafe FfiBillboardRenderer ReadData()
+    {
+        FfiBillboardRenderer data;
+        ThrowIfFailed(NativeMethods.acacia_billboard_renderer_get(Entity.Inner, (nint)(&data)));
+        return data;
+    }
+
+    private unsafe void WriteData(FfiBillboardRenderer data)
+    {
+        ThrowIfFailed(NativeMethods.acacia_billboard_renderer_set(Entity.Inner, (nint)(&data)));
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException($"Native BillboardRenderer call failed with status {status}.");
+    }
+}

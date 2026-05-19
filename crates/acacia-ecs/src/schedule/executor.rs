@@ -1,0 +1,596 @@
+use std::cell::UnsafeCell;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use crate::query::access::Access;
+use crate::system::function_system::System;
+use crate::world::World;
+use crate::world_cell::{clear_debug_access, set_debug_access, UnsafeWorldCell};
+
+use super::graph::SystemGraph;
+use super::set::SystemSet;
+
+type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
+
+/// A wrapper around `UnsafeCell` that implements `Sync`.
+///
+/// # Safety
+///
+/// The dependency graph guarantees that each cell is accessed by exactly one
+/// thread at a time, so no data races can occur.
+struct SyncCell<T>(UnsafeCell<T>);
+
+unsafe impl<T> Sync for SyncCell<T> {}
+unsafe impl<T: Send> Send for SyncCell<T> {}
+
+impl<T> SyncCell<T> {
+    fn new(value: T) -> Self {
+        Self(UnsafeCell::new(value))
+    }
+
+    fn get(&self) -> *mut T {
+        self.0.get()
+    }
+}
+
+struct SystemSetData {
+    label: String,
+    systems: Vec<SystemEntry>,
+}
+
+struct SystemEntry {
+    system: Box<dyn System>,
+    initialized: bool,
+}
+
+impl SystemEntry {
+    fn new(system: Box<dyn System>) -> Self {
+        Self {
+            system,
+            initialized: false,
+        }
+    }
+}
+
+struct FlatSystem {
+    set_label: String,
+    entry: SyncCell<SystemEntry>,
+}
+
+/// Executor for systems within a single phase.
+///
+/// When `parallel` is true (default), non-conflicting systems are dispatched
+/// concurrently via rayon. When false, all systems run sequentially (useful
+/// for debugging).
+pub struct PhaseExecutor {
+    sets: Vec<SystemSetData>,
+    ordering_constraints: Vec<(String, String)>,
+    exclusive_systems: Vec<ExclusiveSystem>,
+    /// Flattened system list built during `initialize()`, used for parallel dispatch.
+    flat_systems: Vec<FlatSystem>,
+    /// Dependency graph built from system access during `initialize()`.
+    graph: Option<SystemGraph>,
+    /// When true, use rayon-based parallel dispatch. When false, sequential.
+    parallel: bool,
+}
+
+// SAFETY: Each UnsafeCell<Box<dyn System>> is accessed by exactly one thread
+// at a time, guaranteed by the dependency graph. Systems themselves are
+// Send + Sync.
+unsafe impl Send for PhaseExecutor {}
+unsafe impl Sync for PhaseExecutor {}
+
+impl PhaseExecutor {
+    pub fn new() -> Self {
+        Self {
+            sets: Vec::new(),
+            ordering_constraints: Vec::new(),
+            exclusive_systems: Vec::new(),
+            flat_systems: Vec::new(),
+            graph: None,
+            parallel: true,
+        }
+    }
+
+    /// Set whether to use parallel execution. Default is true.
+    pub fn set_parallel(&mut self, parallel: bool) {
+        self.parallel = parallel;
+    }
+
+    /// Add an exclusive system that receives `&mut World` directly.
+    pub fn add_exclusive_system(&mut self, system: ExclusiveSystem) {
+        self.exclusive_systems.push(system);
+    }
+
+    /// Add a system to the default (unnamed) set.
+    pub fn add_system(&mut self, system: Box<dyn System>) {
+        if let Some(set) = self.sets.iter_mut().find(|s| s.label.is_empty()) {
+            set.systems.push(SystemEntry::new(system));
+        } else {
+            self.sets.push(SystemSetData {
+                label: String::new(),
+                systems: vec![SystemEntry::new(system)],
+            });
+        }
+    }
+
+    /// Add a system to a named set.
+    pub fn add_system_to_set(&mut self, set_label: &str, system: Box<dyn System>) {
+        if let Some(set) = self.sets.iter_mut().find(|s| s.label == set_label) {
+            set.systems.push(SystemEntry::new(system));
+        } else {
+            self.sets.push(SystemSetData {
+                label: set_label.to_string(),
+                systems: vec![SystemEntry::new(system)],
+            });
+        }
+    }
+
+    fn restore_flat_systems_to_sets(&mut self) {
+        if self.flat_systems.is_empty() {
+            return;
+        }
+
+        let pending_sets = std::mem::take(&mut self.sets);
+        let mut restored: Vec<SystemSetData> = Vec::new();
+        for flat in self.flat_systems.drain(..) {
+            let label = flat.set_label;
+            let entry = flat.entry.0.into_inner();
+            if let Some(set) = restored
+                .iter_mut()
+                .find(|existing_set| existing_set.label == label)
+            {
+                set.systems.push(entry);
+            } else {
+                restored.push(SystemSetData {
+                    label,
+                    systems: vec![entry],
+                });
+            }
+        }
+
+        for mut pending in pending_sets {
+            if let Some(set) = restored.iter_mut().find(|set| set.label == pending.label) {
+                set.systems.append(&mut pending.systems);
+            } else {
+                restored.push(pending);
+            }
+        }
+
+        self.sets = restored;
+    }
+
+    /// Configure ordering: `before` must run before `after`.
+    pub fn configure_set_order(&mut self, before: &str, after: &str) {
+        self.ordering_constraints
+            .push((before.to_string(), after.to_string()));
+    }
+
+    /// Add a system to a typed set.
+    pub fn add_system_in_set<S: SystemSet>(&mut self, system: Box<dyn System>) {
+        self.add_system_to_set(S::label(), system);
+    }
+
+    /// Configure ordering between two typed sets: `Before` runs before `After`.
+    pub fn configure_set_order_typed<Before: SystemSet, After: SystemSet>(&mut self) {
+        self.configure_set_order(Before::label(), After::label());
+    }
+
+    fn set_ordering_edges(&self, all_systems: &[(String, SystemEntry)]) -> Vec<(usize, usize)> {
+        let mut edges = Vec::new();
+        for (before, after) in &self.ordering_constraints {
+            for (from, (from_label, _)) in all_systems.iter().enumerate() {
+                if from_label != before {
+                    continue;
+                }
+                for (to, (to_label, _)) in all_systems.iter().enumerate() {
+                    if to_label == after && from != to {
+                        edges.push((from, to));
+                    }
+                }
+            }
+        }
+        edges
+    }
+
+    /// Apply ordering constraints via topological sort (Kahn's algorithm).
+    fn apply_ordering(&mut self) {
+        if self.ordering_constraints.is_empty() {
+            return;
+        }
+
+        use std::collections::{HashMap, VecDeque};
+
+        let label_to_idx: HashMap<&str, usize> = self
+            .sets
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.label.as_str(), i))
+            .collect();
+
+        let n = self.sets.len();
+        let mut in_degree = vec![0u32; n];
+        let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
+
+        for (before, after) in &self.ordering_constraints {
+            if let (Some(&bi), Some(&ai)) = (
+                label_to_idx.get(before.as_str()),
+                label_to_idx.get(after.as_str()),
+            ) {
+                adj[bi].push(ai);
+                in_degree[ai] += 1;
+            }
+        }
+
+        let mut queue: VecDeque<usize> = VecDeque::new();
+        for (i, deg) in in_degree.iter().enumerate() {
+            if *deg == 0 {
+                queue.push_back(i);
+            }
+        }
+
+        let mut order: Vec<usize> = Vec::with_capacity(n);
+        while let Some(idx) = queue.pop_front() {
+            order.push(idx);
+            for &neighbor in &adj[idx] {
+                in_degree[neighbor] -= 1;
+                if in_degree[neighbor] == 0 {
+                    queue.push_back(neighbor);
+                }
+            }
+        }
+
+        assert_eq!(
+            order.len(),
+            n,
+            "cycle detected in system set ordering constraints"
+        );
+
+        let mut sorted_sets: Vec<Option<SystemSetData>> = self.sets.drain(..).map(Some).collect();
+        for idx in order {
+            self.sets.push(
+                sorted_sets[idx]
+                    .take()
+                    .expect("topo-sort guarantees each set is present"),
+            );
+        }
+    }
+
+    /// Initialize all systems and build the dependency graph.
+    pub fn initialize(&mut self, world: &mut World) {
+        self.restore_flat_systems_to_sets();
+        self.apply_ordering();
+
+        for set in &mut self.sets {
+            for entry in &mut set.systems {
+                if !entry.initialized {
+                    entry.system.initialize(world);
+                    entry.initialized = true;
+                }
+            }
+        }
+
+        // Flatten all systems and build the dependency graph.
+        let mut all_systems: Vec<(String, SystemEntry)> = Vec::new();
+        for set in &mut self.sets {
+            let label = set.label.clone();
+            all_systems.extend(set.systems.drain(..).map(|entry| (label.clone(), entry)));
+        }
+        self.sets.clear();
+
+        let graph = {
+            let accesses: Vec<&Access> = all_systems
+                .iter()
+                .map(|(_, entry)| entry.system.access())
+                .collect();
+            let exclusive_flags = vec![false; all_systems.len()];
+            let ordering_edges = self.set_ordering_edges(&all_systems);
+            SystemGraph::build_with_extra_edges(&accesses, &exclusive_flags, &ordering_edges)
+        };
+
+        self.graph = Some(graph);
+        self.flat_systems = all_systems
+            .into_iter()
+            .map(|(set_label, entry)| FlatSystem {
+                set_label,
+                entry: SyncCell::new(entry),
+            })
+            .collect();
+    }
+
+    /// Run all systems, then flush all command queues.
+    pub fn run(&mut self, world: &mut World) {
+        if self.graph.is_some() && self.parallel {
+            self.run_parallel(world);
+        } else {
+            self.run_sequential(world);
+        }
+
+        self.flush_commands(world);
+
+        for system in &mut self.exclusive_systems {
+            system(world);
+        }
+    }
+
+    /// Run all systems with per-system timing. Returns (name, duration_us) pairs.
+    pub fn run_profiled(&mut self, world: &mut World) -> Vec<(String, f64)> {
+        let timings = self.run_sequential_profiled(world);
+
+        self.flush_commands(world);
+
+        for system in &mut self.exclusive_systems {
+            system(world);
+        }
+
+        timings
+    }
+
+    /// Sequential execution with per-system timing collection.
+    fn run_sequential_profiled(&mut self, world: &mut World) -> Vec<(String, f64)> {
+        let mut timings = Vec::new();
+        if !self.flat_systems.is_empty() {
+            for cell in &self.flat_systems {
+                let entry = unsafe { &mut *cell.entry.get() };
+                let system = &mut entry.system;
+                let name = system.name().to_string();
+                set_debug_access(system.access());
+                let start = std::time::Instant::now();
+                system.run(world);
+                let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
+                clear_debug_access();
+                for cid in system.consumer_ids() {
+                    world.clear_change_bits_for_consumer(cid);
+                }
+                timings.push((name, elapsed_us));
+            }
+        } else {
+            for set in &mut self.sets {
+                for entry in &mut set.systems {
+                    let system = &mut entry.system;
+                    let name = system.name().to_string();
+                    set_debug_access(system.access());
+                    let start = std::time::Instant::now();
+                    system.run(world);
+                    let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
+                    clear_debug_access();
+                    for cid in system.consumer_ids() {
+                        world.clear_change_bits_for_consumer(cid);
+                    }
+                    timings.push((name, elapsed_us));
+                }
+            }
+        }
+        timings
+    }
+
+    /// Sequential execution path (fallback or when no graph is built).
+    fn run_sequential(&mut self, world: &mut World) {
+        if !self.flat_systems.is_empty() {
+            for cell in &self.flat_systems {
+                let entry = unsafe { &mut *cell.entry.get() };
+                let system = &mut entry.system;
+                set_debug_access(system.access());
+                system.run(world);
+                clear_debug_access();
+                // Clear this system's per-consumer change bits.
+                for cid in system.consumer_ids() {
+                    world.clear_change_bits_for_consumer(cid);
+                }
+            }
+        } else {
+            for set in &mut self.sets {
+                for entry in &mut set.systems {
+                    let system = &mut entry.system;
+                    set_debug_access(system.access());
+                    system.run(world);
+                    clear_debug_access();
+                    for cid in system.consumer_ids() {
+                        world.clear_change_bits_for_consumer(cid);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Parallel execution using rayon and the dependency graph.
+    fn run_parallel(&mut self, world: &mut World) {
+        let graph = self.graph.as_ref().unwrap();
+        let n = graph.len();
+        if n == 0 {
+            return;
+        }
+
+        // Initialize atomic in-degree counters.
+        let remaining: Vec<AtomicUsize> = graph
+            .initial_in_degrees()
+            .into_iter()
+            .map(AtomicUsize::new)
+            .collect();
+        let scheduled: Vec<AtomicBool> = (0..n).map(|_| AtomicBool::new(false)).collect();
+        let completed = AtomicUsize::new(0);
+
+        let context = ParallelRunContext {
+            systems: &self.flat_systems,
+            cell: unsafe { UnsafeWorldCell::new(world) },
+            graph,
+            remaining: &remaining,
+            scheduled: &scheduled,
+            completed: &completed,
+        };
+
+        rayon::scope(|scope| {
+            for i in 0..n {
+                if remaining[i].load(Ordering::Acquire) == 0
+                    && !scheduled[i].swap(true, Ordering::AcqRel)
+                {
+                    spawn_system(scope, i, &context);
+                }
+            }
+        });
+
+        assert_eq!(
+            completed.load(Ordering::Acquire),
+            n,
+            "cycle detected in system dependency graph"
+        );
+    }
+
+    /// Flush command queues from all systems, looping until no more work.
+    fn flush_commands(&mut self, world: &mut World) {
+        for iteration in 0..8 {
+            let mut any_flushed = false;
+            for cell in &self.flat_systems {
+                let entry = unsafe { &mut *cell.entry.get() };
+                let system = &mut entry.system;
+                if system.flush_commands(world) {
+                    any_flushed = true;
+                }
+            }
+            if !any_flushed {
+                break;
+            }
+            if iteration == 7 {
+                panic!("command flush exceeded 8 iterations -- possible infinite loop");
+            }
+        }
+    }
+}
+
+struct ParallelRunContext<'scope> {
+    systems: &'scope [FlatSystem],
+    cell: UnsafeWorldCell<'scope>,
+    graph: &'scope SystemGraph,
+    remaining: &'scope [AtomicUsize],
+    scheduled: &'scope [AtomicBool],
+    completed: &'scope AtomicUsize,
+}
+
+/// Spawn a single system on the rayon scope, and when it completes,
+/// decrement dependents' counters and spawn any that become ready.
+fn spawn_system<'scope>(
+    scope: &rayon::Scope<'scope>,
+    index: usize,
+    context: &'scope ParallelRunContext<'scope>,
+) {
+    scope.spawn(move |scope| {
+        // SAFETY: Each system is accessed by exactly one thread at a time.
+        // The dependency graph guarantees that conflicting systems never run
+        // concurrently.
+        let entry = unsafe { &mut *context.systems[index].entry.get() };
+        let system = &mut entry.system;
+        set_debug_access(system.access());
+        // SAFETY: The scheduler guarantees non-aliasing via the dependency graph.
+        unsafe { system.run_unsafe(context.cell) };
+        clear_debug_access();
+
+        // Clear this system's per-consumer change bits.
+        // SAFETY: clear_change_bits_for_consumer only touches atomic bitvec words
+        // for this specific consumer, which no other system accesses concurrently.
+        for cid in system.consumer_ids() {
+            unsafe { context.cell.clear_change_bits_for_consumer(cid) };
+        }
+        context.completed.fetch_add(1, Ordering::AcqRel);
+
+        // Notify dependents.
+        for &dep in context.graph.dependents(index) {
+            let prev = context.remaining[dep].fetch_sub(1, Ordering::AcqRel);
+            if prev == 1 && !context.scheduled[dep].swap(true, Ordering::AcqRel) {
+                spawn_system(scope, dep, context);
+            }
+        }
+    });
+}
+
+impl Default for PhaseExecutor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+
+    struct InitCountingSystem {
+        initializes: Arc<AtomicUsize>,
+        runs: Arc<AtomicUsize>,
+        access: Access,
+    }
+
+    impl InitCountingSystem {
+        fn new(initializes: Arc<AtomicUsize>, runs: Arc<AtomicUsize>) -> Self {
+            Self {
+                initializes,
+                runs,
+                access: Access::new(),
+            }
+        }
+    }
+
+    impl System for InitCountingSystem {
+        fn name(&self) -> &str {
+            "InitCountingSystem"
+        }
+
+        fn access(&self) -> &Access {
+            &self.access
+        }
+
+        unsafe fn run_unsafe(&mut self, _world: UnsafeWorldCell<'_>) {
+            self.runs.fetch_add(1, Ordering::SeqCst);
+        }
+
+        fn initialize(&mut self, _world: &mut World) {
+            self.initializes.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn rebuilding_graph_after_adding_system_does_not_reinitialize_old_systems() {
+        let first_initializes = Arc::new(AtomicUsize::new(0));
+        let first_runs = Arc::new(AtomicUsize::new(0));
+        let second_initializes = Arc::new(AtomicUsize::new(0));
+        let second_runs = Arc::new(AtomicUsize::new(0));
+
+        let mut world = World::new();
+        let mut executor = PhaseExecutor::new();
+        executor.add_system(Box::new(InitCountingSystem::new(
+            first_initializes.clone(),
+            first_runs.clone(),
+        )));
+        executor.initialize(&mut world);
+        executor.run(&mut world);
+
+        executor.add_system(Box::new(InitCountingSystem::new(
+            second_initializes.clone(),
+            second_runs.clone(),
+        )));
+        executor.initialize(&mut world);
+        executor.run(&mut world);
+
+        assert_eq!(first_initializes.load(Ordering::SeqCst), 1);
+        assert_eq!(second_initializes.load(Ordering::SeqCst), 1);
+        assert_eq!(first_runs.load(Ordering::SeqCst), 2);
+        assert_eq!(second_runs.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn allocator_and_structural_allocation_access_build_scheduler_edge() {
+        let mut first = Access::new();
+        first.add_entity_allocator_write();
+        first.add_world_structural_allocation_write();
+
+        let mut second = Access::new();
+        second.add_entity_allocator_write();
+        second.add_world_structural_allocation_write();
+
+        let graph = SystemGraph::build(&[&first, &second], &[false, false]);
+        assert_eq!(graph.in_degree(0), 0);
+        assert_eq!(graph.in_degree(1), 1);
+        assert_eq!(graph.dependencies(1), &[0]);
+    }
+}

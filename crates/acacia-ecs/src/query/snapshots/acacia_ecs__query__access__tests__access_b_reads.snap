@@ -1,0 +1,6 @@
+---
+source: crates/acacia-ecs/src/query/access.rs
+assertion_line: 255
+expression: reads_b
+---
+[]

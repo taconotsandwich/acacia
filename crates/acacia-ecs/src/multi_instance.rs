@@ -1,0 +1,413 @@
+use std::alloc::Layout;
+use std::collections::HashMap;
+
+use acacia_core::{ComponentTypeId, Entity};
+
+use crate::blob_vec::BlobVec;
+
+/// Side-table storage for extra instances of multi-instance engine components.
+///
+/// The first instance of a component is always stored in the archetype table
+/// (via normal `add_component`), so existing `Query<&T>` and `get_component`
+/// work unchanged. Extra instances (2nd, 3rd, ...) are stored here in
+/// `BlobVec`s, avoiding archetype fragmentation.
+#[derive(Default)]
+pub struct MultiInstanceMap {
+    /// (entity, base ComponentTypeId) -> BlobVec of extra instances.
+    storage: HashMap<(Entity, ComponentTypeId), BlobVec>,
+    /// Per-entity index: entity -> set of base ComponentTypeIds with extras.
+    /// Avoids O(N) key scan on despawn.
+    entity_index: HashMap<Entity, Vec<ComponentTypeId>>,
+    /// base ComponentTypeId -> (layout, drop_fn, clone_fn) for creating new
+    /// BlobVecs and proper cleanup.
+    registered: HashMap<ComponentTypeId, InstanceLayout>,
+}
+
+struct InstanceLayout {
+    layout: Layout,
+    drop_fn: Option<unsafe fn(*mut u8)>,
+    clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+}
+
+impl MultiInstanceMap {
+    pub fn new() -> Self {
+        Self {
+            storage: HashMap::new(),
+            entity_index: HashMap::new(),
+            registered: HashMap::new(),
+        }
+    }
+
+    /// Register a component type for multi-instance use. Must be called before
+    /// `push_extra` for that type. Safe to call multiple times (idempotent).
+    pub fn register(
+        &mut self,
+        base_id: ComponentTypeId,
+        layout: Layout,
+        drop_fn: Option<unsafe fn(*mut u8)>,
+        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+    ) {
+        self.registered.entry(base_id).or_insert(InstanceLayout {
+            layout,
+            drop_fn,
+            clone_fn,
+        });
+    }
+
+    /// Push an extra instance for `entity`/`base_id`. Returns the extra index
+    /// (0-based among extras, i.e. the 2nd overall instance is extra 0).
+    ///
+    /// # Safety
+    ///
+    /// `data` must point to a valid, initialised value matching the layout
+    /// registered for `base_id`.
+    pub unsafe fn push_extra(
+        &mut self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        data: *const u8,
+    ) -> usize {
+        let il = self
+            .registered
+            .get(&base_id)
+            .expect("multi-instance type not registered");
+        let blob = self
+            .storage
+            .entry((entity, base_id))
+            .or_insert_with(|| BlobVec::new(il.layout, il.drop_fn, il.clone_fn));
+        unsafe { blob.push(data) };
+        // Update entity index.
+        let bases = self.entity_index.entry(entity).or_default();
+        if !bases.contains(&base_id) {
+            bases.push(base_id);
+        }
+        blob.len() - 1
+    }
+
+    /// Return the number of extra instances for `entity`/`base_id`.
+    pub fn extra_count(&self, entity: Entity, base_id: ComponentTypeId) -> usize {
+        self.storage
+            .get(&(entity, base_id))
+            .map(|b| b.len())
+            .unwrap_or(0)
+    }
+
+    /// Return a pointer to extra instance at `extra_index`. Returns `None` if
+    /// the index is out of range or no extras exist.
+    pub fn get_extra(
+        &self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        extra_index: usize,
+    ) -> Option<*const u8> {
+        let blob = self.storage.get(&(entity, base_id))?;
+        if extra_index >= blob.len() {
+            return None;
+        }
+        Some(blob.get(extra_index))
+    }
+
+    /// Remove extra instance at `extra_index` (swap-remove). Returns true if
+    /// removed. The BlobVec handles dropping the value.
+    pub fn remove_extra(
+        &mut self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        extra_index: usize,
+    ) -> bool {
+        let blob = match self.storage.get_mut(&(entity, base_id)) {
+            Some(b) => b,
+            None => return false,
+        };
+        if extra_index >= blob.len() {
+            return false;
+        }
+        blob.swap_remove(extra_index);
+        // Clean up empty storage.
+        if blob.is_empty() {
+            self.storage.remove(&(entity, base_id));
+            if let Some(bases) = self.entity_index.get_mut(&entity) {
+                bases.retain(|id| *id != base_id);
+                if bases.is_empty() {
+                    self.entity_index.remove(&entity);
+                }
+            }
+        }
+        true
+    }
+
+    /// Remove all extra instances for an entity (called on despawn). BlobVec
+    /// drop handles calling drop_fn on each value.
+    pub fn remove_entity(&mut self, entity: Entity) {
+        if let Some(bases) = self.entity_index.remove(&entity) {
+            for base_id in bases {
+                self.storage.remove(&(entity, base_id));
+                // BlobVec::drop handles calling drop_fn on remaining elements.
+            }
+        }
+    }
+
+    /// Return all base types that have extras on `entity`.
+    pub fn entity_base_types(&self, entity: Entity) -> &[ComponentTypeId] {
+        self.entity_index
+            .get(&entity)
+            .map(|v| v.as_slice())
+            .unwrap_or(&[])
+    }
+
+    /// Iterate all entities that have extras for `base_id`, yielding
+    /// `(Entity, &BlobVec)` pairs.
+    pub fn iter_extras_for_type(
+        &self,
+        base_id: ComponentTypeId,
+    ) -> impl Iterator<Item = (Entity, &BlobVec)> {
+        self.storage
+            .iter()
+            .filter(move |((_, bid), _)| *bid == base_id)
+            .map(|((entity, _), blob)| (*entity, blob))
+    }
+
+    /// Deep-clone all extra instance data. Used by `World::snapshot()`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if any BlobVec was not created with a `clone_fn`.
+    pub fn clone_deep(&self) -> Self {
+        let mut cloned = Self {
+            storage: HashMap::new(),
+            entity_index: self.entity_index.clone(),
+            registered: HashMap::new(),
+        };
+        // Clone registered layouts.
+        for (&id, il) in &self.registered {
+            cloned.registered.insert(
+                id,
+                InstanceLayout {
+                    layout: il.layout,
+                    drop_fn: il.drop_fn,
+                    clone_fn: il.clone_fn,
+                },
+            );
+        }
+        // Clone BlobVecs.
+        for (&key, blob) in &self.storage {
+            cloned.storage.insert(key, blob.clone_from());
+        }
+        cloned
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ptr;
+
+    use super::*;
+
+    fn entity(index: u32, gen: u32) -> Entity {
+        Entity::new(index, gen)
+    }
+
+    fn drop_fn_for<T: 'static>() -> Option<unsafe fn(*mut u8)> {
+        if std::mem::needs_drop::<T>() {
+            Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
+        } else {
+            None
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct TestComp {
+        value: u32,
+    }
+
+    #[test]
+    fn push_and_get_extras() {
+        let mut map = MultiInstanceMap::new();
+        let e = entity(0, 1);
+        let base = ComponentTypeId::next_dynamic();
+
+        map.register(
+            base,
+            Layout::new::<TestComp>(),
+            drop_fn_for::<TestComp>(),
+            None,
+        );
+
+        let a = TestComp { value: 10 };
+        let b = TestComp { value: 20 };
+        unsafe {
+            assert_eq!(map.push_extra(e, base, &a as *const _ as *const u8), 0);
+            assert_eq!(map.push_extra(e, base, &b as *const _ as *const u8), 1);
+        }
+
+        assert_eq!(map.extra_count(e, base), 2);
+
+        let ptr0 = map.get_extra(e, base, 0).unwrap();
+        let ptr1 = map.get_extra(e, base, 1).unwrap();
+        unsafe {
+            assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 10 });
+            assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 20 });
+        }
+    }
+
+    #[test]
+    fn remove_extra_swap_removes() {
+        let mut map = MultiInstanceMap::new();
+        let e = entity(1, 1);
+        let base = ComponentTypeId::next_dynamic();
+
+        map.register(
+            base,
+            Layout::new::<TestComp>(),
+            drop_fn_for::<TestComp>(),
+            None,
+        );
+
+        let vals = [
+            TestComp { value: 1 },
+            TestComp { value: 2 },
+            TestComp { value: 3 },
+        ];
+        unsafe {
+            for v in &vals {
+                map.push_extra(e, base, v as *const _ as *const u8);
+            }
+        }
+
+        // Remove index 0 (value 1) — value 3 moves to index 0.
+        assert!(map.remove_extra(e, base, 0));
+        assert_eq!(map.extra_count(e, base), 2);
+
+        let ptr0 = map.get_extra(e, base, 0).unwrap();
+        let ptr1 = map.get_extra(e, base, 1).unwrap();
+        unsafe {
+            assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 3 });
+            assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 2 });
+        }
+    }
+
+    #[test]
+    fn remove_extra_cleans_empty() {
+        let mut map = MultiInstanceMap::new();
+        let e = entity(2, 1);
+        let base = ComponentTypeId::next_dynamic();
+
+        map.register(
+            base,
+            Layout::new::<TestComp>(),
+            drop_fn_for::<TestComp>(),
+            None,
+        );
+
+        let v = TestComp { value: 42 };
+        unsafe {
+            map.push_extra(e, base, &v as *const _ as *const u8);
+        }
+
+        assert!(map.remove_extra(e, base, 0));
+        assert_eq!(map.extra_count(e, base), 0);
+        assert!(map.entity_base_types(e).is_empty());
+    }
+
+    #[test]
+    fn remove_entity_cleans_all() {
+        let mut map = MultiInstanceMap::new();
+        let e = entity(3, 1);
+        let base_a = ComponentTypeId::next_dynamic();
+        let base_b = ComponentTypeId::next_dynamic();
+
+        map.register(
+            base_a,
+            Layout::new::<TestComp>(),
+            drop_fn_for::<TestComp>(),
+            None,
+        );
+        map.register(
+            base_b,
+            Layout::new::<TestComp>(),
+            drop_fn_for::<TestComp>(),
+            None,
+        );
+
+        let v = TestComp { value: 1 };
+        unsafe {
+            map.push_extra(e, base_a, &v as *const _ as *const u8);
+            map.push_extra(e, base_b, &v as *const _ as *const u8);
+        }
+
+        map.remove_entity(e);
+
+        assert_eq!(map.extra_count(e, base_a), 0);
+        assert_eq!(map.extra_count(e, base_b), 0);
+        assert!(map.entity_base_types(e).is_empty());
+    }
+
+    #[test]
+    fn remove_out_of_range() {
+        let mut map = MultiInstanceMap::new();
+        let e = entity(4, 1);
+        let base = ComponentTypeId::next_dynamic();
+
+        map.register(
+            base,
+            Layout::new::<TestComp>(),
+            drop_fn_for::<TestComp>(),
+            None,
+        );
+
+        let v = TestComp { value: 1 };
+        unsafe {
+            map.push_extra(e, base, &v as *const _ as *const u8);
+        }
+
+        assert!(!map.remove_extra(e, base, 5));
+    }
+
+    #[test]
+    fn no_extras_returns_zero() {
+        let map = MultiInstanceMap::new();
+        let e = entity(5, 1);
+        let base = ComponentTypeId::next_dynamic();
+
+        assert_eq!(map.extra_count(e, base), 0);
+        assert!(map.get_extra(e, base, 0).is_none());
+    }
+
+    #[test]
+    fn drop_called_on_remove_entity() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        use std::sync::Arc;
+
+        struct DropTracker {
+            counter: Arc<AtomicU32>,
+        }
+        impl Drop for DropTracker {
+            fn drop(&mut self) {
+                self.counter.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+
+        let counter = Arc::new(AtomicU32::new(0));
+        let mut map = MultiInstanceMap::new();
+        let e = entity(6, 1);
+        let base = ComponentTypeId::next_dynamic();
+
+        let drop_fn: unsafe fn(*mut u8) =
+            |ptr| unsafe { ptr::drop_in_place(ptr as *mut DropTracker) };
+        map.register(base, Layout::new::<DropTracker>(), Some(drop_fn), None);
+
+        for _ in 0..3 {
+            let val = DropTracker {
+                counter: counter.clone(),
+            };
+            unsafe {
+                map.push_extra(e, base, &val as *const _ as *const u8);
+            }
+            std::mem::forget(val);
+        }
+
+        assert_eq!(counter.load(Ordering::Relaxed), 0);
+        map.remove_entity(e);
+        assert_eq!(counter.load(Ordering::Relaxed), 3);
+    }
+}

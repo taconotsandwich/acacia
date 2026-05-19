@@ -1,0 +1,453 @@
+[[types]]
+name = "HandleState"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+namespace = "Acacia.Engine"
+variants = ["NotLoaded", "Loading", "Loaded", "Failed", "Missing"]
+
+[[functions]]
+name = "acacia_asset_load"
+returns = "StatusCode"
+params = [
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Load an asset by key string. Returns a handle via out_handle."
+
+[[functions]]
+name = "acacia_asset_load_ref"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Load an asset by stable asset ID. Returns a handle via out_handle."
+
+[[functions]]
+name = "acacia_asset_type_name_ref"
+returns = "i32"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Get the catalog type name for an asset ID."
+
+[[functions]]
+name = "acacia_asset_type_compatible_ref"
+returns = "i32"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "type_name_ptr", type = "*const u8" },
+    { name = "type_name_len", type = "i32" },
+]
+doc = "Check whether an asset ID's catalog type is compatible with a C# asset wrapper type."
+
+[[functions]]
+name = "acacia_asset_path_ref"
+returns = "i32"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Get the first catalog path/key for an asset ID."
+
+[[functions]]
+name = "acacia_asset_dependency_count_ref"
+returns = "i32"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Return the number of catalog dependencies declared for an asset ID."
+
+[[functions]]
+name = "acacia_asset_dependency_ref"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "index", type = "i32" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Copy one catalog dependency asset ID into a 16-byte UUID buffer."
+
+[[functions]]
+name = "acacia_asset_dependent_count_ref"
+returns = "i32"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Return the number of catalog assets that depend on an asset ID."
+
+[[functions]]
+name = "acacia_asset_dependent_ref"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "index", type = "i32" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Copy one dependent asset ID into a 16-byte UUID buffer."
+
+[[functions]]
+name = "acacia_asset_reload_ref"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "data_ptr", type = "*const u8" },
+    { name = "data_len", type = "i32" },
+]
+doc = "Reload an already tracked asset from raw bytes using its registered loader."
+
+[[functions]]
+name = "acacia_asset_load_label"
+returns = "StatusCode"
+params = [
+    { name = "label_ptr", type = "*const u8" },
+    { name = "label_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Load all assets with a label. Returns a group handle via out_handle."
+
+[[functions]]
+name = "acacia_handle_state"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Get the loading state of an asset handle."
+
+[[functions]]
+name = "acacia_handle_progress"
+returns = "f32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Get the loading progress of a group handle (0.0 to 1.0)."
+
+[[functions]]
+name = "acacia_handle_error"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Get the loading error message for an asset handle."
+
+[[functions]]
+name = "acacia_binary_asset_len"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Get the byte length of a loaded BinaryAsset."
+
+[[functions]]
+name = "acacia_binary_asset_bytes"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Copy loaded BinaryAsset bytes."
+
+[[functions]]
+name = "acacia_text_asset_text"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Copy loaded TextAsset UTF-8 text."
+
+[[functions]]
+name = "acacia_texture_asset_width"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Width of a loaded TextureAsset."
+
+[[functions]]
+name = "acacia_texture_asset_height"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Height of a loaded TextureAsset."
+
+[[functions]]
+name = "acacia_texture_asset_format"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Format of a loaded TextureAsset."
+
+[[functions]]
+name = "acacia_texture_asset_mip_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Mip count of a loaded TextureAsset."
+
+[[functions]]
+name = "acacia_mesh_asset_vertex_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Vertex count of a loaded MeshAsset."
+
+[[functions]]
+name = "acacia_mesh_asset_index_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Index count of a loaded MeshAsset."
+
+[[functions]]
+name = "acacia_mesh_asset_bounds"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut f32" },
+]
+doc = "Copy loaded MeshAsset bounds as min xyz followed by max xyz."
+
+[[functions]]
+name = "acacia_audio_clip_duration"
+returns = "f64"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Duration of a loaded AudioClipAsset."
+
+[[functions]]
+name = "acacia_audio_clip_channels"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Channel count of a loaded AudioClipAsset."
+
+[[functions]]
+name = "acacia_audio_clip_sample_rate"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Sample rate of a loaded AudioClipAsset."
+
+[[functions]]
+name = "acacia_audio_clip_load_type"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Load type of a loaded AudioClipAsset: 0 buffer, 1 streaming."
+
+[[functions]]
+name = "acacia_shader_asset_name"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Copy loaded ShaderAsset name."
+
+[[functions]]
+name = "acacia_shader_asset_entry_point_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Entry point count of a loaded ShaderAsset."
+
+[[functions]]
+name = "acacia_material_asset_base_color"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut f32" },
+]
+doc = "Copy loaded MaterialAsset base color as RGBA floats."
+
+[[functions]]
+name = "acacia_material_asset_metallic"
+returns = "f32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Metallic value of a loaded MaterialAsset."
+
+[[functions]]
+name = "acacia_material_asset_roughness"
+returns = "f32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Roughness value of a loaded MaterialAsset."
+
+[[functions]]
+name = "acacia_animation_clip_duration"
+returns = "f32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Duration of a loaded AnimationClipAsset."
+
+[[functions]]
+name = "acacia_animation_clip_sample_rate"
+returns = "f32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Sample rate of a loaded AnimationClipAsset."
+
+[[functions]]
+name = "acacia_animation_clip_track_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Track count of a loaded AnimationClipAsset."
+
+[[functions]]
+name = "acacia_handle_release"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release an asset handle, decrementing its reference count."
+
+[[functions]]
+name = "acacia_handle_add_ref"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Add a reference to an asset handle."
+
+[[functions]]
+name = "acacia_group_is_complete"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Check if all assets in a group are loaded. Returns 1 if complete."
+
+[[functions]]
+name = "acacia_group_has_failed"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Check if any asset in a group has failed. Returns 1 if failed."
+
+[[functions]]
+name = "acacia_group_total_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Number of assets in a group."
+
+[[functions]]
+name = "acacia_group_loaded_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Number of successfully loaded assets in a group."
+
+[[functions]]
+name = "acacia_group_failed_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Number of failed assets in a group."
+
+[[functions]]
+name = "acacia_group_error_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Number of detailed errors currently available for a group."
+
+[[functions]]
+name = "acacia_group_error_id"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "i32" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Copy the failed asset ID for a group error into a 16-byte UUID buffer."
+
+[[functions]]
+name = "acacia_group_error_message"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "i32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Get the loading error message for a failed asset in a group."
+
+[[functions]]
+name = "acacia_group_dispose"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Dispose a group handle, releasing all asset references."
+
+[[functions]]
+name = "acacia_asset_preload"
+returns = "StatusCode"
+params = [
+    { name = "label_ptr", type = "*const u8" },
+    { name = "label_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Preload all assets matching a label at critical priority. Returns a group handle via out_handle."
+
+[[functions]]
+name = "acacia_asset_load_group"
+returns = "StatusCode"
+params = [
+    { name = "group_id", type = "u32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Load all assets in a content group by group ID. Returns a group handle via out_handle."
+
+[[functions]]
+name = "acacia_asset_add_catalog"
+returns = "StatusCode"
+params = [
+    { name = "data_ptr", type = "*const u8" },
+    { name = "data_len", type = "i32" },
+]
+doc = "Add a DLC catalog from binary data to the asset server."
+
+[[functions]]
+name = "acacia_asset_unload_label"
+returns = "i32"
+params = [
+    { name = "label_ptr", type = "*const u8" },
+    { name = "label_len", type = "i32" },
+]
+doc = "Unload all cached assets matching a label. Returns the number of assets unloaded."

@@ -1,0 +1,205 @@
+[[types]]
+name = "ColliderProps"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "offset", type = "Vec3" },
+    { name = "friction", type = "f32" },
+    { name = "restitution", type = "f32" },
+    { name = "density", type = "f32" },
+    { name = "contact_skin", type = "f32" },
+    { name = "is_trigger", type = "u8" },
+    { name = "friction_combine", type = "u8" },
+    { name = "restitution_combine", type = "u8" },
+]
+
+[[types]]
+name = "BoxCollider"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiBoxCollider"
+fields = [
+    { name = "half_extents", type = "Vec3" },
+]
+
+[[types]]
+name = "SphereCollider"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiSphereCollider"
+fields = [
+    { name = "radius", type = "f32" },
+]
+
+[[types]]
+name = "CapsuleCollider"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiCapsuleCollider"
+fields = [
+    { name = "half_height", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[types]]
+name = "CylinderCollider"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiCylinderCollider"
+fields = [
+    { name = "half_height", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[types]]
+name = "ConeCollider"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiConeCollider"
+fields = [
+    { name = "half_height", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_collider_props_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ColliderProps" },
+]
+doc = "Read the ColliderProps component from an entity."
+
+[[functions]]
+name = "acacia_collider_props_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ColliderProps" },
+]
+doc = "Write the ColliderProps component on an entity."
+
+[[functions]]
+name = "acacia_collider_get_type"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Get the collider shape type discriminant."
+
+[[functions]]
+name = "acacia_box_collider_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut BoxCollider" },
+]
+doc = "Read box collider shape data."
+
+[[functions]]
+name = "acacia_box_collider_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const BoxCollider" },
+]
+doc = "Write box collider shape data."
+
+[[functions]]
+name = "acacia_sphere_collider_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut SphereCollider" },
+]
+doc = "Read sphere collider shape data."
+
+[[functions]]
+name = "acacia_sphere_collider_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const SphereCollider" },
+]
+doc = "Write sphere collider shape data."
+
+[[functions]]
+name = "acacia_capsule_collider_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut CapsuleCollider" },
+]
+doc = "Read capsule collider shape data."
+
+[[functions]]
+name = "acacia_capsule_collider_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const CapsuleCollider" },
+]
+doc = "Write capsule collider shape data."
+
+[[functions]]
+name = "acacia_cylinder_collider_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut CylinderCollider" },
+]
+doc = "Read cylinder collider shape data."
+
+[[functions]]
+name = "acacia_cylinder_collider_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const CylinderCollider" },
+]
+doc = "Write cylinder collider shape data."
+
+[[functions]]
+name = "acacia_cone_collider_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ConeCollider" },
+]
+doc = "Read cone collider shape data."
+
+[[functions]]
+name = "acacia_cone_collider_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ConeCollider" },
+]
+doc = "Write cone collider shape data."
+
+[[functions]]
+name = "acacia_trimesh_collider_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "vertices_ptr", type = "*const f32" },
+    { name = "vertex_count", type = "i32" },
+    { name = "indices_ptr", type = "*const u32" },
+    { name = "triangle_count", type = "i32" },
+]
+doc = "Set a triangle mesh collider from raw vertex and index data."
+
+[[functions]]
+name = "acacia_heightfield_collider_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "heights_ptr", type = "*const f32" },
+    { name = "rows", type = "i32" },
+    { name = "cols", type = "i32" },
+    { name = "scale_x", type = "f32" },
+    { name = "scale_y", type = "f32" },
+    { name = "scale_z", type = "f32" },
+]
+doc = "Set a heightfield collider from a grid of height samples."

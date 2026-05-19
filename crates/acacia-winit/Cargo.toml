@@ -1,0 +1,16 @@
+[package]
+name = "acacia-winit"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-window = { path = "../acacia-window" }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-input = { path = "../acacia-input" }
+acacia-render = { path = "../acacia-render" }
+winit = { workspace = true, features = ["android-native-activity"] }
+thiserror.workspace = true
+
+[dev-dependencies]

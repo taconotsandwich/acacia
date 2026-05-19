@@ -1,0 +1,103 @@
+use crate::schema::{parse_asset_ref, FieldDesc, TypeDef, TypeKind};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldSize {
+    Fixed(usize),
+    PlatformDependent,
+}
+
+pub fn primitive_size(ty: &str) -> Option<usize> {
+    match ty {
+        "f32" | "u32" | "i32" => Some(4),
+        "f64" | "u64" => Some(8),
+        "u16" => Some(2),
+        "u8" | "bool" => Some(1),
+        _ => None,
+    }
+}
+
+pub fn field_size(ty: &str, all_types: &[TypeDef]) -> FieldSize {
+    if parse_asset_ref(ty).is_some() {
+        return FieldSize::Fixed(16);
+    }
+    match primitive_size(ty) {
+        Some(n) => FieldSize::Fixed(n),
+        None if ty == "usize" => FieldSize::PlatformDependent,
+        None => {
+            if let Some(t) = all_types.iter().find(|t| t.name == ty) {
+                match t.kind {
+                    TypeKind::Struct => compute_struct_size(&t.fields, all_types),
+                    TypeKind::Enum => FieldSize::Fixed(primitive_size(&t.repr).unwrap_or(4)),
+                    TypeKind::Primitive => unreachable!(),
+                }
+            } else {
+                FieldSize::Fixed(0)
+            }
+        }
+    }
+}
+
+pub fn compute_struct_size(fields: &[FieldDesc], all_types: &[TypeDef]) -> FieldSize {
+    let mut offset = 0usize;
+    let mut max_align = 1usize;
+    for field in fields {
+        let align = field_alignment(&field.ty, all_types);
+        let size = match field_size(&field.ty, all_types) {
+            FieldSize::Fixed(n) => n,
+            FieldSize::PlatformDependent => return FieldSize::PlatformDependent,
+        };
+        offset = align_to(offset, align);
+        offset += size;
+        max_align = max_align.max(align);
+    }
+    if max_align > 1 {
+        offset = align_to(offset, max_align);
+    }
+    FieldSize::Fixed(offset)
+}
+
+pub fn field_alignment(ty: &str, all_types: &[TypeDef]) -> usize {
+    if parse_asset_ref(ty).is_some() {
+        return 1;
+    }
+    if let Some(size) = primitive_size(ty) {
+        return size;
+    }
+    if let Some(t) = all_types.iter().find(|t| t.name == ty) {
+        match t.kind {
+            TypeKind::Struct => t
+                .fields
+                .iter()
+                .map(|f| field_alignment(&f.ty, all_types))
+                .max()
+                .unwrap_or(1),
+            TypeKind::Enum => primitive_size(&t.repr).unwrap_or(4),
+            TypeKind::Primitive => primitive_size(&t.name).unwrap_or(1),
+        }
+    } else {
+        1
+    }
+}
+
+fn align_to(offset: usize, align: usize) -> usize {
+    if align <= 1 {
+        offset
+    } else {
+        offset.div_ceil(align) * align
+    }
+}
+
+pub fn to_snake_case(s: &str) -> String {
+    let mut result = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if ch.is_uppercase() && i > 0 {
+            result.push('_');
+        }
+        result.push(ch.to_lowercase().next().unwrap());
+    }
+    result
+}
+
+pub fn to_screaming_snake_case(s: &str) -> String {
+    to_snake_case(s).to_uppercase()
+}

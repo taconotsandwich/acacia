@@ -1,0 +1,23 @@
+---
+source: crates/acacia-input/tests/input_phase_gate.rs
+assertion_line: 401
+expression: stable
+---
+{
+  "frame": 1,
+  "timestamp": 0.016666666666666666,
+  "actions": [
+    {
+      "action_name": "Jump",
+      "phase": "Started",
+      "value": {
+        "Bool": true
+      }
+    },
+    {
+      "action_name": "Move",
+      "phase": "Waiting",
+      "value": "None"
+    }
+  ]
+}

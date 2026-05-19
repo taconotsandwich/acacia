@@ -1,0 +1,281 @@
+use acacia_core::{ComponentTypeId, Entity};
+use acacia_ecs::{Resource, World};
+
+use crate::ffi::world_ptr::{with_world, with_world_mut};
+use crate::script_commands::{push_command, CoreCommand};
+use crate::status::StatusCode;
+use crate::types::FfiEntity;
+
+pub fn ffi_entity(entity: Entity) -> FfiEntity {
+    FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64)
+}
+
+pub fn entity(ffi: FfiEntity) -> Entity {
+    Entity::from(ffi)
+}
+
+pub fn read_world<T>(f: impl FnOnce(&World) -> T) -> Option<T> {
+    with_world(f)
+}
+
+pub fn write_world<T>(f: impl FnOnce(&mut World) -> T) -> Option<T> {
+    with_world_mut(f)
+}
+
+pub fn read_resource<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Result<T, StatusCode> {
+    with_world(|world| world.get_resource::<R>().map(f))
+        .flatten()
+        .ok_or(StatusCode::InternalError)
+}
+
+pub fn read_resource_optional<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Option<Option<T>> {
+    with_world(|world| world.get_resource::<R>().map(f))
+}
+
+pub fn read_resource_or_default<R: Resource + Default, T>(f: impl FnOnce(&R) -> T) -> Option<T> {
+    with_world(|world| {
+        if let Some(resource) = world.get_resource::<R>() {
+            f(resource)
+        } else {
+            f(&R::default())
+        }
+    })
+}
+
+pub fn write_resource<R: Resource, T>(f: impl FnOnce(&mut R) -> T) -> Result<T, StatusCode> {
+    with_world_mut(|world| world.get_resource_mut::<R>().map(f))
+        .flatten()
+        .ok_or(StatusCode::InternalError)
+}
+
+pub fn write_resource_optional<R: Resource, T>(f: impl FnOnce(&mut R) -> T) -> Option<Option<T>> {
+    with_world_mut(|world| world.get_resource_mut::<R>().map(f))
+}
+
+pub fn spawn_entity() -> Result<Entity, StatusCode> {
+    with_world_mut(World::spawn).ok_or(StatusCode::InternalError)
+}
+
+pub fn is_alive(entity: Entity) -> Result<bool, StatusCode> {
+    with_world(|world| world.is_alive(entity)).ok_or(StatusCode::InternalError)
+}
+
+pub fn despawn_entity(entity: Entity) -> Result<bool, StatusCode> {
+    with_world_mut(|world| world.despawn(entity)).ok_or(StatusCode::InternalError)
+}
+
+pub fn read_component<C: 'static, T>(
+    entity: Entity,
+    f: impl FnOnce(&C) -> T,
+) -> Result<T, StatusCode> {
+    with_world(|world| {
+        if !world.is_alive(entity) {
+            return Err(StatusCode::EntityDead);
+        }
+        world
+            .get_component::<C>(entity)
+            .map(f)
+            .ok_or(StatusCode::ComponentNotFound)
+    })
+    .unwrap_or(Err(StatusCode::InternalError))
+}
+
+pub fn write_component<C: 'static, T>(
+    entity: Entity,
+    f: impl FnOnce(&mut C) -> T,
+) -> Result<T, StatusCode> {
+    with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            return Err(StatusCode::EntityDead);
+        }
+        world
+            .get_component_mut::<C>(entity)
+            .map(f)
+            .ok_or(StatusCode::ComponentNotFound)
+    })
+    .unwrap_or(Err(StatusCode::InternalError))
+}
+
+pub fn insert_component<C: 'static>(entity: Entity, component: C) -> StatusCode {
+    with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        world.add_component(entity, component);
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub fn read_dynamic_component(
+    entity: Entity,
+    component_id: ComponentTypeId,
+    out_buf: *mut u8,
+    buf_len: usize,
+) -> StatusCode {
+    with_world(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        let Some(info) = world.component_registry().get(component_id) else {
+            return StatusCode::ComponentNotFound;
+        };
+        if buf_len < info.layout.size() {
+            return StatusCode::InvalidArgument;
+        }
+        match unsafe { world.get_component_bytes_by_id(entity, component_id, out_buf, buf_len) } {
+            Some(_) => StatusCode::Ok,
+            None => StatusCode::ComponentNotFound,
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub unsafe fn insert_dynamic_component(
+    entity: Entity,
+    component_id: ComponentTypeId,
+    data: *const u8,
+    data_len: usize,
+) -> StatusCode {
+    with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        match unsafe { world.add_component_by_id(entity, component_id, data, data_len) } {
+            Ok(()) => StatusCode::Ok,
+            Err("entity is dead") => StatusCode::EntityDead,
+            Err("component type not registered") => StatusCode::ComponentNotFound,
+            Err("data size mismatch") => StatusCode::InvalidArgument,
+            Err(_) => StatusCode::InternalError,
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub fn remove_dynamic_component(entity: Entity, component_id: ComponentTypeId) -> StatusCode {
+    with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        match world.remove_component_by_id(entity, component_id) {
+            Ok(_) => StatusCode::Ok,
+            Err("entity is dead") => StatusCode::EntityDead,
+            Err(_) => StatusCode::InternalError,
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub unsafe fn add_dynamic_instance(
+    entity: Entity,
+    component_id: ComponentTypeId,
+    data: *const u8,
+    data_len: usize,
+) -> Result<usize, StatusCode> {
+    with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            return Err(StatusCode::EntityDead);
+        }
+        match unsafe { world.add_instance_by_id(entity, component_id, data, data_len) } {
+            Ok(index) => Ok(index),
+            Err("entity is dead") => Err(StatusCode::EntityDead),
+            Err("component type not registered") => Err(StatusCode::ComponentNotFound),
+            Err("data size mismatch") => Err(StatusCode::InvalidArgument),
+            Err(_) => Err(StatusCode::InternalError),
+        }
+    })
+    .unwrap_or(Err(StatusCode::InternalError))
+}
+
+pub fn dynamic_instance_count(
+    entity: Entity,
+    component_id: ComponentTypeId,
+) -> Result<usize, StatusCode> {
+    with_world(|world| Ok(world.get_instance_count_by_id(entity, component_id)))
+        .unwrap_or(Err(StatusCode::InternalError))
+}
+
+pub fn read_dynamic_instance(
+    entity: Entity,
+    component_id: ComponentTypeId,
+    instance_index: usize,
+    out_buf: *mut u8,
+    buf_len: usize,
+) -> StatusCode {
+    with_world(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        match unsafe {
+            world.get_instance_by_id(entity, component_id, instance_index, out_buf, buf_len)
+        } {
+            Ok(()) => StatusCode::Ok,
+            Err(msg) if msg.contains("not found") || msg.contains("not registered") => {
+                StatusCode::ComponentNotFound
+            }
+            Err(msg) if msg.contains("too small") || msg.contains("out of range") => {
+                StatusCode::InvalidArgument
+            }
+            Err(_) => StatusCode::InternalError,
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub fn remove_dynamic_instance(
+    entity: Entity,
+    component_id: ComponentTypeId,
+    extra_index: usize,
+) -> StatusCode {
+    with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        if world.remove_instance_by_id(entity, component_id, extra_index) {
+            StatusCode::Ok
+        } else {
+            StatusCode::ComponentNotFound
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub fn set_parent(child: Entity, parent: Entity) -> StatusCode {
+    with_world_mut(|world| {
+        if !world.is_alive(child) || !world.is_alive(parent) {
+            return StatusCode::EntityDead;
+        }
+        if child == parent {
+            return StatusCode::InvalidArgument;
+        }
+        world.set_parent(child, parent);
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub fn remove_parent(child: Entity) -> StatusCode {
+    with_world_mut(|world| {
+        if !world.is_alive(child) {
+            return StatusCode::EntityDead;
+        }
+        world.remove_parent(child);
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub fn set_active(entity: Entity, active: bool) -> StatusCode {
+    with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        world.set_active(entity, active);
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+pub fn enqueue(command: CoreCommand) {
+    push_command(command);
+}

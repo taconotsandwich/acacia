@@ -1,0 +1,25 @@
+use acacia_core::Entity;
+use acacia_ecs::Component;
+use acacia_loader::Handle;
+
+use crate::document::UIDocument;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenderMode {
+    ScreenSpaceOverlay,
+    ScreenSpaceCamera,
+    WorldSpace,
+}
+
+#[derive(Component)]
+pub struct UICanvas {
+    pub document: Handle<UIDocument>,
+    pub mode: RenderMode,
+    pub sort_order: i32,
+    /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
+    pub target_camera: Option<Entity>,
+    pub pixels_per_unit: f32,
+    pub world_size: [f32; 2],
+    pub depth_test: bool,
+    pub face_camera: bool,
+}

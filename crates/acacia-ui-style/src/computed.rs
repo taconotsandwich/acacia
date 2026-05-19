@@ -1,0 +1,112 @@
+use crate::property::{
+    AlignItems, BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents, Position,
+    Sides, TextAlign, TrackSize, Transition,
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ComputedStyle {
+    pub display: Display,
+    pub flex_direction: FlexDirection,
+    pub justify_content: JustifyContent,
+    pub align_items: AlignItems,
+    pub flex_grow: f32,
+    pub flex_shrink: f32,
+    pub flex_basis: LengthPercentageAuto,
+    pub flex_wrap: FlexWrap,
+    pub gap: LengthPercentage,
+
+    pub width: LengthPercentageAuto,
+    pub height: LengthPercentageAuto,
+    pub min_width: LengthPercentageAuto,
+    pub max_width: LengthPercentageAuto,
+    pub min_height: LengthPercentageAuto,
+    pub max_height: LengthPercentageAuto,
+
+    pub margin: Sides<LengthPercentageAuto>,
+    pub padding: Sides<LengthPercentage>,
+    pub border_width: Sides<LengthPercentage>,
+
+    pub color: Color,
+    pub background_color: Color,
+    pub border_color: Color,
+    pub border_radius: Corners<LengthPercentage>,
+
+    pub opacity: f32,
+
+    pub font_family: String,
+    pub font_size: f32,
+    pub font_weight: u16,
+    pub line_height: f32,
+
+    pub text_align: TextAlign,
+    pub overflow: Overflow,
+    pub pointer_events: PointerEvents,
+    pub cursor: Cursor,
+
+    pub grid_template_columns: Vec<TrackSize>,
+    pub grid_template_rows: Vec<TrackSize>,
+    pub grid_column: GridLine,
+    pub grid_row: GridLine,
+
+    pub position: Position,
+
+    pub transition: Vec<Transition>,
+    pub background_image: String,
+    pub box_shadow: Vec<BoxShadow>,
+}
+
+impl Default for ComputedStyle {
+    fn default() -> Self {
+        Self {
+            display: Display::Block,
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::FlexStart,
+            align_items: AlignItems::Stretch,
+            flex_grow: 0.0,
+            flex_shrink: 1.0,
+            flex_basis: LengthPercentageAuto::Auto,
+            flex_wrap: FlexWrap::NoWrap,
+            gap: LengthPercentage::Px(0.0),
+
+            width: LengthPercentageAuto::Auto,
+            height: LengthPercentageAuto::Auto,
+            min_width: LengthPercentageAuto::Auto,
+            max_width: LengthPercentageAuto::Auto,
+            min_height: LengthPercentageAuto::Auto,
+            max_height: LengthPercentageAuto::Auto,
+
+            margin: Sides::all(LengthPercentageAuto::Px(0.0)),
+            padding: Sides::all(LengthPercentage::Px(0.0)),
+            border_width: Sides::all(LengthPercentage::Px(0.0)),
+
+            color: Color::BLACK,
+            background_color: Color::TRANSPARENT,
+            border_color: Color::BLACK,
+            border_radius: Corners::all(LengthPercentage::Px(0.0)),
+
+            opacity: 1.0,
+
+            font_family: String::from("sans-serif"),
+            font_size: 16.0,
+            font_weight: 400,
+            line_height: 1.2,
+
+            text_align: TextAlign::Left,
+            overflow: Overflow::Visible,
+            pointer_events: PointerEvents::Auto,
+            cursor: Cursor::Default,
+
+            grid_template_columns: Vec::new(),
+            grid_template_rows: Vec::new(),
+            grid_column: GridLine { start: 1, end: 2 },
+            grid_row: GridLine { start: 1, end: 2 },
+
+            position: Position::Static,
+
+            transition: Vec::new(),
+            background_image: String::new(),
+            box_shadow: Vec::new(),
+        }
+    }
+}

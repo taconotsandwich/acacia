@@ -1,0 +1,24 @@
+[[functions]]
+name = "acacia_entity_get_active"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Check whether an entity is active."
+
+[[functions]]
+name = "acacia_entity_set_active"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "active", type = "bool" },
+]
+doc = "Set an entity's active state."
+
+[[functions]]
+name = "acacia_entity_get_active_in_hierarchy"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Check whether an entity is active in the hierarchy."

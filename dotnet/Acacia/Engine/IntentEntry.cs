@@ -1,0 +1,59 @@
+namespace Acacia.Engine;
+
+/// <summary>A snapshot of an input action's state at a specific point in time.</summary>
+public readonly struct InputIntent
+{
+    /// <summary>The native ID of the action that generated this entry.</summary>
+    public readonly ulong ActionId;
+
+    /// <summary>The action phase when this entry was recorded.</summary>
+    public readonly ActionPhase Phase;
+
+    /// <summary>The action value captured by this entry.</summary>
+    public readonly InputValue Value;
+
+    /// <summary>The timestamp when this entry was recorded.</summary>
+    public readonly TimeSpan Timestamp;
+
+    /// <summary>The input frame number when this entry was recorded.</summary>
+    public readonly ulong Frame;
+
+    /// <summary>Bitmask of consumers that have consumed this entry.</summary>
+    public readonly ulong Consumed;
+
+    internal InputIntent(IntentEntry entry)
+        : this(entry, ReadOnlySpan<byte>.Empty)
+    {
+    }
+
+    internal InputIntent(IntentEntry entry, ReadOnlySpan<byte> payloadBuffer)
+    {
+        ActionId = entry.ActionId;
+        Phase = entry.Phase;
+        ReadOnlySpan<byte> payload = SlicePayload(payloadBuffer, entry.PayloadOffset, entry.PayloadLen);
+        Value = InputValue.FromNative(
+            entry.ValueType,
+            entry.ValueF0,
+            entry.ValueF1,
+            entry.ValueF2,
+            entry.ValueF3,
+            entry.ValueF4,
+            entry.ValueF5,
+            entry.ValueF6,
+            entry.CustomTypeId,
+            entry.CustomSchemaHash,
+            payload,
+            entry.CustomActuated != 0);
+        Timestamp = TimeSpan.FromSeconds(entry.Timestamp);
+        Frame = entry.Frame;
+        Consumed = entry.Consumed;
+    }
+
+    private static ReadOnlySpan<byte> SlicePayload(ReadOnlySpan<byte> payloadBuffer, int offset, int length)
+    {
+        if (offset < 0 || length <= 0 || offset > payloadBuffer.Length - length)
+            return ReadOnlySpan<byte>.Empty;
+
+        return payloadBuffer.Slice(offset, length);
+    }
+}

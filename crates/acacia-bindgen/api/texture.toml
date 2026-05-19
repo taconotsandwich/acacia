@@ -1,0 +1,159 @@
+# --- Texture2D runtime API ---
+
+[[functions]]
+name = "acacia_texture2d_create"
+returns = "StatusCode"
+params = [
+    { name = "width", type = "u32" },
+    { name = "height", type = "u32" },
+    { name = "format", type = "u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Create a new runtime Texture2D with the given dimensions and format."
+
+[[functions]]
+name = "acacia_texture2d_destroy"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Destroy a runtime Texture2D, freeing its CPU buffer and GPU texture."
+
+[[functions]]
+name = "acacia_texture2d_set_pixel"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Set a single pixel in the Texture2D CPU buffer."
+
+[[functions]]
+name = "acacia_texture2d_get_pixel"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+    { name = "out_a", type = "*mut f32" },
+]
+doc = "Get a single pixel from the Texture2D CPU buffer."
+
+[[functions]]
+name = "acacia_texture2d_set_pixels"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "data", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Replace the entire CPU pixel buffer of a Texture2D."
+
+[[functions]]
+name = "acacia_texture2d_get_pixels"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_data", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the CPU pixel buffer of a Texture2D into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_texture2d_apply"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "update_mipmaps", type = "u8" },
+]
+doc = "Upload the CPU buffer to the GPU texture. Currently marks dirty flag."
+
+[[functions]]
+name = "acacia_texture2d_get_width"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Get the width of a Texture2D."
+
+[[functions]]
+name = "acacia_texture2d_get_height"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Get the height of a Texture2D."
+
+[[functions]]
+name = "acacia_texture2d_set_filter_mode"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "mode", type = "u8" },
+]
+doc = "Set the filter mode of a Texture2D."
+
+[[functions]]
+name = "acacia_texture2d_set_wrap_mode"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "mode", type = "u8" },
+]
+doc = "Set the wrap mode of a Texture2D."
+
+# --- RenderTexture API ---
+
+[[functions]]
+name = "acacia_render_texture_create"
+returns = "StatusCode"
+params = [
+    { name = "width", type = "u32" },
+    { name = "height", type = "u32" },
+    { name = "format", type = "u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Create a new RenderTexture with the given dimensions and format."
+
+[[functions]]
+name = "acacia_render_texture_destroy"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Destroy a RenderTexture."
+
+[[functions]]
+name = "acacia_render_texture_get_width"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Get the width of a RenderTexture."
+
+[[functions]]
+name = "acacia_render_texture_get_height"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Get the height of a RenderTexture."
+
+# --- Graphics static API ---
+
+[[functions]]
+name = "acacia_graphics_blit"
+returns = "StatusCode"
+params = [
+    { name = "src", type = "u64" },
+    { name = "dst", type = "u64" },
+]
+doc = "Blit a source runtime texture to a destination render texture."

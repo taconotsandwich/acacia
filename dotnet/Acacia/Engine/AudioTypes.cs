@@ -1,0 +1,222 @@
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+/// <summary>Stable generated identifier for an audio mixer bus.</summary>
+public readonly record struct AudioBusId(uint Value)
+{
+    /// <summary>Root master output bus.</summary>
+    public static AudioBusId Master => new(0);
+    /// <summary>Default music bus.</summary>
+    public static AudioBusId Music => new(1);
+    /// <summary>Default sound-effects bus.</summary>
+    public static AudioBusId Sfx => new(2);
+    /// <summary>Default voice/dialogue bus.</summary>
+    public static AudioBusId Voice => new(3);
+    /// <summary>Default user-interface bus.</summary>
+    public static AudioBusId Ui => new(4);
+}
+
+/// <summary>Runtime identifier for a playing audio voice.</summary>
+public readonly record struct AudioVoiceId(uint Value)
+{
+    public bool IsEmpty => Value == uint.MaxValue;
+
+    public static AudioVoiceId Empty => new(uint.MaxValue);
+}
+
+/// <summary>Playback state for a runtime audio voice.</summary>
+public enum AudioPlaybackState : byte
+{
+    Invalid = 0,
+    Playing = 1,
+    Paused = 2,
+    Stopping = 3,
+    Virtualized = 4,
+    Finished = 5,
+}
+
+/// <summary>How an audio clip is represented by the runtime asset system.</summary>
+public enum AudioClipLoadType : byte
+{
+    Buffer = 0,
+    Streaming = 1,
+}
+
+/// <summary>Distance attenuation model for spatial audio.</summary>
+public enum AudioAttenuationMode : byte
+{
+    Linear = 0,
+    Inverse = 1,
+    InverseSquared = 2,
+    Logarithmic = 3,
+}
+
+/// <summary>Linear fade duration.</summary>
+public readonly record struct AudioFade
+{
+    /// <summary>Fade duration in seconds.</summary>
+    public float Seconds { get; init; }
+
+    public static AudioFade Immediate => default;
+
+    public static AudioFade Linear(float seconds) => new()
+    {
+        Seconds = seconds,
+    };
+}
+
+/// <summary>Spatial falloff settings for a sound.</summary>
+public readonly record struct AudioAttenuation
+{
+    /// <summary>Distance where attenuation begins.</summary>
+    public float MinDistance { get; init; }
+    /// <summary>Distance where attenuation reaches its minimum gain.</summary>
+    public float MaxDistance { get; init; }
+    /// <summary>Distance falloff model.</summary>
+    public AudioAttenuationMode Mode { get; init; }
+
+    public static AudioAttenuation Default => new()
+    {
+        MinDistance = 1f,
+        MaxDistance = 100f,
+        Mode = AudioAttenuationMode.InverseSquared,
+    };
+
+    internal float EffectiveMinDistance => MinDistance > 0f ? MinDistance : 1f;
+
+    internal float EffectiveMaxDistance => MaxDistance > EffectiveMinDistance ? MaxDistance : 100f;
+}
+
+/// <summary>Per-play overrides for one audio playback request.</summary>
+public readonly record struct AudioPlayOptions
+{
+    /// <summary>Bus route override.</summary>
+    public AudioBusId? Bus { get; init; }
+    /// <summary>Linear volume override.</summary>
+    public float? Volume { get; init; }
+    /// <summary>Pitch multiplier override.</summary>
+    public float? Pitch { get; init; }
+    /// <summary>Stereo pan override, from -1.0 left to 1.0 right.</summary>
+    public float? Pan { get; init; }
+    /// <summary>Start position in seconds.</summary>
+    public float? StartTime { get; init; }
+    /// <summary>Looping override.</summary>
+    public bool? Loop { get; init; }
+    /// <summary>Voice priority. Higher values are retained first under voice pressure.</summary>
+    public byte? Priority { get; init; }
+    /// <summary>Fade-in applied when the voice starts.</summary>
+    public AudioFade? FadeIn { get; init; }
+    /// <summary>Spatial attenuation override.</summary>
+    public AudioAttenuation? Attenuation { get; init; }
+}
+
+/// <summary>Options for creating an audio component through <see cref="Audio.Spawn"/>.</summary>
+public readonly record struct AudioSpawnOptions
+{
+    /// <summary>Whether the spawned component should begin playback immediately. Defaults to true.</summary>
+    public bool? AutoPlay { get; init; }
+    /// <summary>Whether a runtime node owned by the spawned audio component should be destroyed after non-looping playback.</summary>
+    public bool AutoDestroy { get; init; }
+    /// <summary>Playback options used when <see cref="AutoPlay"/> is true.</summary>
+    public AudioPlayOptions Playback { get; init; }
+
+    internal bool ShouldAutoPlay => AutoPlay ?? true;
+}
+
+[Flags]
+internal enum FfiAudioPlayOptionFlags : uint
+{
+    None = 0,
+    Bus = 1u << 0,
+    Volume = 1u << 1,
+    Pitch = 1u << 2,
+    Pan = 1u << 3,
+    StartTime = 1u << 4,
+    Loop = 1u << 5,
+    Priority = 1u << 6,
+    FadeIn = 1u << 7,
+    Attenuation = 1u << 8,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPlayOptions
+{
+    public uint Flags;
+    public uint BusId;
+    public float Volume;
+    public float Pitch;
+    public float Pan;
+    public float StartTime;
+    public byte LoopEnabled;
+    public byte Priority;
+    public byte AttenuationMode;
+    public float FadeInSeconds;
+    public float AttenuationMinDistance;
+    public float AttenuationMaxDistance;
+
+    public static FfiAudioPlayOptions From(in AudioPlayOptions options)
+    {
+        var ffi = new FfiAudioPlayOptions();
+        var flags = FfiAudioPlayOptionFlags.None;
+
+        if (options.Bus is { } bus)
+        {
+            flags |= FfiAudioPlayOptionFlags.Bus;
+            ffi.BusId = bus.Value;
+        }
+
+        if (options.Volume is { } volume)
+        {
+            flags |= FfiAudioPlayOptionFlags.Volume;
+            ffi.Volume = volume;
+        }
+
+        if (options.Pitch is { } pitch)
+        {
+            flags |= FfiAudioPlayOptionFlags.Pitch;
+            ffi.Pitch = pitch;
+        }
+
+        if (options.Pan is { } pan)
+        {
+            flags |= FfiAudioPlayOptionFlags.Pan;
+            ffi.Pan = pan;
+        }
+
+        if (options.StartTime is { } startTime)
+        {
+            flags |= FfiAudioPlayOptionFlags.StartTime;
+            ffi.StartTime = startTime;
+        }
+
+        if (options.Loop is { } loop)
+        {
+            flags |= FfiAudioPlayOptionFlags.Loop;
+            ffi.LoopEnabled = loop ? (byte)1 : (byte)0;
+        }
+
+        if (options.Priority is { } priority)
+        {
+            flags |= FfiAudioPlayOptionFlags.Priority;
+            ffi.Priority = priority;
+        }
+
+        if (options.FadeIn is { } fadeIn)
+        {
+            flags |= FfiAudioPlayOptionFlags.FadeIn;
+            ffi.FadeInSeconds = fadeIn.Seconds;
+        }
+
+        if (options.Attenuation is { } attenuation)
+        {
+            flags |= FfiAudioPlayOptionFlags.Attenuation;
+            ffi.AttenuationMinDistance = attenuation.EffectiveMinDistance;
+            ffi.AttenuationMaxDistance = attenuation.EffectiveMaxDistance;
+            ffi.AttenuationMode = (byte)attenuation.Mode;
+        }
+
+        ffi.Flags = (uint)flags;
+        return ffi;
+    }
+}

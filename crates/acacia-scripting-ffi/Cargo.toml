@@ -1,0 +1,44 @@
+[package]
+name = "acacia-scripting-ffi"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-core = { path = "../acacia-core" }
+acacia-animation = { path = "../acacia-animation" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-audio = { path = "../acacia-audio" }
+acacia-cloth = { path = "../acacia-cloth" }
+acacia-input = { path = "../acacia-input" }
+acacia-physics = { path = "../acacia-physics" }
+acacia-render = { path = "../acacia-render" }
+acacia-image = { path = "../acacia-image" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-line = { path = "../acacia-line" }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-ui = { path = "../acacia-ui" }
+acacia-ui-layout = { path = "../acacia-ui-layout" }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-node = { path = "../acacia-node" }
+acacia-material = { path = "../acacia-material" }
+acacia-post = { path = "../acacia-post" }
+acacia-console = { path = "../acacia-console" }
+acacia-profiler = { path = "../acacia-profiler" }
+acacia-window = { path = "../acacia-window" }
+acacia-shader = { path = "../acacia-shader" }
+dashmap.workspace = true
+glam.workspace = true
+uuid.workspace = true
+rayon.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+crossbeam-channel.workspace = true
+rapier3d.workspace = true

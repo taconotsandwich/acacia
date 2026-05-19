@@ -1,0 +1,250 @@
+// pbr/gbuffer.wgsl - Geometry buffer and transparent forward PBR rendering
+#import "../common/uniforms.wgsl"
+#import "../common/vertex.wgsl"
+#import "brdf.wgsl"
+#import "../light/types.wgsl"
+
+#ifdef LOD_CROSSFADE
+#import "../common/lod_dither.wgsl"
+#endif
+
+const PBR_TEXTURE_BASE_COLOR: u32 = 1u;
+const PBR_TEXTURE_NORMAL: u32 = 2u;
+const PBR_TEXTURE_METALLIC_ROUGHNESS: u32 = 4u;
+const PBR_TEXTURE_OCCLUSION: u32 = 8u;
+const PBR_TEXTURE_EMISSIVE: u32 = 16u;
+const PBR_TEXTURE_ALPHA: u32 = 32u;
+
+struct GBufferOutput {
+    @location(0) albedo: vec4<f32>,
+    @location(1) normal: vec4<f32>,
+    @location(2) metallic_roughness: vec2<f32>,
+    // alpha channel stores NDC depth [0,1] so deferred lighting can
+    // reconstruct world position without needing a depth texture binding
+    // (Depth32Float textures cannot be bound as Float { filterable: true }).
+    @location(3) emissive: vec4<f32>,
+};
+
+struct PbrMaterialUniforms {
+    base_color:      vec4<f32>,
+    metallic:        f32,
+    roughness:       f32,
+    alpha_cutoff:    f32,
+    _padding0:       f32,
+    emissive_color:  vec3<f32>,
+    _padding1:       f32,
+    tiling:          vec2<f32>,
+    offset:          vec2<f32>,
+    normal_scale:    f32,
+    occlusion_strength: f32,
+    emissive_strength:  f32,
+    _padding2:       f32,
+    texture_flags:   vec4<u32>,
+};
+
+struct PbrSurface {
+    base_color: vec4<f32>,
+    normal:     vec3<f32>,
+    metallic:   f32,
+    roughness:  f32,
+    occlusion:  f32,
+    emissive:   vec3<f32>,
+};
+
+@group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
+@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
+@group(3) @binding(2) var albedo_sampler: sampler;
+@group(3) @binding(3) var normal_texture: texture_2d<f32>;
+@group(3) @binding(4) var normal_sampler: sampler;
+@group(3) @binding(5) var emissive_texture: texture_2d<f32>;
+@group(3) @binding(6) var emissive_sampler: sampler;
+@group(3) @binding(7) var mr_texture: texture_2d<f32>;
+@group(3) @binding(8) var mr_sampler: sampler;
+@group(3) @binding(9) var occlusion_texture: texture_2d<f32>;
+@group(3) @binding(10) var occlusion_sampler: sampler;
+@group(3) @binding(11) var alpha_texture: texture_2d<f32>;
+@group(3) @binding(12) var alpha_sampler: sampler;
+
+fn has_texture(flag: u32) -> bool {
+    return (material.texture_flags.x & flag) != 0u;
+}
+
+fn surface_uv(in: VertexOutput) -> vec2<f32> {
+    return in.uv * material.tiling + material.offset;
+}
+
+fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+    var tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
+    tangent_normal = vec3<f32>(tangent_normal.xy * material.normal_scale, tangent_normal.z);
+    let dp1 = dpdx(in.world_position);
+    let dp2 = dpdy(in.world_position);
+    let duv1 = dpdx(uv);
+    let duv2 = dpdy(uv);
+    let det = duv1.x * duv2.y - duv1.y * duv2.x;
+    let inv_det = 1.0 / max(abs(det), 1e-6) * sign(det);
+    let tangent = normalize((dp1 * duv2.y - dp2 * duv1.y) * inv_det);
+    let bitangent = normalize((dp2 * duv1.x - dp1 * duv2.x) * inv_det);
+    let n = normalize(in.world_normal);
+    return normalize(tangent * tangent_normal.x + bitangent * tangent_normal.y + n * tangent_normal.z);
+}
+
+fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
+    let uv = surface_uv(in);
+
+    var base = material.base_color;
+    if (has_texture(PBR_TEXTURE_BASE_COLOR)) {
+        base = base * textureSample(albedo_texture, albedo_sampler, uv);
+    }
+    base = base * in.color;
+    if (has_texture(PBR_TEXTURE_ALPHA)) {
+        base.a = base.a * textureSample(alpha_texture, alpha_sampler, uv).r;
+    }
+
+    var normal = normalize(in.world_normal);
+    if (has_texture(PBR_TEXTURE_NORMAL)) {
+        normal = normal_from_map(in, uv);
+    }
+
+    var metallic = material.metallic;
+    var roughness = material.roughness;
+    if (has_texture(PBR_TEXTURE_METALLIC_ROUGHNESS)) {
+        let mr_sample = textureSample(mr_texture, mr_sampler, uv);
+        // glTF convention: B = metallic, G = roughness.
+        metallic = metallic * mr_sample.b;
+        roughness = roughness * mr_sample.g;
+    }
+
+    var occlusion = 1.0;
+    if (has_texture(PBR_TEXTURE_OCCLUSION)) {
+        let sampled_occlusion = textureSample(occlusion_texture, occlusion_sampler, uv).r;
+        occlusion = mix(1.0, sampled_occlusion, material.occlusion_strength);
+    }
+
+    var emissive = material.emissive_color * material.emissive_strength;
+    if (has_texture(PBR_TEXTURE_EMISSIVE)) {
+        emissive = emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
+    }
+
+    return PbrSurface(
+        base,
+        normal,
+        saturate(metallic),
+        max(roughness, 0.04),
+        saturate(occlusion),
+        emissive,
+    );
+}
+
+fn alpha_discard(surface: PbrSurface) {
+    if (material.alpha_cutoff > 0.0 && surface.base_color.a < material.alpha_cutoff) {
+        discard;
+    }
+}
+
+fn distance_attenuation(distance: f32, range: f32) -> f32 {
+    if (range <= 0.0) {
+        return 1.0;
+    }
+    let ratio = distance / range;
+    let ratio2 = ratio * ratio;
+    let ratio4 = ratio2 * ratio2;
+    let falloff = saturate(1.0 - ratio4);
+    return (falloff * falloff) / max(distance * distance, EPSILON);
+}
+
+fn spot_attenuation(cos_angle: f32, cos_inner: f32, cos_outer: f32) -> f32 {
+    return saturate((cos_angle - cos_outer) / max(cos_inner - cos_outer, EPSILON));
+}
+
+fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_pos: vec3<f32>) -> vec3<f32> {
+    let light_type = light.direction_type.w;
+    let light_color = light.color_intensity.xyz * light.color_intensity.w;
+    let normal = surface.normal;
+
+    var light_dir: vec3<f32>;
+    var attenuation: f32 = 1.0;
+
+    if (light_type < 0.5) {
+        light_dir = normalize(-light.direction_type.xyz);
+    } else {
+        let to_light = light.position_range.xyz - world_pos;
+        let dist = length(to_light);
+        light_dir = to_light / max(dist, EPSILON);
+        attenuation = distance_attenuation(dist, light.position_range.w);
+
+        if (light_type > 1.5) {
+            let cos_angle = dot(-light_dir, normalize(light.direction_type.xyz));
+            attenuation = attenuation * spot_attenuation(
+                cos_angle,
+                light.spot_angles.x,
+                light.spot_angles.y,
+            );
+        }
+    }
+
+    let n_dot_l = max(dot(normal, light_dir), 0.0);
+    if (n_dot_l <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+
+    let n_dot_v = max(dot(normal, view_dir), EPSILON);
+    let half_vec = normalize(view_dir + light_dir);
+    let n_dot_h = max(dot(normal, half_vec), 0.0);
+    let h_dot_v = max(dot(half_vec, view_dir), 0.0);
+    let f0 = mix(vec3<f32>(0.04), surface.base_color.rgb, surface.metallic);
+
+    let d = distribution_ggx(n_dot_h, surface.roughness);
+    let f = fresnel_schlick(h_dot_v, f0);
+    let g = geometry_smith(n_dot_v, n_dot_l, surface.roughness);
+
+    let numerator = d * f * g;
+    let denominator = 4.0 * n_dot_v * n_dot_l;
+    let specular = numerator / max(denominator, EPSILON);
+
+    let ks = f;
+    let kd = (vec3<f32>(1.0) - ks) * (1.0 - surface.metallic);
+    let diffuse = kd * surface.base_color.rgb / PI;
+
+    return (diffuse + specular) * light_color * attenuation * n_dot_l;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> GBufferOutput {
+    var out: GBufferOutput;
+
+#ifdef LOD_CROSSFADE
+    // crossfade_factor is passed via instance data or a push constant.
+    // The actual delivery mechanism is owned by GPU-driven rendering.
+    // if lod_dither_discard(in.position.xy, crossfade_factor) { discard; }
+#endif
+
+    let surface = sample_pbr_surface(in);
+    alpha_discard(surface);
+
+    out.albedo = surface.base_color;
+    out.normal = vec4<f32>(surface.normal, surface.occlusion);
+    out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
+
+    // Pack NDC depth [0,1] into the emissive alpha channel so the deferred
+    // lighting pass can reconstruct world position without needing a depth
+    // texture binding (Depth32Float cannot bind as Float { filterable }).
+    let ndc_depth = in.clip_position.z / in.clip_position.w;
+    out.emissive = vec4<f32>(surface.emissive, ndc_depth);
+
+    return out;
+}
+
+@fragment
+fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let surface = sample_pbr_surface(in);
+    alpha_discard(surface);
+
+    let view_dir = normalize(camera.camera_position - in.world_position);
+    var color = vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion;
+
+    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
+        color = color + pbr_light(surface, light_buffer.lights[i], view_dir, in.world_position);
+    }
+
+    return vec4<f32>(color + surface.emissive, surface.base_color.a);
+}

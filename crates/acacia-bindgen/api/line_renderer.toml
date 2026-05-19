@@ -1,0 +1,147 @@
+[[types]]
+name = "LineAlignment"
+kind = "enum"
+repr = "i32"
+generate_ffi = true
+public = true
+skip_csharp = true
+variants = ["View", "TransformZ"]
+
+[[types]]
+name = "TextureMode"
+kind = "enum"
+repr = "i32"
+generate_ffi = true
+public = true
+skip_csharp = true
+variants = ["Stretch", "Tile", "DistributePerSegment"]
+
+[[functions]]
+name = "acacia_line_renderer_set_point_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "i32" },
+]
+doc = "Set the number of points in the line renderer."
+
+[[functions]]
+name = "acacia_line_renderer_set_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+]
+doc = "Set a single point position by index."
+
+[[functions]]
+name = "acacia_line_renderer_get_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+    { name = "out_x", type = "*mut f32" },
+    { name = "out_y", type = "*mut f32" },
+    { name = "out_z", type = "*mut f32" },
+]
+doc = "Get a single point position by index."
+
+[[functions]]
+name = "acacia_line_renderer_set_positions"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "positions", type = "*const f32" },
+    { name = "count", type = "i32" },
+]
+doc = "Replace all line points from a contiguous float array (3 floats per point)."
+
+[[functions]]
+name = "acacia_line_renderer_set_start_width"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "width", type = "f32" },
+]
+doc = "Set the line start width."
+
+[[functions]]
+name = "acacia_line_renderer_set_end_width"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "width", type = "f32" },
+]
+doc = "Set the line end width."
+
+[[functions]]
+name = "acacia_line_renderer_set_start_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Set the start color of the line (RGBA)."
+
+[[functions]]
+name = "acacia_line_renderer_set_end_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Set the end color of the line (RGBA)."
+
+[[functions]]
+name = "acacia_line_renderer_set_corner_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "i32" },
+]
+doc = "Set the number of corner smoothing subdivisions."
+
+[[functions]]
+name = "acacia_line_renderer_set_end_cap_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "i32" },
+]
+doc = "Set the number of end cap subdivisions."
+
+[[functions]]
+name = "acacia_line_renderer_set_use_world_space"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+doc = "Set whether points are in world space (1) or local space (0)."
+
+[[functions]]
+name = "acacia_line_renderer_set_alignment"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i32" },
+]
+doc = "Set the line alignment mode (0 = View, 1 = TransformZ)."
+
+[[functions]]
+name = "acacia_line_renderer_set_texture_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i32" },
+]
+doc = "Set the texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment)."

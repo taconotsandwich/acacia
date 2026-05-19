@@ -1,0 +1,269 @@
+[[functions]]
+name = "acacia_node_create"
+returns = "Entity"
+params = []
+doc = "Create a user-facing Node entity."
+
+[[functions]]
+name = "acacia_node_is_node"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Return whether an entity is a user-facing Node."
+
+[[functions]]
+name = "acacia_node_is_loaded_root"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Return whether an entity is the root of a loaded node graph."
+
+[[functions]]
+name = "acacia_node_get_loaded_root_id"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_node_id", type = "*mut u8" },
+]
+doc = "Get the loaded node UUID for a loaded root entity."
+
+[[functions]]
+name = "acacia_node_get_id"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_node_id", type = "*mut u8" },
+]
+doc = "Get the stable UUID assigned to a live Node entity."
+
+[[functions]]
+name = "acacia_node_destroy"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Destroy a runtime node and its descendants."
+
+[[functions]]
+name = "acacia_node_destroy_deferred"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "delay_seconds", type = "f32" },
+]
+doc = "Destroy a runtime node and its current descendants after a delay."
+
+[[functions]]
+name = "acacia_node_find_by_name"
+returns = "Entity"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Find a user-facing Node by name. Returns a null entity if not found."
+
+[[functions]]
+name = "acacia_node_find_by_tag"
+returns = "i32"
+params = [
+    { name = "tag_ptr", type = "*const u8" },
+    { name = "tag_len", type = "i32" },
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all user-facing Nodes with the given tag. Returns the number of nodes found."
+
+[[functions]]
+name = "acacia_node_find_by_id"
+returns = "StatusCode"
+params = [
+    { name = "node_id_ptr", type = "*const u8" },
+    { name = "out_entity", type = "*mut Entity" },
+]
+doc = "Find a live user-facing Node by its 16-byte UUID."
+
+[[functions]]
+name = "acacia_node_get_root_count"
+returns = "i32"
+params = []
+doc = "Get the number of live root Nodes."
+
+[[functions]]
+name = "acacia_node_get_roots"
+returns = "i32"
+params = [
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Write live root Node entities into a buffer. Returns the total root count."
+
+[[functions]]
+name = "acacia_node_group_add"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "group_ptr", type = "*const u8" },
+    { name = "group_len", type = "i32" },
+]
+doc = "Add a live Node to a named group."
+
+[[functions]]
+name = "acacia_node_group_remove"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "group_ptr", type = "*const u8" },
+    { name = "group_len", type = "i32" },
+]
+doc = "Remove a live Node from a named group."
+
+[[functions]]
+name = "acacia_node_group_contains"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "group_ptr", type = "*const u8" },
+    { name = "group_len", type = "i32" },
+]
+doc = "Return whether a live Node belongs to a named group."
+
+[[functions]]
+name = "acacia_node_find_by_group"
+returns = "i32"
+params = [
+    { name = "group_ptr", type = "*const u8" },
+    { name = "group_len", type = "i32" },
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all live Nodes in a named group. Returns the total match count."
+
+[[functions]]
+name = "acacia_node_load"
+returns = "StatusCode"
+params = [
+    { name = "path_ptr", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+    { name = "out_root_entity", type = "*mut Entity" },
+    { name = "out_node_id", type = "*mut u8" },
+]
+doc = "Load a node synchronously. Writes the root entity and 16-byte loaded node UUID."
+
+[[functions]]
+name = "acacia_node_load_async"
+returns = "u64"
+params = [
+    { name = "path_ptr", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+]
+doc = "Start loading a node asynchronously. Returns a handle."
+
+[[functions]]
+name = "acacia_node_unload"
+returns = "StatusCode"
+params = [
+    { name = "node_id_ptr", type = "*const u8" },
+]
+doc = "Unload a node by its 16-byte UUID."
+
+[[functions]]
+name = "acacia_node_get_loaded_count"
+returns = "i32"
+params = []
+doc = "Get the number of currently loaded nodes."
+
+[[functions]]
+name = "acacia_node_get_loaded_ids"
+returns = "i32"
+params = [
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_capacity", type = "i32" },
+]
+doc = "Write UUIDs of all loaded nodes into buffer. Returns count written."
+
+[[functions]]
+name = "acacia_node_load_progress"
+returns = "f32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Get the progress (0.0 to 1.0) of a node load operation."
+
+[[functions]]
+name = "acacia_node_load_is_ready"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Check if a node load operation is ready for activation."
+
+[[functions]]
+name = "acacia_node_load_is_complete"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Check if a node load operation is complete."
+
+[[functions]]
+name = "acacia_node_load_allow_activation"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Allow activation of a ready node load operation."
+
+[[functions]]
+name = "acacia_node_load_cancel"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Cancel a node load operation."
+
+[[functions]]
+name = "acacia_node_load_dispose"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Dispose a node load operation handle."
+
+[[functions]]
+name = "acacia_node_load_get_node_id"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Get the node ID of a node load operation. Writes 16 bytes to out."
+
+[[functions]]
+name = "acacia_node_load_get_root"
+returns = "StatusCode"
+params = [
+    { name = "node_id_ptr", type = "*const u8" },
+    { name = "out_root_entity", type = "*mut Entity" },
+]
+doc = "Get the root entity for a loaded node UUID."
+
+[[functions]]
+name = "acacia_node_clone"
+returns = "StatusCode"
+params = [
+    { name = "source_entity", type = "u64" },
+    { name = "parent_entity", type = "u64" },
+    { name = "has_parent", type = "u8" },
+    { name = "pos_x", type = "f32" },
+    { name = "pos_y", type = "f32" },
+    { name = "pos_z", type = "f32" },
+    { name = "rot_x", type = "f32" },
+    { name = "rot_y", type = "f32" },
+    { name = "rot_z", type = "f32" },
+    { name = "rot_w", type = "f32" },
+    { name = "has_transform", type = "u8" },
+    { name = "out_entity", type = "*mut u64" },
+]
+doc = "Clone a node and its entire subtree. Writes the cloned root entity to out_entity."

@@ -1,0 +1,518 @@
+use acacia_core::Entity;
+use acacia_derive::Component;
+use glam::{Quat, Vec3};
+use smallvec::SmallVec;
+
+use crate::disable::{Disabled, DisabledByParent};
+use crate::transform::LocalTransform;
+use crate::world::World;
+
+/// Marks an entity as a child of another entity.
+#[derive(Component)]
+pub struct Parent(pub Entity);
+
+/// Stores the list of children for an entity. Inline-optimized for up to 8 children.
+#[derive(Component)]
+pub struct Children(pub SmallVec<[Entity; 8]>);
+
+impl World {
+    /// Set `parent` as the parent of `child`.
+    ///
+    /// If `child` already has a parent, it is removed from that parent's
+    /// `Children` list first. The old parent's `Children` component is dropped
+    /// entirely if the list becomes empty.
+    ///
+    /// # Panics
+    ///
+    /// Panics if either entity is not alive, or if `child == parent`.
+    pub fn set_parent(&mut self, child: Entity, parent: Entity) {
+        assert!(self.is_alive(child), "child entity is not alive");
+        assert!(self.is_alive(parent), "parent entity is not alive");
+        assert_ne!(child, parent, "an entity cannot be its own parent");
+
+        // Detach from old parent, if any.
+        let old_parent = self.get_component::<Parent>(child).map(|p| p.0);
+        if let Some(old) = old_parent {
+            let children = self
+                .get_component_mut::<Children>(old)
+                .expect("entity with Parent must have Children component");
+            children.0.retain(|e| *e != child);
+            let empty = children.0.is_empty();
+            if empty {
+                self.remove_component::<Children>(old);
+            }
+            self.remove_component::<Parent>(child);
+        }
+
+        // Attach to new parent.
+        self.add_component(child, Parent(parent));
+
+        if let Some(children) = self.get_component_mut::<Children>(parent) {
+            children.0.push(child);
+        } else {
+            self.add_component(parent, Children(smallvec::smallvec![child]));
+        }
+
+        // Reconcile disabled state with new parent.
+        let parent_disabled = self.get::<Disabled>(parent).is_some()
+            || self.get::<DisabledByParent>(parent).is_some();
+        if parent_disabled {
+            self.insert(child, DisabledByParent);
+            self.propagate_disabled(child);
+        }
+    }
+
+    /// Remove the parent-child relationship for `child`.
+    ///
+    /// No-op if `child` is not alive or has no parent.
+    pub fn remove_parent(&mut self, child: Entity) {
+        if !self.is_alive(child) {
+            return;
+        }
+
+        let parent = match self.get_component::<Parent>(child).map(|p| p.0) {
+            Some(p) => p,
+            None => return,
+        };
+
+        let children = self
+            .get_component_mut::<Children>(parent)
+            .expect("entity with Parent must have Children component");
+        children.0.retain(|e| *e != child);
+        let empty = children.0.is_empty();
+        if empty {
+            self.remove_component::<Children>(parent);
+        }
+
+        self.remove_component::<Parent>(child);
+
+        // Reconcile disabled state: if child was DisabledByParent but doesn't
+        // have its own Disabled, remove DisabledByParent and propagate enabled
+        // to subtree.
+        if self.get::<Disabled>(child).is_none() && self.get::<DisabledByParent>(child).is_some() {
+            self.remove::<DisabledByParent>(child);
+            self.propagate_enabled(child);
+        }
+    }
+
+    /// Deep-clone an entity and its entire subtree. Returns the root of the
+    /// cloned subtree, or `None` if `source` is dead.
+    ///
+    /// - `parent`: if `Some`, the clone is attached as a child.
+    /// - `transform_override`: if `Some`, overrides the clone's position and rotation.
+    ///
+    /// Component data is cloned via `clone_fn` when available, or raw memcpy
+    /// otherwise. The `Parent` and `Children` components are NOT copied from the
+    /// source — they are rebuilt to reflect the cloned hierarchy.
+    pub fn clone_entity_recursive(
+        &mut self,
+        source: Entity,
+        parent: Option<Entity>,
+        transform_override: Option<(Vec3, Quat)>,
+    ) -> Option<Entity> {
+        if !self.is_alive(source) {
+            return None;
+        }
+
+        let cloned_root = self.clone_single_entity(source);
+
+        // Apply transform override on the root clone.
+        if let Some((pos, rot)) = transform_override {
+            if let Some(lt) = self.get_component_mut::<LocalTransform>(cloned_root) {
+                lt.position = pos;
+                lt.rotation = rot;
+            }
+        }
+
+        // Set parent on root clone.
+        if let Some(p) = parent {
+            if self.is_alive(p) {
+                self.set_parent(cloned_root, p);
+            }
+        }
+
+        // Recursively clone children.
+        let source_children: Vec<Entity> = self
+            .get_component::<Children>(source)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+
+        for child in source_children {
+            self.clone_entity_recursive(child, Some(cloned_root), None);
+        }
+
+        Some(cloned_root)
+    }
+
+    /// Despawn `entity` and all of its descendants recursively.
+    ///
+    /// The entity is first detached from its own parent (if any). Then every
+    /// entity in the subtree is despawned via depth-first traversal.
+    ///
+    /// No-op if `entity` is not alive.
+    pub fn despawn_recursive(&mut self, entity: Entity) {
+        if !self.is_alive(entity) {
+            return;
+        }
+
+        // Detach from any parent before destroying the subtree.
+        self.remove_parent(entity);
+
+        self.despawn_subtree(entity);
+    }
+
+    /// Collect all descendants of `root` in depth-first order.
+    ///
+    /// The returned list does NOT include `root` itself. Returns an empty
+    /// `Vec` if `root` is dead or has no children.
+    pub fn collect_descendants(&self, root: Entity) -> Vec<Entity> {
+        let mut result = Vec::new();
+        if !self.is_alive(root) {
+            return result;
+        }
+        self.collect_descendants_inner(root, &mut result);
+        result
+    }
+
+    fn collect_descendants_inner(&self, entity: Entity, out: &mut Vec<Entity>) {
+        let children: Vec<Entity> = self
+            .get_component::<Children>(entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+        for child in children {
+            out.push(child);
+            self.collect_descendants_inner(child, out);
+        }
+    }
+
+    /// Recursively despawn `entity` and all descendants without touching
+    /// parent relationships (used internally by `despawn_recursive`).
+    fn despawn_subtree(&mut self, entity: Entity) {
+        // Clone children list to avoid holding a borrow while we recurse.
+        let children: Vec<Entity> = self
+            .get_component::<Children>(entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+
+        for child in children {
+            self.despawn_subtree(child);
+        }
+
+        self.despawn(entity);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup_world() -> World {
+        let mut world = World::new();
+        world.register_component::<Parent>("Parent");
+        world.register_component::<Children>("Children");
+        world
+    }
+
+    #[test]
+    fn set_parent_adds_both_sides() {
+        let mut world = setup_world();
+        let parent = world.spawn();
+        let child = world.spawn();
+
+        world.set_parent(child, parent);
+
+        let child_parent = world.get_component::<Parent>(child).unwrap().0;
+        assert_eq!(child_parent, parent);
+
+        let parent_children = &world.get_component::<Children>(parent).unwrap().0;
+        assert!(parent_children.contains(&child));
+    }
+
+    #[test]
+    fn set_parent_reparent_updates_old() {
+        let mut world = setup_world();
+        let parent_a = world.spawn();
+        let parent_b = world.spawn();
+        let child = world.spawn();
+
+        world.set_parent(child, parent_a);
+        world.set_parent(child, parent_b);
+
+        let a_children = world
+            .get_component::<Children>(parent_a)
+            .map(|c| c.0.clone());
+        let b_children = &world.get_component::<Children>(parent_b).unwrap().0;
+
+        assert!(
+            a_children.is_none_or(|kids| !kids.contains(&child)),
+            "old parent should not contain child"
+        );
+        assert!(
+            b_children.contains(&child),
+            "new parent should contain child"
+        );
+
+        let child_parent = world.get_component::<Parent>(child).unwrap().0;
+        assert_eq!(child_parent, parent_b);
+    }
+
+    #[test]
+    fn set_parent_removes_empty_children() {
+        let mut world = setup_world();
+        let parent_a = world.spawn();
+        let parent_b = world.spawn();
+        let child = world.spawn();
+
+        world.set_parent(child, parent_a);
+        world.set_parent(child, parent_b);
+
+        // parent_a had only this one child; it should have no Children component now.
+        assert!(
+            world.get_component::<Children>(parent_a).is_none(),
+            "old parent with no remaining children should have Children component removed"
+        );
+    }
+
+    #[test]
+    fn remove_parent_clears_both() {
+        let mut world = setup_world();
+        let parent = world.spawn();
+        let child = world.spawn();
+
+        world.set_parent(child, parent);
+        world.remove_parent(child);
+
+        assert!(
+            world.get_component::<Parent>(child).is_none(),
+            "child should have no Parent after remove_parent"
+        );
+        assert!(
+            world.get_component::<Children>(parent).is_none(),
+            "parent should have no Children after the only child is removed"
+        );
+    }
+
+    #[test]
+    fn remove_parent_noop_no_parent() {
+        let mut world = setup_world();
+        let entity = world.spawn();
+
+        // Must not panic.
+        world.remove_parent(entity);
+
+        assert!(world.is_alive(entity));
+        assert!(world.get_component::<Parent>(entity).is_none());
+    }
+
+    #[test]
+    fn despawn_recursive_subtree() {
+        let mut world = setup_world();
+        let parent = world.spawn();
+        let child_a = world.spawn();
+        let child_b = world.spawn();
+        let child_c = world.spawn();
+
+        world.set_parent(child_a, parent);
+        world.set_parent(child_b, parent);
+        world.set_parent(child_c, parent);
+
+        world.despawn_recursive(parent);
+
+        assert!(!world.is_alive(parent));
+        assert!(!world.is_alive(child_a));
+        assert!(!world.is_alive(child_b));
+        assert!(!world.is_alive(child_c));
+    }
+
+    #[test]
+    fn despawn_recursive_deep() {
+        let mut world = setup_world();
+        let grandparent = world.spawn();
+        let parent = world.spawn();
+        let child = world.spawn();
+
+        world.set_parent(parent, grandparent);
+        world.set_parent(child, parent);
+
+        world.despawn_recursive(grandparent);
+
+        assert!(!world.is_alive(grandparent));
+        assert!(!world.is_alive(parent));
+        assert!(!world.is_alive(child));
+    }
+
+    #[test]
+    fn despawn_recursive_updates_grandparent() {
+        let mut world = setup_world();
+        let grandparent = world.spawn();
+        let parent = world.spawn();
+        let child = world.spawn();
+
+        world.set_parent(parent, grandparent);
+        world.set_parent(child, parent);
+
+        world.despawn_recursive(parent);
+
+        assert!(
+            world.is_alive(grandparent),
+            "grandparent should still be alive"
+        );
+        assert!(!world.is_alive(parent), "parent should be dead");
+        assert!(!world.is_alive(child), "child should be dead");
+
+        // grandparent's Children should be empty or the component should be removed.
+        let grandparent_children = world
+            .get_component::<Children>(grandparent)
+            .map(|c| c.0.clone());
+        assert!(
+            grandparent_children.is_none_or(|kids| kids.is_empty()),
+            "grandparent should have no remaining children"
+        );
+    }
+
+    #[test]
+    fn despawn_recursive_dead_entity_noop() {
+        let mut world = setup_world();
+        let entity = world.spawn();
+
+        world.despawn(entity);
+        assert!(!world.is_alive(entity));
+
+        // Must not panic.
+        world.despawn_recursive(entity);
+    }
+
+    #[test]
+    fn children_beyond_inline_capacity() {
+        #[derive(Debug, Clone, Copy, PartialEq)]
+        struct Tag;
+
+        let mut world = setup_world();
+        world.register_component::<Tag>("Tag");
+
+        let parent = world.spawn();
+        let mut expected_children: Vec<Entity> = Vec::new();
+
+        for _ in 0..10 {
+            let child = world.spawn();
+            world.set_parent(child, parent);
+            expected_children.push(child);
+        }
+
+        // Force an archetype move on the parent by adding a new component.
+        world.add_component(parent, Tag);
+
+        // Children should all still be present after the archetype move.
+        let kids = world.get_component::<Children>(parent).unwrap().0.clone();
+        assert_eq!(
+            kids.len(),
+            10,
+            "should have 10 children after archetype move"
+        );
+        for expected in &expected_children {
+            assert!(
+                kids.contains(expected),
+                "missing child after archetype move: {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn despawn_recursive_fires_on_remove_hooks_for_all() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        use std::sync::Arc;
+
+        use crate::world::ComponentHook;
+        use acacia_core::ComponentTypeId;
+
+        #[derive(Debug, Clone, Copy, PartialEq)]
+        struct Marker(u32);
+
+        let mut world = setup_world();
+        world.register_component::<Marker>("Marker");
+
+        let marker_tid = ComponentTypeId::of::<Marker>();
+        let counter = Arc::new(AtomicU32::new(0));
+
+        let cc = counter.clone();
+        world.on_remove(
+            marker_tid,
+            ComponentHook {
+                label: "count_recursive",
+                callback: Arc::new(move |_w, _e| {
+                    cc.fetch_add(1, Ordering::SeqCst);
+                }),
+            },
+        );
+
+        let grandparent = world.spawn();
+        let parent_a = world.spawn();
+        let child_a1 = world.spawn();
+        let child_a2 = world.spawn();
+
+        world.add_component(grandparent, Marker(0));
+        world.add_component(parent_a, Marker(1));
+        world.add_component(child_a1, Marker(2));
+        world.add_component(child_a2, Marker(3));
+
+        world.set_parent(parent_a, grandparent);
+        world.set_parent(child_a1, parent_a);
+        world.set_parent(child_a2, parent_a);
+
+        world.despawn_recursive(grandparent);
+
+        assert_eq!(
+            counter.load(Ordering::SeqCst),
+            4,
+            "on_remove hook should fire for all 4 entities in the subtree"
+        );
+    }
+
+    #[test]
+    fn collect_descendants_empty() {
+        let mut world = setup_world();
+        let entity = world.spawn();
+        let desc = world.collect_descendants(entity);
+        assert!(desc.is_empty());
+    }
+
+    #[test]
+    fn collect_descendants_flat() {
+        let mut world = setup_world();
+        let parent = world.spawn();
+        let c1 = world.spawn();
+        let c2 = world.spawn();
+        world.set_parent(c1, parent);
+        world.set_parent(c2, parent);
+
+        let desc = world.collect_descendants(parent);
+        assert_eq!(desc.len(), 2);
+        assert!(desc.contains(&c1));
+        assert!(desc.contains(&c2));
+    }
+
+    #[test]
+    fn collect_descendants_deep() {
+        let mut world = setup_world();
+        let root = world.spawn();
+        let mid = world.spawn();
+        let leaf = world.spawn();
+        world.set_parent(mid, root);
+        world.set_parent(leaf, mid);
+
+        let desc = world.collect_descendants(root);
+        assert_eq!(desc.len(), 2);
+        // Depth-first: mid comes before leaf.
+        assert_eq!(desc[0], mid);
+        assert_eq!(desc[1], leaf);
+    }
+
+    #[test]
+    fn collect_descendants_dead_entity() {
+        let mut world = setup_world();
+        let entity = world.spawn();
+        world.despawn(entity);
+        let desc = world.collect_descendants(entity);
+        assert!(desc.is_empty());
+    }
+}

@@ -1,0 +1,54 @@
+namespace Acacia.Engine;
+
+/// <summary>A generated or manually declared input action map handle.</summary>
+public readonly record struct InputActionMap(string Name);
+
+/// <summary>Describes the options for creating an input context.</summary>
+public readonly struct InputContextOptions
+{
+    /// <summary>The display name of this context.</summary>
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>Priority for ordering contexts on the stack. Higher values are evaluated first.</summary>
+    public int Priority { get; init; }
+
+    /// <summary>Action maps to activate within this context.</summary>
+    public InputActionMap[] Maps { get; init; } = Array.Empty<InputActionMap>();
+
+    /// <summary>Whether this context consumes all input, preventing propagation to lower-priority contexts.</summary>
+    public bool ConsumeAll { get; init; }
+
+    /// <summary>Whether this context is modal, blocking input to contexts beneath it.</summary>
+    public bool Modal { get; init; }
+
+    public InputContextOptions()
+    {
+    }
+}
+
+/// <summary>
+/// Represents an active input context on the context stack. Disposing the context
+/// removes it from the stack.
+/// </summary>
+public sealed class InputContext : IDisposable
+{
+    private readonly uint _contextId;
+    private bool _disposed;
+
+    internal InputContext(uint contextId) => _contextId = contextId;
+
+    /// <summary>Whether this context holds a valid native handle.</summary>
+    public bool IsValid => _contextId != uint.MaxValue;
+
+    /// <summary>The consumer bit assigned to this context, used for input consumption tracking.</summary>
+    public int ConsumerBit => NativeMethods.acacia_input_context_consumer_bit(_contextId);
+
+    public void Dispose()
+    {
+        if (!_disposed && _contextId != uint.MaxValue)
+        {
+            NativeMethods.acacia_input_pop_context(_contextId);
+            _disposed = true;
+        }
+    }
+}

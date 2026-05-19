@@ -1,0 +1,41 @@
+[package]
+name = "acacia-runtime"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "acacia_runtime"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "acacia-runtime"
+path = "src/main.rs"
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+uuid.workspace = true
+glam.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-animation = { path = "../acacia-animation" }
+acacia-audio = { path = "../acacia-audio" }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-image = { path = "../acacia-image" }
+acacia-input = { path = "../acacia-input" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-material = { path = "../acacia-material" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node" }
+acacia-physics = { path = "../acacia-physics" }
+acacia-render = { path = "../acacia-render" }
+acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
+acacia-ui = { path = "../acacia-ui" }
+acacia-window = { path = "../acacia-window" }
+acacia-winit = { path = "../acacia-winit" }

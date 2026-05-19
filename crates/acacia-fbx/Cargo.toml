@@ -1,0 +1,22 @@
+[package]
+name = "acacia-fbx"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-animation = { path = "../acacia-animation" }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node" }
+bincode = { workspace = true }
+fbxcel = { workspace = true }
+fbxcel-dom.workspace = true
+glam = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+toml = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader" }

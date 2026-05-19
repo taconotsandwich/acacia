@@ -1,0 +1,361 @@
+use acacia_ecs::Resource;
+use cosmic_text::SwashCache;
+use hashbrown::HashMap;
+
+use crate::error::TextError;
+use crate::font_system::FontSystem;
+use crate::shelf_packer::ShelfPacker;
+
+const INITIAL_SIZE: u32 = 1024;
+const MAX_SIZE: u32 = 4096;
+const PADDING: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GlyphKey {
+    pub font_id: cosmic_text::fontdb::ID,
+    pub glyph_id: u16,
+    pub size_tenths: u16,
+}
+
+impl GlyphKey {
+    pub fn new(font_id: cosmic_text::fontdb::ID, glyph_id: u16, font_size: f32) -> Self {
+        Self {
+            font_id,
+            glyph_id,
+            size_tenths: (font_size * 10.0) as u16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AtlasRegion {
+    pub x: u16,
+    pub y: u16,
+    pub width: u16,
+    pub height: u16,
+}
+
+pub struct GlyphAtlas {
+    width: u32,
+    height: u32,
+    data: Vec<u8>,
+    cache: HashMap<GlyphKey, AtlasRegion>,
+    packer: ShelfPacker,
+    swash_cache: SwashCache,
+    dirty: bool,
+}
+
+impl Resource for GlyphAtlas {}
+
+impl GlyphAtlas {
+    pub fn new() -> Self {
+        let width = INITIAL_SIZE;
+        let height = INITIAL_SIZE;
+        Self {
+            width,
+            height,
+            data: vec![0u8; (width * height) as usize],
+            cache: HashMap::new(),
+            packer: ShelfPacker::new(width, height),
+            swash_cache: SwashCache::new(),
+            dirty: false,
+        }
+    }
+
+    pub fn get_or_insert(
+        &mut self,
+        font_system: &mut FontSystem,
+        key: GlyphKey,
+        cache_key: cosmic_text::CacheKey,
+    ) -> Result<AtlasRegion, TextError> {
+        if let Some(&region) = self.cache.get(&key) {
+            return Ok(region);
+        }
+
+        // Use get_image_uncached to get an owned SwashImage, avoiding a
+        // borrow conflict with the later &mut self calls (try_grow, blit).
+        let image = self
+            .swash_cache
+            .get_image_uncached(font_system.inner_mut(), cache_key)
+            .ok_or(TextError::RasterizeFailed {
+                glyph_id: key.glyph_id,
+                font_id: key.font_id,
+            })?;
+
+        let glyph_w = image.placement.width;
+        let glyph_h = image.placement.height;
+
+        if glyph_w == 0 || glyph_h == 0 {
+            let region = AtlasRegion {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+            };
+            self.cache.insert(key, region);
+            return Ok(region);
+        }
+
+        let padded_w = glyph_w + PADDING;
+        let padded_h = glyph_h + PADDING;
+
+        let packed = match self.packer.pack(padded_w, padded_h) {
+            Some(p) => p,
+            None => {
+                self.try_grow()?;
+                self.packer
+                    .pack(padded_w, padded_h)
+                    .ok_or(TextError::AtlasFull {
+                        width: self.width,
+                        height: self.height,
+                    })?
+            }
+        };
+
+        self.blit_glyph(&image.data, glyph_w, glyph_h, packed.x, packed.y);
+
+        let region = AtlasRegion {
+            x: packed.x as u16,
+            y: packed.y as u16,
+            width: glyph_w as u16,
+            height: glyph_h as u16,
+        };
+        self.cache.insert(key, region);
+        self.dirty = true;
+
+        Ok(region)
+    }
+
+    fn blit_glyph(&mut self, src: &[u8], src_w: u32, src_h: u32, dst_x: u32, dst_y: u32) {
+        for row in 0..src_h {
+            let src_start = (row * src_w) as usize;
+            let src_end = src_start + src_w as usize;
+            let dst_start = ((dst_y + row) * self.width + dst_x) as usize;
+            let dst_end = dst_start + src_w as usize;
+
+            if src_end <= src.len() && dst_end <= self.data.len() {
+                self.data[dst_start..dst_end].copy_from_slice(&src[src_start..src_end]);
+            }
+        }
+    }
+
+    fn try_grow(&mut self) -> Result<(), TextError> {
+        let new_width = (self.width * 2).min(MAX_SIZE);
+        let new_height = (self.height * 2).min(MAX_SIZE);
+
+        if new_width == self.width && new_height == self.height {
+            return Err(TextError::AtlasResizeExceeded { max: MAX_SIZE });
+        }
+
+        tracing::info!(
+            "growing glyph atlas from {}x{} to {}x{}",
+            self.width,
+            self.height,
+            new_width,
+            new_height
+        );
+
+        let old_data = std::mem::take(&mut self.data);
+        let old_width = self.width;
+        let old_height = self.height;
+
+        self.width = new_width;
+        self.height = new_height;
+        self.data = vec![0u8; (new_width * new_height) as usize];
+
+        for row in 0..old_height {
+            let src_start = (row * old_width) as usize;
+            let src_end = src_start + old_width as usize;
+            let dst_start = (row * new_width) as usize;
+            let dst_end = dst_start + old_width as usize;
+            self.data[dst_start..dst_end].copy_from_slice(&old_data[src_start..src_end]);
+        }
+
+        self.packer.resize(new_width, new_height);
+
+        // Re-pack all cached glyphs to update packer state.
+        // Pixel data is already copied into the new buffer at the old coordinates;
+        // we re-pack and relocate each entry.
+        let old_cache: Vec<(GlyphKey, AtlasRegion)> = self.cache.drain().collect();
+        for (key, region) in old_cache {
+            if region.width == 0 && region.height == 0 {
+                self.cache.insert(key, region);
+                continue;
+            }
+            let padded_w = region.width as u32 + PADDING;
+            let padded_h = region.height as u32 + PADDING;
+            if let Some(packed) = self.packer.pack(padded_w, padded_h) {
+                for row in 0..region.height as u32 {
+                    let src_start =
+                        ((region.y as u32 + row) * new_width + region.x as u32) as usize;
+                    let dst_start = ((packed.y + row) * new_width + packed.x) as usize;
+                    if src_start != dst_start {
+                        let len = region.width as usize;
+                        self.data.copy_within(src_start..src_start + len, dst_start);
+                    }
+                }
+                self.cache.insert(
+                    key,
+                    AtlasRegion {
+                        x: packed.x as u16,
+                        y: packed.y as u16,
+                        width: region.width,
+                        height: region.height,
+                    },
+                );
+            }
+        }
+
+        self.dirty = true;
+        Ok(())
+    }
+
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub fn data(&self) -> &[u8] {
+        &self.data
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.dirty
+    }
+
+    pub fn clear_dirty(&mut self) {
+        self.dirty = false;
+    }
+
+    pub fn lookup(&self, key: &GlyphKey) -> Option<&AtlasRegion> {
+        self.cache.get(key)
+    }
+
+    pub fn glyph_count(&self) -> usize {
+        self.cache.len()
+    }
+}
+
+impl Default for GlyphAtlas {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glyph_key_quantization() {
+        let font_id = cosmic_text::fontdb::ID::dummy();
+        let key_a = GlyphKey::new(font_id, 42, 16.0);
+        let key_b = GlyphKey::new(font_id, 42, 16.04);
+        assert_eq!(key_a.size_tenths, 160);
+        assert_eq!(key_a, key_b);
+    }
+
+    #[test]
+    fn glyph_key_different_sizes_differ() {
+        let font_id = cosmic_text::fontdb::ID::dummy();
+        let key_a = GlyphKey::new(font_id, 42, 16.0);
+        let key_b = GlyphKey::new(font_id, 42, 16.1);
+        assert_eq!(key_a.size_tenths, 160);
+        assert_eq!(key_b.size_tenths, 161);
+        assert_ne!(key_a, key_b);
+    }
+
+    #[test]
+    fn atlas_initial_dimensions() {
+        let atlas = GlyphAtlas::new();
+        assert_eq!(atlas.width(), 1024);
+        assert_eq!(atlas.height(), 1024);
+        assert_eq!(atlas.data().len(), 1024 * 1024);
+        assert!(!atlas.is_dirty());
+    }
+
+    #[test]
+    fn atlas_lookup_missing_returns_none() {
+        let atlas = GlyphAtlas::new();
+        let font_id = cosmic_text::fontdb::ID::dummy();
+        let key = GlyphKey::new(font_id, 1, 12.0);
+        assert!(atlas.lookup(&key).is_none());
+    }
+
+    fn shape_glyphs(
+        font_system: &mut FontSystem,
+        text: &str,
+        font_size: f32,
+        line_height: f32,
+    ) -> Vec<(GlyphKey, cosmic_text::CacheKey)> {
+        let metrics = cosmic_text::Metrics::new(font_size, line_height);
+        let mut buffer = cosmic_text::Buffer::new(font_system.inner_mut(), metrics);
+        buffer.set_size(font_system.inner_mut(), Some(500.0), None);
+        buffer.set_text(
+            font_system.inner_mut(),
+            text,
+            cosmic_text::Attrs::new(),
+            cosmic_text::Shaping::Advanced,
+        );
+        buffer.shape_until_scroll(font_system.inner_mut(), false);
+
+        let mut result = Vec::new();
+        for run in buffer.layout_runs() {
+            for glyph in run.glyphs.iter() {
+                let physical = glyph.physical((0.0, 0.0), 1.0);
+                let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
+                result.push((key, physical.cache_key));
+            }
+        }
+        result
+    }
+
+    #[test]
+    fn rasterize_glyph_into_atlas() {
+        let mut font_system = FontSystem::new();
+        let mut atlas = GlyphAtlas::new();
+
+        let glyphs = shape_glyphs(&mut font_system, "A", 24.0, 28.0);
+
+        let mut inserted = false;
+        for (key, cache_key) in &glyphs {
+            let result = atlas.get_or_insert(&mut font_system, *key, *cache_key);
+
+            match result {
+                Ok(region) => {
+                    assert!(region.x as u32 + region.width as u32 <= atlas.width());
+                    assert!(region.y as u32 + region.height as u32 <= atlas.height());
+                    inserted = true;
+                }
+                Err(_) => {
+                    // Some system fonts may not rasterize in CI
+                }
+            }
+        }
+
+        if inserted {
+            assert!(atlas.is_dirty());
+            assert!(atlas.glyph_count() > 0);
+        }
+    }
+
+    #[test]
+    fn atlas_caches_repeated_lookups() {
+        let mut font_system = FontSystem::new();
+        let mut atlas = GlyphAtlas::new();
+
+        let glyphs = shape_glyphs(&mut font_system, "B", 16.0, 20.0);
+
+        for (key, cache_key) in &glyphs {
+            let r1 = atlas.get_or_insert(&mut font_system, *key, *cache_key);
+            let r2 = atlas.get_or_insert(&mut font_system, *key, *cache_key);
+
+            if let (Ok(a), Ok(b)) = (r1, r2) {
+                assert_eq!(a, b);
+            }
+        }
+    }
+}

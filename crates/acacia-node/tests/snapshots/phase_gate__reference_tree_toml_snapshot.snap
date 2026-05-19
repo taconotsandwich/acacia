@@ -1,0 +1,63 @@
+---
+source: crates/acacia-node/tests/phase_gate.rs
+assertion_line: 875
+expression: toml_str
+---
+[node_file]
+id = "10000000-0000-0000-0000-000000000000"
+name = "CanonicalTree"
+format_version = 1
+
+[node_file.settings]
+ambient_color = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[node]]
+id = "10000000-0000-0000-0000-000000000001"
+name = "Root"
+order = 0
+
+[node.transform]
+position = [
+    1.0,
+    2.0,
+    3.0,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+scale = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[[node]]
+id = "10000000-0000-0000-0000-000000000002"
+name = "Child"
+order = 0
+parent = "10000000-0000-0000-0000-000000000001"
+
+[node.transform]
+position = [
+    0.0,
+    1.0,
+    0.0,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+scale = [
+    1.0,
+    1.0,
+    1.0,
+]

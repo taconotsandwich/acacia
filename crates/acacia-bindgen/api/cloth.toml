@@ -1,0 +1,130 @@
+[[types]]
+name = "ClothSkinningCoefficient"
+kind = "struct"
+generate_ffi = true
+public = true
+skip_csharp = true
+fields = [
+    { name = "max_distance", type = "f32" },
+    { name = "collision_sphere_distance", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_cloth_set_stretch_stiffness"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the stretch stiffness of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_set_bend_stiffness"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the bend stiffness of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_set_damping"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the damping factor of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_set_external_acceleration"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+]
+doc = "Set the external acceleration vector applied to the cloth."
+
+[[functions]]
+name = "acacia_cloth_set_use_gravity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "use_gravity", type = "u8" },
+]
+doc = "Set whether gravity is applied to the cloth."
+
+[[functions]]
+name = "acacia_cloth_set_friction"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the friction coefficient of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_set_self_collision_distance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the self-collision distance. 0 disables self-collision."
+
+[[functions]]
+name = "acacia_cloth_set_world_collision_distance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the world collision skin thickness."
+
+[[functions]]
+name = "acacia_cloth_set_solver_frequency"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "freq", type = "u32" },
+]
+doc = "Set the solver frequency (number of substeps per simulation tick)."
+
+[[functions]]
+name = "acacia_cloth_set_coefficients"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data_ptr", type = "*const f32" },
+    { name = "count", type = "i32" },
+]
+doc = "Set per-vertex skinning coefficients. Each coefficient is 2 f32 values (max_distance, collision_sphere_distance)."
+
+[[functions]]
+name = "acacia_cloth_add_capsule_collider"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "start_x", type = "f32" },
+    { name = "start_y", type = "f32" },
+    { name = "start_z", type = "f32" },
+    { name = "end_x", type = "f32" },
+    { name = "end_y", type = "f32" },
+    { name = "end_z", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+doc = "Add a capsule collider to the cloth for body collision."
+
+[[functions]]
+name = "acacia_cloth_add_sphere_collider"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+doc = "Add a sphere collider to the cloth for body collision."

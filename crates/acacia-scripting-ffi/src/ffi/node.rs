@@ -1,0 +1,1468 @@
+use std::path::Path;
+use std::sync::OnceLock;
+
+use dashmap::DashMap;
+
+use acacia_ecs::tags::{GameTag, Name};
+use acacia_ecs::Parent;
+use acacia_node::{LoadedNodeOwner, NodeLoadOperation};
+
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
+
+static NODE_LOAD_OPS: OnceLock<DashMap<u64, NodeLoadOperation>> = OnceLock::new();
+
+fn node_load_ops() -> &'static DashMap<u64, NodeLoadOperation> {
+    NODE_LOAD_OPS.get_or_init(DashMap::new)
+}
+
+#[derive(Clone)]
+struct NodeGroups(Vec<String>);
+
+impl acacia_ecs::Component for NodeGroups {
+    fn name() -> &'static str {
+        "NodeGroups"
+    }
+}
+
+unsafe fn read_utf8(ptr: *const u8, len: i32, field: &str) -> Result<String, StatusCode> {
+    if ptr.is_null() || len < 0 {
+        set_last_error(&format!("invalid {field} pointer or length"));
+        return Err(StatusCode::InvalidArgument);
+    }
+
+    let bytes = std::slice::from_raw_parts(ptr, len as usize);
+    let value = std::str::from_utf8(bytes).map_err(|_| {
+        set_last_error(&format!("{field} is not valid UTF-8"));
+        StatusCode::InvalidArgument
+    })?;
+    Ok(value.to_string())
+}
+
+/// Create a new user-facing Node entity.
+#[no_mangle]
+pub extern "C" fn acacia_node_create() -> FfiEntity {
+    match with_world_mut(|world| FfiEntity::from(acacia_node::create_node(world))) {
+        Some(entity) => entity,
+        None => {
+            set_last_error("no world pointer set");
+            FfiEntity(0)
+        }
+    }
+}
+
+/// Return whether an entity is a valid user-facing Node.
+#[no_mangle]
+pub extern "C" fn acacia_node_is_node(entity: FfiEntity) -> FfiBool {
+    match with_world(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        FfiBool::from(acacia_node::is_node_entity(world, entity))
+    }) {
+        Some(value) => value,
+        None => FfiBool::FALSE,
+    }
+}
+
+/// Return whether an entity is the root of a loaded node graph.
+#[no_mangle]
+pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
+    match with_world(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        FfiBool::from(acacia_node::loaded_node_id_for_root(world, entity).is_some())
+    }) {
+        Some(value) => value,
+        None => FfiBool::FALSE,
+    }
+}
+
+/// Get the loaded node UUID for a loaded root entity.
+///
+/// # Safety
+///
+/// `out_node_id` must point to a 16-byte buffer.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_get_loaded_root_id(
+    entity: FfiEntity,
+    out_node_id: *mut u8,
+) -> StatusCode {
+    if out_node_id.is_null() {
+        set_last_error("null out_node_id pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+
+        let Some(node_id) = acacia_node::loaded_node_id_for_root(world, entity) else {
+            set_last_error("entity is not a loaded root node");
+            return StatusCode::ComponentNotFound;
+        };
+
+        let bytes = node_id.as_bytes();
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_node_id, 16);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Get the stable UUID assigned to a live Node entity.
+///
+/// Assigns a UUID lazily if the node does not already have one.
+///
+/// # Safety
+///
+/// `out_node_id` must point to a 16-byte buffer.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: *mut u8) -> StatusCode {
+    if out_node_id.is_null() {
+        set_last_error("null out_node_id pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world_mut(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        if !acacia_node::is_node_entity(world, entity) {
+            set_last_error("entity is not a node");
+            return StatusCode::InvalidArgument;
+        }
+
+        let id = world
+            .get_entity_id(entity)
+            .unwrap_or_else(|| world.assign_id(entity));
+        std::ptr::copy_nonoverlapping(id.as_bytes().as_ptr(), out_node_id, 16);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+fn validate_runtime_destroy_node(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+) -> StatusCode {
+    if !world.is_alive(entity) {
+        set_last_error("entity is not alive");
+        return StatusCode::EntityDead;
+    }
+
+    if !acacia_node::is_node_entity(world, entity) {
+        set_last_error("entity is not a node");
+        return StatusCode::InvalidArgument;
+    }
+
+    if acacia_node::loaded_node_id_for_root(world, entity).is_some() {
+        set_last_error("loaded root nodes must be unloaded with acacia_node_unload");
+        return StatusCode::InvalidArgument;
+    }
+
+    StatusCode::Ok
+}
+
+/// Destroy a runtime node and its descendants.
+#[no_mangle]
+pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
+    match with_world_mut(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        let status = validate_runtime_destroy_node(world, entity);
+        if status != StatusCode::Ok {
+            return status;
+        }
+
+        world.despawn_recursive(entity);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Destroy a runtime node and its current descendants after a delay in seconds.
+#[no_mangle]
+pub extern "C" fn acacia_node_destroy_deferred(
+    entity: FfiEntity,
+    delay_seconds: f32,
+) -> StatusCode {
+    match with_world_mut(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        let status = validate_runtime_destroy_node(world, entity);
+        if status != StatusCode::Ok {
+            return status;
+        }
+
+        if delay_seconds <= 0.0 {
+            world.despawn_recursive(entity);
+            return StatusCode::Ok;
+        }
+
+        let mut entities = vec![entity];
+        entities.extend(world.collect_descendants(entity));
+        for entity in entities {
+            world.push_delayed_destroy(entity, delay_seconds);
+        }
+
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Find the first user-facing Node whose `Name` component matches.
+///
+/// # Safety
+///
+/// `name_ptr` must point to valid UTF-8 bytes of length `name_len`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len: i32) -> FfiEntity {
+    if name_ptr.is_null() || name_len < 0 {
+        return FfiEntity(0);
+    }
+
+    let name_slice = std::slice::from_raw_parts(name_ptr, name_len as usize);
+    let name = match std::str::from_utf8(name_slice) {
+        Ok(s) => s,
+        Err(_) => return FfiEntity(0),
+    };
+
+    with_world(|world| {
+        for entity in world.all_entities() {
+            if !acacia_node::is_node_entity(world, entity) {
+                continue;
+            }
+            if world
+                .get_component::<Name>(entity)
+                .is_some_and(|component| component.0 == name)
+            {
+                return FfiEntity::from(entity);
+            }
+        }
+
+        FfiEntity(0)
+    })
+    .unwrap_or(FfiEntity(0))
+}
+
+/// Find all user-facing Nodes whose `GameTag` component matches.
+///
+/// Returns the total number of matching Nodes. If `out_buf` is non-null, writes
+/// up to `buf_len` entity handles into it.
+///
+/// # Safety
+///
+/// `tag_ptr` must point to valid UTF-8 bytes of length `tag_len`.
+/// `out_buf` must point to at least `buf_len` writable entity slots, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_find_by_tag(
+    tag_ptr: *const u8,
+    tag_len: i32,
+    out_buf: *mut FfiEntity,
+    buf_len: i32,
+) -> i32 {
+    if tag_ptr.is_null() || tag_len < 0 || buf_len < 0 {
+        return 0;
+    }
+
+    let tag_slice = std::slice::from_raw_parts(tag_ptr, tag_len as usize);
+    let tag = match std::str::from_utf8(tag_slice) {
+        Ok(s) => s,
+        Err(_) => return 0,
+    };
+
+    with_world(|world| {
+        let mut count = 0i32;
+        for entity in world.all_entities() {
+            if !acacia_node::is_node_entity(world, entity) {
+                continue;
+            }
+            if world
+                .get_component::<GameTag>(entity)
+                .is_some_and(|component| component.0 == tag)
+            {
+                if !out_buf.is_null() && count < buf_len {
+                    *out_buf.add(count as usize) = FfiEntity::from(entity);
+                }
+                count += 1;
+            }
+        }
+
+        count
+    })
+    .unwrap_or(0)
+}
+
+/// Find a live user-facing Node by stable UUID.
+///
+/// # Safety
+///
+/// `node_id_ptr` must point to 16 valid bytes. `out_entity` must point to
+/// valid storage for one `FfiEntity`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_find_by_id(
+    node_id_ptr: *const u8,
+    out_entity: *mut FfiEntity,
+) -> StatusCode {
+    if node_id_ptr.is_null() || out_entity.is_null() {
+        set_last_error("null node_id or out_entity pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
+    let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+
+    match with_world(|world| {
+        let Some(entity) = world.lookup_by_id(node_id) else {
+            set_last_error("node id not found");
+            return StatusCode::ComponentNotFound;
+        };
+        if !acacia_node::is_node_entity(world, entity) {
+            set_last_error("entity for id is not a node");
+            return StatusCode::InvalidArgument;
+        }
+
+        *out_entity = FfiEntity::from(entity);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Get the number of live root Nodes.
+#[no_mangle]
+pub extern "C" fn acacia_node_get_root_count() -> i32 {
+    with_world(|world| {
+        world
+            .all_entities()
+            .filter(|&entity| {
+                acacia_node::is_node_entity(world, entity)
+                    && world.get_component::<Parent>(entity).is_none()
+            })
+            .count() as i32
+    })
+    .unwrap_or_default()
+}
+
+/// Write live root Nodes into `out_buf`.
+///
+/// Returns the total root count. If `out_buf` is non-null, writes up to
+/// `buf_len` entity handles.
+///
+/// # Safety
+///
+/// `out_buf` must point to at least `buf_len` writable entity slots, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_get_roots(out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
+    if buf_len < 0 {
+        return 0;
+    }
+
+    with_world(|world| {
+        let mut count = 0i32;
+        for entity in world.all_entities() {
+            if !acacia_node::is_node_entity(world, entity)
+                || world.get_component::<Parent>(entity).is_some()
+            {
+                continue;
+            }
+
+            if !out_buf.is_null() && count < buf_len {
+                *out_buf.add(count as usize) = FfiEntity::from(entity);
+            }
+            count += 1;
+        }
+
+        count
+    })
+    .unwrap_or_default()
+}
+
+fn validate_node_group_target(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+) -> StatusCode {
+    if !world.is_alive(entity) {
+        set_last_error("entity is not alive");
+        return StatusCode::EntityDead;
+    }
+    if !acacia_node::is_node_entity(world, entity) {
+        set_last_error("entity is not a node");
+        return StatusCode::InvalidArgument;
+    }
+    StatusCode::Ok
+}
+
+/// Add a live Node to a named group.
+///
+/// # Safety
+///
+/// `group_ptr` must point to valid UTF-8 bytes of length `group_len`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_group_add(
+    entity: FfiEntity,
+    group_ptr: *const u8,
+    group_len: i32,
+) -> StatusCode {
+    let group = match read_utf8(group_ptr, group_len, "group") {
+        Ok(group) if !group.is_empty() => group,
+        Ok(_) => {
+            set_last_error("group cannot be empty");
+            return StatusCode::InvalidArgument;
+        }
+        Err(status) => return status,
+    };
+
+    match with_world_mut(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        let status = validate_node_group_target(world, entity);
+        if status != StatusCode::Ok {
+            return status;
+        }
+
+        world.register_clonable_component::<NodeGroups>("NodeGroups");
+        if let Some(groups) = world.get_component_mut::<NodeGroups>(entity) {
+            if !groups.0.iter().any(|existing| existing == &group) {
+                groups.0.push(group);
+                groups.0.sort();
+            }
+        } else {
+            world.add_component(entity, NodeGroups(vec![group]));
+        }
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Remove a live Node from a named group.
+///
+/// # Safety
+///
+/// `group_ptr` must point to valid UTF-8 bytes of length `group_len`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_group_remove(
+    entity: FfiEntity,
+    group_ptr: *const u8,
+    group_len: i32,
+) -> StatusCode {
+    let group = match read_utf8(group_ptr, group_len, "group") {
+        Ok(group) if !group.is_empty() => group,
+        Ok(_) => {
+            set_last_error("group cannot be empty");
+            return StatusCode::InvalidArgument;
+        }
+        Err(status) => return status,
+    };
+
+    match with_world_mut(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        let status = validate_node_group_target(world, entity);
+        if status != StatusCode::Ok {
+            return status;
+        }
+
+        if let Some(groups) = world.get_component_mut::<NodeGroups>(entity) {
+            groups.0.retain(|existing| existing != &group);
+            if groups.0.is_empty() {
+                world.remove_component::<NodeGroups>(entity);
+            }
+        }
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Return whether a live Node belongs to a named group.
+///
+/// # Safety
+///
+/// `group_ptr` must point to valid UTF-8 bytes of length `group_len`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_group_contains(
+    entity: FfiEntity,
+    group_ptr: *const u8,
+    group_len: i32,
+) -> FfiBool {
+    let group = match read_utf8(group_ptr, group_len, "group") {
+        Ok(group) => group,
+        Err(_) => return FfiBool::FALSE,
+    };
+
+    with_world(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        FfiBool::from(
+            acacia_node::is_node_entity(world, entity)
+                && world
+                    .get_component::<NodeGroups>(entity)
+                    .is_some_and(|groups| groups.0.iter().any(|existing| existing == &group)),
+        )
+    })
+    .unwrap_or(FfiBool::FALSE)
+}
+
+/// Find all live Nodes in a named group.
+///
+/// Returns the total number of matching Nodes. If `out_buf` is non-null, writes
+/// up to `buf_len` entity handles into it.
+///
+/// # Safety
+///
+/// `group_ptr` must point to valid UTF-8 bytes of length `group_len`.
+/// `out_buf` must point to at least `buf_len` writable entity slots, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_find_by_group(
+    group_ptr: *const u8,
+    group_len: i32,
+    out_buf: *mut FfiEntity,
+    buf_len: i32,
+) -> i32 {
+    if buf_len < 0 {
+        return 0;
+    }
+    let group = match read_utf8(group_ptr, group_len, "group") {
+        Ok(group) => group,
+        Err(_) => return 0,
+    };
+
+    with_world(|world| {
+        let mut count = 0i32;
+        for entity in world.all_entities() {
+            if !acacia_node::is_node_entity(world, entity) {
+                continue;
+            }
+            if !world
+                .get_component::<NodeGroups>(entity)
+                .is_some_and(|groups| groups.0.iter().any(|existing| existing == &group))
+            {
+                continue;
+            }
+
+            if !out_buf.is_null() && count < buf_len {
+                *out_buf.add(count as usize) = FfiEntity::from(entity);
+            }
+            count += 1;
+        }
+
+        count
+    })
+    .unwrap_or_default()
+}
+
+/// Load a node synchronously by path and return its root entity.
+///
+/// On success, writes the root entity to `out_root_entity` and the 16-byte
+/// loaded node UUID to `out_node_id`.
+///
+/// # Safety
+///
+/// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
+/// `path_len` must be non-negative.
+/// `out_root_entity` must point to valid storage for one `FfiEntity`.
+/// `out_node_id` must point to a 16-byte buffer.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_load(
+    path_ptr: *const u8,
+    path_len: i32,
+    out_root_entity: *mut FfiEntity,
+    out_node_id: *mut u8,
+) -> StatusCode {
+    if path_ptr.is_null() || path_len < 0 || out_root_entity.is_null() || out_node_id.is_null() {
+        set_last_error("invalid path, out_root_entity, or out_node_id");
+        return StatusCode::InvalidArgument;
+    }
+
+    let path_slice = std::slice::from_raw_parts(path_ptr, path_len as usize);
+    let path_str = match std::str::from_utf8(path_slice) {
+        Ok(s) => s,
+        Err(_) => {
+            set_last_error("path is not valid UTF-8");
+            return StatusCode::InvalidArgument;
+        }
+    };
+
+    let toml_str = match acacia_node::read_node_file(Path::new(path_str)) {
+        Ok(s) => s,
+        Err(e) => {
+            set_last_error(&format!("failed to read node file: {e}"));
+            return StatusCode::InternalError;
+        }
+    };
+
+    match with_world_mut(|world| {
+        let tree_id = match acacia_node::peek_node_id(&toml_str) {
+            Ok(id) => id,
+            Err(e) => {
+                set_last_error(&format!("node header parse failed: {e}"));
+                return StatusCode::InvalidArgument;
+            }
+        };
+        let manager = match world.get_resource::<acacia_node::LoadedNodeRegistry>() {
+            Some(manager) => manager,
+            None => {
+                set_last_error("loaded node registry not found");
+                return StatusCode::InternalError;
+            }
+        };
+        if manager.is_loaded(tree_id) {
+            set_last_error(&format!("duplicate node ID: {tree_id}"));
+            return StatusCode::InvalidArgument;
+        }
+
+        let registry = match world.remove_resource::<acacia_node::NodeComponentRegistry>() {
+            Some(r) => r,
+            None => {
+                set_last_error("NodeComponentRegistry not found");
+                return StatusCode::InternalError;
+            }
+        };
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            acacia_node::load_node(world, &registry, &toml_str)
+        }));
+        world.insert_resource(registry);
+        let result = match result {
+            Ok(result) => result,
+            Err(_) => {
+                set_last_error("node load panicked");
+                return StatusCode::InternalError;
+            }
+        };
+        match result {
+            Ok(load_result) => {
+                let Some(&root) = load_result.root_entities.first() else {
+                    set_last_error("loaded node has no root entity");
+                    return StatusCode::InternalError;
+                };
+
+                acacia_node::mark_node_entities(world, &load_result.all_entities);
+                world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+                for &entity in &load_result.all_entities {
+                    world.add_component(entity, LoadedNodeOwner(load_result.node_id));
+                }
+
+                let mut manager = match world.remove_resource::<acacia_node::LoadedNodeRegistry>() {
+                    Some(m) => m,
+                    None => {
+                        set_last_error("loaded node registry not found");
+                        return StatusCode::InternalError;
+                    }
+                };
+
+                manager.register_node(acacia_node::LoadedNode {
+                    node_id: load_result.node_id,
+                    name: load_result.node_name,
+                    path: path_str.to_string(),
+                    root_entities: load_result.root_entities,
+                });
+                world.insert_resource(manager);
+
+                *out_root_entity = FfiEntity::from(root);
+                let uuid_bytes = load_result.node_id.as_bytes();
+                std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_node_id, 16);
+
+                StatusCode::Ok
+            }
+            Err(e) => {
+                set_last_error(&format!("node load failed: {e}"));
+                StatusCode::InternalError
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Begin loading a node asynchronously by path.
+///
+/// Returns a non-zero operation handle on success, or 0 on error.
+///
+/// # Safety
+///
+/// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
+/// `path_len` must be non-negative.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
+    if path_ptr.is_null() || path_len < 0 {
+        return 0;
+    }
+
+    let path_slice = std::slice::from_raw_parts(path_ptr, path_len as usize);
+    let path_str = match std::str::from_utf8(path_slice) {
+        Ok(s) => s,
+        Err(_) => return 0,
+    };
+
+    let op = match with_world_mut(|world| acacia_node::load_node_async(world, path_str)) {
+        Some(op) => op,
+        None => return 0,
+    };
+
+    let handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
+    node_load_ops().insert(handle, op);
+    handle
+}
+
+/// Unload a loaded node by its 16-byte UUID.
+///
+/// # Safety
+///
+/// `node_id_ptr` must point to 16 valid bytes.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_unload(node_id_ptr: *const u8) -> StatusCode {
+    if node_id_ptr.is_null() {
+        set_last_error("null node_id pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
+    let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+
+    match with_world_mut(|world| {
+        if acacia_node::unload_node(world, node_id) {
+            StatusCode::Ok
+        } else {
+            set_last_error("node is not loaded or unload is already pending");
+            StatusCode::InvalidArgument
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Get the number of currently loaded nodes.
+#[no_mangle]
+pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
+    with_world_mut(|world| {
+        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+        manager.loaded_nodes().len() as i32
+    })
+    .unwrap_or_default()
+}
+
+/// Write the UUIDs of all loaded nodes into `out_buf`.
+/// Each UUID is 16 bytes in RFC 4122 byte order.
+/// Returns the number of UUIDs written, or -1 on error.
+///
+/// # Safety
+///
+/// `out_buf` must point to a buffer of at least `buf_capacity` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capacity: i32) -> i32 {
+    if out_buf.is_null() || buf_capacity < 0 {
+        return -1;
+    }
+
+    with_world_mut(|world| {
+        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+        let nodes = manager.loaded_nodes();
+        let max_ids = buf_capacity as usize / 16;
+        let mut written = 0;
+
+        for (_, node) in nodes.iter() {
+            if written >= max_ids {
+                break;
+            }
+            let uuid_bytes = node.node_id.as_bytes();
+            let offset = written * 16;
+            std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_buf.add(offset), 16);
+            written += 1;
+        }
+
+        written as i32
+    })
+    .unwrap_or(-1)
+}
+
+/// Get the node ID of a node load operation.
+/// Writes 16 bytes to `out` if the node ID is available.
+/// Returns `StatusCode::Ok` if written, `StatusCode::NotFound` if not yet available.
+///
+/// # Safety
+///
+/// `out` must point to a 16-byte buffer.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_load_get_node_id(handle: u64, out: *mut u8) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match node_load_ops().get(&handle) {
+        Some(op) => match op.node_id() {
+            Some(id) => {
+                let bytes = id.as_bytes();
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, 16);
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("node ID not yet available");
+                StatusCode::ComponentNotFound
+            }
+        },
+        None => {
+            set_last_error("invalid node load operation handle");
+            StatusCode::InvalidArgument
+        }
+    }
+}
+
+/// Get the root entity for a loaded node.
+///
+/// # Safety
+///
+/// `node_id_ptr` must point to 16 valid bytes.
+/// `out_root_entity` must point to valid storage for one `FfiEntity`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_load_get_root(
+    node_id_ptr: *const u8,
+    out_root_entity: *mut FfiEntity,
+) -> StatusCode {
+    if node_id_ptr.is_null() || out_root_entity.is_null() {
+        set_last_error("null node_id or out_root_entity pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
+    let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+
+    match with_world_mut(|world| {
+        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+        let Some(loaded) = manager.get_node(node_id) else {
+            set_last_error("node not loaded");
+            return StatusCode::ComponentNotFound;
+        };
+        let Some(&root) = loaded.root_entities.first() else {
+            set_last_error("loaded node has no root");
+            return StatusCode::ComponentNotFound;
+        };
+        *out_root_entity = FfiEntity::from(root);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Get the progress (0.0 to 1.0) of a node load operation.
+#[no_mangle]
+pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
+    node_load_ops()
+        .get(&handle)
+        .map(|op| op.progress())
+        .unwrap_or(0.0)
+}
+
+/// Check if a node load operation is ready for activation.
+/// Returns 1 if ready, 0 if not.
+#[no_mangle]
+pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
+    node_load_ops()
+        .get(&handle)
+        .map(|op| if op.is_ready() { 1 } else { 0 })
+        .unwrap_or(0)
+}
+
+/// Check if a node load operation is complete.
+/// Returns 1 if complete, 0 if not.
+#[no_mangle]
+pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
+    node_load_ops()
+        .get(&handle)
+        .map(|op| if op.is_complete() { 1 } else { 0 })
+        .unwrap_or(0)
+}
+
+/// Allow activation of a ready node load operation, queuing the node swap.
+/// Returns `StatusCode::Ok` if successfully queued, error otherwise.
+#[no_mangle]
+pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
+    match node_load_ops().get(&handle) {
+        Some(op) => {
+            if op.allow_activation() {
+                StatusCode::Ok
+            } else {
+                set_last_error("operation not in Ready state");
+                StatusCode::InvalidArgument
+            }
+        }
+        None => {
+            set_last_error("invalid node load operation handle");
+            StatusCode::InvalidArgument
+        }
+    }
+}
+
+/// Cancel a node load operation. Releases the handle.
+/// Returns `StatusCode::Ok` if cancelled, error if already complete.
+#[no_mangle]
+pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
+    match node_load_ops().remove(&handle) {
+        Some((_, op)) => {
+            op.cancel();
+            StatusCode::Ok
+        }
+        None => {
+            set_last_error("invalid node load operation handle");
+            StatusCode::InvalidArgument
+        }
+    }
+}
+
+/// Dispose a node load operation handle, removing it from tracking.
+#[no_mangle]
+pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
+    node_load_ops().remove(&handle);
+    StatusCode::Ok
+}
+
+/// Clone a node and its entire subtree at runtime.
+///
+/// `source_entity`: the entity to clone.
+/// `parent_entity`: the parent for the cloned root (ignored if `has_parent == 0`).
+/// `has_parent`: non-zero if `parent_entity` should be used.
+/// `pos_x`, `pos_y`, `pos_z`: position override (ignored if `has_transform == 0`).
+/// `rot_x`, `rot_y`, `rot_z`, `rot_w`: rotation override (ignored if `has_transform == 0`).
+/// `has_transform`: non-zero to apply position/rotation override.
+/// `out_entity`: receives the cloned root entity on success.
+///
+/// # Safety
+///
+/// `out_entity` must point to a valid `FfiEntity`-sized location.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_clone(
+    source_entity: acacia_scripting_core::FfiEntity,
+    parent_entity: acacia_scripting_core::FfiEntity,
+    has_parent: u8,
+    pos_x: f32,
+    pos_y: f32,
+    pos_z: f32,
+    rot_x: f32,
+    rot_y: f32,
+    rot_z: f32,
+    rot_w: f32,
+    has_transform: u8,
+    out_entity: *mut acacia_scripting_core::FfiEntity,
+) -> acacia_scripting_core::StatusCode {
+    use acacia_core::Entity;
+    use acacia_scripting_core::{FfiEntity, StatusCode};
+
+    if out_entity.is_null() {
+        set_last_error("null out_entity pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let source: Entity = source_entity.into();
+
+    let parent = if has_parent != 0 {
+        Some(Entity::from(parent_entity))
+    } else {
+        None
+    };
+
+    let transform = if has_transform != 0 {
+        Some((
+            glam::Vec3::new(pos_x, pos_y, pos_z),
+            glam::Quat::from_xyzw(rot_x, rot_y, rot_z, rot_w),
+        ))
+    } else {
+        None
+    };
+
+    match with_world_mut(|world| {
+        if !acacia_node::is_node_entity(world, source) {
+            set_last_error("source entity is not a node");
+            return StatusCode::InvalidArgument;
+        }
+
+        if let Some(parent) = parent {
+            if !acacia_node::is_node_entity(world, parent) {
+                set_last_error("parent entity is not a node");
+                return StatusCode::InvalidArgument;
+            }
+        }
+
+        match world.clone_entity_recursive(source, parent, transform) {
+            Some(cloned) => {
+                acacia_node::mark_node_subtree(world, cloned);
+                acacia_node::remove_loaded_node_owner_subtree(world, cloned);
+                unsafe { *out_entity = FfiEntity::from(cloned) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("source entity is not alive");
+                StatusCode::InvalidArgument
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::tags::{GameTag, Name};
+    use acacia_ecs::World;
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+    fn setup_node_world() -> World {
+        clear_world_ptr();
+        let mut world = World::new();
+        acacia_node::register_node_runtime_components(&mut world);
+        world.insert_resource(acacia_node::LoadedNodeRegistry::new());
+        world
+    }
+
+    fn add_loaded_graph(world: &mut World) -> (FfiEntity, FfiEntity, uuid::Uuid) {
+        let root = acacia_node::create_node(world);
+        let child = acacia_node::create_node(world);
+        world.set_parent(child, root);
+
+        let node_id = uuid::Uuid::new_v4();
+        world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+        world.add_component(root, LoadedNodeOwner(node_id));
+        world.add_component(child, LoadedNodeOwner(node_id));
+        world
+            .resource_mut::<acacia_node::LoadedNodeRegistry>()
+            .register_node(acacia_node::LoadedNode {
+                node_id,
+                name: "Loaded".to_string(),
+                path: "loaded.acacia".to_string(),
+                root_entities: vec![root],
+            });
+
+        (FfiEntity::from(root), FfiEntity::from(child), node_id)
+    }
+
+    #[test]
+    fn node_create_without_world_returns_null_entity() {
+        clear_world_ptr();
+        let entity = acacia_node_create();
+        assert_eq!(entity, FfiEntity(0));
+    }
+
+    #[test]
+    fn node_create_marks_entity_as_node() {
+        let mut world = setup_node_world();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let entity = acacia_node_create();
+
+        assert_ne!(entity, FfiEntity(0));
+        assert_eq!(acacia_node_is_node(entity), FfiBool::TRUE);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_is_node_rejects_raw_live_entity() {
+        let mut world = setup_node_world();
+        let raw = world.spawn();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        assert_eq!(acacia_node_is_node(FfiEntity::from(raw)), FfiBool::FALSE);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_get_loaded_root_id_only_accepts_loaded_root() {
+        let mut world = setup_node_world();
+        let (root, child, node_id) = add_loaded_graph(&mut world);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let mut out = [0u8; 16];
+        let root_status = unsafe { acacia_node_get_loaded_root_id(root, out.as_mut_ptr()) };
+        let child_status = unsafe { acacia_node_get_loaded_root_id(child, out.as_mut_ptr()) };
+
+        assert_eq!(root_status, StatusCode::Ok);
+        assert_eq!(&out, node_id.as_bytes());
+        assert_eq!(child_status, StatusCode::ComponentNotFound);
+        assert_eq!(acacia_node_is_loaded_root(root), FfiBool::TRUE);
+        assert_eq!(acacia_node_is_loaded_root(child), FfiBool::FALSE);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_unload_rejects_duplicate_request() {
+        let mut world = setup_node_world();
+        let (_root, _child, node_id) = add_loaded_graph(&mut world);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let first = unsafe { acacia_node_unload(node_id.as_bytes().as_ptr()) };
+        let second = unsafe { acacia_node_unload(node_id.as_bytes().as_ptr()) };
+
+        assert_eq!(first, StatusCode::Ok);
+        assert_eq!(second, StatusCode::InvalidArgument);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_destroy_recursive_destroys_children() {
+        let mut world = setup_node_world();
+        let root = acacia_node::create_node(&mut world);
+        let child = acacia_node::create_node(&mut world);
+        world.set_parent(child, root);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let status = acacia_node_destroy(FfiEntity::from(root));
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::Ok);
+        assert!(!world.is_alive(root));
+        assert!(!world.is_alive(child));
+    }
+
+    #[test]
+    fn node_destroy_rejects_raw_entity() {
+        let mut world = setup_node_world();
+        let raw = world.spawn();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let status = acacia_node_destroy(FfiEntity::from(raw));
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert!(world.is_alive(raw));
+    }
+
+    #[test]
+    fn node_destroy_rejects_loaded_root() {
+        let mut world = setup_node_world();
+        let (root, _child, _node_id) = add_loaded_graph(&mut world);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let status = acacia_node_destroy(root);
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert!(world.is_alive(acacia_core::Entity::from(root)));
+    }
+
+    #[test]
+    fn node_destroy_deferred_schedules_current_subtree() {
+        let mut world = setup_node_world();
+        let root = acacia_node::create_node(&mut world);
+        let child = acacia_node::create_node(&mut world);
+        world.set_parent(child, root);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let status = acacia_node_destroy_deferred(FfiEntity::from(root), 0.25);
+        assert_eq!(status, StatusCode::Ok);
+        assert!(world.is_alive(root));
+        assert!(world.is_alive(child));
+
+        world.tick_delayed_destroys(0.25);
+        clear_world_ptr();
+
+        assert!(!world.is_alive(root));
+        assert!(!world.is_alive(child));
+    }
+
+    #[test]
+    fn node_clone_strips_loaded_owner_from_clone() {
+        let mut world = setup_node_world();
+        let (root, _child, _node_id) = add_loaded_graph(&mut world);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let mut out = FfiEntity(0);
+        let status = unsafe {
+            acacia_node_clone(
+                root,
+                FfiEntity(0),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0,
+                &mut out as *mut FfiEntity,
+            )
+        };
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::Ok);
+        let cloned = acacia_core::Entity::from(out);
+        assert!(acacia_node::is_node_entity(&world, cloned));
+        assert!(world.get_component::<LoadedNodeOwner>(cloned).is_none());
+        assert!(acacia_node::loaded_node_id_for_root(&world, cloned).is_none());
+
+        let cloned_child = world
+            .get_component::<acacia_ecs::hierarchy::Children>(cloned)
+            .and_then(|children| children.0.first().copied())
+            .expect("clone should preserve child hierarchy");
+        assert!(world
+            .get_component::<LoadedNodeOwner>(cloned_child)
+            .is_none());
+    }
+
+    #[test]
+    fn node_find_by_name_skips_raw_entities() {
+        let mut world = setup_node_world();
+        let raw = world.spawn();
+        world.add_component(raw, Name::new("Target"));
+        assert!(set_world_ptr(&mut world as *mut World));
+        let node = acacia_node_create();
+        let node_entity = acacia_core::Entity::from(node);
+        world.add_component(node_entity, Name::new("Target"));
+
+        let found = unsafe { acacia_node_find_by_name(b"Target".as_ptr(), 6) };
+
+        assert_eq!(found, node);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_find_by_tag_skips_raw_entities() {
+        let mut world = setup_node_world();
+        let raw = world.spawn();
+        world.add_component(raw, GameTag::new("Enemy"));
+        assert!(set_world_ptr(&mut world as *mut World));
+        let node = acacia_node_create();
+        let node_entity = acacia_core::Entity::from(node);
+        world.add_component(node_entity, GameTag::new("Enemy"));
+
+        let mut out = [FfiEntity(0); 1];
+        let count = unsafe { acacia_node_find_by_tag(b"Enemy".as_ptr(), 5, out.as_mut_ptr(), 1) };
+
+        assert_eq!(count, 1);
+        assert_eq!(out[0], node);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_load_null_ptr_returns_invalid_argument() {
+        let mut root = FfiEntity(0);
+        let mut out = [0u8; 16];
+        let status = unsafe { acacia_node_load(std::ptr::null(), 0, &mut root, out.as_mut_ptr()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_negative_len_returns_invalid_argument() {
+        let path = "test";
+        let mut root = FfiEntity(0);
+        let mut out = [0u8; 16];
+        let status = unsafe { acacia_node_load(path.as_ptr(), -1, &mut root, out.as_mut_ptr()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_null_out_returns_invalid_argument() {
+        let path = "test.acacia";
+        let status = unsafe {
+            acacia_node_load(
+                path.as_ptr(),
+                path.len() as i32,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_valid_returns_error_without_world() {
+        let path = "Nodes/Main.acacia";
+        let mut root = FfiEntity(0);
+        let mut out = [0u8; 16];
+        let status = unsafe {
+            acacia_node_load(
+                path.as_ptr(),
+                path.len() as i32,
+                &mut root,
+                out.as_mut_ptr(),
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn node_load_async_null_returns_zero() {
+        let handle = unsafe { acacia_node_load_async(std::ptr::null(), 0) };
+        assert_eq!(handle, 0);
+    }
+
+    #[test]
+    fn node_load_async_negative_len_returns_zero() {
+        let path = "test";
+        let handle = unsafe { acacia_node_load_async(path.as_ptr(), -1) };
+        assert_eq!(handle, 0);
+    }
+
+    #[test]
+    fn node_load_async_valid_returns_zero_without_world() {
+        let path = "Nodes/Main.acacia";
+        let handle = unsafe { acacia_node_load_async(path.as_ptr(), path.len() as i32) };
+        assert_eq!(handle, 0);
+    }
+
+    #[test]
+    fn node_unload_null_returns_invalid_argument() {
+        let status = unsafe { acacia_node_unload(std::ptr::null()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_unload_without_world_returns_error() {
+        let id = uuid::Uuid::new_v4();
+        let status = unsafe { acacia_node_unload(id.as_bytes().as_ptr()) };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn node_get_loaded_count_without_world() {
+        let count = acacia_node_get_loaded_count();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn node_get_loaded_ids_null_returns_negative() {
+        let count = unsafe { acacia_node_get_loaded_ids(std::ptr::null_mut(), 16) };
+        assert_eq!(count, -1);
+    }
+
+    #[test]
+    fn node_load_get_node_id_invalid_handle() {
+        let mut out = [0u8; 16];
+        let status = unsafe { acacia_node_load_get_node_id(99999, out.as_mut_ptr()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_get_node_id_null_out() {
+        let status = unsafe { acacia_node_load_get_node_id(99999, std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_progress_invalid_handle() {
+        let progress = acacia_node_load_progress(99999);
+        assert_eq!(progress, 0.0);
+    }
+
+    #[test]
+    fn node_load_is_ready_invalid_handle() {
+        let ready = acacia_node_load_is_ready(99999);
+        assert_eq!(ready, 0);
+    }
+
+    #[test]
+    fn node_load_is_complete_invalid_handle() {
+        let complete = acacia_node_load_is_complete(99999);
+        assert_eq!(complete, 0);
+    }
+
+    #[test]
+    fn node_load_allow_activation_invalid_handle() {
+        let status = acacia_node_load_allow_activation(99999);
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_cancel_invalid_handle() {
+        let status = acacia_node_load_cancel(99999);
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_dispose_invalid_handle_ok() {
+        let status = acacia_node_load_dispose(99999);
+        assert_eq!(status, StatusCode::Ok);
+    }
+
+    #[test]
+    fn node_clone_null_out_returns_invalid_argument() {
+        use acacia_scripting_core::FfiEntity;
+        let status = unsafe {
+            acacia_node_clone(
+                FfiEntity(1),
+                FfiEntity(0),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_clone_without_world_returns_error() {
+        use acacia_scripting_core::FfiEntity;
+        let mut out = FfiEntity(0);
+        let status = unsafe {
+            acacia_node_clone(
+                FfiEntity(1),
+                FfiEntity(0),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0,
+                &mut out as *mut FfiEntity,
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "acacia"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-input = { path = "../acacia-input" }
+acacia-light = { path = "../acacia-light" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-physics = { path = "../acacia-physics" }
+acacia-render = { path = "../acacia-render" }
+acacia-window = { path = "../acacia-window" }
+
+[dev-dependencies]
+acacia-audio = { path = "../acacia-audio" }
+acacia-material = { path = "../acacia-material" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node" }
+uuid.workspace = true

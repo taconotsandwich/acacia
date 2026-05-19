@@ -1,0 +1,888 @@
+use std::any::Any;
+use std::collections::BTreeSet;
+
+use acacia_core::Asset;
+use acacia_ecs::Resource;
+use acacia_gpu::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
+    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
+    TextureHandle, TextureStore,
+};
+use acacia_image::Image;
+use acacia_loader::Handle;
+use acacia_render::RenderTargetSettings;
+use acacia_shader::{preprocess, InMemorySourceProvider};
+
+use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind};
+
+/// Flat-color or textured material with no lighting response.
+#[derive(Debug, Clone)]
+pub struct UnlitMaterial {
+    pub base_color: [f32; 4],
+    pub albedo_texture: Option<Handle<Image>>,
+    pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
+    pub alpha_mode: AlphaMode,
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+}
+
+impl acacia_core::Resource for UnlitMaterial {}
+impl Asset for UnlitMaterial {}
+
+impl Material for UnlitMaterial {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn pipeline_kind(&self) -> MaterialPipelineKind {
+        MaterialPipelineKind::Unlit
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+    fn base_texture(&self) -> Option<&Handle<Image>> {
+        self.albedo_texture.as_ref()
+    }
+    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
+        self.albedo_runtime_texture
+    }
+    fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
+        MaterialGpuSignature::new(
+            MaterialPipelineKind::Unlit,
+            self.alpha_mode,
+            self.albedo_texture.as_ref().map(Handle::id),
+            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
+            texture_ready,
+            texture_version,
+            &[
+                self.base_color[0],
+                self.base_color[1],
+                self.base_color[2],
+                self.base_color[3],
+                self.tiling[0],
+                self.tiling[1],
+                self.offset[0],
+                self.offset[1],
+            ],
+        )
+    }
+    fn create_gpu_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture: TextureHandle,
+        sampler: SamplerHandle,
+        texture_ready: bool,
+    ) -> Option<(BufferHandle, BindGroupHandle)> {
+        let mut uniforms = self.to_uniforms();
+        uniforms.has_texture = u32::from(texture_ready);
+        Some(Self::create_bind_group_raw(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            &uniforms,
+            texture,
+            sampler,
+        ))
+    }
+}
+
+impl Default for UnlitMaterial {
+    fn default() -> Self {
+        Self {
+            base_color: [1.0, 1.0, 1.0, 1.0],
+            albedo_texture: None,
+            albedo_runtime_texture: None,
+            alpha_mode: AlphaMode::Opaque,
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+        }
+    }
+}
+
+/// GPU-side uniform data for an unlit material.
+/// Must match the `MaterialUniforms` struct in `unlit.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UnlitMaterialUniforms {
+    pub base_color: [f32; 4],
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+    pub alpha_cutoff: f32,
+    pub has_texture: u32,
+    pub _padding: [f32; 2],
+}
+
+impl UnlitMaterial {
+    /// Build the GPU uniforms from this material's CPU-side data.
+    pub fn to_uniforms(&self) -> UnlitMaterialUniforms {
+        let alpha_cutoff = match self.alpha_mode {
+            AlphaMode::Cutoff(c) => c,
+            _ => 0.0,
+        };
+        UnlitMaterialUniforms {
+            base_color: self.base_color,
+            tiling: self.tiling,
+            offset: self.offset,
+            alpha_cutoff,
+            has_texture: if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
+                1
+            } else {
+                0
+            },
+            _padding: [0.0; 2],
+        }
+    }
+
+    /// Build uniforms from raw parameters (used by engine when no full material is available).
+    pub fn uniforms_from_color(base_color: [f32; 4]) -> UnlitMaterialUniforms {
+        UnlitMaterialUniforms {
+            base_color,
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_cutoff: 0.0,
+            has_texture: 0,
+            _padding: [0.0; 2],
+        }
+    }
+
+    /// Create the bind group layout for unlit material (group 3):
+    /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
+    pub fn bind_group_layout(
+        gpu: &GpuDevice,
+        bind_groups: &mut BindGroupStore,
+    ) -> BindGroupLayoutHandle {
+        bind_groups.create_layout(
+            gpu,
+            &wgpu::BindGroupLayoutDescriptor {
+                label: Some("unlit_material"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            },
+        )
+    }
+
+    /// Create a bind group for this material's uniforms, texture, and sampler.
+    ///
+    /// `texture_handle` is the albedo texture or a white fallback.
+    /// `sampler_handle` is the sampler to use for the texture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture_handle: TextureHandle,
+        sampler_handle: SamplerHandle,
+    ) -> (BufferHandle, BindGroupHandle) {
+        let uniforms = self.to_uniforms();
+        Self::create_bind_group_raw(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            &uniforms,
+            texture_handle,
+            sampler_handle,
+        )
+    }
+
+    /// Create a bind group from raw uniforms (no full UnlitMaterial needed).
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_bind_group_raw(
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        uniforms: &UnlitMaterialUniforms,
+        texture_handle: TextureHandle,
+        sampler_handle: SamplerHandle,
+    ) -> (BufferHandle, BindGroupHandle) {
+        let data = bytemuck::bytes_of(uniforms);
+        let buffer = buffers.create_init(gpu, "unlit_material", data, wgpu::BufferUsages::UNIFORM);
+        let bind_group = bind_groups
+            .create_group(
+                gpu,
+                layout,
+                &[
+                    BindGroupEntry::Buffer {
+                        binding: 0,
+                        handle: buffer,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 1,
+                        handle: texture_handle,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 2,
+                        handle: sampler_handle,
+                    },
+                ],
+                buffers,
+                textures,
+                samplers,
+            )
+            .expect("failed to create unlit material bind group");
+        (buffer, bind_group)
+    }
+
+    fn shader_source() -> String {
+        let mut provider = InMemorySourceProvider::new();
+        provider.insert(
+            "shaders/common/uniforms.wgsl",
+            include_str!("../../../shaders/common/uniforms.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/vertex.wgsl",
+            include_str!("../../../shaders/common/vertex.wgsl"),
+        );
+        let root_source = include_str!("../../../shaders/unlit/unlit.wgsl");
+        let defines = BTreeSet::new();
+        let output = preprocess("shaders/unlit/unlit.wgsl", root_source, &defines, &provider)
+            .expect("unlit shader preprocessing failed");
+        output.wgsl
+    }
+}
+
+/// Create a 1x1 white RGBA8 texture for use as a fallback when no albedo texture is set.
+pub fn create_white_fallback_texture(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+) -> TextureHandle {
+    let desc = acacia_gpu::TextureDescriptor {
+        label: "white_fallback",
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+    };
+    let handle = textures.create(gpu, &desc);
+    textures
+        .write(
+            gpu,
+            handle,
+            &[255u8, 255, 255, 255],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        )
+        .expect("failed to write white fallback texture");
+    handle
+}
+
+/// ECS resource holding the unlit render pipeline variants and their bind group layouts.
+pub struct UnlitPipelineRes {
+    pub opaque_pipeline: wgpu::RenderPipeline,
+    pub cutoff_pipeline: wgpu::RenderPipeline,
+    pub blend_pipeline: wgpu::RenderPipeline,
+    pub camera_bg_layout: BindGroupLayoutHandle,
+    pub model_bg_layout: BindGroupLayoutHandle,
+    pub material_bg_layout: BindGroupLayoutHandle,
+    pub empty_bg: wgpu::BindGroup,
+}
+
+impl Resource for UnlitPipelineRes {}
+
+impl UnlitPipelineRes {
+    pub fn new(
+        gpu: &GpuDevice,
+        bind_groups: &mut BindGroupStore,
+        camera_bg_layout: BindGroupLayoutHandle,
+        model_bg_layout: BindGroupLayoutHandle,
+        target_settings: &RenderTargetSettings,
+    ) -> Self {
+        let hdr_format = target_settings.hdr_format;
+        let depth_format = target_settings.depth_format;
+        let sample_count = target_settings.sample_count;
+        let material_bg_layout = UnlitMaterial::bind_group_layout(gpu, bind_groups);
+
+        let shader_source = UnlitMaterial::shader_source();
+        let shader_module = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("unlit_shader"),
+                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+            });
+
+        let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
+        let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
+        let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+
+        let empty_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("empty"),
+                    entries: &[],
+                });
+
+        let empty_bg = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("empty"),
+            layout: &empty_layout,
+            entries: &[],
+        });
+
+        let pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("unlit_pipeline"),
+                    bind_group_layouts: &[
+                        camera_layout,
+                        &empty_layout,
+                        model_layout,
+                        material_layout,
+                    ],
+                    push_constant_ranges: &[],
+                });
+
+        let vertex_layout = wgpu::VertexBufferLayout {
+            array_stride: 48,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &[
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x3,
+                    offset: 0,
+                    shader_location: 0,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x3,
+                    offset: 12,
+                    shader_location: 1,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x2,
+                    offset: 24,
+                    shader_location: 2,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x4,
+                    offset: 32,
+                    shader_location: 3,
+                },
+            ],
+        };
+
+        let make_pipeline = |label: &str,
+                             blend: Option<wgpu::BlendState>,
+                             depth_write: bool|
+         -> wgpu::RenderPipeline {
+            gpu.device()
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader_module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: hdr_format,
+                            blend,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        front_face: wgpu::FrontFace::Ccw,
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth_format,
+                        depth_write_enabled: depth_write,
+                        depth_compare: wgpu::CompareFunction::Less,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: sample_count,
+                        ..Default::default()
+                    },
+                    multiview: None,
+                    cache: None,
+                })
+        };
+
+        let opaque_pipeline = make_pipeline("unlit_opaque", None, true);
+        let cutoff_pipeline = make_pipeline("unlit_cutoff", None, true);
+        let blend_pipeline =
+            make_pipeline("unlit_blend", Some(wgpu::BlendState::ALPHA_BLENDING), false);
+
+        Self {
+            opaque_pipeline,
+            cutoff_pipeline,
+            blend_pipeline,
+            camera_bg_layout,
+            model_bg_layout,
+            material_bg_layout,
+            empty_bg,
+        }
+    }
+
+    /// Select the pipeline matching the given alpha mode.
+    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &wgpu::RenderPipeline {
+        match alpha_mode {
+            AlphaMode::Opaque => &self.opaque_pipeline,
+            AlphaMode::Cutoff(_) => &self.cutoff_pipeline,
+            AlphaMode::Blend => &self.blend_pipeline,
+        }
+    }
+}
+
+/// ECS resource holding fullscreen pass pipelines (tonemap + composite).
+pub struct FullscreenPipelineRes {
+    pub tonemap_pipeline: wgpu::RenderPipeline,
+    pub tonemap_pipeline_bgra_srgb: wgpu::RenderPipeline,
+    pub tonemap_pipeline_rgba_unorm: wgpu::RenderPipeline,
+    pub tonemap_pipeline_bgra_unorm: wgpu::RenderPipeline,
+    pub tonemap_bg_layout: wgpu::BindGroupLayout,
+    pub composite_pipeline: wgpu::RenderPipeline,
+    pub composite_pipeline_bgra_srgb: wgpu::RenderPipeline,
+    pub composite_pipeline_rgba_unorm: wgpu::RenderPipeline,
+    pub composite_pipeline_bgra_unorm: wgpu::RenderPipeline,
+    pub composite_pipeline_rgba16_float: wgpu::RenderPipeline,
+    pub composite_bg_layout: wgpu::BindGroupLayout,
+    pub sampler: wgpu::Sampler,
+}
+
+impl Resource for FullscreenPipelineRes {}
+
+impl FullscreenPipelineRes {
+    pub fn new(gpu: &GpuDevice) -> Self {
+        let sampler = gpu.device().create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("fullscreen_sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+
+        let tonemap_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("tonemap"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
+                });
+
+        let tonemap_shader = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("tonemap_shader"),
+                source: wgpu::ShaderSource::Wgsl(Self::tonemap_shader_source().into()),
+            });
+
+        let tonemap_pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("tonemap_pipeline"),
+                    bind_group_layouts: &[&tonemap_bg_layout],
+                    push_constant_ranges: &[],
+                });
+
+        let tonemap_pipeline = Self::create_tonemap_pipeline(
+            gpu,
+            &tonemap_pipeline_layout,
+            &tonemap_shader,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        let tonemap_pipeline_bgra_srgb = Self::create_tonemap_pipeline(
+            gpu,
+            &tonemap_pipeline_layout,
+            &tonemap_shader,
+            wgpu::TextureFormat::Bgra8UnormSrgb,
+        );
+        let tonemap_pipeline_rgba_unorm = Self::create_tonemap_pipeline(
+            gpu,
+            &tonemap_pipeline_layout,
+            &tonemap_shader,
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let tonemap_pipeline_bgra_unorm = Self::create_tonemap_pipeline(
+            gpu,
+            &tonemap_pipeline_layout,
+            &tonemap_shader,
+            wgpu::TextureFormat::Bgra8Unorm,
+        );
+
+        let composite_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("composite"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                    ],
+                });
+
+        let composite_shader = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("composite_shader"),
+                source: wgpu::ShaderSource::Wgsl(Self::composite_shader_source().into()),
+            });
+
+        let composite_pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("composite_pipeline"),
+                    bind_group_layouts: &[&composite_bg_layout],
+                    push_constant_ranges: &[],
+                });
+
+        let composite_pipeline = Self::create_composite_pipeline(
+            gpu,
+            &composite_pipeline_layout,
+            &composite_shader,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        let composite_pipeline_bgra_srgb = Self::create_composite_pipeline(
+            gpu,
+            &composite_pipeline_layout,
+            &composite_shader,
+            wgpu::TextureFormat::Bgra8UnormSrgb,
+        );
+        let composite_pipeline_rgba_unorm = Self::create_composite_pipeline(
+            gpu,
+            &composite_pipeline_layout,
+            &composite_shader,
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let composite_pipeline_bgra_unorm = Self::create_composite_pipeline(
+            gpu,
+            &composite_pipeline_layout,
+            &composite_shader,
+            wgpu::TextureFormat::Bgra8Unorm,
+        );
+        let composite_pipeline_rgba16_float = Self::create_composite_pipeline(
+            gpu,
+            &composite_pipeline_layout,
+            &composite_shader,
+            wgpu::TextureFormat::Rgba16Float,
+        );
+
+        Self {
+            tonemap_pipeline,
+            tonemap_pipeline_bgra_srgb,
+            tonemap_pipeline_rgba_unorm,
+            tonemap_pipeline_bgra_unorm,
+            tonemap_bg_layout,
+            composite_pipeline,
+            composite_pipeline_bgra_srgb,
+            composite_pipeline_rgba_unorm,
+            composite_pipeline_bgra_unorm,
+            composite_pipeline_rgba16_float,
+            composite_bg_layout,
+            sampler,
+        }
+    }
+
+    fn create_tonemap_pipeline(
+        gpu: &GpuDevice,
+        layout: &wgpu::PipelineLayout,
+        shader: &wgpu::ShaderModule,
+        format: wgpu::TextureFormat,
+    ) -> wgpu::RenderPipeline {
+        gpu.device()
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("tonemap_pipeline"),
+                layout: Some(layout),
+                vertex: wgpu::VertexState {
+                    module: shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview: None,
+                cache: None,
+            })
+    }
+
+    fn create_composite_pipeline(
+        gpu: &GpuDevice,
+        layout: &wgpu::PipelineLayout,
+        shader: &wgpu::ShaderModule,
+        format: wgpu::TextureFormat,
+    ) -> wgpu::RenderPipeline {
+        gpu.device()
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("composite_pipeline"),
+                layout: Some(layout),
+                vertex: wgpu::VertexState {
+                    module: shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview: None,
+                cache: None,
+            })
+    }
+
+    pub fn composite_pipeline_for(
+        &self,
+        format: wgpu::TextureFormat,
+    ) -> Option<&wgpu::RenderPipeline> {
+        match format {
+            wgpu::TextureFormat::Rgba8UnormSrgb => Some(&self.composite_pipeline),
+            wgpu::TextureFormat::Bgra8UnormSrgb => Some(&self.composite_pipeline_bgra_srgb),
+            wgpu::TextureFormat::Rgba8Unorm => Some(&self.composite_pipeline_rgba_unorm),
+            wgpu::TextureFormat::Bgra8Unorm => Some(&self.composite_pipeline_bgra_unorm),
+            wgpu::TextureFormat::Rgba16Float => Some(&self.composite_pipeline_rgba16_float),
+            _ => None,
+        }
+    }
+
+    pub fn tonemap_pipeline_for(
+        &self,
+        format: wgpu::TextureFormat,
+    ) -> Option<&wgpu::RenderPipeline> {
+        match format {
+            wgpu::TextureFormat::Rgba8UnormSrgb => Some(&self.tonemap_pipeline),
+            wgpu::TextureFormat::Bgra8UnormSrgb => Some(&self.tonemap_pipeline_bgra_srgb),
+            wgpu::TextureFormat::Rgba8Unorm => Some(&self.tonemap_pipeline_rgba_unorm),
+            wgpu::TextureFormat::Bgra8Unorm => Some(&self.tonemap_pipeline_bgra_unorm),
+            _ => None,
+        }
+    }
+
+    fn tonemap_shader_source() -> &'static str {
+        concat!(
+            "struct FullscreenOutput {\n",
+            "    @builtin(position) position: vec4<f32>,\n",
+            "    @location(0) uv: vec2<f32>,\n",
+            "};\n\n",
+            "@vertex\n",
+            "fn vs_main(@builtin(vertex_index) vertex_index: u32) -> FullscreenOutput {\n",
+            "    var out: FullscreenOutput;\n",
+            "    let x = f32(i32(vertex_index & 1u) * 4 - 1);\n",
+            "    let y = f32(i32(vertex_index & 2u) * 2 - 1);\n",
+            "    out.position = vec4<f32>(x, y, 0.0, 1.0);\n",
+            "    out.uv = vec2<f32>((x + 1.0) * 0.5, (1.0 - y) * 0.5);\n",
+            "    return out;\n",
+            "}\n\n",
+            "@group(0) @binding(0) var hdr_texture: texture_2d<f32>;\n",
+            "@group(0) @binding(1) var hdr_sampler: sampler;\n\n",
+            "struct TonemapParams {\n",
+            "    exposure: f32,\n",
+            "    contrast: f32,\n",
+            "    _padding: vec2<f32>,\n",
+            "};\n\n",
+            "@group(0) @binding(2) var<uniform> params: TonemapParams;\n\n",
+            "fn saturate3(v: vec3<f32>) -> vec3<f32> {\n",
+            "    return clamp(v, vec3<f32>(0.0), vec3<f32>(1.0));\n",
+            "}\n\n",
+            "fn aces_filmic(x: vec3<f32>) -> vec3<f32> {\n",
+            "    let a = 2.51;\n",
+            "    let b = 0.03;\n",
+            "    let c = 2.43;\n",
+            "    let d = 0.59;\n",
+            "    let e = 0.14;\n",
+            "    return saturate3((x * (a * x + b)) / (x * (c * x + d) + e));\n",
+            "}\n\n",
+            "fn linear_to_srgb(color: vec3<f32>) -> vec3<f32> {\n",
+            "    return pow(color, vec3<f32>(1.0 / 2.2));\n",
+            "}\n\n",
+            "@fragment\n",
+            "fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {\n",
+            "    let hdr = textureSample(hdr_texture, hdr_sampler, in.uv).rgb * params.exposure;\n",
+            "    let contrasted = max((hdr - vec3<f32>(0.5)) * params.contrast + vec3<f32>(0.5), vec3<f32>(0.0));\n",
+            "    let mapped = aces_filmic(contrasted);\n",
+            "    return vec4<f32>(linear_to_srgb(mapped), 1.0);\n",
+            "}\n",
+        )
+    }
+
+    fn composite_shader_source() -> &'static str {
+        include_str!("../../../shaders/post/composite.wgsl")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_is_white_opaque() {
+        let mat = UnlitMaterial::default();
+        assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
+        assert!(mat.albedo_texture.is_none());
+        assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
+        assert_eq!(mat.tiling, [1.0, 1.0]);
+        assert_eq!(mat.offset, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn uniforms_layout_size() {
+        assert_eq!(std::mem::size_of::<UnlitMaterialUniforms>(), 48);
+        assert_eq!(std::mem::align_of::<UnlitMaterialUniforms>(), 4);
+    }
+
+    #[test]
+    fn uniforms_from_default() {
+        let mat = UnlitMaterial::default();
+        let u = mat.to_uniforms();
+        assert_eq!(u.base_color, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(u.tiling, [1.0, 1.0]);
+        assert_eq!(u.offset, [0.0, 0.0]);
+        assert_eq!(u.alpha_cutoff, 0.0);
+        assert_eq!(u.has_texture, 0);
+    }
+
+    #[test]
+    fn uniforms_with_cutoff() {
+        let mat = UnlitMaterial {
+            alpha_mode: AlphaMode::Cutoff(0.5),
+            ..Default::default()
+        };
+        let u = mat.to_uniforms();
+        assert_eq!(u.alpha_cutoff, 0.5);
+    }
+
+    #[test]
+    fn uniforms_from_color_helper() {
+        let u = UnlitMaterial::uniforms_from_color([1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(u.base_color, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(u.has_texture, 0);
+        assert_eq!(u.tiling, [1.0, 1.0]);
+    }
+
+    #[test]
+    fn shader_preprocesses_successfully() {
+        let source = UnlitMaterial::shader_source();
+        assert!(source.contains("MaterialUniforms"));
+        assert!(source.contains("fn vs_main"));
+        assert!(source.contains("fn fs_main"));
+        assert!(source.contains("albedo_texture"));
+    }
+}

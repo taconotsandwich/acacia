@@ -1,0 +1,262 @@
+use acacia_app::app::App;
+use acacia_app::plugin::Plugin;
+use acacia_ecs::Phase;
+use acacia_node::NodeComponentRegistry;
+
+use crate::camera::{Camera, CameraOverlayStack};
+use crate::camera_serde::register_camera_descriptor;
+use crate::components::{
+    particle_system_update, BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer,
+    ParticleBillboardMeshStore, ParticleSystem, SkinnedMeshGpuStore, SkinnedMeshRenderer,
+};
+use crate::decal::Decal;
+use crate::graph::RenderGraph;
+use crate::immediate::ImmediateDrawQueue;
+use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
+use crate::lod::{lod_select_system, LodConfig, LodIndex};
+use crate::mesh_filter_serde::register_mesh_filter_descriptor;
+use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
+use crate::node_descriptors::{
+    register_billboard_renderer_descriptor, register_directional_light_descriptor,
+    register_particle_system_descriptor, register_point_light_descriptor,
+    register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
+};
+use crate::systems::frustum_cull_system;
+use crate::systems::sync_referenced_mesh_assets;
+use crate::target_settings::RenderTargetSettings;
+
+/// Plugin that inserts a `RenderGraph` resource and registers render
+/// components with the World and serialization registry.
+pub struct RenderGraphPlugin;
+
+impl Plugin for RenderGraphPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_resource(RenderGraph::new(0, 0));
+        app.add_resource(ImmediateDrawQueue::new());
+        if app.world.get_resource::<CameraOverlayStack>().is_none() {
+            app.add_resource(CameraOverlayStack::default());
+        }
+        if app.world.get_resource::<RenderTargetSettings>().is_none() {
+            app.add_resource(RenderTargetSettings::default());
+        }
+        if app.world.get_resource::<SkinnedMeshGpuStore>().is_none() {
+            app.add_resource(SkinnedMeshGpuStore::new());
+        }
+        if app.world.get_resource::<BillboardQuadGpuMesh>().is_none() {
+            app.add_resource(BillboardQuadGpuMesh::new());
+        }
+        if app
+            .world
+            .get_resource::<ParticleBillboardMeshStore>()
+            .is_none()
+        {
+            app.add_resource(ParticleBillboardMeshStore::new());
+        }
+
+        app.world.register_component::<Camera>("Camera");
+        app.world
+            .register_component::<DirectionalLight>("DirectionalLight");
+        app.world.register_component::<PointLight>("PointLight");
+        app.world.register_component::<SpotLight>("SpotLight");
+        app.world.register_component::<ShadowCaster>("ShadowCaster");
+        app.world.register_component::<MeshFilter>("MeshFilter");
+        app.world.register_component::<MeshRenderer>("MeshRenderer");
+        app.world
+            .register_component::<BillboardRenderer>("BillboardRenderer");
+        app.world
+            .register_component::<ParticleSystem>("ParticleSystem");
+        app.world
+            .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
+        app.world.register_component::<Decal>("Decal");
+        app.world.register_component::<LodIndex>("LodIndex");
+        app.add_resource(LodConfig::default());
+
+        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_camera_descriptor(registry);
+            register_mesh_filter_descriptor(registry);
+            register_mesh_renderer_descriptor(registry);
+            register_billboard_renderer_descriptor(registry);
+            register_skinned_mesh_renderer_descriptor(registry);
+            register_particle_system_descriptor(registry);
+            register_directional_light_descriptor(registry);
+            register_point_light_descriptor(registry);
+            register_spot_light_descriptor(registry);
+        }
+
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "ParticleSystemUpdate",
+            particle_system_update,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "SyncMeshAssets",
+            sync_referenced_mesh_assets,
+        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "FrustumCull", frustum_cull_system);
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "LodSelect", lod_select_system);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "ParticleSystemUpdate", "FrustumCull");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncMeshAssets", "FrustumCull");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::AssetId;
+    use acacia_loader::Handle;
+    use acacia_mesh::Mesh;
+    use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
+    use glam::{Vec2, Vec3};
+    use uuid::Uuid;
+
+    use crate::components::MaterialId;
+
+    #[test]
+    fn plugin_registers_render_graph() {
+        let mut app = App::new();
+        app.add_plugin(RenderGraphPlugin);
+        let graph = app.world.resource::<RenderGraph>();
+        assert_eq!(graph.pass_count(), 0);
+        assert_eq!(graph.resource_count(), 0);
+        app.world.resource::<BillboardQuadGpuMesh>();
+        app.world.resource::<ParticleBillboardMeshStore>();
+    }
+
+    #[test]
+    fn plugin_node_components_save_and_load_with_stable_fields() {
+        let mut app = App::new();
+        app.add_plugin(NodePlugin);
+        app.add_plugin(RenderGraphPlugin);
+
+        let mesh = AssetId::new();
+        let material = AssetId::new();
+        let entity = app.world.spawn();
+        app.world.assign_id(entity);
+        app.world.add_component(entity, Camera::default());
+        app.world.add_component(
+            entity,
+            MeshFilter {
+                mesh: Handle::<Mesh>::new(mesh),
+                lod_meshes: Vec::new(),
+            },
+        );
+        app.world.add_component(
+            entity,
+            MeshRenderer {
+                material: MaterialId(material),
+                enabled: false,
+                sort_layer: 2,
+                sort_order: 7,
+                casts_shadows: false,
+            },
+        );
+        app.world.add_component(
+            entity,
+            BillboardRenderer {
+                material: MaterialId(material),
+                enabled: true,
+                size: Vec2::new(2.0, 3.0),
+                sort_layer: 1,
+                sort_order: 5,
+            },
+        );
+        let mut particles = ParticleSystem::with_material(MaterialId(material));
+        particles.max_particles = 64;
+        particles.gravity = Vec3::new(0.0, -9.8, 0.0);
+        app.world.add_component(entity, particles);
+        app.world.add_component(
+            entity,
+            DirectionalLight {
+                color: Vec3::new(1.0, 0.95, 0.9),
+                intensity: 2.0,
+                enabled: true,
+            },
+        );
+        app.world.add_component(
+            entity,
+            PointLight {
+                color: Vec3::new(0.2, 0.4, 1.0),
+                intensity: 500.0,
+                range: 12.0,
+                enabled: false,
+            },
+        );
+        app.world.add_component(
+            entity,
+            SpotLight {
+                color: Vec3::new(0.8, 0.9, 1.0),
+                intensity: 700.0,
+                range: 20.0,
+                inner_angle: 0.2,
+                outer_angle: 0.6,
+                enabled: true,
+            },
+        );
+
+        let registry = app
+            .world
+            .remove_resource::<NodeComponentRegistry>()
+            .unwrap();
+        let node_file = save_node(
+            &app.world,
+            &registry,
+            Uuid::new_v4(),
+            "RenderNode",
+            &[entity],
+        )
+        .expect("render components should save");
+        let toml = to_toml_string(&node_file).expect("node file should serialize");
+
+        let mut loaded_app = App::new();
+        loaded_app.add_plugin(NodePlugin);
+        loaded_app.add_plugin(RenderGraphPlugin);
+        let loaded_registry = loaded_app
+            .world
+            .remove_resource::<NodeComponentRegistry>()
+            .unwrap();
+        let load = load_node(&mut loaded_app.world, &loaded_registry, &toml)
+            .expect("render components should load");
+        let loaded = load.root_entities[0];
+
+        assert!(loaded_app.world.get_component::<Camera>(loaded).is_some());
+        let loaded_filter = loaded_app
+            .world
+            .get_component::<MeshFilter>(loaded)
+            .expect("mesh filter should load");
+        assert_eq!(loaded_filter.mesh.id(), mesh);
+        let loaded_renderer = loaded_app
+            .world
+            .get_component::<MeshRenderer>(loaded)
+            .expect("mesh renderer should load");
+        assert_eq!(loaded_renderer.material.0, material);
+        assert!(!loaded_renderer.enabled);
+        assert_eq!(loaded_renderer.sort_layer, 2);
+        assert_eq!(loaded_renderer.sort_order, 7);
+        assert!(!loaded_renderer.casts_shadows);
+        assert!(loaded_app
+            .world
+            .get_component::<BillboardRenderer>(loaded)
+            .is_some());
+        assert!(loaded_app
+            .world
+            .get_component::<ParticleSystem>(loaded)
+            .is_some());
+        assert!(loaded_app
+            .world
+            .get_component::<DirectionalLight>(loaded)
+            .is_some());
+        assert!(loaded_app
+            .world
+            .get_component::<PointLight>(loaded)
+            .is_some());
+        assert!(loaded_app
+            .world
+            .get_component::<SpotLight>(loaded)
+            .is_some());
+    }
+}

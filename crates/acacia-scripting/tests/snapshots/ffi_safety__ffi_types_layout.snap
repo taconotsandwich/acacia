@@ -1,0 +1,46 @@
+---
+source: crates/acacia-scripting/tests/ffi_safety.rs
+expression: layout
+---
+[
+    (
+        "FfiEntity",
+        8,
+        8,
+    ),
+    (
+        "FfiVec3",
+        12,
+        4,
+    ),
+    (
+        "FfiQuat",
+        16,
+        4,
+    ),
+    (
+        "FfiTransform",
+        40,
+        4,
+    ),
+    (
+        "FfiComponentTypeId",
+        8,
+        8,
+    ),
+    (
+        "FfiScriptTypeId",
+        8,
+        8,
+    ),
+    (
+        "FfiGCHandle",
+        8,
+        8,
+    ),
+    (
+        "FfiBool",
+        1,
+        1,
+    ),
+]

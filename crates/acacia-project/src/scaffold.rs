@@ -1,0 +1,1273 @@
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, thiserror::Error)]
+pub enum ProjectError {
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+
+    #[error("{0}")]
+    Other(String),
+}
+
+/// Paths to engine DLLs resolved at build/editor time.
+/// Used to generate `Directory.Build.props` so `dotnet build` can find them.
+pub struct EnginePaths {
+    pub engine_dll: PathBuf,
+    pub source_generator_dll: Option<PathBuf>,
+}
+
+const DEFAULT_MANIFEST: &str = r#"[project]
+name = "{name}"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[build]
+startup_scene = "assets/scenes/main.acacia"
+targets = ["windows", "linux", "web"]
+aot = false
+
+[audio]
+backend = "builtin"
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "GameAssembly"
+
+[editor]
+"#;
+
+const DEFAULT_GITATTRIBUTES: &str = "*.acacia merge=acacia\n";
+
+const DEFAULT_GITCONFIG: &str = r#"[merge "acacia"]
+    name = Acacia node merge driver
+    driver = acacia merge-tool %O %A %B %P
+    recursive = binary
+
+[core]
+    hooksPath = .acacia/hooks
+"#;
+
+const DEFAULT_GITIGNORE: &str =
+    ".acacia-cache/\n.acacia-packages/\nbuild/\nDirectory.Build.props\nacacia.local.toml\n";
+
+const DEFAULT_CSPROJ: &str = r#"<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>GameAssembly</AssemblyName>
+    <RootNamespace>{namespace}</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>
+"#;
+
+const DEFAULT_SAMPLE_BEHAVIOUR: &str = r#"using Acacia.Engine;
+
+namespace {namespace}.Scripts;
+
+public class SampleBehaviour : AcaciaScript, IStart, IUpdate
+{
+    public void Start()
+    {
+    }
+
+    public void Update()
+    {
+    }
+}
+"#;
+
+const DEFAULT_PRE_COMMIT: &str = r#"#!/bin/sh
+# Acacia pre-commit hook: validate node files before committing.
+
+if ! command -v acacia >/dev/null 2>&1; then
+    echo "error: 'acacia' CLI not found. Install it to commit node files."
+    echo "       https://github.com/acacia-engine/acacia"
+    exit 1
+fi
+
+exit_code=0
+for file in $(git diff --cached --name-only --diff-filter=ACM | grep '\.acacia$'); do
+    if ! acacia merge-tool "$file" "$file" "$file" 2>/dev/null; then
+        echo "error: node file failed validation: $file"
+        exit_code=1
+    fi
+done
+
+exit $exit_code
+"#;
+
+const DEFAULT_NODE_TREE: &str = r#"[node_file]
+id = "{tree_id}"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "{root_id}"
+name = "Root"
+"#;
+
+const DEFAULT_SLN: &str = "\u{feff}\r\nMicrosoft Visual Studio Solution File, Format Version 12.00\r\n# Visual Studio Version 17\r\nVisualStudioVersion = 17.0.31903.59\r\nMinimumVisualStudioVersion = 10.0.40219.1\r\nProject(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"{project_name}\", \"assets\\scripts\\{project_name}.csproj\", \"{project_guid}\"\r\nEndProject\r\nGlobal\r\n\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\r\n\t\tDebug|Any CPU = Debug|Any CPU\r\n\t\tRelease|Any CPU = Release|Any CPU\r\n\tEndGlobalSection\r\n\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\r\n\t\t{project_guid}.Debug|Any CPU.ActiveCfg = Debug|Any CPU\r\n\t\t{project_guid}.Debug|Any CPU.Build.0 = Debug|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.ActiveCfg = Release|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.Build.0 = Release|Any CPU\r\n\tEndGlobalSection\r\nEndGlobal\r\n";
+
+const DEFAULT_MATERIAL: &str = r#"base_color = [1.0, 1.0, 1.0, 1.0]
+alpha_mode = "opaque"
+"#;
+
+const DEFAULT_PHYSICS: &str = r#"type = "PhysicsSettings"
+gravity = [0.0, -9.81, 0.0]
+fixed_timestep = 0.016666
+velocity_iterations = 4
+stabilization_iterations = 1
+ccd_enabled = true
+sleep_linear_threshold = 0.1
+sleep_angular_threshold = 0.1
+sleep_time_threshold = 2.0
+default_friction = 0.5
+default_restitution = 0.0
+friction_combine = "average"
+restitution_combine = "average"
+"#;
+
+const DEFAULT_PHYSICS2D: &str = r#"type = "Physics2DSettings"
+gravity = [0.0, -9.81]
+fixed_timestep = 0.016666
+velocity_iterations = 4
+stabilization_iterations = 1
+ccd_enabled = true
+sleep_linear_threshold = 0.1
+sleep_angular_threshold = 0.1
+sleep_time_threshold = 2.0
+default_friction = 0.5
+default_restitution = 0.0
+friction_combine = "average"
+restitution_combine = "average"
+"#;
+
+const DEFAULT_LAYERS: &str = r#"type = "LayerSettings"
+layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
+collision_matrix_3d = [4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295]
+collision_matrix_2d = [4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295]
+"#;
+
+const DEFAULT_INPUT: &str = r#"type = "InputSettings"
+default_scheme = "KeyboardMouse"
+log_capacity = 120
+"#;
+
+const DEFAULT_AUDIO_MIXER: &str = r#"type = "AudioMixerSettings"
+sample_rate = 48000
+buffer_size = 512
+physical_voices = 64
+virtual_voices = 512
+speed_of_sound = 343.0
+"#;
+
+const DEFAULT_AUDIO_MIXER_GRAPH: &str = r#"[[buses]]
+name = "Master"
+id = 0
+volume_db = 0.0
+
+[[buses]]
+name = "Music"
+id = 1
+parent = "Master"
+volume_db = 0.0
+
+[[buses]]
+name = "SFX"
+id = 2
+parent = "Master"
+volume_db = 0.0
+
+[[buses]]
+name = "Voice"
+id = 3
+parent = "Master"
+volume_db = 0.0
+
+[[buses]]
+name = "UI"
+id = 4
+parent = "Master"
+volume_db = 0.0
+"#;
+
+const DEFAULT_TERRAIN: &str = r#"type = "TerrainSettings"
+grid_size_x = 4
+grid_size_y = 4
+tile_world_size = 256.0
+height_range_min = 0.0
+height_range_max = 600.0
+heightmap_resolution = 513
+splatmap_resolution = 512
+heightmap_format = "R16Unorm"
+clipmap_base_resolution = 64
+collision_resolution = 129
+max_material_layers = 16
+streaming_load_distance = 2
+streaming_unload_distance = 3
+"#;
+
+const DEFAULT_PLAYER: &str = r#"type = "PlayerSettings"
+default_width = 1920
+default_height = 1080
+fullscreen_mode = "windowed"
+resizable = true
+vsync = true
+target_frame_rate = -1
+run_in_background = true
+color_space = "linear"
+default_cursor_visible = true
+default_cursor_lock_mode = "none"
+"#;
+
+const DEFAULT_TAGS: &str = r#"type = "TagSettings"
+tags = ["Untagged", "Player", "Enemy", "MainCamera", "GameController", "Respawn", "Finish", "EditorOnly"]
+"#;
+
+const DEFAULT_RENDER_PIPELINE: &str = r#"type = "AcaciaRenderPipelineAsset"
+default_renderer = "{renderer_id}"
+"#;
+
+const DEFAULT_RENDERER: &str = r#"type = "AcaciaRendererAsset"
+rendering_path = 0
+render_scale = 1.0
+hdr_format = 0
+ldr_format = 0
+depth_format = 0
+sample_count = 1
+feature_assets = [{feature_assets}]
+"#;
+
+const SAMPLE_FORWARD_PLUS_RENDERER: &str = r#"type = "AcaciaRendererAsset"
+rendering_path = 1
+render_scale = 1.0
+hdr_format = 0
+ldr_format = 0
+depth_format = 0
+sample_count = 1
+feature_assets = [{feature_assets}]
+"#;
+
+const SAMPLE_DEFERRED_RENDERER: &str = r#"type = "AcaciaRendererAsset"
+rendering_path = 2
+render_scale = 1.0
+hdr_format = 0
+ldr_format = 0
+depth_format = 0
+sample_count = 1
+feature_assets = [{feature_assets}]
+"#;
+
+const DEFAULT_SHADOW_FEATURE: &str = r#"type = "AcaciaShadowFeature"
+order = 0
+atlas_size = 2048
+cascade_count = 4
+max_distance = 100.0
+depth_bias = 0.005
+slope_bias = 1.5
+cascade_split_lambda = 0.5
+quality = 1
+"#;
+
+const DEFAULT_OPAQUE_FEATURE: &str = r#"type = "AcaciaOpaqueFeature"
+order = 1
+"#;
+
+const SAMPLE_FORWARD_PLUS_FEATURE: &str = r#"type = "AcaciaForwardPlusLightingFeature"
+order = 1
+tile_size = 16
+cluster_count_z = 24
+max_lights_per_cluster = 64
+"#;
+
+const DEFAULT_SKYBOX_FEATURE: &str = r#"type = "AcaciaSkyboxFeature"
+order = 2
+"#;
+
+const DEFAULT_TONEMAP_FEATURE: &str = r#"type = "AcaciaTonemapFeature"
+order = 3
+exposure = 1.0
+contrast = 1.0
+"#;
+
+const DEFAULT_UI_OVERLAY_FEATURE: &str = r#"type = "AcaciaUiOverlayFeature"
+order = 4
+"#;
+
+const DEFAULT_COMPOSITE_FEATURE: &str = r#"type = "AcaciaCompositeFeature"
+order = 5
+"#;
+
+const SAMPLE_GBUFFER_FEATURE: &str = r#"type = "AcaciaGBufferFeature"
+order = 1
+"#;
+
+const SAMPLE_DEPTH_COPY_FEATURE: &str = r#"type = "AcaciaDepthCopyFeature"
+order = 2
+"#;
+
+const SAMPLE_DECAL_FEATURE: &str = r#"type = "AcaciaDecalFeature"
+enabled = false
+order = 3
+"#;
+
+const SAMPLE_SSAO_FEATURE: &str = r#"type = "AcaciaSsaoFeature"
+order = 4
+radius = 0.5
+bias = 0.025
+sample_count = 32
+"#;
+
+const SAMPLE_DEFERRED_LIGHTING_FEATURE: &str = r#"type = "AcaciaDeferredLightingFeature"
+order = 5
+"#;
+
+const SAMPLE_SKYBOX_DEFERRED_FEATURE: &str = r#"type = "AcaciaSkyboxFeature"
+order = 6
+"#;
+
+const SAMPLE_BLOOM_FEATURE: &str = r#"type = "AcaciaBloomFeature"
+order = 7
+threshold = 1.0
+intensity = 0.8
+scatter = 0.7
+max_iterations = 6
+"#;
+
+const SAMPLE_COLOR_GRADING_FEATURE: &str = r#"type = "AcaciaColorGradingFeature"
+order = 8
+mode = 1
+post_exposure = 0.0
+contrast = 1.0
+saturation = 1.0
+temperature = 0.0
+tint = 0.0
+"#;
+
+const SAMPLE_TONEMAP_DEFERRED_FEATURE: &str = r#"type = "AcaciaTonemapFeature"
+order = 9
+exposure = 1.0
+contrast = 1.0
+"#;
+
+const SAMPLE_ANTI_ALIASING_FEATURE: &str = r#"type = "AcaciaAntiAliasingFeature"
+order = 10
+mode = 1
+quality = 2
+sharpness = 0.2
+"#;
+
+const SAMPLE_COMPOSITE_DEFERRED_FEATURE: &str = r#"type = "AcaciaCompositeFeature"
+order = 11
+"#;
+
+fn to_pascal_case(s: &str) -> String {
+    s.split(['-', '_', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                None => String::new(),
+                Some(first) => {
+                    let upper: String = first.to_uppercase().collect();
+                    upper + chars.as_str()
+                }
+            }
+        })
+        .collect()
+}
+
+/// Generate `Directory.Build.props` at project root with absolute paths to engine DLLs.
+///
+/// MSBuild auto-imports `Directory.Build.props` from ancestor directories, so the
+/// user's `.csproj` doesn't need an explicit `<Import>`. This is regenerated every
+/// time the editor opens a project, so paths are always fresh.
+pub fn generate_directory_build_props(
+    project_dir: &Path,
+    paths: &EnginePaths,
+) -> Result<(), ProjectError> {
+    let engine_path = xml_escape(&paths.engine_dll.to_string_lossy());
+    let script_bin_path = xml_escape(
+        &project_dir
+            .join(".acacia-cache/scripts/bin")
+            .to_string_lossy(),
+    );
+    let script_obj_path = xml_escape(
+        &project_dir
+            .join(".acacia-cache/scripts/obj")
+            .to_string_lossy(),
+    );
+    let analyzer_section = match &paths.source_generator_dll {
+        Some(p) => format!(
+            "\n    <Analyzer Include=\"{}\" />",
+            xml_escape(&p.to_string_lossy())
+        ),
+        None => String::new(),
+    };
+
+    let content = format!(
+        r#"<!-- Auto-generated by Acacia. Do not check into version control. -->
+<Project>
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <BaseOutputPath>{script_bin_path}</BaseOutputPath>
+    <BaseIntermediateOutputPath>{script_obj_path}</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Acacia.Engine">
+      <HintPath>{engine_path}</HintPath>
+    </Reference>{analyzer_section}
+    <Using Include="System.Numerics" />
+  </ItemGroup>
+</Project>
+"#
+    );
+
+    std::fs::write(project_dir.join("Directory.Build.props"), content)?;
+    Ok(())
+}
+
+/// Ensure a project-named `.csproj` exists in `assets/scripts/`. Creates it from
+/// the default template if missing. Returns the path to the `.csproj`.
+pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {
+    let scripts_dir = project_dir.join("assets/scripts");
+    let pascal_name = to_pascal_case(name);
+    let csproj_path = scripts_dir.join(format!("{}.csproj", pascal_name));
+
+    if csproj_path.exists() {
+        return Ok(csproj_path);
+    }
+
+    std::fs::create_dir_all(&scripts_dir)?;
+
+    let namespace = to_pascal_case(name);
+    std::fs::write(
+        &csproj_path,
+        DEFAULT_CSPROJ.replace("{namespace}", &namespace),
+    )?;
+
+    // Create SampleBehaviour.cs if no .cs files exist yet.
+    let has_cs = std::fs::read_dir(&scripts_dir)?
+        .flatten()
+        .any(|e| e.path().extension().is_some_and(|ext| ext == "cs"));
+
+    if !has_cs {
+        std::fs::write(
+            scripts_dir.join("SampleBehaviour.cs"),
+            DEFAULT_SAMPLE_BEHAVIOUR.replace("{namespace}", &namespace),
+        )?;
+    }
+
+    Ok(csproj_path)
+}
+
+/// Generate the project-specific audio bus ID surface from ProjectSettings/audio_mixer.toml.
+pub fn generate_project_audio_buses(
+    project_dir: &Path,
+    namespace: &str,
+) -> Result<PathBuf, ProjectError> {
+    let config_path = project_dir.join("ProjectSettings/audio_mixer.toml");
+    let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
+        .map_err(|e| ProjectError::Other(e.to_string()))?;
+    let csharp = acacia_bindgen::audio_bus_gen::emit_csharp_audio_buses(
+        &buses,
+        &format!("{namespace}.Scripts"),
+        "ProjectAudioBuses",
+    )
+    .map_err(|e| ProjectError::Other(e.to_string()))?;
+    let output_path = project_dir.join("assets/scripts/ProjectAudioBuses.g.cs");
+    if let Some(parent) = output_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&output_path, csharp)?;
+    Ok(output_path)
+}
+
+/// Ensure a `.sln` file exists in the project root. If one already exists it is
+/// returned as-is; otherwise a new one is created. Returns the path to the `.sln`.
+pub fn ensure_sln(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {
+    // Check for any existing .sln file.
+    for entry in std::fs::read_dir(project_dir)?.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "sln") {
+            return Ok(path);
+        }
+    }
+
+    let pascal_name = to_pascal_case(name);
+    let project_guid = format!("{{{}}}", uuid::Uuid::new_v4().to_string().to_uppercase());
+    let sln_content = DEFAULT_SLN
+        .replace("{project_guid}", &project_guid)
+        .replace("{project_name}", &pascal_name);
+    let sln_name = format!("{}.sln", pascal_name);
+    let sln_path = project_dir.join(&sln_name);
+    std::fs::write(&sln_path, sln_content)?;
+
+    Ok(sln_path)
+}
+
+/// Ensure `assets/materials/default.acacia-material` exists in the project.
+/// Creates it from the default template if missing. Used at editor load time
+/// so existing projects get the default material automatically.
+pub fn ensure_default_material(project_dir: &Path) -> Result<PathBuf, ProjectError> {
+    let mat_dir = project_dir.join("assets/materials");
+    let mat_path = mat_dir.join("default.acacia-material");
+    if mat_path.exists() {
+        return Ok(mat_path);
+    }
+    std::fs::create_dir_all(&mat_dir)?;
+    std::fs::write(&mat_path, DEFAULT_MATERIAL)?;
+    Ok(mat_path)
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+fn asset_registry_toml(entries: &[(&str, uuid::Uuid)]) -> String {
+    let mut content = String::new();
+    for (path, id) in entries {
+        content.push_str("[[assets]]\n");
+        content.push_str("id = \"");
+        content.push_str(&id.to_string());
+        content.push_str("\"\n");
+        content.push_str("path = \"");
+        content.push_str(path);
+        content.push_str("\"\n\n");
+    }
+    content
+}
+
+/// Create a new Acacia project at `project_dir` with the given `name`.
+///
+/// If `force` is false and the directory already exists, returns an error.
+pub fn create_project(
+    project_dir: &Path,
+    name: &str,
+    force: bool,
+    engine_paths: Option<&EnginePaths>,
+) -> Result<(), ProjectError> {
+    if project_dir.exists() && !force {
+        return Err(ProjectError::Other(format!(
+            "directory '{}' already exists. Use --force to overwrite.",
+            project_dir.display()
+        )));
+    }
+
+    let tree_id = uuid::Uuid::new_v4();
+    let root_id = uuid::Uuid::new_v4();
+    let renderer_id = uuid::Uuid::new_v4();
+    let forward_plus_renderer_id = uuid::Uuid::new_v4();
+    let deferred_renderer_id = uuid::Uuid::new_v4();
+    let shadow_feature_id = uuid::Uuid::new_v4();
+    let opaque_feature_id = uuid::Uuid::new_v4();
+    let forward_plus_feature_id = uuid::Uuid::new_v4();
+    let skybox_feature_id = uuid::Uuid::new_v4();
+    let tonemap_feature_id = uuid::Uuid::new_v4();
+    let ui_overlay_feature_id = uuid::Uuid::new_v4();
+    let composite_feature_id = uuid::Uuid::new_v4();
+    let gbuffer_feature_id = uuid::Uuid::new_v4();
+    let depth_copy_feature_id = uuid::Uuid::new_v4();
+    let decal_feature_id = uuid::Uuid::new_v4();
+    let ssao_feature_id = uuid::Uuid::new_v4();
+    let deferred_lighting_feature_id = uuid::Uuid::new_v4();
+    let deferred_skybox_feature_id = uuid::Uuid::new_v4();
+    let bloom_feature_id = uuid::Uuid::new_v4();
+    let color_grading_feature_id = uuid::Uuid::new_v4();
+    let deferred_tonemap_feature_id = uuid::Uuid::new_v4();
+    let anti_aliasing_feature_id = uuid::Uuid::new_v4();
+    let deferred_composite_feature_id = uuid::Uuid::new_v4();
+
+    std::fs::create_dir_all(project_dir.join("assets/scenes"))?;
+    std::fs::create_dir_all(project_dir.join("assets/materials"))?;
+    std::fs::create_dir_all(project_dir.join("assets/rendering/features"))?;
+    std::fs::create_dir_all(project_dir.join("assets/rendering/samples"))?;
+    std::fs::create_dir_all(project_dir.join(".acacia/hooks"))?;
+    std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
+    std::fs::create_dir_all(project_dir.join("ProjectSettings"))?;
+    std::fs::create_dir_all(project_dir.join("assets/scripts"))?;
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        DEFAULT_MANIFEST.replace("{name}", name),
+    )?;
+    let render_assets = [
+        ("assets/rendering/default_renderer.acaciadata", renderer_id),
+        (
+            "assets/rendering/samples/forward_plus_renderer.acaciadata",
+            forward_plus_renderer_id,
+        ),
+        (
+            "assets/rendering/samples/deferred_renderer.acaciadata",
+            deferred_renderer_id,
+        ),
+        (
+            "assets/rendering/features/shadow_csm.acaciadata",
+            shadow_feature_id,
+        ),
+        (
+            "assets/rendering/features/opaque.acaciadata",
+            opaque_feature_id,
+        ),
+        (
+            "assets/rendering/features/forward_plus_lighting.acaciadata",
+            forward_plus_feature_id,
+        ),
+        (
+            "assets/rendering/features/skybox.acaciadata",
+            skybox_feature_id,
+        ),
+        (
+            "assets/rendering/features/tonemap.acaciadata",
+            tonemap_feature_id,
+        ),
+        (
+            "assets/rendering/features/ui_overlay.acaciadata",
+            ui_overlay_feature_id,
+        ),
+        (
+            "assets/rendering/features/composite.acaciadata",
+            composite_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_gbuffer.acaciadata",
+            gbuffer_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_depth_copy.acaciadata",
+            depth_copy_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_decals.acaciadata",
+            decal_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_ssao.acaciadata",
+            ssao_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_lighting.acaciadata",
+            deferred_lighting_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_skybox.acaciadata",
+            deferred_skybox_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_bloom.acaciadata",
+            bloom_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_color_grading.acaciadata",
+            color_grading_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_tonemap.acaciadata",
+            deferred_tonemap_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_anti_aliasing.acaciadata",
+            anti_aliasing_feature_id,
+        ),
+        (
+            "assets/rendering/features/deferred_composite.acaciadata",
+            deferred_composite_feature_id,
+        ),
+    ];
+    std::fs::write(
+        project_dir.join("assets.registry"),
+        asset_registry_toml(&render_assets),
+    )?;
+    std::fs::write(project_dir.join(".gitattributes"), DEFAULT_GITATTRIBUTES)?;
+    std::fs::write(project_dir.join(".gitconfig"), DEFAULT_GITCONFIG)?;
+    std::fs::write(project_dir.join(".gitignore"), DEFAULT_GITIGNORE)?;
+
+    let hook_path = project_dir.join(".acacia/hooks/pre-commit");
+    std::fs::write(&hook_path, DEFAULT_PRE_COMMIT)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook_path, std::fs::Permissions::from_mode(0o755))?;
+    }
+
+    std::fs::write(
+        project_dir.join("assets/scenes/main.acacia"),
+        DEFAULT_NODE_TREE
+            .replace("{tree_id}", &tree_id.to_string())
+            .replace("{root_id}", &root_id.to_string()),
+    )?;
+
+    std::fs::write(
+        project_dir.join("assets/materials/default.acacia-material"),
+        DEFAULT_MATERIAL,
+    )?;
+    let feature_assets = [
+        shadow_feature_id,
+        opaque_feature_id,
+        skybox_feature_id,
+        tonemap_feature_id,
+        ui_overlay_feature_id,
+        composite_feature_id,
+    ]
+    .iter()
+    .map(|id| format!("\"{id}\""))
+    .collect::<Vec<_>>()
+    .join(", ");
+    std::fs::write(
+        project_dir.join("assets/rendering/default_renderer.acaciadata"),
+        DEFAULT_RENDERER.replace("{feature_assets}", &feature_assets),
+    )?;
+    let forward_plus_feature_assets = [
+        shadow_feature_id,
+        forward_plus_feature_id,
+        opaque_feature_id,
+        skybox_feature_id,
+        tonemap_feature_id,
+        composite_feature_id,
+    ]
+    .iter()
+    .map(|id| format!("\"{id}\""))
+    .collect::<Vec<_>>()
+    .join(", ");
+    std::fs::write(
+        project_dir.join("assets/rendering/samples/forward_plus_renderer.acaciadata"),
+        SAMPLE_FORWARD_PLUS_RENDERER.replace("{feature_assets}", &forward_plus_feature_assets),
+    )?;
+    let deferred_feature_assets = [
+        shadow_feature_id,
+        gbuffer_feature_id,
+        depth_copy_feature_id,
+        decal_feature_id,
+        ssao_feature_id,
+        deferred_lighting_feature_id,
+        deferred_skybox_feature_id,
+        bloom_feature_id,
+        color_grading_feature_id,
+        deferred_tonemap_feature_id,
+        anti_aliasing_feature_id,
+        deferred_composite_feature_id,
+    ]
+    .iter()
+    .map(|id| format!("\"{id}\""))
+    .collect::<Vec<_>>()
+    .join(", ");
+    std::fs::write(
+        project_dir.join("assets/rendering/samples/deferred_renderer.acaciadata"),
+        SAMPLE_DEFERRED_RENDERER.replace("{feature_assets}", &deferred_feature_assets),
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/shadow_csm.acaciadata"),
+        DEFAULT_SHADOW_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/opaque.acaciadata"),
+        DEFAULT_OPAQUE_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/forward_plus_lighting.acaciadata"),
+        SAMPLE_FORWARD_PLUS_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/skybox.acaciadata"),
+        DEFAULT_SKYBOX_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/tonemap.acaciadata"),
+        DEFAULT_TONEMAP_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/ui_overlay.acaciadata"),
+        DEFAULT_UI_OVERLAY_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/composite.acaciadata"),
+        DEFAULT_COMPOSITE_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_gbuffer.acaciadata"),
+        SAMPLE_GBUFFER_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_depth_copy.acaciadata"),
+        SAMPLE_DEPTH_COPY_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_decals.acaciadata"),
+        SAMPLE_DECAL_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_ssao.acaciadata"),
+        SAMPLE_SSAO_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_lighting.acaciadata"),
+        SAMPLE_DEFERRED_LIGHTING_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_skybox.acaciadata"),
+        SAMPLE_SKYBOX_DEFERRED_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_bloom.acaciadata"),
+        SAMPLE_BLOOM_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_color_grading.acaciadata"),
+        SAMPLE_COLOR_GRADING_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_tonemap.acaciadata"),
+        SAMPLE_TONEMAP_DEFERRED_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_anti_aliasing.acaciadata"),
+        SAMPLE_ANTI_ALIASING_FEATURE,
+    )?;
+    std::fs::write(
+        project_dir.join("assets/rendering/features/deferred_composite.acaciadata"),
+        SAMPLE_COMPOSITE_DEFERRED_FEATURE,
+    )?;
+
+    let namespace = to_pascal_case(name);
+    std::fs::write(
+        project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
+        DEFAULT_CSPROJ.replace("{namespace}", &namespace),
+    )?;
+    std::fs::write(
+        project_dir.join("assets/scripts/SampleBehaviour.cs"),
+        DEFAULT_SAMPLE_BEHAVIOUR.replace("{namespace}", &namespace),
+    )?;
+
+    let project_guid = format!("{{{}}}", uuid::Uuid::new_v4().to_string().to_uppercase());
+    let sln_content = DEFAULT_SLN
+        .replace("{project_guid}", &project_guid)
+        .replace("{project_name}", &namespace);
+    let sln_name = format!("{}.sln", namespace);
+    std::fs::write(project_dir.join(&sln_name), sln_content)?;
+
+    match engine_paths {
+        Some(paths) => generate_directory_build_props(project_dir, paths)?,
+        None => {
+            tracing::warn!(
+                "Engine DLLs not found — Directory.Build.props not generated. \
+                 The C# project will not build until engine DLLs are available. \
+                 Re-open the project in the editor to auto-generate it."
+            );
+        }
+    }
+
+    std::fs::write(
+        project_dir.join("ProjectSettings/physics.acaciadata"),
+        DEFAULT_PHYSICS,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/physics2d.acaciadata"),
+        DEFAULT_PHYSICS2D,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/layers.acaciadata"),
+        DEFAULT_LAYERS,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/input.acaciadata"),
+        DEFAULT_INPUT,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/audio_mixer.acaciadata"),
+        DEFAULT_AUDIO_MIXER,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/audio_mixer.toml"),
+        DEFAULT_AUDIO_MIXER_GRAPH,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/terrain.acaciadata"),
+        DEFAULT_TERRAIN,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/player.acaciadata"),
+        DEFAULT_PLAYER,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/tags.acaciadata"),
+        DEFAULT_TAGS,
+    )?;
+    std::fs::write(
+        project_dir.join("ProjectSettings/render_pipeline.acaciadata"),
+        DEFAULT_RENDER_PIPELINE.replace("{renderer_id}", &renderer_id.to_string()),
+    )?;
+    generate_project_audio_buses(project_dir, &namespace)?;
+
+    let git_init = std::process::Command::new("git")
+        .arg("init")
+        .arg(project_dir)
+        .output();
+
+    if let Ok(output) = git_init {
+        if output.status.success() {
+            let git_config_path = project_dir.join(".git/config");
+            if git_config_path.exists() {
+                let mut config = std::fs::read_to_string(&git_config_path)?;
+                config.push_str("\n[include]\n    path = ../.gitconfig\n");
+                std::fs::write(&git_config_path, config)?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creates_project_structure() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("test-project");
+
+        create_project(&project_path, "test-project", false, None).unwrap();
+
+        assert!(project_path.join("acacia.toml").exists());
+        assert!(project_path.join("assets.registry").exists());
+        assert!(project_path.join(".gitattributes").exists());
+        assert!(project_path.join(".gitconfig").exists());
+        assert!(project_path.join(".gitignore").exists());
+        assert!(project_path.join(".acacia/hooks/pre-commit").exists());
+        assert!(project_path.join("assets/scenes/main.acacia").exists());
+        assert!(project_path
+            .join("assets/materials/default.acacia-material")
+            .exists());
+        assert!(project_path
+            .join("assets/rendering/default_renderer.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("assets/rendering/features/shadow_csm.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("assets/rendering/features/tonemap.acaciadata")
+            .exists());
+        assert!(project_path.join(".acacia-cache").exists());
+        assert!(project_path
+            .join("ProjectSettings/physics.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/layers.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/input.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/audio_mixer.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/audio_mixer.toml")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/terrain.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/player.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/tags.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("ProjectSettings/render_pipeline.acaciadata")
+            .exists());
+        assert!(project_path
+            .join("assets/scripts/TestProject.csproj")
+            .exists());
+        assert!(project_path
+            .join("assets/scripts/SampleBehaviour.cs")
+            .exists());
+        assert!(project_path
+            .join("assets/scripts/ProjectAudioBuses.g.cs")
+            .exists());
+    }
+
+    #[test]
+    fn generated_project_audio_buses_match_default_graph() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("audio-bus-test");
+
+        create_project(&project_path, "audio-bus-test", false, None).unwrap();
+
+        let content =
+            std::fs::read_to_string(project_path.join("assets/scripts/ProjectAudioBuses.g.cs"))
+                .unwrap();
+        assert!(content.contains("namespace AudioBusTest.Scripts;"));
+        assert!(content.contains("public static class ProjectAudioBuses"));
+        assert!(content.contains("public static AudioBusId Music => new(1u);"));
+        assert!(content.contains("public static AudioBus SfxBus => AudioMixer.GetBus(Sfx);"));
+    }
+
+    #[test]
+    fn manifest_is_parseable() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("parse-test");
+
+        create_project(&project_path, "parse-test", false, None).unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
+        assert_eq!(
+            manifest.build.startup_scene.as_deref(),
+            Some("assets/scenes/main.acacia")
+        );
+    }
+
+    #[test]
+    fn scene_file_is_valid_toml() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("toml-test");
+
+        create_project(&project_path, "toml-test", false, None).unwrap();
+
+        let content =
+            std::fs::read_to_string(project_path.join("assets/scenes/main.acacia")).unwrap();
+        let parsed: Result<toml::Value, _> = toml::from_str(&content);
+        assert!(parsed.is_ok());
+    }
+
+    #[test]
+    fn existing_dir_without_force_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("existing");
+        std::fs::create_dir_all(&project_path).unwrap();
+
+        let result = create_project(&project_path, "existing", false, None);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("--force"));
+    }
+
+    #[test]
+    fn force_flag_allows_overwrite() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("force-test");
+        std::fs::create_dir_all(&project_path).unwrap();
+
+        let result = create_project(&project_path, "force-test", true, None);
+        assert!(result.is_ok());
+        assert!(project_path.join("acacia.toml").exists());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn pre_commit_is_executable() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("perm-test");
+
+        create_project(&project_path, "perm-test", false, None).unwrap();
+
+        let metadata = std::fs::metadata(project_path.join(".acacia/hooks/pre-commit")).unwrap();
+        let mode = metadata.permissions().mode();
+        assert!(mode & 0o111 != 0, "pre-commit should be executable");
+    }
+
+    #[test]
+    fn gitattributes_has_merge_driver() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("git-test");
+
+        create_project(&project_path, "git-test", false, None).unwrap();
+
+        let content = std::fs::read_to_string(project_path.join(".gitattributes")).unwrap();
+        assert!(content.contains("*.acacia merge=acacia"));
+    }
+
+    #[test]
+    fn gitconfig_has_merge_driver() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("gitconfig-test");
+
+        create_project(&project_path, "gitconfig-test", false, None).unwrap();
+
+        let content = std::fs::read_to_string(project_path.join(".gitconfig")).unwrap();
+        assert!(content.contains("acacia merge-tool %O %A %B %P"));
+        assert!(content.contains("hooksPath = .acacia/hooks"));
+    }
+
+    #[test]
+    fn settings_files_have_type_field() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("settings-test");
+
+        create_project(&project_path, "settings-test", false, None).unwrap();
+
+        let physics =
+            std::fs::read_to_string(project_path.join("ProjectSettings/physics.acaciadata"))
+                .unwrap();
+        assert!(physics.starts_with("type = \"PhysicsSettings\""));
+
+        let layers =
+            std::fs::read_to_string(project_path.join("ProjectSettings/layers.acaciadata"))
+                .unwrap();
+        assert!(layers.starts_with("type = \"LayerSettings\""));
+
+        let render_pipeline = std::fs::read_to_string(
+            project_path.join("ProjectSettings/render_pipeline.acaciadata"),
+        )
+        .unwrap();
+        assert!(render_pipeline.starts_with("type = \"AcaciaRenderPipelineAsset\""));
+        assert!(render_pipeline.contains("default_renderer = \""));
+
+        let renderer = std::fs::read_to_string(
+            project_path.join("assets/rendering/default_renderer.acaciadata"),
+        )
+        .unwrap();
+        assert!(renderer.starts_with("type = \"AcaciaRendererAsset\""));
+        assert!(renderer.contains("feature_assets = ["));
+    }
+
+    #[test]
+    fn creates_csharp_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("csharp-test");
+
+        create_project(&project_path, "my-game", false, None).unwrap();
+
+        assert!(project_path.join("assets/scripts/MyGame.csproj").exists());
+        assert!(project_path
+            .join("assets/scripts/SampleBehaviour.cs")
+            .exists());
+
+        let csproj =
+            std::fs::read_to_string(project_path.join("assets/scripts/MyGame.csproj")).unwrap();
+        assert!(csproj.contains("<RootNamespace>MyGame</RootNamespace>"));
+        assert!(
+            !csproj.contains("engine.props"),
+            ".csproj should not reference engine.props"
+        );
+
+        let cs = std::fs::read_to_string(project_path.join("assets/scripts/SampleBehaviour.cs"))
+            .unwrap();
+        assert!(cs.contains("namespace MyGame.Scripts;"));
+        assert!(cs.contains("class SampleBehaviour"));
+    }
+
+    #[test]
+    fn generates_directory_build_props_when_paths_provided() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("props-test");
+
+        let engine_dll = dir.path().join("Acacia.Engine.dll");
+        let generator_dll = dir.path().join("Acacia.SourceGenerator.dll");
+        std::fs::write(&engine_dll, b"fake-dll").unwrap();
+        std::fs::write(&generator_dll, b"fake-analyzer").unwrap();
+
+        let paths = EnginePaths {
+            engine_dll: engine_dll.clone(),
+            source_generator_dll: Some(generator_dll.clone()),
+        };
+
+        create_project(&project_path, "props-test", false, Some(&paths)).unwrap();
+
+        let props_path = project_path.join("Directory.Build.props");
+        assert!(props_path.exists());
+        let content = std::fs::read_to_string(&props_path).unwrap();
+        assert!(content.contains("Auto-generated by Acacia"));
+        assert!(content.contains(&engine_dll.to_string_lossy().to_string()));
+        assert!(content.contains(&generator_dll.to_string_lossy().to_string()));
+    }
+
+    #[test]
+    fn creates_sln_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("sln-test");
+        create_project(&project_path, "my-game", false, None).unwrap();
+
+        let sln_path = project_path.join("MyGame.sln");
+        assert!(sln_path.exists(), ".sln file should exist");
+
+        let content = std::fs::read_to_string(&sln_path).unwrap();
+        assert!(content.contains("MyGame.csproj"));
+        assert!(content.contains("FAE04EC0-301F-11D3-BF4B-00C04F79EFBC"));
+    }
+
+    #[test]
+    fn gitignore_excludes_cache_and_build_and_directory_build_props() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("ignore-test");
+
+        create_project(&project_path, "ignore-test", false, None).unwrap();
+
+        let content = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
+        assert!(content.contains(".acacia-cache/"));
+        assert!(content.contains("build/"));
+        assert!(content.contains("Directory.Build.props"));
+    }
+
+    #[test]
+    fn ensure_csproj_creates_when_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("ensure-csproj");
+        std::fs::create_dir_all(&project_path).unwrap();
+
+        let path = ensure_csproj(&project_path, "my-game").unwrap();
+        assert!(path.exists());
+
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(content.contains("<RootNamespace>MyGame</RootNamespace>"));
+
+        // SampleBehaviour.cs should also be created
+        assert!(project_path
+            .join("assets/scripts/SampleBehaviour.cs")
+            .exists());
+    }
+
+    #[test]
+    fn ensure_csproj_noop_when_exists() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("ensure-noop");
+        let scripts_dir = project_path.join("assets/scripts");
+        std::fs::create_dir_all(&scripts_dir).unwrap();
+
+        let csproj_path = scripts_dir.join("MyGame.csproj");
+        std::fs::write(&csproj_path, "<Project>custom</Project>").unwrap();
+
+        let path = ensure_csproj(&project_path, "my-game").unwrap();
+        assert_eq!(path, csproj_path);
+
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(content, "<Project>custom</Project>");
+    }
+
+    #[test]
+    fn ensure_sln_creates_when_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("ensure-sln");
+        std::fs::create_dir_all(&project_path).unwrap();
+
+        let path = ensure_sln(&project_path, "my-game").unwrap();
+        assert!(path.exists());
+        assert_eq!(path.file_name().unwrap(), "MyGame.sln");
+
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(content.contains("MyGame.csproj"));
+    }
+
+    #[test]
+    fn ensure_sln_finds_existing() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("ensure-sln-exists");
+        std::fs::create_dir_all(&project_path).unwrap();
+
+        let existing = project_path.join("Custom.sln");
+        std::fs::write(&existing, "existing sln").unwrap();
+
+        let path = ensure_sln(&project_path, "my-game").unwrap();
+        assert_eq!(path, existing);
+
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(content, "existing sln");
+    }
+}

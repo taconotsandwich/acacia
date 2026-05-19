@@ -1,0 +1,392 @@
+using System.Diagnostics;
+using System.IO.Hashing;
+using System.Text;
+using Xunit;
+
+namespace Acacia.FieldScanner.Tests;
+
+/// <summary>Shared fixture that builds the test fixture DLL and runs the scanner once.</summary>
+public class ScannerFixture : IDisposable
+{
+    public string OutputDir { get; }
+    public string RustFile { get; }
+    public string BinFile { get; }
+    public int ScannerExitCode { get; }
+    public string ScannerStderr { get; }
+    public string FixtureDll { get; }
+
+    public ScannerFixture()
+    {
+        var solutionDir = FindSolutionDir();
+        var fixtureDir = Path.Combine(solutionDir, "FieldScanner", "TestFixtures");
+        var scannerDir = Path.Combine(solutionDir, "FieldScanner");
+        OutputDir = Path.Combine(Path.GetTempPath(), $"acacia-scanner-test-{Guid.NewGuid()}");
+        Directory.CreateDirectory(OutputDir);
+
+        FixtureDll = BuildProject(fixtureDir, "TestFixtures.dll");
+        BuildProject(scannerDir, "FieldScanner.dll");
+
+        var rustOut = Path.Combine(OutputDir, "rust");
+        var binOut = Path.Combine(OutputDir, "bin");
+        Directory.CreateDirectory(rustOut);
+        Directory.CreateDirectory(binOut);
+
+        var (exitCode, _, stderr) = RunDotnet(
+            $"run -c Release --no-build --project \"{scannerDir}\" -- " +
+            $"--assembly \"{FixtureDll}\" --rust-output \"{rustOut}\" --bin-output \"{binOut}\"");
+
+        ScannerExitCode = exitCode;
+        ScannerStderr = stderr;
+        RustFile = Path.Combine(rustOut, "script_fields.rs");
+        BinFile = Path.Combine(binOut, "field_map.bin");
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(OutputDir))
+            Directory.Delete(OutputDir, recursive: true);
+    }
+
+    private static string BuildProject(string projectDir, string dllName)
+    {
+        var (exitCode, stdout, stderr) = RunDotnet($"build -c Release -nodeReuse:false \"{projectDir}\"");
+        if (exitCode != 0)
+            throw new InvalidOperationException(
+                $"dotnet build failed for {projectDir}:\n{stderr}\n{stdout}");
+
+        var dll = Path.Combine(projectDir, "bin", "Release", "net10.0", dllName);
+        if (!File.Exists(dll))
+            throw new FileNotFoundException($"DLL not found at {dll}");
+        return dll;
+    }
+
+    private static (int exitCode, string stdout, string stderr) RunDotnet(string args)
+    {
+        var psi = new ProcessStartInfo("dotnet", args)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+
+        var proc = Process.Start(psi)!;
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+        var stderrTask = proc.StandardError.ReadToEndAsync();
+
+        if (!proc.WaitForExit(120_000))
+        {
+            try
+            {
+                proc.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // Best-effort cleanup; the timeout is the actionable failure.
+            }
+
+            throw new TimeoutException($"dotnet {args} timed out");
+        }
+
+        if (!Task.WaitAll(new Task[] { stdoutTask, stderrTask }, 10_000))
+            throw new TimeoutException($"dotnet {args} exited but its redirected output pipes did not close");
+
+        var stdout = stdoutTask.GetAwaiter().GetResult();
+        var stderr = stderrTask.GetAwaiter().GetResult();
+        return (proc.ExitCode, stdout, stderr);
+    }
+
+    private static string FindSolutionDir()
+    {
+        var dir = Path.GetDirectoryName(typeof(ScannerFixture).Assembly.Location)!;
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir, "FieldScanner", "FieldScanner.csproj")))
+                return dir;
+            if (File.Exists(Path.Combine(dir, "dotnet", "Acacia", "FieldScanner", "FieldScanner.csproj")))
+                return Path.Combine(dir, "dotnet", "Acacia");
+            dir = Path.GetDirectoryName(dir);
+        }
+        throw new InvalidOperationException(
+            "Could not find directory containing FieldScanner/FieldScanner.csproj");
+    }
+}
+
+public class ScannerTests : IClassFixture<ScannerFixture>
+{
+    private readonly ScannerFixture _f;
+
+    public ScannerTests(ScannerFixture fixture) => _f = fixture;
+
+    [Fact]
+    public void Scanner_Exits_Successfully()
+    {
+        Assert.True(_f.ScannerExitCode == 0,
+            $"Scanner failed (exit {_f.ScannerExitCode}): {_f.ScannerStderr}");
+    }
+
+    [Fact]
+    public void Scanner_Produces_RustFile_And_BinaryFile()
+    {
+        Assert.True(File.Exists(_f.RustFile), "script_fields.rs must be generated");
+        Assert.True(File.Exists(_f.BinFile), "field_map.bin must be generated");
+    }
+
+    [Fact]
+    public void RustOutput_Contains_SimpleScript_Struct()
+    {
+        var rust = File.ReadAllText(_f.RustFile);
+        Assert.Contains("pub struct SimpleScriptFields", rust);
+        Assert.Contains("pub speed: f32", rust);
+        Assert.Contains("pub health: i32", rust);
+        Assert.Contains("size_of::<SimpleScriptFields>() == 8", rust);
+    }
+
+    [Fact]
+    public void RustOutput_Contains_AllTypesScript_Struct()
+    {
+        var rust = File.ReadAllText(_f.RustFile);
+        Assert.Contains("pub struct AllTypesScriptFields", rust);
+        Assert.Contains("pub float_val: f32", rust);
+        Assert.Contains("pub int_val: i32", rust);
+        Assert.Contains("pub bool_val: u8", rust);
+        Assert.Contains("pub double_val: f64", rust);
+        Assert.Contains("pub long_val: i64", rust);
+        Assert.Contains("pub short_val: i16", rust);
+        Assert.Contains("pub uint_val: u32", rust);
+        Assert.Contains("pub ulong_val: u64", rust);
+        Assert.Contains("pub byte_val: u8", rust);
+        Assert.Contains("pub vec2_val: [f32; 2]", rust);
+        Assert.Contains("pub vec3_val: [f32; 3]", rust);
+        Assert.Contains("pub vec4_val: [f32; 4]", rust);
+        Assert.Contains("pub quat_val: [f32; 4]", rust);
+    }
+
+    [Fact]
+    public void RustOutput_Excludes_NonSerializedScript()
+    {
+        var rust = File.ReadAllText(_f.RustFile);
+        Assert.DoesNotContain("NonSerializedScript", rust);
+    }
+
+    [Fact]
+    public void RustOutput_Excludes_AbstractScript()
+    {
+        var rust = File.ReadAllText(_f.RustFile);
+        Assert.DoesNotContain("AbstractScript", rust);
+    }
+
+    [Fact]
+    public void RustOutput_Contains_EnumScript_WithIntField()
+    {
+        var rust = File.ReadAllText(_f.RustFile);
+        Assert.Contains("pub struct EnumScriptFields", rust);
+        Assert.Contains("pub state: i32", rust);
+        Assert.Contains("pub health: f32", rust);
+    }
+
+    [Fact]
+    public void RustOutput_Contains_AssetRefScript_WithFixedAssetRefField()
+    {
+        var rust = File.ReadAllText(_f.RustFile);
+        Assert.Contains("pub struct AssetRefScriptFields", rust);
+        Assert.Contains("pub _prefab: [u8; 16]", rust);
+        Assert.Contains("size_of::<AssetRefScriptFields>() == 16", rust);
+    }
+
+    [Fact]
+    public void BinaryOutput_HasCorrectHeader()
+    {
+        var bytes = File.ReadAllBytes(_f.BinFile);
+        Assert.True(bytes.Length >= 8, "binary must have at least header");
+
+        Assert.Equal((byte)'A', bytes[0]);
+        Assert.Equal((byte)'C', bytes[1]);
+        Assert.Equal((byte)'S', bytes[2]);
+        Assert.Equal((byte)'F', bytes[3]);
+
+        var version = BitConverter.ToUInt16(bytes, 4);
+        Assert.Equal((ushort)1, version);
+
+        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        Assert.Equal((ushort)5, entryCount); // SimpleScript + AllTypesScript + EnumScript + DynamicScript + AssetRefScript
+    }
+
+    [Fact]
+    public void BinaryOutput_TypeIds_Match_XxHash64()
+    {
+        var bytes = File.ReadAllBytes(_f.BinFile);
+        int offset = 8;
+
+        var expectedIds = new HashSet<ulong>
+        {
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.SimpleScript")),
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.AllTypesScript")),
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.EnumScript")),
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.DynamicScript")),
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.AssetRefScript")),
+        };
+
+        var foundIds = new HashSet<ulong>();
+        var entryCount = BitConverter.ToUInt16(bytes, 6);
+
+        for (int i = 0; i < entryCount; i++)
+        {
+            var typeId = BitConverter.ToUInt64(bytes, offset);
+            foundIds.Add(typeId);
+            offset += 8;
+
+            offset += 4; // blob_size
+            offset += 4; // blob_alignment
+
+            var fieldCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+
+            for (int f = 0; f < fieldCount; f++)
+            {
+                offset += 1; // type_tag
+                offset += 2; // ecs_offset
+                var nameLen = BitConverter.ToUInt16(bytes, offset);
+                offset += 2;
+                offset += nameLen;
+            }
+
+            var dynamicCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+            for (int f = 0; f < dynamicCount; f++)
+            {
+                offset += 1; // kind
+                offset += 3; // element/key/value tags
+                var nameLen = BitConverter.ToUInt16(bytes, offset);
+                offset += 2;
+                offset += nameLen;
+            }
+        }
+
+        Assert.True(expectedIds.SetEquals(foundIds),
+            $"Expected type IDs {string.Join(", ", expectedIds)} but got {string.Join(", ", foundIds)}");
+    }
+
+    [Fact]
+    public void BinaryOutput_Contains_DynamicFields()
+    {
+        var bytes = File.ReadAllBytes(_f.BinFile);
+        int offset = 8;
+        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var targetId = XxHash64.HashToUInt64(
+            Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.DynamicScript"));
+        var dynamicFields = new List<(string Name, byte Kind, byte ElementTag, byte KeyTag, byte ValueTag)>();
+
+        for (int i = 0; i < entryCount; i++)
+        {
+            var typeId = BitConverter.ToUInt64(bytes, offset);
+            offset += 8;
+            offset += 4; // blob_size
+            offset += 4; // blob_alignment
+
+            var fieldCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+            for (int f = 0; f < fieldCount; f++)
+            {
+                offset += 1; // type_tag
+                offset += 2; // ecs_offset
+                var nameLen = BitConverter.ToUInt16(bytes, offset);
+                offset += 2 + nameLen;
+            }
+
+            var dynamicCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+            for (int f = 0; f < dynamicCount; f++)
+            {
+                var kind = bytes[offset++];
+                var elementTag = bytes[offset++];
+                var keyTag = bytes[offset++];
+                var valueTag = bytes[offset++];
+                var nameLen = BitConverter.ToUInt16(bytes, offset);
+                offset += 2;
+                var name = Encoding.UTF8.GetString(bytes, offset, nameLen);
+                offset += nameLen;
+
+                if (typeId == targetId)
+                    dynamicFields.Add((name, kind, elementTag, keyTag, valueTag));
+            }
+        }
+
+        Assert.Contains(dynamicFields, f => f == ("Label", 0, 0, 0, 13));
+        Assert.Contains(dynamicFields, f => f == ("Scores", 2, 1, 0, 0));
+    }
+
+    [Fact]
+    public void BinaryOutput_Contains_AssetRef_FixedField()
+    {
+        var bytes = File.ReadAllBytes(_f.BinFile);
+        int offset = 8;
+        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var targetId = XxHash64.HashToUInt64(
+            Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.AssetRefScript"));
+        var fields = new List<(string Name, byte TypeTag, ushort Offset)>();
+        ushort dynamicCountForTarget = ushort.MaxValue;
+
+        for (int i = 0; i < entryCount; i++)
+        {
+            var typeId = BitConverter.ToUInt64(bytes, offset);
+            offset += 8;
+            offset += 4;
+            offset += 4;
+
+            var fieldCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+            for (int f = 0; f < fieldCount; f++)
+            {
+                var typeTag = bytes[offset++];
+                var fieldOffset = BitConverter.ToUInt16(bytes, offset);
+                offset += 2;
+                var nameLen = BitConverter.ToUInt16(bytes, offset);
+                offset += 2;
+                var name = Encoding.UTF8.GetString(bytes, offset, nameLen);
+                offset += nameLen;
+
+                if (typeId == targetId)
+                    fields.Add((name, typeTag, fieldOffset));
+            }
+
+            var dynamicCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+            if (typeId == targetId)
+                dynamicCountForTarget = dynamicCount;
+
+            for (int f = 0; f < dynamicCount; f++)
+            {
+                offset += 1;
+                offset += 3;
+                var nameLen = BitConverter.ToUInt16(bytes, offset);
+                offset += 2;
+                offset += nameLen;
+            }
+        }
+
+        Assert.Contains(fields, f => f == ("_prefab", 17, 0));
+        Assert.Equal((ushort)0, dynamicCountForTarget);
+    }
+
+    [Fact]
+    public void Scanner_Returns_Error_For_Missing_Assembly()
+    {
+        var psi = new ProcessStartInfo("dotnet",
+            "run -c Release --no-build --project \"" +
+            Path.Combine(Path.GetDirectoryName(_f.FixtureDll)!, "..", "..", "..", "..") +
+            "\" -- --assembly /nonexistent/path.dll --rust-output /tmp --bin-output /tmp")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        var proc = Process.Start(psi)!;
+        proc.WaitForExit(60_000);
+        Assert.NotEqual(0, proc.ExitCode);
+    }
+}

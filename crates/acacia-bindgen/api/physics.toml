@@ -1,0 +1,145 @@
+[[types]]
+name = "PhysicsQueryFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiPhysicsQuery"
+fields = [
+    { name = "layer_mask", type = "u32" },
+    { name = "trigger_mode", type = "u8" },
+    { name = "hit_backfaces", type = "u8" },
+    { name = "has_ignore", type = "u8" },
+    { name = "reserved", type = "u8" },
+    { name = "ignore_entity", type = "u64" },
+]
+
+[[types]]
+name = "RaycastHitFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiRaycastHit"
+fields = [
+    { name = "point", type = "Vec3" },
+    { name = "normal", type = "Vec3" },
+    { name = "distance", type = "f32" },
+    { name = "entity", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_physics_get_gravity"
+returns = "StatusCode"
+params = [
+    { name = "out_gravity", type = "*mut Vec3" },
+]
+doc = "Get the current physics gravity vector."
+
+[[functions]]
+name = "acacia_physics_set_gravity"
+returns = "StatusCode"
+params = [
+    { name = "gravity", type = "Vec3" },
+]
+doc = "Set the current physics gravity vector."
+
+[[functions]]
+name = "acacia_physics_raycast"
+returns = "bool"
+params = [
+    { name = "origin", type = "Vec3" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_hit", type = "*mut RaycastHitFfi" },
+]
+doc = "Cast a ray and return the closest hit."
+
+[[functions]]
+name = "acacia_physics_raycast_all"
+returns = "i32"
+params = [
+    { name = "origin", type = "Vec3" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_buf", type = "*mut RaycastHitFfi" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Cast a ray and return all hits. Returns the number of hits."
+
+[[functions]]
+name = "acacia_physics_overlap_sphere"
+returns = "i32"
+params = [
+    { name = "center", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all entities overlapping a sphere. Returns the number found."
+
+[[functions]]
+name = "acacia_physics_spherecast"
+returns = "bool"
+params = [
+    { name = "origin", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_hit", type = "*mut RaycastHitFfi" },
+]
+doc = "Cast a sphere and return the closest hit."
+
+[[functions]]
+name = "acacia_physics_boxcast"
+returns = "bool"
+params = [
+    { name = "center", type = "Vec3" },
+    { name = "half_extents", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_hit", type = "*mut RaycastHitFfi" },
+]
+doc = "Cast a box and return the closest hit."
+
+[[functions]]
+name = "acacia_physics_capsulecast"
+returns = "bool"
+params = [
+    { name = "point_a", type = "Vec3" },
+    { name = "point_b", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_hit", type = "*mut RaycastHitFfi" },
+]
+doc = "Cast a capsule defined by two points and a radius, and return the closest hit."
+
+[[functions]]
+name = "acacia_physics_overlap_box"
+returns = "i32"
+params = [
+    { name = "center", type = "Vec3" },
+    { name = "half_extents", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all entities overlapping a box. Returns the number found."
+
+[[functions]]
+name = "acacia_physics_overlap_capsule"
+returns = "i32"
+params = [
+    { name = "point_a", type = "Vec3" },
+    { name = "point_b", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all entities overlapping a capsule defined by two points and radius. Returns the number found."

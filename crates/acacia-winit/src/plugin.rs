@@ -1,0 +1,38 @@
+use acacia_app::plugin::Plugin;
+use acacia_app::{App, PlayerConfig, Time};
+use acacia_window::{WindowCommands, WindowDescriptor, WindowState};
+
+use crate::event_loop::WinitError;
+
+/// Plugin that registers windowing resources. Does not start the event loop --
+/// call [`run_winit`] after building the App.
+pub struct WinitPlugin;
+
+impl Plugin for WinitPlugin {
+    fn build(&self, app: &mut App) {
+        if app.world.get_resource::<PlayerConfig>().is_none() {
+            app.add_resource(PlayerConfig::default());
+        }
+        if app.world.get_resource::<Time>().is_none() {
+            app.add_resource(Time::new());
+        }
+        let config = app.world.resource::<PlayerConfig>().clone();
+        app.add_resource(WindowState::from_descriptor(&WindowDescriptor {
+            title: "Acacia".to_string(),
+            width: config.default_width,
+            height: config.default_height,
+            resizable: config.resizable,
+            fullscreen: config.fullscreen_mode,
+            vsync: config.vsync,
+            cursor_visible: config.default_cursor_visible,
+            cursor_grab: config.default_cursor_lock_mode,
+        }));
+        app.add_resource(WindowCommands::default());
+    }
+}
+
+/// Takes ownership of `App` and runs the winit event loop. This never returns
+/// on most platforms (the process exits when the loop ends).
+pub fn run_winit(app: App) -> Result<(), WinitError> {
+    crate::event_loop::run(app)
+}

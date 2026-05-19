@@ -1,0 +1,17 @@
+#[derive(Debug, thiserror::Error)]
+pub enum AssetRegistryError {
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("TOML parse error: {0}")]
+    Toml(#[from] toml::de::Error),
+    #[error("TOML serialize error: {0}")]
+    TomlSer(#[from] toml::ser::Error),
+    #[error("asset not found: {0}")]
+    NotFound(String),
+    #[error("duplicate asset ID: {0}")]
+    Duplicate(String),
+    #[error("invalid asset key: {0}")]
+    InvalidAssetKey(String),
+    #[error("import error: {0}")]
+    Import(String),
+}

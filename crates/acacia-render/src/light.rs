@@ -1,0 +1,198 @@
+use acacia_ecs::Component;
+use glam::Vec3;
+
+/// Directional light component. Represents an infinitely distant light source
+/// with parallel rays (e.g., sunlight).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct DirectionalLight {
+    pub color: Vec3,
+    pub intensity: f32,
+    pub enabled: bool,
+}
+
+impl Default for DirectionalLight {
+    fn default() -> Self {
+        Self {
+            color: Vec3::ONE,
+            intensity: 1.0,
+            enabled: true,
+        }
+    }
+}
+
+/// Marker component indicating an entity casts shadows.
+#[derive(Component)]
+pub struct ShadowCaster;
+
+/// Point light component. Emits light in all directions from a single point.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct PointLight {
+    pub color: Vec3,
+    /// Luminous power in lumens.
+    pub intensity: f32,
+    /// Attenuation cutoff distance.
+    pub range: f32,
+    pub enabled: bool,
+}
+
+impl Default for PointLight {
+    fn default() -> Self {
+        Self {
+            color: Vec3::ONE,
+            intensity: 800.0,
+            range: 20.0,
+            enabled: true,
+        }
+    }
+}
+
+/// Spot light component. Emits light in a cone from a single point.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct SpotLight {
+    pub color: Vec3,
+    /// Luminous power in lumens.
+    pub intensity: f32,
+    /// Attenuation cutoff distance.
+    pub range: f32,
+    /// Inner cone angle in radians (full intensity within this cone).
+    pub inner_angle: f32,
+    /// Outer cone angle in radians (light fades to zero at this cone).
+    pub outer_angle: f32,
+    pub enabled: bool,
+}
+
+impl Default for SpotLight {
+    fn default() -> Self {
+        Self {
+            color: Vec3::ONE,
+            intensity: 800.0,
+            range: 30.0,
+            inner_angle: 0.3491,
+            outer_angle: std::f32::consts::FRAC_PI_6,
+            enabled: true,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn directional_light_defaults() {
+        let light = DirectionalLight::default();
+        assert_eq!(light.color, Vec3::ONE);
+        assert_eq!(light.intensity, 1.0);
+        assert!(light.enabled);
+    }
+
+    #[test]
+    fn directional_light_component_name() {
+        assert_eq!(DirectionalLight::name(), "DirectionalLight");
+    }
+
+    #[test]
+    fn shadow_caster_component_name() {
+        assert_eq!(ShadowCaster::name(), "ShadowCaster");
+    }
+
+    #[test]
+    fn directional_light_custom_values() {
+        let light = DirectionalLight {
+            color: Vec3::new(1.0, 0.9, 0.8),
+            intensity: 2.5,
+            enabled: false,
+        };
+        assert_eq!(light.color, Vec3::new(1.0, 0.9, 0.8));
+        assert_eq!(light.intensity, 2.5);
+        assert!(!light.enabled);
+    }
+
+    #[test]
+    fn directional_light_clone_eq() {
+        let light = DirectionalLight::default();
+        let cloned = light.clone();
+        assert_eq!(light, cloned);
+    }
+
+    #[test]
+    fn shadow_caster_is_zero_sized() {
+        assert_eq!(std::mem::size_of::<ShadowCaster>(), 0);
+    }
+
+    #[test]
+    fn point_light_defaults() {
+        let light = PointLight::default();
+        assert_eq!(light.color, Vec3::ONE);
+        assert_eq!(light.intensity, 800.0);
+        assert_eq!(light.range, 20.0);
+        assert!(light.enabled);
+    }
+
+    #[test]
+    fn point_light_component_name() {
+        assert_eq!(PointLight::name(), "PointLight");
+    }
+
+    #[test]
+    fn point_light_custom_values() {
+        let light = PointLight {
+            color: Vec3::new(1.0, 0.5, 0.0),
+            intensity: 1600.0,
+            range: 50.0,
+            enabled: false,
+        };
+        assert_eq!(light.color, Vec3::new(1.0, 0.5, 0.0));
+        assert_eq!(light.intensity, 1600.0);
+        assert_eq!(light.range, 50.0);
+        assert!(!light.enabled);
+    }
+
+    #[test]
+    fn point_light_clone_eq() {
+        let light = PointLight::default();
+        let cloned = light.clone();
+        assert_eq!(light, cloned);
+    }
+
+    #[test]
+    fn spot_light_defaults() {
+        let light = SpotLight::default();
+        assert_eq!(light.color, Vec3::ONE);
+        assert_eq!(light.intensity, 800.0);
+        assert_eq!(light.range, 30.0);
+        assert_eq!(light.inner_angle, 0.3491);
+        assert_eq!(light.outer_angle, std::f32::consts::FRAC_PI_6);
+        assert!(light.enabled);
+    }
+
+    #[test]
+    fn spot_light_component_name() {
+        assert_eq!(SpotLight::name(), "SpotLight");
+    }
+
+    #[test]
+    fn spot_light_custom_values() {
+        let light = SpotLight {
+            color: Vec3::new(0.8, 0.8, 1.0),
+            intensity: 400.0,
+            range: 10.0,
+            inner_angle: 0.2,
+            outer_angle: 0.5,
+            enabled: false,
+        };
+        assert_eq!(light.color, Vec3::new(0.8, 0.8, 1.0));
+        assert_eq!(light.intensity, 400.0);
+        assert_eq!(light.range, 10.0);
+        assert_eq!(light.inner_angle, 0.2);
+        assert_eq!(light.outer_angle, 0.5);
+        assert!(!light.enabled);
+    }
+
+    #[test]
+    fn spot_light_clone_eq() {
+        let light = SpotLight::default();
+        let cloned = light.clone();
+        assert_eq!(light, cloned);
+    }
+}

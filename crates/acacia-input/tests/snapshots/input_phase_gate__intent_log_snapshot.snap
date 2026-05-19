@@ -1,0 +1,43 @@
+---
+source: crates/acacia-input/tests/input_phase_gate.rs
+assertion_line: 344
+expression: stable
+---
+[
+    StableIntent {
+        action_name: "Jump",
+        phase: Started,
+        value: Bool(
+            true,
+        ),
+        frame: 1,
+        consumed: 0,
+    },
+    StableIntent {
+        action_name: "Jump",
+        phase: Performed,
+        value: Bool(
+            true,
+        ),
+        frame: 2,
+        consumed: 0,
+    },
+    StableIntent {
+        action_name: "Jump",
+        phase: Canceled,
+        value: Bool(
+            false,
+        ),
+        frame: 3,
+        consumed: 0,
+    },
+    StableIntent {
+        action_name: "Jump",
+        phase: Started,
+        value: Bool(
+            true,
+        ),
+        frame: 4,
+        consumed: 0,
+    },
+]

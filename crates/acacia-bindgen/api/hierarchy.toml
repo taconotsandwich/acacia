@@ -1,0 +1,41 @@
+[[functions]]
+name = "acacia_entity_get_parent"
+returns = "Entity"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Get the parent of an entity. Returns a null entity if none."
+
+[[functions]]
+name = "acacia_entity_set_parent"
+returns = "StatusCode"
+params = [
+    { name = "child", type = "Entity" },
+    { name = "parent", type = "Entity" },
+]
+doc = "Set the parent of an entity."
+
+[[functions]]
+name = "acacia_entity_remove_parent"
+returns = "StatusCode"
+params = [
+    { name = "child", type = "Entity" },
+]
+doc = "Remove the parent from an entity, making it a root entity."
+
+[[functions]]
+name = "acacia_entity_get_child_count"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Get the number of children of an entity."
+
+[[functions]]
+name = "acacia_entity_get_child"
+returns = "Entity"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+]
+doc = "Get a child entity by index."

@@ -1,0 +1,67 @@
+namespace Acacia.Editor.Launcher;
+
+/// <summary>Launcher theme selection.</summary>
+public enum LauncherTheme
+{
+    System,
+    Dark,
+    Light,
+}
+
+/// <summary>Status returned when checking whether a directory is an Acacia project.</summary>
+public enum LauncherProjectStatusKind
+{
+    Valid,
+    DirectoryMissing,
+    ManifestMissing,
+    ManifestInvalid,
+    EngineVersionMismatch,
+}
+
+public sealed record LauncherSettings(
+    string DefaultProjectDirectory,
+    LauncherTheme Theme);
+
+public sealed record LauncherProjectStatus(
+    LauncherProjectStatusKind Kind,
+    string Name,
+    string EngineVersion,
+    string Message);
+
+public sealed record LauncherProjectInfo(
+    string Path,
+    string Name,
+    string EngineVersion,
+    DateTimeOffset LastOpened,
+    LauncherProjectStatusKind Status);
+
+public sealed record NewProjectOptions(
+    string Name,
+    string Location,
+    string TemplateId);
+
+/// <summary>Editor launcher facade for recent projects and project creation.</summary>
+public static class Launcher
+{
+    public static IReadOnlyList<LauncherProjectInfo> RecentProjects =>
+        EditorApi.NotReady<IReadOnlyList<LauncherProjectInfo>>();
+
+    public static LauncherSettings Settings
+    {
+        get => EditorApi.NotReady<LauncherSettings>();
+        set => EditorApi.NotReady();
+    }
+
+    public static LauncherProjectStatus ValidateProjectPath(string path) =>
+        EditorApi.NotReady<LauncherProjectStatus>();
+
+    public static LauncherProjectInfo CreateProject(NewProjectOptions options) =>
+        EditorApi.NotReady<LauncherProjectInfo>();
+
+    public static LauncherProjectInfo RegisterExistingProject(string path) =>
+        EditorApi.NotReady<LauncherProjectInfo>();
+
+    public static void RemoveRecentProject(string path) => EditorApi.NotReady();
+
+    public static void OpenProject(string path) => EditorApi.NotReady();
+}

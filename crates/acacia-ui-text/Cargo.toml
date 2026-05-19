@@ -1,0 +1,12 @@
+[package]
+name    = "acacia-ui-text"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs  = { path = "../acacia-ecs" }
+cosmic-text.workspace  = true
+thiserror.workspace    = true
+tracing.workspace      = true
+hashbrown.workspace    = true

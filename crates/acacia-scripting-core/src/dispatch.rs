@@ -1,0 +1,194 @@
+use acacia_ecs::resource::Resource;
+
+/// Callback invoked by the engine on a script instance's first enabled update.
+pub type OnStartFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64);
+
+/// Callback invoked every regular update frame for each enabled, started script.
+pub type OnUpdateFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64, delta_time: f32);
+
+/// Callback invoked every fixed-timestep update for each enabled, started script.
+pub type OnFixedUpdateFn =
+    unsafe extern "C" fn(gc_handle: u64, entity_bits: u64, fixed_delta_time: f32);
+
+/// Callback invoked every late-update frame for each enabled, started script.
+pub type OnLateUpdateFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64, delta_time: f32);
+
+/// Callback invoked when a script is destroyed (entity despawned or script detached).
+pub type OnDestroyFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64);
+
+/// Callback invoked immediately when a script is attached to an entity.
+pub type OnAwakeFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64);
+
+/// Callback invoked when a script transitions from disabled to enabled.
+pub type OnEnableFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64);
+
+/// Callback invoked when a script transitions from enabled to disabled.
+pub type OnDisableFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64);
+
+/// Callback invoked when a collision event occurs on a script's entity.
+///
+/// `contacts_ptr` points to an array of `FfiContactPoint` structs, with
+/// `contacts_len` elements. `kind` encodes the collision phase: 0 = Enter,
+/// 1 = Stay, 2 = Exit.
+pub type OnCollisionFn = unsafe extern "C" fn(
+    gc_handle: u64,
+    entity_bits: u64,
+    other_entity_bits: u64,
+    kind: u8,
+    contacts_ptr: *const u8,
+    contacts_len: i32,
+    total_impulse: f32,
+);
+
+/// Callback invoked when a trigger event occurs on a script's entity.
+///
+/// `kind` encodes the trigger phase: 0 = Enter, 1 = Stay, 2 = Exit.
+pub type OnTriggerFn =
+    unsafe extern "C" fn(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
+
+/// Callback invoked before a lifecycle callback to sync ECS blob -> managed fields.
+/// `builtin_offset` is the padded byte offset of the builtin sync section
+/// inside the full blob.
+pub type OnSyncFromEcsFn =
+    unsafe extern "C" fn(gc_handle: u64, blob_ptr: *const u8, blob_size: u32, builtin_offset: u32);
+
+/// Callback invoked after a lifecycle callback to sync managed fields -> ECS blob.
+/// `builtin_offset` is the padded byte offset of the builtin sync section
+/// inside the full blob.
+pub type OnSyncToEcsFn =
+    unsafe extern "C" fn(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32, builtin_offset: u32);
+
+/// Callback invoked once after node load to instantiate managed scripts authored
+/// in scene/node data.
+pub type ManagedPlayEnterFn = unsafe extern "C" fn(
+    buf_ptr: *const u8,
+    buf_len: i32,
+    out_buf_ptr: *mut *mut u8,
+    out_buf_len: *mut i32,
+) -> i32;
+
+/// Callback invoked when the runtime exits play mode.
+pub type ManagedPlayExitFn = unsafe extern "C" fn();
+
+/// Callback invoked by native code to free buffers allocated by play mode enter.
+pub type ManagedPlayFreeFn = unsafe extern "C" fn(ptr: *mut u8);
+
+/// Holds managed play-mode callback function pointers. The regular lifecycle
+/// callbacks still flow through [`ScriptDispatcher`].
+#[derive(Clone, Copy)]
+pub struct ManagedPlayDispatcher {
+    pub enter: ManagedPlayEnterFn,
+    pub exit: Option<ManagedPlayExitFn>,
+    pub free: ManagedPlayFreeFn,
+}
+
+impl Resource for ManagedPlayDispatcher {}
+
+/// Holds managed-side callback function pointers. Set once during plugin
+/// initialisation by the managed runtime. All fields are `Option` so that
+/// individual lifecycle phases can be left unimplemented.
+pub struct ScriptDispatcher {
+    pub on_start: Option<OnStartFn>,
+    pub on_update: Option<OnUpdateFn>,
+    pub on_fixed_update: Option<OnFixedUpdateFn>,
+    pub on_late_update: Option<OnLateUpdateFn>,
+    pub on_destroy: Option<OnDestroyFn>,
+    pub on_awake: Option<OnAwakeFn>,
+    pub on_enable: Option<OnEnableFn>,
+    pub on_disable: Option<OnDisableFn>,
+    pub on_collision: Option<OnCollisionFn>,
+    pub on_trigger: Option<OnTriggerFn>,
+    pub on_sync_from_ecs: Option<OnSyncFromEcsFn>,
+    pub on_sync_to_ecs: Option<OnSyncToEcsFn>,
+}
+
+impl ScriptDispatcher {
+    pub fn new() -> Self {
+        Self {
+            on_start: None,
+            on_update: None,
+            on_fixed_update: None,
+            on_late_update: None,
+            on_destroy: None,
+            on_awake: None,
+            on_enable: None,
+            on_disable: None,
+            on_collision: None,
+            on_trigger: None,
+            on_sync_from_ecs: None,
+            on_sync_to_ecs: None,
+        }
+    }
+}
+
+impl Default for ScriptDispatcher {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Resource for ScriptDispatcher {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dispatcher_starts_with_all_none() {
+        let d = ScriptDispatcher::new();
+        assert!(d.on_start.is_none());
+        assert!(d.on_update.is_none());
+        assert!(d.on_fixed_update.is_none());
+        assert!(d.on_late_update.is_none());
+        assert!(d.on_destroy.is_none());
+        assert!(d.on_awake.is_none());
+        assert!(d.on_enable.is_none());
+        assert!(d.on_disable.is_none());
+        assert!(d.on_collision.is_none());
+        assert!(d.on_trigger.is_none());
+        assert!(d.on_sync_from_ecs.is_none());
+        assert!(d.on_sync_to_ecs.is_none());
+    }
+
+    #[test]
+    fn dispatcher_default_matches_new() {
+        let d: ScriptDispatcher = Default::default();
+        assert!(d.on_start.is_none());
+        assert!(d.on_update.is_none());
+        assert!(d.on_awake.is_none());
+        assert!(d.on_enable.is_none());
+        assert!(d.on_disable.is_none());
+        assert!(d.on_collision.is_none());
+        assert!(d.on_trigger.is_none());
+        assert!(d.on_sync_from_ecs.is_none());
+        assert!(d.on_sync_to_ecs.is_none());
+    }
+
+    #[test]
+    fn dispatcher_can_set_callbacks() {
+        unsafe extern "C" fn dummy_start(_gc: u64, _e: u64) {}
+        unsafe extern "C" fn dummy_update(_gc: u64, _e: u64, _dt: f32) {}
+        unsafe extern "C" fn dummy_collision(
+            _gc: u64,
+            _e: u64,
+            _other: u64,
+            _kind: u8,
+            _contacts: *const u8,
+            _len: i32,
+            _impulse: f32,
+        ) {
+        }
+        unsafe extern "C" fn dummy_trigger(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
+
+        let mut d = ScriptDispatcher::new();
+        d.on_start = Some(dummy_start);
+        d.on_update = Some(dummy_update);
+        d.on_collision = Some(dummy_collision);
+        d.on_trigger = Some(dummy_trigger);
+
+        assert!(d.on_start.is_some());
+        assert!(d.on_update.is_some());
+        assert!(d.on_collision.is_some());
+        assert!(d.on_trigger.is_some());
+    }
+}

@@ -1,0 +1,14 @@
+[package]
+name = "acacia-dylib"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+flume = { workspace = true }
+libloading = { workspace = true }
+notify = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+tempfile = { workspace = true }

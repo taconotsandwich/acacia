@@ -1,0 +1,24 @@
+[package]
+name = "acacia-node"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-console = { path = "../acacia-console" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+uuid.workspace = true
+glam.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+insta.workspace = true
+toml.workspace = true

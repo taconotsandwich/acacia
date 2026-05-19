@@ -1,0 +1,61 @@
+use acacia_app::{App, Plugin};
+use acacia_ecs::Phase;
+use acacia_render::RenderPipeline;
+use acacia_ui_paint::{
+    UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiOverlayFeature, UiScreenCameraDrawList,
+    UiWorldSpaceDrawList,
+};
+use acacia_ui_text::{FontSystem, GlyphAtlas};
+
+use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiEventQueue};
+use crate::systems::{
+    ui_canvas_sync_system, ui_gpu_upload_system, ui_input_system, ui_layout_system,
+    ui_paint_system, ui_style_resolution_system, ui_text_shaping_system, ui_transition_system,
+};
+
+pub struct UiPlugin;
+
+impl Plugin for UiPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_resource(UiDocumentStore::new());
+        app.add_resource(UiEventQueue::new());
+        if app.world.get_resource::<UiDocumentAssets>().is_none() {
+            app.add_resource(UiDocumentAssets::new());
+        }
+        app.add_resource(UiDrawList::new());
+        app.add_resource(UiOverlayDrawList::new());
+        app.add_resource(FontSystem::new());
+        app.add_resource(GlyphAtlas::new());
+        app.add_resource(UiGpuBuffers::default());
+        app.add_resource(UiScreenCameraDrawList::new());
+        app.add_resource(UiWorldSpaceDrawList::new());
+
+        app.world.register_component::<crate::UICanvas>("UICanvas");
+
+        app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
+        app.add_exclusive_system(Phase::LateUpdate, ui_input_system);
+        app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
+        app.add_exclusive_system(Phase::LateUpdate, ui_transition_system);
+        app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
+        app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
+        app.add_exclusive_system(Phase::PreRender, ui_paint_system);
+        app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);
+
+        if let Some(registry) = app
+            .world
+            .get_resource_mut::<acacia_node::NodeComponentRegistry>()
+        {
+            crate::canvas_serde::register_ui_canvas_descriptor(registry);
+        }
+
+        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+            let info = pipeline.feature_info();
+            let idx = info
+                .iter()
+                .position(|f| f.id == "acacia::tonemap")
+                .map(|i| i + 1)
+                .unwrap_or(pipeline.feature_count());
+            pipeline.insert_feature(idx, Box::new(UiOverlayFeature));
+        }
+    }
+}

@@ -1,0 +1,213 @@
+use acacia_ecs::Component;
+use glam::Vec3;
+use serde::{Deserialize, Serialize};
+
+use super::material::PhysicsMaterial;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+#[serde(tag = "type")]
+pub enum Collider {
+    Sphere {
+        radius: f32,
+    },
+    Box {
+        half_extents: Vec3,
+    },
+    Capsule {
+        half_height: f32,
+        radius: f32,
+    },
+    Cylinder {
+        half_height: f32,
+        radius: f32,
+    },
+    Cone {
+        half_height: f32,
+        radius: f32,
+    },
+    ConvexHull {
+        points: Vec<Vec3>,
+    },
+    TriMesh {
+        vertices: Vec<Vec3>,
+        indices: Vec<[u32; 3]>,
+    },
+    Heightfield {
+        heights: Vec<Vec<f32>>,
+        scale: Vec3,
+    },
+}
+
+impl Collider {
+    pub fn sphere(radius: f32) -> Self {
+        Self::Sphere { radius }
+    }
+
+    pub fn cuboid(half_extents: Vec3) -> Self {
+        Self::Box { half_extents }
+    }
+
+    pub fn capsule(half_height: f32, radius: f32) -> Self {
+        Self::Capsule {
+            half_height,
+            radius,
+        }
+    }
+
+    pub fn cylinder(half_height: f32, radius: f32) -> Self {
+        Self::Cylinder {
+            half_height,
+            radius,
+        }
+    }
+
+    pub fn cone(half_height: f32, radius: f32) -> Self {
+        Self::Cone {
+            half_height,
+            radius,
+        }
+    }
+
+    pub fn convex_hull(points: Vec<Vec3>) -> Self {
+        Self::ConvexHull { points }
+    }
+
+    pub fn trimesh(vertices: Vec<Vec3>, indices: Vec<[u32; 3]>) -> Self {
+        Self::TriMesh { vertices, indices }
+    }
+
+    pub fn heightfield(heights: Vec<Vec<f32>>, scale: Vec3) -> Self {
+        Self::Heightfield { heights, scale }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+pub struct ColliderProps {
+    pub offset: Vec3,
+    pub is_trigger: bool,
+    pub material: PhysicsMaterial,
+    pub density: f32,
+    pub contact_skin: f32,
+}
+
+impl Default for ColliderProps {
+    fn default() -> Self {
+        Self {
+            offset: Vec3::ZERO,
+            is_trigger: false,
+            material: PhysicsMaterial::default(),
+            density: 1.0,
+            contact_skin: 0.0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collider_sphere() {
+        let c = Collider::sphere(1.5);
+        assert!(matches!(c, Collider::Sphere { radius } if (radius - 1.5).abs() < f32::EPSILON));
+    }
+
+    #[test]
+    fn collider_cuboid() {
+        let c = Collider::cuboid(Vec3::new(1.0, 2.0, 3.0));
+        assert!(
+            matches!(c, Collider::Box { half_extents } if half_extents == Vec3::new(1.0, 2.0, 3.0))
+        );
+    }
+
+    #[test]
+    fn collider_props_defaults() {
+        let props = ColliderProps::default();
+        assert_eq!(props.offset, Vec3::ZERO);
+        assert!(!props.is_trigger);
+        assert_eq!(props.material, PhysicsMaterial::default());
+        assert_eq!(props.density, 1.0);
+        assert_eq!(props.contact_skin, 0.0);
+    }
+
+    #[test]
+    fn collider_serde_round_trip() {
+        let c = Collider::Capsule {
+            half_height: 0.5,
+            radius: 0.25,
+        };
+        let json = serde_json::to_string(&c).unwrap();
+        let deserialized: Collider = serde_json::from_str(&json).unwrap();
+        assert_eq!(c, deserialized);
+    }
+
+    #[test]
+    fn collider_component_name() {
+        assert_eq!(Collider::name(), "Collider");
+    }
+
+    #[test]
+    fn collider_props_component_name() {
+        assert_eq!(ColliderProps::name(), "ColliderProps");
+    }
+
+    #[test]
+    fn collider_trimesh() {
+        let verts = vec![Vec3::ZERO, Vec3::X, Vec3::Y];
+        let indices = vec![[0, 1, 2]];
+        let c = Collider::trimesh(verts.clone(), indices.clone());
+        assert!(matches!(c, Collider::TriMesh { vertices, indices: idx }
+            if vertices == verts && idx == indices));
+    }
+
+    #[test]
+    fn collider_heightfield() {
+        let heights = vec![vec![0.0, 1.0], vec![2.0, 3.0]];
+        let scale = Vec3::ONE;
+        let c = Collider::heightfield(heights.clone(), scale);
+        assert!(matches!(c, Collider::Heightfield { heights: h, scale: s }
+                if h == heights && s == scale));
+    }
+
+    #[test]
+    fn collider_trimesh_serde_round_trip() {
+        let c = Collider::trimesh(
+            vec![
+                Vec3::new(1.0, 2.0, 3.0),
+                Vec3::new(4.0, 5.0, 6.0),
+                Vec3::new(7.0, 8.0, 9.0),
+            ],
+            vec![[0, 1, 2]],
+        );
+        let json = serde_json::to_string(&c).unwrap();
+        let deserialized: Collider = serde_json::from_str(&json).unwrap();
+        assert_eq!(c, deserialized);
+    }
+
+    #[test]
+    fn collider_toml_round_trip() {
+        let cases = vec![
+            Collider::sphere(1.0),
+            Collider::cuboid(Vec3::new(0.5, 1.0, 1.5)),
+            Collider::capsule(0.5, 0.25),
+            Collider::cylinder(1.0, 0.5),
+            Collider::cone(0.75, 0.3),
+        ];
+        for c in cases {
+            let value = toml::Value::try_from(&c).expect("serialize to toml");
+            let back: Collider = value.try_into().expect("deserialize from toml");
+            assert_eq!(c, back);
+        }
+    }
+
+    #[test]
+    fn collider_heightfield_serde_round_trip() {
+        let c = Collider::heightfield(
+            vec![vec![0.0, 1.0, 2.0], vec![3.0, 4.0, 5.0]],
+            Vec3::new(10.0, 1.0, 10.0),
+        );
+        let json = serde_json::to_string(&c).unwrap();
+        let deserialized: Collider = serde_json::from_str(&json).unwrap();
+        assert_eq!(c, deserialized);
+    }
+}

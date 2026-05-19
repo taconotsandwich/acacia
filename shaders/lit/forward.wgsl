@@ -1,0 +1,241 @@
+// lit/forward.wgsl - Blinn-Phong forward lit material shader
+#import "../common/math.wgsl"
+#import "../common/uniforms.wgsl"
+#import "../common/vertex.wgsl"
+#import "../light/types.wgsl"
+
+struct LitMaterialUniforms {
+    base_color:   vec4<f32>,
+    shininess:    f32,
+    alpha_cutoff: f32,
+    has_texture:  u32,
+    _padding:     f32,
+    tiling:       vec2<f32>,
+    offset:       vec2<f32>,
+};
+
+@group(3) @binding(0) var<uniform> material: LitMaterialUniforms;
+@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
+@group(3) @binding(2) var albedo_sampler: sampler;
+
+#ifdef FORWARD_PLUS
+struct ForwardPlusParams {
+    tile_size: u32,
+    tile_count_x: u32,
+    tile_count_y: u32,
+    cluster_count_z: u32,
+    max_lights_per_cluster: u32,
+    light_count: u32,
+    viewport_width: u32,
+    viewport_height: u32,
+    near_plane: f32,
+    far_plane: f32,
+    _pad0: u32,
+    _pad1: u32,
+};
+
+struct ForwardPlusCluster {
+    offset: u32,
+    count: u32,
+    _pad0: u32,
+    _pad1: u32,
+};
+
+@group(4) @binding(0)
+var<storage, read> forward_plus_params: ForwardPlusParams;
+@group(4) @binding(1)
+var<storage, read> forward_plus_clusters: array<ForwardPlusCluster>;
+@group(4) @binding(2)
+var<storage, read> forward_plus_light_indices: array<u32>;
+
+fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
+    let tile_x = min(
+        u32(in.clip_position.x) / forward_plus_params.tile_size,
+        forward_plus_params.tile_count_x - 1u,
+    );
+    let tile_y = min(
+        u32(in.clip_position.y) / forward_plus_params.tile_size,
+        forward_plus_params.tile_count_y - 1u,
+    );
+
+    let view_pos = camera.view * vec4<f32>(in.world_position, 1.0);
+    let near_plane = max(forward_plus_params.near_plane, 0.0001);
+    let far_plane = max(forward_plus_params.far_plane, near_plane + 0.0001);
+    let depth = clamp(-view_pos.z, near_plane, far_plane);
+    let z_norm = clamp((depth - near_plane) / (far_plane - near_plane), 0.0, 0.99999);
+    let z_slice = min(
+        u32(z_norm * f32(forward_plus_params.cluster_count_z)),
+        forward_plus_params.cluster_count_z - 1u,
+    );
+
+    return (z_slice * forward_plus_params.tile_count_y + tile_y)
+        * forward_plus_params.tile_count_x
+        + tile_x;
+}
+#endif
+
+fn blinn_phong_directional(
+    light: GpuLight,
+    normal: vec3<f32>,
+    view_dir: vec3<f32>,
+) -> vec3<f32> {
+    let light_dir = normalize(-light.direction_type.xyz);
+    let color = light.color_intensity.xyz * light.color_intensity.w;
+
+    // Diffuse
+    let n_dot_l = max(dot(normal, light_dir), 0.0);
+    let diffuse = color * n_dot_l;
+
+    // Specular (Blinn-Phong half-vector)
+    let half_dir = normalize(light_dir + view_dir);
+    let n_dot_h = max(dot(normal, half_dir), 0.0);
+    let specular = color * pow(n_dot_h, material.shininess);
+
+    return diffuse + specular;
+}
+
+fn attenuation(distance: f32, range: f32) -> f32 {
+    let ratio = distance / range;
+    let ratio2 = ratio * ratio;
+    let ratio4 = ratio2 * ratio2;
+    let falloff = saturate(1.0 - ratio4);
+    return (falloff * falloff) / max(distance * distance, EPSILON);
+}
+
+fn blinn_phong_point(
+    light: GpuLight,
+    normal: vec3<f32>,
+    view_dir: vec3<f32>,
+    world_pos: vec3<f32>,
+) -> vec3<f32> {
+    let to_light = light.position_range.xyz - world_pos;
+    let distance = length(to_light);
+    let range = light.position_range.w;
+    if (distance > range) {
+        return vec3<f32>(0.0);
+    }
+
+    let light_dir = normalize(to_light);
+    let color = light.color_intensity.xyz * light.color_intensity.w;
+    let atten = attenuation(distance, range);
+
+    // Diffuse
+    let n_dot_l = max(dot(normal, light_dir), 0.0);
+    let diffuse = color * n_dot_l * atten;
+
+    // Specular (Blinn-Phong half-vector)
+    let half_dir = normalize(light_dir + view_dir);
+    let n_dot_h = max(dot(normal, half_dir), 0.0);
+    let specular = color * pow(n_dot_h, material.shininess) * atten;
+
+    return diffuse + specular;
+}
+
+fn blinn_phong_spot(
+    light: GpuLight,
+    normal: vec3<f32>,
+    view_dir: vec3<f32>,
+    world_pos: vec3<f32>,
+) -> vec3<f32> {
+    let to_light = light.position_range.xyz - world_pos;
+    let distance = length(to_light);
+    let range = light.position_range.w;
+    if (distance > range) {
+        return vec3<f32>(0.0);
+    }
+
+    let light_dir = normalize(to_light);
+    let spot_dir = normalize(light.direction_type.xyz);
+    let cos_angle = dot(-light_dir, spot_dir);
+
+    let cos_inner = light.spot_angles.x;
+    let cos_outer = light.spot_angles.y;
+    if (cos_angle < cos_outer) {
+        return vec3<f32>(0.0);
+    }
+
+    let spot_factor = clamp(
+        (cos_angle - cos_outer) / (cos_inner - cos_outer),
+        0.0,
+        1.0,
+    );
+
+    let color = light.color_intensity.xyz * light.color_intensity.w;
+    let atten = attenuation(distance, range) * spot_factor;
+
+    // Diffuse
+    let n_dot_l = max(dot(normal, light_dir), 0.0);
+    let diffuse = color * n_dot_l * atten;
+
+    // Specular (Blinn-Phong half-vector)
+    let half_dir = normalize(light_dir + view_dir);
+    let n_dot_h = max(dot(normal, half_dir), 0.0);
+    let specular = color * pow(n_dot_h, material.shininess) * atten;
+
+    return diffuse + specular;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    var base = material.base_color;
+    if (material.has_texture != 0u) {
+        let uv = in.uv * material.tiling + material.offset;
+        base = base * textureSample(albedo_texture, albedo_sampler, uv);
+    }
+    base = base * in.color;
+
+    if (material.alpha_cutoff > 0.0) {
+        if (base.a < material.alpha_cutoff) {
+            discard;
+        }
+    }
+
+    let normal = normalize(in.world_normal);
+    let view_dir = normalize(camera.camera_position - in.world_position);
+
+    // Ambient term
+    let ambient = vec3<f32>(0.03) * base.rgb;
+    var color = ambient;
+
+#ifdef FORWARD_PLUS
+    let count = light_buffer.count;
+    for (var i = 0u; i < count; i = i + 1u) {
+        let light = light_buffer.lights[i];
+        if (light.direction_type.w < 0.5) {
+            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir);
+        }
+    }
+
+    let cluster = forward_plus_clusters[forward_plus_cluster_index(in)];
+    for (var i = 0u; i < cluster.count; i = i + 1u) {
+        let light_index = forward_plus_light_indices[cluster.offset + i];
+        let light = light_buffer.lights[light_index];
+        let light_type = light.direction_type.w;
+
+        if (light_type >= 0.5 && light_type < 1.5) {
+            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position);
+        } else if (light_type >= 1.5) {
+            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position);
+        }
+    }
+#else
+    let count = light_buffer.count;
+    for (var i = 0u; i < count; i = i + 1u) {
+        let light = light_buffer.lights[i];
+        let light_type = light.direction_type.w;
+
+        if (light_type < 0.5) {
+            // Directional
+            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir);
+        } else if (light_type < 1.5) {
+            // Point
+            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position);
+        } else {
+            // Spot
+            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position);
+        }
+    }
+#endif
+
+    return vec4<f32>(color, base.a);
+}

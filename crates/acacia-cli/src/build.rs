@@ -1,0 +1,2263 @@
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use acacia_core::AssetId;
+use acacia_import::ImporterRegistry;
+use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use acacia_loader::BinaryCatalog;
+use acacia_node::NodeFile;
+
+use crate::error::CliError;
+use crate::manifest::ProjectManifest;
+use crate::platform::{BuildProfile, TargetPlatform};
+
+pub struct BuildContext {
+    pub project_dir: PathBuf,
+    pub manifest: ProjectManifest,
+    pub profile: BuildProfile,
+    pub target: TargetPlatform,
+    pub build_dir: PathBuf,
+    pub cache_dir: PathBuf,
+    pub asset_dir: PathBuf,
+    pub package_dirs: Vec<(String, PathBuf)>,
+}
+
+impl BuildContext {
+    pub fn new(
+        project_dir: &Path,
+        profile: BuildProfile,
+        target: TargetPlatform,
+    ) -> Result<Self, CliError> {
+        let manifest = ProjectManifest::load(project_dir)?;
+        let build_dir = project_dir
+            .join("build")
+            .join(target.as_str())
+            .join(profile.cargo_profile());
+        let cache_dir = project_dir.join(".acacia-cache");
+        let asset_dir = project_dir.join("assets");
+
+        Ok(Self {
+            project_dir: project_dir.to_path_buf(),
+            manifest,
+            profile,
+            target,
+            build_dir,
+            cache_dir,
+            asset_dir,
+            package_dirs: Vec::new(),
+        })
+    }
+}
+
+pub fn cmd_build(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+) -> Result<(), CliError> {
+    let mut ctx = BuildContext::new(project_dir, profile, target)?;
+
+    eprintln!(
+        "building {} for {} ({})",
+        ctx.manifest.project.name,
+        ctx.target.as_str(),
+        ctx.profile.cargo_profile(),
+    );
+
+    step_resolve_packages(&mut ctx)?;
+    step_import(&ctx)?;
+    step_merge_package_assets(&ctx)?;
+    step_pack_nodes(&ctx)?;
+    step_pack_content_groups(&ctx)?;
+    step_generate_catalog(&ctx)?;
+    step_write_runtime_manifest(&ctx)?;
+    step_generate_project_audio_buses(&ctx)?;
+    let scripts_dir = step_compile_csharp(&ctx)?;
+    let runtime_dir = step_compile_runtime(&ctx)?;
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
+    step_bundle(&ctx, &linked_dir)?;
+
+    eprintln!("build output: {}", ctx.build_dir.display());
+    Ok(())
+}
+
+fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
+    let config_path = ctx.project_dir.join("ProjectSettings/audio_mixer.toml");
+    if !config_path.exists() {
+        eprintln!("step 2b: generating project audio buses... no audio_mixer.toml, skipping");
+        return Ok(());
+    }
+
+    eprintln!("step 2b: generating project audio buses...");
+    let namespace = csharp_namespace_from_project_name(&ctx.manifest.project.name);
+    let output_path =
+        acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+    eprintln!("  wrote {}", output_path.display());
+    Ok(())
+}
+
+fn csharp_namespace_from_project_name(name: &str) -> String {
+    name.split(['-', '_', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                None => String::new(),
+                Some(first) => {
+                    let upper: String = first.to_uppercase().collect();
+                    upper + chars.as_str()
+                }
+            }
+        })
+        .collect()
+}
+
+fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
+    eprintln!("step 0: resolving packages...");
+
+    if ctx.manifest.packages.is_empty() {
+        eprintln!("  no packages declared, skipping");
+        return Ok(());
+    }
+
+    // Ensure packages are installed
+    crate::pkg::cmd_pkg_install(&ctx.project_dir)?;
+
+    // Populate package_dirs from the lockfile
+    let lockfile_path = ctx.project_dir.join("packages.lock");
+    if lockfile_path.exists() {
+        let content = std::fs::read_to_string(&lockfile_path)?;
+        let lockfile = acacia_pkg::lockfile::Lockfile::from_toml(&content)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+        for entry in &lockfile.packages {
+            let checkout_dir = ctx.project_dir.join(".acacia-packages").join(&entry.name);
+            if checkout_dir.exists() {
+                ctx.package_dirs.push((entry.name.clone(), checkout_dir));
+            }
+        }
+    }
+
+    // Also add path dependencies directly
+    let overrides = acacia_pkg::local_overrides::LocalOverrides::load(&ctx.project_dir)
+        .map_err(|e| CliError::Other(e.to_string()))?;
+    for (name, raw_dep) in &ctx.manifest.packages {
+        if let Some(path) = overrides.get(name) {
+            let abs_path = if path.is_absolute() {
+                path.to_path_buf()
+            } else {
+                ctx.project_dir.join(path)
+            };
+            if abs_path.exists() {
+                // Replace any existing entry for this name
+                ctx.package_dirs.retain(|(n, _)| n != name);
+                ctx.package_dirs.push((name.clone(), abs_path));
+            }
+        } else if let Some(path_str) = &raw_dep.path {
+            let abs_path = if Path::new(path_str).is_absolute() {
+                PathBuf::from(path_str)
+            } else {
+                ctx.project_dir.join(path_str)
+            };
+            if abs_path.exists() {
+                ctx.package_dirs.retain(|(n, _)| n != name);
+                ctx.package_dirs.push((name.clone(), abs_path));
+            }
+        }
+    }
+
+    eprintln!("  resolved {} packages", ctx.package_dirs.len());
+    Ok(())
+}
+
+fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 1: importing assets...");
+
+    if !ctx.asset_dir.exists() {
+        eprintln!("  no assets/ directory, skipping import");
+        return Ok(());
+    }
+
+    let mut pipeline =
+        ImporterRegistry::with_defaults().into_pipeline(&ctx.asset_dir, &ctx.cache_dir);
+    pipeline.load_state()?;
+    let imported = pipeline.import_all()?;
+    pipeline.save_state()?;
+    eprintln!("  imported {} assets", imported.len());
+    Ok(())
+}
+
+fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 1.5: merging package assets...");
+
+    if ctx.package_dirs.is_empty() {
+        eprintln!("  no packages, skipping");
+        return Ok(());
+    }
+
+    // Load the project's asset registry.
+    let registry_path = ctx.project_dir.join("assets.registry");
+    let mut project_registry = if registry_path.exists() {
+        let contents = std::fs::read_to_string(&registry_path)?;
+        acacia_asset::AssetRegistry::from_toml(&contents)
+            .map_err(|e| CliError::Other(format!("failed to load asset registry: {e}")))?
+    } else {
+        acacia_asset::AssetRegistry::new()
+    };
+
+    let mut total_merged = 0;
+
+    for (name, dir) in &ctx.package_dirs {
+        // Load the package's asset registry.
+        let pkg_registry = acacia_pkg::asset_merge::load_package_registry(dir)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+
+        // Validate cross-boundary asset references in the package's node files.
+        let scenes_dir = dir.join("prefabs");
+        let mut all_refs = Vec::new();
+        if scenes_dir.exists() {
+            for entry in walk_files(&scenes_dir)? {
+                if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
+                    let content = std::fs::read_to_string(&entry)?;
+                    let tree_file: NodeFile = toml::from_str(&content).map_err(|e| {
+                        CliError::Other(format!("failed to parse {}: {e}", entry.display()))
+                    })?;
+                    for node in &tree_file.nodes {
+                        let refs = acacia_pkg::asset_merge::extract_asset_refs_from_node(
+                            &node.name,
+                            &node.components,
+                        );
+                        all_refs.extend(refs);
+
+                        // Also check instance references.
+                        if let Some(instance) = &node.instance {
+                            all_refs.push((node.name.clone(), instance.clone()));
+                        }
+                    }
+                }
+            }
+        }
+
+        let violations = acacia_pkg::asset_merge::validate_cross_boundary_refs(name, &all_refs);
+        if !violations.is_empty() {
+            let mut msg = format!(
+                "package '{}' has {} cross-boundary asset reference violation(s):\n",
+                name,
+                violations.len()
+            );
+            for v in &violations {
+                msg.push_str(&format!("  - {v}\n"));
+            }
+            return Err(CliError::Other(msg));
+        }
+
+        // Merge the package registry into the project registry.
+        let entry_count = pkg_registry.all_entries().len();
+        acacia_pkg::asset_merge::merge_package_assets(&mut project_registry, name, &pkg_registry);
+        total_merged += entry_count;
+
+        eprintln!("  merged {entry_count} assets from package '{name}'");
+    }
+
+    // Write the merged registry to the staging area for downstream steps.
+    if total_merged > 0 {
+        let staging_dir = ctx.build_dir.join("data");
+        std::fs::create_dir_all(&staging_dir)?;
+        let merged_toml = project_registry
+            .to_toml()
+            .map_err(|e| CliError::Other(format!("failed to serialize merged registry: {e}")))?;
+        std::fs::write(staging_dir.join("merged_assets.registry"), merged_toml)?;
+    }
+
+    eprintln!("  merged {total_merged} package assets total");
+    Ok(())
+}
+
+fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2: packing nodes...");
+
+    let trees_dir = ctx.asset_dir.join("scenes");
+    if !trees_dir.exists() {
+        eprintln!("  no scenes/ directory, skipping");
+        return Ok(());
+    }
+
+    let data_trees_dir = ctx.build_dir.join("data/scenes");
+    std::fs::create_dir_all(&data_trees_dir)?;
+
+    let mut count = 0;
+    for entry in walk_files(&trees_dir)? {
+        if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
+            let content = std::fs::read_to_string(&entry)?;
+            let tree_file: NodeFile = toml::from_str(&content).map_err(|e| {
+                CliError::Other(format!("failed to parse {}: {e}", entry.display()))
+            })?;
+            let bin = acacia_node::binary::write_binary(&tree_file)?;
+
+            let relative = entry.strip_prefix(&trees_dir).unwrap_or(&entry);
+            let mut out_path = data_trees_dir.join(relative);
+            out_path.set_extension("bin");
+            if let Some(parent) = out_path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&out_path, &bin)?;
+            count += 1;
+        }
+    }
+
+    eprintln!("  packed {count} nodes");
+    Ok(())
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct RuntimeManifest {
+    project_name: String,
+    startup_scene: Option<String>,
+    startup_node_bin: Option<String>,
+}
+
+fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2.7: writing runtime metadata...");
+
+    let data_dir = ctx.build_dir.join("data");
+    std::fs::create_dir_all(&data_dir)?;
+    let startup_scene = ctx.manifest.build.startup_scene.clone();
+    let startup_node_bin = startup_scene
+        .as_deref()
+        .and_then(packed_node_path_for_startup_scene);
+
+    let manifest = RuntimeManifest {
+        project_name: ctx.manifest.project.name.clone(),
+        startup_scene,
+        startup_node_bin,
+    };
+    let toml = toml::to_string_pretty(&manifest)
+        .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
+    std::fs::write(data_dir.join("runtime.toml"), toml)?;
+    Ok(())
+}
+
+fn packed_node_path_for_startup_scene(path: &str) -> Option<String> {
+    let source = Path::new(path);
+    if source.extension().and_then(|value| value.to_str()) != Some("acacia") {
+        return None;
+    }
+
+    let relative = source
+        .strip_prefix("assets/scenes")
+        .or_else(|_| source.strip_prefix("Assets/Scenes"))
+        .or_else(|_| source.strip_prefix("scenes"))
+        .unwrap_or_else(|_| {
+            source
+                .file_name()
+                .map(Path::new)
+                .unwrap_or_else(|| Path::new("main.acacia"))
+        });
+    let mut packed = PathBuf::from("scenes").join(relative);
+    packed.set_extension("bin");
+    Some(packed.to_string_lossy().replace('\\', "/"))
+}
+
+// ---------------------------------------------------------------------------
+// Content group file format
+// ---------------------------------------------------------------------------
+
+const GROUP_MAGIC: [u8; 4] = *b"AGRP";
+const GROUP_VERSION: u32 = 1;
+
+fn parse_compression(s: &str) -> Compression {
+    match s.to_lowercase().as_str() {
+        "none" => Compression::None,
+        "zstd" => Compression::Zstd,
+        _ => Compression::Lz4,
+    }
+}
+
+/// Derive a simple type name from the file extension of the asset's source path.
+fn type_name_from_path(path: &str) -> &str {
+    let path = path.split_once('#').map(|(path, _)| path).unwrap_or(path);
+    match path.rsplit('.').next().unwrap_or("") {
+        "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
+        | "tiff" => "Texture",
+        "glb" | "gltf" | "obj" | "fbx" => "Mesh",
+        "wav" | "ogg" | "mp3" | "flac" => "AudioClip",
+        "acacia-material" | "material" => "Material",
+        "acacia-pbr-material" => "PbrMaterial",
+        "acmorph" | "morph" => "MorphTargetData",
+        "acacia" => "Node",
+        "txt" | "json" | "toml" | "yaml" => "TextAsset",
+        _ => "BinaryAsset",
+    }
+}
+
+fn imported_cache_file(cache_dir: &Path, asset_id: AssetId) -> Result<Option<PathBuf>, CliError> {
+    let bin_path = cache_dir.join(format!("{asset_id}.bin"));
+    if bin_path.exists() {
+        return Ok(Some(bin_path));
+    }
+
+    if !cache_dir.exists() {
+        return Ok(None);
+    }
+
+    let prefix = format!("{asset_id}.");
+    let mut matches = Vec::new();
+    for entry in std::fs::read_dir(cache_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if name.starts_with(&prefix) {
+            matches.push(path);
+        }
+    }
+    matches.sort();
+    Ok(matches.into_iter().next())
+}
+
+/// Write a single `.group` file and return catalog entries for the
+/// assets it contains.
+fn write_group_file(
+    group_id: GroupId,
+    group_name: &str,
+    compression: Compression,
+    assets: &[(AssetId, String, String, Vec<u8>)],
+    output_dir: &Path,
+    asset_labels: &HashMap<String, Vec<AssetId>>,
+) -> Result<(PathBuf, Vec<CatalogEntry>), CliError> {
+    let filename = format!("{group_name}.group");
+    let out_path = output_dir.join(&filename);
+
+    let mut buf: Vec<u8> = Vec::new();
+    buf.extend_from_slice(&GROUP_MAGIC);
+    buf.extend_from_slice(&GROUP_VERSION.to_le_bytes());
+    buf.extend_from_slice(&(assets.len() as u32).to_le_bytes());
+    buf.push(match compression {
+        Compression::None => 0,
+        Compression::Lz4 => 1,
+        Compression::Zstd => 2,
+    });
+
+    let mut entries = Vec::new();
+    let mut offset: u64 = 0;
+
+    for (asset_id, source_path, type_name, raw_data) in assets {
+        let compressed = acacia_loader::compress(raw_data, compression)?;
+        let uncompressed_size = raw_data.len() as u32;
+        let compressed_size = compressed.len() as u32;
+
+        buf.extend_from_slice(asset_id.uuid().as_bytes());
+        buf.extend_from_slice(&compressed_size.to_le_bytes());
+        buf.extend_from_slice(&compressed);
+
+        let mut labels_for_asset = Vec::new();
+        for (label, ids) in asset_labels {
+            if ids.contains(asset_id) {
+                labels_for_asset.push(label.clone());
+            }
+        }
+        labels_for_asset.sort();
+
+        entries.push(CatalogEntry {
+            asset_id: *asset_id,
+            type_name: type_name.clone(),
+            content_group: group_id,
+            offset,
+            compressed_size,
+            uncompressed_size,
+            dependencies: Vec::new(),
+            keys: vec![source_path.clone()],
+            labels: labels_for_asset,
+        });
+
+        offset += 16 + 4 + compressed_size as u64;
+    }
+
+    std::fs::write(&out_path, &buf)?;
+    Ok((out_path, entries))
+}
+
+fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2.5: packing content groups...");
+
+    let groups_dir = ctx.build_dir.join("data/groups");
+    std::fs::create_dir_all(&groups_dir)?;
+
+    let content_groups = &ctx.manifest.assets.content_groups;
+    let label_map = &ctx.manifest.assets.labels;
+
+    // Load the asset registry so we can look up source paths by AssetId.
+    let registry_path = ctx.project_dir.join("assets.registry");
+    let registry = if registry_path.exists() {
+        let contents = std::fs::read_to_string(&registry_path)?;
+        acacia_asset::AssetRegistry::from_toml(&contents)
+            .map_err(|e| CliError::Other(format!("failed to load asset registry: {e}")))?
+    } else {
+        acacia_asset::AssetRegistry::new()
+    };
+
+    // Resolve which AssetIds belong to each content group.
+    let mut assigned: HashSet<AssetId> = HashSet::new();
+    let mut all_entries: Vec<CatalogEntry> = Vec::new();
+    let mut all_groups: Vec<GroupDescriptor> = Vec::new();
+    let mut next_group_id: u32 = 1;
+
+    // Sort group names for deterministic output.
+    let mut sorted_group_names: Vec<&String> = content_groups.keys().collect();
+    sorted_group_names.sort();
+
+    for group_name in &sorted_group_names {
+        let config = &content_groups[*group_name];
+        let compression = parse_compression(&config.compression);
+        let group_id = GroupId(next_group_id);
+        next_group_id += 1;
+
+        // Collect asset IDs from all labels this group references.
+        let mut group_asset_ids: Vec<AssetId> = Vec::new();
+        for label_name in &config.labels {
+            if let Some(ids) = label_map.get(label_name) {
+                for id in ids {
+                    if !group_asset_ids.contains(id) {
+                        group_asset_ids.push(*id);
+                    }
+                }
+            }
+        }
+
+        // Read imported bytes for each asset.
+        let mut assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
+        for asset_id in &group_asset_ids {
+            if let Some(cache_file) = imported_cache_file(&ctx.cache_dir, *asset_id)? {
+                let data = std::fs::read(&cache_file)?;
+                let (source_path, type_name) = registry
+                    .lookup(*asset_id)
+                    .map(|e| {
+                        (
+                            e.path.clone(),
+                            e.type_name
+                                .clone()
+                                .unwrap_or_else(|| type_name_from_path(&e.path).to_string()),
+                        )
+                    })
+                    .unwrap_or_default();
+                assets.push((*asset_id, source_path, type_name, data));
+                assigned.insert(*asset_id);
+            }
+        }
+
+        if assets.is_empty() {
+            continue;
+        }
+
+        let filename = format!("{group_name}.group");
+        let (_, entries) = write_group_file(
+            group_id,
+            group_name,
+            compression,
+            &assets,
+            &groups_dir,
+            label_map,
+        )?;
+
+        all_groups.push(GroupDescriptor {
+            id: group_id,
+            file: format!("groups/{filename}"),
+            compression,
+            always_loaded: config.always_loaded,
+        });
+        all_entries.extend(entries);
+
+        eprintln!(
+            "  group '{}': {} assets, compression={:?}",
+            group_name,
+            assets.len(),
+            compression,
+        );
+    }
+
+    // Collect unassigned assets into `default` group.
+    let mut default_assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
+    for entry in registry.all_entries() {
+        if assigned.contains(&entry.id) {
+            continue;
+        }
+        if let Some(cache_file) = imported_cache_file(&ctx.cache_dir, entry.id)? {
+            let data = std::fs::read(&cache_file)?;
+            let type_name = entry
+                .type_name
+                .clone()
+                .unwrap_or_else(|| type_name_from_path(&entry.path).to_string());
+            default_assets.push((entry.id, entry.path.clone(), type_name, data));
+        }
+    }
+
+    if !default_assets.is_empty() {
+        let group_id = GroupId(next_group_id);
+        let filename = "default.group";
+
+        let (_, entries) = write_group_file(
+            group_id,
+            "default",
+            Compression::Lz4,
+            &default_assets,
+            &groups_dir,
+            label_map,
+        )?;
+
+        all_groups.push(GroupDescriptor {
+            id: group_id,
+            file: format!("groups/{filename}"),
+            compression: Compression::Lz4,
+            always_loaded: false,
+        });
+        all_entries.extend(entries);
+
+        eprintln!("  group 'default': {} assets", default_assets.len());
+    }
+
+    // Store entries and groups in the build dir for the catalog step to pick up.
+    let catalog_staging = ctx.build_dir.join("data/.catalog_staging");
+    std::fs::create_dir_all(&catalog_staging)?;
+
+    let entries_toml = toml::to_string(&CatalogStaging {
+        entries: all_entries,
+        groups: all_groups,
+    })
+    .map_err(|e| CliError::Other(format!("failed to serialize catalog staging: {e}")))?;
+    std::fs::write(catalog_staging.join("staging.toml"), entries_toml)?;
+
+    eprintln!("  content group packing complete");
+    Ok(())
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct CatalogStaging {
+    #[serde(default)]
+    entries: Vec<CatalogEntry>,
+    #[serde(default)]
+    groups: Vec<GroupDescriptor>,
+}
+
+fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2.6: generating catalog...");
+
+    let data_dir = ctx.build_dir.join("data");
+    let staging_path = data_dir.join(".catalog_staging/staging.toml");
+
+    if !staging_path.exists() {
+        eprintln!("  no catalog staging data, skipping");
+        return Ok(());
+    }
+
+    let staging_content = std::fs::read_to_string(&staging_path)?;
+    let staging: CatalogStaging = toml::from_str(&staging_content)
+        .map_err(|e| CliError::Other(format!("failed to parse catalog staging: {e}")))?;
+
+    // Write binary catalog.
+    let catalog_bytes = BinaryCatalog::encode(&staging.entries, &staging.groups);
+    std::fs::write(data_dir.join("catalog.bin"), &catalog_bytes)?;
+
+    // For debug builds, also write a human-readable TOML catalog.
+    if ctx.profile == BuildProfile::Dev {
+        let toml_content = toml::to_string_pretty(&staging)
+            .map_err(|e| CliError::Other(format!("failed to serialize catalog TOML: {e}")))?;
+        std::fs::write(data_dir.join("catalog.toml"), toml_content)?;
+        eprintln!("  wrote catalog.toml (debug)");
+    }
+
+    // Clean up staging.
+    let _ = std::fs::remove_dir_all(data_dir.join(".catalog_staging"));
+
+    eprintln!(
+        "  catalog generated: {} entries, {} groups",
+        staging.entries.len(),
+        staging.groups.len(),
+    );
+    Ok(())
+}
+
+fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
+    eprintln!("step 3: compiling C#...");
+
+    let output_dir = if ctx.target.is_web() {
+        ctx.build_dir.join("scripts-wasm")
+    } else {
+        ctx.build_dir.join("scripts-native")
+    };
+
+    let scripts_dir = ctx.asset_dir.join("scripts");
+    let csproj = find_csproj(&scripts_dir);
+
+    let Some(csproj) = csproj else {
+        eprintln!("  no .csproj found in assets/scripts/, skipping");
+        std::fs::create_dir_all(&output_dir)?;
+        return Ok(output_dir);
+    };
+
+    if !ctx.profile.uses_nativeaot() {
+        build_coreclr_project(
+            &csproj,
+            &output_dir,
+            "Debug",
+            &ctx.cache_dir.join("field-scanner/project"),
+        )?;
+        eprintln!("  CoreCLR script build complete");
+    } else if ctx.target.is_web() {
+        let builder = acacia_scripting_build::WasmAotBuilder::new(&csproj)
+            .output_dir(&output_dir)
+            .configuration("Release");
+        builder.build()?;
+        eprintln!("  WASM AOT compilation complete");
+    } else {
+        let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj)
+            .output_dir(&output_dir)
+            .configuration("Release")
+            .runtime_identifier(ctx.target.dotnet_rid());
+        builder.build()?;
+        run_field_scanner_if_assembly_exists(
+            &csproj,
+            &output_dir,
+            &ctx.cache_dir.join("field-scanner/project"),
+        )?;
+        eprintln!("  NativeAOT compilation complete");
+    }
+
+    // Compile package scripts
+    for (name, dir) in &ctx.package_dirs {
+        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+
+        let patterns = &manifest.exports.scripts;
+        if patterns.is_empty() {
+            continue;
+        }
+
+        let scripts = acacia_pkg::csharp::collect_package_scripts(dir, patterns);
+        if scripts.is_empty() {
+            eprintln!("  package '{name}': no C# scripts found, skipping");
+            continue;
+        }
+
+        let assembly_name = acacia_pkg::csharp::package_assembly_name(name);
+        eprintln!(
+            "  package '{name}': compiling {} scripts -> {assembly_name}.dll",
+            scripts.len()
+        );
+
+        // Find .csproj in the package's dotnet directory
+        let dotnet_dir = dir.join(format!("dotnet/{assembly_name}"));
+        let pkg_csproj = find_csproj(&dotnet_dir);
+
+        let Some(pkg_csproj) = pkg_csproj else {
+            eprintln!(
+                "  package '{name}': no .csproj found in {}, skipping",
+                dotnet_dir.display()
+            );
+            continue;
+        };
+
+        if !ctx.profile.uses_nativeaot() {
+            let package_output_dir = output_dir.join(&assembly_name);
+            build_coreclr_project(
+                &pkg_csproj,
+                &package_output_dir,
+                "Debug",
+                &ctx.cache_dir
+                    .join("field-scanner/packages")
+                    .join(&assembly_name),
+            )?;
+        } else if ctx.target.is_web() {
+            let builder = acacia_scripting_build::WasmAotBuilder::new(&pkg_csproj)
+                .output_dir(&output_dir)
+                .configuration("Release");
+            builder.build()?;
+        } else {
+            let builder = acacia_scripting_build::NativeAotBuilder::new(&pkg_csproj)
+                .output_dir(&output_dir)
+                .configuration("Release")
+                .runtime_identifier(ctx.target.dotnet_rid());
+            builder.build()?;
+            run_field_scanner_if_assembly_exists(
+                &pkg_csproj,
+                &output_dir,
+                &ctx.cache_dir
+                    .join("field-scanner/packages")
+                    .join(&assembly_name),
+            )?;
+        }
+
+        eprintln!("  package '{name}': compiled {assembly_name}.dll");
+    }
+
+    Ok(output_dir)
+}
+
+fn build_coreclr_project(
+    csproj: &Path,
+    output_dir: &Path,
+    configuration: &str,
+    field_scan_output_dir: &Path,
+) -> Result<(), CliError> {
+    std::fs::create_dir_all(output_dir)?;
+    let output = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(csproj)
+        .arg("-c")
+        .arg(configuration)
+        .arg("-o")
+        .arg(output_dir)
+        .arg("-p:GenerateRuntimeConfigurationFiles=true")
+        .output()
+        .map_err(|e| CliError::Other(format!("failed to run dotnet build: {e}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return Err(CliError::Other(format!(
+            "dotnet build failed: stdout: {}\nstderr: {}",
+            stdout.trim(),
+            stderr.trim()
+        )));
+    }
+
+    run_field_scanner(csproj, output_dir, field_scan_output_dir, true)
+}
+
+fn run_field_scanner_if_assembly_exists(
+    csproj: &Path,
+    output_dir: &Path,
+    field_scan_output_dir: &Path,
+) -> Result<(), CliError> {
+    run_field_scanner(csproj, output_dir, field_scan_output_dir, false)
+}
+
+fn run_field_scanner(
+    csproj: &Path,
+    output_dir: &Path,
+    field_scan_output_dir: &Path,
+    required: bool,
+) -> Result<(), CliError> {
+    let assembly_name = managed_assembly_name(csproj);
+    let assembly = output_dir.join(format!("{assembly_name}.dll"));
+    if !assembly.exists() {
+        if required {
+            return Err(CliError::Other(format!(
+                "compiled script assembly {} was not found",
+                assembly.display()
+            )));
+        }
+        return Ok(());
+    }
+
+    std::fs::create_dir_all(field_scan_output_dir)?;
+    let scanner_project = workspace_root().join("dotnet/Acacia/FieldScanner/FieldScanner.csproj");
+    let output = std::process::Command::new("dotnet")
+        .arg("run")
+        .arg("--project")
+        .arg(&scanner_project)
+        .arg("--")
+        .arg("--assembly")
+        .arg(&assembly)
+        .arg("--rust-output")
+        .arg(field_scan_output_dir)
+        .arg("--bin-output")
+        .arg(output_dir)
+        .output()
+        .map_err(|e| CliError::Other(format!("failed to run Acacia.FieldScanner: {e}")))?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Err(CliError::Other(format!(
+        "Acacia.FieldScanner failed: stdout: {}\nstderr: {}",
+        stdout.trim(),
+        stderr.trim()
+    )))
+}
+
+fn managed_assembly_name(csproj: &Path) -> String {
+    let stem = csproj
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("GameAssembly");
+    let Ok(text) = std::fs::read_to_string(csproj) else {
+        return stem.to_string();
+    };
+    let Some(start) = text.find("<AssemblyName>") else {
+        return stem.to_string();
+    };
+    let value_start = start + "<AssemblyName>".len();
+    let Some(relative_end) = text[value_start..].find("</AssemblyName>") else {
+        return stem.to_string();
+    };
+    let value = text[value_start..value_start + relative_end].trim();
+    if value.is_empty() {
+        stem.to_string()
+    } else {
+        value.to_string()
+    }
+}
+
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf()
+}
+
+fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
+    let target_triple = ctx.target.rust_target();
+    eprintln!("step 4: compiling Rust runtime for {}...", target_triple);
+
+    let output_dir = ctx.build_dir.join("runtime");
+    std::fs::create_dir_all(&output_dir)?;
+
+    let mut command = std::process::Command::new("cargo");
+    command
+        .arg("build")
+        .arg("-p")
+        .arg("acacia-runtime")
+        .args(runtime_cargo_target_args(ctx.target))
+        .arg("--target")
+        .arg(target_triple)
+        .arg("--profile")
+        .arg(ctx.profile.cargo_profile())
+        .arg("--target-dir")
+        .arg(&output_dir);
+    configure_runtime_build_env(ctx.target, &mut command)?;
+
+    let output = command
+        .output()
+        .map_err(|e| CliError::Other(format!("failed to run cargo build: {e}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(CliError::Other(format!(
+            "cargo build failed: {}",
+            stderr.trim()
+        )));
+    }
+
+    let profile_dir = if ctx.profile.cargo_profile() == "dev" {
+        "debug"
+    } else {
+        ctx.profile.cargo_profile()
+    };
+    let artifact_dir = output_dir.join(target_triple).join(profile_dir);
+
+    eprintln!("  runtime compiled to {}", artifact_dir.display());
+    Ok(artifact_dir)
+}
+
+fn step_link(
+    ctx: &BuildContext,
+    runtime_dir: &Path,
+    scripts_dir: &Path,
+) -> Result<PathBuf, CliError> {
+    eprintln!(
+        "step 5: staging runtime + scripts for {}...",
+        ctx.target.as_str()
+    );
+
+    let output_dir = ctx.build_dir.join("linked");
+    if output_dir.exists() {
+        std::fs::remove_dir_all(&output_dir)?;
+    }
+    std::fs::create_dir_all(&output_dir)?;
+
+    let app_name = &ctx.manifest.project.name;
+    copy_payload_dir(&ctx.build_dir.join("data"), &output_dir.join("data"))?;
+    copy_payload_dir(scripts_dir, &output_dir.join("scripts"))?;
+
+    match ctx.target {
+        TargetPlatform::Windows => {
+            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+            let exe_path = output_dir.join(format!("{app_name}.exe"));
+            std::fs::copy(runtime, &exe_path)?;
+            eprintln!("  staged executable: {}", exe_path.display());
+        }
+        TargetPlatform::Linux | TargetPlatform::MacOS => {
+            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+            let exe_path = output_dir.join(app_name);
+            std::fs::copy(runtime, &exe_path)?;
+            make_executable(&exe_path)?;
+            eprintln!("  staged executable: {}", exe_path.display());
+        }
+        TargetPlatform::Web => {
+            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+            let wasm_path = output_dir.join(
+                runtime
+                    .file_name()
+                    .unwrap_or_else(|| std::ffi::OsStr::new("acacia-runtime.wasm")),
+            );
+            std::fs::copy(runtime, &wasm_path)?;
+            copy_artifacts(scripts_dir, &output_dir, "wasm")?;
+            copy_artifacts(scripts_dir, &output_dir, "js")?;
+            eprintln!("  staged WebGPU wasm: {}", wasm_path.display());
+        }
+        TargetPlatform::Android => {
+            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+            let lib_path = output_dir.join("libacacia_runtime.so");
+            std::fs::copy(runtime, &lib_path)?;
+            eprintln!("  staged Android native library: {}", lib_path.display());
+        }
+        TargetPlatform::Ios => {
+            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+            let lib_path = output_dir.join("libacacia_runtime.a");
+            std::fs::copy(runtime, &lib_path)?;
+            eprintln!("  staged iOS static library: {}", lib_path.display());
+        }
+    }
+    Ok(output_dir)
+}
+
+fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
+    eprintln!("step 6: bundling for {}...", ctx.target.as_str());
+
+    let output_dir = ctx.build_dir.join("bundle");
+    std::fs::create_dir_all(&output_dir)?;
+
+    let app_name = &ctx.manifest.project.name;
+
+    let executable = match ctx.target {
+        TargetPlatform::Windows => linked_dir.join(format!("{}.exe", app_name)),
+        _ => linked_dir.join(app_name),
+    };
+
+    match ctx.target {
+        TargetPlatform::MacOS => {
+            crate::bundle::bundle_macos(&output_dir, app_name, &executable)?;
+            eprintln!("  bundled macOS .app to {}", output_dir.display());
+        }
+        TargetPlatform::Windows => {
+            crate::bundle::bundle_windows(&output_dir, app_name, &executable)?;
+            eprintln!("  bundled Windows package to {}", output_dir.display());
+        }
+        TargetPlatform::Linux => {
+            crate::bundle::bundle_linux(&output_dir, app_name, &executable)?;
+            eprintln!("  bundled Linux package to {}", output_dir.display());
+        }
+        TargetPlatform::Web => {
+            crate::bundle::bundle_webgpu(&output_dir, app_name, linked_dir)?;
+            eprintln!("  bundled WebGPU package to {}", output_dir.display());
+        }
+        TargetPlatform::Android => {
+            crate::bundle::bundle_android(&output_dir, app_name, linked_dir)?;
+            eprintln!(
+                "  bundled Android Gradle project to {}",
+                output_dir.display()
+            );
+        }
+        TargetPlatform::Ios => {
+            crate::bundle::bundle_ios(&output_dir, app_name, linked_dir)?;
+            eprintln!(
+                "  bundled iOS Xcode-ready project to {}",
+                output_dir.display()
+            );
+        }
+    }
+
+    Ok(output_dir)
+}
+
+fn runtime_cargo_target_args(target: TargetPlatform) -> Vec<&'static str> {
+    if target.is_mobile() {
+        vec!["--lib"]
+    } else {
+        vec!["--bin", "acacia-runtime"]
+    }
+}
+
+fn configure_runtime_build_env(
+    target: TargetPlatform,
+    command: &mut std::process::Command,
+) -> Result<(), CliError> {
+    if target != TargetPlatform::Android {
+        return Ok(());
+    }
+
+    let ndk = resolve_android_ndk().ok_or_else(|| {
+        CliError::Other(
+            "Android build requires the Android NDK. Set ANDROID_NDK_HOME or install an NDK under ANDROID_HOME/ndk.".to_string(),
+        )
+    })?;
+    let bin_dir = android_prebuilt_bin_dir(&ndk).ok_or_else(|| {
+        CliError::Other(format!(
+            "Android NDK at {} does not contain an LLVM prebuilt toolchain",
+            ndk.display()
+        ))
+    })?;
+    let clang = bin_dir.join("aarch64-linux-android26-clang");
+    let ar = bin_dir.join("llvm-ar");
+    if !clang.exists() {
+        return Err(CliError::Other(format!(
+            "Android NDK is missing {}",
+            clang.display()
+        )));
+    }
+    if !ar.exists() {
+        return Err(CliError::Other(format!(
+            "Android NDK is missing {}",
+            ar.display()
+        )));
+    }
+
+    command.env("ANDROID_NDK_HOME", &ndk);
+    command.env("CC_aarch64_linux_android", &clang);
+    command.env("AR_aarch64_linux_android", &ar);
+    command.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang);
+    Ok(())
+}
+
+fn resolve_android_ndk() -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os("ANDROID_NDK_HOME") {
+        let path = PathBuf::from(value);
+        if path.exists() {
+            return Some(path);
+        }
+    }
+
+    let mut sdk_roots = Vec::new();
+    if let Some(value) = std::env::var_os("ANDROID_HOME") {
+        sdk_roots.push(PathBuf::from(value));
+    }
+    if let Some(value) = std::env::var_os("ANDROID_SDK_ROOT") {
+        sdk_roots.push(PathBuf::from(value));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        sdk_roots.push(PathBuf::from(home).join("Library/Android/sdk"));
+    }
+
+    for sdk in sdk_roots {
+        let ndk_dir = sdk.join("ndk");
+        if !ndk_dir.exists() {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(&ndk_dir) else {
+            continue;
+        };
+        let mut versions: Vec<PathBuf> = entries
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_dir())
+            .collect();
+        versions.sort();
+        if let Some(path) = versions.pop() {
+            return Some(path);
+        }
+    }
+
+    None
+}
+
+fn android_prebuilt_bin_dir(ndk: &Path) -> Option<PathBuf> {
+    let prebuilt = ndk.join("toolchains/llvm/prebuilt");
+    let entries = std::fs::read_dir(prebuilt).ok()?;
+    let mut dirs: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    dirs.sort();
+    dirs.pop().map(|path| path.join("bin"))
+}
+
+fn collect_files_with_ext(dir: &Path, ext: &str) -> Result<Vec<PathBuf>, CliError> {
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let files = walk_files(dir)?;
+    Ok(files
+        .into_iter()
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(ext))
+        .collect())
+}
+
+fn copy_artifacts(src_dir: &Path, dst_dir: &Path, ext: &str) -> Result<(), CliError> {
+    if !src_dir.exists() {
+        return Ok(());
+    }
+    for file in collect_files_with_ext(src_dir, ext)? {
+        if let Some(name) = file.file_name() {
+            std::fs::copy(&file, dst_dir.join(name))?;
+        }
+    }
+    Ok(())
+}
+
+fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, CliError> {
+    let files = walk_files(runtime_dir)?;
+    let mut candidates: Vec<PathBuf> = files
+        .into_iter()
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .map(|name| match target {
+                    TargetPlatform::Windows => name == "acacia-runtime.exe",
+                    TargetPlatform::Linux | TargetPlatform::MacOS => name == "acacia-runtime",
+                    TargetPlatform::Web => name.ends_with(".wasm") && name.contains("acacia"),
+                    TargetPlatform::Android => name == "libacacia_runtime.so",
+                    TargetPlatform::Ios => name == "libacacia_runtime.a",
+                })
+                .unwrap_or(false)
+        })
+        .collect();
+    candidates.sort();
+    candidates.into_iter().next().ok_or_else(|| {
+        CliError::Other(format!(
+            "runtime artifact for {} not found in {}",
+            target.as_str(),
+            runtime_dir.display()
+        ))
+    })
+}
+
+fn copy_payload_dir(src: &Path, dst: &Path) -> Result<(), CliError> {
+    if !src.exists() {
+        return Ok(());
+    }
+    copy_dir_recursive(src, dst)?;
+    Ok(())
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if src_path.is_dir() {
+            copy_dir_recursive(&src_path, &dst_path)?;
+        } else {
+            std::fs::copy(&src_path, &dst_path)?;
+        }
+    }
+    Ok(())
+}
+
+fn make_executable(path: &Path) -> Result<(), CliError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(())
+}
+
+fn find_csproj(dir: &Path) -> Option<PathBuf> {
+    if !dir.exists() {
+        return None;
+    }
+    let entries = std::fs::read_dir(dir).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) == Some("csproj") {
+            return Some(path);
+        }
+    }
+    None
+}
+
+fn walk_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
+    let mut files = Vec::new();
+    walk_files_inner(dir, &mut files)?;
+    Ok(files)
+}
+
+fn walk_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), std::io::Error> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            walk_files_inner(&path, files)?;
+        } else {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_loader::Catalog;
+    use std::str::FromStr;
+
+    #[test]
+    fn build_context_construction() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test-game"
+
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        assert_eq!(ctx.manifest.project.name, "test-game");
+        assert_eq!(
+            ctx.build_dir,
+            project_dir.join("build/x86_64-unknown-linux-gnu/dev")
+        );
+        assert_eq!(ctx.cache_dir, project_dir.join(".acacia-cache"));
+        assert_eq!(ctx.asset_dir, project_dir.join("assets"));
+    }
+
+    #[test]
+    fn empty_import_succeeds() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_import(&ctx).unwrap();
+    }
+
+    #[test]
+    fn import_preserves_preassigned_asset_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+        let fixed_id = AssetId::from_uuid(uuid::Uuid::from_u128(
+            0x11111111_2222_3333_4444_555555555555,
+        ));
+
+        std::fs::create_dir_all(project_dir.join("assets/data")).unwrap();
+        std::fs::write(project_dir.join("assets/data/payload.txt"), b"payload").unwrap();
+        std::fs::write(
+            project_dir.join("assets.registry"),
+            format!(
+                r#"
+[[assets]]
+id = "{fixed_id}"
+path = "assets/data/payload.txt"
+type_name = "TextAsset"
+"#
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_import(&ctx).unwrap();
+
+        assert!(ctx.cache_dir.join(format!("{fixed_id}.bin")).exists());
+        let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
+        let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
+        assert!(registry.lookup(fixed_id).is_some());
+    }
+
+    #[test]
+    fn build_step_generates_project_audio_buses() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::create_dir_all(project_dir.join("ProjectSettings")).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join("ProjectSettings/audio_mixer.toml"),
+            r#"
+[[buses]]
+name = "Master"
+id = 0
+
+[[buses]]
+name = "Music"
+id = 1
+parent = "Master"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_generate_project_audio_buses(&ctx).unwrap();
+
+        let generated =
+            std::fs::read_to_string(project_dir.join("assets/scripts/ProjectAudioBuses.g.cs"))
+                .unwrap();
+        assert!(generated.contains("namespace TestGame.Scripts;"));
+        assert!(generated.contains("public static AudioBusId Music => new(1u);"));
+    }
+
+    #[test]
+    fn audio_core_sample_registry_and_scene_refs_are_valid() {
+        let repo_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .unwrap();
+        let sample_dir = repo_dir.join("samples/audio-core");
+        let registry_path = sample_dir.join("assets.registry");
+        let registry_source = std::fs::read_to_string(&registry_path).unwrap();
+        let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
+
+        for entry in registry.all_entries() {
+            let asset_path = sample_dir.join("assets").join(&entry.path);
+            assert!(
+                asset_path.exists(),
+                "missing sample asset {} for {}",
+                asset_path.display(),
+                entry.id
+            );
+        }
+
+        let scenes_dir = sample_dir.join("Scenes");
+        for scene_path in walk_files(&scenes_dir).unwrap() {
+            if scene_path.extension().and_then(|ext| ext.to_str()) != Some("toml") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&scene_path).unwrap();
+            let value = toml::from_str::<toml::Value>(&source).unwrap();
+            let mut refs = Vec::new();
+            collect_asset_ids_from_toml(&value, &mut refs);
+            assert!(
+                !refs.is_empty(),
+                "sample scene {} should reference registered assets",
+                scene_path.display()
+            );
+            for asset_id in refs {
+                assert!(
+                    registry.lookup(asset_id).is_some(),
+                    "sample scene {} references unregistered asset {}",
+                    scene_path.display(),
+                    asset_id
+                );
+            }
+        }
+    }
+
+    fn collect_asset_ids_from_toml(value: &toml::Value, out: &mut Vec<AssetId>) {
+        match value {
+            toml::Value::String(value) => {
+                if let Ok(id) = AssetId::from_str(value) {
+                    out.push(id);
+                }
+            }
+            toml::Value::Array(values) => {
+                for value in values {
+                    collect_asset_ids_from_toml(value, out);
+                }
+            }
+            toml::Value::Table(values) => {
+                for value in values.values() {
+                    collect_asset_ids_from_toml(value, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn pack_complex_tree_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::create_dir_all(project_dir.join("assets/scenes")).unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let tree_toml = r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "complex-tree"
+format_version = 1
+
+[node_file.settings]
+ambient_color = [0.2, 0.2, 0.3]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "environment"
+order = 0
+
+[node.transform]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000020"
+name = "player"
+order = 1
+parent = "00000000-0000-0000-0000-000000000010"
+
+[node.transform]
+position = [5.0, 0.0, 3.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.MeshRenderer]
+mesh = "assets://meshes/character.glb"
+material = "assets://materials/default.material"
+
+[node.components.Rigidbody]
+mass = 80.0
+use_gravity = true
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000030"
+name = "enemy-instance"
+order = 2
+instance = "assets://scenes/prefabs/enemy_grunt.acacia"
+
+[node.transform]
+position = [10.0, 0.0, -5.0]
+rotation = [0.0, 0.7071, 0.0, 0.7071]
+scale = [1.0, 1.0, 1.0]
+
+[node.overrides.components.Health]
+max_hp = 50
+"#;
+        std::fs::write(project_dir.join("assets/scenes/complex.acacia"), tree_toml).unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_pack_nodes(&ctx).unwrap();
+
+        let bin_path = ctx.build_dir.join("data/scenes/complex.bin");
+        assert!(bin_path.exists());
+
+        let bin_data = std::fs::read(&bin_path).unwrap();
+        let roundtrip = acacia_node::binary::read_binary(&bin_data).unwrap();
+        assert_eq!(roundtrip.header.name, "complex-tree");
+        assert_eq!(roundtrip.header.settings.ambient_color, [0.2, 0.2, 0.3]);
+        assert_eq!(roundtrip.nodes.len(), 3);
+
+        assert_eq!(roundtrip.nodes[0].name, "environment");
+        assert!(roundtrip.nodes[0].parent.is_none());
+
+        assert_eq!(roundtrip.nodes[1].name, "player");
+        assert!(roundtrip.nodes[1].parent.is_some());
+        assert!(roundtrip.nodes[1].components.contains_key("MeshRenderer"));
+        assert!(roundtrip.nodes[1].components.contains_key("Rigidbody"));
+
+        assert_eq!(roundtrip.nodes[2].name, "enemy-instance");
+        assert_eq!(
+            roundtrip.nodes[2].instance.as_deref(),
+            Some("assets://scenes/prefabs/enemy_grunt.acacia")
+        );
+        assert!(roundtrip.nodes[2].overrides.is_some());
+    }
+
+    #[test]
+    fn runtime_manifest_points_to_packed_startup_node() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::create_dir_all(project_dir.join("assets/scenes/levels")).unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+[build]
+startup_scene = "assets/scenes/levels/start.acacia"
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join("assets/scenes/levels/start.acacia"),
+            r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "start"
+format_version = 1
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::MacOS).unwrap();
+        step_pack_nodes(&ctx).unwrap();
+        step_write_runtime_manifest(&ctx).unwrap();
+
+        assert!(ctx.build_dir.join("data/scenes/levels/start.bin").exists());
+        let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+            .expect("runtime manifest should exist");
+        let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+        assert_eq!(
+            manifest.startup_node_bin.as_deref(),
+            Some("scenes/levels/start.bin")
+        );
+    }
+
+    #[test]
+    fn missing_csharp_project_still_creates_scripts_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let scripts_dir = step_compile_csharp(&ctx).unwrap();
+        assert!(scripts_dir.exists());
+    }
+
+    #[test]
+    fn missing_manifest_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn step4_compile_runtime_uses_expected_cargo_targets() {
+        assert_eq!(
+            runtime_cargo_target_args(TargetPlatform::Linux),
+            vec!["--bin", "acacia-runtime"]
+        );
+        assert_eq!(
+            runtime_cargo_target_args(TargetPlatform::Windows),
+            vec!["--bin", "acacia-runtime"]
+        );
+        assert_eq!(
+            runtime_cargo_target_args(TargetPlatform::MacOS),
+            vec!["--bin", "acacia-runtime"]
+        );
+        assert_eq!(
+            runtime_cargo_target_args(TargetPlatform::Web),
+            vec!["--bin", "acacia-runtime"]
+        );
+        assert_eq!(
+            runtime_cargo_target_args(TargetPlatform::Android),
+            vec!["--lib"]
+        );
+        assert_eq!(
+            runtime_cargo_target_args(TargetPlatform::Ios),
+            vec!["--lib"]
+        );
+    }
+
+    #[test]
+    fn step4_compile_runtime_artifact_path() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let runtime_base = ctx.build_dir.join("runtime");
+        let expected_artifact = runtime_base.join("x86_64-unknown-linux-gnu").join("debug");
+        assert_eq!(
+            expected_artifact,
+            runtime_base.join(ctx.target.rust_target()).join("debug"),
+        );
+
+        let ctx =
+            BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+        let runtime_base = ctx.build_dir.join("runtime");
+        let expected_artifact = runtime_base.join("aarch64-apple-darwin").join("release");
+        assert_eq!(
+            expected_artifact,
+            runtime_base.join(ctx.target.rust_target()).join("release"),
+        );
+    }
+
+    #[test]
+    fn step5_link_web_copies_artifacts() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Web).unwrap();
+        let runtime_dir = ctx.build_dir.join("runtime");
+        let scripts_dir = ctx.build_dir.join("scripts-wasm");
+        std::fs::create_dir_all(&runtime_dir).unwrap();
+        std::fs::create_dir_all(&scripts_dir).unwrap();
+
+        std::fs::write(runtime_dir.join("acacia-runtime.wasm"), "fake-wasm").unwrap();
+        std::fs::write(scripts_dir.join("scripts.wasm"), "fake-scripts").unwrap();
+
+        let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+        assert!(linked_dir.exists());
+        assert!(linked_dir.join("acacia-runtime.wasm").exists());
+        assert!(linked_dir.join("scripts.wasm").exists());
+    }
+
+    #[test]
+    fn step5_link_android_stages_native_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Android).unwrap();
+        let runtime_dir = ctx.build_dir.join("runtime");
+        let scripts_dir = ctx.build_dir.join("scripts-native");
+        std::fs::create_dir_all(&runtime_dir).unwrap();
+        std::fs::create_dir_all(&scripts_dir).unwrap();
+        std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
+        std::fs::write(runtime_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
+        std::fs::write(ctx.build_dir.join("data/catalog.bin"), "fake-catalog").unwrap();
+
+        let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+        assert!(linked_dir.join("libacacia_runtime.so").exists());
+        assert!(linked_dir.join("data/catalog.bin").exists());
+    }
+
+    #[test]
+    fn step5_link_ios_stages_static_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Ios).unwrap();
+        let runtime_dir = ctx.build_dir.join("runtime");
+        let scripts_dir = ctx.build_dir.join("scripts-native");
+        std::fs::create_dir_all(&runtime_dir).unwrap();
+        std::fs::create_dir_all(&scripts_dir).unwrap();
+        std::fs::write(runtime_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
+
+        let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+        assert!(linked_dir.join("libacacia_runtime.a").exists());
+    }
+
+    #[test]
+    fn step6_bundle_macos_creates_app_bundle() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+        let linked_dir = ctx.build_dir.join("linked");
+        std::fs::create_dir_all(&linked_dir).unwrap();
+        std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
+
+        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+        assert!(bundle_dir.exists());
+        assert!(bundle_dir
+            .join("my-game.app/Contents/MacOS/my-game")
+            .exists());
+        assert!(bundle_dir.join("my-game.app/Contents/Info.plist").exists());
+    }
+
+    #[test]
+    fn step6_bundle_linux_creates_launch_script() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+        let linked_dir = ctx.build_dir.join("linked");
+        std::fs::create_dir_all(&linked_dir).unwrap();
+        std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
+
+        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+        assert!(bundle_dir.join("my-game/my-game").exists());
+        assert!(bundle_dir.join("my-game/launch.sh").exists());
+    }
+
+    #[test]
+    fn step6_bundle_web_copies_artifacts() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Web).unwrap();
+        let linked_dir = ctx.build_dir.join("linked");
+        std::fs::create_dir_all(&linked_dir).unwrap();
+        std::fs::write(linked_dir.join("app.wasm"), "fake").unwrap();
+        std::fs::write(linked_dir.join("loader.js"), "fake").unwrap();
+
+        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+        assert!(bundle_dir.join("app.wasm").exists());
+        assert!(bundle_dir.join("loader.js").exists());
+        assert!(bundle_dir.join("index.html").exists());
+    }
+
+    #[test]
+    fn step6_bundle_android_creates_gradle_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Android).unwrap();
+        let linked_dir = ctx.build_dir.join("linked");
+        std::fs::create_dir_all(&linked_dir).unwrap();
+        std::fs::write(linked_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
+
+        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+        assert!(bundle_dir.join("my-game-android/settings.gradle").exists());
+        assert!(bundle_dir
+            .join("my-game-android/app/src/main/AndroidManifest.xml")
+            .exists());
+        assert!(bundle_dir
+            .join("my-game-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so")
+            .exists());
+    }
+
+    #[test]
+    fn step6_bundle_ios_creates_xcode_ready_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Ios).unwrap();
+        let linked_dir = ctx.build_dir.join("linked");
+        std::fs::create_dir_all(&linked_dir).unwrap();
+        std::fs::write(linked_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
+
+        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+        assert!(bundle_dir
+            .join("my-game-ios/Libraries/libacacia_runtime.a")
+            .exists());
+        assert!(bundle_dir.join("my-game-ios/Sources/main.m").exists());
+        assert!(bundle_dir.join("my-game-ios/App/Info.plist").exists());
+        assert!(bundle_dir
+            .join("my-game-ios/my-game.xcodeproj/project.pbxproj")
+            .exists());
+    }
+
+    fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
+        let mut s = String::new();
+        for (id, path) in entries {
+            s.push_str(&format!("[[assets]]\nid = \"{id}\"\npath = \"{path}\"\n\n",));
+        }
+        s
+    }
+
+    #[test]
+    fn pack_content_groups_writes_group_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        let id_a = AssetId::new();
+        let id_b = AssetId::new();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            format!(
+                r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[assets.labels]
+ui = ["{id_a}"]
+common = ["{id_a}", "{id_b}"]
+
+[assets.content_groups.core]
+labels = ["ui", "common"]
+always_loaded = true
+compression = "lz4"
+"#,
+            ),
+        )
+        .unwrap();
+
+        std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+
+        let cache_dir = project_dir.join(".acacia-cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(cache_dir.join(format!("{id_a}.bin")), b"asset-a-data").unwrap();
+        std::fs::write(cache_dir.join(format!("{id_b}.bin")), b"asset-b-data").unwrap();
+
+        let registry_toml =
+            write_registry_toml(&[(id_a, "textures/ui_button.png"), (id_b, "audio/click.wav")]);
+        std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_pack_content_groups(&ctx).unwrap();
+
+        let group_file = ctx.build_dir.join("data/groups/core.group");
+        assert!(group_file.exists(), "group file should exist");
+
+        let group_data = std::fs::read(&group_file).unwrap();
+        assert_eq!(&group_data[..4], b"AGRP", "magic bytes should be AGRP");
+
+        let version = u32::from_le_bytes(group_data[4..8].try_into().unwrap());
+        assert_eq!(version, 1, "version should be 1");
+
+        let asset_count = u32::from_le_bytes(group_data[8..12].try_into().unwrap());
+        assert_eq!(asset_count, 2, "should contain 2 assets");
+
+        let compression_byte = group_data[12];
+        assert_eq!(compression_byte, 1, "compression byte 1 = lz4");
+    }
+
+    #[test]
+    fn pack_content_groups_default_group_for_unassigned() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        let id_assigned = AssetId::new();
+        let id_unassigned = AssetId::new();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            format!(
+                r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[assets.labels]
+core_label = ["{id_assigned}"]
+
+[assets.content_groups.core]
+labels = ["core_label"]
+always_loaded = true
+compression = ""
+"#,
+            ),
+        )
+        .unwrap();
+
+        std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+
+        let cache_dir = project_dir.join(".acacia-cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(cache_dir.join(format!("{id_assigned}.bin")), b"assigned").unwrap();
+        std::fs::write(
+            cache_dir.join(format!("{id_unassigned}.bin")),
+            b"unassigned",
+        )
+        .unwrap();
+
+        let registry_toml = write_registry_toml(&[
+            (id_assigned, "meshes/hero.glb"),
+            (id_unassigned, "textures/grass.png"),
+        ]);
+        std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_pack_content_groups(&ctx).unwrap();
+
+        assert!(
+            ctx.build_dir.join("data/groups/core.group").exists(),
+            "core group should exist"
+        );
+        assert!(
+            ctx.build_dir.join("data/groups/default.group").exists(),
+            "default group should exist for unassigned assets"
+        );
+    }
+
+    #[test]
+    fn generate_catalog_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        let id_a = AssetId::new();
+        let id_b = AssetId::new();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            format!(
+                r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[assets.labels]
+ui = ["{id_a}", "{id_b}"]
+
+[assets.content_groups.core]
+labels = ["ui"]
+always_loaded = true
+compression = ""
+"#,
+            ),
+        )
+        .unwrap();
+
+        std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+
+        let cache_dir = project_dir.join(".acacia-cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(cache_dir.join(format!("{id_a}.bin")), b"data-a-contents").unwrap();
+        std::fs::write(cache_dir.join(format!("{id_b}.bin")), b"data-b-contents").unwrap();
+
+        let registry_toml =
+            write_registry_toml(&[(id_a, "textures/button.png"), (id_b, "audio/click.wav")]);
+        std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_pack_content_groups(&ctx).unwrap();
+        step_generate_catalog(&ctx).unwrap();
+
+        let catalog_path = ctx.build_dir.join("data/catalog.bin");
+        assert!(catalog_path.exists(), "catalog.bin should exist");
+
+        let catalog_bytes = std::fs::read(&catalog_path).unwrap();
+        let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("should parse catalog");
+
+        let entry_a = catalog.resolve_id(id_a).expect("should find asset A");
+        assert_eq!(entry_a.type_name, "Texture");
+        assert_eq!(entry_a.keys, vec!["textures/button.png"]);
+        assert!(entry_a.labels.contains(&"ui".to_string()));
+
+        let entry_b = catalog.resolve_id(id_b).expect("should find asset B");
+        assert_eq!(entry_b.type_name, "AudioClip");
+        assert_eq!(entry_b.keys, vec!["audio/click.wav"]);
+
+        let toml_path = ctx.build_dir.join("data/catalog.toml");
+        assert!(
+            toml_path.exists(),
+            "catalog.toml should exist for Dev builds"
+        );
+    }
+
+    #[test]
+    fn generate_catalog_no_toml_in_release() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        let id = AssetId::new();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            format!(
+                r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[assets.labels]
+all = ["{id}"]
+
+[assets.content_groups.main]
+labels = ["all"]
+compression = ""
+"#,
+            ),
+        )
+        .unwrap();
+
+        std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+
+        let cache_dir = project_dir.join(".acacia-cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(cache_dir.join(format!("{id}.bin")), b"data").unwrap();
+
+        let registry_toml = write_registry_toml(&[(id, "models/hero.glb")]);
+        std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+        step_pack_content_groups(&ctx).unwrap();
+        step_generate_catalog(&ctx).unwrap();
+
+        assert!(ctx.build_dir.join("data/catalog.bin").exists());
+        assert!(
+            !ctx.build_dir.join("data/catalog.toml").exists(),
+            "catalog.toml should NOT exist for Release builds"
+        );
+    }
+
+    #[test]
+    fn pack_content_groups_empty_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_pack_content_groups(&ctx).unwrap();
+        step_generate_catalog(&ctx).unwrap();
+
+        let staging_path = ctx.build_dir.join("data/.catalog_staging/staging.toml");
+        assert!(
+            !staging_path.exists(),
+            "staging should be cleaned up after catalog generation"
+        );
+    }
+
+    #[test]
+    fn type_name_from_path_covers_extensions() {
+        assert_eq!(type_name_from_path("hero.png"), "Texture");
+        assert_eq!(type_name_from_path("hero.jpg"), "Texture");
+        assert_eq!(type_name_from_path("hero.webp"), "Texture");
+        assert_eq!(type_name_from_path("hero.tiff"), "Texture");
+        assert_eq!(type_name_from_path("hero.glb"), "Mesh");
+        assert_eq!(type_name_from_path("hero.fbx"), "Mesh");
+        assert_eq!(type_name_from_path("click.wav"), "AudioClip");
+        assert_eq!(type_name_from_path("click.ogg"), "AudioClip");
+        assert_eq!(type_name_from_path("metal.acacia-material"), "Material");
+        assert_eq!(
+            type_name_from_path("metal.acacia-pbr-material"),
+            "PbrMaterial"
+        );
+        assert_eq!(type_name_from_path("face.acmorph"), "MorphTargetData");
+        assert_eq!(type_name_from_path("main.acacia"), "Node");
+        assert_eq!(type_name_from_path("data.json"), "TextAsset");
+        assert_eq!(type_name_from_path("unknown.xyz"), "BinaryAsset");
+    }
+
+    #[test]
+    fn parse_compression_variants() {
+        assert_eq!(parse_compression("lz4"), Compression::Lz4);
+        assert_eq!(parse_compression("LZ4"), Compression::Lz4);
+        assert_eq!(parse_compression("zstd"), Compression::Zstd);
+        assert_eq!(parse_compression("Zstd"), Compression::Zstd);
+        assert_eq!(parse_compression("none"), Compression::None);
+        assert_eq!(parse_compression(""), Compression::Lz4);
+        assert_eq!(parse_compression("invalid"), Compression::Lz4);
+    }
+}

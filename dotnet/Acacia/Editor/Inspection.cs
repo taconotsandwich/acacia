@@ -1,0 +1,150 @@
+using System.Numerics;
+using Acacia.Engine;
+
+namespace Acacia.Editor.Inspection;
+
+public enum InspectorFieldKind
+{
+    Bool,
+    Int,
+    Float,
+    String,
+    Vector2,
+    Vector3,
+    Vector4,
+    Quaternion,
+    Color,
+    Enum,
+    Entity,
+    Asset,
+    Object,
+    Array,
+}
+
+public enum InspectorSchemaSource
+{
+    Generated,
+    Reflection,
+    Custom,
+}
+
+public enum PropertyValueKind
+{
+    Null,
+    Bool,
+    Int64,
+    Double,
+    String,
+    Vector2,
+    Vector3,
+    Vector4,
+    Quaternion,
+    Color,
+    Entity,
+    Asset,
+    Enum,
+}
+
+/// <summary>Typed editor property value. This intentionally avoids raw object payloads.</summary>
+public readonly record struct PropertyValue
+{
+    public PropertyValueKind Kind { get; init; }
+    public bool BoolValue { get; init; }
+    public long Int64Value { get; init; }
+    public double DoubleValue { get; init; }
+    public string? TextValue { get; init; }
+    public Vector2 Vector2Value { get; init; }
+    public Vector3 Vector3Value { get; init; }
+    public Vector4 Vector4Value { get; init; }
+    public Quaternion QuaternionValue { get; init; }
+    public Color ColorValue { get; init; }
+    public EntityRef EntityValue { get; init; }
+    public AssetId AssetValue { get; init; }
+    public string? TypeName { get; init; }
+
+    public static PropertyValue Null => new() { Kind = PropertyValueKind.Null };
+    public static PropertyValue Bool(bool value) => new() { Kind = PropertyValueKind.Bool, BoolValue = value };
+    public static PropertyValue Int(long value) => new() { Kind = PropertyValueKind.Int64, Int64Value = value };
+    public static PropertyValue Float(double value) => new() { Kind = PropertyValueKind.Double, DoubleValue = value };
+    public static PropertyValue String(string? value) => value is null ? Null : new() { Kind = PropertyValueKind.String, TextValue = value };
+    public static PropertyValue Vector2(Vector2 value) => new() { Kind = PropertyValueKind.Vector2, Vector2Value = value };
+    public static PropertyValue Vector3(Vector3 value) => new() { Kind = PropertyValueKind.Vector3, Vector3Value = value };
+    public static PropertyValue Vector4(Vector4 value) => new() { Kind = PropertyValueKind.Vector4, Vector4Value = value };
+    public static PropertyValue Quaternion(Quaternion value) => new() { Kind = PropertyValueKind.Quaternion, QuaternionValue = value };
+    public static PropertyValue Color(Color value) => new() { Kind = PropertyValueKind.Color, ColorValue = value };
+    public static PropertyValue Entity(EntityRef value) => new() { Kind = PropertyValueKind.Entity, EntityValue = value };
+    public static PropertyValue Asset(AssetId value, string? assetType = null) => new() { Kind = PropertyValueKind.Asset, AssetValue = value, TypeName = assetType };
+    public static PropertyValue Enum(string value, string enumType) => new() { Kind = PropertyValueKind.Enum, TextValue = value, TypeName = enumType };
+}
+
+public sealed record PropertyOption(string Value, string DisplayName);
+
+public sealed record PropertySchema(
+    PropertyPath Path,
+    string DisplayName,
+    InspectorFieldKind Kind,
+    string TypeName,
+    InspectorSchemaSource Source,
+    bool IsReadOnly,
+    bool IsNullable,
+    string? Group,
+    string? Tooltip,
+    double? Min,
+    double? Max,
+    IReadOnlyList<PropertyOption> Options);
+
+public sealed record ComponentSchema(
+    ComponentTypeRef ComponentType,
+    string DisplayName,
+    InspectorSchemaSource Source,
+    bool AllowMultiple,
+    IReadOnlyList<PropertySchema> Properties);
+
+public sealed record InspectorPropertyState(
+    PropertySchema Schema,
+    PropertyValue Value,
+    bool HasMultipleValues,
+    bool IsOverridden);
+
+public sealed record InspectorComponentState(
+    ComponentSchema Schema,
+    IReadOnlyList<InspectorPropertyState> Properties);
+
+public sealed record InspectorContext(
+    IReadOnlyList<EntityRef> Targets,
+    IReadOnlyList<InspectorComponentState> Components);
+
+/// <summary>Inspector schema and property-editing facade.</summary>
+public static class Inspector
+{
+    public static InspectorContext Inspect(EntityRef entity) =>
+        EditorApi.NotReady<InspectorContext>();
+
+    public static InspectorContext Inspect(IReadOnlyList<EntityRef> entities) =>
+        EditorApi.NotReady<InspectorContext>();
+
+    public static IReadOnlyList<ComponentSchema> GetComponentSchemas(EntityRef entity) =>
+        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>();
+
+    public static IReadOnlyList<ComponentSchema> GetAttachableComponents(EntityRef entity) =>
+        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>();
+
+    public static void AttachComponent(EntityRef entity, ComponentTypeRef componentType) =>
+        EditorApi.NotReady();
+
+    public static void RemoveComponent(EntityRef entity, ComponentTypeRef componentType) =>
+        EditorApi.NotReady();
+
+    public static PropertyValue GetValue(EntityRef entity, ComponentTypeRef componentType, PropertyPath path) =>
+        EditorApi.NotReady<PropertyValue>();
+
+    public static void SetValue(
+        EntityRef entity,
+        ComponentTypeRef componentType,
+        PropertyPath path,
+        PropertyValue value) =>
+        EditorApi.NotReady();
+
+    public static void ResetComponent(EntityRef entity, ComponentTypeRef componentType) =>
+        EditorApi.NotReady();
+}

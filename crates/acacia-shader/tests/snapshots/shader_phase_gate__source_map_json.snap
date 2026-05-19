@@ -1,0 +1,17 @@
+---
+source: crates/acacia-shader/tests/shader_phase_gate.rs
+assertion_line: 291
+expression: json
+---
+[
+  {
+    "output_line": 1,
+    "source_file": "shared.wgsl",
+    "source_line": 1
+  },
+  {
+    "output_line": 2,
+    "source_file": "root.wgsl",
+    "source_line": 2
+  }
+]

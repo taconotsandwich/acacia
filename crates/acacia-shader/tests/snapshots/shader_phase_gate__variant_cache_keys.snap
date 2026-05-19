@@ -1,0 +1,8 @@
+---
+source: crates/acacia-shader/tests/shader_phase_gate.rs
+assertion_line: 317
+expression: snapshot
+---
+VariantKey { path: "shaders/pbr.wgsl", defines: {"EMISSIVE", "SHADOWS"} }
+VariantKey { path: "shaders/pbr.wgsl", defines: {"EMISSIVE"} }
+VariantKey { path: "shaders/pbr.wgsl", defines: {} }

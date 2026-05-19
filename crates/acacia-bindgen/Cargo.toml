@@ -1,0 +1,17 @@
+[package]
+name = "acacia-bindgen"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "acacia-bindgen"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+xxhash-rust.workspace = true
+
+[dev-dependencies]
+insta.workspace = true

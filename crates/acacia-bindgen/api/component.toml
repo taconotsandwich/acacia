@@ -1,0 +1,122 @@
+[[functions]]
+name = "acacia_component_exists"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "kind", type = "u32" },
+]
+doc = "Probe whether an entity has a managed component wrapper's native component."
+
+[[functions]]
+name = "acacia_component_first"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "category", type = "u32" },
+    { name = "out_kind", type = "*mut u32" },
+]
+doc = "Return the first native managed-component kind on an entity within a generated category."
+
+[[functions]]
+name = "acacia_component_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "category", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Return the native managed-component count on an entity within a generated category."
+
+[[functions]]
+name = "acacia_component_at"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "category", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "out_kind", type = "*mut u32" },
+]
+doc = "Return one native managed-component kind by category-local index."
+
+[[functions]]
+name = "acacia_entity_has_component"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+]
+doc = "Check whether an entity has a component of the given type."
+
+[[functions]]
+name = "acacia_entity_add_component"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+    { name = "data", type = "*const u8" },
+    { name = "data_len", type = "usize" },
+]
+doc = "Add a component to the entity by copying raw bytes."
+
+[[functions]]
+name = "acacia_entity_remove_component"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+]
+doc = "Remove a component from the entity."
+
+[[functions]]
+name = "acacia_entity_get_component"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+]
+doc = "Read a component from the entity into the caller-provided buffer."
+
+[[functions]]
+name = "acacia_entity_add_instance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+    { name = "data", type = "*const u8" },
+    { name = "data_len", type = "usize" },
+    { name = "out_index", type = "*mut i32" },
+]
+doc = "Add another instance of a component to an entity. Returns instance index via out_index."
+
+[[functions]]
+name = "acacia_entity_get_instance_count"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+]
+doc = "Get the total number of instances of a component on an entity (base + extras)."
+
+[[functions]]
+name = "acacia_entity_get_instance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+    { name = "instance_index", type = "i32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+]
+doc = "Read a specific instance of a component into the caller-provided buffer."
+
+[[functions]]
+name = "acacia_entity_remove_instance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ComponentTypeId" },
+    { name = "extra_index", type = "i32" },
+]
+doc = "Remove an extra instance of a component by extra-index (0-based among extras)."

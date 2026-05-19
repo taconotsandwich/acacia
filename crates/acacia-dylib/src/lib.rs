@@ -1,0 +1,97 @@
+pub mod abi;
+pub mod error;
+pub(crate) mod loader;
+pub mod registry;
+pub mod watcher;
+
+pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_VERSION};
+pub use error::DylibError;
+pub use registry::FunctionRegistry;
+pub use watcher::{LibWatcher, WatchEvent};
+
+/// Declares the plugin manifest and validates that all listed exports exist as symbols.
+///
+/// # Example
+///
+/// ```ignore
+/// use acacia_dylib::export_lib;
+///
+/// #[no_mangle]
+/// pub extern "C" fn add(a: i32, b: i32) -> i32 { a + b }
+///
+/// #[no_mangle]
+/// pub extern "C" fn get_value() -> i32 { 42 }
+///
+/// export_lib! {
+///     name: "my_plugin",
+///     version: "0.1.0",
+///     exports: [add, get_value],
+/// }
+/// ```
+#[macro_export]
+macro_rules! export_lib {
+    (
+        name: $name:expr,
+        version: $version:expr,
+        exports: [$($fn_name:ident),* $(,)?],
+    ) => {
+        // Build a static array of ExportEntry from the listed names.
+        const _ACACIA_EXPORT_ENTRIES: &[$crate::ExportEntry] = &[
+            $($crate::ExportEntry {
+                name: concat!(stringify!($fn_name), "\0").as_ptr(),
+            },)*
+        ];
+
+        /// Plugin manifest entry point. Called by the engine at load time.
+        ///
+        /// The manifest uses `extern "C-unwind"` so the loader can catch
+        /// manifest panics before they cross into engine code.
+        #[no_mangle]
+        pub extern "C-unwind" fn _acacia_manifest() -> $crate::LibManifest {
+            $crate::LibManifest {
+                name: concat!($name, "\0").as_ptr(),
+                version: concat!($version, "\0").as_ptr(),
+                abi_version: $crate::ABI_VERSION,
+                exports: _ACACIA_EXPORT_ENTRIES.as_ptr(),
+                export_count: _ACACIA_EXPORT_ENTRIES.len(),
+            }
+        }
+
+        // Compile-time verification that each listed name is a function item.
+        $(const _: *const () = $fn_name as *const ();)*
+    };
+}
+
+/// Helper to derive the platform-specific dynamic library filename.
+///
+/// Given a crate name like `pathfinding` and profile `debug`, returns
+/// the expected output path relative to the crate directory.
+pub fn dylib_filename(crate_name: &str) -> String {
+    let lib_name = crate_name.replace('-', "_");
+    if cfg!(target_os = "macos") {
+        format!("lib{}.dylib", lib_name)
+    } else if cfg!(target_os = "linux") {
+        format!("lib{}.so", lib_name)
+    } else if cfg!(target_os = "windows") {
+        format!("{}.dll", lib_name)
+    } else {
+        format!("lib{}.so", lib_name)
+    }
+}
+
+/// Derive the full path to a plugin's compiled dylib.
+pub fn dylib_output_path(
+    crate_dir: &std::path::Path,
+    crate_name: &str,
+    profile: &str,
+) -> std::path::PathBuf {
+    let dir = if profile == "release" {
+        "release"
+    } else {
+        "debug"
+    };
+    crate_dir
+        .join("target")
+        .join(dir)
+        .join(dylib_filename(crate_name))
+}

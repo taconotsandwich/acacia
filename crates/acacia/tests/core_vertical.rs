@@ -1,0 +1,220 @@
+use acacia::app::{App, MinimalPlugins, Time};
+use acacia::core::AssetId;
+use acacia::ecs::{GlobalTransform, LocalTransform};
+use acacia::input::{InputPlugin, InputResource};
+use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
+use acacia::physics::{Collider, ColliderProps, PhysicsPlugin, PhysicsWorld, Rigidbody};
+use acacia::render::{
+    Camera, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, RenderGraph, RenderGraphPlugin,
+    RenderPipeline,
+};
+use acacia_audio::{AudioComponent, AudioListener, AudioPlugin, AudioState};
+use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
+use acacia_mesh::Mesh;
+use acacia_node::{
+    create_node, is_node_entity, load_node_into_world, save_world_node, to_toml_string,
+    NodeComponentRegistry, NodePlugin,
+};
+use uuid::Uuid;
+
+fn install_core_plugins(app: &mut App) {
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(NodePlugin);
+    app.add_plugin(RenderGraphPlugin);
+    app.add_plugin(UnlitPlugin);
+    app.add_plugin(LitPlugin);
+    app.add_plugin(PbrPlugin);
+    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(InputPlugin);
+    app.add_plugin(AudioPlugin::without_output());
+}
+
+fn spawn_vertical_entity(
+    app: &mut App,
+    mesh_id: AssetId,
+    material_id: AssetId,
+) -> acacia::core::Entity {
+    let entity = create_node(&mut app.world);
+    app.world.assign_id(entity);
+    app.world.add_component(
+        entity,
+        MeshFilter {
+            mesh: Handle::<Mesh>::new(mesh_id),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        entity,
+        MeshRenderer {
+            material: MaterialId(material_id),
+            enabled: true,
+            sort_layer: 1,
+            sort_order: 2,
+            casts_shadows: true,
+        },
+    );
+    app.world.add_component(entity, Collider::sphere(0.5));
+    app.world.add_component(entity, ColliderProps::default());
+    app.world.add_component(entity, Rigidbody::default());
+    app.world.add_component(
+        entity,
+        AudioComponent {
+            sound_id: Some(AssetId::new()),
+            volume: 0.75,
+            loop_enabled: true,
+            ..Default::default()
+        },
+    );
+    entity
+}
+
+fn spawn_camera(app: &mut App) -> acacia::core::Entity {
+    let camera = create_node(&mut app.world);
+    app.world.assign_id(camera);
+    app.world.add_component(camera, Camera::default());
+    app.world.add_component(camera, DirectionalLight::default());
+    app.world.add_component(camera, AudioListener::default());
+    camera
+}
+
+#[test]
+fn core_plugins_bootstrap_headless_scene_and_run_frame() {
+    let mut app = App::new();
+    install_core_plugins(&mut app);
+
+    let mesh_id = AssetId::new();
+    let material_id = AssetId::new();
+    let renderable = spawn_vertical_entity(&mut app, mesh_id, material_id);
+    let camera = spawn_camera(&mut app);
+
+    app.run_once();
+
+    assert!(app.world.get_resource::<Time>().is_some());
+    assert!(app.world.get_resource::<AssetServer>().is_some());
+    assert!(app.world.get_resource::<NodeComponentRegistry>().is_some());
+    assert!(app.world.get_resource::<RenderGraph>().is_some());
+    assert!(app.world.get_resource::<RenderPipeline>().is_some());
+    assert!(app.world.get_resource::<DrawLists>().is_some());
+    assert!(app.world.get_resource::<PhysicsWorld>().is_some());
+    assert!(app.world.get_resource::<InputResource>().is_some());
+    assert!(app.world.get_resource::<AudioState>().is_some());
+
+    app.world
+        .resource::<RenderPipeline>()
+        .validate()
+        .expect("default ARP feature graph should validate");
+    assert!(app.world.is_alive(renderable));
+    assert!(app.world.is_alive(camera));
+    assert!(app
+        .world
+        .get_component::<MeshRenderer>(renderable)
+        .is_some());
+    assert!(app.world.get_component::<Rigidbody>(renderable).is_some());
+    assert!(app
+        .world
+        .get_component::<AudioComponent>(renderable)
+        .is_some());
+    assert!(app.world.get_component::<Camera>(camera).is_some());
+    assert!(app.world.resource::<InputResource>().frame >= 1);
+}
+
+#[test]
+fn core_node_round_trip_preserves_render_physics_audio_components() {
+    let mut app = App::new();
+    install_core_plugins(&mut app);
+
+    let mesh_id = AssetId::new();
+    let material_id = AssetId::new();
+    let entity = spawn_vertical_entity(&mut app, mesh_id, material_id);
+    app.world.add_component(entity, Camera::default());
+    app.world.add_component(entity, DirectionalLight::default());
+    app.world
+        .add_component(entity, AudioListener { volume: 0.5 });
+
+    let node_file = save_world_node(&app.world, Uuid::new_v4(), "Core Vertical", &[entity])
+        .expect("core node should save");
+    let toml = to_toml_string(&node_file).expect("core node should serialize");
+
+    let mut loaded_app = App::new();
+    install_core_plugins(&mut loaded_app);
+
+    let result = load_node_into_world(&mut loaded_app.world, &toml).expect("core node should load");
+    assert_eq!(result.root_entities.len(), 1);
+    assert_eq!(result.all_entities.len(), 1);
+
+    let loaded = result.root_entities[0];
+    assert!(is_node_entity(&loaded_app.world, loaded));
+    assert!(loaded_app
+        .world
+        .get_component::<LocalTransform>(loaded)
+        .is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<GlobalTransform>(loaded)
+        .is_some());
+    assert!(loaded_app.world.get_component::<Camera>(loaded).is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<DirectionalLight>(loaded)
+        .is_some());
+    let loaded_filter = loaded_app
+        .world
+        .get_component::<MeshFilter>(loaded)
+        .expect("mesh filter should load");
+    assert_eq!(loaded_filter.mesh.id(), mesh_id);
+    let loaded_renderer = loaded_app
+        .world
+        .get_component::<MeshRenderer>(loaded)
+        .expect("mesh renderer should load");
+    assert_eq!(loaded_renderer.material.0, material_id);
+    assert_eq!(loaded_renderer.sort_layer, 1);
+    assert_eq!(loaded_renderer.sort_order, 2);
+    assert!(loaded_app.world.get_component::<Collider>(loaded).is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<ColliderProps>(loaded)
+        .is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<Rigidbody>(loaded)
+        .is_some());
+    let loaded_audio = loaded_app
+        .world
+        .get_component::<AudioComponent>(loaded)
+        .expect("audio component should load");
+    assert_eq!(loaded_audio.volume, 0.75);
+    assert!(loaded_audio.loop_enabled);
+    assert!(loaded_app
+        .world
+        .get_component::<AudioListener>(loaded)
+        .is_some());
+}
+
+#[test]
+fn core_node_registry_contains_initial_authoring_components() {
+    let mut app = App::new();
+    install_core_plugins(&mut app);
+
+    let registry = app.world.resource::<NodeComponentRegistry>();
+    for component_name in [
+        "Layers",
+        "Camera",
+        "MeshFilter",
+        "MeshRenderer",
+        "DirectionalLight",
+        "PointLight",
+        "SpotLight",
+        "Collider",
+        "ColliderProps",
+        "Rigidbody",
+        "CharacterController",
+        "AudioComponent",
+        "AudioListener",
+    ] {
+        assert!(
+            registry.get_by_name(component_name).is_some(),
+            "{component_name} should be registered for node authoring"
+        );
+    }
+}

@@ -1,0 +1,13 @@
+[package]
+name = "acacia-gltf"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-mesh = { path = "../acacia-mesh" }
+gltf.workspace = true
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader" }

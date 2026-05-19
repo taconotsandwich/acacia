@@ -1,0 +1,451 @@
+using System.Text;
+
+namespace Acacia.Engine;
+
+/// <summary>Provides static methods for loading and managing assets.</summary>
+public static class Assets
+{
+    static Assets()
+    {
+        RegisterDataAssetType<AcaciaData>("AcaciaData");
+        RegisterLoader(new NodeAssetLoader());
+        RegisterAssetServerAsset<BinaryAsset>("BinaryAsset", static (id, handle) => new BinaryAsset(id, handle));
+        RegisterAssetServerAsset<TextAsset>("TextAsset", static (id, handle) => new TextAsset(id, handle));
+        RegisterAssetServerAsset<MeshAsset>("MeshAsset", static (id, handle) => new MeshAsset(id, handle));
+        RegisterAssetServerAsset<TextureAsset>("TextureAsset", static (id, handle) => new TextureAsset(id, handle));
+        RegisterAssetServerAsset<ShaderAsset>("ShaderAsset", static (id, handle) => new ShaderAsset(id, handle));
+        RegisterAssetServerAsset<MaterialAsset>("MaterialAsset", static (id, handle) => new MaterialAsset(id, handle));
+        RegisterAssetServerAsset<AudioClipAsset>("AudioClipAsset", static (id, handle) => new AudioClipAsset(id, handle));
+        RegisterAssetServerAsset<AnimationClipAsset>("AnimationClipAsset", static (id, handle) => new AnimationClipAsset(id, handle));
+        RegisterAssetServerAsset<MontageAsset>("MontageAsset", static (id, handle) => new MontageAsset(id, handle));
+        RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");
+    }
+
+    private static class AssetSlot<T> where T : Asset
+    {
+        internal static IAssetLoader<T>? Loader;
+        internal static AssetServerAssetRegistration<T>? AssetServer;
+        internal static bool IsDataAsset;
+        internal static string? CatalogTypeName;
+    }
+
+    internal static void RegisterLoader<T>(IAssetLoader<T> loader) where T : Asset
+    {
+        AssetSlot<T>.Loader = loader;
+    }
+
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static void RegisterDataAssetType<T>(string catalogTypeName) where T : Asset
+    {
+        AssetSlot<T>.IsDataAsset = true;
+        AssetSlot<T>.CatalogTypeName = catalogTypeName;
+    }
+
+    private static void RegisterAssetServerAsset<T>(
+        string catalogTypeName,
+        Func<AssetId, ulong, T> factory) where T : Asset
+    {
+        AssetSlot<T>.AssetServer = new AssetServerAssetRegistration<T>(catalogTypeName, factory);
+        AssetSlot<T>.CatalogTypeName = catalogTypeName;
+    }
+
+    public static AssetHandle<T> Load<T>(AssetRef<T> asset) where T : Asset
+    {
+        if (AssetSlot<T>.IsDataAsset)
+            return LoadData(asset);
+
+        if (AssetSlot<T>.Loader != null)
+            return AssetSlot<T>.Loader.Load(asset);
+
+        if (AssetSlot<T>.AssetServer != null)
+            return LoadAssetServer(asset, AssetSlot<T>.AssetServer);
+
+        if (asset.IsEmpty)
+            return MissingHandle(asset, "No asset is assigned.");
+
+        return new AssetHandle<T>(
+            asset,
+            handle: 0,
+            ownsHandle: false,
+            state: () => AssetState.Failed,
+            progress: () => 0f,
+            error: () => "No asset loader is registered for this asset type.");
+    }
+
+    public static bool TryGetLoaded<T>(AssetRef<T> asset, out T? value) where T : Asset
+    {
+        value = null;
+        if (asset.IsEmpty)
+            return false;
+
+        if (AssetSlot<T>.IsDataAsset && DataBridge.GetCached(asset.Id) is T data)
+        {
+            value = data;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Return the catalog type name for an asset ID, or null when it cannot be resolved.</summary>
+    public static string? GetCatalogType(AssetId id) =>
+        ReadCatalogString(id, NativeMethods.acacia_asset_type_name_ref);
+
+    /// <summary>Return true when the catalog asset can be loaded as the requested asset wrapper type.</summary>
+    public static bool IsCompatible<T>(AssetRef<T> asset) where T : Asset =>
+        !asset.IsEmpty &&
+        AssetSlot<T>.CatalogTypeName != null &&
+        GetCatalogCompatibility(asset.Id, AssetSlot<T>.CatalogTypeName) == 1;
+
+    /// <summary>Return the first catalog path or key for an asset ID, or null when it cannot be resolved.</summary>
+    public static string? GetPath(AssetId id) =>
+        ReadCatalogString(id, NativeMethods.acacia_asset_path_ref);
+
+    /// <summary>Return catalog dependencies declared by an asset.</summary>
+    public static IReadOnlyList<AssetId> GetDependencies(AssetId id) =>
+        ReadAssetIdList(
+            id,
+            NativeMethods.acacia_asset_dependency_count_ref,
+            NativeMethods.acacia_asset_dependency_ref);
+
+    /// <summary>Return catalog assets that declare a dependency on this asset.</summary>
+    public static IReadOnlyList<AssetId> GetDependents(AssetId id) =>
+        ReadAssetIdList(
+            id,
+            NativeMethods.acacia_asset_dependent_count_ref,
+            NativeMethods.acacia_asset_dependent_ref);
+
+    /// <summary>Reload an already tracked AssetServer asset from raw bytes.</summary>
+    public static unsafe void Reload<T>(AssetRef<T> asset, ReadOnlySpan<byte> bytes) where T : Asset
+    {
+        if (asset.IsEmpty)
+            throw new InvalidOperationException("No asset is assigned.");
+
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(asset.Id.Value, idBytes);
+
+        StatusCode status;
+        if (bytes.Length == 0)
+        {
+            status = NativeMethods.acacia_asset_reload_ref((IntPtr)idBytes, IntPtr.Zero, 0);
+        }
+        else
+        {
+            fixed (byte* dataPtr = bytes)
+            {
+                status = NativeMethods.acacia_asset_reload_ref(
+                    (IntPtr)idBytes,
+                    (IntPtr)dataPtr,
+                    bytes.Length);
+            }
+        }
+
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Asset reload failed for '{asset}'", status));
+    }
+
+    private static AssetHandle<T> MissingHandle<T>(AssetRef<T> asset, string error) where T : Asset =>
+        new(
+            asset,
+            handle: 0,
+            ownsHandle: false,
+            state: () => AssetState.Missing,
+            progress: () => 0f,
+            error: () => error);
+
+    private static unsafe AssetHandle<T> LoadAssetServer<T>(
+        AssetRef<T> asset,
+        AssetServerAssetRegistration<T> registration) where T : Asset
+    {
+        if (asset.IsEmpty)
+            return MissingHandle(asset, "No asset is assigned.");
+
+        int compatibility = GetCatalogCompatibility(asset.Id, registration.CatalogTypeName);
+        if (compatibility == 0)
+        {
+            var actualType = GetCatalogType(asset.Id) ?? "unknown";
+            var error = $"Asset '{asset}' is catalog type '{actualType}', not {registration.CatalogTypeName}.";
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                ownsHandle: false,
+                state: () => AssetState.Failed,
+                progress: () => 0f,
+                error: () => error);
+        }
+
+        byte* id = stackalloc byte[16];
+        UuidConvert.ToBigEndian(asset.Id.Value, id);
+        ulong handle;
+        StatusCode status = NativeMethods.acacia_asset_load_ref((IntPtr)id, (IntPtr)(&handle));
+        if (status != StatusCode.Ok)
+        {
+            var error = NativeErrors.Describe($"Asset load failed for '{asset}'", status);
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                ownsHandle: false,
+                state: () => AssetState.Failed,
+                progress: () => 0f,
+                error: () => error);
+        }
+
+        var value = registration.Factory(asset.Id, handle);
+        return new AssetHandle<T>(asset, handle, value);
+    }
+
+    private delegate int AssetCatalogStringReader(IntPtr assetIdPtr, IntPtr outPtr, int outLen);
+
+    private static unsafe string? ReadCatalogString(AssetId id, AssetCatalogStringReader reader)
+    {
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(id.Value, idBytes);
+
+        int len = reader((IntPtr)idBytes, IntPtr.Zero, 0);
+        if (len < 0)
+            return null;
+        if (len == 0)
+            return string.Empty;
+
+        byte[] bytes = new byte[len];
+        fixed (byte* ptr = bytes)
+        {
+            int required = reader((IntPtr)idBytes, (IntPtr)ptr, bytes.Length);
+            if (required < 0)
+                return null;
+        }
+
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    private delegate int AssetIdCountReader(IntPtr assetIdPtr);
+
+    private delegate StatusCode AssetIdItemReader(IntPtr assetIdPtr, int index, IntPtr outAssetIdPtr);
+
+    private static unsafe IReadOnlyList<AssetId> ReadAssetIdList(
+        AssetId id,
+        AssetIdCountReader countReader,
+        AssetIdItemReader itemReader)
+    {
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(id.Value, idBytes);
+
+        int count = countReader((IntPtr)idBytes);
+        if (count <= 0)
+            return Array.Empty<AssetId>();
+
+        AssetId[] ids = new AssetId[count];
+        byte* outBytes = stackalloc byte[16];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            var status = itemReader((IntPtr)idBytes, i, (IntPtr)outBytes);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"Asset catalog ID lookup failed for '{id}'", status));
+            ids[i] = AssetId.From(UuidConvert.FromBigEndian(outBytes));
+        }
+
+        return ids;
+    }
+
+    private static unsafe int GetCatalogCompatibility(AssetId id, string typeName)
+    {
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(id.Value, idBytes);
+
+        byte[] typeBytes = Encoding.UTF8.GetBytes(typeName);
+        fixed (byte* typePtr = typeBytes)
+        {
+            return NativeMethods.acacia_asset_type_compatible_ref(
+                (IntPtr)idBytes,
+                (IntPtr)typePtr,
+                typeBytes.Length);
+        }
+    }
+
+    private static unsafe AssetHandle<T> LoadData<T>(AssetRef<T> asset) where T : Asset
+    {
+        if (asset.IsEmpty)
+        {
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                ownsHandle: false,
+                state: () => AssetState.Missing,
+                progress: () => 0f,
+                error: () => "No data asset is assigned.");
+        }
+
+        if (DataBridge.GetCached(asset.Id) is T value)
+        {
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                value,
+                ownsHandle: false,
+                state: () => AssetState.Loaded,
+                progress: () => 1f);
+        }
+
+        byte* id = stackalloc byte[16];
+        UuidConvert.ToBigEndian(asset.Id.Value, id);
+        StatusCode status = NativeMethods.acacia_data_load_ref((IntPtr)id);
+        if (status == StatusCode.Ok && DataBridge.GetCached(asset.Id) is T loaded)
+        {
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                loaded,
+                ownsHandle: false,
+                state: () => AssetState.Loaded,
+                progress: () => 1f);
+        }
+
+        var error = status == StatusCode.Ok
+            ? $"Data asset '{asset}' did not produce a compatible managed instance."
+            : NativeErrors.Describe($"Data asset load failed for '{asset}'", status);
+
+        return new AssetHandle<T>(
+            asset,
+            handle: 0,
+            ownsHandle: false,
+            state: () => AssetState.Failed,
+            progress: () => 0f,
+            error: () => error);
+    }
+
+    /// <summary>
+    /// Load all assets matching a label. Returns an AssetGroupHandle for
+    /// tracking progress.
+    /// </summary>
+    public static unsafe AssetGroupHandle LoadLabel(string label)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(label);
+        ulong handle;
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_asset_load_label(
+                (IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(
+                    $"Asset load label failed for '{label}': {status}");
+        }
+        return new AssetGroupHandle(handle);
+    }
+
+    /// <summary>
+    /// Preload all assets matching a label at critical priority.
+    /// Preloaded assets are pinned and will not be evicted.
+    /// </summary>
+    public static unsafe AssetGroupHandle PreloadLabel(string label)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(label);
+        ulong handle;
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_asset_preload(
+                (IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(
+                    $"Asset preload failed for '{label}': {status}");
+        }
+        return new AssetGroupHandle(handle);
+    }
+
+    /// <summary>
+    /// Load all assets in a content group by group ID.
+    /// </summary>
+    public static unsafe AssetGroupHandle LoadGroup(uint groupId)
+    {
+        ulong handle;
+        StatusCode status = NativeMethods.acacia_asset_load_group(
+            groupId, (IntPtr)(&handle));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                $"Asset load group failed for group {groupId}: {status}");
+        return new AssetGroupHandle(handle);
+    }
+
+    /// <summary>
+    /// Add a DLC catalog from binary data to the asset server.
+    /// </summary>
+    public static unsafe void AddCatalog(byte[] data)
+    {
+        fixed (byte* ptr = data)
+        {
+            StatusCode status = NativeMethods.acacia_asset_add_catalog(
+                (IntPtr)ptr, data.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(
+                    $"Add catalog failed: {status}");
+        }
+    }
+
+    /// <summary>
+    /// Unload all cached assets matching a label. Assets become eviction
+    /// candidates. Handles held by scripts remain valid.
+    /// Returns the number of assets unloaded.
+    /// </summary>
+    public static unsafe int UnloadLabel(string label)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(label);
+        fixed (byte* ptr = bytes)
+        {
+            int count = NativeMethods.acacia_asset_unload_label(
+                (IntPtr)ptr, bytes.Length);
+            if (count < 0)
+                throw new InvalidOperationException(
+                    $"Unload label failed for '{label}'");
+            return count;
+        }
+    }
+}
+
+internal interface IAssetLoader<T> where T : Asset
+{
+    AssetHandle<T> Load(AssetRef<T> asset);
+}
+
+internal sealed class AssetServerAssetRegistration<T> where T : Asset
+{
+    internal AssetServerAssetRegistration(string catalogTypeName, Func<AssetId, ulong, T> factory)
+    {
+        CatalogTypeName = catalogTypeName;
+        Factory = factory;
+    }
+
+    internal string CatalogTypeName { get; }
+    internal Func<AssetId, ulong, T> Factory { get; }
+}
+
+internal sealed class NodeAssetLoader : IAssetLoader<NodeAsset>
+{
+    public AssetHandle<NodeAsset> Load(AssetRef<NodeAsset> asset)
+    {
+        NodeAsset nodeAsset;
+        try
+        {
+            nodeAsset = NodeAsset.Load(asset, ownsHandle: false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new AssetHandle<NodeAsset>(
+                asset,
+                handle: 0,
+                ownsHandle: false,
+                state: () => AssetState.Failed,
+                progress: () => 0f,
+                error: () => ex.Message);
+        }
+
+        return new AssetHandle<NodeAsset>(
+            asset,
+            nodeAsset.Handle,
+            nodeAsset,
+            ownsHandle: true,
+            release: NativeMethods.acacia_node_asset_unload,
+            state: () => nodeAsset.State,
+            progress: () => nodeAsset.Progress);
+    }
+}

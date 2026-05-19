@@ -1,0 +1,12 @@
+[package]
+name = "acacia-reflect"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+acacia-derive = { path = "../acacia-derive" }
+serde_json = { version = "1" }

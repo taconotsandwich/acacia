@@ -1,0 +1,19 @@
+//! Line and trail rendering components with shared ribbon mesh generation.
+//!
+//! This crate provides [`LineRendererData`] and [`TrailRendererData`] ECS
+//! components along with a CPU-side ribbon mesh generator that produces vertex
+//! and index arrays suitable for GPU upload.
+
+pub mod draw;
+pub mod line_renderer;
+pub mod mesh_gen;
+pub mod plugin;
+pub mod trail_renderer;
+pub mod types;
+
+pub use draw::{line_renderer_collect_draws, LineDrawCommand, LineDrawLists, LineMaterialBinding};
+pub use line_renderer::{line_renderer_rebuild_meshes, LineMeshCache, LineRendererData};
+pub use mesh_gen::{generate_ribbon, RibbonVertex};
+pub use plugin::LinePlugin;
+pub use trail_renderer::{trail_renderer_update, TrailPoint, TrailRendererData, TrailRingBuffer};
+pub use types::{LineAlignment, TextureMode};

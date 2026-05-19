@@ -1,0 +1,51 @@
+namespace Acacia.Engine;
+
+/// <summary>Fullscreen mode for the application window.</summary>
+public enum FullscreenMode
+{
+    Windowed,
+    Borderless,
+    Exclusive,
+}
+
+/// <summary>Color space used by the rendering pipeline.</summary>
+public enum ColorSpaceMode
+{
+    Linear,
+    Gamma,
+}
+
+/// <summary>Project-wide player/window configuration such as resolution, fullscreen mode, vsync, and cursor settings.</summary>
+[ProjectSettings("player")]
+public class PlayerSettings : AcaciaData
+{
+    /// <summary>Default window width in pixels.</summary>
+    public int default_width = 1920;
+
+    /// <summary>Default window height in pixels.</summary>
+    public int default_height = 1080;
+
+    /// <summary>Fullscreen mode for the application window.</summary>
+    public FullscreenMode fullscreen_mode = FullscreenMode.Windowed;
+
+    /// <summary>Whether the window is resizable.</summary>
+    public bool resizable = true;
+
+    /// <summary>Whether vertical sync is enabled.</summary>
+    public bool vsync = true;
+
+    /// <summary>Target frame rate. -1 means unlimited.</summary>
+    public int target_frame_rate = -1;
+
+    /// <summary>Whether the application continues running when the window loses focus.</summary>
+    public bool run_in_background = true;
+
+    /// <summary>Color space used by the rendering pipeline.</summary>
+    public ColorSpaceMode color_space = ColorSpaceMode.Linear;
+
+    /// <summary>Whether the cursor is visible by default.</summary>
+    public bool default_cursor_visible = true;
+
+    /// <summary>Default cursor lock mode.</summary>
+    public CursorLockMode default_cursor_lock_mode = CursorLockMode.None;
+}

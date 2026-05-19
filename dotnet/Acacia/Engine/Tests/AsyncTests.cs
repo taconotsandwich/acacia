@@ -1,0 +1,201 @@
+using Acacia.Engine;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+[Collection("ContinuationScheduler")]
+public class AsyncTests
+{
+    public AsyncTests()
+    {
+        ContinuationScheduler.Clear();
+        Time.DeltaTime = 0.016f;
+        Acacia.CurrentPhase = Phase.Update;
+    }
+
+    [Fact]
+    public void NextFrame_Resumes_After_One_Tick()
+    {
+        bool resumed = false;
+
+        RunAsync(async () =>
+        {
+            await global::Acacia.Engine.Acacia.NextFrame();
+            resumed = true;
+        });
+
+        Assert.False(resumed);
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+    }
+
+    [Fact]
+    public void Seconds_Resumes_After_Duration()
+    {
+        bool resumed = false;
+        Time.DeltaTime = 0.1f;
+
+        RunAsync(async () =>
+        {
+            await global::Acacia.Engine.Acacia.Seconds(0.5f);
+            resumed = true;
+        });
+
+        for (int i = 0; i < 4; i++)
+        {
+            ContinuationScheduler.Tick();
+        }
+        Assert.False(resumed);
+
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+    }
+
+    [Fact]
+    public void Until_Resumes_When_Predicate_True()
+    {
+        bool condition = false;
+        bool resumed = false;
+
+        RunAsync(async () =>
+        {
+            await global::Acacia.Engine.Acacia.Until(() => condition);
+            resumed = true;
+        });
+
+        ContinuationScheduler.Tick();
+        Assert.False(resumed);
+
+        condition = true;
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+    }
+
+    [Fact]
+    public void While_Resumes_When_Predicate_Becomes_False()
+    {
+        bool running = true;
+        bool resumed = false;
+
+        RunAsync(async () =>
+        {
+            await global::Acacia.Engine.Acacia.While(() => running);
+            resumed = true;
+        });
+
+        ContinuationScheduler.Tick();
+        Assert.False(resumed);
+
+        running = false;
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+    }
+
+    [Fact]
+    public void Chained_Awaits_Resume_Sequentially()
+    {
+        int step = 0;
+
+        RunAsync(async () =>
+        {
+            await global::Acacia.Engine.Acacia.NextFrame();
+            step = 1;
+            await global::Acacia.Engine.Acacia.NextFrame();
+            step = 2;
+        });
+
+        Assert.Equal(0, step);
+        ContinuationScheduler.Tick();
+        Assert.Equal(1, step);
+        ContinuationScheduler.Tick();
+        Assert.Equal(2, step);
+    }
+
+    [Fact]
+    public void NextFixedUpdate_Resumes_When_Phase_Is_FixedUpdate()
+    {
+        bool resumed = false;
+        Acacia.CurrentPhase = Phase.Update;
+        var awaitable = global::Acacia.Engine.Acacia.NextFixedUpdate();
+        var awaiter = awaitable.GetAwaiter();
+        awaiter.OnCompleted(() => resumed = true);
+
+        // First tick: arms the continuation (should not fire)
+        Acacia.CurrentPhase = Phase.FixedUpdate;
+        ContinuationScheduler.Tick();
+        Assert.False(resumed);
+
+        // Second tick with wrong phase: should not fire
+        Acacia.CurrentPhase = Phase.Update;
+        ContinuationScheduler.Tick();
+        Assert.False(resumed);
+
+        // Third tick with correct phase: should fire
+        Acacia.CurrentPhase = Phase.FixedUpdate;
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+
+        ContinuationScheduler.Clear();
+    }
+
+    [Fact]
+    public void EndOfFrame_Resumes_When_Phase_Is_PostRender()
+    {
+        bool resumed = false;
+        Acacia.CurrentPhase = Phase.Update;
+        var awaitable = global::Acacia.Engine.Acacia.EndOfFrame();
+        var awaiter = awaitable.GetAwaiter();
+        awaiter.OnCompleted(() => resumed = true);
+
+        // First tick: arms the continuation
+        Acacia.CurrentPhase = Phase.PostRender;
+        ContinuationScheduler.Tick();
+        Assert.False(resumed);
+
+        // Second tick with correct phase: should fire
+        Acacia.CurrentPhase = Phase.PostRender;
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+
+        ContinuationScheduler.Clear();
+    }
+
+    [Fact]
+    public void Clear_Removes_All_Pending()
+    {
+        bool invoked = false;
+        var pending = new PendingContinuation(() => true);
+        pending.Register(() => invoked = true);
+        ContinuationScheduler.Add(pending);
+
+        ContinuationScheduler.Clear();
+        ContinuationScheduler.Tick();
+        Assert.False(invoked);
+    }
+
+    [Fact]
+    public void DeferredValueAwaitable_Returns_Value_After_Tick()
+    {
+        int result = 0;
+        bool resumed = false;
+        var continuation = new DeferredValueContinuation<int>(() => 42);
+        ContinuationScheduler.Add(continuation.CreatePending());
+        var awaitable = new AcaciaAwaitable<int>(continuation);
+
+        RunAsync(async () =>
+        {
+            result = await awaitable;
+            resumed = true;
+        });
+
+        Assert.False(resumed);
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+        Assert.Equal(42, result);
+    }
+
+    private static void RunAsync(Action asyncAction)
+    {
+        asyncAction();
+    }
+}

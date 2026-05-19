@@ -1,0 +1,5 @@
+---
+source: crates/acacia-dylib/tests/phase_gate.rs
+expression: "std::mem::size_of::<LibManifest>()"
+---
+40

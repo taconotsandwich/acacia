@@ -1,0 +1,56 @@
+pub mod camera_uniforms;
+pub mod decal_feature;
+pub mod draw;
+pub mod features;
+pub mod forward_plus;
+pub mod gpu_init;
+pub mod light_buffer;
+pub mod lit;
+pub mod lit_plugin;
+pub mod loader;
+pub mod material;
+pub mod pbr;
+pub mod pbr_features;
+pub mod pbr_plugin;
+pub mod plugin;
+pub mod shadow_feature;
+pub mod skybox_feature;
+pub mod sort_key;
+pub mod stylized;
+pub mod systems;
+pub mod unlit;
+
+pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
+pub use decal_feature::DecalFeature;
+pub use draw::{
+    create_model_bind_group, create_model_bind_group_layout, DefaultMaterialBindGroups,
+    DrawCommand, DrawLists, MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore,
+};
+pub use features::{
+    CompositeFeature, OpaqueUnlitFeature, TonemapConfig, TonemapFeature, TransparentFeature,
+};
+pub use forward_plus::{
+    ForwardPlusClusterGpu, ForwardPlusConfig, ForwardPlusLightingFeature, ForwardPlusParamsGpu,
+};
+pub use gpu_init::{init_gpu_pipeline_resources, GpuPipelineInit};
+pub use light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
+pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
+pub use lit_plugin::{prepare_lights, LitPlugin};
+pub use loader::{MaterialLoader, PbrMaterialLoader};
+pub use material::{
+    AlphaMode, Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask,
+    MaterialPipelineKind, MaterialStore,
+};
+pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, PbrPipelineRes};
+pub use pbr_features::{DeferredLightingFeature, GBufferFeature};
+pub use pbr_plugin::PbrPlugin;
+pub use plugin::UnlitPlugin;
+pub use shadow_feature::{prepare_shadows, ShadowDepthPipelineRes, ShadowFeature};
+pub use skybox_feature::{SkyboxFeature, SkyboxParams, SkyboxPipelineRes};
+pub use sort_key::SortKey;
+pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
+pub use systems::{collect_draw_lists, prepare_camera_uniforms, render_pipeline_system};
+pub use unlit::{
+    create_white_fallback_texture, FullscreenPipelineRes, UnlitMaterial, UnlitMaterialUniforms,
+    UnlitPipelineRes,
+};

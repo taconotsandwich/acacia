@@ -1,0 +1,14 @@
+[[functions]]
+name = "acacia_get_last_error"
+returns = "i32"
+params = [
+    { name = "buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the last error message into the caller-provided buffer."
+
+[[functions]]
+name = "acacia_clear_error"
+returns = "void"
+params = []
+doc = "Clear the thread-local error message."

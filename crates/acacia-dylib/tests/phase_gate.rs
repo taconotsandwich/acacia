@@ -1,0 +1,264 @@
+use std::path::PathBuf;
+
+use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_VERSION};
+
+fn build_fixture(name: &str) -> PathBuf {
+    let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join(name);
+
+    let cargo = env!("CARGO");
+    let output = std::process::Command::new(cargo)
+        .arg("build")
+        .current_dir(&fixture_dir)
+        .output()
+        .expect("failed to run cargo build");
+
+    assert!(
+        output.status.success(),
+        "cargo build failed for fixture `{}`:\nstdout: {}\nstderr: {}",
+        name,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+
+    acacia_dylib::dylib_output_path(&fixture_dir, name, "debug")
+}
+
+#[test]
+fn test_load_and_validate() {
+    let dylib_path = build_fixture("test-plugin");
+    let mut registry = FunctionRegistry::new();
+    let meta = registry.load(&dylib_path).expect("load should succeed");
+
+    assert_eq!(meta.name, "test_plugin");
+    assert_eq!(meta.version, "0.1.0");
+
+    let exports = registry
+        .exports("test_plugin")
+        .expect("exports lookup should succeed");
+    assert!(exports.contains(&"add".to_string()));
+    assert!(exports.contains(&"get_value".to_string()));
+    assert_eq!(exports.len(), 2);
+}
+
+#[test]
+fn test_call_export() {
+    let dylib_path = build_fixture("test-plugin");
+
+    unsafe {
+        let lib = libloading::Library::new(&dylib_path).expect("library should load");
+        let add: libloading::Symbol<unsafe extern "C" fn(i32, i32) -> i32> =
+            lib.get(b"add\0").expect("add symbol should exist");
+        assert_eq!(add(2, 3), 5);
+    }
+}
+
+#[test]
+fn test_abi_mismatch() {
+    let dylib_path = build_fixture("bad-abi-plugin");
+    let mut registry = FunctionRegistry::new();
+    let err = registry
+        .load(&dylib_path)
+        .expect_err("should fail with ABI mismatch");
+
+    assert!(
+        matches!(
+            err,
+            DylibError::AbiMismatch {
+                expected: 1,
+                got: 999
+            }
+        ),
+        "expected AbiMismatch, got: {:?}",
+        err,
+    );
+}
+
+#[test]
+fn test_missing_export() {
+    let dylib_path = build_fixture("missing-export-plugin");
+    let mut registry = FunctionRegistry::new();
+    let err = registry
+        .load(&dylib_path)
+        .expect_err("should fail with SymbolNotFound");
+
+    assert!(
+        matches!(err, DylibError::SymbolNotFound { .. }),
+        "expected SymbolNotFound, got: {:?}",
+        err,
+    );
+}
+
+#[test]
+fn test_empty_manifest() {
+    let dylib_path = build_fixture("empty-manifest-plugin");
+    let mut registry = FunctionRegistry::new();
+    let err = registry
+        .load(&dylib_path)
+        .expect_err("should fail with EmptyManifest");
+
+    assert!(
+        matches!(err, DylibError::EmptyManifest { .. }),
+        "expected EmptyManifest, got: {:?}",
+        err,
+    );
+}
+
+#[test]
+fn test_panicking_manifest() {
+    let dylib_path = build_fixture("panicking-manifest-plugin");
+    let mut registry = FunctionRegistry::new();
+    let err = registry
+        .load(&dylib_path)
+        .expect_err("should fail with ManifestPanic");
+
+    assert!(
+        matches!(err, DylibError::ManifestPanic { .. }),
+        "expected ManifestPanic, got: {:?}",
+        err,
+    );
+}
+
+#[test]
+fn test_duplicate_name() {
+    let dylib_path = build_fixture("test-plugin");
+    let mut registry = FunctionRegistry::new();
+    registry
+        .load(&dylib_path)
+        .expect("first load should succeed");
+
+    let err = registry
+        .load(&dylib_path)
+        .expect_err("second load should fail with DuplicateName");
+
+    assert!(
+        matches!(err, DylibError::DuplicateName { .. }),
+        "expected DuplicateName, got: {:?}",
+        err,
+    );
+}
+
+#[test]
+fn test_unload() {
+    let dylib_path = build_fixture("test-plugin");
+    let mut registry = FunctionRegistry::new();
+    registry.load(&dylib_path).expect("load should succeed");
+
+    registry
+        .unload("test_plugin")
+        .expect("unload should succeed");
+
+    assert_eq!(registry.loaded_libraries().count(), 0);
+
+    let err = registry
+        .exports("test_plugin")
+        .expect_err("exports after unload should fail");
+    assert!(
+        matches!(err, DylibError::NotLoaded { .. }),
+        "expected NotLoaded, got: {:?}",
+        err,
+    );
+}
+
+#[test]
+fn test_reload() {
+    let dylib_path = build_fixture("test-plugin");
+    let mut registry = FunctionRegistry::new();
+    registry
+        .load(&dylib_path)
+        .expect("initial load should succeed");
+
+    let meta = registry
+        .reload("test_plugin", &dylib_path)
+        .expect("reload should succeed");
+
+    assert_eq!(meta.name, "test_plugin");
+    assert_eq!(meta.version, "0.1.0");
+    assert_eq!(registry.loaded_libraries().count(), 1);
+}
+
+#[test]
+fn test_reload_failure_keeps_old_library() {
+    let dylib_path = build_fixture("test-plugin");
+    let bad_path = build_fixture("missing-export-plugin");
+    let mut registry = FunctionRegistry::new();
+    registry
+        .load(&dylib_path)
+        .expect("initial load should succeed");
+
+    let err = registry
+        .reload("test_plugin", &bad_path)
+        .expect_err("reload should reject invalid candidate");
+    assert!(
+        matches!(err, DylibError::SymbolNotFound { .. }),
+        "expected SymbolNotFound, got: {:?}",
+        err,
+    );
+
+    assert!(registry.is_loaded("test_plugin"));
+    let meta = registry
+        .loaded_libraries()
+        .find(|meta| meta.name == "test_plugin")
+        .expect("old library should remain loaded");
+    assert_eq!(meta.version, "0.1.0");
+    assert!(registry.exports("test_plugin").is_ok());
+}
+
+#[test]
+fn test_reload_rejects_manifest_name_change() {
+    let dylib_path = build_fixture("test-plugin");
+    let other_path = build_fixture("renamed-plugin");
+    let mut registry = FunctionRegistry::new();
+    registry
+        .load(&dylib_path)
+        .expect("initial load should succeed");
+
+    let err = registry
+        .reload("test_plugin", &other_path)
+        .expect_err("reload should reject manifest name changes");
+
+    assert!(
+        matches!(
+            err,
+            DylibError::ReloadNameMismatch {
+                ref expected,
+                ref got
+            } if expected == "test_plugin" && got == "renamed_plugin"
+        ),
+        "expected ReloadNameMismatch, got: {:?}",
+        err,
+    );
+    assert!(registry.is_loaded("test_plugin"));
+    assert!(!registry.is_loaded("renamed_plugin"));
+}
+
+#[test]
+fn test_unload_not_loaded() {
+    let mut registry = FunctionRegistry::new();
+    let err = registry
+        .unload("nonexistent")
+        .expect_err("unload nonexistent should fail");
+
+    assert!(
+        matches!(err, DylibError::NotLoaded { .. }),
+        "expected NotLoaded, got: {:?}",
+        err,
+    );
+}
+
+#[test]
+fn test_manifest_size_snapshot() {
+    insta::assert_json_snapshot!("lib_manifest_size", std::mem::size_of::<LibManifest>());
+}
+
+#[test]
+fn test_export_entry_size_snapshot() {
+    insta::assert_json_snapshot!("export_entry_size", std::mem::size_of::<ExportEntry>());
+}
+
+#[test]
+fn test_abi_version_snapshot() {
+    insta::assert_json_snapshot!("abi_version", ABI_VERSION);
+}

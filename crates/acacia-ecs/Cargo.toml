@@ -1,0 +1,33 @@
+[package]
+name = "acacia-ecs"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = []
+profiler = ["dep:acacia-profiler"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-derive = { path = "../acacia-derive" }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
+uuid.workspace = true
+serde.workspace = true
+smallvec.workspace = true
+glam.workspace = true
+rayon.workspace = true
+tracing.workspace = true
+toml.workspace = true
+parking_lot.workspace = true
+dashmap.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
+toml.workspace = true
+insta.workspace = true
+serde_json.workspace = true
+
+[[bench]]
+name = "ecs_bench"
+harness = false

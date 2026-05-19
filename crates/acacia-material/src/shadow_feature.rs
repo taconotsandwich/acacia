@@ -1,0 +1,635 @@
+use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::{GlobalTransform, Resource, World};
+use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice};
+use acacia_render::camera::Camera;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::light::{DirectionalLight, PointLight, SpotLight};
+use acacia_render::shadow::{
+    compute_cascade_splits, compute_cascade_view_proj, compute_point_light_view_proj,
+    compute_shadow_atlas_layout, compute_spot_light_view_proj, shadow_tile_uv_rect,
+    shadow_tile_viewport, CascadeData, LocalShadowData, LocalShadowKind, ShadowBuffer,
+    ShadowConfig, ShadowState, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, POINT_SHADOW_FACE_COUNT,
+};
+use acacia_render::IndirectDrawBuffer;
+use glam::{Mat4, Vec3, Vec4};
+use wgpu::util::DeviceExt;
+
+use crate::draw::DrawLists;
+use crate::light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
+use crate::material::MaterialPassMask;
+
+/// GPU resources for the shadow depth pass and the shadow uniform consumed by
+/// the deferred lighting pass.
+pub struct ShadowDepthPipelineRes {
+    pub pipeline: wgpu::RenderPipeline,
+    pub light_vp_bg_layout: wgpu::BindGroupLayout,
+    pub model_bg_layout: BindGroupLayoutHandle,
+    pub shadow_uniform_buffer: BufferHandle,
+}
+
+impl Resource for ShadowDepthPipelineRes {}
+
+impl ShadowDepthPipelineRes {
+    pub fn new(
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &BindGroupStore,
+        model_bg_layout: BindGroupLayoutHandle,
+        config: &ShadowConfig,
+    ) -> Self {
+        let light_vp_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("shadow_light_vp"),
+                    entries: &[wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    }],
+                });
+
+        let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
+
+        let pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("shadow_depth_pipeline"),
+                    bind_group_layouts: &[&light_vp_bg_layout, model_layout],
+                    push_constant_ranges: &[],
+                });
+
+        let shader_source = include_str!("../../../shaders/light/shadow_depth.wgsl");
+        let shader_module = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("shadow_depth_shader"),
+                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+            });
+
+        let vertex_layout = wgpu::VertexBufferLayout {
+            array_stride: 48,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &[wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x3,
+                offset: 0,
+                shader_location: 0,
+            }],
+        };
+
+        let pipeline = gpu
+            .device()
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("shadow_depth"),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader_module,
+                    entry_point: Some("vs_main"),
+                    buffers: std::slice::from_ref(&vertex_layout),
+                    compilation_options: Default::default(),
+                },
+                fragment: None,
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    front_face: wgpu::FrontFace::Ccw,
+                    cull_mode: Some(wgpu::Face::Front),
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: wgpu::TextureFormat::Depth32Float,
+                    depth_write_enabled: true,
+                    depth_compare: wgpu::CompareFunction::Less,
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState {
+                        constant: (config.depth_bias * 1000.0).round() as i32,
+                        slope_scale: config.slope_bias,
+                        clamp: 0.0,
+                    },
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview: None,
+                cache: None,
+            });
+
+        let shadow_uniform_buffer = buffers.create(
+            gpu,
+            &acacia_gpu::BufferDescriptor {
+                label: "shadow_uniforms",
+                size: std::mem::size_of::<ShadowBuffer>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
+
+        Self {
+            pipeline,
+            light_vp_bg_layout,
+            model_bg_layout,
+            shadow_uniform_buffer,
+        }
+    }
+
+    /// Upload the `ShadowBuffer` uniforms to the GPU.
+    pub fn upload_shadow_uniforms(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &BufferStore,
+        state: &ShadowState,
+        config: &ShadowConfig,
+    ) {
+        let mut buf = ShadowBuffer {
+            light_vp: [[[0.0; 4]; 4]; MAX_CASCADES],
+            cascade_uv_rects: [[0.0; 4]; MAX_CASCADES],
+            split_depths: [0.0; MAX_CASCADES],
+            cascade_count: state.cascades.len().min(MAX_CASCADES) as u32,
+            local_shadow_count: state.local_shadows.len().min(MAX_LOCAL_SHADOW_SLOTS) as u32,
+            bias: config.depth_bias,
+            normal_bias: config.normal_bias,
+            filter_radius: config.filter_radius,
+            _padding: [0; 3],
+            local_light_vp: [[[0.0; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
+            local_uv_rects: [[0.0; 4]; MAX_LOCAL_SHADOW_SLOTS],
+        };
+
+        for (i, cascade) in state.cascades.iter().enumerate().take(MAX_CASCADES) {
+            buf.light_vp[i] = cascade.view_proj.to_cols_array_2d();
+            buf.cascade_uv_rects[i] = cascade.uv_rect;
+            buf.split_depths[i] = cascade.split_depth;
+        }
+
+        for (i, local_shadow) in state
+            .local_shadows
+            .iter()
+            .enumerate()
+            .take(MAX_LOCAL_SHADOW_SLOTS)
+        {
+            buf.local_light_vp[i] = local_shadow.view_proj.to_cols_array_2d();
+            buf.local_uv_rects[i] = local_shadow.uv_rect;
+        }
+
+        buffers
+            .write(gpu, self.shadow_uniform_buffer, 0, bytemuck::bytes_of(&buf))
+            .expect("failed to upload shadow uniforms");
+    }
+}
+
+/// Compute the 8 corners of a frustum sub-slice between `near_split` and
+/// `far_split` in world space, given the inverse view-projection matrix.
+fn frustum_corners_world(inv_view_proj: Mat4, near_ndc: f32, far_ndc: f32) -> [Vec3; 8] {
+    let ndc_corners = [
+        Vec4::new(-1.0, -1.0, near_ndc, 1.0),
+        Vec4::new(1.0, -1.0, near_ndc, 1.0),
+        Vec4::new(-1.0, 1.0, near_ndc, 1.0),
+        Vec4::new(1.0, 1.0, near_ndc, 1.0),
+        Vec4::new(-1.0, -1.0, far_ndc, 1.0),
+        Vec4::new(1.0, -1.0, far_ndc, 1.0),
+        Vec4::new(-1.0, 1.0, far_ndc, 1.0),
+        Vec4::new(1.0, 1.0, far_ndc, 1.0),
+    ];
+
+    let mut world_corners = [Vec3::ZERO; 8];
+    for (i, ndc) in ndc_corners.iter().enumerate() {
+        let world = inv_view_proj * *ndc;
+        world_corners[i] = world.truncate() / world.w;
+    }
+    world_corners
+}
+
+/// Convert a linear depth to an NDC depth value for a perspective projection.
+/// Uses the wgpu/Vulkan convention where NDC z is in [0, 1].
+fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
+    // For perspective_rh with depth [0,1]: z_ndc = far * (1 - near/depth) / (far - near)
+    far * (1.0 - near / depth) / (far - near)
+}
+
+/// System that runs in `Phase::PreRender` after camera uniforms are uploaded.
+/// Computes cascade data from the active camera and primary directional light.
+pub fn prepare_shadows(
+    cameras: Query<'_, (&Camera, &GlobalTransform)>,
+    directional_lights: Query<'_, (&DirectionalLight, &GlobalTransform)>,
+    point_lights: Query<'_, (&PointLight, &GlobalTransform)>,
+    spot_lights: Query<'_, (&SpotLight, &GlobalTransform)>,
+    config: Option<Res<ShadowConfig>>,
+    state: Option<ResMut<ShadowState>>,
+    shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,
+    gpu: Option<Res<GpuDevice>>,
+    buffers: Option<Res<BufferStore>>,
+    light_buffer: Option<ResMut<LightBuffer>>,
+) {
+    let (Some(config), Some(mut state), Some(shadow_pipeline), Some(gpu), Some(buffers)) =
+        (config, state, shadow_pipeline, gpu, buffers)
+    else {
+        return;
+    };
+
+    state.cascades.clear();
+    state.local_shadows.clear();
+
+    let active_camera = cameras
+        .iter()
+        .filter(|(c, _)| c.enabled)
+        .max_by_key(|(c, _)| c.priority);
+    let csm_light = directional_lights.iter().find(|(l, _)| l.enabled);
+    let atlas_size = config.atlas_size.max(1);
+
+    let cascade_count = if active_camera.is_some() && csm_light.is_some() {
+        config
+            .cascade_count
+            .clamp(1, MAX_CASCADES as u32)
+            .min(atlas_size)
+    } else {
+        0
+    };
+
+    let mut planned_local_slots = 0u32;
+    for (light, _) in point_lights.iter() {
+        if light.enabled
+            && planned_local_slots + POINT_SHADOW_FACE_COUNT <= MAX_LOCAL_SHADOW_SLOTS as u32
+        {
+            planned_local_slots += POINT_SHADOW_FACE_COUNT;
+        }
+    }
+    for (light, _) in spot_lights.iter() {
+        if light.enabled && planned_local_slots < MAX_LOCAL_SHADOW_SLOTS as u32 {
+            planned_local_slots += 1;
+        }
+    }
+
+    let layout = compute_shadow_atlas_layout(atlas_size, cascade_count + planned_local_slots);
+
+    if let (Some((camera, cam_transform)), Some((_, light_transform))) = (active_camera, csm_light)
+    {
+        let light_dir = (light_transform.rotation * Vec3::NEG_Z).normalize();
+        state.light_direction = light_dir;
+
+        let near = camera.near();
+        let far = camera.far().min(config.max_distance).max(near + 0.001);
+        let splits = compute_cascade_splits(near, far, cascade_count, config.cascade_split_lambda);
+
+        let view = camera.view_matrix(cam_transform);
+        let proj = camera.projection_matrix();
+        let view_proj = proj * view;
+        let inv_view_proj = view_proj.inverse();
+
+        for i in 0..cascade_count as usize {
+            let split_near = splits[i];
+            let split_far = splits[i + 1];
+
+            let near_ndc = linear_depth_to_ndc(split_near, near, far);
+            let far_ndc = linear_depth_to_ndc(split_far, near, far);
+            let corners = frustum_corners_world(inv_view_proj, near_ndc, far_ndc);
+
+            let vp = compute_cascade_view_proj(light_dir, &corners);
+            let tile_index = i as u32;
+
+            state.cascades.push(CascadeData {
+                view_proj: vp,
+                split_depth: split_far,
+                viewport: shadow_tile_viewport(layout, tile_index),
+                uv_rect: shadow_tile_uv_rect(layout, tile_index),
+            });
+        }
+    }
+
+    let mut gpu_lights = Vec::with_capacity(MAX_LIGHTS);
+    let mut assigned_directional_shadow = false;
+
+    for (light, transform) in directional_lights.iter() {
+        if !light.enabled {
+            continue;
+        }
+        if gpu_lights.len() >= MAX_LIGHTS {
+            break;
+        }
+
+        let direction = transform.rotation * -Vec3::Z;
+        let mut gpu_light = GpuLight {
+            position_range: [0.0, 0.0, 0.0, 0.0],
+            direction_type: [direction.x, direction.y, direction.z, 0.0],
+            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            spot_angles: [0.0, 0.0, 0.0, 0.0],
+        }
+        .without_shadow();
+
+        if !assigned_directional_shadow && cascade_count > 0 {
+            gpu_light = gpu_light.with_shadow_slot(0, cascade_count);
+            assigned_directional_shadow = true;
+        }
+
+        gpu_lights.push(gpu_light);
+    }
+
+    let mut next_local_shadow_slot = 0u32;
+    for (light, transform) in point_lights.iter() {
+        if !light.enabled {
+            continue;
+        }
+        if gpu_lights.len() >= MAX_LIGHTS {
+            break;
+        }
+
+        let light_index = gpu_lights.len() as u32;
+        let position = transform.position;
+        let mut gpu_light = GpuLight {
+            position_range: [position.x, position.y, position.z, light.range],
+            direction_type: [0.0, 0.0, 0.0, 1.0],
+            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            spot_angles: [0.0, 0.0, 0.0, 0.0],
+        }
+        .without_shadow();
+
+        if next_local_shadow_slot + POINT_SHADOW_FACE_COUNT <= MAX_LOCAL_SHADOW_SLOTS as u32 {
+            let slot_start = next_local_shadow_slot;
+            for face_index in 0..POINT_SHADOW_FACE_COUNT {
+                let local_slot = slot_start + face_index;
+                let tile_index = cascade_count + local_slot;
+                state.local_shadows.push(LocalShadowData {
+                    view_proj: compute_point_light_view_proj(position, face_index, light.range),
+                    viewport: shadow_tile_viewport(layout, tile_index),
+                    uv_rect: shadow_tile_uv_rect(layout, tile_index),
+                    light_index,
+                    face_index,
+                    kind: LocalShadowKind::PointFace,
+                });
+            }
+            next_local_shadow_slot += POINT_SHADOW_FACE_COUNT;
+            gpu_light = gpu_light.with_shadow_slot(slot_start, POINT_SHADOW_FACE_COUNT);
+        }
+
+        gpu_lights.push(gpu_light);
+    }
+
+    for (light, transform) in spot_lights.iter() {
+        if !light.enabled {
+            continue;
+        }
+        if gpu_lights.len() >= MAX_LIGHTS {
+            break;
+        }
+
+        let light_index = gpu_lights.len() as u32;
+        let position = transform.position;
+        let direction = transform.rotation * -Vec3::Z;
+        let mut gpu_light = GpuLight {
+            position_range: [position.x, position.y, position.z, light.range],
+            direction_type: [direction.x, direction.y, direction.z, 2.0],
+            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
+        }
+        .without_shadow();
+
+        if next_local_shadow_slot < MAX_LOCAL_SHADOW_SLOTS as u32 {
+            let slot_start = next_local_shadow_slot;
+            let tile_index = cascade_count + slot_start;
+            state.local_shadows.push(LocalShadowData {
+                view_proj: compute_spot_light_view_proj(
+                    position,
+                    direction,
+                    light.outer_angle,
+                    light.range,
+                ),
+                viewport: shadow_tile_viewport(layout, tile_index),
+                uv_rect: shadow_tile_uv_rect(layout, tile_index),
+                light_index,
+                face_index: 0,
+                kind: LocalShadowKind::Spot,
+            });
+            next_local_shadow_slot += 1;
+            gpu_light = gpu_light.with_shadow_slot(slot_start, 1);
+        }
+
+        gpu_lights.push(gpu_light);
+    }
+
+    if let Some(mut light_buffer) = light_buffer {
+        light_buffer.upload_lights(&gpu, &buffers, &gpu_lights);
+    }
+
+    shadow_pipeline.upload_shadow_uniforms(&gpu, &buffers, &state, &config);
+}
+
+/// Shadow map depth passes for directional cascades and local lights.
+///
+/// This feature produces the `shadow_atlas` depth resource. It runs before
+/// the deferred lighting pass so that shadow data is available.
+///
+/// Directional lights use cascades. Point lights use six atlas tiles and spot
+/// lights use one atlas tile. The actual depth rendering into the atlas is
+/// performed per shadow tile.
+pub struct ShadowFeature;
+
+impl RenderFeature for ShadowFeature {
+    fn id(&self) -> &'static str {
+        "acacia::shadow_csm"
+    }
+
+    fn name(&self) -> &str {
+        "Shadow Maps"
+    }
+
+    fn description(&self) -> &str {
+        "Shadow map depth passes for directional, point, and spot lights"
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Depth("shadow_atlas".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        let atlas_size = _world
+            .get_resource::<ShadowConfig>()
+            .map(|config| config.atlas_size)
+            .unwrap_or_else(|| ShadowConfig::default().atlas_size);
+
+        graph.add_pass("shadow_csm", |b| {
+            b.write_depth_region(
+                "shadow_atlas",
+                wgpu::TextureFormat::Depth32Float,
+                wgpu::Extent3d {
+                    width: atlas_size,
+                    height: atlas_size,
+                    depth_or_array_layers: 1,
+                },
+            );
+            b.set_execute_with_world(|ctx, world, res| {
+                let Some(shadow_state) = world.get_resource::<ShadowState>() else {
+                    return;
+                };
+                let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
+                    return;
+                };
+                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                    return;
+                };
+                let indirect_args = world
+                    .get_resource::<IndirectDrawBuffer>()
+                    .and_then(|indirect| indirect.gpu_buffer())
+                    .and_then(|handle| res.buffers.get(handle).ok());
+
+                if (shadow_state.cascades.is_empty() && shadow_state.local_shadows.is_empty())
+                    || (draw_lists.gbuffer.is_empty()
+                        && draw_lists.unlit.is_empty()
+                        && draw_lists.lit.is_empty()
+                        && draw_lists.stylized.is_empty())
+                {
+                    return;
+                }
+
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(&shadow_pipeline.pipeline);
+
+                let shadow_views = shadow_state
+                    .cascades
+                    .iter()
+                    .map(|cascade| (cascade.view_proj, cascade.viewport))
+                    .chain(
+                        shadow_state
+                            .local_shadows
+                            .iter()
+                            .map(|shadow| (shadow.view_proj, shadow.viewport)),
+                    );
+
+                for (vp, viewport) in shadow_views {
+                    let [x, y, w, h] = viewport;
+
+                    pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(x, y, w, h);
+
+                    let vp_data = vp.to_cols_array_2d();
+                    let vp_bytes = bytemuck::bytes_of(&vp_data);
+                    let vp_buffer =
+                        res.gpu
+                            .device()
+                            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                                label: Some("shadow_cascade_vp"),
+                                contents: vp_bytes,
+                                usage: wgpu::BufferUsages::UNIFORM,
+                            });
+
+                    let light_vp_bg =
+                        res.gpu
+                            .device()
+                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                                label: Some("shadow_light_vp"),
+                                layout: &shadow_pipeline.light_vp_bg_layout,
+                                entries: &[wgpu::BindGroupEntry {
+                                    binding: 0,
+                                    resource: vp_buffer.as_entire_binding(),
+                                }],
+                            });
+
+                    pass.set_bind_group(0, &light_vp_bg, &[]);
+
+                    for cmd in draw_lists
+                        .gbuffer
+                        .iter()
+                        .chain(draw_lists.unlit.iter())
+                        .chain(draw_lists.lit.iter())
+                        .chain(draw_lists.stylized.iter())
+                    {
+                        if !cmd.casts_shadows
+                            || !cmd.material_passes.contains(MaterialPassMask::SHADOW)
+                        {
+                            continue;
+                        }
+                        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
+                            continue;
+                        };
+                        pass.set_bind_group(1, model_bg, &[]);
+
+                        let vertex_buffer = cmd.vertex_buffer();
+                        let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                            continue;
+                        };
+                        pass.set_vertex_buffer(0, vb.slice(..));
+
+                        let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                            continue;
+                        };
+                        pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+
+                        if let (Some(indirect_buffer), Some(offset)) =
+                            (indirect_args, cmd.indirect_args_offset)
+                        {
+                            pass.draw_indexed_indirect(indirect_buffer, offset);
+                        } else {
+                            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                        }
+                    }
+                }
+            });
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shadow_feature_id() {
+        let feature = ShadowFeature;
+        assert_eq!(feature.id(), "acacia::shadow_csm");
+    }
+
+    #[test]
+    fn shadow_feature_produces_depth() {
+        let feature = ShadowFeature;
+        let produces = feature.produces();
+        assert_eq!(produces.len(), 1);
+        assert_eq!(produces[0], PipelineSlot::Depth("shadow_atlas".into()));
+    }
+
+    #[test]
+    fn shadow_feature_requires_nothing() {
+        let feature = ShadowFeature;
+        assert!(feature.requires().is_empty());
+    }
+
+    #[test]
+    fn shadow_feature_builds_pass() {
+        let feature = ShadowFeature;
+        let mut graph = RenderGraph::new(1920, 1080);
+        let world = World::new();
+        feature.build(&mut graph, &world);
+        assert_eq!(graph.pass_count(), 1);
+        assert_eq!(graph.resource_count(), 1);
+    }
+
+    #[test]
+    fn shadow_feature_is_active_by_default() {
+        let feature = ShadowFeature;
+        assert!(feature.is_active());
+    }
+
+    #[test]
+    fn frustum_corners_at_identity_are_finite() {
+        let inv_vp = Mat4::IDENTITY;
+        let corners = frustum_corners_world(inv_vp, 0.0, 1.0);
+        for corner in &corners {
+            assert!(corner.x.is_finite());
+            assert!(corner.y.is_finite());
+            assert!(corner.z.is_finite());
+        }
+    }
+
+    #[test]
+    fn linear_depth_to_ndc_boundaries() {
+        let near = 0.1;
+        let far = 100.0;
+        let ndc_near = linear_depth_to_ndc(near, near, far);
+        let ndc_far = linear_depth_to_ndc(far, near, far);
+        assert!(
+            (ndc_near - 0.0).abs() < 1e-5,
+            "near NDC should be ~0: {ndc_near}"
+        );
+        assert!(
+            (ndc_far - 1.0).abs() < 1e-5,
+            "far NDC should be ~1: {ndc_far}"
+        );
+    }
+}

@@ -1,0 +1,34 @@
+#nullable enable
+using System.Numerics;
+
+namespace Acacia.Engine;
+
+/// <summary>Controls cursor appearance, visibility, and lock state.</summary>
+public static class Cursor
+{
+    /// <summary>
+    /// Set a custom cursor image. Pass null texture to restore the OS default cursor.
+    /// </summary>
+    /// <param name="texture">Texture2D for the cursor image (max 256x256; recommended 32x32 or 64x64).</param>
+    /// <param name="hotspot">Pixel offset within the texture that represents the click point.</param>
+    /// <param name="mode">Auto selects hardware cursor when supported, ForceSoftware always renders via the engine.</param>
+    public static void SetCursor(Texture2D? texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
+    {
+        NativeMethods.acacia_cursor_set_custom(
+            texture?.Handle ?? 0, hotspot.X, hotspot.Y, (byte)mode);
+    }
+
+    /// <summary>Whether the cursor is visible.</summary>
+    public static bool Visible
+    {
+        get => Window.Main.CursorVisible;
+        set => Window.Main.CursorVisible = value;
+    }
+
+    /// <summary>The cursor lock mode.</summary>
+    public static CursorLockMode LockMode
+    {
+        get => Window.Main.CursorLockMode;
+        set => Window.Main.CursorLockMode = value;
+    }
+}

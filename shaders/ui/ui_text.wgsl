@@ -1,0 +1,52 @@
+// ui/ui_text.wgsl - Glyph atlas text rendering for UI elements
+
+struct UiTextInstance {
+    position: vec2<f32>,
+    size: vec2<f32>,
+    uv_min: vec2<f32>,
+    uv_max: vec2<f32>,
+    color: vec4<f32>,
+}
+
+@group(0) @binding(0) var<uniform> view: mat4x4<f32>;
+@group(0) @binding(1) var<storage, read> instances: array<UiTextInstance>;
+@group(1) @binding(0) var glyph_atlas: texture_2d<f32>;
+@group(1) @binding(1) var atlas_sampler: sampler;
+
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+}
+
+@vertex
+fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
+    let instance_id = idx / 6u;
+    let vertex_id = idx % 6u;
+    let inst = instances[instance_id];
+
+    var corner: vec2<f32>;
+    switch vertex_id {
+        case 0u: { corner = vec2<f32>(0.0, 0.0); }
+        case 1u: { corner = vec2<f32>(1.0, 0.0); }
+        case 2u: { corner = vec2<f32>(0.0, 1.0); }
+        case 3u: { corner = vec2<f32>(1.0, 0.0); }
+        case 4u: { corner = vec2<f32>(1.0, 1.0); }
+        default: { corner = vec2<f32>(0.0, 1.0); }
+    }
+
+    let world_pos = inst.position + corner * inst.size;
+    let uv = mix(inst.uv_min, inst.uv_max, corner);
+
+    var out: VertexOutput;
+    out.clip_position = view * vec4<f32>(world_pos, 0.0, 1.0);
+    out.uv = uv;
+    out.color = inst.color;
+    return out;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let alpha = textureSample(glyph_atlas, atlas_sampler, in.uv).r;
+    return vec4<f32>(in.color.rgb * alpha, in.color.a * alpha);
+}

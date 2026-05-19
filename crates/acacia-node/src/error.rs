@@ -1,0 +1,40 @@
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum NodeError {
+    #[error("TOML parse error: {0}")]
+    TomlParse(#[from] toml::de::Error),
+
+    #[error("TOML serialization error: {0}")]
+    TomlSerialize(#[from] toml::ser::Error),
+
+    #[error("missing parent UUID: {0}")]
+    MissingParent(uuid::Uuid),
+
+    #[error("unknown component: {0}")]
+    UnknownComponent(String),
+
+    #[error("component deserialization error: {component}: {message}")]
+    ComponentDeserialize { component: String, message: String },
+
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("duplicate UUID: {0}")]
+    DuplicateUuid(uuid::Uuid),
+
+    #[error("cyclic instance detected: {0}")]
+    CyclicInstance(String),
+
+    #[error("binary serialization error: {0}")]
+    BinarySer(String),
+
+    #[error("binary deserialization error: {0}")]
+    BinaryDe(String),
+
+    #[error("duplicate node ID: {0} is already loaded")]
+    DuplicateNodeId(uuid::Uuid),
+
+    #[error("node file must have exactly 1 root node, found {0}")]
+    InvalidRootCount(usize),
+}

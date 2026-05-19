@@ -1,0 +1,455 @@
+use std::any::Any;
+use std::collections::HashMap;
+
+use acacia_core::AssetId;
+use acacia_ecs::Resource;
+use acacia_gpu::{
+    BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
+    Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
+};
+use acacia_image::Image;
+use acacia_loader::Handle;
+use acacia_render::MaterialId;
+
+/// Alpha blending/cutoff mode.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AlphaMode {
+    Opaque,
+    Cutoff(f32),
+    Blend,
+}
+
+/// Built-in GPU pipeline family used by a material.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MaterialPipelineKind {
+    Unlit,
+    Lit,
+    Pbr,
+    Stylized,
+}
+
+pub const PBR_TEXTURE_BASE_COLOR: u32 = 1 << 0;
+pub const PBR_TEXTURE_NORMAL: u32 = 1 << 1;
+pub const PBR_TEXTURE_METALLIC_ROUGHNESS: u32 = 1 << 2;
+pub const PBR_TEXTURE_OCCLUSION: u32 = 1 << 3;
+pub const PBR_TEXTURE_EMISSIVE: u32 = 1 << 4;
+pub const PBR_TEXTURE_ALPHA: u32 = 1 << 5;
+pub const PBR_TEXTURE_SLOT_COUNT: usize = 6;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MaterialTextureBindings {
+    pub base: TextureHandle,
+    pub normal: TextureHandle,
+    pub metallic_roughness: TextureHandle,
+    pub occlusion: TextureHandle,
+    pub emissive: TextureHandle,
+    pub alpha: TextureHandle,
+    pub sampler: SamplerHandle,
+    pub ready_mask: u32,
+    pub versions: [u64; PBR_TEXTURE_SLOT_COUNT],
+}
+
+impl MaterialTextureBindings {
+    pub fn base_ready(self) -> bool {
+        self.ready_mask & PBR_TEXTURE_BASE_COLOR != 0
+    }
+}
+
+/// Explicit render-pass participation bitset for a material.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MaterialPassMask(u32);
+
+impl MaterialPassMask {
+    pub const NONE: Self = Self(0);
+    pub const DEPTH: Self = Self(1 << 0);
+    pub const SHADOW: Self = Self(1 << 1);
+    pub const FORWARD: Self = Self(1 << 2);
+    pub const GBUFFER: Self = Self(1 << 3);
+    pub const TRANSPARENT: Self = Self(1 << 4);
+
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
+
+    pub const fn contains(self, pass: Self) -> bool {
+        self.0 & pass.0 == pass.0
+    }
+
+    pub const fn union(self, pass: Self) -> Self {
+        Self(self.0 | pass.0)
+    }
+}
+
+/// Native material pass metadata used for routing and validation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MaterialPassInfo {
+    pub pipeline: MaterialPipelineKind,
+    pub alpha_mode: AlphaMode,
+    pub passes: MaterialPassMask,
+}
+
+impl MaterialPassInfo {
+    pub fn for_builtin(pipeline: MaterialPipelineKind, alpha_mode: AlphaMode) -> Self {
+        let opaque_depth = MaterialPassMask::DEPTH.union(MaterialPassMask::SHADOW);
+        let passes = match (pipeline, alpha_mode) {
+            (MaterialPipelineKind::Unlit, AlphaMode::Blend)
+            | (MaterialPipelineKind::Lit, AlphaMode::Blend)
+            | (MaterialPipelineKind::Stylized, AlphaMode::Blend) => {
+                MaterialPassMask::FORWARD.union(MaterialPassMask::TRANSPARENT)
+            }
+            (MaterialPipelineKind::Unlit, _)
+            | (MaterialPipelineKind::Lit, _)
+            | (MaterialPipelineKind::Stylized, _) => opaque_depth.union(MaterialPassMask::FORWARD),
+            (MaterialPipelineKind::Pbr, AlphaMode::Blend) => MaterialPassMask::TRANSPARENT,
+            (MaterialPipelineKind::Pbr, _) => opaque_depth.union(MaterialPassMask::GBUFFER),
+        };
+
+        Self {
+            pipeline,
+            alpha_mode,
+            passes,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MaterialGpuSignature {
+    pub pipeline: MaterialPipelineKind,
+    pub alpha_mode: u32,
+    pub alpha_cutoff_bits: u32,
+    pub base_texture: Option<AssetId>,
+    pub normal_texture: Option<AssetId>,
+    pub metallic_roughness_texture: Option<AssetId>,
+    pub occlusion_texture: Option<AssetId>,
+    pub emissive_texture: Option<AssetId>,
+    pub alpha_texture: Option<AssetId>,
+    pub runtime_texture: Option<u64>,
+    pub texture_ready: bool,
+    pub texture_version: u64,
+    pub texture_ready_mask: u32,
+    pub texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
+    pub values: [u32; 16],
+}
+
+impl MaterialGpuSignature {
+    pub fn new(
+        pipeline: MaterialPipelineKind,
+        alpha_mode: AlphaMode,
+        base_texture: Option<AssetId>,
+        runtime_texture: Option<u64>,
+        texture_ready: bool,
+        texture_version: u64,
+        values: &[f32],
+    ) -> Self {
+        let mut texture_versions = [0; PBR_TEXTURE_SLOT_COUNT];
+        texture_versions[0] = texture_version;
+        let texture_ready_mask = if texture_ready {
+            PBR_TEXTURE_BASE_COLOR
+        } else {
+            0
+        };
+        Self::new_with_texture_maps(
+            pipeline,
+            alpha_mode,
+            base_texture,
+            None,
+            None,
+            None,
+            None,
+            None,
+            runtime_texture,
+            texture_ready,
+            texture_version,
+            texture_ready_mask,
+            texture_versions,
+            values,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_texture_maps(
+        pipeline: MaterialPipelineKind,
+        alpha_mode: AlphaMode,
+        base_texture: Option<AssetId>,
+        normal_texture: Option<AssetId>,
+        metallic_roughness_texture: Option<AssetId>,
+        occlusion_texture: Option<AssetId>,
+        emissive_texture: Option<AssetId>,
+        alpha_texture: Option<AssetId>,
+        runtime_texture: Option<u64>,
+        texture_ready: bool,
+        texture_version: u64,
+        texture_ready_mask: u32,
+        texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
+        values: &[f32],
+    ) -> Self {
+        let (alpha_mode, alpha_cutoff_bits) = match alpha_mode {
+            AlphaMode::Opaque => (0, 0),
+            AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
+            AlphaMode::Blend => (2, 0),
+        };
+        let mut packed = [0; 16];
+        for (index, value) in values.iter().take(packed.len()).enumerate() {
+            packed[index] = value.to_bits();
+        }
+
+        Self {
+            pipeline,
+            alpha_mode,
+            alpha_cutoff_bits,
+            base_texture,
+            normal_texture,
+            metallic_roughness_texture,
+            occlusion_texture,
+            emissive_texture,
+            alpha_texture,
+            runtime_texture,
+            texture_ready,
+            texture_version,
+            texture_ready_mask,
+            texture_versions,
+            values: packed,
+        }
+    }
+}
+
+/// Marker trait for materials. Enables type-erased storage in MaterialStore.
+pub trait Material: Send + Sync + 'static {
+    fn as_any(&self) -> &dyn Any;
+    fn as_any_mut(&mut self) -> &mut dyn Any;
+    fn pipeline_kind(&self) -> MaterialPipelineKind;
+    fn alpha_mode(&self) -> AlphaMode;
+    fn base_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
+        None
+    }
+    fn normal_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn metallic_roughness_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn occlusion_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn emissive_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn alpha_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+
+    fn pass_info(&self) -> MaterialPassInfo {
+        MaterialPassInfo::for_builtin(self.pipeline_kind(), self.alpha_mode())
+    }
+
+    fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
+        MaterialGpuSignature::new(
+            self.pipeline_kind(),
+            self.alpha_mode(),
+            self.base_texture().map(Handle::id),
+            self.base_runtime_texture().map(|texture| texture.to_bits()),
+            texture_ready,
+            texture_version,
+            &[],
+        )
+    }
+
+    fn gpu_signature_for_textures(
+        &self,
+        texture_bindings: &MaterialTextureBindings,
+    ) -> MaterialGpuSignature {
+        self.gpu_signature(texture_bindings.base_ready(), texture_bindings.versions[0])
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn create_gpu_bind_group(
+        &self,
+        _gpu: &GpuDevice,
+        _buffers: &mut BufferStore,
+        _bind_groups: &mut BindGroupStore,
+        _textures: &TextureStore,
+        _samplers: &SamplerCache,
+        _layout: BindGroupLayoutHandle,
+        _texture: TextureHandle,
+        _sampler: SamplerHandle,
+        _texture_ready: bool,
+    ) -> Option<(BufferHandle, BindGroupHandle)> {
+        None
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn create_gpu_bind_group_with_textures(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture_bindings: MaterialTextureBindings,
+    ) -> Option<(BufferHandle, BindGroupHandle)> {
+        self.create_gpu_bind_group(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            texture_bindings.base,
+            texture_bindings.sampler,
+            texture_bindings.base_ready(),
+        )
+    }
+}
+
+/// ECS resource mapping MaterialId to type-erased materials.
+pub struct MaterialStore {
+    materials: HashMap<MaterialId, Box<dyn Material>>,
+}
+
+impl Resource for MaterialStore {}
+
+impl MaterialStore {
+    pub fn new() -> Self {
+        Self {
+            materials: HashMap::new(),
+        }
+    }
+
+    pub fn insert<M: Material>(&mut self, id: MaterialId, material: M) {
+        self.materials.insert(id, Box::new(material));
+    }
+
+    pub fn get<M: Material + 'static>(&self, id: MaterialId) -> Option<&M> {
+        self.materials
+            .get(&id)
+            .and_then(|mat| mat.as_any().downcast_ref::<M>())
+    }
+
+    pub fn get_mut<M: Material + 'static>(&mut self, id: MaterialId) -> Option<&mut M> {
+        self.materials
+            .get_mut(&id)
+            .and_then(|mat| mat.as_any_mut().downcast_mut::<M>())
+    }
+
+    pub fn remove(&mut self, id: MaterialId) -> bool {
+        self.materials.remove(&id).is_some()
+    }
+
+    pub fn contains(&self, id: MaterialId) -> bool {
+        self.materials.contains_key(&id)
+    }
+
+    pub fn pass_info(&self, id: MaterialId) -> Option<MaterialPassInfo> {
+        self.materials.get(&id).map(|mat| mat.pass_info())
+    }
+
+    pub fn material(&self, id: MaterialId) -> Option<&dyn Material> {
+        self.materials.get(&id).map(Box::as_ref)
+    }
+}
+
+impl Default for MaterialStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::AssetId;
+
+    struct MatA {
+        pub value: f32,
+    }
+    impl Material for MatA {
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+        fn as_any_mut(&mut self) -> &mut dyn Any {
+            self
+        }
+        fn pipeline_kind(&self) -> MaterialPipelineKind {
+            MaterialPipelineKind::Unlit
+        }
+        fn alpha_mode(&self) -> AlphaMode {
+            AlphaMode::Opaque
+        }
+    }
+
+    struct MatB;
+    impl Material for MatB {
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+        fn as_any_mut(&mut self) -> &mut dyn Any {
+            self
+        }
+        fn pipeline_kind(&self) -> MaterialPipelineKind {
+            MaterialPipelineKind::Lit
+        }
+        fn alpha_mode(&self) -> AlphaMode {
+            AlphaMode::Opaque
+        }
+    }
+
+    #[test]
+    fn insert_and_get() {
+        let mut store = MaterialStore::new();
+        let id = MaterialId(AssetId::new());
+        store.insert(id, MatA { value: 42.0 });
+        let got = store.get::<MatA>(id).unwrap();
+        assert_eq!(got.value, 42.0);
+    }
+
+    #[test]
+    fn get_wrong_type_returns_none() {
+        let mut store = MaterialStore::new();
+        let id = MaterialId(AssetId::new());
+        store.insert(id, MatA { value: 1.0 });
+        assert!(store.get::<MatB>(id).is_none());
+    }
+
+    #[test]
+    fn contains_works() {
+        let mut store = MaterialStore::new();
+        let id = MaterialId(AssetId::new());
+        assert!(!store.contains(id));
+        store.insert(id, MatA { value: 0.0 });
+        assert!(store.contains(id));
+    }
+
+    #[test]
+    fn remove_works() {
+        let mut store = MaterialStore::new();
+        let id = MaterialId(AssetId::new());
+        store.insert(id, MatA { value: 0.0 });
+        assert!(store.remove(id));
+        assert!(!store.contains(id));
+        assert!(!store.remove(id));
+    }
+
+    #[test]
+    fn pass_info_is_available_without_downcasting() {
+        let mut store = MaterialStore::new();
+        let id = MaterialId(AssetId::new());
+        store.insert(id, MatA { value: 0.0 });
+
+        let info = store.pass_info(id).unwrap();
+        assert_eq!(info.pipeline, MaterialPipelineKind::Unlit);
+        assert!(info.passes.contains(MaterialPassMask::FORWARD));
+        assert!(info.passes.contains(MaterialPassMask::SHADOW));
+    }
+
+    #[test]
+    fn blend_material_passes_are_transparent_and_not_shadow_casters() {
+        let info = MaterialPassInfo::for_builtin(MaterialPipelineKind::Lit, AlphaMode::Blend);
+        assert!(info.passes.contains(MaterialPassMask::FORWARD));
+        assert!(info.passes.contains(MaterialPassMask::TRANSPARENT));
+        assert!(!info.passes.contains(MaterialPassMask::SHADOW));
+    }
+}

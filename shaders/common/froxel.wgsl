@@ -1,0 +1,44 @@
+// common/froxel.wgsl - Frustum-aligned voxel (froxel) coordinate math
+
+struct FroxelParams {
+    grid_size: vec3<u32>,  // x, y, z grid dimensions
+    near: f32,
+    far: f32,
+    inv_proj: mat4x4<f32>,
+    viewport_size: vec2<f32>,
+    _padding: vec2<f32>,
+};
+
+/// Convert a froxel grid coordinate to a world-space position at the center of the froxel cell.
+fn froxel_to_world(froxel: vec3<u32>, params: FroxelParams) -> vec3<f32> {
+    let uv = (vec2<f32>(froxel.xy) + 0.5) / vec2<f32>(params.grid_size.xy);
+    let depth_slice = (f32(froxel.z) + 0.5) / f32(params.grid_size.z);
+
+    // Exponential depth distribution for better near-field precision
+    let linear_depth = params.near * pow(params.far / params.near, depth_slice);
+
+    // Reconstruct view-space position
+    let ndc_xy = uv * 2.0 - 1.0;
+    let view_pos = params.inv_proj * vec4<f32>(ndc_xy, 0.5, 1.0);
+    let view_dir = normalize(view_pos.xyz / view_pos.w);
+    let view_point = view_dir * linear_depth / (-view_dir.z);
+
+    return view_point;
+}
+
+/// Convert a screen UV and view-space Z to the froxel grid index.
+fn world_to_froxel(screen_uv: vec2<f32>, view_z: f32, params: FroxelParams) -> vec3<u32> {
+    // Screen-space XY
+    let grid_xy = vec2<u32>(screen_uv * vec2<f32>(params.grid_size.xy));
+
+    // Exponential depth slicing
+    let t = log((-view_z) / params.near) / log(params.far / params.near);
+    let grid_z = u32(clamp(t * f32(params.grid_size.z), 0.0, f32(params.grid_size.z - 1u)));
+
+    return vec3<u32>(grid_xy, grid_z);
+}
+
+/// Compute the linear index into the flat froxel buffer.
+fn froxel_linear_index(coord: vec3<u32>, grid_size: vec3<u32>) -> u32 {
+    return coord.z * grid_size.x * grid_size.y + coord.y * grid_size.x + coord.x;
+}

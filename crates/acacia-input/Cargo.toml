@@ -1,0 +1,25 @@
+[package]
+name = "acacia-input"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = ["gilrs"]
+gilrs = ["dep:gilrs"]
+test-support = []
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs" }
+gilrs = { workspace = true, optional = true }
+hashbrown.workspace = true
+tracing.workspace = true
+serde.workspace = true
+smallvec.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+xxhash-rust.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+serde_json.workspace = true

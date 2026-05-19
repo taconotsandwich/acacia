@@ -1,0 +1,530 @@
+[[functions]]
+name = "acacia_material_create_unlit"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Insert an unlit material into the MaterialStore with the given UUID and base color."
+
+[[functions]]
+name = "acacia_material_create_lit"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+    { name = "shininess", type = "f32" },
+]
+doc = "Insert a lit material into the MaterialStore with the given UUID, base color, and shininess."
+
+[[functions]]
+name = "acacia_material_create_stylized"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Insert a stylized material into the MaterialStore with the given UUID and base color."
+
+[[functions]]
+name = "acacia_material_get_color"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+    { name = "out_a", type = "*mut f32" },
+]
+doc = "Read the base color of a material."
+
+[[functions]]
+name = "acacia_material_set_color"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Set the base color of a material."
+
+[[functions]]
+name = "acacia_material_get_base_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Read the base texture asset ID of a material. Writes an all-zero ID when no texture is assigned."
+
+[[functions]]
+name = "acacia_material_set_base_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Set the base texture asset ID of a material. Pass an all-zero ID to clear it."
+
+[[functions]]
+name = "acacia_material_get_normal_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Read the normal texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
+
+[[functions]]
+name = "acacia_material_set_normal_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Set the normal texture asset ID of a PBR material. Pass an all-zero ID to clear it."
+
+[[functions]]
+name = "acacia_material_get_metallic_roughness_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Read the metallic-roughness texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
+
+[[functions]]
+name = "acacia_material_set_metallic_roughness_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Set the metallic-roughness texture asset ID of a PBR material. Pass an all-zero ID to clear it."
+
+[[functions]]
+name = "acacia_material_get_occlusion_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Read the occlusion texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
+
+[[functions]]
+name = "acacia_material_set_occlusion_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Set the occlusion texture asset ID of a PBR material. Pass an all-zero ID to clear it."
+
+[[functions]]
+name = "acacia_material_get_emissive_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Read the emissive texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned."
+
+[[functions]]
+name = "acacia_material_set_emissive_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Set the emissive texture asset ID of a PBR material. Pass an all-zero ID to clear it."
+
+[[functions]]
+name = "acacia_material_get_normal_scale"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_value", type = "*mut f32" },
+]
+doc = "Read the normal texture scale of a PBR material."
+
+[[functions]]
+name = "acacia_material_set_normal_scale"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the normal texture scale of a PBR material."
+
+[[functions]]
+name = "acacia_material_get_occlusion_strength"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_value", type = "*mut f32" },
+]
+doc = "Read the occlusion texture strength of a PBR material."
+
+[[functions]]
+name = "acacia_material_set_occlusion_strength"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the occlusion texture strength of a PBR material."
+
+[[functions]]
+name = "acacia_material_get_emissive_strength"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_value", type = "*mut f32" },
+]
+doc = "Read the emissive texture strength of a PBR material."
+
+[[functions]]
+name = "acacia_material_set_emissive_strength"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the emissive texture strength of a PBR material."
+
+[[functions]]
+name = "acacia_material_get_stylized_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "slot", type = "u8" },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Read a stylized material texture slot. Slot 0=Normal, 1=Shade, 2=ShadeMask, 3=Matcap, 4=MatcapMask."
+
+[[functions]]
+name = "acacia_material_set_stylized_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "slot", type = "u8" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Set a stylized material texture slot. Pass an all-zero ID to clear it."
+
+[[functions]]
+name = "acacia_material_get_stylized_color"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "slot", type = "u8" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+    { name = "out_a", type = "*mut f32" },
+]
+doc = "Read a stylized material color slot. Slot 0=Shade, 1=Rim, 2=Outline."
+
+[[functions]]
+name = "acacia_material_set_stylized_color"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "slot", type = "u8" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Set a stylized material color slot."
+
+[[functions]]
+name = "acacia_material_get_stylized_scalar"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "slot", type = "u8" },
+    { name = "out_value", type = "*mut f32" },
+]
+doc = "Read a stylized material scalar slot."
+
+[[functions]]
+name = "acacia_material_set_stylized_scalar"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "slot", type = "u8" },
+    { name = "value", type = "f32" },
+]
+doc = "Set a stylized material scalar slot."
+
+[[functions]]
+name = "acacia_material_get_stylized_double_sided"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Read whether a stylized material renders double sided."
+
+[[functions]]
+name = "acacia_material_set_stylized_double_sided"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "value", type = "u8" },
+]
+doc = "Set whether a stylized material renders double sided."
+
+[[functions]]
+name = "acacia_material_get_base_runtime_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Read the runtime Texture2D handle assigned as the base texture. Writes zero when no runtime texture is assigned."
+
+[[functions]]
+name = "acacia_material_set_base_runtime_texture"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "handle", type = "u64" },
+]
+doc = "Set the runtime Texture2D handle assigned as the base texture. Passing zero clears it."
+
+[[functions]]
+name = "acacia_material_get_alpha_mode"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_mode", type = "*mut u8" },
+    { name = "out_cutoff", type = "*mut f32" },
+]
+doc = "Read the alpha mode (0=Opaque, 1=Cutoff, 2=Blend) and cutoff value of a material."
+
+[[functions]]
+name = "acacia_material_set_alpha_mode"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "mode", type = "u8" },
+    { name = "cutoff", type = "f32" },
+]
+doc = "Set the alpha mode of a material."
+
+[[functions]]
+name = "acacia_material_exists"
+returns = "u8"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+]
+doc = "Check whether a material exists in the MaterialStore. Returns 1 if present, 0 otherwise."
+
+[[functions]]
+name = "acacia_material_get_pipeline_kind"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_kind", type = "*mut u8" },
+]
+doc = "Read the material pipeline kind: 0=Unlit, 1=Lit, 2=Pbr, 3=Stylized."
+
+[[functions]]
+name = "acacia_material_destroy"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+]
+doc = "Remove a material from the MaterialStore."
+
+[[functions]]
+name = "acacia_material_get_tiling"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_x", type = "*mut f32" },
+    { name = "out_y", type = "*mut f32" },
+]
+doc = "Read the UV tiling of an unlit material."
+
+[[functions]]
+name = "acacia_material_set_tiling"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+]
+doc = "Set the UV tiling of an unlit material."
+
+[[functions]]
+name = "acacia_material_get_offset"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_x", type = "*mut f32" },
+    { name = "out_y", type = "*mut f32" },
+]
+doc = "Read the UV offset of an unlit material."
+
+[[functions]]
+name = "acacia_material_set_offset"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+]
+doc = "Set the UV offset of an unlit material."
+
+[[functions]]
+name = "acacia_material_create_pbr"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+    { name = "metallic", type = "f32" },
+    { name = "roughness", type = "f32" },
+]
+doc = "Insert a PBR material with the given UUID, base color, metallic, and roughness."
+
+[[functions]]
+name = "acacia_material_get_shininess"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_shininess", type = "*mut f32" },
+]
+doc = "Read the shininess value of a lit material."
+
+[[functions]]
+name = "acacia_material_set_shininess"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "shininess", type = "f32" },
+]
+doc = "Set the shininess value of a lit material."
+
+[[functions]]
+name = "acacia_material_get_metallic"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_metallic", type = "*mut f32" },
+]
+doc = "Read the metallic value of a PBR material."
+
+[[functions]]
+name = "acacia_material_set_metallic"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "metallic", type = "f32" },
+]
+doc = "Set the metallic value of a PBR material."
+
+[[functions]]
+name = "acacia_material_get_roughness"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_roughness", type = "*mut f32" },
+]
+doc = "Read the roughness value of a PBR material."
+
+[[functions]]
+name = "acacia_material_set_roughness"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "roughness", type = "f32" },
+]
+doc = "Set the roughness value of a PBR material."
+
+[[functions]]
+name = "acacia_material_get_emissive"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+]
+doc = "Read the emissive color of a PBR material."
+
+[[functions]]
+name = "acacia_material_set_emissive"
+returns = "StatusCode"
+params = [
+    { name = "id_lo", type = "u64" },
+    { name = "id_hi", type = "u64" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+]
+doc = "Set the emissive color of a PBR material."

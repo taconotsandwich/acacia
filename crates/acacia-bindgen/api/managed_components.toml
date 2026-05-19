@@ -1,0 +1,210 @@
+[[managed_components]]
+id = 0
+name = "Animator"
+csharp_type = "Animator"
+rust_probe = "world.get_component::<acacia_animation::components::Animator>(entity).is_some()"
+
+[[managed_components]]
+id = 1
+name = "AudioComponent"
+csharp_type = "AudioComponent"
+rust_probe = "world.get_component::<acacia_audio::AudioComponent>(entity).is_some()"
+
+[[managed_components]]
+id = 2
+name = "AudioListener"
+csharp_type = "AudioListener"
+rust_probe = "world.get_component::<acacia_audio::AudioListener>(entity).is_some()"
+
+[[managed_components]]
+id = 3
+name = "BoxCollider"
+csharp_type = "BoxCollider"
+csharp_bases = ["Collider"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Box { .. }))"
+
+[[managed_components]]
+id = 4
+name = "SphereCollider"
+csharp_type = "SphereCollider"
+csharp_bases = ["Collider"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Sphere { .. }))"
+
+[[managed_components]]
+id = 5
+name = "CapsuleCollider"
+csharp_type = "CapsuleCollider"
+csharp_bases = ["Collider"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Capsule { .. }))"
+
+[[managed_components]]
+id = 6
+name = "CylinderCollider"
+csharp_type = "CylinderCollider"
+csharp_bases = ["Collider"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Cylinder { .. }))"
+
+[[managed_components]]
+id = 7
+name = "ConeCollider"
+csharp_type = "ConeCollider"
+csharp_bases = ["Collider"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Cone { .. }))"
+
+[[managed_components]]
+id = 8
+name = "MeshCollider"
+csharp_type = "MeshCollider"
+csharp_bases = ["Collider"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::ConvexHull { .. } | acacia_physics::Collider::TriMesh { .. }))"
+
+[[managed_components]]
+id = 9
+name = "HeightfieldCollider"
+csharp_type = "HeightfieldCollider"
+csharp_bases = ["Collider"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Heightfield { .. }))"
+
+[[managed_components]]
+id = 10
+name = "CharacterController"
+csharp_type = "CharacterController"
+rust_probe = "world.get_component::<acacia_physics::CharacterController>(entity).is_some()"
+
+[[managed_components]]
+id = 11
+name = "Cloth"
+csharp_type = "Cloth"
+rust_probe = "world.get_component::<acacia_cloth::ClothData>(entity).is_some()"
+
+[[managed_components]]
+id = 12
+name = "Camera"
+csharp_type = "Camera"
+rust_probe = "world.get_component::<acacia_render::Camera>(entity).is_some()"
+
+[[managed_components]]
+id = 13
+name = "DirectionalLight"
+csharp_type = "DirectionalLight"
+rust_probe = "world.get_component::<acacia_render::DirectionalLight>(entity).is_some()"
+
+[[managed_components]]
+id = 14
+name = "PointLight"
+csharp_type = "PointLight"
+rust_probe = "world.get_component::<acacia_render::PointLight>(entity).is_some()"
+
+[[managed_components]]
+id = 15
+name = "SpotLight"
+csharp_type = "SpotLight"
+rust_probe = "world.get_component::<acacia_render::SpotLight>(entity).is_some()"
+
+[[managed_components]]
+id = 16
+name = "LineRenderer"
+csharp_type = "LineRenderer"
+csharp_bases = ["Renderer"]
+rust_probe = "world.get_component::<acacia_line::LineRendererData>(entity).is_some()"
+
+[[managed_components]]
+id = 17
+name = "TrailRenderer"
+csharp_type = "TrailRenderer"
+csharp_bases = ["Renderer"]
+rust_probe = "world.get_component::<acacia_line::TrailRendererData>(entity).is_some()"
+
+[[managed_components]]
+id = 18
+name = "MeshRenderer"
+csharp_type = "MeshRenderer"
+csharp_bases = ["Renderer"]
+rust_probe = "world.get_component::<acacia_render::MeshRenderer>(entity).is_some()"
+
+[[managed_components]]
+id = 27
+name = "MeshFilter"
+csharp_type = "MeshFilter"
+rust_probe = "world.get_component::<acacia_render::MeshFilter>(entity).is_some()"
+
+[[managed_components]]
+id = 28
+name = "Decal"
+csharp_type = "Decal"
+rust_probe = "world.get_component::<acacia_render::Decal>(entity).is_some()"
+
+[[managed_components]]
+id = 29
+name = "SkinnedMeshRenderer"
+csharp_type = "SkinnedMeshRenderer"
+csharp_bases = ["Renderer"]
+rust_probe = "world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()"
+
+[[managed_components]]
+id = 30
+name = "BillboardRenderer"
+csharp_type = "BillboardRenderer"
+csharp_bases = ["Renderer"]
+rust_probe = "world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()"
+
+[[managed_components]]
+id = 31
+name = "ParticleSystem"
+csharp_type = "ParticleSystem"
+csharp_bases = ["Renderer"]
+rust_probe = "world.get_component::<acacia_render::ParticleSystem>(entity).is_some()"
+
+[[managed_components]]
+id = 19
+name = "Rigidbody"
+csharp_type = "Rigidbody"
+rust_probe = "world.get_component::<acacia_physics::Rigidbody>(entity).is_some()"
+
+[[managed_components]]
+id = 20
+name = "UICanvas"
+csharp_type = "UICanvas"
+rust_probe = "world.get_component::<acacia_ui::UICanvas>(entity).is_some()"
+
+[[managed_components]]
+id = 21
+name = "FixedJoint"
+csharp_type = "FixedJoint"
+csharp_bases = ["Joint"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Fixed, .. }))"
+
+[[managed_components]]
+id = 22
+name = "RevoluteJoint"
+csharp_type = "RevoluteJoint"
+csharp_bases = ["Joint"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Revolute { .. }, .. }))"
+
+[[managed_components]]
+id = 23
+name = "PrismaticJoint"
+csharp_type = "PrismaticJoint"
+csharp_bases = ["Joint"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Prismatic { .. }, .. }))"
+
+[[managed_components]]
+id = 24
+name = "SphericalJoint"
+csharp_type = "SphericalJoint"
+csharp_bases = ["Joint"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Spherical { .. }, .. }))"
+
+[[managed_components]]
+id = 25
+name = "RopeJoint"
+csharp_type = "RopeJoint"
+csharp_bases = ["Joint"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Rope { .. }, .. }))"
+
+[[managed_components]]
+id = 26
+name = "SpringJoint"
+csharp_type = "SpringJoint"
+csharp_bases = ["Joint"]
+rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Spring { .. }, .. }))"

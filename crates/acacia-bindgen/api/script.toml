@@ -1,0 +1,115 @@
+[[functions]]
+name = "acacia_script_register_type"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "callback_mask", type = "u8" },
+]
+doc = "Register a script type with the engine."
+
+[[functions]]
+name = "acacia_script_register_field_blob"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "blob_size", type = "u32" },
+    { name = "blob_alignment", type = "u32" },
+]
+doc = "Register a script field blob layout with the engine."
+
+[[functions]]
+name = "acacia_script_set_dynamic_field"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "field_name_ptr", type = "*const u8" },
+    { name = "field_name_len", type = "i32" },
+    { name = "encoding", type = "u8" },
+    { name = "data_ptr", type = "*const u8" },
+    { name = "data_len", type = "i32" },
+]
+doc = "Set a variable-size serialized script field."
+
+[[functions]]
+name = "acacia_script_get_dynamic_field"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "field_name_ptr", type = "*const u8" },
+    { name = "field_name_len", type = "i32" },
+    { name = "out_encoding", type = "*mut u8" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get a variable-size serialized script field."
+
+[[functions]]
+name = "acacia_script_attach"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "gc_handle", type = "GCHandle" },
+]
+doc = "Attach a script instance to an entity."
+
+[[functions]]
+name = "acacia_script_detach"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ScriptTypeId" },
+]
+doc = "Detach a script from an entity."
+
+[[functions]]
+name = "acacia_script_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "enabled", type = "bool" },
+]
+doc = "Enable or disable a script on an entity."
+
+[[functions]]
+name = "acacia_script_set_execution_order"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "order", type = "i32" },
+]
+doc = "Set the execution order for a script type."
+
+[[functions]]
+name = "acacia_script_set_required_components"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "component_ids", type = "*const u64" },
+    { name = "count", type = "i32" },
+]
+doc = "Set the required component type IDs for a script type."
+
+[[functions]]
+name = "acacia_script_set_disallow_multiple"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "disallow", type = "u8" },
+]
+doc = "Set whether a script type disallows multiple instances on the same entity."
+
+[[functions]]
+name = "acacia_field_map_load"
+returns = "StatusCode"
+params = [
+    { name = "path_ptr", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+]
+doc = "Load and cache `field_map.bin` metadata for script field blobs."

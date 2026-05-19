@@ -1,0 +1,10 @@
+[package]
+name = "acacia-light"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-node = { path = "../acacia-node" }
+acacia-render = { path = "../acacia-render" }

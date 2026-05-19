@@ -1,0 +1,374 @@
+use std::sync::Arc;
+
+use acacia_api_desc as desc;
+use acacia_core::{AssetId, ComponentTypeId};
+use acacia_loader::Handle;
+use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+
+use crate::components::{AudioComponent, AudioListener};
+use crate::spatial::attenuation::AttenuationModel;
+use crate::{AudioClip, BusId};
+
+pub fn register_audio_component_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name("AudioComponent").is_some() {
+        return;
+    }
+
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+        let component = world.get_component::<AudioComponent>(entity)?;
+        let mut table = toml::Table::new();
+        if let Some(sound_id) = component.sound_id {
+            table.insert(
+                "Sound".to_string(),
+                toml::Value::String(sound_id.to_string()),
+            );
+        }
+        table.insert(
+            "Bus".to_string(),
+            toml::Value::Integer(component.bus.0 as i64),
+        );
+        table.insert(
+            "Volume".to_string(),
+            toml::Value::Float(component.volume as f64),
+        );
+        table.insert(
+            "Pitch".to_string(),
+            toml::Value::Float(component.pitch as f64),
+        );
+        table.insert("Pan".to_string(), toml::Value::Float(component.pan as f64));
+        table.insert(
+            "MinDistance".to_string(),
+            toml::Value::Float(component.min_distance as f64),
+        );
+        table.insert(
+            "MaxDistance".to_string(),
+            toml::Value::Float(component.max_distance as f64),
+        );
+        table.insert(
+            "AttenuationModel".to_string(),
+            toml::Value::String(attenuation_model_to_str(&component.attenuation_model).to_string()),
+        );
+        table.insert(
+            "LoopEnabled".to_string(),
+            toml::Value::Boolean(component.loop_enabled),
+        );
+        table.insert(
+            "PlayOnStart".to_string(),
+            toml::Value::Boolean(component.play_on_start),
+        );
+        Some(toml::Value::Table(table))
+    });
+
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
+        let table = value
+            .as_table()
+            .ok_or_else(|| component_error("AudioComponent", "expected TOML table"))?;
+
+        let sound_id = optional_asset_id_field("AudioComponent", table, "Sound")?;
+        let sound = sound_id.map(Handle::<AudioClip>::new);
+        let component = AudioComponent {
+            sound_id,
+            sound,
+            instances: Vec::new(),
+            bus: BusId(u32_field("AudioComponent", table, "Bus", 0)?),
+            volume: f32_field("AudioComponent", table, "Volume", 1.0)?,
+            pitch: f32_field("AudioComponent", table, "Pitch", 1.0)?,
+            pan: f32_field("AudioComponent", table, "Pan", 0.0)?,
+            min_distance: f32_field("AudioComponent", table, "MinDistance", 1.0)?,
+            max_distance: f32_field("AudioComponent", table, "MaxDistance", 100.0)?,
+            attenuation_model: attenuation_model_field(table)?,
+            loop_enabled: bool_field("AudioComponent", table, "LoopEnabled", false)?,
+            play_on_start: bool_field("AudioComponent", table, "PlayOnStart", false)?,
+            play_on_start_clip: None,
+        };
+        world.add_component(entity, component);
+        Ok(())
+    });
+
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
+        let component = AudioComponent::default();
+        let mut table = toml::Table::new();
+        table.insert(
+            "Bus".to_string(),
+            toml::Value::Integer(component.bus.0 as i64),
+        );
+        table.insert(
+            "Volume".to_string(),
+            toml::Value::Float(component.volume as f64),
+        );
+        table.insert(
+            "Pitch".to_string(),
+            toml::Value::Float(component.pitch as f64),
+        );
+        table.insert("Pan".to_string(), toml::Value::Float(component.pan as f64));
+        table.insert(
+            "MinDistance".to_string(),
+            toml::Value::Float(component.min_distance as f64),
+        );
+        table.insert(
+            "MaxDistance".to_string(),
+            toml::Value::Float(component.max_distance as f64),
+        );
+        table.insert(
+            "AttenuationModel".to_string(),
+            toml::Value::String(attenuation_model_to_str(&component.attenuation_model).to_string()),
+        );
+        table.insert(
+            "LoopEnabled".to_string(),
+            toml::Value::Boolean(component.loop_enabled),
+        );
+        table.insert(
+            "PlayOnStart".to_string(),
+            toml::Value::Boolean(component.play_on_start),
+        );
+        toml::Value::Table(table)
+    }));
+
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        "AudioComponent",
+        audio_descriptor(
+            "AudioComponent",
+            "Audio Component",
+            vec![
+                field(
+                    "Sound",
+                    "Sound",
+                    desc::FieldType::AssetRef { asset_type: None },
+                ),
+                field("Bus", "Bus", desc::FieldType::U32),
+                field("Volume", "Volume", desc::FieldType::F32),
+                field("Pitch", "Pitch", desc::FieldType::F32),
+                field("Pan", "Pan", desc::FieldType::F32),
+                field("MinDistance", "Min Distance", desc::FieldType::F32),
+                field("MaxDistance", "Max Distance", desc::FieldType::F32),
+                field(
+                    "AttenuationModel",
+                    "Attenuation Model",
+                    desc::FieldType::Enum {
+                        variants: vec![
+                            "Linear".to_string(),
+                            "Inverse".to_string(),
+                            "InverseSquared".to_string(),
+                            "Logarithmic".to_string(),
+                            "Custom".to_string(),
+                        ],
+                    },
+                ),
+                field("LoopEnabled", "Loop Enabled", desc::FieldType::Bool),
+                field("PlayOnStart", "Play On Start", desc::FieldType::Bool),
+            ],
+        ),
+        ComponentTypeId::of::<AudioComponent>(),
+        serialize_fn,
+        deserialize_fn,
+        default_fn,
+        Vec::new(),
+    ));
+}
+
+pub fn register_audio_listener_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name("AudioListener").is_some() {
+        return;
+    }
+
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+        let listener = world.get_component::<AudioListener>(entity)?;
+        let mut table = toml::Table::new();
+        table.insert(
+            "Volume".to_string(),
+            toml::Value::Float(listener.volume as f64),
+        );
+        Some(toml::Value::Table(table))
+    });
+
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
+        let table = value
+            .as_table()
+            .ok_or_else(|| component_error("AudioListener", "expected TOML table"))?;
+        world.add_component(
+            entity,
+            AudioListener {
+                volume: f32_field("AudioListener", table, "Volume", 1.0)?,
+            },
+        );
+        Ok(())
+    });
+
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
+        let mut table = toml::Table::new();
+        table.insert("Volume".to_string(), toml::Value::Float(1.0));
+        toml::Value::Table(table)
+    }));
+
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        "AudioListener",
+        audio_descriptor(
+            "AudioListener",
+            "Audio Listener",
+            vec![field("Volume", "Volume", desc::FieldType::F32)],
+        ),
+        ComponentTypeId::of::<AudioListener>(),
+        serialize_fn,
+        deserialize_fn,
+        default_fn,
+        Vec::new(),
+    ));
+}
+
+fn audio_descriptor(
+    name: &'static str,
+    display_name: &'static str,
+    fields: Vec<desc::FieldDescriptor>,
+) -> desc::ComponentDescriptor {
+    let mut descriptor = desc::ComponentDescriptor::new(
+        desc::DescriptorKey::new(format!("acacia.audio.{name}")).unwrap(),
+        name,
+        display_name,
+        desc::ComponentCategory::Audio,
+        desc::ComponentClassification::authoring(),
+    );
+    descriptor.fields = fields;
+    descriptor
+}
+
+fn field(
+    name: &'static str,
+    display_name: &'static str,
+    ty: desc::FieldType,
+) -> desc::FieldDescriptor {
+    desc::FieldDescriptor::new(name, display_name, ty)
+}
+
+fn attenuation_model_to_str(model: &AttenuationModel) -> &'static str {
+    match model {
+        AttenuationModel::Linear => "Linear",
+        AttenuationModel::Inverse => "Inverse",
+        AttenuationModel::InverseSquared => "InverseSquared",
+        AttenuationModel::Logarithmic => "Logarithmic",
+        AttenuationModel::Custom { .. } => "Custom",
+    }
+}
+
+fn attenuation_model_from_str(value: &str) -> Option<AttenuationModel> {
+    match value {
+        "Linear" => Some(AttenuationModel::Linear),
+        "Inverse" => Some(AttenuationModel::Inverse),
+        "InverseSquared" => Some(AttenuationModel::InverseSquared),
+        "Logarithmic" => Some(AttenuationModel::Logarithmic),
+        "Custom" => Some(AttenuationModel::Custom { curve: Vec::new() }),
+        _ => None,
+    }
+}
+
+fn attenuation_model_field(table: &toml::Table) -> Result<AttenuationModel, NodeError> {
+    let value = string_field(
+        "AudioComponent",
+        table,
+        "AttenuationModel",
+        "InverseSquared",
+    )?;
+    attenuation_model_from_str(value).ok_or_else(|| {
+        component_error(
+            "AudioComponent",
+            format!("field 'AttenuationModel' has invalid value '{value}'"),
+        )
+    })
+}
+
+fn optional_asset_id_field(
+    component: &'static str,
+    table: &toml::Table,
+    name: &str,
+) -> Result<Option<AssetId>, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(None);
+    };
+    let Some(text) = value.as_str() else {
+        return Err(component_error(
+            component,
+            format!("field '{name}' must be an asset id string"),
+        ));
+    };
+    if text.is_empty() {
+        return Ok(None);
+    }
+    text.parse::<AssetId>()
+        .map(Some)
+        .map_err(|err| component_error(component, format!("field '{name}' must be valid: {err}")))
+}
+
+fn string_field<'a>(
+    component: &'static str,
+    table: &'a toml::Table,
+    name: &str,
+    default: &'a str,
+) -> Result<&'a str, NodeError> {
+    match table.get(name) {
+        Some(value) => value
+            .as_str()
+            .ok_or_else(|| component_error(component, format!("field '{name}' must be a string"))),
+        None => Ok(default),
+    }
+}
+
+fn bool_field(
+    component: &'static str,
+    table: &toml::Table,
+    name: &str,
+    default: bool,
+) -> Result<bool, NodeError> {
+    match table.get(name) {
+        Some(toml::Value::Boolean(value)) => Ok(*value),
+        Some(_) => Err(component_error(
+            component,
+            format!("field '{name}' must be a boolean"),
+        )),
+        None => Ok(default),
+    }
+}
+
+fn f32_field(
+    component: &'static str,
+    table: &toml::Table,
+    name: &str,
+    default: f32,
+) -> Result<f32, NodeError> {
+    match table.get(name) {
+        Some(value) => value
+            .as_float()
+            .map(|value| value as f32)
+            .ok_or_else(|| component_error(component, format!("field '{name}' must be a float"))),
+        None => Ok(default),
+    }
+}
+
+fn u32_field(
+    component: &'static str,
+    table: &toml::Table,
+    name: &str,
+    default: u32,
+) -> Result<u32, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    let Some(value) = value.as_integer() else {
+        return Err(component_error(
+            component,
+            format!("field '{name}' must be an integer"),
+        ));
+    };
+    if !(0..=u32::MAX as i64).contains(&value) {
+        return Err(component_error(
+            component,
+            format!("field '{name}' must fit in u32"),
+        ));
+    }
+    Ok(value as u32)
+}
+
+fn component_error(component: &'static str, message: impl Into<String>) -> NodeError {
+    NodeError::ComponentDeserialize {
+        component: component.to_string(),
+        message: message.into(),
+    }
+}

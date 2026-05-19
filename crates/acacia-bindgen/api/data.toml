@@ -1,0 +1,48 @@
+[[functions]]
+name = "acacia_data_register_type"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Register a data asset type from C#."
+
+[[functions]]
+name = "acacia_data_load"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "asset_id_len", type = "i32" },
+    { name = "toml_ptr", type = "*const u8" },
+    { name = "toml_len", type = "i32" },
+]
+doc = "Load a .acaciadata file by passing its TOML contents to the managed runtime."
+
+[[functions]]
+name = "acacia_data_load_ref"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Load a .acaciadata file by stable asset ID."
+
+[[functions]]
+name = "acacia_data_evict"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "asset_id_len", type = "i32" },
+]
+doc = "Evict a data asset from both Rust and managed caches."
+
+[[functions]]
+name = "acacia_data_reload"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "asset_id_len", type = "i32" },
+    { name = "toml_ptr", type = "*const u8" },
+    { name = "toml_len", type = "i32" },
+]
+doc = "Hot-reload a data asset by re-parsing TOML into the existing managed instance."

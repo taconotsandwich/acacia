@@ -1,0 +1,29 @@
+[[types]]
+name = "FfiContactPoint"
+kind = "struct"
+fields = [
+    { name = "position_x", type = "f32" },
+    { name = "position_y", type = "f32" },
+    { name = "position_z", type = "f32" },
+    { name = "normal_x", type = "f32" },
+    { name = "normal_y", type = "f32" },
+    { name = "normal_z", type = "f32" },
+    { name = "penetration", type = "f32" },
+    { name = "impulse", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_script_register_collision_callback"
+returns = "StatusCode"
+params = [
+    { name = "callback", type = "u64" },
+]
+doc = "Register the collision event callback function pointer."
+
+[[functions]]
+name = "acacia_script_register_trigger_callback"
+returns = "StatusCode"
+params = [
+    { name = "callback", type = "u64" },
+]
+doc = "Register the trigger event callback function pointer."

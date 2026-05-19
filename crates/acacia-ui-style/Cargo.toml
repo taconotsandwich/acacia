@@ -1,0 +1,17 @@
+[package]
+name = "acacia-ui-style"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+cssparser = { workspace = true }
+selectors = { workspace = true }
+precomputed-hash = "0.1"
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+bitflags = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

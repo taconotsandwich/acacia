@@ -1,0 +1,174 @@
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::Resource;
+use acacia_ui_layout::LayoutTree;
+use acacia_ui_paint::PaintList;
+use acacia_ui_text::ShapedText;
+
+use acacia_ui_style::Stylesheet;
+
+use crate::document::UIDocument;
+use crate::dom::DomTree;
+use crate::geometry_cache::GeometryCache;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum UiEventType {
+    Mounted = 0,
+    Unmounted = 1,
+    PointerEnter = 2,
+    PointerExit = 3,
+    PointerDown = 4,
+    PointerUp = 5,
+    Click = 6,
+    Scroll = 7,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UiEvent {
+    pub event_type: UiEventType,
+    pub canvas: Entity,
+    pub dom_index: u32,
+    pub position: [f32; 2],
+    pub delta: [f32; 2],
+    pub button: u8,
+}
+
+pub struct UiEventQueue {
+    pub events: Vec<UiEvent>,
+}
+
+impl Resource for UiEventQueue {}
+
+impl UiEventQueue {
+    pub fn new() -> Self {
+        Self { events: Vec::new() }
+    }
+
+    pub fn push(&mut self, event: UiEvent) {
+        self.events.push(event);
+    }
+}
+
+impl Default for UiEventQueue {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// UiDocumentAssets: loaded UI documents keyed by AssetId
+// ---------------------------------------------------------------------------
+
+pub struct UiDocumentAssets {
+    documents: HashMap<AssetId, Arc<UIDocument>>,
+}
+
+impl Resource for UiDocumentAssets {}
+
+impl UiDocumentAssets {
+    pub fn new() -> Self {
+        Self {
+            documents: HashMap::new(),
+        }
+    }
+
+    pub fn insert(&mut self, id: AssetId, doc: UIDocument) {
+        self.documents.insert(id, Arc::new(doc));
+    }
+
+    pub fn get(&self, id: AssetId) -> Option<&Arc<UIDocument>> {
+        self.documents.get(&id)
+    }
+}
+
+impl Default for UiDocumentAssets {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+pub struct UICanvasState {
+    pub dom: DomTree,
+    pub layout_tree: LayoutTree,
+    pub paint_list: PaintList,
+    pub shaped_text: HashMap<u32, ShapedText>,
+    pub stylesheets: Vec<Stylesheet>,
+    pub needs_full_rebuild: bool,
+    pub render_mode: crate::canvas::RenderMode,
+    pub sort_order: i32,
+    /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
+    pub target_camera: Option<acacia_core::Entity>,
+    pub pixels_per_unit: f32,
+    pub world_size: [f32; 2],
+    pub depth_test: bool,
+    pub face_camera: bool,
+    /// Active CSS transitions, keyed by DOM node index.
+    pub transitions: crate::transition::ActiveTransitions,
+    /// Per-node geometry cache for incremental paint updates.
+    pub geometry_cache: GeometryCache,
+    pub hovered_node: Option<u32>,
+    pub pressed_node: Option<u32>,
+    /// Compositor-promoted opacity overrides, keyed by DOM node index.
+    ///
+    /// When a node has an active opacity transition it is promoted to a
+    /// compositor layer: its geometry is cached at the pre-transition opacity
+    /// and each frame the cached instances are replayed with the alpha channel
+    /// multiplied by this value, avoiding style resolution, layout, and
+    /// tessellation.
+    pub compositor_opacity: HashMap<u32, f32>,
+}
+
+pub struct UiDocumentStore {
+    canvases: BTreeMap<Entity, UICanvasState>,
+}
+
+impl Resource for UiDocumentStore {}
+
+impl UiDocumentStore {
+    pub fn new() -> Self {
+        Self {
+            canvases: BTreeMap::new(),
+        }
+    }
+
+    pub fn get(&self, entity: Entity) -> Option<&UICanvasState> {
+        self.canvases.get(&entity)
+    }
+
+    pub fn get_mut(&mut self, entity: Entity) -> Option<&mut UICanvasState> {
+        self.canvases.get_mut(&entity)
+    }
+
+    pub fn insert(&mut self, entity: Entity, state: UICanvasState) {
+        self.canvases.insert(entity, state);
+    }
+
+    pub fn remove(&mut self, entity: Entity) -> Option<UICanvasState> {
+        self.canvases.remove(&entity)
+    }
+
+    pub fn contains(&self, entity: Entity) -> bool {
+        self.canvases.contains_key(&entity)
+    }
+
+    pub fn retain<F: FnMut(&Entity) -> bool>(&mut self, mut f: F) {
+        self.canvases.retain(|e, _| f(e));
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&Entity, &UICanvasState)> {
+        self.canvases.iter()
+    }
+
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&Entity, &mut UICanvasState)> {
+        self.canvases.iter_mut()
+    }
+}
+
+impl Default for UiDocumentStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}

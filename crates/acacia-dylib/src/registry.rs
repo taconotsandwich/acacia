@@ -1,0 +1,183 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::abi::LibMeta;
+use crate::error::DylibError;
+use crate::loader;
+
+static RELOAD_COPY_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct LoadedLib {
+    // Keep the library handle alive for exported symbols and metadata.
+    library: Option<libloading::Library>,
+    exports: Vec<String>,
+    meta: LibMeta,
+    path: PathBuf,
+    shadow_path: Option<PathBuf>,
+}
+
+impl LoadedLib {
+    fn cleanup_shadow(&mut self) {
+        drop(self.library.take());
+        if let Some(path) = self.shadow_path.take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+impl Drop for LoadedLib {
+    fn drop(&mut self) {
+        self.cleanup_shadow();
+    }
+}
+
+/// Manages the lifecycle of loaded native plugin libraries.
+pub struct FunctionRegistry {
+    libraries: HashMap<String, LoadedLib>,
+}
+
+impl FunctionRegistry {
+    pub fn new() -> Self {
+        Self {
+            libraries: HashMap::new(),
+        }
+    }
+
+    /// Load a native plugin library from the given path.
+    pub fn load(&mut self, path: &Path) -> Result<&LibMeta, DylibError> {
+        let (library, meta, exports) = loader::load_library(path)?;
+
+        if self.libraries.contains_key(&meta.name) {
+            return Err(DylibError::DuplicateName {
+                name: meta.name.clone(),
+            });
+        }
+
+        let name = meta.name.clone();
+        self.libraries.insert(
+            name.clone(),
+            LoadedLib {
+                library: Some(library),
+                exports,
+                meta,
+                path: path.to_path_buf(),
+                shadow_path: None,
+            },
+        );
+
+        Ok(&self.libraries[&name].meta)
+    }
+
+    /// Unload a previously loaded library.
+    pub fn unload(&mut self, name: &str) -> Result<(), DylibError> {
+        if let Some(mut loaded) = self.libraries.remove(name) {
+            loaded.cleanup_shadow();
+        } else {
+            return Err(DylibError::NotLoaded {
+                name: name.to_owned(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Reload a library by validating a new handle and then swapping it in.
+    ///
+    /// The library must already be loaded under `name`. If loading or
+    /// validation fails, the previous library remains registered.
+    pub fn reload(&mut self, name: &str, path: &Path) -> Result<&LibMeta, DylibError> {
+        if !self.libraries.contains_key(name) {
+            return Err(DylibError::NotLoaded {
+                name: name.to_owned(),
+            });
+        }
+
+        let load_path = shadow_copy_for_reload(path)?;
+        let (library, meta, exports) = match loader::load_library(&load_path) {
+            Ok(loaded) => loaded,
+            Err(err) => {
+                let _ = std::fs::remove_file(&load_path);
+                return Err(err);
+            }
+        };
+        if meta.name != name {
+            drop(library);
+            let _ = std::fs::remove_file(&load_path);
+            return Err(DylibError::ReloadNameMismatch {
+                expected: name.to_owned(),
+                got: meta.name,
+            });
+        }
+
+        let loaded_name = name.to_owned();
+        let old = self.libraries.insert(
+            loaded_name.clone(),
+            LoadedLib {
+                library: Some(library),
+                exports,
+                meta,
+                path: path.to_path_buf(),
+                shadow_path: Some(load_path),
+            },
+        );
+        if let Some(mut old) = old {
+            old.cleanup_shadow();
+        }
+
+        Ok(&self.libraries[&loaded_name].meta)
+    }
+
+    /// Iterate over all loaded libraries' metadata.
+    pub fn loaded_libraries(&self) -> impl Iterator<Item = &LibMeta> {
+        self.libraries.values().map(|l| &l.meta)
+    }
+
+    /// Get the export names for a loaded library.
+    pub fn exports(&self, name: &str) -> Result<&[String], DylibError> {
+        self.libraries
+            .get(name)
+            .map(|l| l.exports.as_slice())
+            .ok_or_else(|| DylibError::NotLoaded {
+                name: name.to_owned(),
+            })
+    }
+
+    /// Get the path a library was loaded from.
+    pub fn library_path(&self, name: &str) -> Result<&Path, DylibError> {
+        self.libraries
+            .get(name)
+            .map(|l| l.path.as_path())
+            .ok_or_else(|| DylibError::NotLoaded {
+                name: name.to_owned(),
+            })
+    }
+
+    /// Check if a library is loaded.
+    pub fn is_loaded(&self, name: &str) -> bool {
+        self.libraries.contains_key(name)
+    }
+}
+
+fn shadow_copy_for_reload(path: &Path) -> Result<PathBuf, DylibError> {
+    let counter = RELOAD_COPY_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let directory = path.parent().unwrap_or_else(|| Path::new("."));
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("plugin");
+    let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("dylib");
+    let shadow_name = format!("{stem}.acacia-reload-{pid}-{counter}.{extension}");
+    let shadow_path = directory.join(shadow_name);
+    std::fs::copy(path, &shadow_path).map_err(|source| DylibError::Io {
+        path: shadow_path.clone(),
+        source,
+    })?;
+    Ok(shadow_path)
+}
+
+impl Default for FunctionRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}

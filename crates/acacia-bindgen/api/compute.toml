@@ -1,0 +1,191 @@
+# --- ComputeShader API ---
+
+[[functions]]
+name = "acacia_compute_shader_load"
+returns = "StatusCode"
+params = [
+    { name = "source_ptr", type = "*const u8" },
+    { name = "source_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Load a compute shader from WGSL source string."
+
+[[functions]]
+name = "acacia_compute_shader_find_kernel"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_index", type = "*mut i32" },
+]
+doc = "Find a kernel index by entry point name."
+
+[[functions]]
+name = "acacia_compute_shader_set_float"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+doc = "Set a scalar float uniform parameter by name."
+
+[[functions]]
+name = "acacia_compute_shader_set_int"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "i32" },
+]
+doc = "Set a scalar int uniform parameter by name."
+
+[[functions]]
+name = "acacia_compute_shader_set_vector"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+doc = "Set a vec4 uniform parameter by name."
+
+[[functions]]
+name = "acacia_compute_shader_set_buffer"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "buffer_handle", type = "u64" },
+]
+doc = "Bind a compute buffer to a kernel by name (stub)."
+
+[[functions]]
+name = "acacia_compute_shader_set_texture"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "texture_handle", type = "u64" },
+]
+doc = "Bind a texture to a kernel by name (stub)."
+
+[[functions]]
+name = "acacia_compute_shader_dispatch"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "kernel_index", type = "i32" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "z", type = "i32" },
+]
+doc = "Dispatch a compute shader kernel (stub)."
+
+[[functions]]
+name = "acacia_compute_shader_destroy"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Destroy a compute shader."
+
+# --- ComputeBuffer API ---
+
+[[functions]]
+name = "acacia_compute_buffer_create"
+returns = "StatusCode"
+params = [
+    { name = "count", type = "i32" },
+    { name = "stride", type = "i32" },
+    { name = "buffer_type", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Create a new compute buffer with the given element count, stride, and type."
+
+[[functions]]
+name = "acacia_compute_buffer_set_data"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "data_ptr", type = "*const u8" },
+    { name = "data_len", type = "i32" },
+]
+doc = "Set the CPU-side data of a compute buffer."
+
+[[functions]]
+name = "acacia_compute_buffer_get_data"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the CPU-side data of a compute buffer into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_compute_buffer_get_count"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Get the element count of a compute buffer."
+
+[[functions]]
+name = "acacia_compute_buffer_get_stride"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_stride", type = "*mut i32" },
+]
+doc = "Get the stride (bytes per element) of a compute buffer."
+
+[[functions]]
+name = "acacia_compute_buffer_destroy"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Destroy a compute buffer."
+
+# --- AsyncGPUReadback API ---
+
+[[functions]]
+name = "acacia_readback_request_buffer"
+returns = "StatusCode"
+params = [
+    { name = "buffer_handle", type = "u64" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Request an async readback from a compute buffer."
+
+[[functions]]
+name = "acacia_readback_poll"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_status", type = "*mut u8" },
+]
+doc = "Poll the status of a readback request (0=Pending, 1=Done, 2=Error)."
+
+[[functions]]
+name = "acacia_readback_get_data"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Get the data from a completed readback request."
+
+[[functions]]
+name = "acacia_readback_release"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Release a readback request, freeing its data."

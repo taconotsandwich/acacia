@@ -1,0 +1,8 @@
+---
+source: crates/acacia-ecs/src/query/access.rs
+assertion_line: 254
+expression: writes_a
+---
+[
+  3
+]

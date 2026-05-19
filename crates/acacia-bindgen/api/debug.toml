@@ -1,0 +1,26 @@
+[[functions]]
+name = "acacia_debug_log"
+returns = "void"
+params = [
+    { name = "level", type = "u8" },
+    { name = "msg_ptr", type = "*const u8" },
+    { name = "msg_len", type = "i32" },
+    { name = "category_ptr", type = "*const u8" },
+    { name = "category_len", type = "i32" },
+    { name = "file_ptr", type = "*const u8" },
+    { name = "file_len", type = "i32" },
+    { name = "line", type = "u32" },
+    { name = "context_entity", type = "u64" },
+]
+doc = "Log a message at the given severity level with category, source location, and optional context entity."
+
+[[functions]]
+name = "acacia_debug_draw_line"
+returns = "StatusCode"
+params = [
+    { name = "from", type = "Vec3" },
+    { name = "to", type = "Vec3" },
+    { name = "color", type = "FfiColor" },
+    { name = "duration", type = "f32" },
+]
+doc = "Draw a debug line in the world."

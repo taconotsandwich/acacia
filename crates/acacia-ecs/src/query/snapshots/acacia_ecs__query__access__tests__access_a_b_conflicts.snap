@@ -1,0 +1,6 @@
+---
+source: crates/acacia-ecs/src/query/access.rs
+assertion_line: 257
+expression: a.conflicts_with(&b)
+---
+true

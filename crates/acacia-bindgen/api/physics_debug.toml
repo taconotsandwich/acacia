@@ -1,0 +1,15 @@
+[[functions]]
+name = "acacia_physics_debug_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "enabled", type = "u8" },
+]
+doc = "Enable or disable physics debug visualization."
+
+[[functions]]
+name = "acacia_physics_debug_set_flags"
+returns = "StatusCode"
+params = [
+    { name = "flags", type = "u32" },
+]
+doc = "Set which debug visualization categories are drawn (bitmask)."

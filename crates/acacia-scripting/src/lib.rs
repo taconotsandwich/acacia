@@ -1,0 +1,39 @@
+// --- Core re-exports (explicit to avoid module name conflicts) ---
+pub use acacia_scripting_core::data_dispatch;
+pub use acacia_scripting_core::data_store;
+pub use acacia_scripting_core::dispatch;
+pub use acacia_scripting_core::error_buffer;
+pub use acacia_scripting_core::field_map;
+pub use acacia_scripting_core::generated;
+pub use acacia_scripting_core::script_commands;
+pub use acacia_scripting_core::status;
+pub use acacia_scripting_core::time;
+pub use acacia_scripting_core::types;
+pub use acacia_scripting_core::wasm_ffi;
+
+// Key type re-exports (these were in the old lib.rs)
+pub use acacia_scripting_core::types::*;
+pub use acacia_scripting_core::ScriptDispatcher;
+pub use acacia_scripting_core::StatusCode;
+pub use acacia_scripting_core::{acacia_clear_error, acacia_get_last_error};
+
+// --- Domain FFI re-exports ---
+pub use acacia_scripting_ffi::builtin_sync;
+pub use acacia_scripting_ffi::domain_commands;
+pub use acacia_scripting_ffi::plugin;
+pub use acacia_scripting_ffi::systems;
+pub use acacia_scripting_ffi::ScriptingPlugin;
+
+// --- Unified ffi module merging all 3 sub-crates ---
+pub mod ffi {
+    pub use acacia_scripting_core::ffi::*;
+    pub use acacia_scripting_ffi::ffi::*;
+}
+
+// --- Unified conversions module ---
+pub mod conversions {
+    pub use acacia_scripting_ffi::conversions::*;
+}
+
+// --- Hosting (stays in this crate, feature-gated) ---
+pub mod hosting;

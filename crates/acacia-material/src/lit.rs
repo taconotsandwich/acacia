@@ -1,0 +1,632 @@
+use std::any::Any;
+use std::collections::BTreeSet;
+
+use acacia_core::Asset;
+use acacia_ecs::Resource;
+use acacia_gpu::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
+    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
+    TextureHandle, TextureStore,
+};
+use acacia_image::Image;
+use acacia_loader::Handle;
+use acacia_render::RenderTargetSettings;
+use acacia_shader::{preprocess, InMemorySourceProvider};
+
+use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind};
+
+/// Blinn-Phong material with diffuse and specular response to lights.
+#[derive(Debug, Clone)]
+pub struct LitMaterial {
+    pub base_color: [f32; 4],
+    pub albedo_texture: Option<Handle<Image>>,
+    pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
+    pub shininess: f32,
+    pub alpha_mode: AlphaMode,
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+}
+
+impl acacia_core::Resource for LitMaterial {}
+impl Asset for LitMaterial {}
+
+impl Material for LitMaterial {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn pipeline_kind(&self) -> MaterialPipelineKind {
+        MaterialPipelineKind::Lit
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+    fn base_texture(&self) -> Option<&Handle<Image>> {
+        self.albedo_texture.as_ref()
+    }
+    fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
+        self.albedo_runtime_texture
+    }
+    fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
+        MaterialGpuSignature::new(
+            MaterialPipelineKind::Lit,
+            self.alpha_mode,
+            self.albedo_texture.as_ref().map(Handle::id),
+            self.albedo_runtime_texture.map(|texture| texture.to_bits()),
+            texture_ready,
+            texture_version,
+            &[
+                self.base_color[0],
+                self.base_color[1],
+                self.base_color[2],
+                self.base_color[3],
+                self.shininess,
+                self.tiling[0],
+                self.tiling[1],
+                self.offset[0],
+                self.offset[1],
+            ],
+        )
+    }
+    fn create_gpu_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture: TextureHandle,
+        sampler: SamplerHandle,
+        texture_ready: bool,
+    ) -> Option<(BufferHandle, BindGroupHandle)> {
+        let mut uniforms = self.to_uniforms();
+        uniforms.has_texture = u32::from(texture_ready);
+        Some(Self::create_bind_group_raw(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            &uniforms,
+            texture,
+            sampler,
+        ))
+    }
+}
+
+impl Default for LitMaterial {
+    fn default() -> Self {
+        Self {
+            base_color: [1.0, 1.0, 1.0, 1.0],
+            albedo_texture: None,
+            albedo_runtime_texture: None,
+            shininess: 32.0,
+            alpha_mode: AlphaMode::Opaque,
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+        }
+    }
+}
+
+/// GPU-side uniform data for a lit material.
+/// Must match the `LitMaterialUniforms` struct in `lit/forward.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct LitMaterialUniforms {
+    pub base_color: [f32; 4],
+    pub shininess: f32,
+    pub alpha_cutoff: f32,
+    pub has_texture: u32,
+    pub _padding: f32,
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+}
+
+impl LitMaterial {
+    /// Build the GPU uniforms from this material's CPU-side data.
+    pub fn to_uniforms(&self) -> LitMaterialUniforms {
+        let alpha_cutoff = match self.alpha_mode {
+            AlphaMode::Cutoff(c) => c,
+            _ => 0.0,
+        };
+        LitMaterialUniforms {
+            base_color: self.base_color,
+            shininess: self.shininess,
+            alpha_cutoff,
+            has_texture: if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
+                1
+            } else {
+                0
+            },
+            _padding: 0.0,
+            tiling: self.tiling,
+            offset: self.offset,
+        }
+    }
+
+    /// Build uniforms from raw parameters (used by engine when no full material is available).
+    pub fn uniforms_from_params(
+        base_color: [f32; 4],
+        shininess: f32,
+        alpha_cutoff: f32,
+    ) -> LitMaterialUniforms {
+        LitMaterialUniforms {
+            base_color,
+            shininess,
+            alpha_cutoff,
+            has_texture: 0,
+            _padding: 0.0,
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+        }
+    }
+
+    /// Create the bind group layout for lit material (group 3):
+    /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
+    pub fn bind_group_layout(
+        gpu: &GpuDevice,
+        bind_groups: &mut BindGroupStore,
+    ) -> BindGroupLayoutHandle {
+        bind_groups.create_layout(
+            gpu,
+            &wgpu::BindGroupLayoutDescriptor {
+                label: Some("lit_material"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            },
+        )
+    }
+
+    /// Create a bind group for this material's uniforms, texture, and sampler.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        texture_handle: TextureHandle,
+        sampler_handle: SamplerHandle,
+    ) -> (BufferHandle, BindGroupHandle) {
+        let uniforms = self.to_uniforms();
+        Self::create_bind_group_raw(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            layout,
+            &uniforms,
+            texture_handle,
+            sampler_handle,
+        )
+    }
+
+    /// Create a bind group from raw uniforms (no full LitMaterial needed).
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_bind_group_raw(
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+        layout: BindGroupLayoutHandle,
+        uniforms: &LitMaterialUniforms,
+        texture_handle: TextureHandle,
+        sampler_handle: SamplerHandle,
+    ) -> (BufferHandle, BindGroupHandle) {
+        let data = bytemuck::bytes_of(uniforms);
+        let buffer = buffers.create_init(gpu, "lit_material", data, wgpu::BufferUsages::UNIFORM);
+        let bind_group = bind_groups
+            .create_group(
+                gpu,
+                layout,
+                &[
+                    BindGroupEntry::Buffer {
+                        binding: 0,
+                        handle: buffer,
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 1,
+                        handle: texture_handle,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 2,
+                        handle: sampler_handle,
+                    },
+                ],
+                buffers,
+                textures,
+                samplers,
+            )
+            .expect("failed to create lit material bind group");
+        (buffer, bind_group)
+    }
+
+    /// Preprocess the lit forward shader from `shaders/lit/forward.wgsl`.
+    pub fn shader_source() -> String {
+        Self::shader_source_with_defines(&BTreeSet::new())
+    }
+
+    /// Preprocess the lit forward shader with custom variant defines.
+    pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
+        let mut provider = InMemorySourceProvider::new();
+        provider.insert(
+            "shaders/common/constants.wgsl",
+            include_str!("../../../shaders/common/constants.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/math.wgsl",
+            include_str!("../../../shaders/common/math.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/uniforms.wgsl",
+            include_str!("../../../shaders/common/uniforms.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/vertex.wgsl",
+            include_str!("../../../shaders/common/vertex.wgsl"),
+        );
+        provider.insert(
+            "shaders/light/types.wgsl",
+            include_str!("../../../shaders/light/types.wgsl"),
+        );
+        let root_source = include_str!("../../../shaders/lit/forward.wgsl");
+        let output = preprocess("shaders/lit/forward.wgsl", root_source, &defines, &provider)
+            .expect("lit shader preprocessing failed");
+        output.wgsl
+    }
+}
+
+/// ECS resource holding forward lit render pipeline variants.
+pub struct LitPipelineRes {
+    pub opaque_pipeline: wgpu::RenderPipeline,
+    pub cutoff_pipeline: wgpu::RenderPipeline,
+    pub blend_pipeline: wgpu::RenderPipeline,
+    pub forward_plus_opaque_pipeline: wgpu::RenderPipeline,
+    pub forward_plus_cutoff_pipeline: wgpu::RenderPipeline,
+    pub forward_plus_blend_pipeline: wgpu::RenderPipeline,
+    pub forward_plus_bg_layout: wgpu::BindGroupLayout,
+    pub camera_bg_layout: BindGroupLayoutHandle,
+    pub light_bg_layout: BindGroupLayoutHandle,
+    pub model_bg_layout: BindGroupLayoutHandle,
+    pub material_bg_layout: BindGroupLayoutHandle,
+}
+
+impl Resource for LitPipelineRes {}
+
+impl LitPipelineRes {
+    pub fn new(
+        gpu: &GpuDevice,
+        bind_groups: &mut BindGroupStore,
+        camera_bg_layout: BindGroupLayoutHandle,
+        light_bg_layout: BindGroupLayoutHandle,
+        model_bg_layout: BindGroupLayoutHandle,
+        target_settings: &RenderTargetSettings,
+    ) -> Self {
+        let hdr_format = target_settings.hdr_format;
+        let depth_format = target_settings.depth_format;
+        let sample_count = target_settings.sample_count;
+        let material_bg_layout = LitMaterial::bind_group_layout(gpu, bind_groups);
+
+        let shader_source = LitMaterial::shader_source();
+        let shader_module = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("lit_shader"),
+                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+            });
+        let mut forward_plus_defines = BTreeSet::new();
+        forward_plus_defines.insert("FORWARD_PLUS".to_string());
+        let forward_plus_shader_source =
+            LitMaterial::shader_source_with_defines(&forward_plus_defines);
+        let forward_plus_shader_module =
+            gpu.device()
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("lit_forward_plus_shader"),
+                    source: wgpu::ShaderSource::Wgsl(forward_plus_shader_source.into()),
+                });
+
+        let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
+        let light_layout = bind_groups.get_layout(light_bg_layout).unwrap();
+        let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
+        let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+        let forward_plus_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("forward_plus_lighting"),
+                    entries: &[
+                        forward_plus_storage_entry(0),
+                        forward_plus_storage_entry(1),
+                        forward_plus_storage_entry(2),
+                    ],
+                });
+
+        let pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("lit_pipeline"),
+                    bind_group_layouts: &[
+                        camera_layout,
+                        light_layout,
+                        model_layout,
+                        material_layout,
+                    ],
+                    push_constant_ranges: &[],
+                });
+        let forward_plus_pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("lit_forward_plus_pipeline"),
+                    bind_group_layouts: &[
+                        camera_layout,
+                        light_layout,
+                        model_layout,
+                        material_layout,
+                        &forward_plus_bg_layout,
+                    ],
+                    push_constant_ranges: &[],
+                });
+
+        let vertex_layout = wgpu::VertexBufferLayout {
+            array_stride: 48,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &[
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x3,
+                    offset: 0,
+                    shader_location: 0,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x3,
+                    offset: 12,
+                    shader_location: 1,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x2,
+                    offset: 24,
+                    shader_location: 2,
+                },
+                wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x4,
+                    offset: 32,
+                    shader_location: 3,
+                },
+            ],
+        };
+
+        let make_pipeline = |label: &str,
+                             module: &wgpu::ShaderModule,
+                             layout: &wgpu::PipelineLayout,
+                             blend: Option<wgpu::BlendState>,
+                             depth_write: bool|
+         -> wgpu::RenderPipeline {
+            gpu.device()
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(layout),
+                    vertex: wgpu::VertexState {
+                        module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: hdr_format,
+                            blend,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        front_face: wgpu::FrontFace::Ccw,
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth_format,
+                        depth_write_enabled: depth_write,
+                        depth_compare: wgpu::CompareFunction::Less,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: sample_count,
+                        ..Default::default()
+                    },
+                    multiview: None,
+                    cache: None,
+                })
+        };
+
+        let opaque_pipeline =
+            make_pipeline("lit_opaque", &shader_module, &pipeline_layout, None, true);
+        let cutoff_pipeline =
+            make_pipeline("lit_cutoff", &shader_module, &pipeline_layout, None, true);
+        let blend_pipeline = make_pipeline(
+            "lit_blend",
+            &shader_module,
+            &pipeline_layout,
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            false,
+        );
+        let forward_plus_opaque_pipeline = make_pipeline(
+            "lit_forward_plus_opaque",
+            &forward_plus_shader_module,
+            &forward_plus_pipeline_layout,
+            None,
+            true,
+        );
+        let forward_plus_cutoff_pipeline = make_pipeline(
+            "lit_forward_plus_cutoff",
+            &forward_plus_shader_module,
+            &forward_plus_pipeline_layout,
+            None,
+            true,
+        );
+        let forward_plus_blend_pipeline = make_pipeline(
+            "lit_forward_plus_blend",
+            &forward_plus_shader_module,
+            &forward_plus_pipeline_layout,
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            false,
+        );
+
+        Self {
+            opaque_pipeline,
+            cutoff_pipeline,
+            blend_pipeline,
+            forward_plus_opaque_pipeline,
+            forward_plus_cutoff_pipeline,
+            forward_plus_blend_pipeline,
+            forward_plus_bg_layout,
+            camera_bg_layout,
+            light_bg_layout,
+            model_bg_layout,
+            material_bg_layout,
+        }
+    }
+
+    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &wgpu::RenderPipeline {
+        self.pipeline_for_mode(alpha_mode, false)
+    }
+
+    pub fn pipeline_for_mode(
+        &self,
+        alpha_mode: AlphaMode,
+        forward_plus: bool,
+    ) -> &wgpu::RenderPipeline {
+        match alpha_mode {
+            AlphaMode::Opaque if forward_plus => &self.forward_plus_opaque_pipeline,
+            AlphaMode::Cutoff(_) if forward_plus => &self.forward_plus_cutoff_pipeline,
+            AlphaMode::Blend if forward_plus => &self.forward_plus_blend_pipeline,
+            AlphaMode::Opaque => &self.opaque_pipeline,
+            AlphaMode::Cutoff(_) => &self.cutoff_pipeline,
+            AlphaMode::Blend => &self.blend_pipeline,
+        }
+    }
+}
+
+fn forward_plus_storage_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    }
+}
+
+// Compile-time size assertion (must match WGSL layout: 48 bytes)
+const _: () = assert!(std::mem::size_of::<LitMaterialUniforms>() == 48);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_is_white_lit() {
+        let mat = LitMaterial::default();
+        assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
+        assert!(mat.albedo_texture.is_none());
+        assert_eq!(mat.shininess, 32.0);
+        assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
+        assert_eq!(mat.tiling, [1.0, 1.0]);
+        assert_eq!(mat.offset, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn uniforms_layout_size() {
+        assert_eq!(std::mem::size_of::<LitMaterialUniforms>(), 48);
+        assert_eq!(std::mem::align_of::<LitMaterialUniforms>(), 4);
+    }
+
+    #[test]
+    fn uniforms_from_default() {
+        let mat = LitMaterial::default();
+        let u = mat.to_uniforms();
+        assert_eq!(u.base_color, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(u.shininess, 32.0);
+        assert_eq!(u.alpha_cutoff, 0.0);
+        assert_eq!(u.has_texture, 0);
+        assert_eq!(u.tiling, [1.0, 1.0]);
+        assert_eq!(u.offset, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn uniforms_with_cutoff() {
+        let mat = LitMaterial {
+            alpha_mode: AlphaMode::Cutoff(0.5),
+            ..Default::default()
+        };
+        let u = mat.to_uniforms();
+        assert_eq!(u.alpha_cutoff, 0.5);
+    }
+
+    #[test]
+    fn uniforms_from_params_helper() {
+        let u = LitMaterial::uniforms_from_params([1.0, 0.0, 0.0, 1.0], 64.0, 0.0);
+        assert_eq!(u.base_color, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(u.shininess, 64.0);
+        assert_eq!(u.has_texture, 0);
+    }
+
+    #[test]
+    fn shader_preprocesses_successfully() {
+        let source = LitMaterial::shader_source();
+        assert!(source.contains("LitMaterialUniforms"));
+        assert!(source.contains("fn vs_main"));
+        assert!(source.contains("fn fs_main"));
+        assert!(source.contains("blinn_phong_directional"));
+        assert!(source.contains("light_buffer"));
+    }
+
+    #[test]
+    fn forward_plus_shader_variant_preprocesses_successfully() {
+        let mut defines = BTreeSet::new();
+        defines.insert("FORWARD_PLUS".to_string());
+        let source = LitMaterial::shader_source_with_defines(&defines);
+        assert!(source.contains("ForwardPlusCluster"));
+        assert!(source.contains("forward_plus_light_indices"));
+        assert!(source.contains("forward_plus_cluster_index"));
+    }
+}

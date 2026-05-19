@@ -1,0 +1,309 @@
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::manifest::CSharpManifest;
+
+#[derive(Debug, thiserror::Error)]
+pub enum NativeAotError {
+    #[error("dotnet publish failed: {0}")]
+    PublishFailed(String),
+    #[error("output library not found at {0}")]
+    OutputNotFound(String),
+    #[error("project file not found at {0}")]
+    ProjectNotFound(String),
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+/// Builds a .NET project into a NativeAOT shared library.
+pub struct NativeAotBuilder {
+    project_path: PathBuf,
+    output_dir: PathBuf,
+    configuration: String,
+    runtime_identifier: String,
+}
+
+impl NativeAotBuilder {
+    pub fn new(project_path: impl Into<PathBuf>) -> Self {
+        Self {
+            project_path: project_path.into(),
+            output_dir: PathBuf::from("bin/nativeaot"),
+            configuration: "Release".to_owned(),
+            runtime_identifier: detect_rid(),
+        }
+    }
+
+    pub fn output_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.output_dir = dir.into();
+        self
+    }
+
+    pub fn configuration(mut self, config: impl Into<String>) -> Self {
+        self.configuration = config.into();
+        self
+    }
+
+    pub fn runtime_identifier(mut self, rid: impl Into<String>) -> Self {
+        self.runtime_identifier = rid.into();
+        self
+    }
+
+    /// Build only if source files have changed since the last build.
+    ///
+    /// Returns the cached output path immediately when nothing has changed.
+    pub fn build_incremental(&self) -> Result<PathBuf, NativeAotError> {
+        let manifest = CSharpManifest::new(&self.project_path);
+        if !manifest.is_stale().unwrap_or(true) {
+            return Ok(self.output_dir.clone());
+        }
+        let result = self.build()?;
+        manifest.save().ok();
+        Ok(result)
+    }
+
+    /// Run `dotnet publish` with NativeAOT and return the path to the output shared library.
+    pub fn build(&self) -> Result<PathBuf, NativeAotError> {
+        if !self.project_path.exists() {
+            return Err(NativeAotError::ProjectNotFound(
+                self.project_path.display().to_string(),
+            ));
+        }
+
+        let mut command = Command::new("dotnet");
+        command
+            .arg("publish")
+            .arg(&self.project_path)
+            .arg("-c")
+            .arg(&self.configuration)
+            .arg("-r")
+            .arg(&self.runtime_identifier)
+            .arg("-p:PublishAot=true")
+            .arg("-o")
+            .arg(&self.output_dir);
+        configure_nativeaot_env(&mut command);
+        let output = command.output()?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            return Err(NativeAotError::PublishFailed(format!(
+                "exit code: {:?}\nstdout: {}\nstderr: {}",
+                output.status.code(),
+                stdout,
+                stderr,
+            )));
+        }
+
+        find_native_library(&self.output_dir, &self.project_path)
+            .ok_or_else(|| NativeAotError::OutputNotFound(self.output_dir.display().to_string()))
+    }
+}
+
+/// Detect the runtime identifier for the current platform.
+fn detect_rid() -> String {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        "osx-arm64".to_owned()
+    }
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    {
+        "osx-x64".to_owned()
+    }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    {
+        "linux-x64".to_owned()
+    }
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    {
+        "linux-arm64".to_owned()
+    }
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    {
+        "win-x64".to_owned()
+    }
+    #[cfg(not(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "macos", target_arch = "x86_64"),
+        all(target_os = "linux", target_arch = "x86_64"),
+        all(target_os = "linux", target_arch = "aarch64"),
+        all(target_os = "windows", target_arch = "x86_64"),
+    )))]
+    {
+        "unknown".to_owned()
+    }
+}
+
+fn native_lib_name_candidates(project_path: &Path) -> Vec<String> {
+    let stem = project_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("output");
+    let assembly_name = read_assembly_name(project_path).unwrap_or_else(|| stem.to_string());
+    let extension = native_lib_extension();
+
+    vec![
+        format!("{assembly_name}.{extension}"),
+        format!("lib{assembly_name}.{extension}"),
+        format!("{stem}.{extension}"),
+        format!("lib{stem}.{extension}"),
+    ]
+}
+
+fn native_lib_extension() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "dylib"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "so"
+    }
+    #[cfg(target_os = "windows")]
+    {
+        "dll"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    {
+        "so"
+    }
+}
+
+fn read_assembly_name(project_path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(project_path).ok()?;
+    let start = text.find("<AssemblyName>")? + "<AssemblyName>".len();
+    let end = text[start..].find("</AssemblyName>")? + start;
+    let value = text[start..end].trim();
+    (!value.is_empty()).then(|| value.to_string())
+}
+
+fn find_native_library(output_dir: &Path, project_path: &Path) -> Option<PathBuf> {
+    for name in native_lib_name_candidates(project_path) {
+        let path = output_dir.join(name);
+        if path.exists() {
+            return Some(path);
+        }
+    }
+
+    let extension = native_lib_extension();
+    let mut candidates = Vec::new();
+    for entry in std::fs::read_dir(output_dir).ok()? {
+        let path = entry.ok()?.path();
+        if path
+            .extension()
+            .and_then(|value| value.to_str())
+            .is_some_and(|value| value == extension)
+        {
+            candidates.push(path);
+        }
+    }
+    candidates.sort();
+    (candidates.len() == 1).then(|| candidates.remove(0))
+}
+
+fn configure_nativeaot_env(command: &mut Command) {
+    #[cfg(target_os = "macos")]
+    {
+        let dirs = openssl_lib_dirs();
+        if !dirs.is_empty() {
+            prepend_env_path(command, "LIBRARY_PATH", &dirs);
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn openssl_lib_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(output) = Command::new("pkg-config")
+        .arg("--variable=libdir")
+        .arg("openssl")
+        .output()
+    {
+        if output.status.success() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let path = PathBuf::from(text.trim());
+            if path.exists() {
+                dirs.push(path);
+            }
+        }
+    }
+
+    for path in [
+        "/opt/homebrew/opt/openssl/lib",
+        "/opt/homebrew/opt/openssl@3/lib",
+        "/usr/local/opt/openssl/lib",
+        "/usr/local/opt/openssl@3/lib",
+    ] {
+        let path = PathBuf::from(path);
+        if path.exists() && !dirs.iter().any(|dir| dir == &path) {
+            dirs.push(path);
+        }
+    }
+    dirs
+}
+
+#[cfg(target_os = "macos")]
+fn prepend_env_path(command: &mut Command, key: &str, dirs: &[PathBuf]) {
+    let mut values: Vec<PathBuf> = dirs.to_vec();
+    if let Some(existing) = std::env::var_os(key) {
+        values.extend(std::env::split_paths(&existing));
+    }
+    if let Ok(joined) = std::env::join_paths(values) {
+        command.env(key, joined);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detect_rid_is_not_unknown() {
+        let rid = detect_rid();
+        assert_ne!(rid, "unknown", "RID should be detected on this platform");
+    }
+
+    #[test]
+    fn native_lib_name_from_csproj() {
+        let path = Path::new("Acacia.Engine.csproj");
+        let names = native_lib_name_candidates(path);
+        #[cfg(target_os = "macos")]
+        assert!(names.contains(&"libAcacia.Engine.dylib".to_string()));
+        #[cfg(target_os = "linux")]
+        assert!(names.contains(&"libAcacia.Engine.so".to_string()));
+    }
+
+    #[test]
+    fn builder_project_not_found() {
+        let builder = NativeAotBuilder::new("/nonexistent/project.csproj");
+        let result = builder.build();
+        assert!(matches!(
+            result.unwrap_err(),
+            NativeAotError::ProjectNotFound(_)
+        ));
+    }
+
+    #[test]
+    fn builder_configuration() {
+        let builder = NativeAotBuilder::new("test.csproj")
+            .configuration("Debug")
+            .runtime_identifier("osx-arm64")
+            .output_dir("/tmp/out");
+        assert_eq!(builder.configuration, "Debug");
+        assert_eq!(builder.runtime_identifier, "osx-arm64");
+    }
+
+    #[test]
+    fn build_incremental_skips_when_not_stale() {
+        let tmp = tempfile::tempdir().unwrap();
+        let project_dir = tmp.path();
+
+        let manifest = CSharpManifest::new(project_dir);
+        manifest.save().unwrap();
+
+        let expected_output = project_dir.join("out");
+        let builder = NativeAotBuilder::new(project_dir).output_dir(&expected_output);
+
+        let result = builder.build_incremental().unwrap();
+        assert_eq!(result, expected_output);
+    }
+}

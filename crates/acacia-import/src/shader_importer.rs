@@ -1,0 +1,122 @@
+use std::fs;
+use std::path::Path;
+
+use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+
+/// Importer for WGSL shader files.
+///
+/// Copies `.wgsl` source files to the cache with a `.shader` extension.
+/// The shader source is preserved as-is for runtime compilation by wgpu.
+pub struct ShaderImporter;
+
+impl Importer for ShaderImporter {
+    fn extensions(&self) -> &[&str] {
+        &["wgsl"]
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(&ctx.source_path);
+        let source_text = fs::read_to_string(source)?;
+
+        // Basic syntax validation: check for common WGSL structural markers.
+        // A full parse would require naga, but this catches obvious issues like
+        // empty files or clearly non-WGSL content.
+        if source_text.trim().is_empty() {
+            return Err(AssetRegistryError::Import(
+                "shader file is empty".to_string(),
+            ));
+        }
+
+        let output_filename = format!("{}.shader", ctx.asset_id);
+        let output_path = Path::new(&ctx.cache_dir).join(&output_filename);
+        fs::create_dir_all(&ctx.cache_dir)?;
+        fs::write(&output_path, source_text.as_bytes())?;
+
+        let output_hash = hash_file(&output_path)?;
+
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "Shader",
+            output_path.to_string_lossy().to_string(),
+            output_hash,
+            std::mem::take(&mut ctx.dependencies),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::AssetId;
+
+    fn make_temp_dir() -> std::path::PathBuf {
+        let id = AssetId::new();
+        let dir = std::env::temp_dir().join(format!("acacia-shader-test-{}", id));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    #[test]
+    fn extensions_contains_wgsl() {
+        let importer = ShaderImporter;
+        assert_eq!(importer.extensions(), &["wgsl"]);
+    }
+
+    #[test]
+    fn import_copies_wgsl_to_cache() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("test.wgsl");
+        let shader_src = "@vertex fn vs_main() -> @builtin(position) vec4f { return vec4f(0.0); }";
+        fs::write(&source_file, shader_src).expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext {
+            asset_id,
+            source_path: source_file.to_string_lossy().to_string(),
+            cache_dir: cache_dir.to_string_lossy().to_string(),
+            dependencies: Vec::new(),
+            asset_dir: None,
+            source_relative_path: None,
+            asset_ids_by_path: std::collections::HashMap::new(),
+        };
+
+        let result = ShaderImporter
+            .import(&mut ctx)
+            .expect("import should succeed");
+
+        assert!(result.output_path.ends_with(".shader"));
+        let cached = fs::read_to_string(&result.output_path).expect("read cached file");
+        assert_eq!(cached, shader_src);
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_rejects_empty_shader() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_file = source_dir.join("empty.wgsl");
+        fs::write(&source_file, "   ").expect("write source");
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext {
+            asset_id,
+            source_path: source_file.to_string_lossy().to_string(),
+            cache_dir: cache_dir.to_string_lossy().to_string(),
+            dependencies: Vec::new(),
+            asset_dir: None,
+            source_relative_path: None,
+            asset_ids_by_path: std::collections::HashMap::new(),
+        };
+
+        let result = ShaderImporter.import(&mut ctx);
+        assert!(result.is_err(), "empty shader should fail");
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+}

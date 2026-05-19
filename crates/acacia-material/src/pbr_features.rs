@@ -1,0 +1,450 @@
+use acacia_ecs::World;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::IndirectDrawBuffer;
+use acacia_render::RenderTargetSettings;
+
+use crate::camera_uniforms::CameraUniformBuffer;
+use crate::draw::DrawLists;
+use crate::light_buffer::LightBuffer;
+use crate::material::MaterialPassMask;
+use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};
+use crate::shadow_feature::ShadowDepthPipelineRes;
+
+/// Deferred geometry pass writing albedo, normals, and metallic/roughness to
+/// the gbuffer for later lighting.
+pub struct GBufferFeature;
+
+impl RenderFeature for GBufferFeature {
+    fn id(&self) -> &'static str {
+        "acacia::gbuffer"
+    }
+
+    fn name(&self) -> &str {
+        "GBuffer"
+    }
+
+    fn description(&self) -> &str {
+        "Deferred geometry pass writing albedo, normals, and metallic/roughness"
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("albedo".into()),
+            PipelineSlot::Color("normal".into()),
+            PipelineSlot::Color("metallic_roughness".into()),
+            PipelineSlot::Color("emissive".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let depth_format = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default()
+            .depth_format;
+
+        graph.add_pass("gbuffer", |b| {
+            b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
+            b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+            b.write_depth("depth", depth_format);
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
+                    tracing::warn!("gbuffer: PbrPipelineRes missing");
+                    return;
+                };
+                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                    tracing::warn!("gbuffer: CameraUniformBuffer missing");
+                    return;
+                };
+                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                    tracing::warn!("gbuffer: DrawLists missing");
+                    return;
+                };
+                let indirect_args = world
+                    .get_resource::<IndirectDrawBuffer>()
+                    .and_then(|indirect| indirect.gpu_buffer())
+                    .and_then(|handle| res.buffers.get(handle).ok());
+
+                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                    tracing::warn!("gbuffer: camera bind group lookup failed");
+                    return;
+                };
+
+                if draw_lists.gbuffer.is_empty() {
+                    return;
+                }
+
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(&pipeline_res.opaque_pipeline);
+                pass.set_bind_group(0, camera_bg, &[]);
+                pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+
+                for cmd in &draw_lists.gbuffer {
+                    if !cmd.material_passes.contains(MaterialPassMask::GBUFFER) {
+                        continue;
+                    }
+
+                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
+                        continue;
+                    };
+                    pass.set_bind_group(2, model_bg, &[]);
+
+                    let Some(material_bind_group) =
+                        cmd.material_bind_group_for(MaterialPassMask::GBUFFER)
+                    else {
+                        continue;
+                    };
+                    let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                        continue;
+                    };
+                    pass.set_bind_group(3, mat_bg, &[]);
+
+                    let vertex_buffer = cmd.vertex_buffer();
+                    let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                        continue;
+                    };
+                    pass.set_vertex_buffer(0, vb.slice(..));
+
+                    let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                        continue;
+                    };
+                    pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+
+                    if let (Some(indirect_buffer), Some(offset)) =
+                        (indirect_args, cmd.indirect_args_offset)
+                    {
+                        pass.draw_indexed_indirect(indirect_buffer, offset);
+                    } else {
+                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                    }
+                }
+            });
+        });
+    }
+}
+
+/// Fullscreen deferred lighting pass with Cook-Torrance BRDF. Reads the
+/// gbuffer textures and produces an HDR color output.
+pub struct DeferredLightingFeature;
+
+impl RenderFeature for DeferredLightingFeature {
+    fn id(&self) -> &'static str {
+        "acacia::deferred_lighting"
+    }
+
+    fn name(&self) -> &str {
+        "Deferred Lighting"
+    }
+
+    fn description(&self) -> &str {
+        "Fullscreen deferred lighting pass with Cook-Torrance BRDF"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("albedo".into()),
+            PipelineSlot::Color("normal".into()),
+            PipelineSlot::Color("metallic_roughness".into()),
+            PipelineSlot::Color("emissive".into()),
+            PipelineSlot::Buffer("light_buffer".into()),
+            // Optional: PipelineSlot::Color("ao_blurred") -- from SSAO
+            // Optional: PipelineSlot::Color("volumetric_result") -- from Volumetrics
+        ]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default()
+            .hdr_format;
+
+        graph.add_pass("deferred_lighting", |b| {
+            b.read("albedo");
+            b.read("normal");
+            b.read("metallic_roughness");
+            b.read("emissive");
+
+            // Optional: SSAO ambient occlusion
+            let has_ssao = b.has_resource("ao_blurred");
+            if has_ssao {
+                b.read("ao_blurred");
+            }
+
+            // Optional: Volumetric lighting
+            let has_volumetrics = b.has_resource("volumetric_result");
+            if has_volumetrics {
+                b.read("volumetric_result");
+            }
+
+            // Optional: Shadow atlas
+            let has_shadow_atlas = b.has_resource("shadow_atlas");
+            if has_shadow_atlas {
+                b.read("shadow_atlas");
+            }
+
+            b.write_color("hdr", hdr_format);
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(pipeline_res) = world.get_resource::<DeferredLightingPipelineRes>() else {
+                    tracing::warn!("deferred_lighting: DeferredLightingPipelineRes missing");
+                    return;
+                };
+                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                    tracing::warn!("deferred_lighting: CameraUniformBuffer missing");
+                    return;
+                };
+                let Some(light_buffer) = world.get_resource::<LightBuffer>() else {
+                    tracing::warn!("deferred_lighting: LightBuffer missing");
+                    return;
+                };
+
+                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                    return;
+                };
+                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
+                    return;
+                };
+
+                let Some(&albedo_id) = res.resource_names.get("albedo") else {
+                    return;
+                };
+                let Some(&normal_id) = res.resource_names.get("normal") else {
+                    return;
+                };
+                let Some(&mr_id) = res.resource_names.get("metallic_roughness") else {
+                    return;
+                };
+                let Some(&emissive_id) = res.resource_names.get("emissive") else {
+                    return;
+                };
+
+                let Some(albedo_handle) = res.allocations.texture_handle(albedo_id) else {
+                    return;
+                };
+                let Some(normal_handle) = res.allocations.texture_handle(normal_id) else {
+                    return;
+                };
+                let Some(mr_handle) = res.allocations.texture_handle(mr_id) else {
+                    return;
+                };
+                let Some(emissive_handle) = res.allocations.texture_handle(emissive_id) else {
+                    return;
+                };
+
+                let Ok(albedo_view) = res.textures.view(albedo_handle) else {
+                    return;
+                };
+                let Ok(normal_view) = res.textures.view(normal_handle) else {
+                    return;
+                };
+                let Ok(mr_view) = res.textures.view(mr_handle) else {
+                    return;
+                };
+                let Ok(emissive_view) = res.textures.view(emissive_handle) else {
+                    return;
+                };
+
+                // Resolve shadow atlas texture view only when this graph pass
+                // declared a shadow read. The no-shadow pipeline has no group 3.
+                let shadow_atlas_view = if has_shadow_atlas {
+                    let view = res
+                        .resource_names
+                        .get("shadow_atlas")
+                        .and_then(|&id| res.allocations.texture_handle(id))
+                        .and_then(|handle| res.textures.view(handle).ok());
+                    if view.is_none() {
+                        tracing::warn!(
+                            "deferred_lighting: shadow atlas unavailable; falling back to no-shadow pipeline"
+                        );
+                    }
+                    view
+                } else {
+                    None
+                };
+
+                let sampler = res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("gbuffer_sampler"),
+                    mag_filter: wgpu::FilterMode::Nearest,
+                    min_filter: wgpu::FilterMode::Nearest,
+                    ..Default::default()
+                });
+
+                let gbuffer_bg = res
+                    .gpu
+                    .device()
+                    .create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("gbuffer_textures"),
+                        layout: &pipeline_res.gbuffer_bg_layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: wgpu::BindingResource::TextureView(albedo_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(normal_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::TextureView(mr_view),
+                            },
+                            // binding 3: emissive (alpha packs NDC depth for world pos reconstruction)
+                            wgpu::BindGroupEntry {
+                                binding: 3,
+                                resource: wgpu::BindingResource::TextureView(emissive_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 4,
+                                resource: wgpu::BindingResource::Sampler(&sampler),
+                            },
+                        ],
+                    });
+
+                let shadow_bg = shadow_atlas_view.and_then(|atlas_view| {
+                    let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>()
+                    else {
+                        tracing::warn!(
+                            "deferred_lighting: shadow atlas present but ShadowDepthPipelineRes missing; falling back to no-shadow pipeline"
+                        );
+                        return None;
+                    };
+
+                    let Ok(shadow_ub) = res.buffers.get(shadow_pipeline.shadow_uniform_buffer)
+                    else {
+                        tracing::warn!(
+                            "deferred_lighting: shadow uniform buffer unavailable; falling back to no-shadow pipeline"
+                        );
+                        return None;
+                    };
+
+                    let shadow_sampler =
+                        res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
+                            label: Some("shadow_comparison_sampler"),
+                            compare: Some(wgpu::CompareFunction::LessEqual),
+                            mag_filter: wgpu::FilterMode::Linear,
+                            min_filter: wgpu::FilterMode::Linear,
+                            ..Default::default()
+                        });
+
+                    Some(
+                        res.gpu
+                            .device()
+                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                                label: Some("shadow_data"),
+                                layout: &pipeline_res.shadow_bg_layout,
+                                entries: &[
+                                    wgpu::BindGroupEntry {
+                                        binding: 0,
+                                        resource: wgpu::BindingResource::TextureView(atlas_view),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 1,
+                                        resource: wgpu::BindingResource::Sampler(&shadow_sampler),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 2,
+                                        resource: shadow_ub.as_entire_binding(),
+                                    },
+                                ],
+                            }),
+                    )
+                });
+                let pipeline = if shadow_bg.is_some() {
+                    &pipeline_res.shadow_pipeline
+                } else {
+                    &pipeline_res.pipeline
+                };
+
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, &gbuffer_bg, &[]);
+                pass.set_bind_group(1, camera_bg, &[]);
+                pass.set_bind_group(2, light_bg, &[]);
+                if let Some(shadow_bg) = shadow_bg.as_ref() {
+                    pass.set_bind_group(3, shadow_bg, &[]);
+                }
+
+                pass.draw(0..3, 0..1);
+            });
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_gpu::TextureHandle;
+    use acacia_render::debug::compiled_pass_names;
+
+    use crate::features::{CompositeFeature, TonemapFeature};
+
+    #[test]
+    fn gbuffer_feature_produces_slots() {
+        let feature = GBufferFeature;
+        let produces = feature.produces();
+        assert!(produces.contains(&PipelineSlot::Color("albedo".into())));
+        assert!(produces.contains(&PipelineSlot::Color("normal".into())));
+        assert!(produces.contains(&PipelineSlot::Color("metallic_roughness".into())));
+        assert!(produces.contains(&PipelineSlot::Color("emissive".into())));
+        assert!(produces.contains(&PipelineSlot::Depth("depth".into())));
+        assert!(!produces.contains(&PipelineSlot::Buffer("light_buffer".into())));
+    }
+
+    #[test]
+    fn deferred_lighting_requires_gbuffer() {
+        let feature = DeferredLightingFeature;
+        let requires = feature.requires();
+        assert!(requires.contains(&PipelineSlot::Color("albedo".into())));
+        assert!(requires.contains(&PipelineSlot::Color("normal".into())));
+        assert!(requires.contains(&PipelineSlot::Color("metallic_roughness".into())));
+        assert!(requires.contains(&PipelineSlot::Color("emissive".into())));
+        assert!(requires.contains(&PipelineSlot::Buffer("light_buffer".into())));
+    }
+
+    #[test]
+    fn deferred_lighting_produces_hdr() {
+        let feature = DeferredLightingFeature;
+        let produces = feature.produces();
+        assert_eq!(produces.len(), 1);
+        assert!(produces.contains(&PipelineSlot::Color("hdr".into())));
+    }
+
+    #[test]
+    fn pipeline_validates_with_pbr_features() {
+        let mut pipeline = acacia_render::RenderPipeline::new();
+        pipeline.add_feature(Box::new(GBufferFeature));
+        pipeline.add_feature(Box::new(DeferredLightingFeature));
+        pipeline.add_feature(Box::new(TonemapFeature::new()));
+        pipeline.add_feature(Box::new(CompositeFeature));
+        assert!(pipeline.validate().is_ok());
+    }
+
+    #[test]
+    fn deferred_frame_graph_pass_order() {
+        let mut graph = RenderGraph::new(1920, 1080);
+        let world = World::new();
+
+        GBufferFeature.build(&mut graph, &world);
+        DeferredLightingFeature.build(&mut graph, &world);
+        TonemapFeature::new().build(&mut graph, &world);
+
+        graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+        CompositeFeature.build(&mut graph, &world);
+        graph.set_output("swapchain");
+
+        let compiled = graph.compile().expect("graph should compile");
+        let names = compiled_pass_names(&graph, &compiled);
+        assert_eq!(
+            names,
+            vec!["gbuffer", "deferred_lighting", "tonemap", "composite"]
+        );
+    }
+}

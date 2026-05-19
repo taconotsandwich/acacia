@@ -1,0 +1,247 @@
+use acacia_app::{App, Plugin};
+use acacia_ecs::{Phase, World};
+use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
+use acacia_loader::AssetServer;
+use acacia_render::shadow::{ShadowConfig, ShadowState};
+use acacia_render::{
+    invalidate_mesh_gpu_cache_system, MeshGpuStore, RenderPipeline, RenderTargetSettings,
+    VisibilityBitset,
+};
+
+use crate::draw::{
+    DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
+};
+use crate::features::{CompositeFeature, OpaqueUnlitFeature, TonemapFeature};
+use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
+use crate::material::MaterialStore;
+use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
+use crate::shadow_feature::{prepare_shadows, ShadowFeature};
+use crate::skybox_feature::SkyboxFeature;
+use crate::systems::{
+    collect_draw_lists, prepare_camera_uniforms, render_pipeline_system,
+    sync_referenced_material_assets,
+};
+
+/// Unlit rendering plugin. Registers all shared rendering infrastructure
+/// and the unlit forward pass + tonemap + composite features.
+pub struct UnlitPlugin;
+
+impl Plugin for UnlitPlugin {
+    fn build(&self, app: &mut App) {
+        // Register shared resources (infrastructure from 6g)
+        app.add_resource(MaterialStore::new());
+        app.add_resource(MeshGpuStore::new());
+        app.add_resource(ModelBindGroupStore::new());
+        app.add_resource(MaterialBindGroupStore::new());
+        app.add_resource(VisibilityBitset::new());
+
+        // Ensure RenderPipeline exists
+        if app.world.get_resource::<RenderPipeline>().is_none() {
+            app.add_resource(RenderPipeline::new());
+        }
+
+        // Ensure AssetServer exists and register the material loader
+        if app.world.get_resource::<AssetServer>().is_none() {
+            app.add_resource(AssetServer::new());
+        }
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(MaterialLoader);
+            server.register_loader(PbrMaterialLoader);
+            server.register_loader(StylizedMaterialLoader);
+        }
+
+        // GPU pipeline resources: create CameraUniformBuffer, pipeline
+        // resources, default materials, etc. when a GpuDevice is available.
+        // Falls back to a default DrawLists when no GPU is present.
+        Self::try_init_gpu(&mut app.world);
+
+        // Add features to the render pipeline
+        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        pipeline.add_feature(Box::new(ShadowFeature));
+        pipeline.add_feature(Box::new(GBufferFeature));
+        pipeline.add_feature(Box::new(DeferredLightingFeature));
+        pipeline.add_feature(Box::new(OpaqueUnlitFeature));
+        pipeline.add_feature(Box::new(SkyboxFeature));
+        pipeline.add_feature(Box::new(TonemapFeature::new()));
+        pipeline.add_feature(Box::new(CompositeFeature));
+
+        // Register PreRender systems (ordered after FrustumCull from RenderGraphPlugin)
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "PrepareCameraUniforms",
+            prepare_camera_uniforms,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "InvalidateMeshGpuCache",
+            invalidate_mesh_gpu_cache_system,
+        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "CollectDrawLists", collect_draw_lists);
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "SyncMaterialAssets",
+            sync_referenced_material_assets,
+        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
+
+        // Register the exclusive render pipeline system in the Render phase
+        app.schedule
+            .add_exclusive_system(Phase::Render, render_pipeline_system);
+
+        // Ordering: FrustumCull -> PrepareCameraUniforms -> InvalidateMeshGpuCache -> CollectDrawLists -> PrepareShadows
+        app.schedule
+            .configure_set_order(Phase::PreRender, "FrustumCull", "PrepareCameraUniforms");
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "PrepareCameraUniforms",
+            "InvalidateMeshGpuCache",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "InvalidateMeshGpuCache",
+            "SyncMaterialAssets",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "SyncMaterialAssets",
+            "CollectDrawLists",
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareShadows");
+    }
+}
+
+impl UnlitPlugin {
+    /// Create GPU pipeline resources when a GpuDevice is available.
+    /// When no GpuDevice is present (e.g. headless tests), only a default
+    /// DrawLists is inserted.
+    fn try_init_gpu(world: &mut World) {
+        if world.get_resource::<GpuDevice>().is_none()
+            || world.get_resource::<BufferStore>().is_none()
+            || world.get_resource::<TextureStore>().is_none()
+            || world.get_resource::<BindGroupStore>().is_none()
+            || world.get_resource::<SamplerCache>().is_none()
+        {
+            // No complete GPU context is available; keep headless render
+            // systems able to run by inserting the CPU-side draw-list resource.
+            world.insert_resource(DrawLists::new());
+            return;
+        }
+
+        let shadow_config = world
+            .get_resource::<ShadowConfig>()
+            .cloned()
+            .unwrap_or_default();
+        let target_settings = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default();
+
+        // Remove stores temporarily to avoid borrow conflicts with World
+        let gpu = world.remove_resource::<GpuDevice>().unwrap();
+        let mut buffers = world.remove_resource::<BufferStore>().unwrap();
+        let mut textures = world.remove_resource::<TextureStore>().unwrap();
+        let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
+        let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
+
+        let init = crate::gpu_init::init_gpu_pipeline_resources(
+            &gpu,
+            &mut buffers,
+            &mut textures,
+            &mut bind_groups,
+            &mut samplers,
+            &shadow_config,
+            &target_settings,
+        );
+        let default_materials = DefaultMaterialBindGroups {
+            unlit: init.default_material_bg,
+            lit: init.default_lit_material_bg,
+            pbr: init.default_pbr_material_bg,
+            stylized: init.default_stylized_material_bg,
+            unlit_layout: init.material_bg_layout,
+            lit_layout: init.lit_material_bg_layout,
+            pbr_layout: init.pbr_material_bg_layout,
+            stylized_layout: init.stylized_material_bg_layout,
+            model_layout: init.model_bg_layout,
+            white_texture: init.white_fallback_texture,
+            material_sampler: init.material_sampler,
+        };
+
+        // Re-insert GPU stores
+        world.insert_resource(gpu);
+        world.insert_resource(buffers);
+        world.insert_resource(textures);
+        world.insert_resource(bind_groups);
+        world.insert_resource(samplers);
+
+        // Insert pipeline resources
+        world.insert_resource(init.camera_ub);
+        world.insert_resource(init.unlit_pipeline);
+        world.insert_resource(init.lit_pipeline);
+        world.insert_resource(init.fullscreen_pipeline);
+        world.insert_resource(init.draw_lists);
+        world.insert_resource(init.light_buffer);
+        world.insert_resource(init.pbr_pipeline);
+        world.insert_resource(init.stylized_pipeline);
+        world.insert_resource(init.deferred_lighting_pipeline);
+        world.insert_resource(init.shadow_depth_pipeline);
+        world.insert_resource(default_materials);
+        if world.get_resource::<ShadowConfig>().is_none() {
+            world.insert_resource(ShadowConfig::default());
+        }
+        if world.get_resource::<ShadowState>().is_none() {
+            world.insert_resource(ShadowState::default());
+        }
+        if world.get_resource::<RenderTargetSettings>().is_none() {
+            world.insert_resource(RenderTargetSettings::default());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::LitPlugin;
+
+    #[test]
+    fn plugin_registers_resources_and_features() {
+        let mut app = App::new();
+        app.add_resource(RenderPipeline::new());
+        app.add_plugin(UnlitPlugin);
+
+        // Resources exist
+        let _ = app.world.resource::<MaterialStore>();
+        let _ = app.world.resource::<MeshGpuStore>();
+        let _ = app.world.resource::<VisibilityBitset>();
+        let _ = app.world.resource::<DrawLists>();
+
+        // Pipeline has 7 features (shadow_csm, gbuffer, deferred_lighting, opaque_unlit, skybox, tonemap, composite)
+        let pipeline = app.world.resource::<RenderPipeline>();
+        assert_eq!(pipeline.feature_count(), 7);
+        assert!(pipeline.validate().is_ok());
+    }
+
+    #[test]
+    fn render_plugins_update_without_gpu_resources() {
+        let mut app = App::new();
+        app.add_plugin(UnlitPlugin);
+        app.add_plugin(LitPlugin);
+
+        app.update();
+    }
+
+    #[test]
+    fn unlit_plugin_tolerates_partial_gpu_resources() {
+        let mut app = App::new();
+        app.add_resource(RenderPipeline::new());
+        app.add_resource(BufferStore::new());
+
+        app.add_plugin(UnlitPlugin);
+        app.update();
+
+        app.world.resource::<DrawLists>();
+    }
+}

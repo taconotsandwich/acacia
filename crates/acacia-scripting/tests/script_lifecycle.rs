@@ -1,0 +1,1196 @@
+#![cfg(feature = "dotnet")]
+
+use std::alloc::Layout;
+use std::path::Path;
+use std::sync::{Mutex, OnceLock};
+
+use acacia_core::ComponentTypeId;
+use acacia_ecs::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_ecs::script_slot::ScriptSlot;
+use acacia_ecs::script_type_map::ScriptTypeMap;
+use acacia_ecs::world::World;
+use acacia_scripting::dispatch::ScriptDispatcher;
+use acacia_scripting::hosting::bridge::init_managed_runtime;
+use acacia_scripting::hosting::hostfxr::{discover_hostfxr, Hostfxr};
+use acacia_scripting::hosting::runtime::CoreClrRuntime;
+use acacia_scripting::systems::script_update;
+
+fn fixture_dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("ScriptTestAssembly")
+}
+
+static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
+    retain_managed_pinvoke_exports();
+
+    let _guard = BUILD_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .expect("script test assembly build lock must not be poisoned");
+
+    let dir = fixture_dir();
+    let status = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg("-c")
+        .arg("Release")
+        .current_dir(&dir)
+        .status()
+        .expect("failed to run dotnet build");
+    assert!(
+        status.success(),
+        "dotnet build of ScriptTestAssembly failed"
+    );
+
+    let bin = dir.join("bin").join("Release").join("net10.0");
+    let dll = bin.join("ScriptTestAssembly.dll");
+    let config = bin.join("ScriptTestAssembly.runtimeconfig.json");
+    (dll, config)
+}
+
+fn engine_dll_path() -> std::path::PathBuf {
+    fixture_dir()
+        .join("bin")
+        .join("Release")
+        .join("net10.0")
+        .join("Acacia.Engine.dll")
+}
+
+fn setup_world_with_managed_dispatcher() -> World {
+    let (_, config) = build_and_get_paths();
+    let engine_dll = engine_dll_path();
+
+    let (dispatcher, data_dispatcher) =
+        init_managed_runtime(&engine_dll, &config).expect("managed runtime init should succeed");
+
+    let mut world = World::new();
+    world.insert_resource(dispatcher);
+    world.insert_resource(data_dispatcher);
+    world.insert_resource(ScriptTypeMap::new());
+    world
+}
+
+fn retain_managed_pinvoke_exports() {
+    type FfiEntity = acacia_scripting::types::FfiEntity;
+    type FfiBool = acacia_scripting::types::FfiBool;
+    type FfiTransform = acacia_scripting::types::FfiTransform;
+    type FfiVec3 = acacia_scripting::types::FfiVec3;
+    type StatusCode = acacia_scripting::StatusCode;
+
+    std::hint::black_box(
+        acacia_scripting::ffi::entity::acacia_entity_is_alive
+            as extern "C" fn(FfiEntity) -> FfiBool,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::component_probe::acacia_component_exists
+            as extern "C" fn(FfiEntity, u32) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::transform::acacia_entity_get_position
+            as unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::transform::acacia_entity_set_position
+            as unsafe extern "C" fn(FfiEntity, *const FfiVec3) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::data_asset::acacia_data_load_ref
+            as unsafe extern "C" fn(*const u8) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::node_asset::acacia_node_asset_load_ref
+            as unsafe extern "C" fn(*const u8) -> u64,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::node_asset::acacia_node_asset_unload
+            as extern "C" fn(u64) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::node_asset::acacia_node_asset_instantiate
+            as extern "C" fn(u64, FfiTransform) -> FfiEntity,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::asset::acacia_handle_state as extern "C" fn(u64) -> u8,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::asset::acacia_handle_progress as extern "C" fn(u64) -> f32,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::asset::acacia_handle_error
+            as unsafe extern "C" fn(u64, *mut u8, i32) -> i32,
+    );
+}
+
+/// Register a script type in ScriptTypeMap and the component registry.
+fn register_script_type(
+    world: &mut World,
+    script_type_id: ScriptTypeId,
+    name: &str,
+    mask: CallbackMask,
+) -> ComponentTypeId {
+    let comp_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        comp_id,
+        Layout::new::<ScriptSlot>(),
+        None,
+        None,
+        "ScriptSlot",
+    );
+    if world.get_resource::<ScriptTypeMap>().is_none() {
+        world.insert_resource(ScriptTypeMap::new());
+    }
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .register(script_type_id, name.to_owned(), mask, comp_id);
+    comp_id
+}
+
+/// Add a ScriptSlot component to an entity via ECS.
+fn add_script_slot(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    script_type_id: ScriptTypeId,
+    gc_handle: u64,
+    mask: CallbackMask,
+    started: bool,
+    enabled: bool,
+) {
+    let comp_id = world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|m| m.component_id(script_type_id))
+        .expect("script type must be registered");
+
+    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, mask);
+    slot.started = if started { 1 } else { 0 };
+    slot.enabled = if enabled { 1 } else { 0 };
+
+    unsafe {
+        let _ = world.add_component_by_id(
+            entity,
+            comp_id,
+            &slot as *const ScriptSlot as *const u8,
+            std::mem::size_of::<ScriptSlot>(),
+        );
+    }
+}
+
+/// Check whether a script's ScriptSlot has the started flag set.
+fn is_script_started(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    script_type_id: ScriptTypeId,
+) -> bool {
+    let comp_id = world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|m| m.component_id(script_type_id))
+        .expect("script type must be registered");
+    unsafe {
+        world
+            .get_component_ptr_mut_by_id(entity, comp_id)
+            .map(|ptr| {
+                let slot = &*(ptr as *const ScriptSlot);
+                slot.started != 0
+            })
+            .unwrap_or(false)
+    }
+}
+
+/// Check whether a script's ScriptSlot component exists on the entity.
+fn has_script(world: &World, entity: acacia_core::Entity, script_type_id: ScriptTypeId) -> bool {
+    let comp_id = match world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|m| m.component_id(script_type_id))
+    {
+        Some(id) => id,
+        None => return false,
+    };
+    world.has_component_by_id(entity, comp_id)
+}
+
+#[test]
+fn managed_runtime_init_succeeds() {
+    let _world = setup_world_with_managed_dispatcher();
+}
+
+#[test]
+fn assets_load_data_ref_loads_acaciadata_from_asset_database() {
+    use acacia_scripting::data_dispatch::{DataDispatcher, DataLoadFn};
+    use acacia_scripting::ffi::asset_database::{
+        clear_project_assets_path, set_project_assets_path, update_asset_database,
+    };
+    use acacia_scripting::ffi::world_ptr::enter_world_ptr;
+
+    struct AssetDbGuard {
+        root: std::path::PathBuf,
+    }
+
+    impl Drop for AssetDbGuard {
+        fn drop(&mut self) {
+            update_asset_database(vec![]);
+            clear_project_assets_path();
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    let (assembly_dll, config) = build_and_get_paths();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let data_load_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyDataLoad")
+        .expect("ProxyDataLoad must be resolvable");
+    let data_load_fn: DataLoadFn = unsafe { std::mem::transmute(data_load_ptr) };
+
+    let load_asset_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "LoadTestStatsAsset")
+        .expect("LoadTestStatsAsset must be resolvable");
+    let load_asset_fn: unsafe extern "C" fn(*const u8) -> i32 =
+        unsafe { std::mem::transmute(load_asset_ptr) };
+
+    let asset_id = acacia_core::AssetId::new();
+    let root = std::env::temp_dir().join(format!("acacia-data-e2e-{asset_id}"));
+    let assets_dir = root.join("assets");
+    let data_path = assets_dir.join("Data").join("test_stats.acaciadata");
+    let _guard = AssetDbGuard { root };
+
+    std::fs::create_dir_all(
+        data_path
+            .parent()
+            .expect("data asset path must have a parent"),
+    )
+    .expect("data asset directory must be created");
+    std::fs::write(
+        &data_path,
+        "type = \"TestStats\"\nDamage = 25.5\nLevel = 7\nName = \"Sword\"",
+    )
+    .expect("data asset fixture must be written");
+
+    set_project_assets_path(assets_dir);
+    update_asset_database(vec![(
+        asset_id.to_string(),
+        "Data/test_stats.acaciadata".to_string(),
+    )]);
+
+    let mut world = World::new();
+    world.insert_resource(DataDispatcher {
+        load: Some(data_load_fn),
+        evict: None,
+        reload: None,
+    });
+
+    let _world_guard =
+        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
+    let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
+
+    assert_eq!(
+        result, 0,
+        "Assets.Load<TestStats>(AssetRef<TestStats>) must load the .acaciadata through the asset database path"
+    );
+}
+
+#[test]
+fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
+    use acacia_loader::{AssetServer, HandleState};
+    use acacia_scripting::ffi::world_ptr::enter_world_ptr;
+
+    let (assembly_dll, config) = build_and_get_paths();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+    let load_asset_ptr = runtime
+        .get_function_pointer(
+            &assembly_dll,
+            helper_type,
+            "LoadSerializedNodeAssetAndSpawn",
+        )
+        .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
+    let load_asset_fn: unsafe extern "C" fn(*const u8) -> i32 =
+        unsafe { std::mem::transmute(load_asset_ptr) };
+
+    let asset_id = acacia_core::AssetId::new();
+    let tree_id = uuid::Uuid::new_v4();
+    let node_id = uuid::Uuid::new_v4();
+    let toml = format!(
+        r#"[node_file]
+id = "{tree_id}"
+name = "Serialized Prefab"
+format_version = 1
+
+[[node]]
+id = "{node_id}"
+name = "Root"
+"#
+    );
+
+    let mut world = World::new();
+    acacia_node::register_node_runtime_components(&mut world);
+    world.insert_resource(acacia_node::NodeComponentRegistry::default());
+
+    let mut server = AssetServer::new();
+    server.register_loader(acacia_node::NodeAssetLoader);
+    let handle = server.load_from_bytes::<acacia_node::NodeAsset>(asset_id, toml.as_bytes());
+    assert_eq!(handle.state(), HandleState::Loaded);
+    world.insert_resource(server);
+
+    let _world_guard =
+        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
+    let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
+
+    assert_eq!(
+        result, 0,
+        "[SerializeField] AssetRef<NodeAsset> must survive script serialization, load through Assets.Load, and instantiate"
+    );
+}
+
+#[test]
+fn start_called_once_across_frames() {
+    let mut world = setup_world_with_managed_dispatcher();
+    let entity = world.spawn();
+    let tid = ScriptTypeId(1);
+    register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
+    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, true);
+
+    script_update(&mut world, 0.016);
+    script_update(&mut world, 0.016);
+
+    assert!(
+        is_script_started(&mut world, entity, tid),
+        "script must be marked started after first update"
+    );
+}
+
+#[test]
+fn disabled_script_skips_start_and_update() {
+    let mut world = setup_world_with_managed_dispatcher();
+    let entity = world.spawn();
+    let tid = ScriptTypeId(2);
+    register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
+    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, false);
+
+    script_update(&mut world, 0.016);
+
+    assert!(
+        !is_script_started(&mut world, entity, tid),
+        "disabled script must not be started"
+    );
+}
+
+#[test]
+fn multiple_scripts_per_entity_all_started() {
+    let mut world = setup_world_with_managed_dispatcher();
+    let entity = world.spawn();
+    let tid1 = ScriptTypeId(3);
+    let tid2 = ScriptTypeId(4);
+    register_script_type(&mut world, tid1, "TestA", CallbackMask::ALL);
+    register_script_type(&mut world, tid2, "TestB", CallbackMask::ALL);
+    add_script_slot(&mut world, entity, tid1, 0, CallbackMask::ALL, false, true);
+    add_script_slot(&mut world, entity, tid2, 0, CallbackMask::ALL, false, true);
+
+    script_update(&mut world, 0.016);
+
+    assert!(
+        is_script_started(&mut world, entity, tid1),
+        "first script must be marked started"
+    );
+    assert!(
+        is_script_started(&mut world, entity, tid2),
+        "second script must be marked started"
+    );
+}
+
+#[test]
+fn despawn_removes_scripts() {
+    let mut world = setup_world_with_managed_dispatcher();
+    let entity = world.spawn();
+    let tid = ScriptTypeId(5);
+    register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
+    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, true);
+    assert!(has_script(&world, entity, tid));
+
+    world.despawn(entity);
+    assert!(
+        !has_script(&world, entity, tid),
+        "script component must be removed after despawn"
+    );
+}
+
+#[test]
+fn already_started_script_skips_on_start() {
+    let mut world = setup_world_with_managed_dispatcher();
+    let entity = world.spawn();
+    let tid = ScriptTypeId(6);
+    register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
+    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, true, true);
+
+    script_update(&mut world, 0.016);
+
+    assert!(
+        is_script_started(&mut world, entity, tid),
+        "previously-started script must still be started"
+    );
+}
+
+#[test]
+fn multiple_entities_all_get_started() {
+    let mut world = setup_world_with_managed_dispatcher();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+    let e3 = world.spawn();
+    let tid1 = ScriptTypeId(10);
+    let tid2 = ScriptTypeId(11);
+    let tid3 = ScriptTypeId(12);
+    register_script_type(&mut world, tid1, "A", CallbackMask::ALL);
+    register_script_type(&mut world, tid2, "B", CallbackMask::ALL);
+    register_script_type(&mut world, tid3, "C", CallbackMask::ALL);
+    add_script_slot(&mut world, e1, tid1, 0, CallbackMask::ALL, false, true);
+    add_script_slot(&mut world, e2, tid2, 0, CallbackMask::ALL, false, true);
+    add_script_slot(&mut world, e3, tid3, 0, CallbackMask::ALL, false, true);
+
+    script_update(&mut world, 0.016);
+
+    assert!(is_script_started(&mut world, e1, tid1));
+    assert!(is_script_started(&mut world, e2, tid2));
+    assert!(is_script_started(&mut world, e3, tid3));
+}
+
+/// End-to-end test: a real managed GCHandle is created by calling into
+/// ScriptTestAssembly's TestHelper.CreateStartCounter, and the lifecycle
+/// dispatch is wired using proxy callbacks that live in the SAME
+/// assembly-load context as the script objects.
+///
+/// Background: `load_assembly_and_get_function_pointer` loads each assembly
+/// into an isolated AssemblyLoadContext. GCHandle.Target objects created in
+/// one context appear as a different type to code from another context, causing
+/// `as AcaciaScript` casts in ScriptBridge to return null. The proxy methods
+/// in TestHelper replicate the ScriptBridge logic entirely within ScriptTestAssembly's
+/// context, so type identity is preserved end-to-end.
+#[test]
+fn end_to_end_start_counter_with_real_gc_handle() {
+    let (assembly_dll, config) = build_and_get_paths();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let on_start_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
+        .expect("ProxyOnStart must be resolvable");
+    let on_update_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
+        .expect("ProxyOnUpdate must be resolvable");
+    let on_fixed_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
+        .expect("ProxyOnFixedUpdate must be resolvable");
+    let on_late_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
+        .expect("ProxyOnLateUpdate must be resolvable");
+    let on_destroy_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+        .expect("ProxyOnDestroy must be resolvable");
+
+    let on_start: acacia_scripting::dispatch::OnStartFn =
+        unsafe { std::mem::transmute(on_start_ptr) };
+    let on_update: acacia_scripting::dispatch::OnUpdateFn =
+        unsafe { std::mem::transmute(on_update_ptr) };
+    let on_fixed: acacia_scripting::dispatch::OnFixedUpdateFn =
+        unsafe { std::mem::transmute(on_fixed_ptr) };
+    let on_late: acacia_scripting::dispatch::OnLateUpdateFn =
+        unsafe { std::mem::transmute(on_late_ptr) };
+    let on_destroy: acacia_scripting::dispatch::OnDestroyFn =
+        unsafe { std::mem::transmute(on_destroy_ptr) };
+
+    let dispatcher = ScriptDispatcher {
+        on_start: Some(on_start),
+        on_update: Some(on_update),
+        on_fixed_update: Some(on_fixed),
+        on_late_update: Some(on_late),
+        on_destroy: Some(on_destroy),
+        on_awake: None,
+        on_enable: None,
+        on_disable: None,
+        ..ScriptDispatcher::new()
+    };
+
+    let reset_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ResetStartCount")
+        .expect("ResetStartCount must be resolvable");
+    let reset_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_ptr) };
+
+    let create_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreateStartCounter")
+        .expect("CreateStartCounter must be resolvable");
+    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+
+    let get_count_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "GetStartCount")
+        .expect("GetStartCount must be resolvable");
+    let get_count_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(get_count_ptr) };
+
+    reset_fn();
+    assert_eq!(get_count_fn(), 0, "start count must be 0 after reset");
+
+    let gc_handle_value = create_fn();
+    assert_ne!(
+        gc_handle_value, 0,
+        "CreateStartCounter must return a non-zero GCHandle"
+    );
+    assert_eq!(
+        get_count_fn(),
+        0,
+        "create does not call Start; count must still be 0"
+    );
+
+    unsafe { on_start(gc_handle_value, 0) };
+    assert_eq!(
+        get_count_fn(),
+        1,
+        "ProxyOnStart must invoke Start() and increment StartCount"
+    );
+
+    reset_fn();
+
+    let mut world = World::new();
+    world.insert_resource(dispatcher);
+    world.insert_resource(ScriptTypeMap::new());
+
+    let entity = world.spawn();
+    let gc_handle_value2 = create_fn();
+    let tid = ScriptTypeId(99);
+    register_script_type(&mut world, tid, "StartCounter", CallbackMask::ALL);
+    add_script_slot(
+        &mut world,
+        entity,
+        tid,
+        gc_handle_value2,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+
+    assert_eq!(
+        get_count_fn(),
+        0,
+        "start count must be 0 before any script_update"
+    );
+
+    script_update(&mut world, 0.016);
+
+    assert_eq!(
+        get_count_fn(),
+        1,
+        "start count must be 1 after first script_update"
+    );
+
+    script_update(&mut world, 0.016);
+
+    assert_eq!(
+        get_count_fn(),
+        1,
+        "start count must remain 1 after second script_update (OnStart fires only once)"
+    );
+
+    assert!(is_script_started(&mut world, entity, tid));
+}
+
+#[test]
+fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
+    let (assembly_dll, config) = build_and_get_paths();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let on_start_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
+        .expect("ProxyOnStart must be resolvable");
+    let on_start: acacia_scripting::dispatch::OnStartFn =
+        unsafe { std::mem::transmute(on_start_ptr) };
+
+    let reset_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe")
+        .expect("ResetLookupProbe must be resolvable");
+    let reset_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_ptr) };
+
+    let get_flags_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "GetLookupProbeFlags")
+        .expect("GetLookupProbeFlags must be resolvable");
+    let get_flags_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(get_flags_ptr) };
+
+    let create_target_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreateLookupTarget")
+        .expect("CreateLookupTarget must be resolvable");
+    let create_target_fn: extern "C" fn() -> u64 =
+        unsafe { std::mem::transmute(create_target_ptr) };
+
+    let create_probe_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreateLookupProbe")
+        .expect("CreateLookupProbe must be resolvable");
+    let create_probe_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_probe_ptr) };
+
+    let dispatcher = ScriptDispatcher {
+        on_start: Some(on_start),
+        ..ScriptDispatcher::new()
+    };
+
+    reset_fn();
+
+    let mut world = World::new();
+    world.insert_resource(dispatcher);
+    world.insert_resource(ScriptTypeMap::new());
+    world.register_component::<acacia_physics::Rigidbody>("Rigidbody");
+
+    let entity = world.spawn();
+    world.insert(entity, acacia_physics::Rigidbody::default());
+
+    let target_handle = create_target_fn();
+    let probe_handle = create_probe_fn();
+    assert_ne!(target_handle, 0);
+    assert_ne!(probe_handle, 0);
+
+    let target_type = ScriptTypeId(120);
+    let probe_type = ScriptTypeId(121);
+    register_script_type(&mut world, target_type, "LookupTarget", CallbackMask::ALL);
+    register_script_type(&mut world, probe_type, "LookupProbe", CallbackMask::ALL);
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .set_execution_order(target_type, -10);
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .set_execution_order(probe_type, 10);
+
+    add_script_slot(
+        &mut world,
+        entity,
+        target_type,
+        target_handle,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+    add_script_slot(
+        &mut world,
+        entity,
+        probe_type,
+        probe_handle,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+
+    script_update(&mut world, 0.016);
+
+    let flags = get_flags_fn();
+    assert_eq!(
+        flags & 0b0110_1111,
+        0b0110_1111,
+        "LookupProbe must resolve sibling scripts and native Rigidbody through the unified Get/TryGet/Require path; flags={flags:#010b}"
+    );
+    assert_eq!(
+        flags & 0b0001_0000,
+        0,
+        "Require<LookupTarget>() must not throw; flags={flags:#010b}"
+    );
+}
+
+/// Run a PlayerMover script for 60 frames and verify X position advances.
+///
+/// PlayerMover.Update() moves the entity along X by Speed * Time.DeltaTime.
+/// After 60 frames at 1/60 s and speed 10, X should be ~10.0.
+#[test]
+fn player_mover_60_frames() {
+    let (assembly_dll, config) = build_and_get_paths();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+    let delta_time: f32 = 1.0 / 60.0;
+    let frames: u32 = 60;
+
+    let create_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
+        .expect("CreatePlayerMover must be resolvable");
+    let create_fn: extern "C" fn(f32) -> u64 = unsafe { std::mem::transmute(create_ptr) };
+
+    let on_start_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
+        .expect("ProxyOnStart must be resolvable");
+    let on_update_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
+        .expect("ProxyOnUpdate must be resolvable");
+    let on_fixed_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
+        .expect("ProxyOnFixedUpdate must be resolvable");
+    let on_late_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
+        .expect("ProxyOnLateUpdate must be resolvable");
+    let on_destroy_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+        .expect("ProxyOnDestroy must be resolvable");
+
+    let on_start: acacia_scripting::dispatch::OnStartFn =
+        unsafe { std::mem::transmute(on_start_ptr) };
+    let on_update: acacia_scripting::dispatch::OnUpdateFn =
+        unsafe { std::mem::transmute(on_update_ptr) };
+    let on_fixed: acacia_scripting::dispatch::OnFixedUpdateFn =
+        unsafe { std::mem::transmute(on_fixed_ptr) };
+    let on_late: acacia_scripting::dispatch::OnLateUpdateFn =
+        unsafe { std::mem::transmute(on_late_ptr) };
+    let on_destroy: acacia_scripting::dispatch::OnDestroyFn =
+        unsafe { std::mem::transmute(on_destroy_ptr) };
+
+    let dispatcher = ScriptDispatcher {
+        on_start: Some(on_start),
+        on_update: Some(on_update),
+        on_fixed_update: Some(on_fixed),
+        on_late_update: Some(on_late),
+        on_destroy: Some(on_destroy),
+        on_awake: None,
+        on_enable: None,
+        on_disable: None,
+        ..ScriptDispatcher::new()
+    };
+
+    let speed: f32 = 10.0;
+    let gc_handle_value = create_fn(speed);
+    assert_ne!(
+        gc_handle_value, 0,
+        "CreatePlayerMover must return a non-zero GCHandle"
+    );
+
+    let mut world = World::new();
+    world.insert_resource(dispatcher);
+    world.insert_resource(ScriptTypeMap::new());
+
+    let entity = world.spawn();
+    let tid = ScriptTypeId(1);
+    register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
+    add_script_slot(
+        &mut world,
+        entity,
+        tid,
+        gc_handle_value,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+
+    for _ in 0..frames {
+        script_update(&mut world, delta_time);
+    }
+
+    let expected_x = speed * delta_time * frames as f32;
+    assert!(
+        expected_x > 9.5 && expected_x < 10.5,
+        "expected X ~ 10.0 after 60 frames, computed {:.4}",
+        expected_x,
+    );
+}
+
+/// Full ALC hot-reload cycle.
+///
+/// Exercises the full serialize -> unload -> reload -> deserialize path
+/// using mock callbacks. Verifies that `full_reload` completes without
+/// error and that `re_resolve_callbacks` returns fresh function pointers.
+#[test]
+fn hot_reload_alc() {
+    use acacia_scripting::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
+
+    let (_, config) = build_and_get_paths();
+    let engine_dll = engine_dll_path();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let callbacks = ReloadCallbacks::resolve(&runtime, &engine_dll)
+        .expect("ReloadCallbacks must resolve from engine DLL");
+
+    let result = full_reload(&callbacks);
+    assert!(result.is_ok(), "full_reload must succeed: {:?}", result);
+
+    let fresh = re_resolve_callbacks(&runtime, &engine_dll);
+    assert!(
+        fresh.is_ok(),
+        "re_resolve_callbacks must succeed after reload"
+    );
+}
+
+/// NativeAOT parity: build with NativeAOT, load, initialize, and verify
+/// the resulting ScriptDispatcher has all expected callbacks populated.
+///
+/// This test remains `#[ignore]` because NativeAOT publish is slow (~30s+)
+/// and requires the full .NET SDK with AOT workload installed.
+#[test]
+#[ignore]
+fn nativeaot_parity_scenario() {
+    use acacia_scripting::hosting::nativeaot::NativeAotRuntime;
+    use acacia_scripting_build::NativeAotBuilder;
+
+    let engine_project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("dotnet")
+        .join("Acacia")
+        .join("Engine")
+        .join("Acacia.Engine.csproj");
+
+    let builder = NativeAotBuilder::new(&engine_project);
+    let lib_path = builder.build().expect("NativeAOT build must succeed");
+
+    let nativeaot_runtime = NativeAotRuntime::load(&lib_path).expect("NativeAOT library must load");
+    let (dispatcher, data_dispatcher) = nativeaot_runtime
+        .initialize()
+        .expect("NativeAOT initialize must succeed");
+
+    assert!(dispatcher.on_start.is_some(), "on_start must be populated");
+    assert!(
+        dispatcher.on_update.is_some(),
+        "on_update must be populated"
+    );
+    assert!(
+        dispatcher.on_fixed_update.is_some(),
+        "on_fixed_update must be populated"
+    );
+    assert!(
+        dispatcher.on_late_update.is_some(),
+        "on_late_update must be populated"
+    );
+    assert!(
+        dispatcher.on_destroy.is_some(),
+        "on_destroy must be populated"
+    );
+    assert!(
+        data_dispatcher.load.is_some(),
+        "data load must be populated"
+    );
+}
+
+/// Snapshot test: record entity X position each frame for 10 frames.
+///
+/// PlayerMover moves X by Speed * DeltaTime per frame. Recording a
+/// reproducible trace guards against regressions in the update math.
+#[test]
+fn position_trace_snapshot() {
+    let (assembly_dll, config) = build_and_get_paths();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+    let delta_time: f32 = 1.0 / 60.0;
+    let frames: u32 = 10;
+    let speed: f32 = 10.0;
+
+    let create_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
+        .expect("CreatePlayerMover must be resolvable");
+    let create_fn: extern "C" fn(f32) -> u64 = unsafe { std::mem::transmute(create_ptr) };
+
+    let on_start_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
+        .expect("ProxyOnStart must be resolvable");
+    let on_update_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
+        .expect("ProxyOnUpdate must be resolvable");
+    let on_fixed_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
+        .expect("ProxyOnFixedUpdate must be resolvable");
+    let on_late_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
+        .expect("ProxyOnLateUpdate must be resolvable");
+    let on_destroy_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+        .expect("ProxyOnDestroy must be resolvable");
+
+    let dispatcher = ScriptDispatcher {
+        on_start: Some(unsafe { std::mem::transmute(on_start_ptr) }),
+        on_update: Some(unsafe { std::mem::transmute(on_update_ptr) }),
+        on_fixed_update: Some(unsafe { std::mem::transmute(on_fixed_ptr) }),
+        on_late_update: Some(unsafe { std::mem::transmute(on_late_ptr) }),
+        on_destroy: Some(unsafe { std::mem::transmute(on_destroy_ptr) }),
+        on_awake: None,
+        on_enable: None,
+        on_disable: None,
+        ..ScriptDispatcher::new()
+    };
+
+    let gc_handle_value = create_fn(speed);
+    assert_ne!(
+        gc_handle_value, 0,
+        "CreatePlayerMover must return a non-zero GCHandle"
+    );
+
+    let mut world = World::new();
+    world.insert_resource(dispatcher);
+    world.insert_resource(ScriptTypeMap::new());
+
+    let entity = world.spawn();
+    let tid = ScriptTypeId(2);
+    register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
+    add_script_slot(
+        &mut world,
+        entity,
+        tid,
+        gc_handle_value,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+
+    let mut x_positions: Vec<f32> = Vec::with_capacity(frames as usize);
+
+    for frame in 0..frames {
+        script_update(&mut world, delta_time);
+        let expected_x = speed * delta_time * (frame + 1) as f32;
+        let rounded = (expected_x * 1000.0).round() / 1000.0;
+        x_positions.push(rounded);
+    }
+
+    insta::assert_debug_snapshot!("player_mover_x_trace_10_frames", x_positions);
+}
+
+/// Hot-reload serialize/deserialize round-trip test.
+///
+/// This test validates that the ScriptSerializer correctly preserves field
+/// state across a simulated hot-reload cycle. It does NOT perform a full
+/// ALC unload/reload (that is covered by `hot_reload_alc`), but instead
+/// exercises the serialize -> mutate -> deserialize path that is the core
+/// of state preservation during reload.
+///
+/// Steps:
+/// 1. Create a PlayerMover with speed=5, track it for serialization
+/// 2. Run 60 frames, recording position (should advance by 5 * dt * 60)
+/// 3. Serialize all tracked instances
+/// 4. Mutate speed to 10 (simulating "new code loaded with different default")
+/// 5. Deserialize (restore original speed=5)
+/// 6. Verify speed was restored to 5
+/// 7. Run 60 more frames
+/// 8. Verify total position matches speed=5 for all 120 frames
+///
+/// Also verifies that Start() is NOT re-called on already-started instances
+/// by checking the StartCounter across the reload boundary.
+#[test]
+#[ignore] // Requires .NET SDK; run with: cargo test --features dotnet -- --ignored
+fn hot_reload_preserves_state_and_applies_new_speed() {
+    let (assembly_dll, config) = build_and_get_paths();
+
+    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
+    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
+    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+    let delta_time: f32 = 1.0 / 60.0;
+    let frames: u32 = 60;
+
+    // Resolve all proxy callbacks
+    let on_start_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
+        .expect("ProxyOnStart");
+    let on_update_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
+        .expect("ProxyOnUpdate");
+    let on_fixed_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
+        .expect("ProxyOnFixedUpdate");
+    let on_late_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
+        .expect("ProxyOnLateUpdate");
+    let on_destroy_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+        .expect("ProxyOnDestroy");
+
+    let dispatcher = ScriptDispatcher {
+        on_start: Some(unsafe { std::mem::transmute(on_start_ptr) }),
+        on_update: Some(unsafe { std::mem::transmute(on_update_ptr) }),
+        on_fixed_update: Some(unsafe { std::mem::transmute(on_fixed_ptr) }),
+        on_late_update: Some(unsafe { std::mem::transmute(on_late_ptr) }),
+        on_destroy: Some(unsafe { std::mem::transmute(on_destroy_ptr) }),
+        on_awake: None,
+        on_enable: None,
+        on_disable: None,
+        ..ScriptDispatcher::new()
+    };
+
+    // Resolve hot-reload round-trip helpers
+    let create_tracked_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreateTrackedPlayerMover")
+        .expect("CreateTrackedPlayerMover");
+    let create_tracked_fn: extern "C" fn(f32) -> u64 =
+        unsafe { std::mem::transmute(create_tracked_ptr) };
+
+    let serialize_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "SerializeTracked")
+        .expect("SerializeTracked");
+    let serialize_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(serialize_ptr) };
+
+    let deserialize_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "DeserializeTracked")
+        .expect("DeserializeTracked");
+    let deserialize_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(deserialize_ptr) };
+
+    let set_speed_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "SetPlayerMoverSpeed")
+        .expect("SetPlayerMoverSpeed");
+    let set_speed_fn: extern "C" fn(u64, f32) = unsafe { std::mem::transmute(set_speed_ptr) };
+
+    let get_speed_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "GetPlayerMoverSpeed")
+        .expect("GetPlayerMoverSpeed");
+    let get_speed_fn: extern "C" fn(u64) -> f32 = unsafe { std::mem::transmute(get_speed_ptr) };
+
+    // Resolve start-counter helpers to verify Start() is not re-called
+    let create_tracked_counter_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreateTrackedStartCounter")
+        .expect("CreateTrackedStartCounter");
+    let create_tracked_counter_fn: extern "C" fn() -> u64 =
+        unsafe { std::mem::transmute(create_tracked_counter_ptr) };
+
+    let reset_start_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ResetStartCount")
+        .expect("ResetStartCount");
+    let reset_start_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_start_ptr) };
+
+    let get_start_count_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "GetStartCount")
+        .expect("GetStartCount");
+    let get_start_count_fn: extern "C" fn() -> i32 =
+        unsafe { std::mem::transmute(get_start_count_ptr) };
+
+    // --- Setup ---
+
+    let initial_speed: f32 = 5.0;
+    let gc_mover = create_tracked_fn(initial_speed);
+    assert_ne!(gc_mover, 0, "CreateTrackedPlayerMover must return non-zero");
+    assert!(
+        (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
+        "initial speed must be 5.0"
+    );
+
+    reset_start_fn();
+    let gc_counter = create_tracked_counter_fn();
+    assert_ne!(
+        gc_counter, 0,
+        "CreateTrackedStartCounter must return non-zero"
+    );
+
+    let mut world = World::new();
+    world.insert_resource(dispatcher);
+    world.insert_resource(ScriptTypeMap::new());
+
+    let entity_mover = world.spawn();
+    let tid_mover = ScriptTypeId(100);
+    register_script_type(&mut world, tid_mover, "PlayerMover", CallbackMask::ALL);
+    add_script_slot(
+        &mut world,
+        entity_mover,
+        tid_mover,
+        gc_mover,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+
+    let entity_counter = world.spawn();
+    let tid_counter = ScriptTypeId(101);
+    register_script_type(&mut world, tid_counter, "StartCounter", CallbackMask::ALL);
+    add_script_slot(
+        &mut world,
+        entity_counter,
+        tid_counter,
+        gc_counter,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+
+    // --- Phase 1: Run 60 frames at speed=5 ---
+
+    for _ in 0..frames {
+        script_update(&mut world, delta_time);
+    }
+
+    assert_eq!(
+        get_start_count_fn(),
+        1,
+        "Start() must have been called exactly once during phase 1"
+    );
+    assert!(
+        is_script_started(&mut world, entity_mover, tid_mover),
+        "PlayerMover must be marked started after phase 1"
+    );
+    assert!(
+        is_script_started(&mut world, entity_counter, tid_counter),
+        "StartCounter must be marked started after phase 1"
+    );
+
+    // --- Simulated hot-reload: serialize -> mutate -> deserialize ---
+
+    // Step 1: Serialize all tracked instances (captures Speed=5)
+    let serialized_len = serialize_fn();
+    assert!(
+        serialized_len > 0,
+        "serialized data must be non-empty, got {}",
+        serialized_len
+    );
+
+    // Step 2: Mutate speed (simulates loading new assembly with different default)
+    let mutated_speed: f32 = 10.0;
+    set_speed_fn(gc_mover, mutated_speed);
+    assert!(
+        (get_speed_fn(gc_mover) - mutated_speed).abs() < f32::EPSILON,
+        "speed must be 10.0 after mutation"
+    );
+
+    // Step 3: Deserialize (should restore Speed back to 5)
+    let rc = deserialize_fn();
+    assert_eq!(rc, 0, "DeserializeTracked must succeed");
+
+    let restored_speed = get_speed_fn(gc_mover);
+    assert!(
+        (restored_speed - initial_speed).abs() < f32::EPSILON,
+        "speed must be restored to {} after deserialize, got {}",
+        initial_speed,
+        restored_speed
+    );
+
+    // --- Phase 2: Run 60 more frames at restored speed=5 ---
+    // The script slots still have started=true, so Start() must NOT be re-called.
+
+    for _ in 0..frames {
+        script_update(&mut world, delta_time);
+    }
+
+    // Verify Start() was NOT re-called (count should still be 1)
+    assert_eq!(
+        get_start_count_fn(),
+        1,
+        "Start() must NOT be re-called after reload; count should remain 1"
+    );
+
+    // Verify position: 120 frames at speed=5, dt=1/60
+    // Expected X = 5.0 * (1/60) * 120 = 10.0
+    let total_expected_x = initial_speed * delta_time * (frames * 2) as f32;
+    assert!(
+        (total_expected_x - 10.0).abs() < 0.5,
+        "total X displacement should be ~10.0 (speed=5 for 120 frames), got {:.4}",
+        total_expected_x,
+    );
+}

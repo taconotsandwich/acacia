@@ -1,0 +1,47 @@
+[[functions]]
+name = "acacia_node_asset_load_ref"
+returns = "u64"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Load a node asset from a 16-byte asset UUID. Returns a handle."
+
+[[functions]]
+name = "acacia_node_asset_unload"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Unload a node asset handle."
+
+[[functions]]
+name = "acacia_node_asset_instantiate"
+returns = "Entity"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "transform", type = "Transform" },
+]
+doc = "Instantiate a node asset at the given transform."
+
+[[functions]]
+name = "acacia_node_asset_instantiate_with_overrides"
+returns = "Entity"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "transform", type = "Transform" },
+    { name = "overrides_ptr", type = "*const u8" },
+    { name = "overrides_len", type = "i32" },
+]
+doc = "Instantiate a node asset at the given transform with a binary node override stream."
+
+[[functions]]
+name = "acacia_node_asset_validate_overrides"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "overrides_ptr", type = "*const u8" },
+    { name = "overrides_len", type = "i32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Validate a binary node override stream against a loaded node asset and return diagnostics JSON."

@@ -1,0 +1,9 @@
+---
+source: crates/acacia-ecs/tests/integration/phase_gate.rs
+expression: "&log.entries"
+---
+[
+  "first",
+  "second",
+  "third"
+]

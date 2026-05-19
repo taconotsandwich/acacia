@@ -1,0 +1,29 @@
+[package]
+name = "acacia-cli"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "acacia"
+path = "src/main.rs"
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset" }
+acacia-core = { path = "../acacia-core" }
+acacia-fbx = { path = "../acacia-fbx" }
+acacia-project = { path = "../acacia-project" }
+acacia-import = { path = "../acacia-import" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-node = { path = "../acacia-node" }
+acacia-pkg = { path = "../acacia-pkg" }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+clap = { version = "4", features = ["derive"] }
+semver = { workspace = true }
+toml_edit.workspace = true
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true
+toml.workspace = true
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile.workspace = true

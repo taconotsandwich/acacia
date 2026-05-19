@@ -1,0 +1,21 @@
+namespace Acacia.Engine;
+
+/// <summary>Project-wide audio mixer configuration including sample rate, buffer size, and voice limits.</summary>
+[ProjectSettings("audio_mixer")]
+public class AudioMixerSettings : AcaciaData
+{
+    /// <summary>Output sample rate in Hz.</summary>
+    public int sample_rate = 48000;
+
+    /// <summary>Audio buffer size in samples. Smaller values reduce latency but increase CPU load.</summary>
+    public int buffer_size = 512;
+
+    /// <summary>Maximum number of simultaneously audible voices sent to the audio device.</summary>
+    public int physical_voices = 64;
+
+    /// <summary>Maximum number of tracked voices, including those virtualized when exceeding physical voice count.</summary>
+    public int virtual_voices = 512;
+
+    /// <summary>Speed of sound in meters per second for spatial calculations.</summary>
+    public float speed_of_sound = 343.0f;
+}

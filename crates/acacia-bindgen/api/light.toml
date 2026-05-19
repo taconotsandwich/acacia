@@ -1,0 +1,42 @@
+[[types]]
+name = "LightType"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Directional", "Point", "Spot"]
+
+[[types]]
+name = "Light"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiLight"
+fields = [
+    { name = "light_type", type = "LightType" },
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
+    { name = "range", type = "f32" },
+    { name = "inner_angle", type = "f32" },
+    { name = "outer_angle", type = "f32" },
+    { name = "enabled", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_light_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Light" },
+]
+doc = "Read the Light component from an entity."
+
+[[functions]]
+name = "acacia_light_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Light" },
+]
+doc = "Write the Light component on an entity."

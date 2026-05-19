@@ -1,0 +1,386 @@
+use std::any::TypeId;
+use std::collections::HashMap;
+use std::fmt;
+use std::marker::PhantomData;
+use std::str::FromStr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+// ---------------------------------------------------------------------------
+// AssetIdParseError
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, thiserror::Error)]
+pub enum AssetIdParseError {
+    #[error("invalid asset id: {0}")]
+    InvalidUuid(#[from] uuid::Error),
+}
+
+// ---------------------------------------------------------------------------
+// AssetId
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AssetId(Uuid);
+
+impl AssetId {
+    pub const NIL: AssetId = AssetId(Uuid::nil());
+
+    pub fn new() -> AssetId {
+        AssetId(Uuid::new_v4())
+    }
+
+    pub fn from_uuid(uuid: Uuid) -> AssetId {
+        AssetId(uuid)
+    }
+
+    pub fn uuid(&self) -> Uuid {
+        self.0
+    }
+}
+
+impl Default for AssetId {
+    fn default() -> AssetId {
+        AssetId::new()
+    }
+}
+
+impl fmt::Debug for AssetId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let full = self.0.simple().to_string();
+        write!(f, "AssetId({})", &full[..8])
+    }
+}
+
+impl fmt::Display for AssetId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl FromStr for AssetId {
+    type Err = AssetIdParseError;
+
+    fn from_str(s: &str) -> Result<AssetId, AssetIdParseError> {
+        let uuid = Uuid::parse_str(s)?;
+        Ok(AssetId(uuid))
+    }
+}
+
+const _: () = {
+    fn _assert_send_sync<T: Send + Sync>() {}
+    fn _check() {
+        _assert_send_sync::<AssetId>();
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Resource trait
+// ---------------------------------------------------------------------------
+
+pub trait Resource: Send + Sync + 'static {}
+
+// ---------------------------------------------------------------------------
+// Asset trait
+// ---------------------------------------------------------------------------
+
+pub trait Asset: Resource {}
+
+// ---------------------------------------------------------------------------
+// AssetRef<T>
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct AssetRef<T: Resource> {
+    id: AssetId,
+    #[serde(skip)]
+    _marker: PhantomData<fn() -> T>,
+}
+
+impl<T: Resource> AssetRef<T> {
+    pub const fn nil() -> Self {
+        Self {
+            id: AssetId::NIL,
+            _marker: PhantomData,
+        }
+    }
+
+    pub fn new(id: AssetId) -> Self {
+        Self {
+            id,
+            _marker: PhantomData,
+        }
+    }
+
+    pub fn from_uuid(uuid: Uuid) -> Self {
+        Self::new(AssetId::from_uuid(uuid))
+    }
+
+    pub fn id(&self) -> AssetId {
+        self.id
+    }
+
+    pub fn uuid(&self) -> Uuid {
+        self.id.uuid()
+    }
+
+    pub fn is_nil(&self) -> bool {
+        self.id == AssetId::NIL
+    }
+
+    pub fn to_bytes(&self) -> [u8; 16] {
+        *self.id.uuid().as_bytes()
+    }
+
+    pub fn from_bytes(bytes: [u8; 16]) -> Self {
+        Self::new(AssetId::from_uuid(Uuid::from_bytes(bytes)))
+    }
+}
+
+impl<T: Resource> Default for AssetRef<T> {
+    fn default() -> Self {
+        Self::nil()
+    }
+}
+
+impl<T: Resource> Clone for AssetRef<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T: Resource> Copy for AssetRef<T> {}
+
+impl<T: Resource> fmt::Debug for AssetRef<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "AssetRef<{}>({})", std::any::type_name::<T>(), self.id)
+    }
+}
+
+impl<T: Resource> PartialEq for AssetRef<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl<T: Resource> Eq for AssetRef<T> {}
+
+impl<T: Resource> std::hash::Hash for AssetRef<T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AssetTypeId
+// ---------------------------------------------------------------------------
+
+static NEXT_ASSET_TYPE_ID: AtomicUsize = AtomicUsize::new(0);
+static ASSET_TYPE_ID_MAP: OnceLock<Mutex<HashMap<TypeId, AssetTypeId>>> = OnceLock::new();
+
+fn asset_type_id_map() -> &'static Mutex<HashMap<TypeId, AssetTypeId>> {
+    ASSET_TYPE_ID_MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+pub struct AssetTypeId(pub usize);
+
+impl AssetTypeId {
+    pub fn of<T: 'static>() -> AssetTypeId {
+        let key = TypeId::of::<T>();
+        let mut map = asset_type_id_map()
+            .lock()
+            .expect("asset type id map poisoned");
+        *map.entry(key)
+            .or_insert_with(|| AssetTypeId(NEXT_ASSET_TYPE_ID.fetch_add(1, Ordering::Relaxed)))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod proptest_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn asset_id_serde_proptest(bytes in proptest::array::uniform16(0u8..=255u8)) {
+            let uuid = uuid::Uuid::from_bytes(bytes);
+            let original = AssetId::from_uuid(uuid);
+            let displayed = original.to_string();
+            let parsed: AssetId = displayed.parse().expect("Display->FromStr round-trip failed");
+            prop_assert_eq!(original, parsed);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asset_id_new_is_unique() {
+        let a = AssetId::new();
+        let b = AssetId::new();
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn asset_id_nil_is_distinct_from_new() {
+        let id = AssetId::new();
+        assert_ne!(AssetId::NIL, id);
+    }
+
+    #[test]
+    fn asset_id_nil_sentinel() {
+        assert_eq!(AssetId::NIL.uuid(), Uuid::nil());
+    }
+
+    #[test]
+    fn asset_id_display_fromstr_round_trip() {
+        let original = AssetId::new();
+        let s = original.to_string();
+        let parsed: AssetId = s.parse().expect("round-trip parse failed");
+        assert_eq!(original, parsed);
+    }
+
+    #[test]
+    fn asset_id_serde_toml_round_trip() {
+        #[derive(Serialize, Deserialize, PartialEq, Debug)]
+        struct Wrapper {
+            id: AssetId,
+        }
+
+        let original = Wrapper { id: AssetId::new() };
+        let serialized = toml::to_string(&original).expect("serialization failed");
+        let deserialized: Wrapper = toml::from_str(&serialized).expect("deserialization failed");
+        assert_eq!(original, deserialized);
+    }
+
+    #[test]
+    fn asset_id_from_uuid() {
+        let uuid = Uuid::new_v4();
+        let id = AssetId::from_uuid(uuid);
+        assert_eq!(id.uuid(), uuid);
+    }
+
+    #[test]
+    fn asset_id_fromstr_invalid() {
+        let result = "not-a-valid-uuid".parse::<AssetId>();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn asset_type_id_same_type_same_id() {
+        struct Foo;
+        let a = AssetTypeId::of::<Foo>();
+        let b = AssetTypeId::of::<Foo>();
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn asset_type_id_different_types_different_ids() {
+        struct Bar;
+        struct Baz;
+        let a = AssetTypeId::of::<Bar>();
+        let b = AssetTypeId::of::<Baz>();
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn asset_id_copy_semantics() {
+        let original = AssetId::new();
+        let copy = original;
+        assert_eq!(original, copy);
+    }
+
+    #[test]
+    fn asset_id_debug_short_form() {
+        let id = AssetId::new();
+        let debug = format!("{:?}", id);
+        let display = format!("{}", id);
+        assert!(debug.len() < display.len());
+        let inner_hex = id.uuid().simple().to_string();
+        assert!(debug.contains(&inner_hex[..8]));
+    }
+
+    #[test]
+    fn asset_id_nil_display_fromstr_round_trip() {
+        let s = AssetId::NIL.to_string();
+        let parsed: AssetId = s.parse().expect("nil round-trip parse failed");
+        assert_eq!(AssetId::NIL, parsed);
+    }
+
+    #[test]
+    fn asset_type_id_ordering() {
+        struct Alpha;
+        struct Beta;
+        let a = AssetTypeId::of::<Alpha>();
+        let b = AssetTypeId::of::<Beta>();
+        assert!(a != b);
+        assert!(a < b || b < a);
+    }
+
+    #[test]
+    fn asset_ref_nil_is_nil() {
+        struct Dummy;
+        impl Resource for Dummy {}
+        impl Asset for Dummy {}
+
+        let r = AssetRef::<Dummy>::nil();
+        assert!(r.is_nil());
+        assert_eq!(r.id(), AssetId::NIL);
+    }
+
+    #[test]
+    fn asset_ref_from_uuid_round_trip() {
+        struct Dummy;
+        impl Resource for Dummy {}
+        impl Asset for Dummy {}
+
+        let uuid = Uuid::new_v4();
+        let r = AssetRef::<Dummy>::from_uuid(uuid);
+        assert_eq!(r.uuid(), uuid);
+        assert!(!r.is_nil());
+    }
+
+    #[test]
+    fn asset_ref_to_from_bytes() {
+        struct Dummy;
+        impl Resource for Dummy {}
+        impl Asset for Dummy {}
+
+        let original = AssetRef::<Dummy>::new(AssetId::new());
+        let bytes = original.to_bytes();
+        let recovered = AssetRef::<Dummy>::from_bytes(bytes);
+        assert_eq!(original, recovered);
+    }
+
+    #[test]
+    fn asset_ref_copy_clone() {
+        struct Dummy;
+        impl Resource for Dummy {}
+        impl Asset for Dummy {}
+
+        let a = AssetRef::<Dummy>::new(AssetId::new());
+        let b = a;
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn asset_ref_default_is_nil() {
+        struct Dummy;
+        impl Resource for Dummy {}
+        impl Asset for Dummy {}
+
+        let r = AssetRef::<Dummy>::default();
+        assert!(r.is_nil());
+    }
+}

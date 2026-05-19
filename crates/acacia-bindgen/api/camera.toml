@@ -1,0 +1,160 @@
+[[types]]
+name = "ProjectionType"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Perspective", "Orthographic"]
+
+[[types]]
+name = "CameraClearMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Skybox", "SolidColor", "DepthOnly", "DontClear"]
+
+[[types]]
+name = "CameraRenderType"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Base", "Overlay"]
+
+[[types]]
+name = "Camera"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiCamera"
+fields = [
+    { name = "fov", type = "f32" },
+    { name = "aspect", type = "f32" },
+    { name = "orthographic_size", type = "f32" },
+    { name = "near", type = "f32" },
+    { name = "far", type = "f32" },
+    { name = "clear_color_r", type = "f32" },
+    { name = "clear_color_g", type = "f32" },
+    { name = "clear_color_b", type = "f32" },
+    { name = "clear_color_a", type = "f32" },
+    { name = "viewport_x", type = "f32" },
+    { name = "viewport_y", type = "f32" },
+    { name = "viewport_width", type = "f32" },
+    { name = "viewport_height", type = "f32" },
+    { name = "priority", type = "i32" },
+    { name = "target_texture", type = "u64" },
+    { name = "culling_mask", type = "u32" },
+    { name = "enabled", type = "u8" },
+    { name = "projection_type", type = "ProjectionType" },
+    { name = "clear_mode", type = "CameraClearMode" },
+    { name = "render_type", type = "CameraRenderType" },
+]
+
+[[functions]]
+name = "acacia_camera_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Camera" },
+]
+doc = "Read the Camera component from an entity."
+
+[[functions]]
+name = "acacia_camera_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Camera" },
+]
+doc = "Write the Camera component on an entity."
+
+[[functions]]
+name = "acacia_camera_get_main"
+returns = "StatusCode"
+params = [
+    { name = "out", type = "*mut Entity" },
+]
+doc = "Get the main camera entity (highest priority enabled camera)."
+
+[[functions]]
+name = "acacia_camera_get_overlay_count"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Get the number of overlay cameras assigned to a base camera."
+
+[[functions]]
+name = "acacia_camera_get_overlay"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+    { name = "out", type = "*mut Entity" },
+]
+doc = "Get an overlay camera entity assigned to a base camera stack."
+
+[[functions]]
+name = "acacia_camera_add_overlay"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "overlay", type = "Entity" },
+]
+doc = "Append an overlay camera to a base camera stack."
+
+[[functions]]
+name = "acacia_camera_remove_overlay"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "overlay", type = "Entity" },
+]
+doc = "Remove an overlay camera from a base camera stack."
+
+[[functions]]
+name = "acacia_camera_clear_overlays"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all overlay cameras from a base camera stack."
+
+[[functions]]
+name = "acacia_camera_world_to_screen"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_point", type = "*const Vec3" },
+    { name = "viewport_w", type = "f32" },
+    { name = "viewport_h", type = "f32" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Project a world-space point to screen coordinates."
+
+[[functions]]
+name = "acacia_camera_screen_to_world"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "screen_point", type = "*const Vec3" },
+    { name = "viewport_w", type = "f32" },
+    { name = "viewport_h", type = "f32" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Unproject a screen-space point to world coordinates."
+
+[[functions]]
+name = "acacia_camera_get_culling_mask"
+returns = "u32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the camera's culling mask bitmask."
+
+[[functions]]
+name = "acacia_camera_set_culling_mask"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mask", type = "u32" },
+]
+doc = "Set the camera's culling mask bitmask."

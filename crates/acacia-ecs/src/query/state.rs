@@ -1,0 +1,715 @@
+use std::marker::PhantomData;
+
+use acacia_core::ArchetypeId;
+
+use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
+use super::filter::QueryFilter;
+use super::iter::QueryIter;
+use crate::archetype::Archetypes;
+use crate::change_detection::ConsumerId;
+use crate::query::access::Access;
+use crate::world::World;
+
+/// Cached query state that tracks which archetypes match.
+///
+/// When new archetypes are created (detected via the archetype generation
+/// counter), `update_archetypes` re-scans to discover matches. This avoids
+/// a full scan on every query iteration.
+pub struct QueryState<Q: WorldQuery, F: QueryFilter = ()> {
+    matched_archetypes: Vec<ArchetypeId>,
+    archetype_generation: u32,
+    _marker: PhantomData<(Q, F)>,
+}
+
+// SAFETY: QueryState only contains Vec<ArchetypeId>, u32, and PhantomData.
+// All actual data is Send + Sync. The PhantomData markers do not own any
+// Q/F values.
+unsafe impl<Q: WorldQuery, F: QueryFilter> Send for QueryState<Q, F> {}
+unsafe impl<Q: WorldQuery, F: QueryFilter> Sync for QueryState<Q, F> {}
+
+impl<Q: WorldQuery, F: QueryFilter> QueryState<Q, F> {
+    pub fn new(world: &World) -> Self {
+        let mut access = Access::new();
+        Q::update_access(&mut access);
+        let mut filter_access = Access::new();
+        F::update_access(&mut filter_access);
+        access.merge(&filter_access);
+
+        let mut state = Self {
+            matched_archetypes: Vec::new(),
+            archetype_generation: 0,
+            _marker: PhantomData,
+        };
+        state.update_archetypes(world.archetypes());
+        state
+    }
+
+    /// Re-scan archetypes if new ones have been created since last check.
+    pub fn update_archetypes(&mut self, archetypes: &Archetypes) {
+        let current_gen = archetypes.generation();
+        if self.archetype_generation == current_gen {
+            return;
+        }
+        self.matched_archetypes.clear();
+        for table in archetypes.tables_iter() {
+            if Q::matches_archetype(table) && F::matches_archetype(table) {
+                // Include all matching archetypes, even empty ones.
+                // The iterator will simply produce zero results for empty tables.
+                self.matched_archetypes.push(table.id());
+            }
+        }
+        self.archetype_generation = current_gen;
+    }
+
+    pub fn matched_archetypes(&self) -> &[ArchetypeId] {
+        &self.matched_archetypes
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Temporary World helper methods for query iteration (testing API)
+// ---------------------------------------------------------------------------
+
+impl World {
+    /// Iterate over all entities matching a read-only query, calling `f` for each result.
+    ///
+    /// This takes `&self` and therefore only supports read-only queries.
+    /// For mutable queries, use `query_each_mut`.
+    ///
+    /// This is a convenience method for testing. Production systems will use
+    /// `SystemParam`-based injection.
+    pub fn query_each<Q: ReadOnlyWorldQuery, F: QueryFilter>(
+        &self,
+        mut f: impl FnMut(Q::Item<'_>),
+    ) {
+        let consumer = Some(ConsumerId(0));
+        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, consumer);
+        for item in iter {
+            f(item);
+        }
+    }
+
+    /// Iterate with mutable access. Requires `&mut self` to guarantee exclusivity.
+    pub fn query_each_mut<Q: WorldQuery, F: QueryFilter>(
+        &mut self,
+        mut f: impl FnMut(Q::Item<'_>),
+    ) {
+        let consumer = Some(ConsumerId(0));
+        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, consumer);
+        for item in iter {
+            f(item);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use acacia_core::Entity;
+
+    use crate::component::{Health, Position, Tag, Velocity};
+    use crate::query::filter::{Added, With, Without};
+    use crate::world::World;
+
+    #[test]
+    fn query_single_component() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+        );
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 4.0,
+                y: 5.0,
+                z: 6.0,
+            },
+        );
+
+        let mut positions = Vec::new();
+        world.query_each::<&Position, ()>(|pos| {
+            positions.push(*pos);
+        });
+        assert_eq!(positions.len(), 2);
+        assert!(positions.contains(&Position {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0
+        }));
+        assert!(positions.contains(&Position {
+            x: 4.0,
+            y: 5.0,
+            z: 6.0
+        }));
+    }
+
+    #[test]
+    fn query_tuple() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(
+            e,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(
+            e,
+            Velocity {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+        );
+
+        let mut count = 0;
+        world.query_each::<(&Position, &Velocity), ()>(|(pos, vel)| {
+            assert_eq!(pos.x, 1.0);
+            assert_eq!(vel.y, 1.0);
+            count += 1;
+        });
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn query_mut_modifies() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(e, Health { hp: 100 });
+
+        world.query_each_mut::<&mut Health, ()>(|health| {
+            health.hp = 50;
+        });
+
+        assert_eq!(world.get::<Health>(e), Some(&Health { hp: 50 }));
+    }
+
+    #[test]
+    #[should_panic(expected = "attempted to write component")]
+    fn query_rejects_duplicate_mutable_component_in_tuple() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(e, Health { hp: 100 });
+
+        world.query_each_mut::<(&mut Health, &mut Health), ()>(|(_, _)| {});
+    }
+
+    #[test]
+    #[should_panic(expected = "after declaring a write")]
+    fn query_rejects_mutable_and_shared_same_component_in_tuple() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(e, Health { hp: 100 });
+
+        world.query_each_mut::<(&mut Health, &Health), ()>(|(_, _)| {});
+    }
+
+    #[test]
+    fn query_mut_with_added_filter_is_allowed() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(e, Health { hp: 5 });
+
+        let mut seen = 0;
+        world.query_each_mut::<&mut Health, Added<Health>>(|health| {
+            health.hp += 1;
+            seen += 1;
+        });
+
+        assert_eq!(seen, 1);
+        assert_eq!(world.get::<Health>(e), Some(&Health { hp: 6 }));
+    }
+
+    #[test]
+    fn query_option_includes_missing() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(
+            e1,
+            Velocity {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let mut results = Vec::new();
+        world.query_each::<(&Position, Option<&Velocity>), ()>(|(pos, vel)| {
+            results.push((pos.x, vel.is_some()));
+        });
+        assert_eq!(results.len(), 2);
+    }
+
+    #[test]
+    fn query_with_filter() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(e1, Tag);
+
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let mut count = 0;
+        world.query_each::<&Position, With<Tag>>(|_pos| {
+            count += 1;
+        });
+        assert_eq!(count, 1, "only e1 has Tag");
+    }
+
+    #[test]
+    fn query_without_filter() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(e1, Tag);
+
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let mut count = 0;
+        world.query_each::<&Position, Without<Tag>>(|_pos| {
+            count += 1;
+        });
+        assert_eq!(count, 1, "only e2 lacks Tag");
+    }
+
+    #[test]
+    fn query_combined_filters() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(e1, Tag);
+        world.insert(e1, Health { hp: 100 });
+
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(e2, Tag);
+
+        let e3 = world.spawn();
+        world.insert(
+            e3,
+            Position {
+                x: 3.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(e3, Health { hp: 50 });
+
+        let mut count = 0;
+        world.query_each::<&Position, (With<Tag>, Without<Health>)>(|_pos| {
+            count += 1;
+        });
+        assert_eq!(count, 1, "only e2 has Tag but not Health");
+    }
+
+    #[test]
+    fn query_entity_fetch() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let mut entities = Vec::new();
+        world.query_each::<(Entity, &Position), ()>(|(entity, _pos)| {
+            entities.push(entity);
+        });
+        assert_eq!(entities.len(), 1);
+        assert_eq!(entities[0], e1);
+    }
+
+    #[test]
+    fn query_empty_result() {
+        let mut world = World::new();
+        world.spawn();
+
+        let mut count = 0;
+        world.query_each::<&Position, ()>(|_pos| {
+            count += 1;
+        });
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn query_multiple_archetypes() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(
+            e2,
+            Velocity {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+        );
+
+        let mut count = 0;
+        world.query_each::<&Position, ()>(|_pos| {
+            count += 1;
+        });
+        assert_eq!(count, 2, "should find Position in both archetypes");
+    }
+
+    #[test]
+    fn query_state_caches_archetypes() {
+        use super::QueryState;
+
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let state = QueryState::<&Position>::new(&world);
+        assert_eq!(state.matched_archetypes().len(), 1);
+    }
+
+    #[test]
+    fn query_state_detects_new_archetypes() {
+        use super::QueryState;
+
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let mut state = QueryState::<&Position>::new(&world);
+        assert_eq!(state.matched_archetypes().len(), 1);
+
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(
+            e2,
+            Velocity {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+        );
+
+        state.update_archetypes(world.archetypes());
+        assert_eq!(
+            state.matched_archetypes().len(),
+            2,
+            "new archetype (Position+Velocity) should be matched"
+        );
+    }
+
+    #[test]
+    fn query_option_mut_modifies() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        world.insert(e1, Health { hp: 100 });
+
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        world.query_each_mut::<(&Position, Option<&mut Health>), ()>(|(_pos, health)| {
+            if let Some(h) = health {
+                h.hp = 42;
+            }
+        });
+
+        assert_eq!(world.get::<Health>(e1), Some(&Health { hp: 42 }));
+    }
+
+    #[test]
+    fn query_unit_matches_all_non_empty() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        let e2 = world.spawn();
+        world.insert(e2, Tag);
+
+        let mut count = 0;
+        world.query_each::<(), ()>(|()| {
+            count += 1;
+        });
+        assert!(
+            count >= 2,
+            "unit query should match all non-empty archetypes"
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // Added<T> tests
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn added_filter_matches_spawned_entities() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let mut added = Vec::new();
+        world.query_each::<(Entity, &Position), Added<Position>>(|(entity, _pos)| {
+            added.push(entity);
+        });
+        assert_eq!(
+            added.len(),
+            2,
+            "both newly spawned entities should be added"
+        );
+        assert!(added.contains(&e1));
+        assert!(added.contains(&e2));
+    }
+
+    #[test]
+    fn added_filter_matches_after_archetype_move() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(
+            e,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        // Clear added bits so Position is no longer "added".
+        world.clear_change_bits();
+
+        // Add Velocity, which triggers an archetype move. In the destination
+        // archetype both Position and Velocity should have their added bits set
+        // because push_row sets added for all columns.
+        world.insert(
+            e,
+            Velocity {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+        );
+
+        let mut found_vel = false;
+        world.query_each::<(Entity, &Velocity), Added<Velocity>>(|(entity, _vel)| {
+            assert_eq!(entity, e);
+            found_vel = true;
+        });
+        assert!(
+            found_vel,
+            "Velocity should be marked as added after archetype move"
+        );
+    }
+
+    #[test]
+    fn added_filter_excludes_non_added_entities() {
+        let mut world = World::new();
+        let e1 = world.spawn();
+        world.insert(
+            e1,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        // Clear added bits for e1.
+        world.clear_change_bits();
+
+        // Spawn e2 fresh -- only e2 should be "added".
+        let e2 = world.spawn();
+        world.insert(
+            e2,
+            Position {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        let mut added = Vec::new();
+        world.query_each::<(Entity, &Position), Added<Position>>(|(entity, _pos)| {
+            added.push(entity);
+        });
+        assert_eq!(added.len(), 1, "only the newly added entity should match");
+        assert_eq!(added[0], e2);
+    }
+
+    #[test]
+    fn clear_change_bits_clears_added() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(
+            e,
+            Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+
+        // Verify bit is set before clearing.
+        let mut count_before = 0;
+        world.query_each::<&Position, Added<Position>>(|_pos| {
+            count_before += 1;
+        });
+        assert_eq!(count_before, 1, "added bit should be set before clear");
+
+        world.clear_change_bits();
+
+        let mut count_after = 0;
+        world.query_each::<&Position, Added<Position>>(|_pos| {
+            count_after += 1;
+        });
+        assert_eq!(
+            count_after, 0,
+            "added bits should be cleared after clear_change_bits"
+        );
+    }
+}

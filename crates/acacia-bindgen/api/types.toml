@@ -1,0 +1,116 @@
+[[types]]
+name = "f32"
+kind = "primitive"
+
+[[types]]
+name = "f64"
+kind = "primitive"
+
+[[types]]
+name = "u8"
+kind = "primitive"
+
+[[types]]
+name = "u16"
+kind = "primitive"
+
+[[types]]
+name = "u32"
+kind = "primitive"
+
+[[types]]
+name = "u64"
+kind = "primitive"
+
+[[types]]
+name = "i32"
+kind = "primitive"
+
+[[types]]
+name = "usize"
+kind = "primitive"
+
+[[types]]
+name = "bool"
+kind = "primitive"
+
+[[types]]
+name = "Entity"
+kind = "struct"
+fields = [
+    { name = "bits", type = "u64" },
+]
+
+[[types]]
+name = "Vec2"
+kind = "struct"
+fields = [
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+]
+
+[[types]]
+name = "Vec3"
+kind = "struct"
+public = true
+fields = [
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+]
+
+[[types]]
+name = "Quat"
+kind = "struct"
+fields = [
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+
+[[types]]
+name = "Transform"
+kind = "struct"
+csharp_name = "FfiTransform"
+fields = [
+    { name = "position", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+    { name = "scale", type = "Vec3" },
+]
+
+[[types]]
+name = "ComponentTypeId"
+kind = "struct"
+fields = [
+    { name = "id", type = "usize" },
+]
+
+[[types]]
+name = "ScriptTypeId"
+kind = "struct"
+fields = [
+    { name = "id", type = "u64" },
+]
+
+[[types]]
+name = "GCHandle"
+kind = "struct"
+fields = [
+    { name = "handle", type = "u64" },
+]
+
+[[types]]
+name = "StatusCode"
+kind = "enum"
+variants = ["Ok", "EntityDead", "ComponentNotFound", "ScriptNotFound", "InvalidArgument", "InternalError", "AlreadyExists", "MissingRequiredComponent"]
+
+[[types]]
+name = "FfiColor"
+kind = "struct"
+fields = [
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]

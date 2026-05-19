@@ -1,0 +1,10 @@
+[package]
+name = "acacia-ui-layout"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-ui-style = { path = "../acacia-ui-style" }
+taffy = { workspace = true }
+bitflags = { workspace = true }
+thiserror = { workspace = true }

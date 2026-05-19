@@ -1,0 +1,63 @@
+[[functions]]
+name = "acacia_entity_get_transform"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Transform" },
+]
+doc = "Read the entity's local transform into the output pointer."
+
+[[functions]]
+name = "acacia_entity_set_transform"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "transform", type = "*const Transform" },
+]
+doc = "Write a new local transform to the entity."
+
+[[functions]]
+name = "acacia_entity_get_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read just the position component of the entity's local transform."
+
+[[functions]]
+name = "acacia_entity_set_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "position", type = "*const Vec3" },
+]
+doc = "Write just the position component of the entity's local transform."
+
+[[functions]]
+name = "acacia_entity_get_global_transform"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Transform" },
+]
+doc = "Read the entity's computed world-space transform."
+
+[[functions]]
+name = "acacia_entity_get_global_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the entity's world-space position."
+
+[[functions]]
+name = "acacia_entity_get_global_rotation"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Quat" },
+]
+doc = "Read the entity's world-space rotation."
+
