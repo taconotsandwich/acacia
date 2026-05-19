@@ -9,10 +9,12 @@ use acacia_app::{App, Plugin};
 use acacia_render::RenderPipeline;
 
 use crate::render_feature::SpriteRenderFeature;
+use crate::render_resources::register_lazy_init_system;
 
 /// Adds `SpriteRenderFeature` to the active `RenderPipeline` resource (if
-/// present). If the project hasn't installed `RenderPipeline` yet, this is a
-/// silent no-op — the foundation `SpritePlugin` registrations still happen.
+/// present) and registers the lazy-init system that builds the cached GPU
+/// `SpriteRenderResources` once `GpuDevice` is available. Both are no-ops
+/// when their prerequisites are missing — safe to bundle unconditionally.
 pub struct SpriteRenderPlugin;
 
 impl Plugin for SpriteRenderPlugin {
@@ -24,6 +26,7 @@ impl Plugin for SpriteRenderPlugin {
                 "SpriteRenderPlugin: RenderPipeline resource missing; sprite render feature not registered"
             );
         }
+        register_lazy_init_system(app);
     }
 }
 
