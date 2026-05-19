@@ -15,6 +15,7 @@ pub mod animated_sprite_player_serde;
 pub mod animation;
 pub mod camera2d;
 pub mod camera2d_serde;
+pub mod frame_prep;
 pub mod instance;
 pub mod parallax;
 pub mod pipeline;
@@ -34,6 +35,7 @@ pub mod sprite_renderer_serde;
 pub mod visibility;
 
 pub use animation::{animated_sprite_tick_system, AnimatedSpritePlayer};
+pub use frame_prep::{PreparedAtlas, SpriteInstanceBuffer, SpritePreparedFrame};
 pub use camera2d::{
     screen_to_world, sync_camera2d_projection_system, viewport_rect, viewport_rect_from_transform,
     world_to_screen, Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR,

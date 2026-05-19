@@ -23,8 +23,9 @@ use std::collections::HashMap;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
 use crate::animation::AnimatedSpritePlayer;
@@ -41,16 +42,24 @@ use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
 /// when the project config is absent.
 pub const DEFAULT_Y_SORT_SCALE: f32 = 1.0;
 
-/// One sprite ready to be drawn this frame.
+/// One sprite ready to be drawn this frame. Carries enough atlas metadata
+/// (GPU texture handle + alpha mode) for the render feature to bind the
+/// right texture and pipeline without re-walking the world.
 #[derive(Debug, Clone)]
 pub struct CollectedSprite {
     /// u64 sort key (see [`crate::sort_key`]).
     pub sort_key: u64,
     /// The GPU-ready instance struct.
     pub instance: SpriteInstance,
-    /// AssetId of the atlas this sprite renders against. Used by the draw
-    /// stage to bind the correct texture per batch boundary.
+    /// AssetId of the atlas this sprite renders against.
     pub atlas_asset: AssetId,
+    /// GPU texture handle for the atlas. `None` means the atlas asset is
+    /// loaded but its texture upload hasn't completed; the render feature
+    /// skips draws in this case.
+    pub atlas_texture: Option<acacia_gpu::TextureHandle>,
+    /// Alpha mode baked into the atlas at import time. Selects the matching
+    /// blend pipeline.
+    pub atlas_alpha_mode: crate::sprite_asset::AlphaMode,
 }
 
 /// Collect output: sprites sorted ascending by `sort_key`, plus the per-
@@ -276,6 +285,8 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             sort_key,
             instance,
             atlas_asset: sprite.atlas.id(),
+            atlas_texture: atlas.texture,
+            atlas_alpha_mode: atlas.alpha_mode,
         });
     }
 
@@ -381,10 +392,10 @@ fn clamp_to_i16(value: f32) -> i16 {
 }
 
 /// The render-feature wrapper. Registered with the render graph through
-/// `SpriteRenderPlugin`; for v1 the feature declares its pipeline contribution
-/// but the GPU draw work is layered on by downstream pipeline-cache + bind-
-/// group integration (out of scope for this foundation crate, follows the
-/// `acacia-material` precedent of separating data from pipeline).
+/// `SpriteRenderPlugin`. Reads the `SpritePreparedFrame` +
+/// `SpriteInstanceBuffer` resources built each frame by
+/// `prepare_sprite_frame_system` (in PreRender) and emits draw calls,
+/// batched by atlas, into the `hdr` color attachment.
 pub struct SpriteRenderFeature;
 
 impl RenderFeature for SpriteRenderFeature {
@@ -400,11 +411,115 @@ impl RenderFeature for SpriteRenderFeature {
         "Collects, sorts, and draws 2D sprites referenced by SpriteRenderer components"
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {
-        // The CPU collect path is callable directly via `collect_sprites`.
-        // GPU pass integration (color/depth attachments, pipelines, bind
-        // groups) lands with the consuming render-graph wiring; this stub
-        // keeps the trait shape stable and the feature registerable in v1.
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default()
+            .hdr_format;
+
+        graph.add_pass("sprite_forward", |b| {
+            // Write to hdr with LoadOp::Load so we composite over whatever
+            // earlier features (3D opaques, skybox, etc.) produced.
+            b.write_color("hdr", hdr_format);
+            b.set_execute_with_world(|ctx, world, res| {
+                use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
+                use crate::render_resources::SpriteRenderResources;
+                use crate::view_uniform::SpriteViewBuffer;
+
+                // Required resources — silently no-op if any are missing
+                // (e.g. before lazy init completes or no camera in the world).
+                let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
+                    return;
+                };
+                let Some(view) = world.get_resource::<SpriteViewBuffer>() else {
+                    return;
+                };
+                let Some(prepared) = world.get_resource::<SpritePreparedFrame>() else {
+                    return;
+                };
+                let Some(instance_res) = world.get_resource::<SpriteInstanceBuffer>() else {
+                    return;
+                };
+                if prepared.sprites.is_empty() {
+                    return;
+                }
+                let Some(instance_buffer) = instance_res.buffer() else {
+                    return;
+                };
+
+                let device = res.gpu.device();
+                let pass = ctx.wgpu_pass();
+                pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+                pass.set_vertex_buffer(1, instance_buffer.slice(..));
+                pass.set_index_buffer(
+                    resources.quad_index_buffer.slice(..),
+                    wgpu::IndexFormat::Uint16,
+                );
+                pass.set_bind_group(0, &view.bind_group, &[]);
+
+                // Walk sorted sprites and split into batches whenever the
+                // atlas changes. Within a batch all instances share the
+                // same atlas + alpha mode + pipeline.
+                let sprites = &prepared.sprites;
+                let atlases = &prepared.atlases;
+                let mut batch_start = 0usize;
+                while batch_start < sprites.len() {
+                    let current_atlas = sprites[batch_start].atlas_asset;
+                    let mut batch_end = batch_start + 1;
+                    while batch_end < sprites.len()
+                        && sprites[batch_end].atlas_asset == current_atlas
+                    {
+                        batch_end += 1;
+                    }
+                    // Find the matching prepared atlas by asset_id (the
+                    // prepared list is in frame.atlases order; small linear
+                    // scan is fine for the v1 atlas counts).
+                    let Some(prepared_atlas) =
+                        atlases.iter().find(|a| a.asset_id == current_atlas)
+                    else {
+                        batch_start = batch_end;
+                        continue;
+                    };
+                    let Ok(atlas_view) = res.textures.view(prepared_atlas.texture) else {
+                        batch_start = batch_end;
+                        continue;
+                    };
+
+                    // Create the atlas bind group inline. Caching is a
+                    // future optimisation (the closure has &RenderResources,
+                    // so we'd need interior-mutability or a prepare-time
+                    // resource); v1 builds it each frame.
+                    let atlas_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("acacia.sprite.atlas_bg"),
+                        layout: &resources.atlas_bgl,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: wgpu::BindingResource::TextureView(atlas_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::Sampler(&resources.sampler),
+                            },
+                        ],
+                    });
+                    pass.set_bind_group(1, &atlas_bg, &[]);
+                    pass.set_pipeline(resources.pipeline_for(prepared_atlas.alpha_mode));
+                    pass.draw_indexed(
+                        0..6,
+                        0,
+                        (batch_start as u32)..(batch_end as u32),
+                    );
+
+                    batch_start = batch_end;
+                }
+            });
+        });
     }
 }
 

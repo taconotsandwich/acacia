@@ -31,6 +31,9 @@ pub struct SpriteRenderResources {
     pub quad_vertex_buffer: wgpu::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
     pub quad_index_buffer: wgpu::Buffer,
+    /// Shared sampler bound at group 1 binding 1 of every atlas bind group.
+    /// Linear filtering; per-atlas filter mode selection lands later.
+    pub sampler: wgpu::Sampler,
     /// Color format the pipelines were built against. Stored so callers can
     /// detect (and refuse) target-format mismatches at render time.
     pub color_format: wgpu::TextureFormat,
@@ -104,6 +107,14 @@ impl SpriteRenderResources {
             usage: wgpu::BufferUsages::INDEX,
         });
 
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("acacia.sprite.sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+
         Self {
             shader,
             view_bgl,
@@ -112,6 +123,7 @@ impl SpriteRenderResources {
             pipeline_straight,
             quad_vertex_buffer,
             quad_index_buffer,
+            sampler,
             color_format,
             sample_count,
         }
