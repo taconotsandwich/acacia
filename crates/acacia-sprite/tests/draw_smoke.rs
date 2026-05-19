@@ -1,11 +1,14 @@
-//! Headless GPU smoke test for the sprite render pipeline.
+//! Headless GPU smoke tests for the sprite render pipeline.
 //!
 //! Proves end-to-end:
 //! - The WGSL shader compiles with naga.
 //! - The two-slot vertex layout (unit quad + instance) matches the shader.
 //! - Both bind groups (view uniform, atlas texture+sampler) wire up cleanly.
-//! - A single sprite at world-origin lights up the centre pixel of an
-//!   offscreen render target.
+//! - A single sprite at world-origin lights up the centre pixel.
+//! - Two consecutive draws with separate atlases + separate instance buffers
+//!   render to disjoint screen halves with the right colour from each
+//!   (state-swap-within-pass contract; a full `A → B → A` batch-boundary
+//!   stress is a follow-on integration test, not exercised here).
 //!
 //! Skips gracefully on hosts without a wgpu adapter.
 
@@ -18,6 +21,8 @@ use acacia_sprite::{
 };
 use bytemuck::cast_slice;
 use wgpu::util::DeviceExt;
+
+// -- Shared GPU init ---------------------------------------------------------
 
 fn try_init_gpu() -> Option<&'static GpuDevice> {
     static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
@@ -48,6 +53,153 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
 
 const TARGET_W: u32 = 32;
 const TARGET_H: u32 = 32;
+
+// -- Shared helpers ----------------------------------------------------------
+
+fn make_target(device: &wgpu::Device) -> (wgpu::Texture, wgpu::TextureView) {
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("sprite_smoke_target"),
+        size: wgpu::Extent3d {
+            width: TARGET_W,
+            height: TARGET_H,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    (target, view)
+}
+
+fn make_atlas(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    rgba: [u8; 4],
+) -> (wgpu::TextureView, wgpu::Sampler) {
+    let pixels: Vec<u8> = (0..16).flat_map(|_| rgba).collect();
+    let tex = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::default(),
+        &pixels,
+    );
+    let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("sprite_smoke_sampler"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    (view, sampler)
+}
+
+fn identity_view_uniform() -> acacia_sprite::ViewUniform {
+    acacia_sprite::ViewUniform {
+        view_projection: [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
+    }
+}
+
+/// Build a `SpriteInstance` using `compose_affine`-style math directly — the
+/// test owns the math so it doesn't need the full ECS collect path.
+fn make_instance(position_x: f32, position_y: f32, scale: f32) -> SpriteInstance {
+    SpriteInstance {
+        affine2_row0: [scale, 0.0, position_x],
+        affine2_row1: [0.0, scale, position_y],
+        region_uv: acacia_sprite::pack_region_uv(0.0, 0.0, 1.0, 1.0),
+        pivot: [
+            acacia_sprite::quantize_unorm16(0.5),
+            acacia_sprite::quantize_unorm16(0.5),
+        ],
+        color: [255, 255, 255, 255],
+        flags_atlas: acacia_sprite::pack_flags_atlas(false, false, 0),
+    }
+}
+
+fn readback_pixels(gpu: &GpuDevice, target: &wgpu::Texture) -> Vec<u8> {
+    let device = gpu.device();
+    let unpadded_bpr = TARGET_W * 4;
+    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let padded_bpr = unpadded_bpr.div_ceil(align) * align;
+    let staging = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("sprite_smoke_readback"),
+        size: (padded_bpr * TARGET_H) as u64,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("sprite_smoke_readback_encoder"),
+    });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture: target,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded_bpr),
+                rows_per_image: Some(TARGET_H),
+            },
+        },
+        wgpu::Extent3d {
+            width: TARGET_W,
+            height: TARGET_H,
+            depth_or_array_layers: 1,
+        },
+    );
+    gpu.submit(encoder.finish());
+
+    let slice = staging.slice(..);
+    let (tx, rx) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        tx.send(result).unwrap();
+    });
+    device.poll(wgpu::Maintain::Wait);
+    rx.recv().unwrap().unwrap();
+    let mapped = slice.get_mapped_range();
+
+    let mut pixels = vec![0u8; (TARGET_W * TARGET_H * 4) as usize];
+    for row in 0..TARGET_H as usize {
+        let src = row * padded_bpr as usize;
+        let dst = row * unpadded_bpr as usize;
+        pixels[dst..dst + unpadded_bpr as usize]
+            .copy_from_slice(&mapped[src..src + unpadded_bpr as usize]);
+    }
+    pixels
+}
+
+fn pixel_at(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
+    let off = (y * TARGET_W + x) as usize * 4;
+    [pixels[off], pixels[off + 1], pixels[off + 2], pixels[off + 3]]
+}
+
+// -- Tests -------------------------------------------------------------------
 
 #[test]
 fn shader_compiles_without_panicking() {
@@ -82,7 +234,6 @@ fn single_sprite_renders_centre_pixel_non_black() {
     let device = gpu.device();
     let queue = gpu.queue();
 
-    // --- Pipeline setup --------------------------------------------------
     let shader = compile_sprite_shader(device);
     let view_bgl = acacia_sprite::view_bind_group_layout(device);
     let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
@@ -98,108 +249,35 @@ fn single_sprite_renders_centre_pixel_non_black() {
         },
     );
 
-    // --- Offscreen render target ----------------------------------------
-    let target = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("sprite_smoke_target"),
-        size: wgpu::Extent3d {
-            width: TARGET_W,
-            height: TARGET_H,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    let (target, target_view) = make_target(device);
+    let (atlas_view, sampler) = make_atlas(device, queue, "smoke_atlas_red", [255, 0, 0, 255]);
 
-    // --- Atlas texture: 4x4 solid red ----------------------------------------
-    let atlas_pixels: Vec<u8> = (0..16)
-        .flat_map(|_| [255u8, 0, 0, 255])
-        .collect();
-    let atlas_tex = device.create_texture_with_data(
-        queue,
-        &wgpu::TextureDescriptor {
-            label: Some("sprite_smoke_atlas"),
-            size: wgpu::Extent3d {
-                width: 4,
-                height: 4,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        },
-        wgpu::util::TextureDataOrder::default(),
-        &atlas_pixels,
-    );
-    let atlas_view = atlas_tex.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("sprite_smoke_sampler"),
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        ..Default::default()
-    });
-
-    // --- Unit quad + indices -------------------------------------------------
     let quad_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("sprite_smoke_quad_vb"),
+        label: Some("smoke_quad_vb"),
         contents: cast_slice(&UNIT_QUAD_VERTICES),
         usage: wgpu::BufferUsages::VERTEX,
     });
     let quad_ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("sprite_smoke_quad_ib"),
+        label: Some("smoke_quad_ib"),
         contents: cast_slice(&UNIT_QUAD_INDICES),
         usage: wgpu::BufferUsages::INDEX,
     });
 
-    // --- One instance: 0.8x0.8 world units centred at origin --------------
-    // Affine maps `quad_corner - pivot` (in [-0.5, +0.5]) by scale 0.8 to
-    // world [-0.4, +0.4]. With an identity view-projection (world == NDC),
-    // the sprite covers ~40% of the 32×32 target — leaving the corners as
-    // the black clear colour.
-    let instance = SpriteInstance {
-        affine2_row0: [0.8, 0.0, 0.0],
-        affine2_row1: [0.0, 0.8, 0.0],
-        region_uv: acacia_sprite::pack_region_uv(0.0, 0.0, 1.0, 1.0),
-        pivot: [
-            acacia_sprite::quantize_unorm16(0.5),
-            acacia_sprite::quantize_unorm16(0.5),
-        ],
-        color: [255, 255, 255, 255], // full sRGB white tint
-        flags_atlas: acacia_sprite::pack_flags_atlas(false, false, 0),
-    };
+    // 0.8 world units across, centered → covers ~40% of the 32x32 target.
+    let instance = make_instance(0.0, 0.0, 0.8);
     let instance_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("sprite_smoke_instance_vb"),
+        label: Some("smoke_instance_vb"),
         contents: cast_slice(&[instance]),
         usage: wgpu::BufferUsages::VERTEX,
     });
 
-    // --- View uniform: identity view-projection (world = NDC). The render
-    // target's Y axis is top-down in clip space, but our quad covers
-    // [-1, +1] in both axes, so the orientation doesn't matter here.
-    let view_uniform = acacia_sprite::ViewUniform {
-        view_projection: [
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-        ],
-    };
     let view_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("sprite_smoke_view_uniform"),
-        contents: cast_slice(&[view_uniform]),
+        label: Some("smoke_view_uniform"),
+        contents: cast_slice(&[identity_view_uniform()]),
         usage: wgpu::BufferUsages::UNIFORM,
     });
-
-    // --- Bind groups --------------------------------------------------------
     let view_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("sprite_smoke_view_bg"),
+        label: Some("smoke_view_bg"),
         layout: &view_bgl,
         entries: &[wgpu::BindGroupEntry {
             binding: 0,
@@ -207,7 +285,7 @@ fn single_sprite_renders_centre_pixel_non_black() {
         }],
     });
     let atlas_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("sprite_smoke_atlas_bg"),
+        label: Some("smoke_atlas_bg"),
         layout: &atlas_bgl,
         entries: &[
             wgpu::BindGroupEntry {
@@ -221,13 +299,12 @@ fn single_sprite_renders_centre_pixel_non_black() {
         ],
     });
 
-    // --- Encode + submit ----------------------------------------------------
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("sprite_smoke_encoder"),
+        label: Some("smoke_encoder"),
     });
     {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("sprite_smoke_pass"),
+            label: Some("smoke_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &target_view,
                 resolve_target: None,
@@ -248,76 +325,169 @@ fn single_sprite_renders_centre_pixel_non_black() {
         pass.set_index_buffer(quad_ib.slice(..), wgpu::IndexFormat::Uint16);
         pass.draw_indexed(0..UNIT_QUAD_INDICES.len() as u32, 0, 0..1);
     }
-
-    // --- Readback -----------------------------------------------------------
-    let unpadded_bpr = TARGET_W * 4;
-    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-    let padded_bpr = unpadded_bpr.div_ceil(align) * align;
-    let staging = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("sprite_smoke_readback"),
-        size: (padded_bpr * TARGET_H) as u64,
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture: &target,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &staging,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(padded_bpr),
-                rows_per_image: Some(TARGET_H),
-            },
-        },
-        wgpu::Extent3d {
-            width: TARGET_W,
-            height: TARGET_H,
-            depth_or_array_layers: 1,
-        },
-    );
     gpu.submit(encoder.finish());
 
-    let slice = staging.slice(..);
-    let (tx, rx) = std::sync::mpsc::channel();
-    slice.map_async(wgpu::MapMode::Read, move |result| {
-        tx.send(result).unwrap();
-    });
-    device.poll(wgpu::Maintain::Wait);
-    rx.recv().unwrap().unwrap();
-    let mapped = slice.get_mapped_range();
-
-    // Collect packed bytes back into row-aligned RGBA.
-    let mut pixels = vec![0u8; (TARGET_W * TARGET_H * 4) as usize];
-    for row in 0..TARGET_H as usize {
-        let src = row * padded_bpr as usize;
-        let dst = row * unpadded_bpr as usize;
-        pixels[dst..dst + unpadded_bpr as usize]
-            .copy_from_slice(&mapped[src..src + unpadded_bpr as usize]);
-    }
-
-    // Center pixel should be near full red (the atlas color, sRGB white tint).
-    // Allow a few LSBs of sRGB encoding slop.
-    let cx = TARGET_W / 2;
-    let cy = TARGET_H / 2;
-    let off = (cy * TARGET_W + cx) as usize * 4;
-    let r = pixels[off];
-    let g = pixels[off + 1];
-    let b = pixels[off + 2];
-    let a = pixels[off + 3];
+    let pixels = readback_pixels(gpu, &target);
+    let center = pixel_at(&pixels, TARGET_W / 2, TARGET_H / 2);
     assert!(
-        r > 200 && g < 64 && b < 64 && a > 200,
-        "centre pixel = ({r},{g},{b},{a}); expected near (255, 0, 0, 255)"
+        center[0] > 200 && center[1] < 64 && center[2] < 64 && center[3] > 200,
+        "centre pixel = {center:?}; expected near (255, 0, 0, 255)"
+    );
+    let corner = pixel_at(&pixels, 0, 0);
+    assert_eq!(corner, [0, 0, 0, 255], "top-left corner must be the clear colour");
+}
+
+#[test]
+fn two_sprites_two_atlases_render_to_separate_halves() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let device = gpu.device();
+    let queue = gpu.queue();
+
+    let shader = compile_sprite_shader(device);
+    let view_bgl = acacia_sprite::view_bind_group_layout(device);
+    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
+    let pipeline = create_sprite_pipeline(
+        device,
+        &shader,
+        &view_bgl,
+        &atlas_bgl,
+        SpritePipelineDescriptor {
+            color_format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            sample_count: 1,
+            alpha_mode: AlphaMode::Premultiplied,
+        },
     );
 
-    // Corner pixel (clear color black) should be unaffected.
-    assert_eq!(
-        &pixels[0..4],
-        &[0, 0, 0, 255],
-        "top-left corner must be the clear color"
+    let (target, target_view) = make_target(device);
+    let (red_view, red_sampler) = make_atlas(device, queue, "atlas_red", [255, 0, 0, 255]);
+    let (blue_view, blue_sampler) = make_atlas(device, queue, "atlas_blue", [0, 0, 255, 255]);
+
+    let quad_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("multi_quad_vb"),
+        contents: cast_slice(&UNIT_QUAD_VERTICES),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    let quad_ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("multi_quad_ib"),
+        contents: cast_slice(&UNIT_QUAD_INDICES),
+        usage: wgpu::BufferUsages::INDEX,
+    });
+
+    // Each sprite: 0.4 world units across (scale = 0.4) → covers ~13 of the
+    // 32 pixels horizontally. Left sprite centred at world x=-0.5, right
+    // sprite at x=+0.5. With identity view-projection, world maps directly
+    // to NDC, so the left-half region around pixel x=8 is red and the
+    // right-half around x=24 is blue.
+    let red_instance = make_instance(-0.5, 0.0, 0.4);
+    let blue_instance = make_instance(0.5, 0.0, 0.4);
+    let red_instance_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("multi_red_instance_vb"),
+        contents: cast_slice(&[red_instance]),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    let blue_instance_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("multi_blue_instance_vb"),
+        contents: cast_slice(&[blue_instance]),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+
+    let view_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("multi_view_uniform"),
+        contents: cast_slice(&[identity_view_uniform()]),
+        usage: wgpu::BufferUsages::UNIFORM,
+    });
+    let view_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("multi_view_bg"),
+        layout: &view_bgl,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: view_buf.as_entire_binding(),
+        }],
+    });
+    let red_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("multi_red_bg"),
+        layout: &atlas_bgl,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&red_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&red_sampler),
+            },
+        ],
+    });
+    let blue_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("multi_blue_bg"),
+        layout: &atlas_bgl,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&blue_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&blue_sampler),
+            },
+        ],
+    });
+
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("multi_encoder"),
+    });
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("multi_pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &target_view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        });
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &view_bg, &[]);
+        pass.set_vertex_buffer(0, quad_vb.slice(..));
+        pass.set_index_buffer(quad_ib.slice(..), wgpu::IndexFormat::Uint16);
+
+        // Batch 1: red atlas.
+        pass.set_bind_group(1, &red_bg, &[]);
+        pass.set_vertex_buffer(1, red_instance_vb.slice(..));
+        pass.draw_indexed(0..UNIT_QUAD_INDICES.len() as u32, 0, 0..1);
+
+        // Batch 2: blue atlas, instance buffer rebound.
+        pass.set_bind_group(1, &blue_bg, &[]);
+        pass.set_vertex_buffer(1, blue_instance_vb.slice(..));
+        pass.draw_indexed(0..UNIT_QUAD_INDICES.len() as u32, 0, 0..1);
+    }
+    gpu.submit(encoder.finish());
+
+    let pixels = readback_pixels(gpu, &target);
+
+    // Left half centre: red sprite.
+    let left = pixel_at(&pixels, 8, TARGET_H / 2);
+    assert!(
+        left[0] > 200 && left[1] < 64 && left[2] < 64 && left[3] > 200,
+        "left-half pixel = {left:?}; expected near (255, 0, 0, 255)"
     );
+
+    // Right half centre: blue sprite.
+    let right = pixel_at(&pixels, 24, TARGET_H / 2);
+    assert!(
+        right[2] > 200 && right[0] < 64 && right[1] < 64 && right[3] > 200,
+        "right-half pixel = {right:?}; expected near (0, 0, 255, 255)"
+    );
+
+    // The gap between the two sprites (around x=16) and the corners should
+    // both be the black clear colour — confirms no cross-bleed.
+    let mid = pixel_at(&pixels, TARGET_W / 2, TARGET_H / 2);
+    assert_eq!(mid, [0, 0, 0, 255], "centre gap must remain the clear colour");
+    let corner = pixel_at(&pixels, 0, 0);
+    assert_eq!(corner, [0, 0, 0, 255], "corner must remain the clear colour");
 }
