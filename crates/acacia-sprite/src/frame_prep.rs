@@ -1,0 +1,348 @@
+//! `PreRender`-phase systems + resources that prepare per-frame GPU state
+//! the sprite render feature consumes during the actual draw.
+//!
+//! Pipeline:
+//! 1. `prepare_sprite_frame_system` runs `collect_sprites(world)` to produce
+//!    a sorted `CollectedFrame`, then uploads the instance data to
+//!    `SpriteInstanceBuffer` (growing the buffer if needed) and stores the
+//!    collected frame in `SpritePreparedFrame` for the render feature to
+//!    iterate during execute.
+//! 2. The render feature reads `SpritePreparedFrame` + `SpriteInstanceBuffer`
+//!    + `SpriteRenderResources` + `SpriteViewBuffer` and emits draw calls.
+//!
+//! Atlas `wgpu::BindGroup`s are created inline by the render feature each
+//! frame — caching is a future optimization once profiling justifies it.
+
+use std::collections::HashMap;
+
+use acacia_core::{AssetId, Resource};
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, TextureHandle};
+use bytemuck::cast_slice;
+
+use crate::instance::SpriteInstance;
+use crate::render_feature::{collect_sprites, CollectedSprite};
+use crate::render_resources::SpriteRenderResources;
+use crate::sprite_asset::AlphaMode;
+
+/// GPU vertex buffer holding this frame's `SpriteInstance` data. Grown on
+/// demand; never shrunk (sprite counts in real scenes are stable in the
+/// long run).
+pub struct SpriteInstanceBuffer {
+    /// `wgpu::Buffer` with usage `VERTEX | COPY_DST`. `None` until first
+    /// frame with any sprites.
+    buffer: Option<wgpu::Buffer>,
+    /// Capacity in **`SpriteInstance` records**, not bytes.
+    capacity: usize,
+    /// How many records were written this frame (lower bound for draw calls).
+    written: usize,
+}
+
+impl Resource for SpriteInstanceBuffer {}
+
+impl Default for SpriteInstanceBuffer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SpriteInstanceBuffer {
+    pub fn new() -> Self {
+        Self {
+            buffer: None,
+            capacity: 0,
+            written: 0,
+        }
+    }
+
+    /// Construct an instance buffer wrapping a pre-uploaded `wgpu::Buffer`.
+    ///
+    /// The caller guarantees: (1) `buffer` was created with usage
+    /// `VERTEX | COPY_DST`; (2) it contains at least `written` valid
+    /// `SpriteInstance` records starting at byte offset 0; (3) `capacity`
+    /// is the total record count the buffer can hold. Used by integration
+    /// tests and by downstream consumers that drive sprite rendering
+    /// outside the production `prepare_sprite_frame_system`.
+    pub fn from_buffer(buffer: wgpu::Buffer, capacity: usize, written: usize) -> Self {
+        Self {
+            buffer: Some(buffer),
+            capacity,
+            written,
+        }
+    }
+
+    /// The underlying GPU buffer, or `None` if no sprite has ever been
+    /// uploaded.
+    pub fn buffer(&self) -> Option<&wgpu::Buffer> {
+        self.buffer.as_ref()
+    }
+
+    /// Capacity in `SpriteInstance` records.
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    /// Records written this frame.
+    pub fn written(&self) -> usize {
+        self.written
+    }
+
+    /// Pure-math capacity-growth: returns the new capacity for `required`
+    /// instances, using power-of-two growth starting at 64. Exposed for
+    /// testing the math without touching wgpu.
+    pub fn next_capacity(current: usize, required: usize) -> usize {
+        let mut new_capacity = current.max(64);
+        while new_capacity < required {
+            new_capacity *= 2;
+        }
+        new_capacity
+    }
+
+}
+
+/// Per-frame view of the collected sprites + atlas-binding metadata, written
+/// by `prepare_sprite_frame_system` and read by the render feature's
+/// execute closure.
+#[derive(Default)]
+pub struct SpritePreparedFrame {
+    pub sprites: Vec<CollectedSprite>,
+    /// Indexed by `atlas_index` from the sort key. Each entry pre-resolves
+    /// the GPU texture handle + alpha mode so the execute closure doesn't
+    /// have to re-walk assets.
+    pub atlases: Vec<PreparedAtlas>,
+}
+
+impl Resource for SpritePreparedFrame {}
+
+pub struct PreparedAtlas {
+    pub asset_id: AssetId,
+    pub texture: TextureHandle,
+    pub alpha_mode: AlphaMode,
+}
+
+/// `PreRender` exclusive system: collect sprites, upload instance data,
+/// resolve atlas GPU handles. Stores results in `SpritePreparedFrame` and
+/// `SpriteInstanceBuffer` for the render feature to consume.
+///
+/// No-ops when `GpuDevice` or `SpriteRenderResources` is missing (headless
+/// builds, or before lazy init in EarlyUpdate runs). The render feature
+/// independently checks for the prepared resources and skips drawing when
+/// they're absent.
+pub fn prepare_sprite_frame_system(world: &mut World) {
+    if world.get_resource::<GpuDevice>().is_none() {
+        return;
+    }
+    if world.get_resource::<SpriteRenderResources>().is_none() {
+        return;
+    }
+
+    // Phase 1: collect sprites (CPU-side; reads world immutably).
+    let collected = collect_sprites(world);
+    let instances: Vec<SpriteInstance> =
+        collected.sprites.iter().map(|s| s.instance).collect();
+    let prepared_atlases = build_prepared_atlases(&collected.sprites, &collected.atlases);
+
+    // Phase 2: ensure both resources exist.
+    if world.get_resource::<SpriteInstanceBuffer>().is_none() {
+        world.insert_resource(SpriteInstanceBuffer::new());
+    }
+    if world.get_resource::<SpritePreparedFrame>().is_none() {
+        world.insert_resource(SpritePreparedFrame::default());
+    }
+
+    // Phase 3: grow the GPU buffer if needed. Allocate inside a scope so the
+    // immutable `GpuDevice` borrow is released before we re-borrow `world`
+    // mutably to swap the buffer in.
+    if !instances.is_empty() {
+        let (need_resize, current_capacity) = match world.get_resource::<SpriteInstanceBuffer>() {
+            Some(b) => (instances.len() > b.capacity() || b.buffer().is_none(), b.capacity()),
+            None => (true, 0),
+        };
+        if need_resize {
+            let new_capacity = SpriteInstanceBuffer::next_capacity(current_capacity, instances.len());
+            let new_buffer = {
+                let Some(gpu) = world.get_resource::<GpuDevice>() else {
+                    return;
+                };
+                let size_bytes =
+                    (new_capacity * std::mem::size_of::<SpriteInstance>()) as u64;
+                gpu.device().create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("acacia.sprite.instance_buffer"),
+                    size: size_bytes,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                })
+            };
+            if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
+                buf.buffer = Some(new_buffer);
+                buf.capacity = new_capacity;
+            }
+        }
+    }
+
+    // Phase 4: queue-write the instance data (only needs &Buffer + &Queue).
+    if !instances.is_empty() {
+        let (Some(gpu), Some(buffer_res)) = (
+            world.get_resource::<GpuDevice>(),
+            world.get_resource::<SpriteInstanceBuffer>(),
+        ) else {
+            return;
+        };
+        if let Some(buffer) = buffer_res.buffer() {
+            gpu.queue().write_buffer(buffer, 0, cast_slice(&instances));
+        }
+    }
+
+    // Phase 5: replace SpritePreparedFrame with this frame's data. Track
+    // `written` regardless of whether instances was empty (so the render
+    // feature can detect empty frames cleanly).
+    if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
+        buf.written = instances.len();
+    }
+    if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
+        frame.sprites = collected.sprites;
+        frame.atlases = prepared_atlases;
+    }
+}
+
+/// Walk the sorted sprites and emit one `PreparedAtlas` per entry in
+/// `atlas_list`, preserving frame.atlases ordering (which corresponds to
+/// the sort key's `atlas_index` field). Sprites carry pre-resolved atlas
+/// metadata (texture handle + alpha mode) from collect time, so this is
+/// pure de-duplication — no entity walking.
+///
+/// Sprites with no GPU texture yet (atlas asset loaded but texture not
+/// uploaded) are emitted with `texture = TextureHandle::PLACEHOLDER`; the
+/// render feature treats the placeholder as "skip this batch" via
+/// `TextureStore::view` returning `Err`.
+fn build_prepared_atlases(
+    sprites: &[CollectedSprite],
+    atlas_list: &[AssetId],
+) -> Vec<PreparedAtlas> {
+    let mut metadata: HashMap<AssetId, (TextureHandle, AlphaMode)> = HashMap::new();
+    for sprite in sprites {
+        if metadata.contains_key(&sprite.atlas_asset) {
+            continue;
+        }
+        let texture = sprite.atlas_texture.unwrap_or(TextureHandle::PLACEHOLDER);
+        metadata.insert(sprite.atlas_asset, (texture, sprite.atlas_alpha_mode));
+    }
+    atlas_list
+        .iter()
+        .map(|id| {
+            let (texture, alpha_mode) = metadata
+                .get(id)
+                .copied()
+                .unwrap_or((TextureHandle::PLACEHOLDER, AlphaMode::Premultiplied));
+            PreparedAtlas {
+                asset_id: *id,
+                texture,
+                alpha_mode,
+            }
+        })
+        .collect()
+}
+
+/// Helper to register the prepare system.
+pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
+    app.add_exclusive_system(
+        acacia_ecs::Phase::PreRender,
+        prepare_sprite_frame_system,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::world::World;
+
+    #[test]
+    fn frame_prep_no_op_without_gpu() {
+        let mut world = World::new();
+        prepare_sprite_frame_system(&mut world);
+        assert!(world.get_resource::<SpriteInstanceBuffer>().is_none());
+        assert!(world.get_resource::<SpritePreparedFrame>().is_none());
+    }
+
+    #[test]
+    fn next_capacity_starts_at_64() {
+        assert_eq!(SpriteInstanceBuffer::next_capacity(0, 1), 64);
+        assert_eq!(SpriteInstanceBuffer::next_capacity(0, 64), 64);
+    }
+
+    #[test]
+    fn next_capacity_doubles_on_demand() {
+        assert_eq!(SpriteInstanceBuffer::next_capacity(0, 65), 128);
+        assert_eq!(SpriteInstanceBuffer::next_capacity(128, 129), 256);
+        assert_eq!(SpriteInstanceBuffer::next_capacity(256, 1000), 1024);
+    }
+
+    #[test]
+    fn next_capacity_no_op_when_already_sufficient() {
+        assert_eq!(SpriteInstanceBuffer::next_capacity(256, 100), 256);
+    }
+
+    #[test]
+    fn build_prepared_atlases_dedups_and_preserves_order() {
+        use crate::instance::SpriteInstance;
+        let atlas_a = AssetId::new();
+        let atlas_b = AssetId::new();
+        let mk = |asset_id, texture| CollectedSprite {
+            sort_key: 0,
+            instance: SpriteInstance {
+                affine2_row0: [0.0; 3],
+                affine2_row1: [0.0; 3],
+                region_uv: [0; 4],
+                pivot: [0; 2],
+                color: [0; 4],
+                flags_atlas: 0,
+            },
+            atlas_asset: asset_id,
+            atlas_texture: texture,
+            atlas_alpha_mode: AlphaMode::Premultiplied,
+        };
+
+        // Sprites: A, B, A, B, A — multiple references to each atlas.
+        let sprites = vec![
+            mk(atlas_a, Some(TextureHandle::PLACEHOLDER)),
+            mk(atlas_b, Some(TextureHandle::PLACEHOLDER)),
+            mk(atlas_a, Some(TextureHandle::PLACEHOLDER)),
+            mk(atlas_b, Some(TextureHandle::PLACEHOLDER)),
+            mk(atlas_a, Some(TextureHandle::PLACEHOLDER)),
+        ];
+        // atlas_list order: A first, then B (matches first-encounter order).
+        let atlas_list = vec![atlas_a, atlas_b];
+
+        let prepared = build_prepared_atlases(&sprites, &atlas_list);
+        assert_eq!(prepared.len(), 2);
+        assert_eq!(prepared[0].asset_id, atlas_a);
+        assert_eq!(prepared[1].asset_id, atlas_b);
+    }
+
+    #[test]
+    fn build_prepared_atlases_emits_placeholder_for_unresolved_texture() {
+        use crate::instance::SpriteInstance;
+        let atlas = AssetId::new();
+        let sprite = CollectedSprite {
+            sort_key: 0,
+            instance: SpriteInstance {
+                affine2_row0: [0.0; 3],
+                affine2_row1: [0.0; 3],
+                region_uv: [0; 4],
+                pivot: [0; 2],
+                color: [0; 4],
+                flags_atlas: 0,
+            },
+            atlas_asset: atlas,
+            atlas_texture: None, // GPU upload hasn't completed
+            atlas_alpha_mode: AlphaMode::Straight,
+        };
+        let prepared = build_prepared_atlases(&[sprite], &[atlas]);
+        assert_eq!(prepared.len(), 1);
+        assert_eq!(prepared[0].texture, TextureHandle::PLACEHOLDER);
+        // Alpha mode is preserved even when texture is missing — the
+        // render feature uses it to pick the pipeline once the texture
+        // eventually loads.
+        assert!(matches!(prepared[0].alpha_mode, AlphaMode::Straight));
+    }
+}

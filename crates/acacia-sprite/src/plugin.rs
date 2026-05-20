@@ -1,38 +1,61 @@
-//! `SpritePlugin` registers the 2D foundation: transform components, the
-//! transform propagation system, the Camera2D projection-sync system, and the
-//! supporting resources (`SortLayers`, `PixelsPerUnit`, `ScreenSize`,
-//! `VisibilityBitset2D`).
+//! `SpritePlugin` registers the 2D foundation + the renderer components:
+//! transforms, Camera2D, sort markers, SpriteRenderer, AnimatedSpritePlayer,
+//! ParallaxOffset, the animator/parallax systems, the importer-emitted asset
+//! loaders, and all `.node` descriptors.
 //!
-//! Rendering (sprite batcher, frustum culling, sort key encoding, shaders)
-//! lands with the `2d/sprite` branch.
+//! Data-only. GPU rendering is the responsibility of `SpriteRenderPlugin`
+//! (in `crate::render_plugin`); headless / server builds skip that plugin.
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_node::NodeComponentRegistry;
 
+use crate::animated_sprite_player_serde::register_animated_sprite_player_descriptor;
+use crate::animation::{animated_sprite_tick_system, AnimatedSpritePlayer};
 use crate::camera2d::{sync_camera2d_projection_system, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d_serde::register_camera2d_descriptor;
 use crate::loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
+use crate::parallax::{parallax_offset_system, ParallaxOffset};
+use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, ParallaxLayer, SortLayers, YSort};
+use crate::sort_serde::{
+    register_isometric_sort_descriptor, register_parallax_layer_descriptor,
+    register_ysort_descriptor,
+};
+use crate::sprite_renderer_serde::register_sprite_renderer_descriptor;
 use crate::visibility::VisibilityBitset2D;
 
 pub struct SpritePlugin;
 
 impl Plugin for SpritePlugin {
     fn build(&self, app: &mut App) {
-        // 2D transform + camera + sort components.
-        app.world
-            .register_component::<LocalTransform2D>("LocalTransform2D");
-        app.world
-            .register_component::<GlobalTransform2D>("GlobalTransform2D");
+        // ECS component registration.
+        app.world.register_component::<LocalTransform2D>("LocalTransform2D");
+        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
         app.world.register_component::<Camera2D>("Camera2D");
         app.world.register_component::<YSort>("YSort");
+        app.world.register_component::<IsometricSort>("IsometricSort");
+        app.world.register_component::<ParallaxLayer>("ParallaxLayer");
+        app.world.register_component::<ParallaxOffset>("ParallaxOffset");
+        app.world.register_component::<SpriteRenderer>("SpriteRenderer");
         app.world
-            .register_component::<IsometricSort>("IsometricSort");
-        app.world
-            .register_component::<ParallaxLayer>("ParallaxLayer");
+            .register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer");
 
-        // Resources with defaults matching the pinned 2D conventions.
+        // Node-file descriptor registration (silently no-op when the
+        // NodeComponentRegistry resource isn't present — e.g., headless tests
+        // that don't need .node round-trip).
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_camera2d_descriptor(&mut registry);
+            register_ysort_descriptor(&mut registry);
+            register_isometric_sort_descriptor(&mut registry);
+            register_parallax_layer_descriptor(&mut registry);
+            register_sprite_renderer_descriptor(&mut registry);
+            register_animated_sprite_player_descriptor(&mut registry);
+        }
+
+        // Resource defaults.
         if app.world.get_resource::<SortLayers>().is_none() {
             app.add_resource(SortLayers::defaults());
         }
@@ -58,14 +81,22 @@ impl Plugin for SpritePlugin {
             server.register_loader(SpriteAnimationLoader);
         }
 
-        // Propagation runs as an exclusive system in `PreRender`, mirroring
-        // how the 3D propagation is invoked. Both operate on disjoint
-        // archetypes and can thus run concurrently.
+        // Animator tick + parallax offset run in `Update` (they only write
+        // their own components — no cross-system hazards).
+        app.schedule.add_system_to_set(
+            Phase::Update,
+            "AnimatedSpriteTick",
+            animated_sprite_tick_system,
+        );
+        app.add_exclusive_system(Phase::Update, parallax_offset_system);
+
+        // 2D transform propagation runs as an exclusive system in `PreRender`,
+        // mirroring the 3D side. Disjoint archetypes ⇒ no conflict with 3D.
         app.add_exclusive_system(Phase::PreRender, |world| {
             world.propagate_transforms_2d();
         });
 
-        // Camera2D -> Camera projection sync (data flow only; the 3D renderer
+        // Camera2D → Camera projection sync (data flow only; the 3D renderer
         // consumes the resulting Camera component as normal).
         app.add_exclusive_system(Phase::PreRender, sync_camera2d_projection_system);
     }

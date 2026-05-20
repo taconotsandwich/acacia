@@ -768,18 +768,24 @@ name = "acacia-sprite"
 version = "0.1.0"
 dependencies = [
  "acacia-animation",
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
  "acacia-image",
  "acacia-loader",
+ "acacia-node",
  "acacia-render",
+ "acacia-shader",
+ "bytemuck",
  "glam 0.30.10",
  "insta",
  "proptest",
  "serde",
  "toml",
  "tracing",
+ "wgpu",
 ]
 
 [[package]]

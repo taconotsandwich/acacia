@@ -147,12 +147,20 @@ pub fn emit_sprite_outputs(
         });
     }
 
-    // Atlas TOML.
+    // Atlas TOML. The importer currently bakes per-atlas defaults: the
+    // renderer reads `filter_mode` / `alpha_mode` per atlas, while the
+    // pipeline tracks per-sprite filter/wrap/premultiplied. Keeping atlas-
+    // wide defaults here means atlases composited from sprites with mixed
+    // sampler settings still render coherently; per-sprite overrides ride
+    // the `Sprite` shape and are applied where the renderer reads them.
     let atlas = StoredTextureAtlas {
         texture: texture_id,
         width,
         height,
+        key: String::new(),
         sprites: atlas_entries,
+        filter_mode: Default::default(),
+        alpha_mode: Default::default(),
     };
     let atlas_toml = toml::to_string(&atlas).map_err(|err| {
         acacia_asset::AssetRegistryError::Import(format!("failed to serialize atlas: {err}"))

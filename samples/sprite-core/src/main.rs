@@ -90,7 +90,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                 let mut ctx = LoadContext::new(acacia_core::AssetId::new());
                 let atlas = TextureAtlasLoader.load(&bytes, &mut ctx)?;
                 let stored: StoredTextureAtlas = toml::from_str(std::str::from_utf8(&bytes)?)?;
-                assert_eq!(atlas.texture.id(), stored.texture);
+                let texture = atlas
+                    .texture
+                    .as_ref()
+                    .expect("loader sets atlas texture handle");
+                assert_eq!(texture.id(), stored.texture);
                 assert!(ctx.dependencies.contains(&stored.texture));
                 atlas_count += 1;
             }

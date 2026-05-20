@@ -119,22 +119,32 @@ impl AssetLoader for TextureAtlasLoader {
         // keeps the id alongside `name/rect/pivot` for the renderer; we do
         // *not* materialise per-entry `Handle<Sprite>` here because the entries
         // are just metadata describing the packed texture.
-        let sprites = stored
+        let mut sprites_by_name = std::collections::HashMap::with_capacity(stored.sprites.len());
+        let sprites: Vec<AtlasSpriteEntry> = stored
             .sprites
             .into_iter()
-            .map(|entry| AtlasSpriteEntry {
-                name: entry.name,
-                sprite_id: entry.sprite_id,
-                rect: entry.rect,
-                pivot: Vec2::new(entry.pivot[0], entry.pivot[1]),
+            .enumerate()
+            .map(|(idx, entry)| {
+                sprites_by_name.insert(entry.name.clone(), idx as u32);
+                AtlasSpriteEntry {
+                    name: entry.name,
+                    sprite_id: entry.sprite_id,
+                    rect: entry.rect,
+                    pivot: Vec2::new(entry.pivot[0], entry.pivot[1]),
+                }
             })
             .collect();
 
         Ok(TextureAtlas {
-            texture,
+            key: stored.key,
+            texture: Some(texture),
+            gpu_texture: None,
+            sprites,
+            sprites_by_name,
             width: stored.width,
             height: stored.height,
-            sprites,
+            filter_mode: stored.filter_mode,
+            alpha_mode: stored.alpha_mode,
         })
     }
 
@@ -164,6 +174,7 @@ impl AssetLoader for SpriteAnimationLoader {
         Ok(SpriteAnimation {
             frames,
             frame_duration: stored.frame_duration,
+            frame_offsets: Vec::new(),
             loop_mode: stored.loop_mode,
             direction: stored.direction,
         })
@@ -252,12 +263,15 @@ mod tests {
             texture: texture_id,
             width: 256,
             height: 256,
+            key: String::new(),
             sprites: vec![crate::sprite_asset::StoredAtlasEntry {
                 name: "frame_0".to_string(),
                 sprite_id,
                 rect: Rect2::new(Vec2::ZERO, Vec2::new(32.0, 32.0)),
                 pivot: [0.5, 0.5],
             }],
+            filter_mode: crate::sprite_asset::FilterMode::default(),
+            alpha_mode: crate::sprite_asset::AlphaMode::default(),
         };
         let bytes = load_stored(&stored);
 
@@ -265,11 +279,13 @@ mod tests {
         let atlas = TextureAtlasLoader
             .load(&bytes, &mut ctx)
             .expect("load atlas");
-        assert_eq!(atlas.texture.id(), texture_id);
+        let texture = atlas.texture.as_ref().expect("atlas texture handle");
+        assert_eq!(texture.id(), texture_id);
         assert_eq!(ctx.dependencies, vec![texture_id]);
         assert_eq!(atlas.sprites.len(), 1);
         assert_eq!(atlas.sprites[0].name, "frame_0");
         assert_eq!(atlas.sprites[0].sprite_id, sprite_id);
+        assert_eq!(atlas.sprites_by_name.get("frame_0"), Some(&0));
         assert_eq!(atlas.width, 256);
         assert_eq!(atlas.height, 256);
     }
