@@ -10,26 +10,25 @@
 //! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
 //!   key, `TilemapInfo` uniform, packed visible-tile storage buffer payload)
 //! - World-level prep system + resource: [`prepare_tilemap_frame_system`]
-//!   writes a sorted [`TilemapPreparedFrame`] each frame, ready for the
-//!   render feature to consume
+//!   writes a sorted [`TilemapPreparedFrame`] each frame
 //! - Storage-buffer-backed WGSL shader source ([`TILEMAP_SHADER_SRC`])
+//!   + naga parse/validate test guarding it
 //! - [`TilemapPlugin`] (data registration + tile-data hydration)
 //! - [`TilemapRenderPlugin`] + [`TilemapRenderFeature`] (render-graph
 //!   wiring + frame-prep system registration)
+//! - GPU pipeline: [`TilemapRenderResources`] cache, bind group layouts,
+//!   per-draw info-uniform + tile-storage-buffer upload, `draw` emission
+//! - End-to-end coverage:
+//!   * `tests/end_to_end.rs` drives plugin install → hydration → prep on
+//!     the CPU side without a GPU adapter.
+//!   * `tests/pixel_snapshot.rs` exercises the full GPU path against a
+//!     headless `GpuDevice`: a 4×4 red atlas + 4×4 tile id 0 grid →
+//!     red centre pixel, dark corner. Skips when no adapter is present.
 //!
-//! The full data path is exercised end-to-end via `App::run_once` in
-//! `tests/end_to_end.rs`: plugin install → component spawn → hydration →
-//! frame prep → sorted `TilemapPreparedFrame`.
-//!
-//! Still pending on a follow-on branch (matching the sprite team's two-
-//! branch split):
-//! - GPU draw emission — wgpu pipeline cache, view/info/atlas bind groups,
-//!   storage-buffer upload, `draw` call. The `tilemap_forward` pass is
-//!   registered in the render graph and the prepared frame is built every
-//!   frame; only the pass execute body is currently a no-op.
-//! - Pixel-snapshot regression test (depends on the GPU pipeline).
+//! Still pending on follow-on branches:
 //! - Greedy collision merge — waits on `acacia-physics2d`'s `Collider2D`.
-//! - Tiled `.tmx`/`.tmj` importer — its own branch.
+//! - Tiled `.tmx`/`.tmj` importer — its own branch per the scaffold's
+//!   original guidance and CONTRIBUTING.md.
 
 pub mod frame_prep;
 pub mod hydration;
