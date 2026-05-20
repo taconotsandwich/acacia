@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use acacia_asset::Importer;
+use acacia_asset::{Importer, PlatformProfile, TextureFormatOverride};
 
 /// Registry that maps file extensions to their importer implementations.
 ///
@@ -62,33 +62,56 @@ impl ImporterRegistry {
         &self.importers
     }
 
-    /// Create a registry pre-populated with all built-in importers.
-    ///
-    /// The built-in set includes:
-    /// - `CopyImporter` as fallback (txt, json, toml, yaml)
-    /// - `GltfImporter` for gltf, glb
-    /// - `FbxImporter` for fbx
-    /// - `ImageImporter` for png, jpg, jpeg, tga, bmp, hdr, exr
-    /// - `ShaderImporter` for wgsl
-    /// - `AudioImporter` for wav, ogg
+    /// Create a registry pre-populated with all built-in importers, using the
+    /// default `desktop` profile to seed importers that consume per-platform
+    /// settings.
     pub fn with_defaults() -> Self {
+        Self::with_profile(PlatformProfile::default())
+    }
+
+    /// Create a registry tuned for a specific platform profile. Importers
+    /// that consume per-platform overrides (currently only `ImageImporter`)
+    /// are seeded with the profile's texture-format and size-cap values.
+    pub fn with_profile(profile: PlatformProfile) -> Self {
         let mut registry = Self::new(crate::copy_importer::CopyImporter);
         registry.register(crate::gltf_importer::GltfImporter);
         registry.register(crate::fbx_importer::FbxImporter);
-        registry.register(crate::image_importer::ImageImporter::default());
+        let texture_format = if matches!(profile.texture_format, TextureFormatOverride::Original) {
+            crate::compression::format_for_profile(&profile.name)
+        } else {
+            profile.texture_format
+        };
+        registry.register(crate::image_importer::ImageImporter {
+            max_texture_size: profile.max_texture_size,
+            texture_format,
+            ..crate::image_importer::ImageImporter::default()
+        });
         registry.register(crate::shader_importer::ShaderImporter);
         registry.register(crate::audio_importer::AudioImporter);
+        registry.register(crate::sprite_atlas_importer::SpriteAtlasImporter);
+        registry.register(crate::sprite_anim_importer::SpriteAnimImporter);
         registry
     }
 
     /// Build an `ImportPipeline` from this registry, transferring all
-    /// importers into the pipeline.
+    /// importers into the pipeline. Uses the default `desktop` profile.
     pub fn into_pipeline(
         self,
         asset_dir: impl Into<std::path::PathBuf>,
         cache_dir: impl Into<std::path::PathBuf>,
     ) -> crate::pipeline::ImportPipeline {
-        let mut pipeline = crate::pipeline::ImportPipeline::new(asset_dir, cache_dir);
+        self.into_pipeline_with_profile(asset_dir, cache_dir, PlatformProfile::default())
+    }
+
+    /// Build an `ImportPipeline` targeted at a specific platform profile.
+    pub fn into_pipeline_with_profile(
+        self,
+        asset_dir: impl Into<std::path::PathBuf>,
+        cache_dir: impl Into<std::path::PathBuf>,
+        profile: PlatformProfile,
+    ) -> crate::pipeline::ImportPipeline {
+        let mut pipeline =
+            crate::pipeline::ImportPipeline::with_profile(asset_dir, cache_dir, profile);
         for importer in self.importers {
             pipeline.register_importer_boxed(importer);
         }

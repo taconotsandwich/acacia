@@ -163,16 +163,20 @@ mod tests {
         let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
         let asset_id = pipeline.import_file(&source).expect("import fbx");
 
-        let cache_path = cache_dir.join(format!("{asset_id}.bin"));
+        let cache_path = cache_dir.join("desktop").join(format!("{asset_id}.bin"));
         assert!(
             cache_path.exists(),
-            "FBX import must write canonical cache file"
+            "FBX import must write canonical cache file at {}",
+            cache_path.display()
         );
         let manifest_entry = pipeline
             .manifest()
             .get(asset_id)
             .expect("manifest entry should be recorded");
-        assert_eq!(manifest_entry.output_hash, hash_file(&cache_path).unwrap());
+        assert_eq!(
+            manifest_entry.output_hash,
+            hash_file(&cache_path).expect("hash cached file")
+        );
         assert!(manifest_entry.dependencies.is_empty());
 
         let bytes = fs::read(&cache_path).expect("read cached mesh");
@@ -204,15 +208,11 @@ mod tests {
         let source = asset_dir.join("triangle.fbx");
         fs::write(&source, build_triangle_fbx()).expect("write fbx");
 
-        let mut ctx = ImportContext {
-            asset_id: AssetId::new(),
-            source_path: source.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            source.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
         let result = FbxImporter.import(&mut ctx).expect("import fbx");
         assert!(Path::new(&result.output_path).exists());
         assert!(result.output_path.ends_with(".bin"));

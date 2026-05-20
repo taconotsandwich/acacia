@@ -9,33 +9,35 @@ use acacia_core::AssetId;
 /// When a file disappears from its registered path but another file with the
 /// same content hash appears at a new path, we consider this a rename/move
 /// and update the registry entry rather than treating it as a delete + add.
+///
+/// Note: Step 1 replaced the manifest's `source_hash` field with a composite
+/// `input_fingerprint`, so the detector no longer reads the hash from the
+/// manifest. Instead it tracks paths that disappear and lazily probes any new
+/// file's hash to find matches. This requires a previous snapshot of source
+/// hashes — see [`Self::with_known_hashes`].
 pub struct RenameDetector {
     /// Maps content hash -> (asset_id, old_path) for assets whose files are missing.
     missing: HashMap<String, (AssetId, String)>,
 }
 
 impl RenameDetector {
-    /// Scan the registry for missing files and index them by their last known
-    /// content hash from the import manifest.
-    pub fn scan_missing(
+    /// Build a detector from a precomputed `path -> hash` snapshot. Use this
+    /// when the caller has already hashed every registered source path before
+    /// any file disappeared (e.g. by recording hashes at import time).
+    pub fn with_known_hashes(
         registry: &AssetRegistry,
         asset_dir: &Path,
-        manifest: &acacia_asset::ImportManifest,
+        known_hashes: &HashMap<String, String>,
     ) -> Self {
         let mut missing = HashMap::new();
-
         for entry in registry.all_entries() {
             let full_path = asset_dir.join(&entry.path);
             if !full_path.exists() {
-                if let Some(manifest_entry) = manifest.get(entry.id) {
-                    missing.insert(
-                        manifest_entry.source_hash.clone(),
-                        (entry.id, entry.path.clone()),
-                    );
+                if let Some(hash) = known_hashes.get(&entry.path) {
+                    missing.insert(hash.clone(), (entry.id, entry.path.clone()));
                 }
             }
         }
-
         Self { missing }
     }
 
@@ -103,7 +105,7 @@ fn collect_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), std::io::Er
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::{AssetRegistry, ImportManifest, ManifestEntry};
+    use acacia_asset::AssetRegistry;
     use std::fs;
 
     fn make_temp_dir() -> PathBuf {
@@ -124,22 +126,18 @@ mod tests {
         let mut registry = AssetRegistry::new();
         let id = registry.register("original.txt");
 
-        // Record in manifest with content hash.
-        let mut manifest = ImportManifest::new();
-        manifest.update(ManifestEntry {
-            asset_id: id,
-            source_hash: content_hash,
-            output_hash: "out".to_string(),
-            dependencies: vec![],
-        });
+        // Record the known hash for the source file.
+        let mut known_hashes = HashMap::new();
+        known_hashes.insert("original.txt".to_string(), content_hash);
 
         // The original file is gone, but a renamed version exists.
         let renamed_path = asset_dir.join("moved/renamed.txt");
-        fs::create_dir_all(renamed_path.parent().unwrap()).unwrap();
-        fs::write(&renamed_path, content).unwrap();
+        fs::create_dir_all(renamed_path.parent().expect("parent")).expect("create moved/");
+        fs::write(&renamed_path, content).expect("write renamed");
 
-        let detector = RenameDetector::scan_missing(&registry, &asset_dir, &manifest);
+        let detector = RenameDetector::with_known_hashes(&registry, &asset_dir, &known_hashes);
         assert!(detector.has_missing());
+        let _ = id;
 
         let renames = detector.detect_renames(&asset_dir);
         assert_eq!(renames.len(), 1);
@@ -157,20 +155,15 @@ mod tests {
         let content_hash = acacia_asset::hash_bytes(content);
 
         let mut registry = AssetRegistry::new();
-        let id = registry.register("stable.txt");
+        let _id = registry.register("stable.txt");
 
         // File exists at original path.
-        fs::write(asset_dir.join("stable.txt"), content).unwrap();
+        fs::write(asset_dir.join("stable.txt"), content).expect("write stable");
 
-        let mut manifest = ImportManifest::new();
-        manifest.update(ManifestEntry {
-            asset_id: id,
-            source_hash: content_hash,
-            output_hash: "out".to_string(),
-            dependencies: vec![],
-        });
+        let mut known_hashes = HashMap::new();
+        known_hashes.insert("stable.txt".to_string(), content_hash);
 
-        let detector = RenameDetector::scan_missing(&registry, &asset_dir, &manifest);
+        let detector = RenameDetector::with_known_hashes(&registry, &asset_dir, &known_hashes);
         // File exists, so it should not be in the missing set.
         assert!(!detector.has_missing());
 

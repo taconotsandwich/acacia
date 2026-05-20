@@ -179,9 +179,7 @@ pub unsafe extern "C" fn acacia_camera_2d_screen_to_world(
     _screen_point: *const FfiVec2,
     _out: *mut FfiVec2,
 ) -> StatusCode {
-    set_last_error(
-        "Camera2D.ScreenToWorld is unimplemented in 2d/foundation; ships in 2d/sprite",
-    );
+    set_last_error("Camera2D.ScreenToWorld is unimplemented in 2d/foundation; ships in 2d/sprite");
     StatusCode::InternalError
 }
 
@@ -198,8 +196,6 @@ pub unsafe extern "C" fn acacia_camera_2d_world_to_screen(
     _world_point: *const FfiVec2,
     _out: *mut FfiVec2,
 ) -> StatusCode {
-    set_last_error(
-        "Camera2D.WorldToScreen is unimplemented in 2d/foundation; ships in 2d/sprite",
-    );
+    set_last_error("Camera2D.WorldToScreen is unimplemented in 2d/foundation; ships in 2d/sprite");
     StatusCode::InternalError
 }

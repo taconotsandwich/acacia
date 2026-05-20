@@ -124,9 +124,14 @@ impl Importer for AudioImporter {
         //   [8] frame count (u64 LE)
         //   [4] data length (u32 LE)
         //   [N] original encoded audio data
-        let output_filename = format!("{}.bin", ctx.asset_id);
-        let output_path = Path::new(&ctx.cache_dir).join(&output_filename);
-        fs::create_dir_all(&ctx.cache_dir)?;
+        //
+        // The pipeline keys the cache directory by platform profile, so we
+        // route through `ctx.cache_path` to land in the correct subdirectory.
+        let output_path_str = ctx.cache_path(ctx.asset_id);
+        let output_path = Path::new(&output_path_str).to_path_buf();
+        if let Some(parent) = output_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
 
         let mut data: Vec<u8> = Vec::with_capacity(36 + source_bytes.len());
         write_imported_audio_header(
@@ -259,15 +264,11 @@ mod tests {
         fs::write(&source_file, generate_wav_bytes(48_000, 2, 256)).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = AudioImporter
             .import(&mut ctx)
@@ -308,15 +309,11 @@ mod tests {
         .expect("write sidecar");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = AudioImporter
             .import(&mut ctx)
@@ -339,15 +336,11 @@ mod tests {
         fs::write(&source_file, b"OggS\x00\x02\x00\x00").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = AudioImporter.import(&mut ctx);
         assert!(
@@ -368,15 +361,11 @@ mod tests {
         fs::write(&source_file, b"").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = AudioImporter.import(&mut ctx);
         assert!(result.is_err(), "empty audio should fail");
