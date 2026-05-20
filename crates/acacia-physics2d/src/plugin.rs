@@ -239,6 +239,7 @@ mod tests {
             crate::components::ColliderProps2D {
                 offset: Vec2::new(1.0, 2.0),
                 is_trigger: true,
+                material: crate::components::PhysicsMaterial2D::default(),
                 density: 2.5,
                 contact_skin: 0.01,
             },

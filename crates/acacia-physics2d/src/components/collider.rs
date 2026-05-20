@@ -4,6 +4,8 @@ use acacia_ecs::Component;
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
+use super::material::PhysicsMaterial2D;
+
 /// 2D collider shape.
 ///
 /// Variants:
@@ -56,12 +58,14 @@ impl Collider2D {
     }
 }
 
-/// Per-collider properties. `material` (spec section 4 line 199) is deferred
-/// to slice B — the loader silently ignores the TOML key.
+/// Per-collider properties. `material` carries friction / restitution / combine
+/// rules — see `PhysicsMaterial2D`. When the field is at its `Default`, the
+/// rapier defaults for friction and restitution apply (0.5 / 0.0).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 pub struct ColliderProps2D {
     pub offset: Vec2,
     pub is_trigger: bool,
+    pub material: PhysicsMaterial2D,
     pub density: f32,
     pub contact_skin: f32,
 }
@@ -71,6 +75,7 @@ impl Default for ColliderProps2D {
         Self {
             offset: Vec2::ZERO,
             is_trigger: false,
+            material: PhysicsMaterial2D::default(),
             density: 1.0,
             contact_skin: 0.0,
         }
@@ -128,6 +133,7 @@ mod tests {
         let p = ColliderProps2D::default();
         assert_eq!(p.offset, Vec2::ZERO);
         assert!(!p.is_trigger);
+        assert_eq!(p.material, PhysicsMaterial2D::default());
         assert_eq!(p.density, 1.0);
         assert_eq!(p.contact_skin, 0.0);
     }
@@ -170,6 +176,12 @@ mod tests {
         let p = ColliderProps2D {
             offset: Vec2::new(1.0, 2.0),
             is_trigger: true,
+            material: PhysicsMaterial2D {
+                friction: 0.7,
+                restitution: 0.4,
+                friction_combine: super::super::material::CombineMode2D::Maximum,
+                restitution_combine: super::super::material::CombineMode2D::Multiply,
+            },
             density: 2.5,
             contact_skin: 0.01,
         };

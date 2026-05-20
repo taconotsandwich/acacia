@@ -857,7 +857,13 @@ fn build_rapier_collider(
             .sensor(props.is_trigger)
             .density(props.density)
             .contact_skin(props.contact_skin)
-            .translation(props.offset);
+            .translation(props.offset)
+            .friction(props.material.friction)
+            .restitution(props.material.restitution)
+            // Honor PhysicsMaterial2D combine modes via rapier-native semantics.
+            // (3D still uses rapier default Average; will converge later.)
+            .friction_combine_rule(props.material.friction_combine.into())
+            .restitution_combine_rule(props.material.restitution_combine.into());
     }
 
     builder = builder.collision_groups(compute_interaction_groups(layers, matrix));
