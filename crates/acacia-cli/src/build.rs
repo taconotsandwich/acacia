@@ -291,15 +291,20 @@ fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
             let tree_file: NodeFile = toml::from_str(&content).map_err(|e| {
                 CliError::Other(format!("failed to parse {}: {e}", entry.display()))
             })?;
-            let bin = acacia_node::binary::write_binary(&tree_file)?;
-
             let relative = entry.strip_prefix(&trees_dir).unwrap_or(&entry);
             let mut out_path = data_trees_dir.join(relative);
             out_path.set_extension("bin");
             if let Some(parent) = out_path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::write(&out_path, &bin)?;
+            // ACND v1 binary cannot represent `[node.transform_2d]` (per
+            // `acacia_node::binary::write_binary`). Fall back to writing the
+            // source TOML bytes into the `.bin` slot; the runtime loader
+            // detects the TOML prefix and re-parses accordingly.
+            match acacia_node::binary::write_binary(&tree_file) {
+                Ok(bin) => std::fs::write(&out_path, &bin)?,
+                Err(_) => std::fs::write(&out_path, content.as_bytes())?,
+            }
             count += 1;
         }
     }
