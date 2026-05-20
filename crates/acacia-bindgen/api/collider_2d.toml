@@ -1,0 +1,92 @@
+[[types]]
+name = "ColliderProps2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiColliderProps2D"
+fields = [
+    { name = "offset", type = "Vec2" },
+    { name = "density", type = "f32" },
+    { name = "contact_skin", type = "f32" },
+    { name = "is_trigger", type = "u8" },
+]
+
+[[types]]
+name = "CircleCollider2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiCircleCollider2D"
+fields = [
+    { name = "radius", type = "f32" },
+]
+
+[[types]]
+name = "BoxCollider2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiBoxCollider2D"
+fields = [
+    { name = "half_extents", type = "Vec2" },
+]
+
+[[functions]]
+name = "acacia_collider_2d_get_type"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Get the 2D collider shape discriminant (0 = Circle, 1 = Box)."
+
+[[functions]]
+name = "acacia_collider_props_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ColliderProps2D" },
+]
+doc = "Read the ColliderProps2D component from an entity."
+
+[[functions]]
+name = "acacia_collider_props_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ColliderProps2D" },
+]
+doc = "Write the ColliderProps2D component on an entity."
+
+[[functions]]
+name = "acacia_circle_collider_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut CircleCollider2D" },
+]
+doc = "Read circle collider shape data."
+
+[[functions]]
+name = "acacia_circle_collider_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const CircleCollider2D" },
+]
+doc = "Write circle collider shape data."
+
+[[functions]]
+name = "acacia_box_collider_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut BoxCollider2D" },
+]
+doc = "Read box collider shape data."
+
+[[functions]]
+name = "acacia_box_collider_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const BoxCollider2D" },
+]
+doc = "Write box collider shape data."
