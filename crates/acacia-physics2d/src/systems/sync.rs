@@ -58,7 +58,7 @@ pub fn physics_sync_2d(
     // query borrow across iteration. Per plan "Borrow constraint" note.
     let routing: Vec<Rigidbody2DSnapshot> = bodies
         .iter()
-        .map(|(e, rb, gt, c, p, l)| (e, *rb, *gt, c.copied(), p.copied(), l.copied()))
+        .map(|(e, rb, gt, c, p, l)| (e, *rb, *gt, c.cloned(), p.copied(), l.copied()))
         .collect();
 
     // Migration: drop rapier handles whose entity now lives in a different world.
@@ -135,7 +135,7 @@ pub(crate) fn collect_rigidbody_snapshots(world: &World) -> Vec<Rigidbody2DSnaps
                 .get_component::<GlobalTransform2D>(entity)
                 .copied()
                 .unwrap_or(GlobalTransform2D::identity());
-            let collider = world.get_component::<Collider2D>(entity).copied();
+            let collider = world.get_component::<Collider2D>(entity).cloned();
             let props = world.get_component::<ColliderProps2D>(entity).copied();
             let layers = world.get_component::<Layers2D>(entity).copied();
             out.push((entity, rb, gt, collider, props, layers));

@@ -140,6 +140,20 @@ internal struct FfiBoxCollider2D
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiCapsuleCollider2D
+{
+    public float HalfHeight;
+    public float Radius;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiEdgeCollider2D
+{
+    public Vec2 A;
+    public Vec2 B;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiContactPoint
 {
     public float PositionX;

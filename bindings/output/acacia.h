@@ -139,6 +139,16 @@ typedef struct acacia_box_collider2_d {
     acacia_vec2 half_extents;
 } acacia_box_collider2_d;
 
+typedef struct acacia_capsule_collider2_d {
+    float half_height;
+    float radius;
+} acacia_capsule_collider2_d;
+
+typedef struct acacia_edge_collider2_d {
+    acacia_vec2 a;
+    acacia_vec2 b;
+} acacia_edge_collider2_d;
+
 typedef struct acacia_ffi_contact_point {
     float position_x;
     float position_y;
@@ -675,6 +685,13 @@ acacia_status_code acacia_circle_collider_2d_get(acacia_entity entity, acacia_ci
 acacia_status_code acacia_circle_collider_2d_set(acacia_entity entity, const acacia_circle_collider2_d* data);
 acacia_status_code acacia_box_collider_2d_get(acacia_entity entity, acacia_box_collider2_d* out);
 acacia_status_code acacia_box_collider_2d_set(acacia_entity entity, const acacia_box_collider2_d* data);
+acacia_status_code acacia_capsule_collider_2d_get(acacia_entity entity, acacia_capsule_collider2_d* out);
+acacia_status_code acacia_capsule_collider_2d_set(acacia_entity entity, const acacia_capsule_collider2_d* data);
+acacia_status_code acacia_polygon_collider_2d_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count);
+acacia_status_code acacia_polygon_collider_2d_get_vertex_count(acacia_entity entity, int32_t* out_count);
+int32_t acacia_polygon_collider_2d_get_vertices(acacia_entity entity, float* out_buf, int32_t max_vertex_count);
+acacia_status_code acacia_edge_collider_2d_get(acacia_entity entity, acacia_edge_collider2_d* out);
+acacia_status_code acacia_edge_collider_2d_set(acacia_entity entity, const acacia_edge_collider2_d* data);
 acacia_status_code acacia_script_register_collision_callback(uint64_t callback);
 acacia_status_code acacia_script_register_trigger_callback(uint64_t callback);
 acacia_status_code acacia_component_exists(acacia_entity entity, uint32_t kind);

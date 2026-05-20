@@ -612,7 +612,7 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_heightfield_collider_set(Entity entity, IntPtr heights_ptr, int rows, int cols, float scale_x, float scale_y, float scale_z);
 
-    /// <summary>Get the 2D collider shape discriminant (0 = Circle, 1 = Box).</summary>
+    /// <summary>Get the 2D collider shape discriminant (0 = Circle, 1 = Box, 2 = Capsule, 3 = Polygon, 4 = Edge).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_collider_2d_get_type(Entity entity, IntPtr @out);
 
@@ -639,6 +639,34 @@ internal static partial class NativeMethods
     /// <summary>Write box collider shape data.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_box_collider_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Read capsule collider shape data (capsule axis is local Y).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_capsule_collider_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write capsule collider shape data (capsule axis is local Y).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_capsule_collider_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Set a convex polygon collider from a contiguous (x, y) f32 vertex buffer. Vertices must be convex and supplied in counter-clockwise order.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_polygon_collider_2d_set(Entity entity, IntPtr vertices_ptr, int vertex_count);
+
+    /// <summary>Query the number of vertices on the entity's polygon collider; writes 0 when the collider is not a polygon.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_polygon_collider_2d_get_vertex_count(Entity entity, IntPtr out_count);
+
+    /// <summary>Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_polygon_collider_2d_get_vertices(Entity entity, IntPtr out_buf, int max_vertex_count);
+
+    /// <summary>Read edge (line-segment) collider shape data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_edge_collider_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write edge (line-segment) collider shape data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_edge_collider_2d_set(Entity entity, IntPtr data);
 
     /// <summary>Register the collision event callback function pointer.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
