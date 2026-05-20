@@ -158,6 +158,41 @@ pub struct FfiConeCollider {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiColliderProps2D {
+    pub offset: Vec2,
+    pub density: f32,
+    pub contact_skin: f32,
+    pub is_trigger: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiCircleCollider2D {
+    pub radius: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiBoxCollider2D {
+    pub half_extents: Vec2,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiCapsuleCollider2D {
+    pub half_height: f32,
+    pub radius: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiEdgeCollider2D {
+    pub a: Vec2,
+    pub b: Vec2,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiActionPhase(pub u8);
 
@@ -279,6 +314,47 @@ pub struct FfiJoint {
     pub enable_collision: u8,
     pub has_limits: u8,
     pub has_motor: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiJointType2D(pub u8);
+
+impl FfiJointType2D {
+    pub const FIXED: Self = Self(0);
+    pub const REVOLUTE: Self = Self(1);
+    pub const PRISMATIC: Self = Self(2);
+    pub const DISTANCE: Self = Self(3);
+    pub const SPRING: Self = Self(4);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiJoint2D {
+    pub connected_entity: u64,
+    pub joint_type: FfiJointType2D,
+    pub anchor_a_x: f32,
+    pub anchor_a_y: f32,
+    pub anchor_b_x: f32,
+    pub anchor_b_y: f32,
+    pub axis_x: f32,
+    pub axis_y: f32,
+    pub min_limit: f32,
+    pub max_limit: f32,
+    pub stiffness: f32,
+    pub damping: f32,
+    pub max_force: f32,
+    pub break_force: f32,
+    pub break_torque: f32,
+    pub enable_collision: u8,
+    pub has_limits: u8,
+    pub has_motor: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiLayers2D {
+    pub bits: u32,
 }
 
 #[repr(C)]
@@ -415,6 +491,27 @@ pub struct FfiRaycastHitFfi {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiPhysicsQuery2DFfi {
+    pub layer_mask: u32,
+    pub trigger_mode: u8,
+    pub has_ignore: u8,
+    pub reserved0: u8,
+    pub reserved1: u8,
+    pub ignore_entity: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRaycastHit2DFfi {
+    pub point: Vec2,
+    pub normal: Vec2,
+    pub distance: f32,
+    pub _padding: u32,
+    pub entity: u64,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiBodyType(pub u8);
 
@@ -444,6 +541,29 @@ pub struct FfiRigidbody {
     pub body_type: FfiBodyType,
     pub ccd_enabled: u8,
     pub has_mass_override: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiBVec2 {
+    pub x: u8,
+    pub y: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRigidbody2D {
+    pub gravity_scale: f32,
+    pub linear_damping: f32,
+    pub angular_damping: f32,
+    pub mass_override: f32,
+    pub world_id: u32,
+    pub freeze_position: FfiBVec2,
+    pub body_type: FfiBodyType,
+    pub freeze_rotation: u8,
+    pub ccd_enabled: u8,
+    pub has_mass_override: u8,
+    pub interpolation: u8,
 }
 
 #[repr(C)]

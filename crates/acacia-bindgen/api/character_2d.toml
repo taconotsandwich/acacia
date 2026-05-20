@@ -1,0 +1,63 @@
+[[functions]]
+name = "acacia_character_controller_2d_move"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+]
+doc = "Queue a 2D character movement for the current frame."
+
+[[functions]]
+name = "acacia_character_controller_2d_get_is_grounded"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Check whether the 2D character controller is currently grounded."
+
+[[functions]]
+name = "acacia_character_controller_2d_get_ground_normal"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Get the ground surface normal under the 2D character controller."
+
+[[functions]]
+name = "acacia_character_controller_2d_get_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Get the displacement from the last 2D character move resolution."
+
+[[functions]]
+name = "acacia_character_controller_2d_set_skin_width"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set how close the 2D character can get to colliders before being pushed back."
+
+[[functions]]
+name = "acacia_character_controller_2d_set_slope_limit"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the maximum slope angle in radians the 2D character can walk up."
+
+[[functions]]
+name = "acacia_character_controller_2d_set_step_height"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Set the maximum height of obstacles the 2D character can step over."

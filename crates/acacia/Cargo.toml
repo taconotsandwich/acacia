@@ -24,4 +24,5 @@ acacia-audio = { path = "../acacia-audio" }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
+glam.workspace = true
 uuid.workspace = true
