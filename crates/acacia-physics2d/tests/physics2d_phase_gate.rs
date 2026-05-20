@@ -5,7 +5,8 @@
 //! coverage for the Capsule / Polygon / Edge `Collider2D` variants.
 //!
 //! Only features actually implemented on this branch are exercised — no
-//! joints, no materials, no character controller, no compound colliders.
+//! joints, no character controller. Stage 6 adds compound-collider coverage
+//! (parent-body + child-entity colliders).
 
 use acacia_app::App;
 use acacia_core::Entity;
@@ -1070,5 +1071,258 @@ fn ccd_prevents_tunneling_through_thin_static_collider() {
         "CCD should hold the body well back of the no-CCD body's tunneled position: no_ccd_x = {}, with_ccd_x = {}",
         pos_no_ccd,
         pos_with_ccd
+    );
+}
+
+// -------------------------------------------------------------------------
+// 15. Compound colliders — a parent body with no own `Collider2D` and two
+//     child entities each carrying a `Collider2D + LocalTransform2D` at
+//     opposite +/- x offsets. The two child shapes must both belong to the
+//     parent's rapier body and the body must collide with a floor wide
+//     enough to catch either child.
+// -------------------------------------------------------------------------
+
+#[test]
+fn compound_collider_two_children_form_one_body() {
+    let mut app = new_app();
+
+    // Wide static floor — wide enough to catch both child colliders.
+    let floor = app.world.spawn();
+    app.world.insert(floor, make_static());
+    app.world
+        .insert(floor, Collider2D::rect(Vec2::new(10.0, 0.5)));
+    insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
+
+    // Parent: Rigidbody2D + transforms, but NO Collider2D of its own.
+    let parent = app.world.spawn();
+    app.world.insert(parent, make_dynamic(1.0));
+    insert_transform_2d(&mut app.world, parent, Vec2::new(0.0, 5.0));
+
+    // Two child entities each carrying a circle collider, offset along +/- x.
+    let child_a = app.world.spawn();
+    app.world.insert(child_a, Collider2D::circle(0.3));
+    app.world.insert(
+        child_a,
+        LocalTransform2D {
+            position: Vec2::new(0.5, 0.0),
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        },
+    );
+    app.world.insert(child_a, GlobalTransform2D::default());
+    app.world.set_parent(child_a, parent);
+
+    let child_b = app.world.spawn();
+    app.world.insert(child_b, Collider2D::circle(0.3));
+    app.world.insert(
+        child_b,
+        LocalTransform2D {
+            position: Vec2::new(-0.5, 0.0),
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        },
+    );
+    app.world.insert(child_b, GlobalTransform2D::default());
+    app.world.set_parent(child_b, parent);
+
+    // Step until the compound body lands on the floor.
+    let mut saw_enter_for_either_child = false;
+    for _ in 0..300_u32 {
+        app.update();
+        // Either child's collider entity can show up paired with the floor.
+        let evs = app.world.read_events::<CollisionEvent2D>();
+        if let Some(evs) = evs {
+            for ev in evs.iter() {
+                if matches!(ev.kind, CollisionEventKind2D::Enter) {
+                    let ids = [ev.entity_a, ev.entity_b];
+                    let touches_child = ids.contains(&child_a) || ids.contains(&child_b);
+                    if ids.contains(&floor) && touches_child {
+                        saw_enter_for_either_child = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if saw_enter_for_either_child {
+            break;
+        }
+    }
+    assert!(
+        saw_enter_for_either_child,
+        "compound parent body must register a collision Enter for at least one child collider hitting the floor"
+    );
+
+    // The parent body must have fallen — it should land near y=0.5 + radius
+    // = 0.8 (floor half-extent + circle radius). Just check it dropped from
+    // its initial y=5.
+    let parent_y = app
+        .world
+        .get::<GlobalTransform2D>(parent)
+        .unwrap()
+        .position
+        .y;
+    assert!(
+        parent_y < 5.0,
+        "compound parent body should have fallen, got y={}",
+        parent_y
+    );
+
+    // Sanity: the world should track three colliders (floor + 2 children) and
+    // one dynamic body for the compound parent (floor body is static-fixed).
+    let pw = app.world.resource::<PhysicsWorlds2D>();
+    let w = pw.get(World2DId(0)).unwrap();
+    assert!(
+        w.lookup_collider(child_a).is_some(),
+        "child_a needs a rapier collider"
+    );
+    assert!(
+        w.lookup_collider(child_b).is_some(),
+        "child_b needs a rapier collider"
+    );
+    assert!(
+        w.lookup_body(parent).is_some(),
+        "parent must have a rapier body"
+    );
+    assert!(
+        w.lookup_body(child_a).is_none(),
+        "child_a must not be a body owner"
+    );
+    assert!(
+        w.lookup_body(child_b).is_none(),
+        "child_b must not be a body owner"
+    );
+}
+
+// -------------------------------------------------------------------------
+// 16. Compound rotation — child collider offset at (1, 0) in body-local space
+//     follows the parent body's rotation. After spinning the body ~90°, the
+//     child's collider world position should be near parent + (0, 1).
+// -------------------------------------------------------------------------
+
+#[test]
+fn compound_collider_rotates_with_parent_body() {
+    let mut app = new_app();
+
+    // Zero-gravity world so the body's angular motion isn't perturbed by
+    // linear acceleration / contacts (no floor).
+    app.world
+        .resource_mut::<PhysicsWorlds2D>()
+        .get_or_default(World2DId(0))
+        .gravity = Vec2::ZERO;
+
+    // Parent body. No own Collider2D — only the child collider counts.
+    // Note: the off-center child mass shifts the body's CoM to the child's
+    // origin, so angular motion will also translate the body about that CoM.
+    // The test below asserts the child collider's world position is
+    // consistent with the parent body's pose (translation + rotation), not
+    // that the body's origin stays put.
+    let parent = app.world.spawn();
+    app.world.insert(
+        parent,
+        Rigidbody2D {
+            gravity_scale: 0.0,
+            linear_damping: 0.0,
+            angular_damping: 0.0,
+            ..Rigidbody2D::default()
+        },
+    );
+    insert_transform_2d(&mut app.world, parent, Vec2::ZERO);
+
+    // Child collider offset at (1, 0) in body-local space.
+    let child = app.world.spawn();
+    app.world.insert(child, Collider2D::circle(0.1));
+    app.world.insert(
+        child,
+        LocalTransform2D {
+            position: Vec2::new(1.0, 0.0),
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        },
+    );
+    app.world.insert(child, GlobalTransform2D::default());
+    app.world.set_parent(child, parent);
+
+    // First tick wires everything into rapier so we can read handles & set
+    // the angular velocity afterward.
+    app.update();
+
+    {
+        let pw = app.world.resource::<PhysicsWorlds2D>();
+        let w = pw.get(World2DId(0)).unwrap();
+        assert!(
+            w.lookup_collider(child).is_some(),
+            "child must have a rapier collider after first sync"
+        );
+    }
+
+    // Spin at pi/2 rad/s. After ~1 s of simulated time the body's rotation
+    // should be ~pi/2 (90°), placing the child at world-space ≈ (0, 1).
+    let target_angle = std::f32::consts::FRAC_PI_2; // 90°
+    let omega = std::f32::consts::FRAC_PI_2; // pi/2 rad/s
+    app.world
+        .resource_mut::<PhysicsWorlds2D>()
+        .get_mut(World2DId(0))
+        .unwrap()
+        .set_angular_velocity(parent, omega);
+
+    // dt = 1/60, so 60 ticks ≈ 1 s of simulated time.
+    for _ in 0..60 {
+        app.update();
+    }
+
+    let pw = app.world.resource::<PhysicsWorlds2D>();
+    let w = pw.get(World2DId(0)).unwrap();
+    let parent_body = w.get_body(parent).expect("parent body still alive");
+    let parent_angle = parent_body.rotation().angle();
+    let parent_translation = parent_body.translation();
+    // Sanity: the body rotated by approximately the expected amount.
+    assert!(
+        (parent_angle - target_angle).abs() < 0.1,
+        "parent body should have rotated ~90°, got {} rad",
+        parent_angle
+    );
+
+    // Child collider world position via rapier (`Collider::translation()` is
+    // world-space for parented colliders).
+    let child_world_pos = {
+        let col = w
+            .get_collider(child)
+            .expect("child collider entity resolves");
+        col.translation()
+    };
+
+    // Expected world position: parent_translation + R(parent_angle) * (1, 0).
+    // The body's translation may drift due to the off-center CoM induced by
+    // the offset child collider — the invariant we want to verify is that
+    // the child collider correctly rotates relative to the parent's pose.
+    let local_offset = Vec2::new(1.0, 0.0);
+    let cos = parent_angle.cos();
+    let sin = parent_angle.sin();
+    let rotated = Vec2::new(
+        cos * local_offset.x - sin * local_offset.y,
+        sin * local_offset.x + cos * local_offset.y,
+    );
+    let expected = parent_translation + rotated;
+    let dx = (child_world_pos.x - expected.x).abs();
+    let dy = (child_world_pos.y - expected.y).abs();
+    assert!(
+        dx < 0.05 && dy < 0.05,
+        "child collider world position must follow parent body's rotation: expected {:?}, got {:?}",
+        expected,
+        child_world_pos
+    );
+
+    // Also assert the rotation actually changed the child's effective world
+    // position from where it started (1, 0). After ~90° spin, the rotated
+    // offset (cos*1 - sin*0, sin*1 + cos*0) = (cos, sin) ≈ (0, 1), so the
+    // child's position relative to the parent body has clearly moved.
+    let rel = child_world_pos - parent_translation;
+    let initial_rel = Vec2::new(1.0, 0.0);
+    let delta = (rel - initial_rel).length();
+    assert!(
+        delta > 0.5,
+        "child collider's body-relative position should change with parent rotation (delta from initial = {}, rel = {:?})",
+        delta,
+        rel
     );
 }
