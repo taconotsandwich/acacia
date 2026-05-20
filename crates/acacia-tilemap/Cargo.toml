@@ -10,10 +10,12 @@ acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
+acacia-render = { path = "../acacia-render" }
 acacia-sprite = { path = "../acacia-sprite" }
 glam.workspace = true
 serde.workspace = true
 toml.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

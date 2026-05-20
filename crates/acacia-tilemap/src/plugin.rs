@@ -1,0 +1,96 @@
+//! `TilemapPlugin` — registers the data half of the tilemap subsystem:
+//! component, node descriptor, asset loaders, and tile-data hydration system.
+//!
+//! Data-only. GPU rendering is the responsibility of
+//! [`TilemapRenderPlugin`](crate::render_plugin::TilemapRenderPlugin);
+//! headless / server builds skip that plugin.
+
+use acacia_app::{App, Plugin};
+use acacia_ecs::Phase;
+use acacia_loader::AssetServer;
+use acacia_node::NodeComponentRegistry;
+
+use crate::hydration::hydrate_tilemap_tiles_system;
+use crate::loader::TilesetLoader;
+use crate::tile_data::TileDataLoader;
+use crate::tilemap::Tilemap;
+use crate::tilemap_serde::register_tilemap_descriptor;
+
+pub struct TilemapPlugin;
+
+impl Plugin for TilemapPlugin {
+    fn build(&self, app: &mut App) {
+        // ECS component registration.
+        app.world.register_component::<Tilemap>("Tilemap");
+
+        // Node-file descriptor registration (silently no-op when the
+        // `NodeComponentRegistry` resource isn't present — mirrors the sprite
+        // pattern for headless tests that skip node-file round trips).
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_tilemap_descriptor(&mut registry);
+        }
+
+        // Ensure AssetServer exists and register the tilemap loaders so the
+        // importer pipeline's `.tileset` cache files and `.bin` tile-grid
+        // payloads can be loaded into runtime handles.
+        if app.world.get_resource::<AssetServer>().is_none() {
+            app.add_resource(AssetServer::new());
+        }
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(TilesetLoader);
+            server.register_loader(TileDataLoader);
+        }
+
+        // Hydration runs in `PreRender` next to the 2D transform propagation
+        // and camera-projection sync; the prepared frame for the tilemap
+        // render feature reads `Tilemap.tiles` after this system has filled
+        // it in from the loaded `TileData` asset.
+        app.add_exclusive_system(Phase::PreRender, hydrate_tilemap_tiles_system);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::ComponentTypeId;
+    use acacia_node::NodeComponentRegistry;
+
+    #[test]
+    fn plugin_registers_tilemap_component() {
+        let mut app = App::new();
+        app.add_plugin(TilemapPlugin);
+        // World must know about the Tilemap component type after the plugin
+        // runs — `register_component` is idempotent and recording it in the
+        // type registry is the contract every component plugin satisfies.
+        let registry = app.world.component_registry();
+        assert!(registry.get(ComponentTypeId::of::<Tilemap>()).is_some());
+    }
+
+    #[test]
+    fn plugin_creates_asset_server_when_missing() {
+        let mut app = App::new();
+        app.add_plugin(TilemapPlugin);
+        // AssetServer must be present after install; loader registration
+        // itself is exercised by per-loader tests in their own modules.
+        assert!(app.world.get_resource::<AssetServer>().is_some());
+    }
+
+    #[test]
+    fn plugin_registers_node_descriptor_when_registry_present() {
+        let mut app = App::new();
+        app.add_resource(NodeComponentRegistry::new());
+        app.add_plugin(TilemapPlugin);
+        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+        assert!(registry.get_by_name("Tilemap").is_some());
+    }
+
+    #[test]
+    fn plugin_does_not_require_node_registry() {
+        // Without NodeComponentRegistry the plugin must still install
+        // cleanly — headless tests rely on this no-op path.
+        let mut app = App::new();
+        app.add_plugin(TilemapPlugin);
+        assert!(app.world.get_resource::<NodeComponentRegistry>().is_none());
+    }
+}

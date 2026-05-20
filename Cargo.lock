@@ -828,11 +828,13 @@ dependencies = [
  "acacia-ecs",
  "acacia-loader",
  "acacia-node",
+ "acacia-render",
  "acacia-sprite",
  "glam 0.30.10",
  "proptest",
  "serde",
  "toml",
+ "tracing",
 ]
 
 [[package]]
