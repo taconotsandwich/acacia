@@ -1,0 +1,46 @@
+---
+source: crates/acacia-physics2d/tests/physics2d_phase_gate.rs
+expression: sequence
+---
+[
+    (
+        56,
+        "Enter",
+    ),
+    (
+        57,
+        "Stay",
+    ),
+    (
+        58,
+        "Stay",
+    ),
+    (
+        59,
+        "Stay",
+    ),
+    (
+        60,
+        "Stay",
+    ),
+    (
+        61,
+        "Stay",
+    ),
+    (
+        62,
+        "Stay",
+    ),
+    (
+        63,
+        "Stay",
+    ),
+    (
+        64,
+        "Stay",
+    ),
+    (
+        65,
+        "Stay",
+    ),
+]

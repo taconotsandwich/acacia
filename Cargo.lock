@@ -517,6 +517,7 @@ dependencies = [
  "acacia-node",
  "glam 0.30.10",
  "hashbrown 0.15.5",
+ "insta",
  "rapier2d",
  "serde",
  "serde_json",
