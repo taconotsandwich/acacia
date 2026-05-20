@@ -7,7 +7,9 @@ edition = "2021"
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
+acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-loader = { path = "../acacia-loader" }
+acacia-node = { path = "../acacia-node" }
 acacia-sprite = { path = "../acacia-sprite" }
 glam.workspace = true
 serde.workspace = true

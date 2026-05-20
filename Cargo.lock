@@ -822,10 +822,12 @@ dependencies = [
 name = "acacia-tilemap"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-node",
  "acacia-sprite",
  "glam 0.30.10",
  "proptest",
