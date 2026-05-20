@@ -13,6 +13,8 @@ acacia-fbx = { path = "../acacia-fbx" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-sprite = { path = "../acacia-sprite" }
+acacia-tilemap = { path = "../acacia-tilemap" }
+thiserror.workspace = true
 asefile = "0.3"
 ctt = { version = "0.4.0", default-features = false, features = ["encoder-bc7enc", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"] }
 crunch = "0.5"

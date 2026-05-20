@@ -339,6 +339,7 @@ dependencies = [
  "acacia-loader",
  "acacia-mesh",
  "acacia-sprite",
+ "acacia-tilemap",
  "asefile",
  "crunch",
  "ctt",
@@ -353,6 +354,7 @@ dependencies = [
  "notify",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
  "toml",
 ]
 
