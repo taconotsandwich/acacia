@@ -1,0 +1,264 @@
+//! Sprite-atlas GPU upload bridge.
+//!
+//! `TextureAtlas.gpu_texture` is logically the bridge between a loaded
+//! [`acacia_image::Image`] (the CPU-side pixel buffer the asset server hydrates
+//! into the atlas) and a wgpu [`TextureHandle`]. But the atlas asset is shared
+//! across the world through an `Arc<TextureAtlas>` (via [`acacia_loader::Handle`]),
+//! so we can't mutate the field after load.
+//!
+//! Instead we keep a side-table resource [`SpriteAtlasTextures`] mapped from
+//! `AssetId(TextureAtlas) → TextureHandle`. Each frame an exclusive
+//! `Phase::PreRender` system walks every entity with a `SpriteRenderer`,
+//! resolves the atlas's [`Handle<Image>`], and uploads pending images to the
+//! [`TextureStore`] as `Rgba8UnormSrgb`. The collect step in
+//! `render_feature::collect_sprites` reads through the resource as a fallback
+//! when the atlas's own `gpu_texture` field is `None`, preserving the existing
+//! test fixtures that hand-populate the atlas.
+
+use acacia_app::{App, Plugin};
+use acacia_core::{AssetId, ComponentTypeId, Resource};
+use acacia_ecs::Phase;
+use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
+use acacia_image::{Image, ImageFormat};
+use std::collections::HashMap;
+
+use crate::renderer::SpriteRenderer;
+use crate::sprite_asset::TextureAtlas;
+
+/// Side-table cache mapping `AssetId(TextureAtlas)` to the GPU texture handle
+/// produced by the upload bridge. Populated by
+/// [`upload_sprite_atlas_textures_system`] in `Phase::PreRender`.
+#[derive(Debug, Default)]
+pub struct SpriteAtlasTextures {
+    entries: HashMap<AssetId, TextureHandle>,
+}
+
+impl Resource for SpriteAtlasTextures {}
+
+impl SpriteAtlasTextures {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Look up an uploaded atlas texture by asset id. Returns `None` if the
+    /// atlas hasn't been uploaded yet (e.g. its `Image` hasn't finished
+    /// loading) or never went through this bridge.
+    pub fn get(&self, atlas_id: AssetId) -> Option<TextureHandle> {
+        self.entries.get(&atlas_id).copied()
+    }
+
+    /// Number of atlases currently cached. Useful for tests / metrics.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
+    match format {
+        ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
+        ImageFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
+        ImageFormat::Astc4x4 => wgpu::TextureFormat::Astc {
+            block: wgpu::AstcBlock::B4x4,
+            channel: wgpu::AstcChannel::UnormSrgb,
+        },
+        ImageFormat::Etc2 => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
+    }
+}
+
+fn upload_image(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    image: &Image,
+) -> Option<TextureHandle> {
+    if !image.is_data_complete() {
+        return None;
+    }
+
+    let texture_format = image_wgpu_format(image.format);
+    if !gpu.features().contains(texture_format.required_features()) {
+        return None;
+    }
+
+    let label = format!("sprite_atlas_{}x{}", image.width, image.height);
+    let handle = textures.create(
+        gpu,
+        &acacia_gpu::TextureDescriptor {
+            label: &label,
+            size: wgpu::Extent3d {
+                width: image.width,
+                height: image.height,
+                depth_or_array_layers: 1,
+            },
+            format: texture_format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            mip_level_count: image.mip_count(),
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+        },
+    );
+
+    for level in 0..image.mip_count() {
+        let mip = image.mip_level(level)?;
+        if textures
+            .write_mip(
+                gpu,
+                handle,
+                level,
+                mip.data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
+                    rows_per_image: Some(image.format.rows_per_image(mip.height)),
+                },
+                wgpu::Extent3d {
+                    width: mip.width,
+                    height: mip.height,
+                    depth_or_array_layers: 1,
+                },
+            )
+            .is_err()
+        {
+            let _ = textures.destroy(handle);
+            return None;
+        }
+    }
+
+    Some(handle)
+}
+
+/// `Phase::PreRender` system: walk every entity with a `SpriteRenderer`,
+/// resolve each sprite's atlas, and upload its image to the GPU if not
+/// already cached. Idempotent — once an atlas has a `TextureHandle` in the
+/// cache, subsequent frames skip the upload.
+///
+/// Runs as an exclusive system because it needs `&mut GpuDevice` (well,
+/// `&GpuDevice` from a resource lock) and `&mut TextureStore` in addition
+/// to walking the world.
+pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World) {
+    // Bail out if GPU isn't initialised (headless tests).
+    if world.get_resource::<GpuDevice>().is_none()
+        || world.get_resource::<TextureStore>().is_none()
+    {
+        return;
+    }
+
+    // Sprite assets reference their dependencies through `Handle<T>` fields
+    // populated by the loader using `Handle::<T>::new(id)` — these are
+    // *independent* HandleInner objects, not the server's tracked handles.
+    // To observe load completion we have to resolve each dependency through
+    // the server's canonical handle table (mirrors `canonical_image_handle`
+    // in `acacia-material`).
+    let renderer_tid = ComponentTypeId::of::<SpriteRenderer>();
+    let mut pending: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
+    let cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(renderer_tid) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(renderer) = world.get_component::<SpriteRenderer>(entity) else {
+                continue;
+            };
+            let Some(sprite) = renderer.sprite.get() else {
+                continue;
+            };
+            let atlas_id = sprite.atlas.id();
+            if atlas_id == AssetId::NIL {
+                continue;
+            }
+            if cache_present {
+                if let Some(cache) = world.get_resource::<SpriteAtlasTextures>() {
+                    if cache.entries.contains_key(&atlas_id) {
+                        continue;
+                    }
+                }
+            }
+            if pending.iter().any(|(id, _)| *id == atlas_id) {
+                continue;
+            }
+            let server = world.get_resource::<acacia_loader::AssetServer>();
+            let atlas_handle = match server {
+                Some(server) => server
+                    .get_handle::<TextureAtlas>(atlas_id)
+                    .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id)),
+                None => sprite.atlas.clone(),
+            };
+            let Some(atlas) = atlas_handle.get() else {
+                continue;
+            };
+            if atlas.gpu_texture.is_some() {
+                continue;
+            }
+            let Some(texture_handle) = atlas.texture.as_ref() else {
+                continue;
+            };
+            let image_id = texture_handle.id();
+            if image_id == AssetId::NIL {
+                continue;
+            }
+            let image_handle = match server {
+                Some(server) => server
+                    .get_handle::<Image>(image_id)
+                    .unwrap_or_else(|| server.load::<Image>(image_id)),
+                None => texture_handle.clone(),
+            };
+            let Some(image) = image_handle.get() else {
+                continue;
+            };
+            pending.push((atlas_id, image));
+        }
+    }
+
+    if pending.is_empty() {
+        return;
+    }
+    tracing::info!("sprite atlas upload: uploading {} atlas(es)", pending.len());
+
+    // Ensure the cache resource exists before we start writing into it.
+    if world.get_resource::<SpriteAtlasTextures>().is_none() {
+        world.insert_resource(SpriteAtlasTextures::new());
+    }
+
+    // Pull the gpu+texture-store resources out so we can call into them
+    // mutably without holding world refs across the walk.
+    let gpu = world.remove_resource::<GpuDevice>().expect("gpu present");
+    let mut textures = world
+        .remove_resource::<TextureStore>()
+        .expect("texture store present");
+    let mut cache = world
+        .remove_resource::<SpriteAtlasTextures>()
+        .expect("cache inserted above");
+
+    for (atlas_id, image) in pending {
+        if let Some(handle) = upload_image(&gpu, &mut textures, &image) {
+            cache.entries.insert(atlas_id, handle);
+        }
+    }
+
+    world.insert_resource(gpu);
+    world.insert_resource(textures);
+    world.insert_resource(cache);
+}
+
+/// Plugin registration helper used by `SpriteRenderPlugin`.
+pub(crate) fn register_atlas_upload_system(app: &mut App) {
+    if app.world.get_resource::<SpriteAtlasTextures>().is_none() {
+        app.add_resource(SpriteAtlasTextures::new());
+    }
+    app.add_exclusive_system(Phase::PreRender, upload_sprite_atlas_textures_system);
+}
+
+/// Stand-alone plugin variant for projects that bundle `SpritePlugin` without
+/// the GPU render plugin (rare; main use is unit tests that want the cache
+/// resource initialised).
+pub struct SpriteAtlasUploadPlugin;
+
+impl Plugin for SpriteAtlasUploadPlugin {
+    fn build(&self, app: &mut App) {
+        register_atlas_upload_system(app);
+    }
+}

@@ -100,8 +100,23 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         flags.set(FLAG_FLIP_Y, flip_y);
         flags.set(FLAG_USE_ASSET_PIVOT, use_asset_pivot);
 
+        // Resolve the sprite handle through the `AssetServer` when present so
+        // the asset (and its transitive dependencies — `TextureAtlas` and
+        // `Image`) start loading. Falling back to a raw `Handle::new` when no
+        // server is wired preserves the existing test fixtures that
+        // hand-populate handles via `set_loaded`.
+        let sprite = if sprite_id != AssetId::NIL {
+            if let Some(server) = world.get_resource::<acacia_loader::AssetServer>() {
+                server.load::<Sprite>(sprite_id)
+            } else {
+                Handle::<Sprite>::new(sprite_id)
+            }
+        } else {
+            Handle::<Sprite>::new(sprite_id)
+        };
+
         let renderer = SpriteRenderer {
-            sprite: Handle::<Sprite>::new(sprite_id),
+            sprite,
             pivot,
             color,
             sort_layer,

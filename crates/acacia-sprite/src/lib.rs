@@ -15,6 +15,7 @@
 
 pub mod animated_sprite_player_serde;
 pub mod animation;
+pub mod atlas_upload;
 pub mod camera2d;
 pub mod camera2d_serde;
 pub mod frame_prep;
@@ -38,10 +39,14 @@ pub mod view_uniform;
 pub mod visibility;
 
 pub use animation::{animated_sprite_tick_system, AnimatedSpritePlayer};
+pub use atlas_upload::{
+    upload_sprite_atlas_textures_system, SpriteAtlasTextures, SpriteAtlasUploadPlugin,
+};
 pub use camera2d::{
-    active_camera2d_background, screen_to_world, sync_camera2d_projection_system, viewport_rect,
-    viewport_rect_from_transform, world_to_screen, Camera2D, PixelsPerUnit, ScreenSize,
-    DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_PIXELS_PER_UNIT, DEFAULT_ZOOM,
+    active_camera2d_background, active_camera2d_clear_color, screen_to_world, srgb_to_linear,
+    sync_camera2d_projection_system, viewport_rect, viewport_rect_from_transform, world_to_screen,
+    Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_PIXELS_PER_UNIT,
+    DEFAULT_ZOOM,
 };
 pub use frame_prep::{PreparedAtlas, SpriteInstanceBuffer, SpritePreparedFrame};
 pub use instance::{

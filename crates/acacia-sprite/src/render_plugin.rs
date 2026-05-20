@@ -8,6 +8,7 @@
 use acacia_app::{App, Plugin};
 use acacia_render::RenderPipeline;
 
+use crate::atlas_upload::register_atlas_upload_system;
 use crate::frame_prep::register_frame_prep_system;
 use crate::render_feature::SpriteRenderFeature;
 use crate::render_resources::register_lazy_init_system;
@@ -30,6 +31,7 @@ impl Plugin for SpriteRenderPlugin {
         }
         register_lazy_init_system(app);
         register_view_uniform_system(app);
+        register_atlas_upload_system(app);
         register_frame_prep_system(app);
     }
 }

@@ -250,6 +250,39 @@ pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f
     best.map(|c| c.background_color)
 }
 
+/// Piecewise sRGB → linear conversion (IEC 61966-2-1). Used by 2D render
+/// features to convert the sRGB-authored `Camera2D.background_color` into the
+/// linear values `wgpu::LoadOp::Clear` expects when the color attachment is
+/// an sRGB texture (the swapchain on macOS is `Bgra8UnormSrgb`).
+///
+/// Identical to the `srgb_to_linear` helper in the sprite shader; kept on the
+/// CPU side so we can match the gamma encoding wgpu performs at attachment
+/// store time.
+pub fn srgb_to_linear(c: f32) -> f32 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// Build a wgpu clear color matching the active `Camera2D.background_color`,
+/// converted from sRGB to linear so the swapchain (`Bgra8UnormSrgb`) stores
+/// the exact authored values. Alpha is passed through unchanged.
+///
+/// Returns `None` when no `Camera2D` exists — callers should leave the graph's
+/// `color_clear` untouched in that case so the surrounding pipeline keeps its
+/// default.
+pub fn active_camera2d_clear_color(world: &acacia_ecs::world::World) -> Option<wgpu::Color> {
+    let bg = active_camera2d_background(world)?;
+    Some(wgpu::Color {
+        r: srgb_to_linear(bg[0]) as f64,
+        g: srgb_to_linear(bg[1]) as f64,
+        b: srgb_to_linear(bg[2]) as f64,
+        a: bg[3] as f64,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -30,8 +30,10 @@ use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
 use crate::animation::AnimatedSpritePlayer;
+use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera2d::{
-    active_camera2d_background, viewport_rect, Camera2D, PixelsPerUnit, ScreenSize,
+    active_camera2d_background, active_camera2d_clear_color, viewport_rect, Camera2D,
+    PixelsPerUnit, ScreenSize,
 };
 use crate::instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
@@ -102,6 +104,23 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         .get_resource::<PixelsPerUnit>()
         .copied()
         .unwrap_or_default();
+    let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
+    let asset_server = world.get_resource::<acacia_loader::AssetServer>();
+
+    // Loader-created `Handle::<TextureAtlas>::new(id)` instances are
+    // independent of the asset server's tracked handles, so the sprite's
+    // `atlas` field can stay `NotLoaded` even after the server has finished
+    // loading. Resolve through the server's canonical handle table so
+    // collect sees the loaded asset.
+    let resolve_atlas = |atlas_handle: &acacia_loader::Handle<crate::sprite_asset::TextureAtlas>|
+     -> Option<std::sync::Arc<crate::sprite_asset::TextureAtlas>> {
+        if let Some(atlas) = atlas_handle.get() {
+            return Some(atlas);
+        }
+        let server = asset_server?;
+        let canonical = server.get_handle::<crate::sprite_asset::TextureAtlas>(atlas_handle.id())?;
+        canonical.get()
+    };
 
     // 1. Active camera (highest priority).
     let mut active_camera: Option<(Camera2D, Vec2)> = None;
@@ -195,7 +214,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             let Some(sprite) = sprite_handle.get() else {
                 continue;
             };
-            let Some(atlas) = sprite.atlas.get() else {
+            let Some(atlas) = resolve_atlas(&sprite.atlas) else {
                 continue;
             };
 
@@ -285,7 +304,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         // the instance instead of the renderer's authored sprite.
         let resolved = c.effective_sprite.get();
         let Some(sprite) = resolved else { continue };
-        let Some(atlas) = sprite.atlas.get() else {
+        let Some(atlas) = resolve_atlas(&sprite.atlas) else {
             continue;
         };
 
@@ -313,13 +332,20 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             &atlas,
             atlas_index,
         );
+        // Prefer the atlas's own `gpu_texture` field (tests hand-populate it).
+        // Fall back to the side-table cache populated by
+        // `upload_sprite_atlas_textures_system` so runtime-loaded atlases
+        // resolve through the asset → Image → GPU bridge.
+        let atlas_texture = atlas.gpu_texture.or_else(|| {
+            atlas_textures.and_then(|cache| cache.get(sprite.atlas.id()))
+        });
         sprites_with_entity.push((
             c.entity,
             CollectedSprite {
                 sort_key,
                 instance,
                 atlas_asset: sprite.atlas.id(),
-                atlas_texture: atlas.gpu_texture,
+                atlas_texture,
                 atlas_alpha_mode: atlas.alpha_mode,
             },
         ));
@@ -510,11 +536,18 @@ impl RenderFeature for SpriteRenderFeature {
         };
 
         // 2D-only pipelines (target = swapchain) drive the graph clear color
-        // from the active `Camera2D.background_color`. In 3D-mixed pipelines
-        // (`with_target("hdr")`) the 3D camera path owns the clear color, so
-        // we leave the graph's color_clear untouched.
+        // from the active `Camera2D.background_color`. The authored color is
+        // sRGB-encoded; convert to linear when the attachment is an sRGB
+        // format so the gamma encoding wgpu applies on store reproduces the
+        // exact authored values. In 3D-mixed pipelines (`with_target("hdr")`)
+        // the 3D camera path owns the clear color, so we leave `color_clear`
+        // untouched.
         if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            if let Some(bg) = active_camera2d_background(world) {
+            if format.is_srgb() {
+                if let Some(color) = active_camera2d_clear_color(world) {
+                    graph.set_clear_color(color);
+                }
+            } else if let Some(bg) = active_camera2d_background(world) {
                 graph.set_clear_color(wgpu::Color {
                     r: bg[0] as f64,
                     g: bg[1] as f64,

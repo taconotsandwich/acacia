@@ -19,7 +19,7 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_sprite::{active_camera2d_background, SpriteViewBuffer};
+use acacia_sprite::{active_camera2d_background, active_camera2d_clear_color, SpriteViewBuffer};
 use bytemuck::cast_slice;
 
 use crate::frame_prep::TilemapPreparedFrame;
@@ -98,12 +98,18 @@ impl RenderFeature for TilemapRenderFeature {
         };
 
         // 2D-only pipelines (target = swapchain) drive the graph clear color
-        // from the active `Camera2D.background_color`. Idempotent with the
-        // same call in `SpriteRenderFeature::build()` — they read the same
+        // from the active `Camera2D.background_color`. The authored color is
+        // sRGB; convert to linear when the attachment is sRGB so wgpu's store
+        // gamma encoding reproduces the exact authored values. Idempotent with
+        // the same call in `SpriteRenderFeature::build()` — they read the same
         // camera. In 3D-mixed pipelines (`with_target("hdr")`) the 3D camera
         // path owns the clear color, so we leave `color_clear` untouched.
         if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            if let Some(bg) = active_camera2d_background(world) {
+            if format.is_srgb() {
+                if let Some(color) = active_camera2d_clear_color(world) {
+                    graph.set_clear_color(color);
+                }
+            } else if let Some(bg) = active_camera2d_background(world) {
                 graph.set_clear_color(wgpu::Color {
                     r: bg[0] as f64,
                     g: bg[1] as f64,

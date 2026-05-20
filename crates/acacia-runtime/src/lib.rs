@@ -220,6 +220,13 @@ fn add_project_plugins(app: &mut App) {
                 app.add_plugin(acacia_physics2d::Physics2DPlugin);
                 app.add_plugin(acacia_tilemap::TilemapPlugin);
                 app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+                // Mirror the windowing layer's surface size into the sprite
+                // `ScreenSize` resource so `prepare_sprite_view_uniform_system`
+                // computes a non-degenerate ortho projection.
+                app.add_exclusive_system(
+                    acacia_ecs::Phase::EarlyUpdate,
+                    sync_screen_size_from_window,
+                );
             }
             "3D" => {
                 // 3D components/material/physics are registered by
@@ -229,6 +236,25 @@ fn add_project_plugins(app: &mut App) {
                 tracing::warn!("unknown plugin group '{other}' in runtime.toml; skipping");
             }
         }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
+    let Some(window) = world.get_resource::<acacia_window::WindowState>() else {
+        return;
+    };
+    let width = window.width;
+    let height = window.height;
+    if width == 0 || height == 0 {
+        return;
+    }
+    let needs_update = world
+        .get_resource::<acacia_sprite::ScreenSize>()
+        .map(|s| s.width != width || s.height != height)
+        .unwrap_or(true);
+    if needs_update {
+        world.insert_resource(acacia_sprite::ScreenSize { width, height });
     }
 }
 
@@ -767,6 +793,11 @@ fn ensure_visible_scene(app: &mut App) {
             .get_component::<acacia_render::Camera>(entity)
             .is_some()
     });
+    let has_camera_2d = app.world.all_entities().any(|entity| {
+        app.world
+            .get_component::<acacia_sprite::Camera2D>(entity)
+            .is_some()
+    });
     let has_mesh = app.world.all_entities().any(|entity| {
         app.world
             .get_component::<acacia_render::MeshRenderer>(entity)
@@ -777,11 +808,27 @@ fn ensure_visible_scene(app: &mut App) {
             .get_component::<acacia_ui::UICanvas>(entity)
             .is_some()
     });
+    let has_sprite = app.world.all_entities().any(|entity| {
+        app.world
+            .get_component::<acacia_sprite::SpriteRenderer>(entity)
+            .is_some()
+    });
+    let has_tilemap = app.world.all_entities().any(|entity| {
+        app.world
+            .get_component::<acacia_tilemap::Tilemap>(entity)
+            .is_some()
+    });
 
-    if !has_camera {
+    // 2D scenes own their own camera + renderer set (`Camera2D` +
+    // `SpriteRenderer`/`Tilemap`). Don't spawn the 3D default camera or cube
+    // over them — that would composite a blue placeholder on top of the
+    // intended 2D output.
+    let scene_has_2d = has_camera_2d || has_sprite || has_tilemap;
+
+    if !has_camera && !scene_has_2d {
         spawn_default_camera(app);
     }
-    if !has_mesh && !has_ui {
+    if !has_mesh && !has_ui && !scene_has_2d {
         spawn_default_cube(app);
     }
 }

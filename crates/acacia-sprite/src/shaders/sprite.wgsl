@@ -90,8 +90,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
     let uv = clamp(in.uv, in.region_min + half_texel, in.region_max - half_texel);
 
-    // Atlas view is `Rgba8UnormSrgb`, so the sampler auto-decodes to linear.
-    let sampled = textureSample(atlas_texture, atlas_sampler, uv);
+    // Atlas textures are uploaded as `Rgba8Unorm` (the runtime texture format
+    // map in `acacia-gpu` doesn't differentiate sRGB vs linear today), but
+    // the underlying pixel data is sRGB-encoded image content. Decode here so
+    // the colour math and final sRGB store-time encode cancel out correctly.
+    let sampled_srgb = textureSample(atlas_texture, atlas_sampler, uv);
+    let sampled = vec4<f32>(srgb_to_linear(sampled_srgb.rgb), sampled_srgb.a);
 
     // Tint is sRGB-encoded — decode to linear and multiply.
     let tint_linear = vec4<f32>(srgb_to_linear(in.tint.rgb), in.tint.a);

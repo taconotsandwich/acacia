@@ -101,10 +101,21 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     return out;
 }
 
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    let cutoff = vec3<f32>(0.04045);
+    let linear_lo = c / 12.92;
+    let linear_hi = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
+    return select(linear_hi, linear_lo, c <= cutoff);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (in.is_empty > 0.5) {
         discard;
     }
-    return textureSample(atlas_texture, atlas_sampler, in.uv);
+    // Atlas textures are uploaded as `Rgba8Unorm` but the pixel data is sRGB
+    // (matches the sprite path). Decode here so the final sRGB store-time
+    // encode reproduces the authored colours.
+    let sampled = textureSample(atlas_texture, atlas_sampler, in.uv);
+    return vec4<f32>(srgb_to_linear(sampled.rgb), sampled.a);
 }
