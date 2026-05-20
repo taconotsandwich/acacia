@@ -40,6 +40,7 @@ dependencies = [
  "acacia-sprite",
  "acacia-tilemap",
  "acacia-window",
+ "glam 0.30.10",
  "uuid",
 ]
 
@@ -508,11 +509,21 @@ dependencies = [
 name = "acacia-physics2d"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
+ "acacia-derive",
  "acacia-ecs",
+ "acacia-node",
  "glam 0.30.10",
+ "hashbrown 0.15.5",
  "rapier2d",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "toml",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

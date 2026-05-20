@@ -1,18 +1,47 @@
-//! 2D physics for Acacia, wrapping `rapier2d`.
+//! 2D physics for Acacia, wrapping `rapier2d` behind a component-based ECS
+//! interface. See the design notes
+//! for the full design.
 //!
-//! This is a foundation scaffold. The runtime (Rigidbody2D, Collider2D,
-//! Joint2D, CharacterController2D, queries, events) lands in the `2d/physics`
-//! branch — see the design notes.
+//! Slice A scope: `Rigidbody2D` + Circle/Box `Collider2D` + gravity + force
+//! buffer + multi-world registry + script-driven `Simulate(dt)` mode +
+//! `Interpolation2D` field.
+//!
+//! Slice B1 adds the interaction surface: `CollisionEvent2D` and
+//! `TriggerEvent2D` (Enter / Stay / Exit + contact points), queries
+//! (raycast / shapecast / overlap / point-inside) via `PhysicsQuery2D`, and
+//! layer filtering via the new `Layers2D` component plus the
+//! `CollisionMatrix2D` resource.
 
-use acacia_app::{App, Plugin};
+pub mod app_ext;
+pub mod components;
+pub(crate) mod conversions;
+pub mod events;
+pub mod layers;
+pub mod node_descriptors;
+pub mod plugin;
+pub mod queries;
+pub mod resources;
+pub mod systems;
 
-/// Plugin scaffold for 2D physics. The `2d/physics` branch fills in component
-/// registration, the rapier2d world resource, FixedUpdate systems, queries,
-/// and collision events.
-pub struct Physics2DPlugin;
-
-impl Plugin for Physics2DPlugin {
-    fn build(&self, _app: &mut App) {
-        // Intentionally empty in the foundation branch.
-    }
-}
+pub use app_ext::{App2DPhysicsExt, App2DQueriesExt};
+pub use components::{
+    BodyType, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D, PrevGlobalTransform2D,
+    Rigidbody2D, World2DId,
+};
+pub use events::{
+    CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,
+};
+pub use layers::{CollisionMatrix2D, Layers2D};
+pub use node_descriptors::{
+    register_collider_descriptor_2d, register_collider_props_descriptor_2d,
+    register_layers2d_descriptor_2d, register_rigidbody_descriptor_2d,
+};
+pub use plugin::{Physics2DPlugin, Physics2DPluginError};
+pub use queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
+pub use resources::{
+    ForceBuffer2D, ForceEntry2D, Physics2DConfig, PhysicsWorld2D, PhysicsWorlds2D, SimulationMode,
+};
+pub use systems::{
+    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
+    physics_writeback_2d,
+};
