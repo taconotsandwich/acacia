@@ -62,6 +62,12 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_transform);
     retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_position);
     retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_rotation);
+    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_transform_2d);
+    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_set_transform_2d);
+    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_position_2d);
+    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_set_position_2d);
+    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_transform_2d);
+    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_position_2d);
 
     retain!(acacia_scripting::ffi::node::acacia_node_create);
     retain!(acacia_scripting::ffi::node::acacia_node_is_node);
@@ -160,6 +166,31 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_find_blend_shape);
     retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_set_blend_shape_weight_index);
     retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_weight_index);
+
+    // 2D physics FFI — required for C# Rigidbody2D / Collider2D / queries to
+    // resolve their P/Invoke entry points on macOS/Windows where the linker
+    // strips unreferenced symbols from the executable.
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_get);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_set);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_force);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_impulse);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_torque);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_torque_impulse);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_get_linear_velocity);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_set_linear_velocity);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_get_angular_velocity);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_set_angular_velocity);
+    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_wake_up);
+    retain!(acacia_physics2d::ffi::acacia_collider_2d_get_type);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_get_gravity);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_set_gravity);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_raycast);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_raycast_all);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_shapecast_circle);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_shapecast_box);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_overlap_circle);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_overlap_box);
+    retain!(acacia_physics2d::ffi::acacia_physics_2d_point_inside);
 }
 
 #[cfg(target_arch = "wasm32")]

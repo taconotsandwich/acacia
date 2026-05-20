@@ -22,6 +22,21 @@ public sealed partial class Rigidbody2D : Component
 {
     internal Rigidbody2D(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
 
+    /// <summary>
+    /// Wrap an entity's Rigidbody2D for FFI access. The wrapper itself is
+    /// always valid; reading or writing its properties will only succeed if
+    /// the underlying entity actually carries a <c>Rigidbody2D</c> component
+    /// (declare it in the scene file or insert it via the editor).
+    /// </summary>
+    /// <remarks>
+    /// 2D physics components aren't yet exposed through <see cref="Component.Get{T}"/>
+    /// / <see cref="Component.Require{T}"/> (those go through the auto-generated
+    /// <c>ManagedComponentKind</c> table, which currently only covers 3D
+    /// components). Use this helper from a script when you know a node has a
+    /// <c>Rigidbody2D</c> attached.
+    /// </remarks>
+    public static Rigidbody2D Of(EntityRef entity) => new(entity);
+
     /// <summary>Gravity scale applied to this body. <c>0</c> disables gravity for this body.</summary>
     [Range(0f, 10f)]
     public float GravityScale
