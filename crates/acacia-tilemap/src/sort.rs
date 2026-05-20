@@ -6,10 +6,20 @@
 //! buffer pipeline — so the translucency bit is fixed at `0`. The tag field
 //! is reserved for future use and emits `0` for now.
 //!
-//! The atlas index is the per-frame dense atlas id assigned by the collect
-//! step, identical to the sprite path; tilemap atlases and sprite atlases
-//! share the same `(AssetId → u32)` table so a scene with both kinds of
-//! draws produces a single coherent sort order.
+//! `sort_layer` and `sort_order` are coherent across sprite and tilemap
+//! draws: an opaque sprite at `(layer=2, order=5)` and an opaque tilemap at
+//! `(layer=2, order=5)` produce the same upper 41 bits of the key and
+//! therefore tie at the layer/order level.
+//!
+//! The atlas index, by contrast, is **not** shared between the two paths.
+//! Sprite collect (`acacia_sprite::collect_sprites`) builds a dense
+//! `(sprite_atlas_id → u32)` table per frame; tilemap prep
+//! (`prepare_tilemap_frame_system`) builds its own dense
+//! `(tileset_atlas_id → u32)` table per frame. The same `AssetId` can land
+//! at different indices in the two tables, so the `atlas_index` field is
+//! only meaningful for batching *within* a render feature, not across
+//! features. This keeps each path's table small and avoids coupling sprite
+//! collect to the tilemap prep system.
 
 use acacia_sprite::sort_key;
 
@@ -50,5 +60,20 @@ mod tests {
         let tilemap_key = encode_tilemap_sort_key(0, 5, 1);
         let sprite_key = acacia_sprite::sort_key::encode(0, false, 5, 1, 0);
         assert_eq!(tilemap_key, sprite_key);
+    }
+
+    #[test]
+    fn atlas_index_only_orders_within_a_layer() {
+        // Within a single (layer, order) bucket, atlas_index breaks the tie
+        // exactly the same way sprites would — but since the two render
+        // paths build independent atlas-index tables, the absolute index
+        // values are not comparable across paths. The encoding is identical;
+        // the table contents diverge.
+        let tilemap_a = encode_tilemap_sort_key(0, 0, 1);
+        let tilemap_b = encode_tilemap_sort_key(0, 0, 2);
+        assert!(
+            tilemap_a < tilemap_b,
+            "atlas_index must order within a layer"
+        );
     }
 }
