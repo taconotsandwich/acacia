@@ -50,9 +50,12 @@ mod tests {
         app.add_resource(RenderPipeline::new());
         app.add_plugin(SpriteRenderPlugin);
         let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
-        // RenderPipeline doesn't expose a public count API; assert by
-        // searching for the feature id via the features iterator if any.
-        // For the v1 smoke we just want the plugin to not panic.
-        let _ = pipeline; // intentionally unused
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
+        assert!(
+            ids.contains(&"acacia::sprite"),
+            "SpriteRenderPlugin failed to register acacia::sprite into RenderPipeline; \
+             features: {ids:?}"
+        );
+        assert_eq!(pipeline.feature_count(), 1);
     }
 }
