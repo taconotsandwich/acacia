@@ -30,7 +30,9 @@ use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
 use crate::animation::AnimatedSpritePlayer;
-use crate::camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d::{
+    active_camera2d_background, viewport_rect, Camera2D, PixelsPerUnit, ScreenSize,
+};
 use crate::instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
 };
@@ -433,7 +435,42 @@ fn clamp_to_i16(value: f32) -> i16 {
 /// `SpriteInstanceBuffer` resources built each frame by
 /// `prepare_sprite_frame_system` (in PreRender) and emits draw calls,
 /// batched by atlas, into the `hdr` color attachment.
-pub struct SpriteRenderFeature;
+/// 2D sprite render feature.
+///
+/// By default writes to the always-imported `"swapchain"` graph resource so a
+/// pure-2D project (no 3D material features in the pipeline) renders directly
+/// to the window. Set `target` to `"hdr"` to slot the sprite pass into the 3D
+/// HDR chain — sprites then composite over whatever earlier features (opaques,
+/// skybox, etc.) produced before the tonemap/composite stage runs.
+pub struct SpriteRenderFeature {
+    /// Graph resource the `sprite_forward` pass writes its color attachment
+    /// into. Defaults to [`FRAME_TARGET_GRAPH_OUTPUT`](acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+    /// (the swapchain). Use [`Self::with_target`] to override for HDR/offscreen
+    /// targets.
+    pub target: std::borrow::Cow<'static, str>,
+}
+
+impl Default for SpriteRenderFeature {
+    fn default() -> Self {
+        Self {
+            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
+        }
+    }
+}
+
+impl SpriteRenderFeature {
+    /// Construct with the default swapchain target.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Construct targeting a specific graph resource (e.g. `"hdr"`).
+    pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+        }
+    }
+}
 
 impl RenderFeature for SpriteRenderFeature {
     fn id(&self) -> &'static str {
@@ -449,20 +486,52 @@ impl RenderFeature for SpriteRenderFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
+        vec![PipelineSlot::Color(self.target.to_string())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .copied()
-            .unwrap_or_default()
-            .hdr_format;
+        let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            world
+                .get_resource::<acacia_render::FrameTarget>()
+                .map(|ft| ft.format)
+                .unwrap_or_else(|| {
+                    world
+                        .get_resource::<RenderTargetSettings>()
+                        .copied()
+                        .unwrap_or_default()
+                        .hdr_format
+                })
+        } else {
+            world
+                .get_resource::<RenderTargetSettings>()
+                .copied()
+                .unwrap_or_default()
+                .hdr_format
+        };
+
+        // 2D-only pipelines (target = swapchain) drive the graph clear color
+        // from the active `Camera2D.background_color`. In 3D-mixed pipelines
+        // (`with_target("hdr")`) the 3D camera path owns the clear color, so
+        // we leave the graph's color_clear untouched.
+        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            if let Some(bg) = active_camera2d_background(world) {
+                graph.set_clear_color(wgpu::Color {
+                    r: bg[0] as f64,
+                    g: bg[1] as f64,
+                    b: bg[2] as f64,
+                    a: bg[3] as f64,
+                });
+            }
+        }
+
+        let target: &str = &self.target;
 
         graph.add_pass("sprite_forward", |b| {
-            // Write to hdr with LoadOp::Load so we composite over whatever
-            // earlier features (3D opaques, skybox, etc.) produced.
-            b.write_color("hdr", hdr_format);
+            // Write to the configured target. With LoadOp::Load we composite
+            // over whatever earlier features produced; the graph-level clear
+            // color (set by `sync_camera2d_clear_color_system` for 2D-only
+            // pipelines) drives the first-frame background.
+            b.write_color(target, format);
             b.set_execute_with_world(|ctx, world, res| {
                 use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
                 use crate::render_resources::SpriteRenderResources;

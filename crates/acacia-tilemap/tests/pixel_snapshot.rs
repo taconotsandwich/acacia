@@ -292,7 +292,7 @@ fn tilemap_pipeline_rasterises_red_tiles_into_framebuffer() {
     // Build + execute the render graph against the output target.
     let mut graph = RenderGraph::new(TARGET_W, TARGET_H);
     graph.import_texture("hdr", output);
-    TilemapRenderFeature.build(&mut graph, &app.world);
+    TilemapRenderFeature::with_target("hdr").build(&mut graph, &app.world);
     graph.set_output("hdr");
 
     let gpu_ref = app.world.get_resource::<GpuDevice>().unwrap();

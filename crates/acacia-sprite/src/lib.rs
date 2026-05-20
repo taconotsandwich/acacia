@@ -39,9 +39,9 @@ pub mod visibility;
 
 pub use animation::{animated_sprite_tick_system, AnimatedSpritePlayer};
 pub use camera2d::{
-    screen_to_world, sync_camera2d_projection_system, viewport_rect, viewport_rect_from_transform,
-    world_to_screen, Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR,
-    DEFAULT_PIXELS_PER_UNIT, DEFAULT_ZOOM,
+    active_camera2d_background, screen_to_world, sync_camera2d_projection_system, viewport_rect,
+    viewport_rect_from_transform, world_to_screen, Camera2D, PixelsPerUnit, ScreenSize,
+    DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_PIXELS_PER_UNIT, DEFAULT_ZOOM,
 };
 pub use frame_prep::{PreparedAtlas, SpriteInstanceBuffer, SpritePreparedFrame};
 pub use instance::{

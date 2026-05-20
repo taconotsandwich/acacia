@@ -150,9 +150,15 @@ impl SpriteRenderResources {
 }
 
 /// EarlyUpdate system: if `SpriteRenderResources` is missing or stale (the
-/// cached color format or sample count no longer matches
-/// `RenderTargetSettings`), rebuild it. Idempotent and cheap once the cache
-/// is fresh — a single `matches()` check after the initial probe.
+/// cached color format or sample count no longer matches the current frame
+/// target / `RenderTargetSettings`), rebuild it. Idempotent and cheap once
+/// the cache is fresh — a single `matches()` check after the initial probe.
+///
+/// Format selection: prefers the active `FrameTarget` format (the swapchain
+/// on a windowed runtime) so a 2D-only pipeline whose `SpriteRenderFeature`
+/// writes to `"swapchain"` ends up with a pipeline matching the actual color
+/// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
+/// builds (tests, server, editor offscreen) where no swapchain exists yet.
 pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::World) {
     let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
         // Without target settings we can't know the format; defer until
@@ -160,7 +166,10 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
         // available.
         return;
     };
-    let target_format = settings.hdr_format;
+    let target_format = world
+        .get_resource::<acacia_render::FrameTarget>()
+        .map(|ft| ft.format)
+        .unwrap_or(settings.hdr_format);
 
     if let Some(existing) = world.get_resource::<SpriteRenderResources>() {
         if existing.matches(target_format, &settings) {
@@ -171,7 +180,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
         return;
     };
-    let resources = SpriteRenderResources::new(gpu, &settings);
+    let resources = SpriteRenderResources::with_color_format(gpu, &settings, target_format);
     world.insert_resource(resources);
 }
 

@@ -19,7 +19,7 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_sprite::SpriteViewBuffer;
+use acacia_sprite::{active_camera2d_background, SpriteViewBuffer};
 use bytemuck::cast_slice;
 
 use crate::frame_prep::TilemapPreparedFrame;
@@ -29,7 +29,35 @@ use crate::render_resources::TilemapRenderResources;
 /// namespace convention established by [`acacia_sprite::SpriteRenderFeature`].
 pub const TILEMAP_FEATURE_ID: &str = "acacia::tilemap";
 
-pub struct TilemapRenderFeature;
+/// 2D tilemap render feature. Mirrors [`acacia_sprite::SpriteRenderFeature`]'s
+/// configurable target so a 2D-only pipeline can render directly to the
+/// swapchain.
+pub struct TilemapRenderFeature {
+    /// Graph resource the `tilemap_forward` pass writes its color attachment
+    /// into. Defaults to the swapchain (`FRAME_TARGET_GRAPH_OUTPUT`); set to
+    /// `"hdr"` (via [`Self::with_target`]) for 3D-mixed pipelines.
+    pub target: std::borrow::Cow<'static, str>,
+}
+
+impl Default for TilemapRenderFeature {
+    fn default() -> Self {
+        Self {
+            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
+        }
+    }
+}
+
+impl TilemapRenderFeature {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+        }
+    }
+}
 
 impl RenderFeature for TilemapRenderFeature {
     fn id(&self) -> &'static str {
@@ -46,18 +74,49 @@ impl RenderFeature for TilemapRenderFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
+        vec![PipelineSlot::Color(self.target.to_string())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .copied()
-            .unwrap_or_default()
-            .hdr_format;
+        let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            world
+                .get_resource::<acacia_render::FrameTarget>()
+                .map(|ft| ft.format)
+                .unwrap_or_else(|| {
+                    world
+                        .get_resource::<RenderTargetSettings>()
+                        .copied()
+                        .unwrap_or_default()
+                        .hdr_format
+                })
+        } else {
+            world
+                .get_resource::<RenderTargetSettings>()
+                .copied()
+                .unwrap_or_default()
+                .hdr_format
+        };
+
+        // 2D-only pipelines (target = swapchain) drive the graph clear color
+        // from the active `Camera2D.background_color`. Idempotent with the
+        // same call in `SpriteRenderFeature::build()` — they read the same
+        // camera. In 3D-mixed pipelines (`with_target("hdr")`) the 3D camera
+        // path owns the clear color, so we leave `color_clear` untouched.
+        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            if let Some(bg) = active_camera2d_background(world) {
+                graph.set_clear_color(wgpu::Color {
+                    r: bg[0] as f64,
+                    g: bg[1] as f64,
+                    b: bg[2] as f64,
+                    a: bg[3] as f64,
+                });
+            }
+        }
+
+        let target: &str = &self.target;
 
         graph.add_pass("tilemap_forward", |b| {
-            b.write_color("hdr", hdr_format);
+            b.write_color(target, format);
             b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TilemapRenderResources>() else {
                     return;
@@ -153,15 +212,25 @@ mod tests {
 
     #[test]
     fn feature_advertises_acacia_tilemap_id() {
-        let feature = TilemapRenderFeature;
+        let feature = TilemapRenderFeature::default();
         assert_eq!(feature.id(), "acacia::tilemap");
     }
 
     #[test]
-    fn feature_produces_hdr_color_slot() {
-        let feature = TilemapRenderFeature;
+    fn feature_defaults_to_swapchain_color_slot() {
+        let feature = TilemapRenderFeature::default();
         let slots = feature.produces();
         assert_eq!(slots.len(), 1);
+        assert!(
+            matches!(&slots[0], PipelineSlot::Color(name) if name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT),
+            "default target should be the swapchain so 2D-only projects render without a 3D pipeline"
+        );
+    }
+
+    #[test]
+    fn feature_with_target_overrides_color_slot() {
+        let feature = TilemapRenderFeature::with_target("hdr");
+        let slots = feature.produces();
         assert!(matches!(&slots[0], PipelineSlot::Color(name) if name == "hdr"));
     }
 }

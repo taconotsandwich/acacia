@@ -412,7 +412,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
     // as the final output.
     let mut graph = RenderGraph::new(TARGET_W, TARGET_H);
     graph.import_texture("hdr", output);
-    SpriteRenderFeature.build(&mut graph, &world);
+    SpriteRenderFeature::with_target("hdr").build(&mut graph, &world);
     graph.set_output("hdr");
 
     graph
@@ -493,7 +493,7 @@ fn empty_world_through_graph_clears_to_black() {
 
     let mut graph = RenderGraph::new(TARGET_W, TARGET_H);
     graph.import_texture("hdr", output);
-    SpriteRenderFeature.build(&mut graph, &world);
+    SpriteRenderFeature::with_target("hdr").build(&mut graph, &world);
     graph.set_output("hdr");
     graph
         .execute_with_world(

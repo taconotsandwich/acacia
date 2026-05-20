@@ -313,7 +313,7 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     // the windowed runtime's responsibility. We do it inline here.
     let mut graph = RenderGraph::new(TARGET_W, TARGET_H);
     graph.import_texture("hdr", output);
-    SpriteRenderFeature.build(&mut graph, &app.world);
+    SpriteRenderFeature::with_target("hdr").build(&mut graph, &app.world);
     graph.set_output("hdr");
 
     // Recover the GpuDevice from the app for the execute call. The graph

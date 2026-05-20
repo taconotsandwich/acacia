@@ -93,12 +93,18 @@ impl TilemapRenderResources {
 }
 
 /// `EarlyUpdate` system: if `TilemapRenderResources` is missing or stale,
-/// rebuild it. Idempotent and cheap once the cache is fresh.
+/// rebuild it. Idempotent and cheap once the cache is fresh. Prefers the
+/// active `FrameTarget` format so the tilemap pipeline matches the swapchain
+/// when running standalone; falls back to `RenderTargetSettings.hdr_format`
+/// for headless contexts.
 pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::World) {
     let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
         return;
     };
-    let target_format = settings.hdr_format;
+    let target_format = world
+        .get_resource::<acacia_render::FrameTarget>()
+        .map(|ft| ft.format)
+        .unwrap_or(settings.hdr_format);
 
     if let Some(existing) = world.get_resource::<TilemapRenderResources>() {
         if existing.matches(target_format, &settings) {
@@ -109,7 +115,7 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
         return;
     };
-    let resources = TilemapRenderResources::new(gpu, &settings);
+    let resources = TilemapRenderResources::with_color_format(gpu, &settings, target_format);
     world.insert_resource(resources);
 }
 

@@ -30,7 +30,7 @@ pub struct TilemapRenderPlugin;
 impl Plugin for TilemapRenderPlugin {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            pipeline.add_feature(Box::new(TilemapRenderFeature));
+            pipeline.add_feature(Box::new(TilemapRenderFeature::default()));
         } else {
             tracing::warn!(
                 "TilemapRenderPlugin: RenderPipeline resource missing; tilemap render feature \

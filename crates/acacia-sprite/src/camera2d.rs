@@ -214,6 +214,42 @@ pub fn viewport_rect_from_transform(
     viewport_rect(cam2d, transform.position, screen, ppu)
 }
 
+/// Return the active `Camera2D`'s `background_color`, picking the entity with
+/// the highest `priority`. Returns `None` when no `Camera2D` exists in the
+/// world.
+///
+/// Used by 2D render features writing directly to the swapchain to drive the
+/// graph clear color from the active 2D camera. The 3D path's
+/// `camera_render_jobs` filters on `(Camera, GlobalTransform)` — both 3D
+/// components — so a 2D-only entity (`Camera2D + GlobalTransform2D`) is not
+/// matched and the empty-jobs fallback in `render_pipeline_system` falls back
+/// to a default `wgpu::Color::BLACK`. Features that target the swapchain call
+/// this helper inside their `build()` to override that default.
+pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f32; 4]> {
+    use acacia_core::ComponentTypeId;
+
+    let cam2d_tid = ComponentTypeId::of::<Camera2D>();
+    let mut best: Option<Camera2D> = None;
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(cam2d_tid) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
+                continue;
+            };
+            if best
+                .as_ref()
+                .map(|c| cam.priority > c.priority)
+                .unwrap_or(true)
+            {
+                best = Some(cam);
+            }
+        }
+    }
+    best.map(|c| c.background_color)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

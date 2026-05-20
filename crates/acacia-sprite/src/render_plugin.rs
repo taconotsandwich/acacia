@@ -22,7 +22,7 @@ pub struct SpriteRenderPlugin;
 impl Plugin for SpriteRenderPlugin {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            pipeline.add_feature(Box::new(SpriteRenderFeature));
+            pipeline.add_feature(Box::new(SpriteRenderFeature::default()));
         } else {
             tracing::warn!(
                 "SpriteRenderPlugin: RenderPipeline resource missing; sprite render feature not registered"
