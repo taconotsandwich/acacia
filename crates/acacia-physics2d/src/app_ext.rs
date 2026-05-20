@@ -1,0 +1,204 @@
+//! `App2DPhysicsExt` — extension trait on `acacia_app::App` providing
+//! `physics2d_simulate(dt)`. Used in netcode lockstep / rollback when
+//! `Physics2DConfig.simulation_mode == Script`.
+//!
+//! `App2DQueriesExt` — extension trait for read-only physics queries
+//! (raycast / shapecast / overlap / point-inside) addressed by `World2DId`.
+
+use acacia_core::Entity;
+use glam::Vec2;
+use hashbrown::HashMap;
+
+use crate::components::World2DId;
+use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
+use crate::resources::{
+    ForceBuffer2D, ForceEntry2D, Physics2DConfig, PhysicsWorlds2D, SimulationMode,
+};
+use crate::systems;
+
+pub trait App2DPhysicsExt {
+    /// Step every 2D physics world by `dt`. Runs cleanup → sync → step (at
+    /// dt) → writeback. Use in netcode lockstep / rollback where
+    /// `Physics2DConfig.simulation_mode == Script`.
+    ///
+    /// If called while `simulation_mode == FixedUpdate`, logs a warning and
+    /// does nothing — calling alongside the scheduler-driven step would
+    /// double-step every world.
+    fn physics2d_simulate(&mut self, dt: f32);
+}
+
+impl App2DPhysicsExt for acacia_app::App {
+    fn physics2d_simulate(&mut self, dt: f32) {
+        let mode = self.world.resource::<Physics2DConfig>().simulation_mode;
+        if mode != SimulationMode::Script {
+            tracing::warn!(
+                "App::physics2d_simulate called with simulation_mode != Script; \
+                 ignoring to avoid double-stepping with the engine driver"
+            );
+            return;
+        }
+
+        systems::cleanup::cleanup_2d_exclusive(&mut self.world);
+        systems::sync::sync_2d_exclusive(&mut self.world);
+
+        let routing: HashMap<Entity, World2DId> = systems::sync::collect_world_ids(&self.world);
+        let entries: Vec<ForceEntry2D> = self.world.resource_mut::<ForceBuffer2D>().drain();
+        {
+            let worlds = self.world.resource_mut::<PhysicsWorlds2D>();
+            for entry in entries {
+                if let Some(wid) = routing.get(&entry.entity()) {
+                    if let Some(w) = worlds.get_mut(*wid) {
+                        w.apply_force_entry(&entry);
+                    }
+                }
+            }
+            worlds.step_all(dt);
+        }
+
+        systems::writeback::writeback_2d_exclusive(&mut self.world);
+        systems::publish::publish_2d_exclusive(&mut self.world);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub trait App2DQueriesExt {
+    fn physics2d_raycast(
+        &self,
+        world: World2DId,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQuery2D,
+    ) -> Option<PhysicsHit2D>;
+
+    fn physics2d_raycast_all(
+        &self,
+        world: World2DId,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec<PhysicsHit2D>;
+
+    fn physics2d_shapecast(
+        &self,
+        world: World2DId,
+        shape: QueryShape2D,
+        origin: Vec2,
+        angle: f32,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQuery2D,
+    ) -> Option<PhysicsHit2D>;
+
+    fn physics2d_overlap_circle(
+        &self,
+        world: World2DId,
+        center: Vec2,
+        radius: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec<OverlapHit2D>;
+
+    fn physics2d_overlap_box(
+        &self,
+        world: World2DId,
+        center: Vec2,
+        half_extents: Vec2,
+        angle: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec<OverlapHit2D>;
+
+    fn physics2d_point_inside(
+        &self,
+        world: World2DId,
+        point: Vec2,
+        query: PhysicsQuery2D,
+    ) -> Vec<OverlapHit2D>;
+}
+
+impl App2DQueriesExt for acacia_app::App {
+    fn physics2d_raycast(
+        &self,
+        world: World2DId,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQuery2D,
+    ) -> Option<PhysicsHit2D> {
+        let worlds = self.world.resource::<PhysicsWorlds2D>();
+        let w = worlds.get(world)?;
+        w.raycast(origin, dir, max_distance, query)
+    }
+
+    fn physics2d_raycast_all(
+        &self,
+        world: World2DId,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec<PhysicsHit2D> {
+        let worlds = self.world.resource::<PhysicsWorlds2D>();
+        match worlds.get(world) {
+            Some(w) => w.raycast_all(origin, dir, max_distance, query),
+            None => Vec::new(),
+        }
+    }
+
+    fn physics2d_shapecast(
+        &self,
+        world: World2DId,
+        shape: QueryShape2D,
+        origin: Vec2,
+        angle: f32,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQuery2D,
+    ) -> Option<PhysicsHit2D> {
+        let worlds = self.world.resource::<PhysicsWorlds2D>();
+        let w = worlds.get(world)?;
+        w.shapecast(shape, origin, angle, dir, max_distance, query)
+    }
+
+    fn physics2d_overlap_circle(
+        &self,
+        world: World2DId,
+        center: Vec2,
+        radius: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec<OverlapHit2D> {
+        let worlds = self.world.resource::<PhysicsWorlds2D>();
+        match worlds.get(world) {
+            Some(w) => w.overlap_circle(center, radius, query),
+            None => Vec::new(),
+        }
+    }
+
+    fn physics2d_overlap_box(
+        &self,
+        world: World2DId,
+        center: Vec2,
+        half_extents: Vec2,
+        angle: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec<OverlapHit2D> {
+        let worlds = self.world.resource::<PhysicsWorlds2D>();
+        match worlds.get(world) {
+            Some(w) => w.overlap_box(center, half_extents, angle, query),
+            None => Vec::new(),
+        }
+    }
+
+    fn physics2d_point_inside(
+        &self,
+        world: World2DId,
+        point: Vec2,
+        query: PhysicsQuery2D,
+    ) -> Vec<OverlapHit2D> {
+        let worlds = self.world.resource::<PhysicsWorlds2D>();
+        match worlds.get(world) {
+            Some(w) => w.point_inside(point, query),
+            None => Vec::new(),
+        }
+    }
+}

@@ -1,0 +1,14 @@
+//! Schedule-driven systems plus their `&mut World` "exclusive" variants used
+//! by `App::physics2d_simulate`.
+
+pub mod cleanup;
+pub mod publish;
+pub mod step;
+pub mod sync;
+pub mod writeback;
+
+pub use cleanup::physics_cleanup_2d;
+pub use publish::physics_publish_events_2d;
+pub use step::physics_step_2d;
+pub use sync::physics_sync_2d;
+pub use writeback::physics_writeback_2d;
