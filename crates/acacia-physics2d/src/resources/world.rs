@@ -281,14 +281,15 @@ impl PhysicsWorld2D {
             self.body_to_entity.insert(body_handle, entity);
 
             if let Some(shape) = collider {
-                let rapier_col = build_rapier_collider(shape, props, layers, matrix);
-                let ch = self.collider_set.insert_with_parent(
-                    rapier_col,
-                    body_handle,
-                    &mut self.rigid_body_set,
-                );
-                self.entity_to_collider.insert(entity, ch);
-                self.collider_to_entity.insert(ch, entity);
+                if let Some(rapier_col) = build_rapier_collider(shape, props, layers, matrix) {
+                    let ch = self.collider_set.insert_with_parent(
+                        rapier_col,
+                        body_handle,
+                        &mut self.rigid_body_set,
+                    );
+                    self.entity_to_collider.insert(entity, ch);
+                    self.collider_to_entity.insert(ch, entity);
+                }
             }
             apply_mass_override(rb.mass_override, body_handle, self);
         }
@@ -309,12 +310,15 @@ impl PhysicsWorld2D {
             None => return,
         };
         self.remove_collider(entity);
-        let rapier_col = build_rapier_collider(collider, props, layers, matrix);
-        let ch =
-            self.collider_set
-                .insert_with_parent(rapier_col, body_handle, &mut self.rigid_body_set);
-        self.entity_to_collider.insert(entity, ch);
-        self.collider_to_entity.insert(ch, entity);
+        if let Some(rapier_col) = build_rapier_collider(collider, props, layers, matrix) {
+            let ch = self.collider_set.insert_with_parent(
+                rapier_col,
+                body_handle,
+                &mut self.rigid_body_set,
+            );
+            self.entity_to_collider.insert(entity, ch);
+            self.collider_to_entity.insert(ch, entity);
+        }
     }
 
     /// Apply one force-buffer entry to this world's rapier body for the entity.
@@ -819,10 +823,33 @@ fn build_rapier_collider(
     props: Option<&ColliderProps2D>,
     layers: Option<&Layers2D>,
     matrix: Option<&CollisionMatrix2D>,
-) -> Collider {
+) -> Option<Collider> {
+    // For Capsule, the local axis is Y (`capsule_y`), matching the
+    // `Collider2D::Capsule` doc-comment and the 3D analogue's vertical-axis
+    // convention. Polygon expects a convex CCW vertex list — non-convex
+    // input causes `convex_polyline` to return `None`, in which case we
+    // warn and skip insertion (the rigid body still lives, just without a
+    // collider on this entity).
     let mut builder = match collider {
         Collider2D::Circle { radius } => ColliderBuilder::ball(*radius),
         Collider2D::Box { half_extents } => ColliderBuilder::cuboid(half_extents.x, half_extents.y),
+        Collider2D::Capsule {
+            half_height,
+            radius,
+        } => ColliderBuilder::capsule_y(*half_height, *radius),
+        Collider2D::Polygon { vertices } => {
+            let points: Vec<Vec2> = vertices.to_vec();
+            match ColliderBuilder::convex_polyline(points) {
+                Some(b) => b,
+                None => {
+                    tracing::warn!(
+                        "Collider2D::Polygon rejected by rapier (non-convex or fewer than 3 vertices), skipping collider"
+                    );
+                    return None;
+                }
+            }
+        }
+        Collider2D::Edge { a, b } => ColliderBuilder::segment(*a, *b),
     };
 
     if let Some(props) = props {
@@ -834,7 +861,7 @@ fn build_rapier_collider(
     }
 
     builder = builder.collision_groups(compute_interaction_groups(layers, matrix));
-    builder.build()
+    Some(builder.build())
 }
 
 /// Compute rapier `InteractionGroups` from an entity's `Layers2D` and the

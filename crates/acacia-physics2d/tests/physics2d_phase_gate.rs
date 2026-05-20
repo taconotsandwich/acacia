@@ -1,11 +1,11 @@
 //! Phase-gate integration tests for `acacia-physics2d`. Mirrors the 3D
 //! `crates/acacia-physics/tests/physics_phase_gate.rs` snapshot-style suite
 //! at the Slice A + B1 surface (Rigidbody2D / Collider2D / events / queries /
-//! layers / multi-world / interpolation / 2D-3D coexistence).
+//! layers / multi-world / interpolation / 2D-3D coexistence). Slice B2 adds
+//! coverage for the Capsule / Polygon / Edge `Collider2D` variants.
 //!
 //! Only features actually implemented on this branch are exercised — no
-//! joints, no materials, no character controller, no compound colliders, no
-//! Capsule / Polygon / Edge `Collider2D` variants.
+//! joints, no materials, no character controller, no compound colliders.
 
 use acacia_app::App;
 use acacia_core::Entity;
@@ -702,5 +702,124 @@ fn two_worlds_step_independently_in_one_app() {
         "two physics worlds under identical config must agree on fall distance: y0={}, y7={}",
         y0,
         y7
+    );
+}
+
+// -------------------------------------------------------------------------
+// 9. Capsule collider — a dynamic circle dropped onto a static (vertical)
+//    capsule under gravity must Enter contact.
+// -------------------------------------------------------------------------
+
+#[test]
+fn capsule_collider_collision_enter_fires() {
+    let mut app = new_app();
+
+    let capsule = app.world.spawn();
+    app.world.insert(capsule, make_static());
+    app.world.insert(capsule, Collider2D::capsule(1.0, 0.4));
+    insert_transform_2d(&mut app.world, capsule, Vec2::new(0.0, 0.0));
+
+    let ball = app.world.spawn();
+    app.world.insert(ball, make_dynamic(1.0));
+    app.world.insert(ball, Collider2D::circle(0.3));
+    insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
+
+    let mut seen_enter = false;
+    for _ in 0..300_u32 {
+        app.update();
+        if collision_events_for_pair(&app, ball, capsule)
+            .iter()
+            .any(|(_, _, k)| *k == "Enter")
+        {
+            seen_enter = true;
+            break;
+        }
+    }
+    assert!(
+        seen_enter,
+        "ball should Enter contact with the capsule collider"
+    );
+}
+
+// -------------------------------------------------------------------------
+// 10. Polygon collider — a dynamic circle dropped onto a static convex
+//     polygon (a square, CCW) under gravity must Enter contact.
+// -------------------------------------------------------------------------
+
+#[test]
+fn polygon_collider_collision_enter_fires() {
+    let mut app = new_app();
+
+    // Square polygon, CCW, hx = hy = 2.0 centered at origin.
+    let polygon_verts = vec![
+        Vec2::new(-2.0, -0.5),
+        Vec2::new(2.0, -0.5),
+        Vec2::new(2.0, 0.5),
+        Vec2::new(-2.0, 0.5),
+    ];
+    let polygon = app.world.spawn();
+    app.world.insert(polygon, make_static());
+    app.world
+        .insert(polygon, Collider2D::polygon(polygon_verts));
+    insert_transform_2d(&mut app.world, polygon, Vec2::new(0.0, 0.0));
+
+    let ball = app.world.spawn();
+    app.world.insert(ball, make_dynamic(1.0));
+    app.world.insert(ball, Collider2D::circle(0.3));
+    insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
+
+    let mut seen_enter = false;
+    for _ in 0..300_u32 {
+        app.update();
+        if collision_events_for_pair(&app, ball, polygon)
+            .iter()
+            .any(|(_, _, k)| *k == "Enter")
+        {
+            seen_enter = true;
+            break;
+        }
+    }
+    assert!(
+        seen_enter,
+        "ball should Enter contact with the convex polygon collider"
+    );
+}
+
+// -------------------------------------------------------------------------
+// 11. Edge collider — a dynamic circle dropped onto a static line segment
+//     under gravity must Enter contact.
+// -------------------------------------------------------------------------
+
+#[test]
+fn edge_collider_collision_enter_fires() {
+    let mut app = new_app();
+
+    let edge = app.world.spawn();
+    app.world.insert(edge, make_static());
+    app.world.insert(
+        edge,
+        Collider2D::edge(Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0)),
+    );
+    insert_transform_2d(&mut app.world, edge, Vec2::new(0.0, 0.0));
+
+    let ball = app.world.spawn();
+    app.world.insert(ball, make_dynamic(1.0));
+    app.world.insert(ball, Collider2D::circle(0.3));
+    insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
+
+    let mut seen_enter = false;
+    for _ in 0..300_u32 {
+        app.update();
+        if collision_events_for_pair(&app, ball, edge)
+            .iter()
+            .any(|(_, _, k)| *k == "Enter")
+        {
+            seen_enter = true;
+            break;
+        }
+    }
+    assert!(
+        seen_enter,
+        "ball should Enter contact with the edge (segment) collider"
     );
 }

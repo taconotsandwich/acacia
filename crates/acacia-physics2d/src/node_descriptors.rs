@@ -3,10 +3,10 @@
 //!
 //! Rigidbody2D and ColliderProps2D use `register_with_default_component_descriptor`
 //! with explicit field metadata so the encoder can map serialized fields to
-//! stable field ids. Collider2D needs a hand-written deserializer so
-//! unsupported shape strings ("capsule", "polygon", "edge") are
-//! warned-and-ignored rather than producing a hard load error
-//! (plan deviation §10).
+//! stable field ids. Collider2D uses a hand-written deserializer so unknown
+//! shape strings are warn-and-ignore rather than producing a hard load error
+//! (plan deviation §10); slice B adds first-class deserialization of the
+//! `capsule`, `polygon`, and `edge` shape tags.
 
 use std::sync::Arc;
 
@@ -95,7 +95,7 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
         let shape = value.get("shape").and_then(|v| v.as_str()).unwrap_or("");
         match shape {
-            "circle" | "box" => {
+            "circle" | "box" | "capsule" | "polygon" | "edge" => {
                 let component: Collider2D =
                     value.clone().try_into().map_err(|e: toml::de::Error| {
                         NodeError::ComponentDeserialize {
@@ -104,13 +104,6 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
                         }
                     })?;
                 world.add_component(entity, component);
-                Ok(())
-            }
-            "capsule" | "polygon" | "edge" => {
-                tracing::warn!(
-                    "Collider2D shape '{}' not supported in slice A, ignoring",
-                    shape
-                );
                 Ok(())
             }
             other => {
@@ -142,6 +135,16 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
             ),
             field("radius", "Radius", desc::FieldType::F32),
             field("half_extents", "Half Extents", desc::FieldType::Vec2),
+            field("half_height", "Half Height", desc::FieldType::F32),
+            field(
+                "vertices",
+                "Vertices",
+                desc::FieldType::Array {
+                    element: Box::new(desc::FieldType::Vec2),
+                },
+            ),
+            field("a", "Endpoint A", desc::FieldType::Vec2),
+            field("b", "Endpoint B", desc::FieldType::Vec2),
         ],
     );
 

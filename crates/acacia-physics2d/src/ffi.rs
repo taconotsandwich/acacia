@@ -6,8 +6,9 @@
 //! of the 3D-only scripting-ffi grab bag — the symbols are linked together
 //! into the runtime `cdylib` regardless.
 //!
-//! Scope: Stage 2 of the 2D physics roadmap. Joints / character controller /
-//! compound colliders / PhysicsMaterial / Capsule colliders are deferred.
+//! Scope: Stage 2 of the 2D physics roadmap, extended in Stage 3 with
+//! Capsule / Polygon / Edge collider variants. Joints / character controller /
+//! compound colliders / PhysicsMaterial are still deferred.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -29,6 +30,9 @@ use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorld2D, PhysicsWo
 
 pub const COLLIDER_2D_TYPE_CIRCLE: u8 = 0;
 pub const COLLIDER_2D_TYPE_BOX: u8 = 1;
+pub const COLLIDER_2D_TYPE_CAPSULE: u8 = 2;
+pub const COLLIDER_2D_TYPE_POLYGON: u8 = 3;
+pub const COLLIDER_2D_TYPE_EDGE: u8 = 4;
 
 pub const FORCE_MODE_2D_FORCE: u8 = 0;
 pub const FORCE_MODE_2D_IMPULSE: u8 = 1;
@@ -83,6 +87,21 @@ pub struct FfiCircleCollider2D {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBoxCollider2D {
     pub half_extents: FfiVec2,
+}
+
+/// Capsule whose axis is local Y.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiCapsuleCollider2D {
+    pub half_height: f32,
+    pub radius: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiEdgeCollider2D {
+    pub a: FfiVec2,
+    pub b: FfiVec2,
 }
 
 #[repr(C)]
@@ -741,6 +760,18 @@ pub unsafe extern "C" fn acacia_collider_2d_get_type(
                 unsafe { *out = COLLIDER_2D_TYPE_BOX };
                 StatusCode::Ok
             }
+            Some(Collider2D::Capsule { .. }) => {
+                unsafe { *out = COLLIDER_2D_TYPE_CAPSULE };
+                StatusCode::Ok
+            }
+            Some(Collider2D::Polygon { .. }) => {
+                unsafe { *out = COLLIDER_2D_TYPE_POLYGON };
+                StatusCode::Ok
+            }
+            Some(Collider2D::Edge { .. }) => {
+                unsafe { *out = COLLIDER_2D_TYPE_EDGE };
+                StatusCode::Ok
+            }
             None => {
                 set_last_error("entity has no Collider2D");
                 StatusCode::ComponentNotFound
@@ -827,7 +858,7 @@ pub unsafe extern "C" fn acacia_collider_props_2d_set(
 }
 
 /// Read the entity's `Collider2D::Circle` data into `out`.
-/// Returns `ComponentNotFound` if the collider is a Box.
+/// Returns `ComponentNotFound` if the collider is not a Circle.
 ///
 /// # Safety
 ///
@@ -903,7 +934,7 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_set(
 }
 
 /// Read the entity's `Collider2D::Box` data into `out`.
-/// Returns `ComponentNotFound` if the collider is a Circle.
+/// Returns `ComponentNotFound` if the collider is not a Box.
 ///
 /// # Safety
 ///
@@ -975,6 +1006,316 @@ pub unsafe extern "C" fn acacia_box_collider_2d_set(
             e,
             Collider2D::Box {
                 half_extents: vec2_from_ffi(ffi.half_extents),
+            },
+        );
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the entity's `Collider2D::Capsule` data into `out`. The capsule axis
+/// is local Y. Returns `ComponentNotFound` if the collider is not a Capsule.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiCapsuleCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiCapsuleCollider2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Collider2D>(e) {
+            Some(Collider2D::Capsule {
+                half_height,
+                radius,
+            }) => {
+                unsafe {
+                    *out = FfiCapsuleCollider2D {
+                        half_height: *half_height,
+                        radius: *radius,
+                    }
+                };
+                StatusCode::Ok
+            }
+            Some(_) => {
+                set_last_error("collider is not a Capsule");
+                StatusCode::ComponentNotFound
+            }
+            None => {
+                set_last_error("entity has no Collider2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Replace the entity's `Collider2D` with `Capsule`. The capsule axis is local Y.
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiCapsuleCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_capsule_collider_2d_set(
+    entity: FfiEntity,
+    data: *const FfiCapsuleCollider2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.add_component(
+            e,
+            Collider2D::Capsule {
+                half_height: ffi.half_height,
+                radius: ffi.radius,
+            },
+        );
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Replace the entity's `Collider2D` with `Polygon`. Vertices are read as
+/// contiguous `(x, y)` `f32` pairs from `vertices_ptr` (`vertex_count` pairs).
+/// The polygon must be convex with vertices in counter-clockwise order; the
+/// rapier layer rejects non-convex input and the collider is then skipped.
+///
+/// # Safety
+///
+/// `vertices_ptr` must point to `vertex_count * 2` readable `f32` values.
+/// Must not be null when `vertex_count > 0`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
+    entity: FfiEntity,
+    vertices_ptr: *const f32,
+    vertex_count: i32,
+) -> StatusCode {
+    if vertex_count < 0 {
+        set_last_error("negative vertex_count");
+        return StatusCode::InvalidArgument;
+    }
+    if vertex_count > 0 && vertices_ptr.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let vcount = vertex_count as usize;
+    let vertices: Vec<Vec2> = if vcount == 0 {
+        Vec::new()
+    } else {
+        let raw = unsafe { std::slice::from_raw_parts(vertices_ptr, vcount * 2) };
+        raw.chunks_exact(2).map(|c| Vec2::new(c[0], c[1])).collect()
+    };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.add_component(e, Collider2D::Polygon { vertices });
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Write the number of vertices on the entity's polygon collider to
+/// `out_count`. If the collider is not a polygon, writes 0.
+///
+/// # Safety
+///
+/// `out_count` must point to a valid, writable `i32`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
+    entity: FfiEntity,
+    out_count: *mut i32,
+) -> StatusCode {
+    if out_count.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Collider2D>(e) {
+            Some(Collider2D::Polygon { vertices }) => {
+                unsafe { *out_count = vertices.len() as i32 };
+                StatusCode::Ok
+            }
+            Some(_) => {
+                unsafe { *out_count = 0 };
+                set_last_error("collider is not a Polygon");
+                StatusCode::ComponentNotFound
+            }
+            None => {
+                unsafe { *out_count = 0 };
+                set_last_error("entity has no Collider2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Copy up to `max_vertex_count` `(x, y)` pairs from the entity's polygon
+/// collider into `out_buf` and return the number of vertices written. Returns
+/// 0 if the collider is not a polygon or the entity is invalid.
+///
+/// # Safety
+///
+/// `out_buf` must point to a writable array of at least `max_vertex_count * 2`
+/// `f32` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
+    entity: FfiEntity,
+    out_buf: *mut f32,
+    max_vertex_count: i32,
+) -> i32 {
+    if out_buf.is_null() || max_vertex_count <= 0 {
+        return 0;
+    }
+    let cap = max_vertex_count as usize;
+    let written = with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            return 0_usize;
+        }
+        match world.get_component::<Collider2D>(e) {
+            Some(Collider2D::Polygon { vertices }) => {
+                let count = vertices.len().min(cap);
+                for (i, v) in vertices.iter().take(count).enumerate() {
+                    unsafe {
+                        *out_buf.add(i * 2) = v.x;
+                        *out_buf.add(i * 2 + 1) = v.y;
+                    }
+                }
+                count
+            }
+            _ => 0,
+        }
+    });
+    written.unwrap_or(0) as i32
+}
+
+/// Read the entity's `Collider2D::Edge` data into `out`.
+/// Returns `ComponentNotFound` if the collider is not an Edge.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiEdgeCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_edge_collider_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiEdgeCollider2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Collider2D>(e) {
+            Some(Collider2D::Edge { a, b }) => {
+                unsafe {
+                    *out = FfiEdgeCollider2D {
+                        a: vec2_to_ffi(*a),
+                        b: vec2_to_ffi(*b),
+                    }
+                };
+                StatusCode::Ok
+            }
+            Some(_) => {
+                set_last_error("collider is not an Edge");
+                StatusCode::ComponentNotFound
+            }
+            None => {
+                set_last_error("entity has no Collider2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Replace the entity's `Collider2D` with `Edge`.
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiEdgeCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_edge_collider_2d_set(
+    entity: FfiEntity,
+    data: *const FfiEdgeCollider2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.add_component(
+            e,
+            Collider2D::Edge {
+                a: vec2_from_ffi(ffi.a),
+                b: vec2_from_ffi(ffi.b),
             },
         );
         StatusCode::Ok

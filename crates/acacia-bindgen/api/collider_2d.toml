@@ -28,6 +28,26 @@ fields = [
     { name = "half_extents", type = "Vec2" },
 ]
 
+[[types]]
+name = "CapsuleCollider2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiCapsuleCollider2D"
+fields = [
+    { name = "half_height", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[types]]
+name = "EdgeCollider2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiEdgeCollider2D"
+fields = [
+    { name = "a", type = "Vec2" },
+    { name = "b", type = "Vec2" },
+]
+
 [[functions]]
 name = "acacia_collider_2d_get_type"
 returns = "StatusCode"
@@ -35,7 +55,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut u8" },
 ]
-doc = "Get the 2D collider shape discriminant (0 = Circle, 1 = Box)."
+doc = "Get the 2D collider shape discriminant (0 = Circle, 1 = Box, 2 = Capsule, 3 = Polygon, 4 = Edge)."
 
 [[functions]]
 name = "acacia_collider_props_2d_get"
@@ -90,3 +110,68 @@ params = [
     { name = "data", type = "*const BoxCollider2D" },
 ]
 doc = "Write box collider shape data."
+
+[[functions]]
+name = "acacia_capsule_collider_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut CapsuleCollider2D" },
+]
+doc = "Read capsule collider shape data (capsule axis is local Y)."
+
+[[functions]]
+name = "acacia_capsule_collider_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const CapsuleCollider2D" },
+]
+doc = "Write capsule collider shape data (capsule axis is local Y)."
+
+[[functions]]
+name = "acacia_polygon_collider_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "vertices_ptr", type = "*const f32" },
+    { name = "vertex_count", type = "i32" },
+]
+doc = "Set a convex polygon collider from a contiguous (x, y) f32 vertex buffer. Vertices must be convex and supplied in counter-clockwise order."
+
+[[functions]]
+name = "acacia_polygon_collider_2d_get_vertex_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Query the number of vertices on the entity's polygon collider; writes 0 when the collider is not a polygon."
+
+[[functions]]
+name = "acacia_polygon_collider_2d_get_vertices"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_buf", type = "*mut f32" },
+    { name = "max_vertex_count", type = "i32" },
+]
+doc = "Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon)."
+
+[[functions]]
+name = "acacia_edge_collider_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut EdgeCollider2D" },
+]
+doc = "Read edge (line-segment) collider shape data."
+
+[[functions]]
+name = "acacia_edge_collider_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const EdgeCollider2D" },
+]
+doc = "Write edge (line-segment) collider shape data."
