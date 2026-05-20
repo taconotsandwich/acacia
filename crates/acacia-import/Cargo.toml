@@ -12,10 +12,14 @@ acacia-gltf = { path = "../acacia-gltf" }
 acacia-fbx = { path = "../acacia-fbx" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
+acacia-node = { path = "../acacia-node" }
+acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 thiserror.workspace = true
 serde_json.workspace = true
+uuid.workspace = true
+tracing.workspace = true
 zstd.workspace = true
 quick-xml = "0.39"
 flate2 = "1"

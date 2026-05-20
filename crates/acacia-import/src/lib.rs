@@ -19,6 +19,7 @@ pub mod sprite_sheet_importer;
 pub mod sprite_slicing;
 pub mod systems;
 pub mod tiled_map;
+pub mod tiled_map_importer;
 pub mod tileset_importer;
 pub mod tileset_settings;
 pub mod watcher;
@@ -42,6 +43,7 @@ pub use tiled_map::{
     ObjectShape, Orientation, PropertyValue, RenderOrder, TileDef, TileLayer, TiledMap,
     TiledObject, TiledParseError, TilesetImage, TilesetRef,
 };
+pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_VERSION};
 pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_VERSION};
 pub use tileset_settings::{
     merge_with_defaults, slice_grid, to_stored_tileset, GridParams, SimpleCollision, SlicedTile,
