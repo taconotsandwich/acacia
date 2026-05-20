@@ -23,7 +23,8 @@ use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
 use crate::components::{
-    BodyType, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D, Rigidbody2D, World2DId,
+    BodyType, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D, Joint2D, JointMotor2D,
+    JointType2D, Rigidbody2D, World2DId,
 };
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::queries::{PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
@@ -44,6 +45,12 @@ pub const FORCE_MODE_2D_IMPULSE: u8 = 1;
 
 pub const INTERPOLATION_2D_NONE: u8 = 0;
 pub const INTERPOLATION_2D_INTERPOLATE: u8 = 1;
+
+pub const JOINT_TYPE_2D_FIXED: u8 = 0;
+pub const JOINT_TYPE_2D_REVOLUTE: u8 = 1;
+pub const JOINT_TYPE_2D_PRISMATIC: u8 = 2;
+pub const JOINT_TYPE_2D_DISTANCE: u8 = 3;
+pub const JOINT_TYPE_2D_SPRING: u8 = 4;
 
 /// FFI-safe view of `Rigidbody2D`. Layout matches the generated `FfiRigidbody2D`
 /// in `bindings/output/ffi_types.rs` (size 28, alignment 4).
@@ -1818,6 +1825,296 @@ pub unsafe extern "C" fn acacia_physics_2d_point_inside(
     match hits {
         Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
         None => 0,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Joint2D FFI
+// ---------------------------------------------------------------------------
+
+/// FFI-safe view of `Joint2D`. Layout matches the generated `FfiJoint2D` in
+/// `bindings/output/ffi_types.rs`. Mirrors the 3D `FfiJoint` (minus the Z
+/// components and `Spherical`/`Generic` variants).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiJoint2D {
+    pub connected_entity: u64,
+    pub joint_type: u8,
+    pub anchor_a_x: f32,
+    pub anchor_a_y: f32,
+    pub anchor_b_x: f32,
+    pub anchor_b_y: f32,
+    pub axis_x: f32,
+    pub axis_y: f32,
+    pub min_limit: f32,
+    pub max_limit: f32,
+    pub stiffness: f32,
+    pub damping: f32,
+    pub max_force: f32,
+    pub break_force: f32,
+    pub break_torque: f32,
+    pub enable_collision: u8,
+    pub has_limits: u8,
+    pub has_motor: u8,
+}
+
+fn joint_type_to_u8(jt: &JointType2D) -> u8 {
+    match jt {
+        JointType2D::Fixed => JOINT_TYPE_2D_FIXED,
+        JointType2D::Revolute { .. } => JOINT_TYPE_2D_REVOLUTE,
+        JointType2D::Prismatic { .. } => JOINT_TYPE_2D_PRISMATIC,
+        JointType2D::Distance { .. } => JOINT_TYPE_2D_DISTANCE,
+        JointType2D::Spring { .. } => JOINT_TYPE_2D_SPRING,
+    }
+}
+
+fn joint_to_ffi(joint: &Joint2D) -> FfiJoint2D {
+    let mut ffi = FfiJoint2D {
+        connected_entity: FfiEntity::from(joint.body_b).0,
+        joint_type: joint_type_to_u8(&joint.joint_type),
+        anchor_a_x: joint.anchor_a.x,
+        anchor_a_y: joint.anchor_a.y,
+        anchor_b_x: joint.anchor_b.x,
+        anchor_b_y: joint.anchor_b.y,
+        axis_x: 1.0,
+        axis_y: 0.0,
+        min_limit: 0.0,
+        max_limit: 0.0,
+        stiffness: 0.0,
+        damping: 0.0,
+        max_force: f32::MAX,
+        break_force: joint.break_force.unwrap_or(f32::MAX),
+        break_torque: joint.break_torque.unwrap_or(f32::MAX),
+        enable_collision: u8::from(joint.enable_collision),
+        has_limits: 0,
+        has_motor: 0,
+    };
+    match &joint.joint_type {
+        JointType2D::Fixed => {}
+        JointType2D::Revolute { limits, motor } => {
+            if let Some((min, max)) = limits {
+                ffi.has_limits = 1;
+                ffi.min_limit = *min;
+                ffi.max_limit = *max;
+            }
+            if let Some(m) = motor {
+                ffi.has_motor = 1;
+                ffi.stiffness = m.stiffness;
+                ffi.damping = m.damping;
+                ffi.max_force = m.max_force;
+            }
+        }
+        JointType2D::Prismatic {
+            axis,
+            limits,
+            motor,
+        } => {
+            ffi.axis_x = axis.x;
+            ffi.axis_y = axis.y;
+            if let Some((min, max)) = limits {
+                ffi.has_limits = 1;
+                ffi.min_limit = *min;
+                ffi.max_limit = *max;
+            }
+            if let Some(m) = motor {
+                ffi.has_motor = 1;
+                ffi.stiffness = m.stiffness;
+                ffi.damping = m.damping;
+                ffi.max_force = m.max_force;
+            }
+        }
+        JointType2D::Distance { max_distance } => {
+            ffi.max_limit = *max_distance;
+        }
+        JointType2D::Spring {
+            rest_length,
+            stiffness,
+            damping,
+        } => {
+            ffi.min_limit = *rest_length;
+            ffi.stiffness = *stiffness;
+            ffi.damping = *damping;
+        }
+    }
+    ffi
+}
+
+fn ffi_to_joint(ffi: FfiJoint2D) -> Joint2D {
+    let joint_type = match ffi.joint_type {
+        JOINT_TYPE_2D_REVOLUTE => JointType2D::Revolute {
+            limits: if ffi.has_limits != 0 {
+                Some((ffi.min_limit, ffi.max_limit))
+            } else {
+                None
+            },
+            motor: if ffi.has_motor != 0 {
+                Some(JointMotor2D {
+                    stiffness: ffi.stiffness,
+                    damping: ffi.damping,
+                    max_force: ffi.max_force,
+                    ..Default::default()
+                })
+            } else {
+                None
+            },
+        },
+        JOINT_TYPE_2D_PRISMATIC => JointType2D::Prismatic {
+            axis: Vec2::new(ffi.axis_x, ffi.axis_y),
+            limits: if ffi.has_limits != 0 {
+                Some((ffi.min_limit, ffi.max_limit))
+            } else {
+                None
+            },
+            motor: if ffi.has_motor != 0 {
+                Some(JointMotor2D {
+                    stiffness: ffi.stiffness,
+                    damping: ffi.damping,
+                    max_force: ffi.max_force,
+                    ..Default::default()
+                })
+            } else {
+                None
+            },
+        },
+        JOINT_TYPE_2D_DISTANCE => JointType2D::Distance {
+            max_distance: ffi.max_limit,
+        },
+        JOINT_TYPE_2D_SPRING => JointType2D::Spring {
+            rest_length: ffi.min_limit,
+            stiffness: ffi.stiffness,
+            damping: ffi.damping,
+        },
+        _ => JointType2D::Fixed,
+    };
+
+    Joint2D {
+        // body_a is the joint-owning entity in C# usage; the script-side
+        // model is "the entity owning the Joint component is body_a, and
+        // ConnectedBody (body_b) is what's exposed in the FFI struct". The
+        // Rust set helper restores body_a from the live component when
+        // updating, so the placeholder here is harmless.
+        body_a: Entity::from(FfiEntity(0)),
+        body_b: Entity::from(FfiEntity(ffi.connected_entity)),
+        joint_type,
+        anchor_a: Vec2::new(ffi.anchor_a_x, ffi.anchor_a_y),
+        anchor_b: Vec2::new(ffi.anchor_b_x, ffi.anchor_b_y),
+        break_force: if ffi.break_force >= f32::MAX {
+            None
+        } else {
+            Some(ffi.break_force)
+        },
+        break_torque: if ffi.break_torque >= f32::MAX {
+            None
+        } else {
+            Some(ffi.break_torque)
+        },
+        enable_collision: ffi.enable_collision != 0,
+        broken: false,
+    }
+}
+
+/// Read the entity's `Joint2D` into `out`.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiJoint2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_joint_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiJoint2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Joint2D>(e) {
+            Some(joint) => {
+                unsafe { *out = joint_to_ffi(joint) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no Joint2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Write the entity's `Joint2D`. Adds the component if missing. The
+/// `body_a` field is preserved from any pre-existing `Joint2D` on the entity
+/// (the FFI struct does not carry it — the script-side model is that
+/// `body_a` is the joint-owning entity itself).
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiJoint2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_joint_2d_set(
+    entity: FfiEntity,
+    data: *const FfiJoint2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let mut new_joint = ffi_to_joint(ffi);
+        // Preserve body_a from the existing component, falling back to the
+        // joint entity itself (matches the script-side model).
+        new_joint.body_a = world
+            .get_component::<Joint2D>(e)
+            .map(|prev| prev.body_a)
+            .unwrap_or(e);
+        world.add_component(e, new_joint);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Remove the `Joint2D` component from an entity.
+///
+/// # Safety
+///
+/// The world pointer must be set before calling.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_joint_2d_remove(entity: FfiEntity) -> StatusCode {
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.remove_component::<Joint2D>(e);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
     }
 }
 

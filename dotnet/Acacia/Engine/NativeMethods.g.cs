@@ -1176,6 +1176,18 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_joint_remove(Entity entity);
 
+    /// <summary>Read the Joint2D component from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_joint_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the Joint2D component on an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_joint_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Remove the Joint2D component from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_joint_2d_remove(Entity entity);
+
     /// <summary>Get a layer index by name. Returns -1 if not found.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_layer_get_by_name(IntPtr name_ptr, int name_len);

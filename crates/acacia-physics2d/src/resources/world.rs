@@ -14,7 +14,8 @@ use crate::components::{
 };
 use crate::conversions::pose_from_pos_angle;
 use crate::events::{
-    CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,
+    CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D,
+    TriggerEventKind2D,
 };
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::queries::{
@@ -54,6 +55,9 @@ pub struct PhysicsWorld2D {
     pub(crate) body_to_entity: HashMap<RigidBodyHandle, Entity>,
     pub(crate) entity_to_collider: HashMap<Entity, ColliderHandle>,
     pub(crate) collider_to_entity: HashMap<ColliderHandle, Entity>,
+    /// ECS entity → rapier impulse-joint handle. The joint entity is distinct
+    /// from `body_a` / `body_b`; it owns the `Joint2D` component.
+    pub(crate) entity_to_joint: HashMap<Entity, ImpulseJointHandle>,
 
     /// Currently active contact pairs (sorted by raw entity id). Maintained
     /// across ticks so `collect_events` can derive Enter / Stay / Exit by
@@ -65,6 +69,8 @@ pub struct PhysicsWorld2D {
     /// publish system (or `PhysicsWorld2D::drain_collision_events`).
     pub(crate) pending_collision_events: Vec<CollisionEvent2D>,
     pub(crate) pending_trigger_events: Vec<TriggerEvent2D>,
+    /// Filled by the joint-break-check system, drained by the publish system.
+    pub(crate) pending_joint_break_events: Vec<JointBreakEvent2D>,
 }
 
 impl PhysicsWorld2D {
@@ -85,10 +91,12 @@ impl PhysicsWorld2D {
             body_to_entity: HashMap::new(),
             entity_to_collider: HashMap::new(),
             collider_to_entity: HashMap::new(),
+            entity_to_joint: HashMap::new(),
             active_collisions: HashSet::new(),
             active_triggers: HashSet::new(),
             pending_collision_events: Vec::new(),
             pending_trigger_events: Vec::new(),
+            pending_joint_break_events: Vec::new(),
         }
     }
 
@@ -157,6 +165,46 @@ impl PhysicsWorld2D {
 
     pub fn collider_count(&self) -> usize {
         self.entity_to_collider.len()
+    }
+
+    /// Number of impulse joints currently tracked in this world.
+    pub fn joint_count(&self) -> usize {
+        self.entity_to_joint.len()
+    }
+
+    /// Look up the rapier joint handle for a `Joint2D`-bearing entity.
+    pub fn lookup_joint(&self, entity: Entity) -> Option<ImpulseJointHandle> {
+        self.entity_to_joint.get(&entity).copied()
+    }
+
+    /// Returns whether the given entity currently owns a live rapier joint.
+    pub fn has_joint(&self, entity: Entity) -> bool {
+        self.entity_to_joint.contains_key(&entity)
+    }
+
+    /// Insert a rapier impulse joint and record the entity ↔ handle mapping.
+    pub fn insert_joint(
+        &mut self,
+        entity: Entity,
+        body_a: RigidBodyHandle,
+        body_b: RigidBodyHandle,
+        joint: impl Into<GenericJoint>,
+    ) -> ImpulseJointHandle {
+        let handle = self.impulse_joint_set.insert(body_a, body_b, joint, true);
+        self.entity_to_joint.insert(entity, handle);
+        handle
+    }
+
+    /// Remove the rapier joint owned by an entity, if any.
+    pub fn remove_joint(&mut self, entity: Entity) {
+        if let Some(handle) = self.entity_to_joint.remove(&entity) {
+            self.impulse_joint_set.remove(handle, true);
+        }
+    }
+
+    /// Drain pending joint-break events accumulated since the last drain.
+    pub fn drain_joint_break_events(&mut self) -> Vec<JointBreakEvent2D> {
+        std::mem::take(&mut self.pending_joint_break_events)
     }
 
     pub fn tracked_entities(&self) -> Vec<Entity> {
@@ -231,7 +279,14 @@ impl PhysicsWorld2D {
         }
     }
 
-    /// Drop bodies / colliders for entities not in `alive`.
+    /// Drop bodies / colliders / joints for entities not in `alive`. Joints
+    /// whose `entity_a` or `entity_b` is removed are dropped by rapier
+    /// transitively (via `remove_body`'s `impulse_joint_set` argument); here
+    /// we additionally:
+    /// - Drop joint mappings for joint-owning entities that are themselves no
+    ///   longer alive.
+    /// - Walk `entity_to_joint` and remove any entries whose rapier handle is
+    ///   no longer valid (those bodies were transitively removed above).
     pub fn cleanup_dead(&mut self, alive: &HashSet<Entity>) {
         let tracked: Vec<Entity> = self.entity_to_body.keys().copied().collect();
         for e in tracked {
@@ -245,6 +300,17 @@ impl PhysicsWorld2D {
                 self.remove_collider(e);
             }
         }
+        // Drop joint entries whose owning ECS entity no longer exists.
+        let tracked_joints: Vec<Entity> = self.entity_to_joint.keys().copied().collect();
+        for e in tracked_joints {
+            if !alive.contains(&e) {
+                self.remove_joint(e);
+            }
+        }
+        // Drop any joint mapping whose rapier handle was transitively removed
+        // when one of its bodies was despawned.
+        self.entity_to_joint
+            .retain(|_, handle| self.impulse_joint_set.get(*handle).is_some());
     }
 
     /// Create or update the rapier body and (optional) collider for an entity.

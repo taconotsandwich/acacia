@@ -281,6 +281,38 @@ internal struct FfiJoint
     public byte HasMotor;
 }
 
+public enum JointType2D : byte
+{
+    Fixed = 0,
+    Revolute = 1,
+    Prismatic = 2,
+    Distance = 3,
+    Spring = 4,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiJoint2D
+{
+    public ulong ConnectedEntity;
+    public JointType2D JointType;
+    public float AnchorAX;
+    public float AnchorAY;
+    public float AnchorBX;
+    public float AnchorBY;
+    public float AxisX;
+    public float AxisY;
+    public float MinLimit;
+    public float MaxLimit;
+    public float Stiffness;
+    public float Damping;
+    public float MaxForce;
+    public float BreakForce;
+    public float BreakTorque;
+    public byte EnableCollision;
+    public byte HasLimits;
+    public byte HasMotor;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiLayers2D
 {

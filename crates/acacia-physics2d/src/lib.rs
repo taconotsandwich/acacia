@@ -26,11 +26,12 @@ pub mod systems;
 
 pub use app_ext::{App2DPhysicsExt, App2DQueriesExt};
 pub use components::{
-    BodyType, Collider2D, ColliderProps2D, CombineMode2D, ForceMode2D, Interpolation2D,
-    PhysicsMaterial2D, PrevGlobalTransform2D, Rigidbody2D, World2DId,
+    BodyType, Collider2D, ColliderProps2D, CombineMode2D, ForceMode2D, Interpolation2D, Joint2D,
+    JointMotor2D, JointType2D, PhysicsMaterial2D, PrevGlobalTransform2D, Rigidbody2D, World2DId,
 };
 pub use events::{
-    CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,
+    CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D,
+    TriggerEventKind2D,
 };
 pub use layers::{CollisionMatrix2D, Layers2D};
 pub use node_descriptors::{
@@ -43,6 +44,6 @@ pub use resources::{
     ForceBuffer2D, ForceEntry2D, Physics2DConfig, PhysicsWorld2D, PhysicsWorlds2D, SimulationMode,
 };
 pub use systems::{
-    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
-    physics_writeback_2d,
+    joint_break_check_2d, joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d,
+    physics_step_2d, physics_sync_2d, physics_writeback_2d,
 };

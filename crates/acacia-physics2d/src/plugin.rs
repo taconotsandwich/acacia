@@ -6,9 +6,9 @@ use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
 use crate::components::{
-    Collider2D, ColliderProps2D, PrevGlobalTransform2D, Rigidbody2D, World2DId,
+    Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D, World2DId,
 };
-use crate::events::{CollisionEvent2D, TriggerEvent2D};
+use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::node_descriptors::{
     register_collider_descriptor_2d, register_collider_props_descriptor_2d,
@@ -16,8 +16,8 @@ use crate::node_descriptors::{
 };
 use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorlds2D};
 use crate::systems::{
-    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
-    physics_writeback_2d,
+    joint_break_check_2d, joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d,
+    physics_step_2d, physics_sync_2d, physics_writeback_2d,
 };
 
 pub struct Physics2DPlugin;
@@ -65,6 +65,7 @@ impl Plugin for Physics2DPlugin {
         app.world
             .register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
         app.world.register_component::<Layers2D>("Layers2D");
+        app.world.register_component::<Joint2D>("Joint2D");
 
         if let Err(err) = Self::try_register_node_components(app) {
             tracing::warn!("{err}");
@@ -83,13 +84,26 @@ impl Plugin for Physics2DPlugin {
         app.add_resource(CollisionMatrix2D::default());
         app.add_event::<CollisionEvent2D>();
         app.add_event::<TriggerEvent2D>();
+        app.add_event::<JointBreakEvent2D>();
 
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsCleanup2D", physics_cleanup_2d);
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsSync2D", physics_sync_2d);
+        // JointSync2D shares the PhysicsSync2D set, matching the 3D ordering
+        // where `joint_sync` is registered into `PhysicsSync` (see
+        // `crates/acacia-physics/src/plugin.rs`).
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsSync2D", joint_sync_2d);
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsStep2D", physics_step_2d);
+        // JointBreakCheck2D lives in its own set between Step and Writeback,
+        // mirroring 3D's `PhysicsJointBreak` set placement.
+        app.schedule.add_system_to_set(
+            Phase::FixedUpdate,
+            "PhysicsJointBreak2D",
+            joint_break_check_2d,
+        );
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             "PhysicsWriteback2D",
@@ -105,8 +119,16 @@ impl Plugin for Physics2DPlugin {
             .configure_set_order(Phase::FixedUpdate, "PhysicsCleanup2D", "PhysicsSync2D");
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "PhysicsSync2D", "PhysicsStep2D");
-        app.schedule
-            .configure_set_order(Phase::FixedUpdate, "PhysicsStep2D", "PhysicsWriteback2D");
+        app.schedule.configure_set_order(
+            Phase::FixedUpdate,
+            "PhysicsStep2D",
+            "PhysicsJointBreak2D",
+        );
+        app.schedule.configure_set_order(
+            Phase::FixedUpdate,
+            "PhysicsJointBreak2D",
+            "PhysicsWriteback2D",
+        );
         app.schedule.configure_set_order(
             Phase::FixedUpdate,
             "PhysicsWriteback2D",
