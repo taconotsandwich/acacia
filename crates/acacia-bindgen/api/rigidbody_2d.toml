@@ -1,0 +1,125 @@
+[[types]]
+name = "BVec2"
+kind = "struct"
+generate_ffi = true
+public = true
+fields = [
+    { name = "x", type = "u8" },
+    { name = "y", type = "u8" },
+]
+
+[[types]]
+name = "Rigidbody2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiRigidbody2D"
+fields = [
+    { name = "gravity_scale", type = "f32" },
+    { name = "linear_damping", type = "f32" },
+    { name = "angular_damping", type = "f32" },
+    { name = "mass_override", type = "f32" },
+    { name = "world_id", type = "u32" },
+    { name = "freeze_position", type = "BVec2" },
+    { name = "body_type", type = "BodyType" },
+    { name = "freeze_rotation", type = "u8" },
+    { name = "ccd_enabled", type = "u8" },
+    { name = "has_mass_override", type = "u8" },
+    { name = "interpolation", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_rigidbody_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Rigidbody2D" },
+]
+doc = "Read the Rigidbody2D component from an entity."
+
+[[functions]]
+name = "acacia_rigidbody_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Rigidbody2D" },
+]
+doc = "Write the Rigidbody2D component on an entity."
+
+[[functions]]
+name = "acacia_rigidbody_2d_apply_force"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "force", type = "*const Vec2" },
+    { name = "mode", type = "u8" },
+]
+doc = "Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse."
+
+[[functions]]
+name = "acacia_rigidbody_2d_apply_impulse"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "impulse", type = "*const Vec2" },
+]
+doc = "Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse)."
+
+[[functions]]
+name = "acacia_rigidbody_2d_apply_torque"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "torque", type = "f32" },
+]
+doc = "Apply a continuous torque to the rigidbody (scalar in 2D)."
+
+[[functions]]
+name = "acacia_rigidbody_2d_apply_torque_impulse"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "impulse", type = "f32" },
+]
+doc = "Apply an instant torque impulse to the rigidbody (scalar in 2D)."
+
+[[functions]]
+name = "acacia_rigidbody_2d_get_linear_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read the linear velocity of the rigidbody from the live rapier body."
+
+[[functions]]
+name = "acacia_rigidbody_2d_set_linear_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "velocity", type = "*const Vec2" },
+]
+doc = "Set the linear velocity of the rigidbody on the live rapier body."
+
+[[functions]]
+name = "acacia_rigidbody_2d_get_angular_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the angular velocity of the rigidbody (scalar in 2D)."
+
+[[functions]]
+name = "acacia_rigidbody_2d_set_angular_velocity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "velocity", type = "f32" },
+]
+doc = "Set the angular velocity of the rigidbody (scalar in 2D)."
+
+[[functions]]
+name = "acacia_rigidbody_2d_wake_up"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Wake up a sleeping rigidbody."

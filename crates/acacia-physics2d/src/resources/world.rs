@@ -100,6 +100,49 @@ impl PhysicsWorld2D {
         self.entity_to_collider.get(&entity).copied()
     }
 
+    /// Borrow the live rapier `RigidBody` for an entity, if it has one.
+    pub fn get_body(&self, entity: Entity) -> Option<&RigidBody> {
+        let handle = self.lookup_body(entity)?;
+        self.rigid_body_set.get(handle)
+    }
+
+    /// Mutably borrow the live rapier `RigidBody` for an entity, if it has one.
+    pub fn get_body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
+        let handle = self.lookup_body(entity)?;
+        self.rigid_body_set.get_mut(handle)
+    }
+
+    /// Read the linear velocity of an entity's rigid body.
+    pub fn linear_velocity(&self, entity: Entity) -> Option<Vec2> {
+        self.get_body(entity).map(|b| b.linvel())
+    }
+
+    /// Read the angular velocity (scalar in 2D) of an entity's rigid body.
+    pub fn angular_velocity(&self, entity: Entity) -> Option<f32> {
+        self.get_body(entity).map(|b| b.angvel())
+    }
+
+    /// Set the linear velocity of an entity's rigid body.
+    pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2) {
+        if let Some(body) = self.get_body_mut(entity) {
+            body.set_linvel(velocity, true);
+        }
+    }
+
+    /// Set the angular velocity (scalar in 2D) of an entity's rigid body.
+    pub fn set_angular_velocity(&mut self, entity: Entity, velocity: f32) {
+        if let Some(body) = self.get_body_mut(entity) {
+            body.set_angvel(velocity, true);
+        }
+    }
+
+    /// Wake up a sleeping rigid body.
+    pub fn wake_up(&mut self, entity: Entity) {
+        if let Some(body) = self.get_body_mut(entity) {
+            body.wake_up(true);
+        }
+    }
+
     pub fn body_count(&self) -> usize {
         self.entity_to_body.len()
     }

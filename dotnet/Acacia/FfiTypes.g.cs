@@ -119,6 +119,27 @@ internal struct FfiConeCollider
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiColliderProps2D
+{
+    public Vec2 Offset;
+    public float Density;
+    public float ContactSkin;
+    public byte IsTrigger;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiCircleCollider2D
+{
+    public float Radius;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiBoxCollider2D
+{
+    public Vec2 HalfExtents;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiContactPoint
 {
     public float PositionX;
@@ -246,6 +267,12 @@ internal struct FfiJoint
     public byte HasMotor;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiLayers2D
+{
+    public uint Bits;
+}
+
 public enum LightType : byte
 {
     Directional = 0,
@@ -357,6 +384,27 @@ internal struct FfiRaycastHit
     public ulong Entity;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPhysicsQuery2D
+{
+    public uint LayerMask;
+    public byte TriggerMode;
+    public byte HasIgnore;
+    public byte Reserved0;
+    public byte Reserved1;
+    public ulong IgnoreEntity;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRaycastHit2D
+{
+    public Vec2 Point;
+    public Vec2 Normal;
+    public float Distance;
+    public uint Padding;
+    public ulong Entity;
+}
+
 public enum BodyType : byte
 {
     Dynamic = 0,
@@ -384,6 +432,29 @@ internal struct FfiRigidbody
     public BodyType BodyType;
     public byte CcdEnabled;
     public byte HasMassOverride;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct BVec2
+{
+    public byte X;
+    public byte Y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRigidbody2D
+{
+    public float GravityScale;
+    public float LinearDamping;
+    public float AngularDamping;
+    public float MassOverride;
+    public uint WorldId;
+    public BVec2 FreezePosition;
+    public BodyType BodyType;
+    public byte FreezeRotation;
+    public byte CcdEnabled;
+    public byte HasMassOverride;
+    public byte Interpolation;
 }
 
 [StructLayout(LayoutKind.Sequential)]
