@@ -398,12 +398,14 @@ dependencies = [
 name = "acacia-light2d"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
- "acacia-render",
- "acacia-sprite",
+ "acacia-node",
  "glam 0.30.10",
+ "serde",
+ "toml",
 ]
 
 [[package]]
