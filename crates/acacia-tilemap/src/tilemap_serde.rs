@@ -245,4 +245,42 @@ mod tests {
         let err = (d.deserialize_fn)(&mut world, e, &toml::Value::Integer(7)).unwrap_err();
         assert!(matches!(err, NodeError::ComponentDeserialize { .. }));
     }
+
+    #[test]
+    fn deserialize_from_canonical_toml_text() {
+        // Parses the exact TOML schema documented in this module's header
+        // comment from a literal string, then runs the descriptor's
+        // `deserialize_fn` against the resulting `toml::Value`. Catches
+        // regressions where the documented on-disk format and the
+        // descriptor's field names drift apart.
+        let mut world = World::new();
+        world.register_component::<Tilemap>("Tilemap");
+        let mut registry = NodeComponentRegistry::new();
+        register_tilemap_descriptor(&mut registry);
+
+        let tileset_id = AssetId::new();
+        let tile_data_id = AssetId::new();
+        let toml_text = format!(
+            r#"
+Tileset = "{tileset_id}"
+SizeX = 8
+SizeY = 4
+TileData = "{tile_data_id}"
+SortLayer = 1
+SortOrder = -2
+"#
+        );
+        let value: toml::Value = toml::from_str(&toml_text).expect("parse canonical TOML");
+
+        let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+        let entity = world.spawn();
+        (d.deserialize_fn)(&mut world, entity, &value).expect("deserialize");
+
+        let m = world.get_component::<Tilemap>(entity).unwrap();
+        assert_eq!(m.tileset.id(), tileset_id);
+        assert_eq!(m.tile_data.id(), tile_data_id);
+        assert_eq!(m.size, UVec2::new(8, 4));
+        assert_eq!(m.sort_layer, 1);
+        assert_eq!(m.sort_order, -2);
+    }
 }

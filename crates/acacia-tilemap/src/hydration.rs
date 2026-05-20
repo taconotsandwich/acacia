@@ -127,11 +127,19 @@ mod tests {
     }
 
     #[test]
-    fn no_op_when_tilemap_is_empty_grid() {
+    fn skips_empty_tilemap_even_when_payload_is_present() {
+        // Tilemap grid is size-zero, so `is_empty()` returns true and the
+        // early-skip in `hydrate_tilemap_tiles_system` must fire. To prove
+        // the skip is actually executed (rather than the system "happening
+        // to do nothing" because both sides are zero-length), give the
+        // handle a non-empty payload. A non-skip code path would either
+        // panic in `apply_tile_data` (length mismatch: tiles.len() == 0,
+        // data.len() == 4) or silently corrupt the grid; either way the
+        // post-hydration `tiles.is_empty()` would be false. With the skip,
+        // tiles stays empty.
         let mut world = World::new();
         world.register_component::<Tilemap>("Tilemap");
-        // Loaded payload that happens to match the zero-size grid (empty).
-        let handle = make_loaded_tile_data_handle(Vec::new());
+        let handle = make_loaded_tile_data_handle(vec![Some(0); 4]);
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(handle, UVec2::ZERO));
 

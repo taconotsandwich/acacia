@@ -44,6 +44,26 @@ mod tests {
     }
 
     #[test]
+    fn tilemap_sort_key_round_trips_boundary_values() {
+        for (layer, order, atlas) in [
+            (0u8, i16::MIN, 0u32),
+            (u8::MAX, i16::MIN, 0),
+            (0, i16::MAX, 0),
+            (u8::MAX, i16::MAX, 0),
+            (0, 0, u32::MAX),
+        ] {
+            let key = encode_tilemap_sort_key(layer, order, atlas);
+            assert_eq!(decode_layer(key), layer, "layer round-trip");
+            assert_eq!(decode_order(key), order, "order round-trip");
+            // Atlas index above 24 bits is clamped by `sort_key::encode`; we
+            // assert the decode reflects the clamp rather than the raw input.
+            let expected_atlas = atlas.min(acacia_sprite::sort_key::MAX_ATLAS_INDEX);
+            assert_eq!(decode_atlas(key), expected_atlas, "atlas round-trip");
+            assert!(!decode_translucent(key));
+        }
+    }
+
+    #[test]
     fn higher_layer_dominates_lower_atlas_index() {
         let layer0_max = encode_tilemap_sort_key(0, i16::MAX, u32::MAX);
         let layer1_min = encode_tilemap_sort_key(1, i16::MIN, 0);

@@ -15,7 +15,8 @@ use acacia_sprite::{
     Camera2D, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas, DEFAULT_PIXELS_PER_UNIT,
 };
 use acacia_tilemap::{
-    TileData, Tilemap, TilemapPlugin, TilemapPreparedFrame, TilemapRenderPlugin, Tileset,
+    CollectedTilemap, TileData, Tilemap, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
+    TilemapRenderPlugin, Tileset,
 };
 use glam::{UVec2, Vec2};
 
@@ -189,6 +190,24 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     app.add_plugin(TilemapPlugin);
     app.add_plugin(TilemapRenderPlugin);
 
+    // Pre-populate the prepared frame with a sentinel entry so the post-run
+    // assertion proves the clear path actually fired (rather than the
+    // resource defaulting to empty and the system never touching it).
+    let stale_handle = Handle::<Tileset>::new(AssetId::new());
+    app.world
+        .get_resource_mut::<TilemapPreparedFrame>()
+        .unwrap()
+        .tilemaps
+        .push(CollectedTilemap {
+            sort_key: 0,
+            info: TilemapInfo::default(),
+            tile_buffer: Vec::new(),
+            atlas_asset: AssetId::new(),
+            atlas_texture: None,
+            atlas_index: 0,
+            tileset: stale_handle,
+        });
+
     // Spawn a tilemap but no Camera2D — the prep system must clear the
     // frame and not panic.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
@@ -207,5 +226,75 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
         .world
         .get_resource::<TilemapPreparedFrame>()
         .expect("prepared frame");
-    assert!(frame.is_empty());
+    assert!(
+        frame.is_empty(),
+        "no-camera path must clear the prepared frame, sentinel still present"
+    );
+}
+
+#[test]
+fn prepared_frame_is_sorted_across_multiple_tilemaps() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(ScreenSize {
+        width: 256,
+        height: 256,
+    });
+    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapRenderPlugin);
+
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera2D::default());
+    app.world.add_component(camera, LocalTransform2D::default());
+    app.world
+        .add_component(camera, GlobalTransform2D::default());
+
+    // Spawn the foreground (higher sort_layer) tilemap FIRST. If the prep
+    // system forgot to call `sort_unstable_by_key`, the prepared frame
+    // would preserve insertion order with foreground before background.
+    let (ts_fg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
+    let td_fg = loaded_tile_data_handle(vec![Some(0); 4]);
+    let fg_tilemap = Tilemap::empty(ts_fg, td_fg, UVec2::new(2, 2), 5, 0);
+    let fg_entity = app.world.spawn();
+    app.world.add_component(fg_entity, fg_tilemap);
+    app.world
+        .add_component(fg_entity, LocalTransform2D::default());
+    app.world
+        .add_component(fg_entity, GlobalTransform2D::default());
+
+    let (ts_bg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
+    let td_bg = loaded_tile_data_handle(vec![Some(0); 4]);
+    let bg_tilemap = Tilemap::empty(ts_bg, td_bg, UVec2::new(2, 2), 1, 0);
+    let bg_entity = app.world.spawn();
+    app.world.add_component(bg_entity, bg_tilemap);
+    app.world
+        .add_component(bg_entity, LocalTransform2D::default());
+    app.world
+        .add_component(bg_entity, GlobalTransform2D::default());
+
+    app.run_once();
+
+    let frame = app
+        .world
+        .get_resource::<TilemapPreparedFrame>()
+        .expect("prepared frame");
+    assert_eq!(frame.tilemaps.len(), 2);
+    assert!(
+        frame.tilemaps[0].sort_key < frame.tilemaps[1].sort_key,
+        "lower sort_layer must come first; got keys {} then {}",
+        frame.tilemaps[0].sort_key,
+        frame.tilemaps[1].sort_key
+    );
+    // The background tilemap (sort_layer=1) must end up at index 0 even
+    // though the foreground (sort_layer=5) was spawned first.
+    assert_eq!(
+        acacia_sprite::sort_key::decode_layer(frame.tilemaps[0].sort_key),
+        1
+    );
+    assert_eq!(
+        acacia_sprite::sort_key::decode_layer(frame.tilemaps[1].sort_key),
+        5
+    );
 }

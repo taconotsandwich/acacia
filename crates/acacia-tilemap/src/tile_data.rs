@@ -134,8 +134,18 @@ mod tests {
 
     #[test]
     fn round_trip_through_to_bytes_and_load_preserves_tiles() {
+        // Include the maximum legal tile id (`EMPTY_TILE - 1`) so a future
+        // off-by-one in the sentinel check is caught.
         let original = TileData {
-            tiles: vec![Some(0), Some(1), None, Some(42), None, Some(1000)],
+            tiles: vec![
+                Some(0),
+                Some(1),
+                None,
+                Some(42),
+                None,
+                Some(1000),
+                Some(EMPTY_TILE - 1),
+            ],
         };
         let bytes = original.to_bytes().expect("encode");
         let mut ctx = LoadContext::new(AssetId::new());

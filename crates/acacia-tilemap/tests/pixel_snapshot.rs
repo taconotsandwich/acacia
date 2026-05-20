@@ -194,12 +194,39 @@ fn tilemap_pipeline_rasterises_red_tiles_into_framebuffer() {
             format: TARGET_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,
         },
     );
+    // Explicitly fill the output texture with a known clear colour (opaque
+    // black) so the "outside tilemap" assertion below isn't trusting wgpu's
+    // undefined-init behaviour for imported textures. `LoadOp::Load` in the
+    // tilemap_forward pass then preserves these bytes outside the
+    // tilemap's draw region.
+    let clear_pixels: Vec<u8> = (0..TARGET_W * TARGET_H)
+        .flat_map(|_| [0u8, 0, 0, 255])
+        .collect();
+    textures
+        .write(
+            &gpu,
+            output,
+            &clear_pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(TARGET_W * 4),
+                rows_per_image: Some(TARGET_H),
+            },
+            wgpu::Extent3d {
+                width: TARGET_W,
+                height: TARGET_H,
+                depth_or_array_layers: 1,
+            },
+        )
+        .expect("clear output texture");
+
     let atlas_handle = make_red_atlas_handle(&mut textures, &gpu);
     let tileset_handle = make_loaded_tileset(atlas_handle);
     let tile_data_handle = make_loaded_tile_data(vec![Some(0); 16]); // 4x4 all tile 0
@@ -288,20 +315,41 @@ fn tilemap_pipeline_rasterises_red_tiles_into_framebuffer() {
         )
         .expect("graph execute");
 
-    // Centre pixel (world origin) sits in the middle of the tilemap → red.
-    let centre = read_pixel(gpu_ref, &textures, output, TARGET_W / 2, TARGET_H / 2);
-    assert!(
-        centre[0] > 200 && centre[1] < 64 && centre[2] < 64,
-        "centre pixel after tilemap render = {centre:?}; expected red"
-    );
+    // Sample one pixel inside each of the four tilemap quadrants — the
+    // tilemap spans world [-1, 1]², so screen pixels in (8..24, 8..24)
+    // (the inner half of the 32×32 framebuffer) should all read red. A
+    // bug that rendered only some cells, or that flipped the grid origin,
+    // or that mis-mapped UVs onto a non-red atlas area, would surface as a
+    // black pixel here.
+    for &(x, y) in &[
+        (12u32, 12u32),               // quadrant min
+        (20, 12),                     // quadrant max-x
+        (12, 20),                     // quadrant max-y
+        (20, 20),                     // quadrant max
+        (TARGET_W / 2, TARGET_H / 2), // dead centre
+    ] {
+        let p = read_pixel(gpu_ref, &textures, output, x, y);
+        assert!(
+            p[0] > 200 && p[1] < 64 && p[2] < 64,
+            "pixel ({x}, {y}) = {p:?}; expected red (inside tilemap)"
+        );
+    }
 
-    // A pixel near the edge of the framebuffer sits OUTSIDE the tilemap
-    // (viewport extends to ±2, tilemap to ±1). Should be the clear colour
-    // (default LoadOp::Load over an uninitialised texture; the import
-    // semantics deliver transparent black on first use).
-    let corner = read_pixel(gpu_ref, &textures, output, 0, 0);
-    assert!(
-        corner[0] < 32 && corner[1] < 32 && corner[2] < 32,
-        "corner pixel = {corner:?}; expected dark (outside tilemap)"
-    );
+    // Sample several pixels OUTSIDE the tilemap (viewport extends to ±2,
+    // tilemap to ±1, so the outer ring of the 32×32 framebuffer is
+    // outside). These must stay at the explicit clear colour written
+    // before the graph ran.
+    for &(x, y) in &[
+        (0u32, 0u32),                 // top-left corner
+        (TARGET_W - 1, 0),            // top-right
+        (0, TARGET_H - 1),            // bottom-left
+        (TARGET_W - 1, TARGET_H - 1), // bottom-right
+        (TARGET_W / 2, 1),            // top centre
+    ] {
+        let p = read_pixel(gpu_ref, &textures, output, x, y);
+        assert!(
+            p[0] < 32 && p[1] < 32 && p[2] < 32,
+            "pixel ({x}, {y}) = {p:?}; expected the dark clear colour"
+        );
+    }
 }

@@ -176,4 +176,15 @@ mod tests {
     fn loader_advertises_tileset_extension() {
         assert_eq!(TilesetLoader.extensions(), &["tileset"]);
     }
+
+    #[test]
+    fn loader_rejects_valid_toml_missing_required_fields() {
+        // TOML parses fine but is missing `atlas` and `tile_size`. Should
+        // surface as `AssetError::Deserialize`, not a panic.
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TilesetLoader
+            .load(b"tiles = []\n", &mut ctx)
+            .expect_err("missing required fields must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
 }
