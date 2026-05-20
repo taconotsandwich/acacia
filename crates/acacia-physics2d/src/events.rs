@@ -64,6 +64,29 @@ pub enum TriggerEventKind2D {
     Exit,
 }
 
+/// Fired when a `Joint2D` exceeds its configured break force / torque
+/// threshold. Mirrors the 3D `JointBrokenEvent` (with `Joint2D`-specific
+/// fields). The joint's rapier constraint is removed before the event is
+/// emitted; `Joint2D::broken` is set to `true` on the component so listeners
+/// can correlate the event with the surviving entity.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JointBreakEvent2D {
+    /// The entity owning the `Joint2D` component.
+    pub joint_entity: Entity,
+    /// The body acting as anchor A.
+    pub body_a: Entity,
+    /// The body acting as anchor B.
+    pub body_b: Entity,
+    /// Estimated breaking force (impulse / dt) at the step the break was
+    /// detected. Zero if only the torque threshold was exceeded.
+    pub breaking_force: f32,
+    /// Estimated breaking torque at the step the break was detected. Zero if
+    /// only the force threshold was exceeded.
+    pub breaking_torque: f32,
+}
+
+impl Event for JointBreakEvent2D {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,5 +105,18 @@ mod tests {
     fn trigger_event_kind_serializes_snake_case() {
         let s = serde_json::to_string(&TriggerEventKind2D::Enter).unwrap();
         assert_eq!(s, "\"enter\"");
+    }
+
+    #[test]
+    fn joint_break_event_2d_constructs() {
+        let e = JointBreakEvent2D {
+            joint_entity: Entity::new(3, 1),
+            body_a: Entity::new(1, 1),
+            body_b: Entity::new(2, 1),
+            breaking_force: 200.0,
+            breaking_torque: 50.0,
+        };
+        assert_eq!(e.breaking_force, 200.0);
+        assert_eq!(e.breaking_torque, 50.0);
     }
 }

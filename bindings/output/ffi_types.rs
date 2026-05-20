@@ -317,6 +317,41 @@ pub struct FfiJoint {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiJointType2D(pub u8);
+
+impl FfiJointType2D {
+    pub const FIXED: Self = Self(0);
+    pub const REVOLUTE: Self = Self(1);
+    pub const PRISMATIC: Self = Self(2);
+    pub const DISTANCE: Self = Self(3);
+    pub const SPRING: Self = Self(4);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiJoint2D {
+    pub connected_entity: u64,
+    pub joint_type: FfiJointType2D,
+    pub anchor_a_x: f32,
+    pub anchor_a_y: f32,
+    pub anchor_b_x: f32,
+    pub anchor_b_y: f32,
+    pub axis_x: f32,
+    pub axis_y: f32,
+    pub min_limit: f32,
+    pub max_limit: f32,
+    pub stiffness: f32,
+    pub damping: f32,
+    pub max_force: f32,
+    pub break_force: f32,
+    pub break_torque: f32,
+    pub enable_collision: u8,
+    pub has_limits: u8,
+    pub has_motor: u8,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiLayers2D {
     pub bits: u32,

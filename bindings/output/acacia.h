@@ -261,6 +261,34 @@ typedef struct acacia_joint {
     uint8_t has_motor;
 } acacia_joint;
 
+typedef uint8_t acacia_joint_type2_d;
+#define ACACIA_JOINT_TYPE2_D_FIXED 0
+#define ACACIA_JOINT_TYPE2_D_REVOLUTE 1
+#define ACACIA_JOINT_TYPE2_D_PRISMATIC 2
+#define ACACIA_JOINT_TYPE2_D_DISTANCE 3
+#define ACACIA_JOINT_TYPE2_D_SPRING 4
+
+typedef struct acacia_joint2_d {
+    uint64_t connected_entity;
+    acacia_joint_type2_d joint_type;
+    float anchor_a_x;
+    float anchor_a_y;
+    float anchor_b_x;
+    float anchor_b_y;
+    float axis_x;
+    float axis_y;
+    float min_limit;
+    float max_limit;
+    float stiffness;
+    float damping;
+    float max_force;
+    float break_force;
+    float break_torque;
+    uint8_t enable_collision;
+    uint8_t has_limits;
+    uint8_t has_motor;
+} acacia_joint2_d;
+
 typedef struct acacia_layers2_d {
     uint32_t bits;
 } acacia_layers2_d;
@@ -819,6 +847,9 @@ acacia_status_code acacia_cursor_set_lock_mode(uint8_t mode);
 acacia_status_code acacia_joint_get(acacia_entity entity, acacia_joint* out);
 acacia_status_code acacia_joint_set(acacia_entity entity, const acacia_joint* data);
 acacia_status_code acacia_joint_remove(acacia_entity entity);
+acacia_status_code acacia_joint_2d_get(acacia_entity entity, acacia_joint2_d* out);
+acacia_status_code acacia_joint_2d_set(acacia_entity entity, const acacia_joint2_d* data);
+acacia_status_code acacia_joint_2d_remove(acacia_entity entity);
 int32_t acacia_layer_get_by_name(const uint8_t* name_ptr, int32_t name_len);
 int32_t acacia_layer_get_name(int32_t layer, uint8_t* out_buf, int32_t buf_len);
 acacia_status_code acacia_entity_get_layers_2d(acacia_entity entity, acacia_layers2_d* out);
