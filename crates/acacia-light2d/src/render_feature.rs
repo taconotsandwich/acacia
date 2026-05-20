@@ -9,7 +9,9 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
+use wgpu::util::DeviceExt;
 
+use crate::components::Light2DViewport;
 use crate::light_buffer::Light2DBuffer;
 
 /// Fullscreen pass that composites ambient and directional 2D lighting onto
@@ -61,6 +63,11 @@ impl RenderFeature for Light2DRenderFeature {
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(light_buffer) = world.get_resource::<Light2DBuffer>() else {
                     tracing::warn!("light2d: Light2DBuffer missing; skipping pass");
+                    return;
+                };
+
+                let Some(viewport) = world.get_resource::<Light2DViewport>().copied() else {
+                    tracing::warn!("light2d: Light2DViewport missing; skipping pass");
                     return;
                 };
 
@@ -176,10 +183,44 @@ impl RenderFeature for Light2DRenderFeature {
                     return;
                 };
 
+                // Group 2: LightViewUniform — cam_uniform vec4 for world-position
+                // reconstruction in the point-light branch of the fragment shader.
+                let view_uniform_bgl =
+                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("light2d_view_uniform_bgl"),
+                        entries: &[wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        }],
+                    });
+
+                // Upload cam_uniform as a 16-byte uniform buffer ([f32; 4]).
+                let cam_uniform_bytes = bytemuck::bytes_of(&viewport.cam_uniform);
+                let view_uniform_buffer =
+                    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("light2d_view_uniform_buf"),
+                        contents: cam_uniform_bytes,
+                        usage: wgpu::BufferUsages::UNIFORM,
+                    });
+                let view_uniform_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("light2d_view_uniform_bg"),
+                    layout: &view_uniform_bgl,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: view_uniform_buffer.as_entire_binding(),
+                    }],
+                });
+
                 let pipeline_layout =
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("light2d_pipeline_layout"),
-                        bind_group_layouts: &[&sprite_bgl, light_bgl],
+                        bind_group_layouts: &[&sprite_bgl, light_bgl, &view_uniform_bgl],
                         push_constant_ranges: &[],
                     });
 
@@ -222,6 +263,7 @@ impl RenderFeature for Light2DRenderFeature {
                 pass.set_pipeline(&pipeline);
                 pass.set_bind_group(0, &sprite_bg, &[]);
                 pass.set_bind_group(1, light_bg, &[]);
+                pass.set_bind_group(2, &view_uniform_bg, &[]);
                 pass.draw(0..3, 0..1);
             });
         });

@@ -2,6 +2,9 @@
 //!
 //! Phase 1 — components, node descriptors, and plugin scaffold.
 //! Phase 2 — GPU light buffer, per-frame upload, and fullscreen render pass.
+//! Phase 3 — sprite normal-map MRT; directional lights sample per-pixel normals.
+//! Phase 4 — point light CPU culling (via [`Light2DViewport`]) and per-pixel
+//!            point-light shading with distance attenuation and falloff.
 //!
 //! Components:
 //! - [`PointLight2D`] — point emitter with radius and falloff.
@@ -10,6 +13,8 @@
 //! - [`ShadowCaster2D`] — closed polygon occluder in local space.
 //! - [`Light2DActive`] — marker resource signalling to the sprite renderer that
 //!   the light2d pass is installed (used in Phase 3 to enable normal-map MRT).
+//! - [`Light2DViewport`] — per-frame camera viewport data written by the sprite
+//!   layer; used for point-light CPU culling and GPU world-pos reconstruction.
 //!
 //! `Light2DPlugin` is intentionally NOT included in `Plugins2D`. Games that
 //! want 2D lighting must add it explicitly.
@@ -26,7 +31,8 @@ mod shadowcaster2d_serde;
 
 pub use ambientlight2d_serde::register_ambientlight2d_descriptor;
 pub use components::{
-    AmbientLight2D, DirectionalLight2D, Light2DActive, PointLight2D, ShadowCaster2D,
+    AmbientLight2D, DirectionalLight2D, Light2DActive, Light2DViewport, PointLight2D,
+    ShadowCaster2D,
 };
 pub use directionallight2d_serde::register_directionallight2d_descriptor;
 pub use light_buffer::{GpuLight2D, Light2DBuffer, MAX_LIGHTS_2D};

@@ -9,14 +9,29 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_gpu::{BufferStore, GpuDevice};
 
-use crate::components::{AmbientLight2D, DirectionalLight2D, PointLight2D};
+use crate::components::{AmbientLight2D, DirectionalLight2D, Light2DViewport, PointLight2D};
 use crate::light_buffer::{
-    GpuLight2D, Light2DBuffer, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, MAX_LIGHTS_2D,
+    GpuLight2D, Light2DBuffer, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL,
+    LIGHT_2D_TYPE_POINT, MAX_LIGHTS_2D,
 };
+
+/// Soft per-frame limit on shadow-casting lights. Phase 4 does not enforce
+/// this for point lights yet (Phase 5 adds shadows). `MAX_LIGHTS_2D` (256) is
+/// the hard cap driven by the GPU buffer size.
+///
+/// When shadows land in Phase 5, the shadow-casting subset of non-ambient
+/// lights should be capped at `SHADOW_LIGHT_SOFT_CAP` before submitting to
+/// the shadow-map pass. The fullscreen lighting pass itself is capped at
+/// `MAX_LIGHTS_2D` total.
+pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 
 /// Runs in `PreRender`. Collects all 2D light components, packs them into a
 /// `Vec<GpuLight2D>` (ambient first, then directional, then point), and
 /// uploads the result to `Light2DBuffer`.
+///
+/// Point lights are CPU-culled against the camera viewport (read from
+/// [`Light2DViewport`]). When `Light2DViewport` is absent (no camera this
+/// frame, or the sprite prep hasn't run yet), all point lights pass through.
 ///
 /// No-ops when any required GPU resource is absent (headless builds, or before
 /// lazy GPU init completes). Mirrors `prepare_lights` in
@@ -25,6 +40,7 @@ pub fn prepare_lights_2d(
     ambient_lights: Query<'_, &AmbientLight2D>,
     dir_lights: Query<'_, (&GlobalTransform2D, &DirectionalLight2D)>,
     point_lights: Query<'_, (&GlobalTransform2D, &PointLight2D)>,
+    viewport: Option<Res<Light2DViewport>>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     light_buf: Option<ResMut<Light2DBuffer>>,
@@ -53,7 +69,6 @@ pub fn prepare_lights_2d(
         if lights.len() >= MAX_LIGHTS_2D {
             break;
         }
-        // Normalize so the shader can rely on unit-length direction.
         let dir = light.direction.normalize_or_zero();
         lights.push(GpuLight2D {
             position_range: [0.0, 0.0, 0.0, 0.0],
@@ -63,10 +78,56 @@ pub fn prepare_lights_2d(
         });
     }
 
-    // point lights handled in Phase 4
-    let _ = point_lights;
+    // Point lights: collect candidates in entity-index order, cull against the
+    // viewport (if available), then pack the survivors.
+    let vp = viewport.as_deref().copied();
+    for (transform, light) in point_lights.iter() {
+        if lights.len() >= MAX_LIGHTS_2D {
+            break;
+        }
+        let world_x = transform.position.x;
+        let world_y = transform.position.y;
+        let radius = light.radius;
+
+        if let Some(vp) = vp {
+            if !point_light_intersects_viewport(world_x, world_y, radius, &vp) {
+                continue;
+            }
+        }
+
+        lights.push(GpuLight2D {
+            position_range: [world_x, world_y, 0.0, radius],
+            direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
+            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            spot_angles: [light.falloff, 0.0, 0.0, 0.0],
+        });
+    }
 
     light_buf.upload(&gpu, &buffers, &lights);
+}
+
+/// Returns `true` when a point light's bounding circle overlaps the viewport
+/// AABB (expanded by the light's radius on each side, which is equivalent to
+/// testing the circle center against the Minkowski-expanded rect).
+///
+/// The viewport is read from `Light2DViewport.world_rect = [min_x, min_y,
+/// max_x, max_y]`. No additional margin is added beyond the radius itself —
+/// a point light is visible iff any part of its lit circle overlaps the
+/// viewport. Phase 5 shadow casting may want to expand this for off-screen
+/// lights casting shadows onto the viewport.
+fn point_light_intersects_viewport(
+    light_x: f32,
+    light_y: f32,
+    radius: f32,
+    vp: &Light2DViewport,
+) -> bool {
+    let [vp_min_x, vp_min_y, vp_max_x, vp_max_y] = vp.world_rect;
+    // Closest point on the rect to the circle center:
+    let closest_x = light_x.clamp(vp_min_x, vp_max_x);
+    let closest_y = light_y.clamp(vp_min_y, vp_max_y);
+    let dx = light_x - closest_x;
+    let dy = light_y - closest_y;
+    dx * dx + dy * dy <= radius * radius
 }
 
 /// Register the `prepare_lights_2d` system into `PreRender`, ordered before
@@ -138,5 +199,45 @@ mod tests {
         assert!(world.get_resource::<GpuDevice>().is_none());
         assert!(world.get_resource::<BufferStore>().is_none());
         assert!(world.get_resource::<Light2DBuffer>().is_none());
+    }
+
+    // -- point-light intersection tests (pure math, no GPU) ------------------
+
+    fn make_viewport(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> Light2DViewport {
+        Light2DViewport {
+            world_rect: [min_x, min_y, max_x, max_y],
+            cam_uniform: [0.0; 4],
+        }
+    }
+
+    #[test]
+    fn point_light_inside_viewport_passes() {
+        let vp = make_viewport(-5.0, -5.0, 5.0, 5.0);
+        assert!(point_light_intersects_viewport(0.0, 0.0, 1.0, &vp));
+    }
+
+    #[test]
+    fn point_light_center_on_edge_passes() {
+        let vp = make_viewport(-5.0, -5.0, 5.0, 5.0);
+        assert!(point_light_intersects_viewport(5.0, 0.0, 0.5, &vp));
+    }
+
+    #[test]
+    fn point_light_touching_corner_passes() {
+        let vp = make_viewport(0.0, 0.0, 10.0, 10.0);
+        let r = 2.0_f32.sqrt() - 0.001;
+        assert!(point_light_intersects_viewport(-1.0, -1.0, r + 0.01, &vp));
+    }
+
+    #[test]
+    fn point_light_far_away_fails() {
+        let vp = make_viewport(-5.0, -5.0, 5.0, 5.0);
+        assert!(!point_light_intersects_viewport(100.0, 100.0, 1.0, &vp));
+    }
+
+    #[test]
+    fn point_light_just_outside_edge_fails() {
+        let vp = make_viewport(-5.0, -5.0, 5.0, 5.0);
+        assert!(!point_light_intersects_viewport(6.0, 0.0, 0.5, &vp));
     }
 }

@@ -98,3 +98,32 @@ impl Default for ShadowCaster2D {
 pub struct Light2DActive;
 
 impl Resource for Light2DActive {}
+
+/// Per-frame camera viewport data written by the sprite frame-prep system and
+/// read by `prepare_lights_2d` for point-light CPU culling and by the light2d
+/// render feature for GPU world-position reconstruction.
+///
+/// `acacia-sprite` depends on `acacia-light2d`, so this resource lives here
+/// (upstream) and is written there (downstream). When `Light2DActive` is not
+/// in the world the sprite prep system skips writing it. When no `Camera2D`
+/// exists `prepare_lights_2d` falls back to "include all point lights" rather
+/// than reading this resource.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Light2DViewport {
+    /// World-space viewport bounds: [min.x, min.y, max.x, max.y].
+    ///
+    /// Used by `prepare_lights_2d` to cull point lights whose bounding circles
+    /// don't intersect the expanded viewport.
+    pub world_rect: [f32; 4],
+    /// Camera world position and half-extents: [cam_x, cam_y, half_w, half_h].
+    ///
+    /// Uploaded to the GPU as a uniform so the light2d fragment shader can
+    /// reconstruct each fragment's world position from its screen-space UV:
+    /// ```wgsl
+    /// let world_x = cam_uniform.x + (uv.x * 2.0 - 1.0) * cam_uniform.z;
+    /// let world_y = cam_uniform.y + (1.0 - uv.y * 2.0) * cam_uniform.w;
+    /// ```
+    pub cam_uniform: [f32; 4],
+}
+
+impl Resource for Light2DViewport {}

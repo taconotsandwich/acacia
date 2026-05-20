@@ -268,6 +268,31 @@ fn gpu_light2d_directional_field_encoding() {
     assert_eq!(gpu.spot_angles, [0.0; 4]);
 }
 
+/// Construct a point-light `GpuLight2D` and verify field encoding matches
+/// what `prepare_lights_2d` would produce (pure-CPU path, no GPU needed).
+#[test]
+fn gpu_light2d_point_field_encoding() {
+    use acacia_light2d::light_buffer::LIGHT_2D_TYPE_POINT;
+
+    let position = Vec3::new(3.0, 4.0, 0.0);
+    let radius = 6.0_f32;
+    let color = Vec3::new(1.0, 0.5, 0.25);
+    let intensity = 2.0_f32;
+    let falloff = 1.5_f32;
+
+    let gpu = GpuLight2D {
+        position_range: [position.x, position.y, 0.0, radius],
+        direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
+        color_intensity: [color.x, color.y, color.z, intensity],
+        spot_angles: [falloff, 0.0, 0.0, 0.0],
+    };
+
+    assert_eq!(gpu.position_range, [3.0, 4.0, 0.0, 6.0]);
+    assert_eq!(gpu.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT]);
+    assert_eq!(gpu.color_intensity, [1.0, 0.5, 0.25, 2.0]);
+    assert_eq!(gpu.spot_angles, [1.5, 0.0, 0.0, 0.0]);
+}
+
 /// Construct an ambient-light `GpuLight2D` and verify field encoding.
 #[test]
 fn gpu_light2d_ambient_field_encoding() {

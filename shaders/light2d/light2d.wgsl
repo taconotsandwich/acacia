@@ -8,6 +8,7 @@
 //   group(0) binding(1) — sprite_color sampler (shared with normal)
 //   group(0) binding(2) — sprite_normal texture (sampled)
 //   group(1) binding(0) — LightBuffer2D storage buffer (read-only)
+//   group(2) binding(0) — LightViewUniform (cam_uniform for world-pos reconstruction)
 //
 // Types inlined here; must stay in sync with `GpuLight2D` in
 // `crates/acacia-light2d/src/light_buffer.rs` and `shaders/light2d/types.wgsl`.
@@ -40,6 +41,18 @@ struct LightBuffer2D {
 @group(0) @binding(2) var sprite_normal_texture: texture_2d<f32>;
 
 @group(1) @binding(0) var<storage, read> light_buffer: LightBuffer2D;
+
+// Group 2: per-frame camera viewport uniform for world-position reconstruction.
+//
+// `cam_uniform` = [cam_x, cam_y, half_w, half_h] in world units. The
+// fragment shader uses this to convert each fragment's screen-space UV back
+// into a world-space position for point-light distance calculations:
+//   world_x = cam_x + (uv.x * 2 - 1) * half_w
+//   world_y = cam_y + (1 - uv.y * 2) * half_h
+struct LightViewUniform {
+    cam_uniform: vec4<f32>,
+};
+@group(2) @binding(0) var<uniform> view_2d: LightViewUniform;
 
 // -- Vertex stage ----------------------------------------------------------
 
@@ -94,8 +107,30 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                                                   1.0));
             let n_dot_l = max(dot(view_normal, light_dir_3d), 0.0);
             lit += sprite.rgb * color * intensity * n_dot_l;
+        } else if light_type == LIGHT_2D_TYPE_POINT {
+            let light_pos = light.position_range.xy;
+            let radius    = light.position_range.w;
+            let falloff   = light.spot_angles.x;
+
+            // Reconstruct world position from screen UV using cam_uniform.
+            let world_x = view_2d.cam_uniform.x + (in.uv.x * 2.0 - 1.0) * view_2d.cam_uniform.z;
+            let world_y = view_2d.cam_uniform.y + (1.0 - in.uv.y * 2.0) * view_2d.cam_uniform.w;
+            let frag_world = vec2<f32>(world_x, world_y);
+
+            let to_light = light_pos - frag_world;
+            let dist     = length(to_light);
+
+            if (dist < radius) {
+                let t   = clamp(1.0 - dist / radius, 0.0, 1.0);
+                let att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
+
+                // Lift to 3D with z=1 — same convention as directional lights.
+                let l_dir_3d = normalize(vec3<f32>(to_light, 1.0));
+                let n_dot_l  = max(dot(view_normal, l_dir_3d), 0.0);
+
+                lit += sprite.rgb * color * intensity * att * n_dot_l;
+            }
         }
-        // LIGHT_2D_TYPE_POINT handled in Phase 4.
     }
 
     return vec4<f32>(lit, sprite.a);

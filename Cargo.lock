@@ -407,6 +407,7 @@ dependencies = [
  "acacia-render",
  "bytemuck",
  "glam 0.30.10",
+ "pollster",
  "serde",
  "toml",
  "tracing",
