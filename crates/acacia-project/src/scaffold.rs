@@ -16,6 +16,41 @@ pub struct EnginePaths {
     pub source_generator_dll: Option<PathBuf>,
 }
 
+/// Which scaffold variant to emit. The variant controls the contents of
+/// `acacia.toml`'s `[plugins]` section and the shape of the startup scene.
+/// Other scaffolded files are shared across templates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Template {
+    /// 3D-flavored default: empty `Root` node, full deferred/forward+ renderer
+    /// sample set, no `[plugins]` opt-in (runtime defaults to `["3D"]`).
+    #[default]
+    Default,
+
+    /// 2D-flavored: `[plugins] groups = ["2D"]` so the runtime registers
+    /// `SpritePlugin`/`TilemapPlugin`/`Physics2DPlugin`, and the startup
+    /// scene contains a `Camera2D` node ready to render.
+    Game2D,
+}
+
+/// Optional knobs for [`create_project`]. Use `ScaffoldOptions::default()` to
+/// keep prior behavior; set fields to customize.
+#[derive(Default)]
+pub struct ScaffoldOptions<'a> {
+    /// Overwrite the target directory if it already exists.
+    pub force: bool,
+
+    /// Which template variant to scaffold.
+    pub template: Template,
+
+    /// Skip the `git init` step that the scaffold runs at the end. Useful for
+    /// projects that already live inside another repo or shouldn't have their
+    /// own.
+    pub skip_git_init: bool,
+
+    /// Paths to engine DLLs so `Directory.Build.props` can resolve them.
+    pub engine_paths: Option<&'a EnginePaths>,
+}
+
 const DEFAULT_MANIFEST: &str = r#"[project]
 name = "{name}"
 version = "0.1.0"
@@ -34,6 +69,34 @@ backend = "builtin"
 [scripting]
 runtime = "coreclr"
 entry_assembly = "GameAssembly"
+
+[editor]
+"#;
+
+/// 2D-flavored manifest. Identical to `DEFAULT_MANIFEST` plus a `[plugins]`
+/// section that opts the runtime into the 2D plugin group so sprite, tilemap,
+/// and 2D physics components are registered before the startup scene loads.
+const DEFAULT_MANIFEST_2D: &str = r#"[project]
+name = "{name}"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[build]
+startup_scene = "assets/scenes/main.acacia"
+targets = ["windows", "linux", "web"]
+aot = false
+
+[audio]
+backend = "builtin"
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "GameAssembly"
+
+[plugins]
+groups = ["2D"]
 
 [editor]
 "#;
@@ -108,6 +171,38 @@ format_version = 1
 [[node]]
 id = "{root_id}"
 name = "Root"
+"#;
+
+/// 2D-flavored startup scene. One `Root` node and one `Camera` node carrying
+/// `LocalTransform2D` + `Camera2D`. Background color is a dark blue-gray so a
+/// freshly scaffolded project shows it's rendering even before any sprite is
+/// added.
+const DEFAULT_NODE_TREE_2D: &str = r#"[node_file]
+id = "{tree_id}"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "{root_id}"
+name = "Root"
+
+[[node]]
+id = "{camera_id}"
+name = "Camera"
+parent = "{root_id}"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.Camera2D]
+Zoom = 1.0
+BackgroundR = 0.08
+BackgroundG = 0.10
+BackgroundB = 0.14
+BackgroundA = 1.0
+Priority = 0
 "#;
 
 const DEFAULT_SLN: &str = "\u{feff}\r\nMicrosoft Visual Studio Solution File, Format Version 12.00\r\n# Visual Studio Version 17\r\nVisualStudioVersion = 17.0.31903.59\r\nMinimumVisualStudioVersion = 10.0.40219.1\r\nProject(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"{project_name}\", \"assets\\scripts\\{project_name}.csproj\", \"{project_guid}\"\r\nEndProject\r\nGlobal\r\n\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\r\n\t\tDebug|Any CPU = Debug|Any CPU\r\n\t\tRelease|Any CPU = Release|Any CPU\r\n\tEndGlobalSection\r\n\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\r\n\t\t{project_guid}.Debug|Any CPU.ActiveCfg = Debug|Any CPU\r\n\t\t{project_guid}.Debug|Any CPU.Build.0 = Debug|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.ActiveCfg = Release|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.Build.0 = Release|Any CPU\r\n\tEndGlobalSection\r\nEndGlobal\r\n";
@@ -547,13 +642,21 @@ fn asset_registry_toml(entries: &[(&str, uuid::Uuid)]) -> String {
 
 /// Create a new Acacia project at `project_dir` with the given `name`.
 ///
-/// If `force` is false and the directory already exists, returns an error.
+/// Behavior is controlled by [`ScaffoldOptions`]: which template to emit,
+/// whether to overwrite an existing directory, whether to skip the trailing
+/// `git init`, and the engine DLL paths to use for `Directory.Build.props`.
 pub fn create_project(
     project_dir: &Path,
     name: &str,
-    force: bool,
-    engine_paths: Option<&EnginePaths>,
+    options: ScaffoldOptions<'_>,
 ) -> Result<(), ProjectError> {
+    let ScaffoldOptions {
+        force,
+        template,
+        skip_git_init,
+        engine_paths,
+    } = options;
+
     if project_dir.exists() && !force {
         return Err(ProjectError::Other(format!(
             "directory '{}' already exists. Use --force to overwrite.",
@@ -563,6 +666,7 @@ pub fn create_project(
 
     let tree_id = uuid::Uuid::new_v4();
     let root_id = uuid::Uuid::new_v4();
+    let camera_id = uuid::Uuid::new_v4();
     let renderer_id = uuid::Uuid::new_v4();
     let forward_plus_renderer_id = uuid::Uuid::new_v4();
     let deferred_renderer_id = uuid::Uuid::new_v4();
@@ -594,9 +698,13 @@ pub fn create_project(
     std::fs::create_dir_all(project_dir.join("ProjectSettings"))?;
     std::fs::create_dir_all(project_dir.join("assets/scripts"))?;
 
+    let manifest_template = match template {
+        Template::Default => DEFAULT_MANIFEST,
+        Template::Game2D => DEFAULT_MANIFEST_2D,
+    };
     std::fs::write(
         project_dir.join("acacia.toml"),
-        DEFAULT_MANIFEST.replace("{name}", name),
+        manifest_template.replace("{name}", name),
     )?;
     let render_assets = [
         ("assets/rendering/default_renderer.acaciadata", renderer_id),
@@ -697,11 +805,18 @@ pub fn create_project(
         std::fs::set_permissions(&hook_path, std::fs::Permissions::from_mode(0o755))?;
     }
 
-    std::fs::write(
-        project_dir.join("assets/scenes/main.acacia"),
-        DEFAULT_NODE_TREE
+    let scene_contents = match template {
+        Template::Default => DEFAULT_NODE_TREE
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string()),
+        Template::Game2D => DEFAULT_NODE_TREE_2D
+            .replace("{tree_id}", &tree_id.to_string())
+            .replace("{root_id}", &root_id.to_string())
+            .replace("{camera_id}", &camera_id.to_string()),
+    };
+    std::fs::write(
+        project_dir.join("assets/scenes/main.acacia"),
+        scene_contents,
     )?;
 
     std::fs::write(
@@ -905,18 +1020,20 @@ pub fn create_project(
     )?;
     generate_project_audio_buses(project_dir, &namespace)?;
 
-    let git_init = std::process::Command::new("git")
-        .arg("init")
-        .arg(project_dir)
-        .output();
+    if !skip_git_init {
+        let git_init = std::process::Command::new("git")
+            .arg("init")
+            .arg(project_dir)
+            .output();
 
-    if let Ok(output) = git_init {
-        if output.status.success() {
-            let git_config_path = project_dir.join(".git/config");
-            if git_config_path.exists() {
-                let mut config = std::fs::read_to_string(&git_config_path)?;
-                config.push_str("\n[include]\n    path = ../.gitconfig\n");
-                std::fs::write(&git_config_path, config)?;
+        if let Ok(output) = git_init {
+            if output.status.success() {
+                let git_config_path = project_dir.join(".git/config");
+                if git_config_path.exists() {
+                    let mut config = std::fs::read_to_string(&git_config_path)?;
+                    config.push_str("\n[include]\n    path = ../.gitconfig\n");
+                    std::fs::write(&git_config_path, config)?;
+                }
             }
         }
     }
@@ -933,7 +1050,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("test-project");
 
-        create_project(&project_path, "test-project", false, None).unwrap();
+        create_project(&project_path, "test-project", ScaffoldOptions::default()).unwrap();
 
         assert!(project_path.join("acacia.toml").exists());
         assert!(project_path.join("assets.registry").exists());
@@ -998,7 +1115,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("audio-bus-test");
 
-        create_project(&project_path, "audio-bus-test", false, None).unwrap();
+        create_project(&project_path, "audio-bus-test", ScaffoldOptions::default()).unwrap();
 
         let content =
             std::fs::read_to_string(project_path.join("assets/scripts/ProjectAudioBuses.g.cs"))
@@ -1014,7 +1131,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("parse-test");
 
-        create_project(&project_path, "parse-test", false, None).unwrap();
+        create_project(&project_path, "parse-test", ScaffoldOptions::default()).unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
         assert_eq!(
@@ -1028,7 +1145,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("toml-test");
 
-        create_project(&project_path, "toml-test", false, None).unwrap();
+        create_project(&project_path, "toml-test", ScaffoldOptions::default()).unwrap();
 
         let content =
             std::fs::read_to_string(project_path.join("assets/scenes/main.acacia")).unwrap();
@@ -1042,7 +1159,7 @@ mod tests {
         let project_path = dir.path().join("existing");
         std::fs::create_dir_all(&project_path).unwrap();
 
-        let result = create_project(&project_path, "existing", false, None);
+        let result = create_project(&project_path, "existing", ScaffoldOptions::default());
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("--force"));
     }
@@ -1053,7 +1170,14 @@ mod tests {
         let project_path = dir.path().join("force-test");
         std::fs::create_dir_all(&project_path).unwrap();
 
-        let result = create_project(&project_path, "force-test", true, None);
+        let result = create_project(
+            &project_path,
+            "force-test",
+            ScaffoldOptions {
+                force: true,
+                ..Default::default()
+            },
+        );
         assert!(result.is_ok());
         assert!(project_path.join("acacia.toml").exists());
     }
@@ -1066,7 +1190,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("perm-test");
 
-        create_project(&project_path, "perm-test", false, None).unwrap();
+        create_project(&project_path, "perm-test", ScaffoldOptions::default()).unwrap();
 
         let metadata = std::fs::metadata(project_path.join(".acacia/hooks/pre-commit")).unwrap();
         let mode = metadata.permissions().mode();
@@ -1078,7 +1202,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("git-test");
 
-        create_project(&project_path, "git-test", false, None).unwrap();
+        create_project(&project_path, "git-test", ScaffoldOptions::default()).unwrap();
 
         let content = std::fs::read_to_string(project_path.join(".gitattributes")).unwrap();
         assert!(content.contains("*.acacia merge=acacia"));
@@ -1089,7 +1213,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("gitconfig-test");
 
-        create_project(&project_path, "gitconfig-test", false, None).unwrap();
+        create_project(&project_path, "gitconfig-test", ScaffoldOptions::default()).unwrap();
 
         let content = std::fs::read_to_string(project_path.join(".gitconfig")).unwrap();
         assert!(content.contains("acacia merge-tool %O %A %B %P"));
@@ -1101,7 +1225,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("settings-test");
 
-        create_project(&project_path, "settings-test", false, None).unwrap();
+        create_project(&project_path, "settings-test", ScaffoldOptions::default()).unwrap();
 
         let physics =
             std::fs::read_to_string(project_path.join("ProjectSettings/physics.acaciadata"))
@@ -1133,7 +1257,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("csharp-test");
 
-        create_project(&project_path, "my-game", false, None).unwrap();
+        create_project(&project_path, "my-game", ScaffoldOptions::default()).unwrap();
 
         assert!(project_path.join("assets/scripts/MyGame.csproj").exists());
         assert!(project_path
@@ -1169,7 +1293,15 @@ mod tests {
             source_generator_dll: Some(generator_dll.clone()),
         };
 
-        create_project(&project_path, "props-test", false, Some(&paths)).unwrap();
+        create_project(
+            &project_path,
+            "props-test",
+            ScaffoldOptions {
+                engine_paths: Some(&paths),
+                ..Default::default()
+            },
+        )
+        .unwrap();
 
         let props_path = project_path.join("Directory.Build.props");
         assert!(props_path.exists());
@@ -1183,7 +1315,7 @@ mod tests {
     fn creates_sln_file() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("sln-test");
-        create_project(&project_path, "my-game", false, None).unwrap();
+        create_project(&project_path, "my-game", ScaffoldOptions::default()).unwrap();
 
         let sln_path = project_path.join("MyGame.sln");
         assert!(sln_path.exists(), ".sln file should exist");
@@ -1194,11 +1326,136 @@ mod tests {
     }
 
     #[test]
+    fn template_2d_writes_plugins_section() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("template-2d");
+
+        create_project(
+            &project_path,
+            "template-2d",
+            ScaffoldOptions {
+                template: Template::Game2D,
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
+        assert!(
+            manifest.contains("[plugins]"),
+            "2D manifest must include [plugins] section"
+        );
+        assert!(
+            manifest.contains("groups = [\"2D\"]"),
+            "2D manifest must opt into the 2D plugin group"
+        );
+    }
+
+    #[test]
+    fn template_2d_scene_has_camera2d_node() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("template-2d-scene");
+
+        create_project(
+            &project_path,
+            "template-2d-scene",
+            ScaffoldOptions {
+                template: Template::Game2D,
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let scene =
+            std::fs::read_to_string(project_path.join("assets/scenes/main.acacia")).unwrap();
+        assert!(
+            scene.contains("[node.transform_2d]"),
+            "2D scene must use a 2D transform"
+        );
+        assert!(
+            scene.contains("[node.components.Camera2D]"),
+            "2D scene must contain a Camera2D component"
+        );
+
+        let parsed: Result<toml::Value, _> = toml::from_str(&scene);
+        assert!(parsed.is_ok(), "2D scene must parse as valid TOML");
+    }
+
+    #[test]
+    fn template_2d_manifest_parses_with_plugins_field() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("template-2d-parse");
+
+        create_project(
+            &project_path,
+            "template-2d-parse",
+            ScaffoldOptions {
+                template: Template::Game2D,
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
+        assert_eq!(manifest.plugins.resolved(), vec!["2D"]);
+    }
+
+    #[test]
+    fn skip_git_init_does_not_create_git_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("no-git");
+
+        create_project(
+            &project_path,
+            "no-git",
+            ScaffoldOptions {
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        assert!(
+            !project_path.join(".git").exists(),
+            "skip_git_init must prevent .git/ creation"
+        );
+    }
+
+    #[test]
+    fn default_template_does_not_emit_plugins_section() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("default-tmpl");
+
+        create_project(
+            &project_path,
+            "default-tmpl",
+            ScaffoldOptions {
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
+        assert!(
+            !manifest.contains("[plugins]"),
+            "default manifest should omit [plugins]; runtime falls back to 3D"
+        );
+
+        // And when reloaded, the manifest still resolves to 3D via the default.
+        let parsed = crate::manifest::ProjectManifest::load(&project_path).unwrap();
+        assert_eq!(parsed.plugins.resolved(), vec!["3D"]);
+    }
+
+    #[test]
     fn gitignore_excludes_cache_and_build_and_directory_build_props() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("ignore-test");
 
-        create_project(&project_path, "ignore-test", false, None).unwrap();
+        create_project(&project_path, "ignore-test", ScaffoldOptions::default()).unwrap();
 
         let content = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
         assert!(content.contains(".acacia-cache/"));

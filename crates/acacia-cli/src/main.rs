@@ -52,6 +52,14 @@ enum Commands {
         /// Overwrite existing directory.
         #[arg(long)]
         force: bool,
+
+        /// Project template. `default` (3D-flavored) or `2d` (sprite + tilemap).
+        #[arg(long, default_value = "default")]
+        template: String,
+
+        /// Skip the `git init` step the scaffold runs by default.
+        #[arg(long)]
+        no_git: bool,
     },
 
     /// Three-way merge driver for .acacia node files.
@@ -229,7 +237,12 @@ fn main() {
             }
         }
 
-        Commands::New { name, force } => cmd_new(&name, force),
+        Commands::New {
+            name,
+            force,
+            template,
+            no_git,
+        } => cmd_new(&name, force, &template, no_git),
 
         Commands::MergeTool {
             base,

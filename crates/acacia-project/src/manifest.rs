@@ -51,6 +51,43 @@ pub struct ProjectManifest {
     /// Project-wide ordered list of 2D sort layers. Default: `["Default", "UI"]`.
     #[serde(default)]
     pub sort_layers: SortLayersConfig,
+
+    /// Plugin groups the project opts into at runtime. Default: `["3D"]`.
+    /// Known group IDs: `"2D"`, `"3D"`. Unknown IDs are ignored with a warning.
+    #[serde(default)]
+    pub plugins: PluginsConfig,
+}
+
+/// `[plugins]` table in `acacia.toml`. Declares which `PluginGroup`s the
+/// runtime should activate before booting the project scene. Lets a project
+/// opt into 2D-specific subsystems (sprite, tilemap, physics2d) that the
+/// runtime does not load by default.
+#[derive(Debug, Deserialize)]
+pub struct PluginsConfig {
+    /// List of plugin group IDs to enable. When absent the project gets the
+    /// default set (`["3D"]`).
+    #[serde(default)]
+    pub groups: Vec<String>,
+}
+
+impl Default for PluginsConfig {
+    fn default() -> Self {
+        Self {
+            groups: vec!["3D".to_string()],
+        }
+    }
+}
+
+impl PluginsConfig {
+    /// Resolve the effective group list — user-provided `groups` if non-empty,
+    /// otherwise the project default `["3D"]`.
+    pub fn resolved(&self) -> Vec<String> {
+        if self.groups.is_empty() {
+            vec!["3D".to_string()]
+        } else {
+            self.groups.clone()
+        }
+    }
 }
 
 /// `[sort_layers]` table in `acacia.toml`. Maps the project's 2D sort layer
@@ -610,6 +647,59 @@ order = []
 "#;
         let manifest = ProjectManifest::from_toml(toml).unwrap();
         assert_eq!(manifest.sort_layers.resolved(), vec!["Default", "UI"]);
+    }
+
+    #[test]
+    fn plugins_default_when_absent() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.plugins.resolved(), vec!["3D"]);
+    }
+
+    #[test]
+    fn plugins_default_when_groups_empty() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[plugins]
+groups = []
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.plugins.resolved(), vec!["3D"]);
+    }
+
+    #[test]
+    fn plugins_2d_opt_in_is_honored() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[plugins]
+groups = ["2D"]
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.plugins.resolved(), vec!["2D"]);
+    }
+
+    #[test]
+    fn plugins_multiple_groups_are_preserved_in_order() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[plugins]
+groups = ["2D", "3D"]
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.plugins.resolved(), vec!["2D", "3D"]);
     }
 
     #[test]

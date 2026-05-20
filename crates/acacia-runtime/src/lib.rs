@@ -14,6 +14,7 @@ pub fn build_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     add_platform_plugins(&mut app);
+    add_project_plugins(&mut app);
     boot_project(&mut app);
     app
 }
@@ -187,6 +188,53 @@ fn add_platform_plugins(app: &mut App) {
 #[cfg(target_arch = "wasm32")]
 fn add_platform_plugins(_app: &mut App) {}
 
+/// Register optional `PluginGroup`s that the project opts into via
+/// `acacia.toml`'s `[plugins].groups`. Called between `add_platform_plugins`
+/// and `boot_project` so component types, asset loaders, and node descriptors
+/// for the requested groups are present before the startup scene loads.
+///
+/// Reads `runtime.toml` from the discovered data directory. Absent file or
+/// empty list = native-3D defaults already provided by `add_platform_plugins`.
+#[cfg(not(target_arch = "wasm32"))]
+fn add_project_plugins(app: &mut App) {
+    let Some(data_dir) = discover_data_dir() else {
+        return;
+    };
+    let config = match RuntimeConfig::load(&data_dir) {
+        Ok(c) => c,
+        Err(err) => {
+            tracing::warn!(
+                "failed to read runtime.toml at {} while resolving plugin groups: {err}",
+                data_dir.display()
+            );
+            return;
+        }
+    };
+
+    for group in &config.plugins {
+        match group.as_str() {
+            "2D" => {
+                tracing::info!("registering 2D plugin group");
+                app.add_plugin(acacia_sprite::SpritePlugin);
+                app.add_plugin(acacia_sprite::SpriteRenderPlugin);
+                app.add_plugin(acacia_physics2d::Physics2DPlugin);
+                app.add_plugin(acacia_tilemap::TilemapPlugin);
+                app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+            }
+            "3D" => {
+                // 3D components/material/physics are registered by
+                // add_platform_plugins. Nothing additional to add.
+            }
+            other => {
+                tracing::warn!("unknown plugin group '{other}' in runtime.toml; skipping");
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn add_project_plugins(_app: &mut App) {}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn boot_project(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
@@ -231,6 +279,11 @@ struct RuntimeConfig {
     startup_scene: Option<String>,
     #[serde(default)]
     startup_node_bin: Option<String>,
+    /// Plugin group IDs the project opts into. Populated by the CLI from
+    /// `acacia.toml`'s `[plugins].groups`. Each ID is dispatched in
+    /// `add_project_plugins`; unknown IDs log a warning and are skipped.
+    #[serde(default)]
+    plugins: Vec<String>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -318,6 +318,8 @@ struct RuntimeManifest {
     project_name: String,
     startup_scene: Option<String>,
     startup_node_bin: Option<String>,
+    #[serde(default)]
+    plugins: Vec<String>,
 }
 
 fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
@@ -334,6 +336,7 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
         project_name: ctx.manifest.project.name.clone(),
         startup_scene,
         startup_node_bin,
+        plugins: ctx.manifest.plugins.resolved(),
     };
     let toml = toml::to_string_pretty(&manifest)
         .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;

@@ -694,7 +694,12 @@ dependencies = []
     fn scaffold_gitignore_includes_packages() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("gitignore-test");
-        acacia_project::scaffold::create_project(&project_path, "test", false, None).unwrap();
+        acacia_project::scaffold::create_project(
+            &project_path,
+            "test",
+            acacia_project::scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
 
         let content = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
         assert!(

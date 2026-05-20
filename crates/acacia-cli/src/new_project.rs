@@ -1,27 +1,41 @@
 use std::path::{Path, PathBuf};
 
+use acacia_project::scaffold::{ScaffoldOptions, Template};
+
 use crate::error::CliError;
 
-pub fn cmd_new(name: &str, force: bool) -> Result<(), CliError> {
+pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
+    let template = parse_template(template)?;
     let engine_paths = resolve_engine_paths();
     let project_dir = Path::new(name);
     let project_name = project_dir
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or(name);
-    acacia_project::scaffold::create_project(
-        project_dir,
-        project_name,
+    let options = ScaffoldOptions {
         force,
-        engine_paths.as_ref(),
-    )
-    .map_err(|e| CliError::Other(e.to_string()))?;
+        template,
+        skip_git_init: no_git,
+        engine_paths: engine_paths.as_ref(),
+    };
+    acacia_project::scaffold::create_project(project_dir, project_name, options)
+        .map_err(|e| CliError::Other(e.to_string()))?;
 
     if engine_paths.is_none() {
         eprintln!("warning: engine DLLs not found. Set ACACIA_ENGINE_DIR or build the engine to enable C# scripting.");
     }
 
     Ok(())
+}
+
+fn parse_template(s: &str) -> Result<Template, CliError> {
+    match s.to_lowercase().as_str() {
+        "default" | "3d" => Ok(Template::Default),
+        "2d" => Ok(Template::Game2D),
+        other => Err(CliError::Other(format!(
+            "unknown template '{other}'. Valid: default, 2d, 3d"
+        ))),
+    }
 }
 
 /// Resolve paths to engine DLLs (Acacia.Engine.dll, Acacia.SourceGenerator.dll).
@@ -107,7 +121,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("test-project");
 
-        cmd_new(project_name.to_str().unwrap(), false).unwrap();
+        cmd_new(project_name.to_str().unwrap(), false, "default", true).unwrap();
 
         assert!(project_name.join("acacia.toml").exists());
         assert!(project_name.join("assets/scenes/main.acacia").exists());
@@ -118,7 +132,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("parse-test");
 
-        cmd_new(project_name.to_str().unwrap(), false).unwrap();
+        cmd_new(project_name.to_str().unwrap(), false, "default", true).unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
         assert_eq!(
@@ -133,7 +147,7 @@ mod tests {
         let project_name = dir.path().join("existing");
         std::fs::create_dir_all(&project_name).unwrap();
 
-        let result = cmd_new(project_name.to_str().unwrap(), false);
+        let result = cmd_new(project_name.to_str().unwrap(), false, "default", true);
         assert!(result.is_err());
     }
 
@@ -143,7 +157,7 @@ mod tests {
         let project_name = dir.path().join("force-test");
         std::fs::create_dir_all(&project_name).unwrap();
 
-        let result = cmd_new(project_name.to_str().unwrap(), true);
+        let result = cmd_new(project_name.to_str().unwrap(), true, "default", true);
         assert!(result.is_ok());
         assert!(project_name.join("acacia.toml").exists());
     }
