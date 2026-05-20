@@ -829,6 +829,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-loader",
  "acacia-node",
+ "acacia-physics2d",
  "acacia-render",
  "acacia-sprite",
  "bytemuck",

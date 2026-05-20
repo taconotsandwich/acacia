@@ -11,6 +11,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
+acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
 acacia-sprite = { path = "../acacia-sprite" }
 bytemuck.workspace = true
