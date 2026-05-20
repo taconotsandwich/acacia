@@ -127,13 +127,17 @@ pub fn emit_sprite_outputs(
         }
         fs::write(&path, toml_str.as_bytes())?;
         let hash = hash_bytes(toml_str.as_bytes());
+        let mut sprite_deps = vec![atlas_subasset_id];
+        if let Some(nm) = common.normal_map {
+            sprite_deps.push(nm);
+        }
         outputs.push(ImportOutput {
             asset_id: sprite_id,
             subasset: Some(fragment.clone()),
             type_name: "Sprite".to_string(),
             output_path: path,
             output_hash: hash,
-            dependencies: vec![atlas_subasset_id],
+            dependencies: sprite_deps,
         });
         atlas_entries.push(StoredAtlasEntry {
             name: emission.name.clone(),

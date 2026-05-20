@@ -598,6 +598,76 @@ sprite = "textures/hero.png#sprite/idle1"
     fs::remove_dir_all(&cache).ok();
 }
 
+/// `[texture].sibling_normal` in a `.spriteimport` sidecar must resolve to
+/// the companion image's AssetId and land on every emitted `StoredSprite`'s
+/// `normal_map` field — proving the sidecar->import->cache wiring for
+/// `acacia-light2d` normal-mapped sprites.
+#[test]
+fn sibling_normal_sidecar_populates_stored_sprite_normal_map() {
+    let project = temp_dir("normal-project");
+    let cache = temp_dir("normal-cache");
+    let asset_dir = project.join("assets");
+    fs::create_dir_all(asset_dir.join("textures")).expect("textures dir");
+
+    let sprite_png = asset_dir.join("textures/hero.png");
+    write_solid_png(&sprite_png, 16, 16, [255, 255, 255, 255]);
+    let normal_png = asset_dir.join("textures/hero_n.png");
+    write_solid_png(&normal_png, 16, 16, [128, 128, 255, 255]);
+    fs::write(
+        asset_dir.join("textures/hero.png.spriteimport"),
+        r#"
+[texture]
+sibling_normal = "textures/hero_n.png"
+
+[sprite]
+mode = "single"
+"#,
+    )
+    .expect("sidecar");
+
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    pipeline.import_all().expect("pipeline import");
+
+    let normal_id = pipeline
+        .registry()
+        .lookup_by_path("textures/hero_n.png")
+        .expect("normal map entry")
+        .id;
+    let sprite_id = pipeline
+        .registry()
+        .lookup_by_path("textures/hero.png#sprite/single")
+        .expect("sprite entry")
+        .id;
+
+    let manifest_entry = pipeline.manifest().get(sprite_id).expect("sprite manifest");
+    assert!(
+        manifest_entry.dependencies.contains(&normal_id),
+        "sprite manifest should depend on the normal map"
+    );
+
+    let sprite_cache: PathBuf = fs::read_dir(cache.join("desktop"))
+        .expect("cache dir")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .find(|p| {
+            p.file_name()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| s.starts_with(&sprite_id.to_string()) && s.ends_with(".sprite"))
+        })
+        .expect("sprite cache file");
+    let stored: StoredSprite =
+        toml::from_str(&fs::read_to_string(&sprite_cache).expect("read sprite toml"))
+            .expect("parse sprite toml");
+    assert_eq!(
+        stored.normal_map,
+        Some(normal_id),
+        "StoredSprite.normal_map must hold the normal map's AssetId"
+    );
+
+    fs::remove_dir_all(&project).ok();
+    fs::remove_dir_all(&cache).ok();
+}
+
 /// Re-running the pipeline against the same project with an unchanged PNG +
 /// sidecar must not redo work (composite fingerprint stable).
 #[test]
