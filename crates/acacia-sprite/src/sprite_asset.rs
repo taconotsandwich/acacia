@@ -385,11 +385,20 @@ pub struct StoredSpriteMesh {
 
 /// On-disk representation of a [`SpriteAnimation`]. Frames reference
 /// `Sprite` assets by id.
+///
+/// `frame_durations`, when `Some`, holds per-frame durations in seconds and
+/// takes precedence over the scalar `frame_duration`. The loader converts it
+/// into the runtime's cumulative `frame_offsets` representation. When `None`,
+/// playback uses the uniform `frame_duration`. This shape mirrors how
+/// authoring tools (e.g. Aseprite) expose timing — per-frame in the file,
+/// SoA in the runtime.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoredSpriteAnimation {
     pub frames: Vec<AssetId>,
     #[serde(default = "default_frame_duration")]
     pub frame_duration: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_durations: Option<Vec<f32>>,
     #[serde(default = "default_loop_mode")]
     pub loop_mode: LoopMode,
     #[serde(default)]
@@ -522,6 +531,7 @@ mod tests {
         let stored = StoredSpriteAnimation {
             frames: vec![frame_a, frame_b],
             frame_duration: 0.125,
+            frame_durations: None,
             loop_mode: LoopMode::Loop,
             direction: PlaybackDirection::PingPong,
         };
@@ -529,7 +539,24 @@ mod tests {
         let parsed: StoredSpriteAnimation = toml::from_str(&toml).expect("deserialize");
         assert_eq!(parsed.frames, vec![frame_a, frame_b]);
         assert_eq!(parsed.frame_duration, 0.125);
+        assert!(parsed.frame_durations.is_none());
         assert_eq!(parsed.direction, PlaybackDirection::PingPong);
+    }
+
+    #[test]
+    fn stored_sprite_animation_toml_round_trip_with_frame_durations() {
+        let frames = vec![AssetId::new(), AssetId::new(), AssetId::new()];
+        let stored = StoredSpriteAnimation {
+            frames: frames.clone(),
+            frame_duration: 0.1,
+            frame_durations: Some(vec![0.1, 0.2, 0.05]),
+            loop_mode: LoopMode::Loop,
+            direction: PlaybackDirection::Forward,
+        };
+        let toml = toml::to_string(&stored).expect("serialize");
+        let parsed: StoredSpriteAnimation = toml::from_str(&toml).expect("deserialize");
+        assert_eq!(parsed.frames, frames);
+        assert_eq!(parsed.frame_durations, Some(vec![0.1, 0.2, 0.05]));
     }
 
     #[test]

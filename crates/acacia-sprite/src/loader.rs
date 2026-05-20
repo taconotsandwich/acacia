@@ -171,10 +171,24 @@ impl AssetLoader for SpriteAnimationLoader {
             .map(|id| parse_sprite_handle(id, ctx))
             .collect();
 
+        let frame_offsets = match stored.frame_durations.as_deref() {
+            Some(durations) if !durations.is_empty() && durations.len() == frames.len() => {
+                let mut offsets = Vec::with_capacity(durations.len() + 1);
+                let mut acc = 0.0_f32;
+                offsets.push(0.0);
+                for d in durations {
+                    acc += d.max(0.0);
+                    offsets.push(acc);
+                }
+                offsets
+            }
+            _ => Vec::new(),
+        };
+
         Ok(SpriteAnimation {
             frames,
             frame_duration: stored.frame_duration,
-            frame_offsets: Vec::new(),
+            frame_offsets,
             loop_mode: stored.loop_mode,
             direction: stored.direction,
         })
@@ -297,6 +311,7 @@ mod tests {
         let stored = crate::sprite_asset::StoredSpriteAnimation {
             frames: vec![frame_a, frame_b],
             frame_duration: 0.125,
+            frame_durations: None,
             loop_mode: crate::LoopMode::Loop,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
@@ -312,6 +327,86 @@ mod tests {
         assert!(ctx.dependencies.contains(&frame_a));
         assert!(ctx.dependencies.contains(&frame_b));
         assert_eq!(anim.frame_duration, 0.125);
+        assert!(anim.frame_offsets.is_empty());
+    }
+
+    #[test]
+    fn sprite_animation_loader_converts_frame_durations_to_offsets() {
+        let frame_a = AssetId::new();
+        let frame_b = AssetId::new();
+        let frame_c = AssetId::new();
+        let stored = crate::sprite_asset::StoredSpriteAnimation {
+            frames: vec![frame_a, frame_b, frame_c],
+            frame_duration: 0.1,
+            frame_durations: Some(vec![0.1, 0.2, 0.05]),
+            loop_mode: crate::LoopMode::Loop,
+            direction: crate::sprite_asset::PlaybackDirection::Forward,
+        };
+        let bytes = load_stored(&stored);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let anim = SpriteAnimationLoader
+            .load(&bytes, &mut ctx)
+            .expect("load sprite animation");
+
+        // Cumulative offsets: 0.0, 0.1, 0.3, 0.35 (last entry = total duration).
+        let expected: [f32; 4] = [0.0, 0.1, 0.3, 0.35];
+        assert_eq!(anim.frame_offsets.len(), expected.len());
+        for (got, want) in anim.frame_offsets.iter().zip(expected.iter()) {
+            assert!(
+                (got - want).abs() < 1e-5,
+                "frame_offsets mismatch: got {got}, want {want}",
+            );
+        }
+        assert!((anim.total_duration() - 0.35).abs() < 1e-5);
+        // frame_at honors the variable durations.
+        assert_eq!(anim.frame_at(0.05), 0);
+        assert_eq!(anim.frame_at(0.15), 1);
+        assert_eq!(anim.frame_at(0.31), 2);
+    }
+
+    #[test]
+    fn sprite_animation_loader_ignores_mismatched_frame_durations() {
+        let frame_a = AssetId::new();
+        let frame_b = AssetId::new();
+        let stored = crate::sprite_asset::StoredSpriteAnimation {
+            frames: vec![frame_a, frame_b],
+            frame_duration: 0.1,
+            // length mismatch (3 durations vs 2 frames) -> falls back to uniform
+            frame_durations: Some(vec![0.1, 0.2, 0.3]),
+            loop_mode: crate::LoopMode::Loop,
+            direction: crate::sprite_asset::PlaybackDirection::Forward,
+        };
+        let bytes = load_stored(&stored);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let anim = SpriteAnimationLoader
+            .load(&bytes, &mut ctx)
+            .expect("load sprite animation");
+        assert!(anim.frame_offsets.is_empty());
+        assert_eq!(anim.frame_duration, 0.1);
+    }
+
+    #[test]
+    fn sprite_animation_loader_accepts_legacy_toml_without_frame_durations() {
+        // TOML written before `frame_durations` existed must still deserialize
+        // via #[serde(default)].
+        let frame_a = AssetId::new();
+        let frame_b = AssetId::new();
+        let legacy_toml = format!(
+            "frames = [\"{frame_a}\", \"{frame_b}\"]\n\
+             frame_duration = 0.125\n\
+             loop_mode = \"Loop\"\n\
+             direction = \"forward\"\n",
+        );
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let anim = SpriteAnimationLoader
+            .load(legacy_toml.as_bytes(), &mut ctx)
+            .expect("legacy toml must still load");
+        assert_eq!(anim.frames.len(), 2);
+        assert_eq!(anim.frame_duration, 0.125);
+        assert!(anim.frame_offsets.is_empty());
     }
 
     #[test]

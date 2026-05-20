@@ -101,6 +101,7 @@ impl Importer for SpriteAnimImporter {
         let stored = StoredSpriteAnimation {
             frames: frame_ids.clone(),
             frame_duration,
+            frame_durations: None,
             loop_mode: if file.animation.loop_playback {
                 LoopMode::Loop
             } else {
