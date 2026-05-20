@@ -14,7 +14,7 @@ use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
+use acacia_physics2d::{BodyType, Collider2D, Physics2DPlugin, Rigidbody2D};
 use acacia_sprite::{Rect2, TextureAtlas};
 use acacia_tilemap::{
     generate_tilemap_colliders_system, TileCollision, TileData, TileDef, Tilemap,
@@ -242,5 +242,107 @@ fn runtime_tile_edit_triggers_regeneration() {
         2,
         "L-shape after edit → exactly two boxes, got {}",
         after.len()
+    );
+}
+
+/// End-to-end: drop a dynamic body onto a tilemap configured as a static
+/// compound collider, run the combined `TilemapPlugin` + `Physics2DPlugin`
+/// schedule for enough ticks for gravity to pull the body down, and assert
+/// the body comes to rest above the tilemap's surface rather than tunneling
+/// through.
+///
+/// This is the smoke test that proves tilemap-generated children are
+/// actually consumed by `acacia_physics2d::ChildColliderQuery2D` and folded
+/// into the parent body's compound shape inside rapier — i.e. the contract
+/// the tilemap collision system relies on is honored end-to-end across both
+/// plugins.
+#[test]
+fn dynamic_body_lands_on_tilemap_via_compound_collider() {
+    let mut app = App::new();
+    app.add_plugin(TilemapPlugin);
+    app.add_plugin(Physics2DPlugin);
+
+    // 4×1 tilemap of fully-solid tiles. tile_size = 16 px, ppu = 100 →
+    // tile_world_size = 0.16. Cells occupy world rect [0, 0] – [0.64, 0.16].
+    let size = UVec2::new(4, 1);
+    let tiles: Vec<Option<u16>> = vec![Some(0); 4];
+    let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
+    let tile_data = loaded_tile_data(tiles);
+    let tilemap = Tilemap::empty(tileset, tile_data, size, 0, 0);
+
+    let map_entity = app.world.spawn();
+    app.world.add_component(map_entity, tilemap);
+    app.world
+        .add_component(map_entity, LocalTransform2D::default());
+    app.world
+        .add_component(map_entity, GlobalTransform2D::default());
+    app.world.add_component(
+        map_entity,
+        Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        },
+    );
+
+    // Dynamic ball above the strip's centre at x = 0.32 (centre of 4 cells
+    // of width 0.16) and y = 2.0 (well above the top of the tiles at 0.16).
+    let ball = app.world.spawn();
+    app.world.add_component(ball, Rigidbody2D::default());
+    app.world.add_component(ball, Collider2D::circle(0.05));
+    let ball_start = Vec2::new(0.32, 2.0);
+    app.world.add_component(
+        ball,
+        LocalTransform2D {
+            position: ball_start,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        ball,
+        GlobalTransform2D {
+            position: ball_start,
+            ..Default::default()
+        },
+    );
+
+    // First frame: hydration + collision gen run in PreRender. Physics2D's
+    // sync sees the new children on the NEXT FixedUpdate. Run enough ticks
+    // (300 @ 1/60s = 5s sim time) for the ball to fall ~2 units under -9.81
+    // gravity and settle.
+    for _ in 0..300 {
+        app.update();
+    }
+
+    let final_pos = app
+        .world
+        .get_component::<GlobalTransform2D>(ball)
+        .map(|gt| gt.position)
+        .expect("ball still has transform");
+
+    // Must have fallen — otherwise the body isn't being simulated at all.
+    assert!(
+        final_pos.y < 1.5,
+        "ball did not fall under gravity, y = {} (started at {})",
+        final_pos.y,
+        ball_start.y
+    );
+
+    // Must have landed on top of the tile strip, not punched through. Tile
+    // tops are at y = 0.16; ball radius is 0.05. Centre y at rest is
+    // ≈ 0.21 (tile top + radius). Allow some solver slop. The crucial
+    // assertion is that the ball didn't tunnel below the tile bottom
+    // (y < 0.0), which would mean the compound collider wasn't honored.
+    assert!(
+        final_pos.y > 0.10,
+        "ball tunneled through the tilemap, y = {} — tilemap-generated \
+         compound collider not picked up by physics2d",
+        final_pos.y
+    );
+    // Sanity: still horizontally above the strip (no weird drift off the
+    // side). The strip spans x = [0, 0.64]; ball started at x = 0.32.
+    assert!(
+        final_pos.x > -0.5 && final_pos.x < 1.0,
+        "ball drifted off the tilemap horizontally, x = {}",
+        final_pos.x
     );
 }
