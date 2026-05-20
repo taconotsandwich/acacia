@@ -68,6 +68,8 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_set_position_2d);
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_transform_2d);
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_position_2d);
+    retain!(acacia_scripting::ffi::camera_2d::acacia_camera_2d_get);
+    retain!(acacia_scripting::ffi::camera_2d::acacia_camera_2d_set);
 
     retain!(acacia_scripting::ffi::node::acacia_node_create);
     retain!(acacia_scripting::ffi::node::acacia_node_is_node);

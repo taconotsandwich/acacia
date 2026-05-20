@@ -33,12 +33,30 @@ pub const DEFAULT_PIXELS_PER_UNIT: f32 = 100.0;
 /// - `background_color = [0, 0, 0, 1]` (opaque black)
 /// - `priority = 0` (active camera selected by highest priority; ties broken
 ///   by entity index)
+///
+/// `#[repr(C)]` is required because `acacia-scripting-core::ffi::camera_2d`
+/// reinterprets pointers to this struct as `Camera2DLayout` for the FFI
+/// get/set bridge. Without a stable layout, Rust would be free to reorder
+/// fields and the cast would scramble RGBA channels.
+#[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct Camera2D {
     pub zoom: f32,
     pub background_color: [f32; 4],
     pub priority: i32,
 }
+
+// Layout contract for `acacia-scripting-core`'s `Camera2DLayout` mirror. Both
+// crates rely on this exact ordering; if anyone reorders or adds a field
+// here, the FFI cast in `ffi/camera_2d.rs` silently scrambles RGBA channels
+// (we hit that bug already — the win-state recolor read garbage values).
+// Keep this in sync with the mirror struct on the scripting side.
+const _: () = {
+    assert!(std::mem::size_of::<Camera2D>() == 24);
+    assert!(std::mem::offset_of!(Camera2D, zoom) == 0);
+    assert!(std::mem::offset_of!(Camera2D, background_color) == 4);
+    assert!(std::mem::offset_of!(Camera2D, priority) == 20);
+};
 
 impl Default for Camera2D {
     fn default() -> Self {
