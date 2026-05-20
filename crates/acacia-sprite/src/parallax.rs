@@ -22,7 +22,9 @@ use crate::sort::ParallaxLayer;
 
 /// World-space offset applied to a parallax-tagged sprite at instance-emit
 /// time. Written each tick by `parallax_offset_system`; consumed at collect.
-#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize, Component,
+)]
 pub struct ParallaxOffset(pub Vec2);
 
 /// Picks the active 2D camera's world position and writes `ParallaxOffset`
@@ -108,7 +110,6 @@ mod tests {
             bg,
             ParallaxLayer {
                 scroll_factor: Vec2::new(0.5, 0.5),
-                repeat: false,
             },
         );
         world.add_component(bg, make_global(Vec2::ZERO));
@@ -169,7 +170,6 @@ mod tests {
             bg,
             ParallaxLayer {
                 scroll_factor: Vec2::new(0.5, 0.5),
-                repeat: false,
             },
         );
         world.add_component(bg, make_global(Vec2::ZERO));

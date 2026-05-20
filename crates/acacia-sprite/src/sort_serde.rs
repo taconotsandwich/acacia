@@ -8,14 +8,20 @@ use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
-use crate::serde_helpers::{bool_field, float_field};
+use crate::serde_helpers::float_field;
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 
 pub fn register_ysort_descriptor(registry: &mut NodeComponentRegistry) {
-    register_marker(registry, "YSort", "acacia.sprite.YSort", "Y Sort", |w, e| {
-        w.add_component(e, YSort);
-        Ok(())
-    });
+    register_marker(
+        registry,
+        "YSort",
+        "acacia.sprite.YSort",
+        "Y Sort",
+        |w, e| {
+            w.add_component(e, YSort);
+            Ok(())
+        },
+    );
 }
 
 pub fn register_isometric_sort_descriptor(registry: &mut NodeComponentRegistry) {
@@ -41,25 +47,30 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let p = world.get_component::<ParallaxLayer>(entity)?;
         let mut t = toml::map::Map::new();
-        t.insert("ScrollX".into(), toml::Value::Float(p.scroll_factor.x as f64));
-        t.insert("ScrollY".into(), toml::Value::Float(p.scroll_factor.y as f64));
-        t.insert("Repeat".into(), toml::Value::Boolean(p.repeat));
+        t.insert(
+            "ScrollX".into(),
+            toml::Value::Float(p.scroll_factor.x as f64),
+        );
+        t.insert(
+            "ScrollY".into(),
+            toml::Value::Float(p.scroll_factor.y as f64),
+        );
         Some(toml::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let t = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
-            component: schema_name.to_string(),
-            message: "expected TOML table".to_string(),
-        })?;
+        let t = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: schema_name.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
         let scroll_x = float_field(schema_name, t, "ScrollX", 1.0)?;
         let scroll_y = float_field(schema_name, t, "ScrollY", 1.0)?;
-        let repeat = bool_field(schema_name, t, "Repeat", false)?;
         world.add_component(
             entity,
             ParallaxLayer {
                 scroll_factor: Vec2::new(scroll_x, scroll_y),
-                repeat,
             },
         );
         Ok(())
@@ -69,7 +80,6 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
         let mut t = toml::map::Map::new();
         t.insert("ScrollX".into(), toml::Value::Float(1.0));
         t.insert("ScrollY".into(), toml::Value::Float(1.0));
-        t.insert("Repeat".into(), toml::Value::Boolean(false));
         toml::Value::Table(t)
     }));
 
@@ -80,9 +90,16 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
     );
-    cd.fields.push(desc::FieldDescriptor::new("ScrollX", "Scroll X", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("ScrollY", "Scroll Y", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("Repeat", "Repeat", desc::FieldType::Bool));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ScrollX",
+        "Scroll X",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ScrollY",
+        "Scroll Y",
+        desc::FieldType::F32,
+    ));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         schema_name,
@@ -181,7 +198,6 @@ mod tests {
             e,
             ParallaxLayer {
                 scroll_factor: Vec2::new(0.5, 0.7),
-                repeat: true,
             },
         );
 
@@ -192,6 +208,5 @@ mod tests {
 
         let p = world.get_component::<ParallaxLayer>(loaded).unwrap();
         assert_eq!(p.scroll_factor, Vec2::new(0.5, 0.7));
-        assert!(p.repeat);
     }
 }
