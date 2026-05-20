@@ -822,11 +822,24 @@ dependencies = [
 name = "acacia-tilemap"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-physics2d",
+ "acacia-render",
  "acacia-sprite",
+ "bytemuck",
  "glam 0.30.10",
+ "naga",
+ "proptest",
+ "serde",
+ "toml",
+ "tracing",
+ "wgpu",
 ]
 
 [[package]]

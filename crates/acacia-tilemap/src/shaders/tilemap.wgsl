@@ -1,0 +1,110 @@
+// Tilemap render shader.
+//
+// One draw call per Tilemap entity. The CPU prep step packs the visible
+// half-open rectangle of tile ids into a flat `array<u32>` storage buffer in
+// row-major order and computes the matching `TilemapInfo` uniform. The
+// vertex shader synthesises 6 vertices per visible cell from
+// `@builtin(vertex_index)` alone.
+//
+// Group 0 binding 0 = view-projection uniform (mat4x4, shared with sprite).
+// Group 1 binding 0 = TilemapInfo uniform.
+// Group 1 binding 1 = visible-tile storage buffer (`array<u32>`, length =
+//                      info.range_size.x * info.range_size.y).
+// Group 2 binding 0 = atlas texture.
+// Group 2 binding 1 = atlas sampler.
+
+struct ViewUniform {
+    view_projection: mat4x4<f32>,
+};
+
+struct TilemapInfo {
+    origin: vec2<f32>,
+    tile_world_size: vec2<f32>,
+    range_origin: vec2<u32>,
+    range_size: vec2<u32>,
+    atlas_size_px: vec2<f32>,
+    tileset_tile_size_px: vec2<f32>,
+};
+
+@group(0) @binding(0) var<uniform> view: ViewUniform;
+@group(1) @binding(0) var<uniform> info: TilemapInfo;
+@group(1) @binding(1) var<storage, read> tile_data: array<u32>;
+@group(2) @binding(0) var atlas_texture: texture_2d<f32>;
+@group(2) @binding(1) var atlas_sampler: sampler;
+
+const EMPTY_TILE: u32 = 0xFFFFFFFFu;
+
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) is_empty: f32,
+};
+
+@vertex
+fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
+    let tile_index = vid / 6u;
+    let local_corner = vid % 6u;
+
+    // Six-index triangle list per cell: (0,0)-(1,0)-(1,1) and (0,0)-(1,1)-(0,1).
+    // Map the local corner index to a (cx, cy) ∈ {0, 1}^2.
+    var corner_lut = array<vec2<f32>, 6>(
+        vec2<f32>(0.0, 0.0),
+        vec2<f32>(1.0, 0.0),
+        vec2<f32>(1.0, 1.0),
+        vec2<f32>(0.0, 0.0),
+        vec2<f32>(1.0, 1.0),
+        vec2<f32>(0.0, 1.0),
+    );
+    let corner = corner_lut[local_corner];
+
+    // Visible-range grid coordinates of this tile.
+    let range_w = info.range_size.x;
+    let visible_x = tile_index % max(range_w, 1u);
+    let visible_y = tile_index / max(range_w, 1u);
+
+    let grid_x = i32(info.range_origin.x) + i32(visible_x);
+    let grid_y = i32(info.range_origin.y) + i32(visible_y);
+
+    // World position of this quad corner.
+    let world_pos = info.origin
+        + vec2<f32>(f32(grid_x), f32(grid_y)) * info.tile_world_size
+        + corner * info.tile_world_size;
+
+    var out: VertexOutput;
+
+    let raw = tile_data[tile_index];
+    if (raw == EMPTY_TILE) {
+        // Degenerate quad (collapsed to origin) so empty cells emit zero
+        // pixels without us having to skip draws on the CPU side.
+        out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+        out.uv = vec2<f32>(0.0, 0.0);
+        out.is_empty = 1.0;
+        return out;
+    }
+
+    let clip = view.view_projection * vec4<f32>(world_pos, 0.0, 1.0);
+
+    // UV: assume a regular row-major atlas of tiles sized
+    // `info.tileset_tile_size_px`. Tile id `t` lives at column
+    // `t % cols`, row `t / cols`.
+    let cols = max(u32(info.atlas_size_px.x / info.tileset_tile_size_px.x), 1u);
+    let tile_id = raw;
+    let tx = tile_id % cols;
+    let ty = tile_id / cols;
+    let uv_min = vec2<f32>(f32(tx), f32(ty)) * info.tileset_tile_size_px / info.atlas_size_px;
+    let uv_max = uv_min + info.tileset_tile_size_px / info.atlas_size_px;
+    let uv = mix(uv_min, uv_max, corner);
+
+    out.clip_position = clip;
+    out.uv = uv;
+    out.is_empty = 0.0;
+    return out;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    if (in.is_empty > 0.5) {
+        discard;
+    }
+    return textureSample(atlas_texture, atlas_sampler, in.uv);
+}

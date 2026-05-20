@@ -1,0 +1,300 @@
+//! End-to-end integration test: drive `TilemapPlugin` + `TilemapRenderPlugin`
+//! through one `App` schedule and assert the `TilemapPreparedFrame` resource
+//! contains the visible tilemap with the expected sort key, info uniform,
+//! and packed tile buffer.
+//!
+//! Pure-CPU path; no `GpuDevice` required. GPU rasterisation is covered
+//! separately by `tests/pixel_snapshot.rs`.
+
+use acacia_app::App;
+use acacia_core::AssetId;
+use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_loader::Handle;
+use acacia_render::RenderPipeline;
+use acacia_sprite::{
+    Camera2D, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas, DEFAULT_PIXELS_PER_UNIT,
+};
+use acacia_tilemap::{
+    CollectedTilemap, TileData, Tilemap, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
+    TilemapRenderPlugin, Tileset,
+};
+use glam::{UVec2, Vec2};
+
+fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset>, AssetId) {
+    let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
+    atlas_handle.set_loading();
+    atlas_handle.set_loaded(TextureAtlas {
+        width: 64,
+        height: 64,
+        ..Default::default()
+    });
+
+    let tileset_id = AssetId::new();
+    let tileset_handle = Handle::<Tileset>::new(tileset_id);
+    tileset_handle.set_loading();
+    tileset_handle.set_loaded(Tileset {
+        atlas: atlas_handle,
+        tile_size,
+        tiles: Vec::new(),
+    });
+    (tileset_handle, tileset_id)
+}
+
+fn loaded_tile_data_handle(tiles: Vec<Option<u16>>) -> Handle<TileData> {
+    let handle = Handle::<TileData>::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(TileData { tiles });
+    handle
+}
+
+#[test]
+fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(ScreenSize {
+        width: 256,
+        height: 256,
+    });
+    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapRenderPlugin);
+
+    // Active camera at origin.
+    let camera_entity = app.world.spawn();
+    app.world.add_component(camera_entity, Camera2D::default());
+    app.world
+        .add_component(camera_entity, LocalTransform2D::default());
+    app.world
+        .add_component(camera_entity, GlobalTransform2D::default());
+
+    // One tilemap layer at origin with a fully-populated 2x2 grid.
+    let atlas_id = AssetId::new();
+    let (tileset, tileset_id) = loaded_tileset_handle(atlas_id, UVec2::new(16, 16));
+    let tile_data = loaded_tile_data_handle(vec![Some(0), Some(1), Some(2), Some(3)]);
+    let tilemap = Tilemap::empty(tileset, tile_data, UVec2::new(2, 2), 1, 5);
+
+    let entity = app.world.spawn();
+    app.world.add_component(entity, tilemap);
+    app.world.add_component(entity, LocalTransform2D::default());
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+
+    app.run_once();
+
+    // After one frame, hydration must have populated the tile grid from the
+    // loaded TileData asset.
+    let hydrated = app
+        .world
+        .get_component::<Tilemap>(entity)
+        .expect("tilemap component remains attached");
+    assert_eq!(hydrated.tiles, vec![Some(0), Some(1), Some(2), Some(3)]);
+
+    // And the prepare system must have published a sorted PreparedFrame with
+    // the visible tilemap, correct sort key, and the packed tile buffer.
+    let frame = app
+        .world
+        .get_resource::<TilemapPreparedFrame>()
+        .expect("prepared frame resource is installed by the plugin");
+    assert_eq!(frame.tilemaps.len(), 1);
+    let prepared = &frame.tilemaps[0];
+
+    // Sort key matches the spec encoding: layer=1, opaque, order=5, atlas_index=0.
+    let expected_sort = acacia_sprite::sort_key::encode(1, false, 5, 0, 0);
+    assert_eq!(prepared.sort_key, expected_sort);
+
+    // Tile buffer is row-major over the full 2x2 grid (camera covers it all).
+    assert_eq!(prepared.tile_buffer, vec![0, 1, 2, 3]);
+
+    // Info uniform carries world origin (0, 0) and 16-px / 100-ppu tile size.
+    assert_eq!(prepared.info.origin, [0.0, 0.0]);
+    assert!((prepared.info.tile_world_size[0] - 0.16).abs() < 1e-6);
+    assert_eq!(prepared.info.range_origin, [0, 0]);
+    assert_eq!(prepared.info.range_size, [2, 2]);
+
+    // `atlas_asset` carries the underlying atlas id (not the tileset id) so
+    // the render feature can bind the right texture without an extra lookup.
+    assert_eq!(prepared.atlas_asset, atlas_id);
+    assert_ne!(
+        prepared.atlas_asset, tileset_id,
+        "atlas_asset must be the atlas id, not the tileset id"
+    );
+}
+
+#[test]
+fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(ScreenSize {
+        width: 32,
+        height: 32,
+    });
+    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapRenderPlugin);
+
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera2D::default());
+    app.world.add_component(camera, LocalTransform2D::default());
+    app.world
+        .add_component(camera, GlobalTransform2D::default());
+
+    // Place the tilemap far outside the camera viewport. With a 32x32 screen,
+    // ppu 100, zoom 1, the half-extents are (0.16, 0.16) world units. A
+    // tilemap origin at (100, 100) is unambiguously outside.
+    let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
+    let tile_data = loaded_tile_data_handle(vec![Some(0); 4]);
+    let tilemap = Tilemap::empty(tileset, tile_data, UVec2::new(2, 2), 0, 0);
+
+    let entity = app.world.spawn();
+    app.world.add_component(entity, tilemap);
+    app.world.add_component(
+        entity,
+        LocalTransform2D {
+            position: Vec2::new(100.0, 100.0),
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::new(100.0, 100.0),
+            ..Default::default()
+        },
+    );
+
+    app.run_once();
+
+    let frame = app
+        .world
+        .get_resource::<TilemapPreparedFrame>()
+        .expect("prepared frame");
+    assert!(
+        frame.is_empty(),
+        "out-of-viewport tilemap should drop out of the draw list, got {} entries",
+        frame.len()
+    );
+}
+
+#[test]
+fn prepared_frame_is_cleared_when_no_camera_is_active() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(ScreenSize {
+        width: 256,
+        height: 256,
+    });
+    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapRenderPlugin);
+
+    // Pre-populate the prepared frame with a sentinel entry so the post-run
+    // assertion proves the clear path actually fired (rather than the
+    // resource defaulting to empty and the system never touching it).
+    let stale_handle = Handle::<Tileset>::new(AssetId::new());
+    app.world
+        .get_resource_mut::<TilemapPreparedFrame>()
+        .unwrap()
+        .tilemaps
+        .push(CollectedTilemap {
+            sort_key: 0,
+            info: TilemapInfo::default(),
+            tile_buffer: Vec::new(),
+            atlas_asset: AssetId::new(),
+            atlas_texture: None,
+            atlas_index: 0,
+            tileset: stale_handle,
+        });
+
+    // Spawn a tilemap but no Camera2D — the prep system must clear the
+    // frame and not panic.
+    let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
+    let tile_data = loaded_tile_data_handle(vec![Some(0); 4]);
+    let tilemap = Tilemap::empty(tileset, tile_data, UVec2::new(2, 2), 0, 0);
+
+    let entity = app.world.spawn();
+    app.world.add_component(entity, tilemap);
+    app.world.add_component(entity, LocalTransform2D::default());
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+
+    app.run_once();
+
+    let frame = app
+        .world
+        .get_resource::<TilemapPreparedFrame>()
+        .expect("prepared frame");
+    assert!(
+        frame.is_empty(),
+        "no-camera path must clear the prepared frame, sentinel still present"
+    );
+}
+
+#[test]
+fn prepared_frame_is_sorted_across_multiple_tilemaps() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(ScreenSize {
+        width: 256,
+        height: 256,
+    });
+    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapRenderPlugin);
+
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera2D::default());
+    app.world.add_component(camera, LocalTransform2D::default());
+    app.world
+        .add_component(camera, GlobalTransform2D::default());
+
+    // Spawn the foreground (higher sort_layer) tilemap FIRST. If the prep
+    // system forgot to call `sort_unstable_by_key`, the prepared frame
+    // would preserve insertion order with foreground before background.
+    let (ts_fg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
+    let td_fg = loaded_tile_data_handle(vec![Some(0); 4]);
+    let fg_tilemap = Tilemap::empty(ts_fg, td_fg, UVec2::new(2, 2), 5, 0);
+    let fg_entity = app.world.spawn();
+    app.world.add_component(fg_entity, fg_tilemap);
+    app.world
+        .add_component(fg_entity, LocalTransform2D::default());
+    app.world
+        .add_component(fg_entity, GlobalTransform2D::default());
+
+    let (ts_bg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
+    let td_bg = loaded_tile_data_handle(vec![Some(0); 4]);
+    let bg_tilemap = Tilemap::empty(ts_bg, td_bg, UVec2::new(2, 2), 1, 0);
+    let bg_entity = app.world.spawn();
+    app.world.add_component(bg_entity, bg_tilemap);
+    app.world
+        .add_component(bg_entity, LocalTransform2D::default());
+    app.world
+        .add_component(bg_entity, GlobalTransform2D::default());
+
+    app.run_once();
+
+    let frame = app
+        .world
+        .get_resource::<TilemapPreparedFrame>()
+        .expect("prepared frame");
+    assert_eq!(frame.tilemaps.len(), 2);
+    assert!(
+        frame.tilemaps[0].sort_key < frame.tilemaps[1].sort_key,
+        "lower sort_layer must come first; got keys {} then {}",
+        frame.tilemaps[0].sort_key,
+        frame.tilemaps[1].sort_key
+    );
+    // The background tilemap (sort_layer=1) must end up at index 0 even
+    // though the foreground (sort_layer=5) was spawned first.
+    assert_eq!(
+        acacia_sprite::sort_key::decode_layer(frame.tilemaps[0].sort_key),
+        1
+    );
+    assert_eq!(
+        acacia_sprite::sort_key::decode_layer(frame.tilemaps[1].sort_key),
+        5
+    );
+}

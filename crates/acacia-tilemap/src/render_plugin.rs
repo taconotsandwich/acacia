@@ -1,0 +1,76 @@
+//! `TilemapRenderPlugin` — registers [`TilemapRenderFeature`] into the
+//! active `RenderPipeline` resource.
+//!
+//! Lives in the same crate as [`TilemapPlugin`] but is a distinct plugin so
+//! headless / server builds that don't initialise the GPU pipeline can opt
+//! out by bundling only the data plugin. Mirrors the
+//! `SpritePlugin` / `SpriteRenderPlugin` split.
+//!
+//! # Ordering
+//!
+//! Add [`TilemapPlugin`](crate::TilemapPlugin) **before** this plugin. Both
+//! plugins install exclusive `PreRender` systems, and the scheduler runs
+//! them in registration order. The hydration system in `TilemapPlugin`
+//! must execute before [`prepare_tilemap_frame_system`] installed here, or
+//! the first frame's prep step will see an empty `Tilemap.tiles` and emit
+//! a draw list of all-empty cells (self-corrects on the next frame).
+//! `acacia::Plugins2D` adds both plugins in the right order; bundling
+//! manually requires the call site to honour it.
+
+use acacia_app::{App, Plugin};
+use acacia_ecs::Phase;
+use acacia_render::RenderPipeline;
+
+use crate::frame_prep::{prepare_tilemap_frame_system, TilemapPreparedFrame};
+use crate::render_feature::TilemapRenderFeature;
+use crate::render_resources::register_lazy_init_system;
+
+pub struct TilemapRenderPlugin;
+
+impl Plugin for TilemapRenderPlugin {
+    fn build(&self, app: &mut App) {
+        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+            pipeline.add_feature(Box::new(TilemapRenderFeature));
+        } else {
+            tracing::warn!(
+                "TilemapRenderPlugin: RenderPipeline resource missing; tilemap render feature \
+                 not registered"
+            );
+        }
+        if app.world.get_resource::<TilemapPreparedFrame>().is_none() {
+            app.add_resource(TilemapPreparedFrame::new());
+        }
+        // Lazy GPU pipeline init (EarlyUpdate). Safely no-ops without
+        // `GpuDevice` / `RenderTargetSettings`.
+        register_lazy_init_system(app);
+        // PreRender so the prepared frame is ready before the render-graph
+        // execute walk. Matches `SpriteRenderPlugin::register_frame_prep_system`.
+        app.add_exclusive_system(Phase::PreRender, prepare_tilemap_frame_system);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_no_op_without_render_pipeline() {
+        let mut app = App::new();
+        app.add_plugin(TilemapRenderPlugin);
+    }
+
+    #[test]
+    fn plugin_registers_feature_when_pipeline_present() {
+        let mut app = App::new();
+        app.add_resource(RenderPipeline::new());
+        app.add_plugin(TilemapRenderPlugin);
+        let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
+        assert!(
+            ids.contains(&"acacia::tilemap"),
+            "TilemapRenderPlugin failed to register acacia::tilemap into RenderPipeline; \
+             features: {ids:?}"
+        );
+        assert_eq!(pipeline.feature_count(), 1);
+    }
+}

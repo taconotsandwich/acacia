@@ -1,17 +1,86 @@
 //! Tilemap rendering and collision for Acacia.
 //!
-//! Foundation scaffold. The `Tilemap` component, `Tileset` asset,
-//! storage-buffer-backed render pass, greedy collision merge, and Tiled
-//! `.tmx`/`.tmj` importer land in the `2d/tilemap` and `2d/tiled-import`
-//! branches.
+//! Shipped on this branch:
+//! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`] (+ stored
+//!   siblings)
+//! - TOML cache loader: [`TilesetLoader`]
+//! - [`Tilemap`] component, [`TileData`] binary asset + [`TileDataLoader`]
+//! - Node-file descriptor for `Tilemap`
+//! - Pure-logic visible-tile-range culling ([`visible_tile_range`])
+//! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
+//!   key, `TilemapInfo` uniform, packed visible-tile storage buffer payload)
+//! - World-level prep system + resource: [`prepare_tilemap_frame_system`]
+//!   writes a sorted [`TilemapPreparedFrame`] each frame
+//! - Storage-buffer-backed WGSL shader source ([`TILEMAP_SHADER_SRC`])
+//!   + naga parse/validate test guarding it
+//! - [`TilemapPlugin`] (data registration + tile-data hydration +
+//!   physics collider generation)
+//! - [`TilemapRenderPlugin`] + [`TilemapRenderFeature`] (render-graph
+//!   wiring + frame-prep system registration)
+//! - GPU pipeline: [`TilemapRenderResources`] cache, bind group layouts,
+//!   per-draw info-uniform + tile-storage-buffer upload, `draw` emission
+//! - Greedy collision merge: [`generate_tilemap_colliders_system`] turns
+//!   `TileCollision::Full` runs into merged `Collider2D::Box` children and
+//!   per-tile `TileCollision::Shape` into `Collider2D::Polygon` children.
+//!   Opt-in via a `Rigidbody2D` on the tilemap entity.
+//! - End-to-end coverage:
+//!   * `tests/end_to_end.rs` drives plugin install → hydration → prep on
+//!     the CPU side without a GPU adapter.
+//!   * `tests/pixel_snapshot.rs` exercises the full GPU path against a
+//!     headless `GpuDevice`: a 4×4 red atlas + 4×4 tile id 0 grid →
+//!     red centre pixel, dark corner. Skips when no adapter is present.
+//!   * `tests/collision_integration.rs` drives the full plugin schedule
+//!     against a hydrated tilemap with a `Rigidbody2D` and asserts the
+//!     generated collider children cover every solid cell and miss every
+//!     empty cell, plus a runtime-edit triggering regeneration.
+//!
+//! Still pending on follow-on branches:
+//! - Tiled `.tmx`/`.tmj` importer — its own branch per the scaffold's
+//!   original guidance and CONTRIBUTING.md.
 
-use acacia_app::{App, Plugin};
+pub mod collision;
+pub mod frame_prep;
+pub mod hydration;
+pub mod loader;
+pub mod pipeline;
+pub mod plugin;
+pub mod render_feature;
+pub mod render_plugin;
+pub mod render_resources;
+pub mod sort;
+pub mod tile_data;
+pub mod tilemap;
+pub mod tilemap_serde;
+pub mod tileset;
+pub mod visible_range;
 
-/// Plugin scaffold for the tilemap subsystem.
-pub struct TilemapPlugin;
+pub use collision::{
+    generate_tilemap_colliders_system, TilemapColliderChild, TilemapColliderState,
+};
+pub use frame_prep::{
+    prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap, TilemapInfo,
+    TilemapPreparedFrame, EMPTY_TILE_GPU,
+};
+pub use hydration::hydrate_tilemap_tiles_system;
+pub use loader::TilesetLoader;
+pub use pipeline::{
+    compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
+    TilemapPipelineDescriptor,
+};
+pub use plugin::TilemapPlugin;
+pub use render_feature::{TilemapRenderFeature, TILEMAP_FEATURE_ID};
+pub use render_plugin::TilemapRenderPlugin;
+pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
+pub use sort::encode_tilemap_sort_key;
+pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};
+pub use tilemap::{OutOfBounds, TileDataLenMismatch, Tilemap};
+pub use tilemap_serde::register_tilemap_descriptor;
+pub use tileset::{
+    StoredTileCollision, StoredTileDef, StoredTileset, TileCollision, TileDef, Tileset,
+};
+pub use visible_range::{visible_tile_range, TileRange};
 
-impl Plugin for TilemapPlugin {
-    fn build(&self, _app: &mut App) {
-        // Intentionally empty in the foundation branch.
-    }
-}
+/// Source for `tilemap.wgsl` — embedded into the binary at compile time so
+/// the pipeline can be built without filesystem access (matches the
+/// `SPRITE_SHADER_SRC` convention).
+pub const TILEMAP_SHADER_SRC: &str = include_str!("shaders/tilemap.wgsl");

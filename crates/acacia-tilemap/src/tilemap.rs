@@ -1,0 +1,325 @@
+//! `Tilemap` runtime component.
+//!
+//! Per the 2D spec, a `Tilemap` references a [`Tileset`] asset, carries a
+//! grid size, a flat row-major tile array, and sort metadata. Multiple
+//! `Tilemap` components on separate entities make up multi-layer scenes
+//! (ground, decoration, foreground).
+//!
+//! `tile_data` is a runtime-only handle that points at the [`TileData`]
+//! binary asset whose contents fill the `tiles` array. The descriptor (see
+//! `tilemap_serde`) parses the asset reference from the node file; a
+//! hydration system attaches the decoded data to the component once the
+//! asset is loaded. The handle field is not part of the public spec data
+//! shape but mirrors the way `acacia-sprite::SpriteRenderer` carries
+//! `Handle<Sprite>` alongside the spec fields.
+
+use acacia_ecs::Component;
+use acacia_loader::Handle;
+use glam::UVec2;
+
+use crate::tile_data::TileData;
+use crate::tileset::Tileset;
+
+/// Result of attempting to mutate a tile out of bounds via [`Tilemap::set_tile`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutOfBounds {
+    pub x: u32,
+    pub y: u32,
+    pub size: UVec2,
+}
+
+impl std::fmt::Display for OutOfBounds {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "tile coordinate ({}, {}) is outside tilemap of size ({}, {})",
+            self.x, self.y, self.size.x, self.size.y
+        )
+    }
+}
+
+impl std::error::Error for OutOfBounds {}
+
+/// Result of attempting to apply a [`TileData`] payload whose length doesn't
+/// match the tilemap's grid size.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TileDataLenMismatch {
+    pub expected: usize,
+    pub actual: usize,
+}
+
+impl std::fmt::Display for TileDataLenMismatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "tile data length {} does not match tilemap grid size {}",
+            self.actual, self.expected
+        )
+    }
+}
+
+impl std::error::Error for TileDataLenMismatch {}
+
+/// Tilemap layer component. One entity per visual layer.
+#[derive(Debug, Clone, Component)]
+pub struct Tilemap {
+    pub tileset: Handle<Tileset>,
+    /// Handle to the binary tile grid asset. Until hydration, `tiles` may be
+    /// an empty placeholder of length `size.x * size.y` filled with `None`.
+    pub tile_data: Handle<TileData>,
+    pub size: UVec2,
+    /// Row-major tile grid. `tiles[y * size.x + x]` is the tile at `(x, y)`.
+    /// `None` is an empty cell.
+    pub tiles: Vec<Option<u16>>,
+    pub sort_layer: u8,
+    pub sort_order: i16,
+}
+
+impl Tilemap {
+    /// Empty placeholder tilemap. All cells start as `None`; the hydration
+    /// system fills them in once the referenced [`TileData`] asset loads.
+    /// Allocates a zero-sized buffer when `size.x * size.y` overflows a
+    /// `usize`; the spec mandates `size = (0, 0)` issues zero draw calls and
+    /// uploads an empty buffer, so saturating to zero matches that behaviour.
+    pub fn empty(
+        tileset: Handle<Tileset>,
+        tile_data: Handle<TileData>,
+        size: UVec2,
+        sort_layer: u8,
+        sort_order: i16,
+    ) -> Self {
+        let cell_count = cell_count(size);
+        Self {
+            tileset,
+            tile_data,
+            size,
+            tiles: vec![None; cell_count],
+            sort_layer,
+            sort_order,
+        }
+    }
+
+    /// Construct from a pre-decoded tile array. Returns
+    /// [`TileDataLenMismatch`] if `tiles.len() != size.x * size.y`.
+    pub fn with_tiles(
+        tileset: Handle<Tileset>,
+        tile_data: Handle<TileData>,
+        size: UVec2,
+        sort_layer: u8,
+        sort_order: i16,
+        tiles: Vec<Option<u16>>,
+    ) -> Result<Self, TileDataLenMismatch> {
+        let expected = cell_count(size);
+        if tiles.len() != expected {
+            return Err(TileDataLenMismatch {
+                expected,
+                actual: tiles.len(),
+            });
+        }
+        Ok(Self {
+            tileset,
+            tile_data,
+            size,
+            tiles,
+            sort_layer,
+            sort_order,
+        })
+    }
+
+    /// Total cell count (`size.x * size.y`), saturating on overflow.
+    pub fn cell_count(&self) -> usize {
+        cell_count(self.size)
+    }
+
+    /// True when the tilemap covers zero cells. Spec-mandated `size = (0, 0)`
+    /// case where the render pass must upload an empty buffer.
+    pub fn is_empty(&self) -> bool {
+        self.size.x == 0 || self.size.y == 0
+    }
+
+    /// Linear index of `(x, y)`, or `None` if out of bounds.
+    pub fn linear_index(&self, x: u32, y: u32) -> Option<usize> {
+        if x >= self.size.x || y >= self.size.y {
+            return None;
+        }
+        Some(y as usize * self.size.x as usize + x as usize)
+    }
+
+    /// Tile at `(x, y)`. Returns `None` both for empty cells and for
+    /// out-of-bounds coordinates — the caller bounds-checks via
+    /// [`Self::linear_index`] when the distinction matters.
+    pub fn get_tile(&self, x: u32, y: u32) -> Option<u16> {
+        self.linear_index(x, y).and_then(|i| self.tiles[i])
+    }
+
+    /// Set the tile at `(x, y)`. Returns [`OutOfBounds`] for out-of-range
+    /// coordinates.
+    pub fn set_tile(&mut self, x: u32, y: u32, tile: Option<u16>) -> Result<(), OutOfBounds> {
+        let i = self.linear_index(x, y).ok_or(OutOfBounds {
+            x,
+            y,
+            size: self.size,
+        })?;
+        self.tiles[i] = tile;
+        Ok(())
+    }
+
+    /// Set the tile at `(x, y)`. Silently no-ops for out-of-range coordinates.
+    /// Spec lists "silently clamps" as an acceptable failure mode; this is
+    /// the no-op variant when callers want it explicit.
+    pub fn set_tile_clamped(&mut self, x: u32, y: u32, tile: Option<u16>) {
+        if let Some(i) = self.linear_index(x, y) {
+            self.tiles[i] = tile;
+        }
+    }
+
+    /// Replace the tile grid from a freshly loaded [`TileData`] payload.
+    /// Returns [`TileDataLenMismatch`] if the payload length doesn't match
+    /// the tilemap's `size`.
+    pub fn apply_tile_data(&mut self, data: &TileData) -> Result<(), TileDataLenMismatch> {
+        let expected = self.cell_count();
+        if data.tiles.len() != expected {
+            return Err(TileDataLenMismatch {
+                expected,
+                actual: data.tiles.len(),
+            });
+        }
+        self.tiles.clone_from(&data.tiles);
+        Ok(())
+    }
+}
+
+fn cell_count(size: UVec2) -> usize {
+    (size.x as usize).saturating_mul(size.y as usize)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::AssetId;
+
+    fn tile_data_handle() -> Handle<TileData> {
+        Handle::<TileData>::new(AssetId::new())
+    }
+
+    fn tileset_handle() -> Handle<Tileset> {
+        Handle::<Tileset>::new(AssetId::new())
+    }
+
+    #[test]
+    fn empty_constructor_fills_with_none() {
+        let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(3, 2), 0, 0);
+        assert_eq!(m.tiles.len(), 6);
+        assert!(m.tiles.iter().all(|t| t.is_none()));
+    }
+
+    #[test]
+    fn size_zero_tilemap_has_no_cells_and_reports_empty() {
+        let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::ZERO, 0, 0);
+        assert_eq!(m.cell_count(), 0);
+        assert!(m.is_empty());
+        assert!(m.tiles.is_empty());
+    }
+
+    #[test]
+    fn size_with_one_zero_axis_is_empty() {
+        let m = Tilemap::empty(
+            tileset_handle(),
+            tile_data_handle(),
+            UVec2::new(0, 32),
+            0,
+            0,
+        );
+        assert!(m.is_empty());
+        assert_eq!(m.cell_count(), 0);
+    }
+
+    #[test]
+    fn with_tiles_rejects_length_mismatch() {
+        let err = Tilemap::with_tiles(
+            tileset_handle(),
+            tile_data_handle(),
+            UVec2::new(4, 4),
+            0,
+            0,
+            vec![None; 10],
+        )
+        .expect_err("length mismatch must fail");
+        assert_eq!(
+            err,
+            TileDataLenMismatch {
+                expected: 16,
+                actual: 10
+            }
+        );
+    }
+
+    #[test]
+    fn linear_index_is_row_major() {
+        let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+        assert_eq!(m.linear_index(0, 0), Some(0));
+        assert_eq!(m.linear_index(3, 0), Some(3));
+        assert_eq!(m.linear_index(0, 1), Some(4));
+        assert_eq!(m.linear_index(3, 2), Some(11));
+        assert_eq!(m.linear_index(4, 0), None);
+        assert_eq!(m.linear_index(0, 3), None);
+    }
+
+    #[test]
+    fn set_tile_in_bounds_succeeds_and_reads_back() {
+        let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+        m.set_tile(2, 1, Some(7)).expect("in-bounds set");
+        assert_eq!(m.get_tile(2, 1), Some(7));
+        // Sibling cell still empty.
+        assert!(m.get_tile(2, 2).is_none());
+    }
+
+    #[test]
+    fn set_tile_out_of_bounds_errors_with_coords() {
+        let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+        let err = m.set_tile(4, 0, Some(1)).expect_err("OOB x must error");
+        assert_eq!(
+            err,
+            OutOfBounds {
+                x: 4,
+                y: 0,
+                size: UVec2::new(4, 3)
+            }
+        );
+        let err = m.set_tile(0, 3, Some(1)).expect_err("OOB y must error");
+        assert_eq!(err.y, 3);
+    }
+
+    #[test]
+    fn set_tile_clamped_is_silent_no_op_outside_bounds() {
+        let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+        m.set_tile_clamped(99, 99, Some(7));
+        assert!(m.tiles.iter().all(|t| t.is_none()));
+    }
+
+    #[test]
+    fn apply_tile_data_replaces_tiles_when_length_matches() {
+        let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+        let data = TileData {
+            tiles: vec![Some(0), None, Some(1), Some(2)],
+        };
+        m.apply_tile_data(&data).expect("matching length");
+        assert_eq!(m.tiles, vec![Some(0), None, Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn apply_tile_data_rejects_length_mismatch() {
+        let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+        let data = TileData {
+            tiles: vec![Some(0), Some(1)],
+        };
+        let err = m.apply_tile_data(&data).expect_err("length mismatch");
+        assert_eq!(
+            err,
+            TileDataLenMismatch {
+                expected: 4,
+                actual: 2
+            }
+        );
+    }
+}
