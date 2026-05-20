@@ -481,7 +481,25 @@ fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &Runtime
 
     let result = (|| -> Result<(), RuntimeError> {
         let bytes = std::fs::read(&node_path)?;
-        let node_file = acacia_node::binary::read_binary(&bytes)?;
+        // ACND v1 binary cannot represent `[node.transform_2d]` (per
+        // `acacia_node::binary::write_binary`). The CLI's `step_pack_nodes`
+        // falls back to writing the source TOML into the `.bin` slot when
+        // binary serialization fails. Detect that here and parse as TOML.
+        let node_file = match acacia_node::binary::read_binary(&bytes) {
+            Ok(nf) => nf,
+            Err(_) => {
+                let s = std::str::from_utf8(&bytes).map_err(|e| {
+                    RuntimeError::Node(acacia_node::NodeError::BinaryDe(format!(
+                        "startup node is neither ACND binary nor UTF-8 TOML: {e}"
+                    )))
+                })?;
+                toml::from_str::<acacia_node::NodeFile>(s).map_err(|e| {
+                    RuntimeError::Node(acacia_node::NodeError::BinaryDe(format!(
+                        "startup node TOML fallback parse failed: {e}"
+                    )))
+                })?
+            }
+        };
         let node_id = node_file.header.id;
         if app
             .world
