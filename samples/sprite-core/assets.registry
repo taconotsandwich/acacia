@@ -159,3 +159,75 @@ id = "25a0a5a2-16a9-5ad5-8013-056325eef5f6"
 path = "textures/spritesheet.png#atlas"
 key = "project://assets/textures/spritesheet.png#atlas"
 type_name = "TextureAtlas"
+
+[[assets]]
+id = "1b3aff5e-5089-432c-ab89-604786a28dc2"
+path = "sheets/buttons.png"
+key = "project://assets/sheets/buttons.png"
+type_name = "Texture"
+
+[[assets]]
+id = "ea4920e6-3c54-4f61-a6f7-6af060838c0f"
+path = "aseprite/walk.aseprite"
+key = "project://assets/aseprite/walk.aseprite"
+type_name = "Texture"
+
+[[assets]]
+id = "e5848aaf-90d9-414f-938a-a9abd499bb26"
+path = "sheets/buttons.json"
+key = "project://assets/sheets/buttons.json"
+type_name = "TextAsset"
+
+[[assets]]
+id = "56632fc6-73bc-4f98-a895-429cbe5b8d82"
+path = "sheets/buttons.spritesheet"
+key = "project://assets/sheets/buttons.spritesheet"
+type_name = "Texture"
+
+[[assets]]
+id = "1e690a54-67b7-5013-b9fb-a59483c9602f"
+path = "aseprite/walk.aseprite#sprite/frame_000"
+key = "project://assets/aseprite/walk.aseprite#sprite/frame_000"
+type_name = "Sprite"
+
+[[assets]]
+id = "698ba9c0-8b03-5246-a53a-d84a2b43de63"
+path = "aseprite/walk.aseprite#sprite/frame_001"
+key = "project://assets/aseprite/walk.aseprite#sprite/frame_001"
+type_name = "Sprite"
+
+[[assets]]
+id = "0ccb3aeb-2a61-542d-8277-8f8683ae3ce8"
+path = "aseprite/walk.aseprite#sprite/frame_002"
+key = "project://assets/aseprite/walk.aseprite#sprite/frame_002"
+type_name = "Sprite"
+
+[[assets]]
+id = "f0e5fda1-51a2-532a-8a1f-f30a4702b2a1"
+path = "aseprite/walk.aseprite#atlas"
+key = "project://assets/aseprite/walk.aseprite#atlas"
+type_name = "TextureAtlas"
+
+[[assets]]
+id = "1c0edf7d-8481-5976-9c17-1ad74a08d703"
+path = "aseprite/walk.aseprite#animation/walk"
+key = "project://assets/aseprite/walk.aseprite#animation/walk"
+type_name = "SpriteAnimation"
+
+[[assets]]
+id = "51c2448a-505b-50eb-bf2c-1ea47363518e"
+path = "sheets/buttons.spritesheet#sprite/ok"
+key = "project://assets/sheets/buttons.spritesheet#sprite/ok"
+type_name = "Sprite"
+
+[[assets]]
+id = "864ccdc2-e0fb-5466-93f1-da7968e4562c"
+path = "sheets/buttons.spritesheet#sprite/cancel"
+key = "project://assets/sheets/buttons.spritesheet#sprite/cancel"
+type_name = "Sprite"
+
+[[assets]]
+id = "cb19394c-7a3a-592f-bd68-b21eda517d74"
+path = "sheets/buttons.spritesheet#atlas"
+key = "project://assets/sheets/buttons.spritesheet#atlas"
+type_name = "TextureAtlas"
