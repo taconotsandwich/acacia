@@ -26,19 +26,33 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         let c = world.get_component::<Camera2D>(entity)?;
         let mut t = toml::map::Map::new();
         t.insert("Zoom".into(), toml::Value::Float(c.zoom as f64));
-        t.insert("BackgroundR".into(), toml::Value::Float(c.background_color[0] as f64));
-        t.insert("BackgroundG".into(), toml::Value::Float(c.background_color[1] as f64));
-        t.insert("BackgroundB".into(), toml::Value::Float(c.background_color[2] as f64));
-        t.insert("BackgroundA".into(), toml::Value::Float(c.background_color[3] as f64));
+        t.insert(
+            "BackgroundR".into(),
+            toml::Value::Float(c.background_color[0] as f64),
+        );
+        t.insert(
+            "BackgroundG".into(),
+            toml::Value::Float(c.background_color[1] as f64),
+        );
+        t.insert(
+            "BackgroundB".into(),
+            toml::Value::Float(c.background_color[2] as f64),
+        );
+        t.insert(
+            "BackgroundA".into(),
+            toml::Value::Float(c.background_color[3] as f64),
+        );
         t.insert("Priority".into(), toml::Value::Integer(c.priority as i64));
         Some(toml::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let t = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
-            component: SCHEMA_NAME.to_string(),
-            message: "expected TOML table".to_string(),
-        })?;
+        let t = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: SCHEMA_NAME.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
         let zoom = float_field(SCHEMA_NAME, t, "Zoom", 1.0)?;
         let background_color = [
             float_field(SCHEMA_NAME, t, "BackgroundR", 0.0)?,
@@ -46,8 +60,14 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             float_field(SCHEMA_NAME, t, "BackgroundB", 0.0)?,
             float_field(SCHEMA_NAME, t, "BackgroundA", 1.0)?,
         ];
-        let priority =
-            int_field(SCHEMA_NAME, t, "Priority", 0, i32::MIN as i64, i32::MAX as i64)? as i32;
+        let priority = int_field(
+            SCHEMA_NAME,
+            t,
+            "Priority",
+            0,
+            i32::MIN as i64,
+            i32::MAX as i64,
+        )? as i32;
         world.add_component(
             entity,
             Camera2D {
@@ -77,12 +97,36 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
     );
-    cd.fields.push(desc::FieldDescriptor::new("Zoom", "Zoom", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("BackgroundR", "Background R", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("BackgroundG", "Background G", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("BackgroundB", "Background B", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("BackgroundA", "Background A", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("Priority", "Priority", desc::FieldType::I32));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Zoom",
+        "Zoom",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "BackgroundR",
+        "Background R",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "BackgroundG",
+        "Background G",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "BackgroundB",
+        "Background B",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "BackgroundA",
+        "Background A",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Priority",
+        "Priority",
+        desc::FieldType::I32,
+    ));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,

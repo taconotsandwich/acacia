@@ -223,7 +223,12 @@ fn readback_pixels(gpu: &GpuDevice, target: &wgpu::Texture) -> Vec<u8> {
 
 fn pixel_at(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
     let off = (y * TARGET_W + x) as usize * 4;
-    [pixels[off], pixels[off + 1], pixels[off + 2], pixels[off + 3]]
+    [
+        pixels[off],
+        pixels[off + 1],
+        pixels[off + 2],
+        pixels[off + 3],
+    ]
 }
 
 // -- Tests -------------------------------------------------------------------
@@ -361,7 +366,11 @@ fn single_sprite_renders_centre_pixel_non_black() {
         "centre pixel = {center:?}; expected near (255, 0, 0, 255)"
     );
     let corner = pixel_at(&pixels, 0, 0);
-    assert_eq!(corner, [0, 0, 0, 255], "top-left corner must be the clear colour");
+    assert_eq!(
+        corner,
+        [0, 0, 0, 255],
+        "top-left corner must be the clear colour"
+    );
 }
 
 #[test]
@@ -514,9 +523,17 @@ fn two_sprites_two_atlases_render_to_separate_halves() {
     // The gap between the two sprites (around x=16) and the corners should
     // both be the black clear colour — confirms no cross-bleed.
     let mid = pixel_at(&pixels, TARGET_W / 2, TARGET_H / 2);
-    assert_eq!(mid, [0, 0, 0, 255], "centre gap must remain the clear colour");
+    assert_eq!(
+        mid,
+        [0, 0, 0, 255],
+        "centre gap must remain the clear colour"
+    );
     let corner = pixel_at(&pixels, 0, 0);
-    assert_eq!(corner, [0, 0, 0, 255], "corner must remain the clear colour");
+    assert_eq!(
+        corner,
+        [0, 0, 0, 255],
+        "corner must remain the clear colour"
+    );
 }
 
 #[test]
@@ -551,14 +568,23 @@ fn rotated_sprite_swaps_top_to_right_and_bottom_to_left() {
     // Build the asymmetric 4×4 atlas.
     let mut pixels = [0u8; 64];
     for row in 0..4 {
-        let color = if row < 2 { [255, 0, 0, 255] } else { [0, 0, 255, 255] };
+        let color = if row < 2 {
+            [255, 0, 0, 255]
+        } else {
+            [0, 0, 255, 255]
+        };
         for col in 0..4 {
             let off = (row * 4 + col) * 4;
             pixels[off..off + 4].copy_from_slice(&color);
         }
     }
-    let (atlas_view, sampler) =
-        make_atlas_from_pixels(device, queue, "atlas_red_top_blue_bottom", &pixels, wgpu::FilterMode::Nearest);
+    let (atlas_view, sampler) = make_atlas_from_pixels(
+        device,
+        queue,
+        "atlas_red_top_blue_bottom",
+        &pixels,
+        wgpu::FilterMode::Nearest,
+    );
 
     let quad_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("rot_quad_vb"),
@@ -572,8 +598,7 @@ fn rotated_sprite_swaps_top_to_right_and_bottom_to_left() {
     });
 
     // 0.8 world units across, centered, 90° CCW rotation.
-    let instance =
-        make_instance_rotated(0.0, 0.0, 0.8, std::f32::consts::FRAC_PI_2);
+    let instance = make_instance_rotated(0.0, 0.0, 0.8, std::f32::consts::FRAC_PI_2);
     let instance_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("rot_instance_vb"),
         contents: cast_slice(&[instance]),
@@ -662,5 +687,9 @@ fn rotated_sprite_swaps_top_to_right_and_bottom_to_left() {
     // Corner is outside the rotated quad (sprite covers world [-0.4, 0.4]²
     // and corners are at world [-1, 1]) — must remain the clear colour.
     let corner = pixel_at(&pixels_out, 0, 0);
-    assert_eq!(corner, [0, 0, 0, 255], "corner must remain the clear colour");
+    assert_eq!(
+        corner,
+        [0, 0, 0, 255],
+        "corner must remain the clear colour"
+    );
 }

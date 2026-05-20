@@ -35,10 +35,22 @@ pub struct SpriteQuadVertex {
 
 /// The four vertices of the unit quad: corners in `[0, 1]²` with matching UVs.
 pub const UNIT_QUAD_VERTICES: [SpriteQuadVertex; 4] = [
-    SpriteQuadVertex { corner: [0.0, 0.0], uv: [0.0, 0.0] },
-    SpriteQuadVertex { corner: [1.0, 0.0], uv: [1.0, 0.0] },
-    SpriteQuadVertex { corner: [1.0, 1.0], uv: [1.0, 1.0] },
-    SpriteQuadVertex { corner: [0.0, 1.0], uv: [0.0, 1.0] },
+    SpriteQuadVertex {
+        corner: [0.0, 0.0],
+        uv: [0.0, 0.0],
+    },
+    SpriteQuadVertex {
+        corner: [1.0, 0.0],
+        uv: [1.0, 0.0],
+    },
+    SpriteQuadVertex {
+        corner: [1.0, 1.0],
+        uv: [1.0, 1.0],
+    },
+    SpriteQuadVertex {
+        corner: [0.0, 1.0],
+        uv: [0.0, 1.0],
+    },
 ];
 
 /// Six indices for two triangles covering the unit quad.

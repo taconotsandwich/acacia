@@ -170,12 +170,19 @@ fn read_pixel(
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
     let off = (y * padded_bpr + x * 4) as usize;
-    [mapped[off], mapped[off + 1], mapped[off + 2], mapped[off + 3]]
+    [
+        mapped[off],
+        mapped[off + 1],
+        mapped[off + 2],
+        mapped[off + 3],
+    ]
 }
 
 #[test]
 fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
-    let Some(gpu) = try_make_owned_gpu() else { return };
+    let Some(gpu) = try_make_owned_gpu() else {
+        return;
+    };
 
     // Build the GPU stores the App will own.
     let mut textures = TextureStore::new();
@@ -254,7 +261,8 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     let sprite_entity = app.world.spawn();
     app.world
         .add_component(sprite_entity, SpriteRenderer::new(sprite_handle));
-    app.world.add_component(sprite_entity, LocalTransform2D::identity());
+    app.world
+        .add_component(sprite_entity, LocalTransform2D::identity());
     app.world.add_component(
         sprite_entity,
         GlobalTransform2D {

@@ -32,14 +32,20 @@ pub struct SpritePlugin;
 impl Plugin for SpritePlugin {
     fn build(&self, app: &mut App) {
         // ECS component registration.
-        app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world
+            .register_component::<LocalTransform2D>("LocalTransform2D");
+        app.world
+            .register_component::<GlobalTransform2D>("GlobalTransform2D");
         app.world.register_component::<Camera2D>("Camera2D");
         app.world.register_component::<YSort>("YSort");
-        app.world.register_component::<IsometricSort>("IsometricSort");
-        app.world.register_component::<ParallaxLayer>("ParallaxLayer");
-        app.world.register_component::<ParallaxOffset>("ParallaxOffset");
-        app.world.register_component::<SpriteRenderer>("SpriteRenderer");
+        app.world
+            .register_component::<IsometricSort>("IsometricSort");
+        app.world
+            .register_component::<ParallaxLayer>("ParallaxLayer");
+        app.world
+            .register_component::<ParallaxOffset>("ParallaxOffset");
+        app.world
+            .register_component::<SpriteRenderer>("SpriteRenderer");
         app.world
             .register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer");
 

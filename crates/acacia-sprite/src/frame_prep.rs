@@ -97,7 +97,6 @@ impl SpriteInstanceBuffer {
         }
         new_capacity
     }
-
 }
 
 /// Per-frame view of the collected sprites + atlas-binding metadata, written
@@ -138,8 +137,7 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
 
     // Phase 1: collect sprites (CPU-side; reads world immutably).
     let collected = collect_sprites(world);
-    let instances: Vec<SpriteInstance> =
-        collected.sprites.iter().map(|s| s.instance).collect();
+    let instances: Vec<SpriteInstance> = collected.sprites.iter().map(|s| s.instance).collect();
     let prepared_atlases = build_prepared_atlases(&collected.sprites, &collected.atlases);
 
     // Phase 2: ensure both resources exist.
@@ -155,17 +153,20 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     // mutably to swap the buffer in.
     if !instances.is_empty() {
         let (need_resize, current_capacity) = match world.get_resource::<SpriteInstanceBuffer>() {
-            Some(b) => (instances.len() > b.capacity() || b.buffer().is_none(), b.capacity()),
+            Some(b) => (
+                instances.len() > b.capacity() || b.buffer().is_none(),
+                b.capacity(),
+            ),
             None => (true, 0),
         };
         if need_resize {
-            let new_capacity = SpriteInstanceBuffer::next_capacity(current_capacity, instances.len());
+            let new_capacity =
+                SpriteInstanceBuffer::next_capacity(current_capacity, instances.len());
             let new_buffer = {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                let size_bytes =
-                    (new_capacity * std::mem::size_of::<SpriteInstance>()) as u64;
+                let size_bytes = (new_capacity * std::mem::size_of::<SpriteInstance>()) as u64;
                 gpu.device().create_buffer(&wgpu::BufferDescriptor {
                     label: Some("acacia.sprite.instance_buffer"),
                     size: size_bytes,
@@ -245,10 +246,7 @@ fn build_prepared_atlases(
 
 /// Helper to register the prepare system.
 pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
-    app.add_exclusive_system(
-        acacia_ecs::Phase::PreRender,
-        prepare_sprite_frame_system,
-    );
+    app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_sprite_frame_system);
 }
 
 #[cfg(test)]

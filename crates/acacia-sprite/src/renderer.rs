@@ -206,7 +206,8 @@ mod tests {
 
     #[test]
     fn pivot_mode_override_round_trip() {
-        let r = SpriteRenderer::new(dummy_sprite()).with_pivot(PivotMode::Override(Vec2::new(0.25, 0.75)));
+        let r = SpriteRenderer::new(dummy_sprite())
+            .with_pivot(PivotMode::Override(Vec2::new(0.25, 0.75)));
         assert_eq!(r.pivot_mode(), PivotMode::Override(Vec2::new(0.25, 0.75)));
         assert!(!r.flags.get(FLAG_USE_ASSET_PIVOT));
     }

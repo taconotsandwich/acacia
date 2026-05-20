@@ -234,7 +234,12 @@ fn read_pixel(
     let mapped = slice.get_mapped_range();
     let off_row = y as usize * padded_bpr as usize;
     let off = off_row + x as usize * 4;
-    [mapped[off], mapped[off + 1], mapped[off + 2], mapped[off + 3]]
+    [
+        mapped[off],
+        mapped[off + 1],
+        mapped[off + 2],
+        mapped[off + 3],
+    ]
 }
 
 #[test]
@@ -253,7 +258,12 @@ fn render_feature_through_graph_paints_centre_pixel() {
     let output = make_target(&mut textures, gpu);
 
     // Atlas + sprite assets, both pre-loaded.
-    let atlas_handle = make_atlas_asset(&mut textures, gpu, [255, 0, 0, 255], AlphaMode::Premultiplied);
+    let atlas_handle = make_atlas_asset(
+        &mut textures,
+        gpu,
+        [255, 0, 0, 255],
+        AlphaMode::Premultiplied,
+    );
     let sprite_handle = make_sprite_asset(atlas_handle);
 
     // World: Camera2D entity + SpriteRenderer entity + the prepared resources
@@ -500,7 +510,10 @@ fn empty_world_through_graph_clears_to_black() {
 
     let centre = read_pixel(gpu, &textures, output, TARGET_W / 2, TARGET_H / 2);
     let corner = read_pixel(gpu, &textures, output, 0, 0);
-    assert_eq!(centre, [0, 0, 0, 255], "centre must be cleared (no sprite drawn)");
+    assert_eq!(
+        centre,
+        [0, 0, 0, 255],
+        "centre must be cleared (no sprite drawn)"
+    );
     assert_eq!(corner, [0, 0, 0, 255], "corner must be cleared");
 }
-

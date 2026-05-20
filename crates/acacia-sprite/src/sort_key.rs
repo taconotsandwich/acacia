@@ -113,7 +113,10 @@ mod tests {
     fn higher_layer_sorts_later() {
         let layer0 = encode(0, false, i16::MAX, MAX_ATLAS_INDEX, u16::MAX);
         let layer1 = encode(1, false, i16::MIN, 0, 0);
-        assert!(layer0 < layer1, "layer dominates even with maxed lower bits");
+        assert!(
+            layer0 < layer1,
+            "layer dominates even with maxed lower bits"
+        );
     }
 
     #[test]
@@ -170,12 +173,12 @@ mod tests {
         // A handful of mixed sprites should sort: by layer asc, opaque first,
         // then by order asc, then by atlas index asc.
         let mut keys = vec![
-            encode(1, false, 0, 0, 0),    // UI layer
-            encode(0, true, -10, 0, 0),   // translucent before order 0
-            encode(0, false, 0, 1, 0),    // default layer, opaque, order 0, atlas 1
-            encode(0, false, 0, 0, 0),    // default layer, opaque, order 0, atlas 0
-            encode(0, false, -5, 0, 0),   // default layer, opaque, order -5
-            encode(0, false, 5, 0, 0),    // default layer, opaque, order 5
+            encode(1, false, 0, 0, 0),  // UI layer
+            encode(0, true, -10, 0, 0), // translucent before order 0
+            encode(0, false, 0, 1, 0),  // default layer, opaque, order 0, atlas 1
+            encode(0, false, 0, 0, 0),  // default layer, opaque, order 0, atlas 0
+            encode(0, false, -5, 0, 0), // default layer, opaque, order -5
+            encode(0, false, 5, 0, 0),  // default layer, opaque, order 5
         ];
         keys.sort_unstable();
         assert_eq!(decode_layer(keys[0]), 0);

@@ -38,10 +38,12 @@ pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRe
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let t = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
-            component: SCHEMA_NAME.to_string(),
-            message: "expected TOML table".to_string(),
-        })?;
+        let t = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: SCHEMA_NAME.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
         let animation = parse_asset_id_field(SCHEMA_NAME, t, "Animation", AssetId::NIL)?;
         let speed = float_field(SCHEMA_NAME, t, "Speed", 1.0)?;
         let mut player = AnimatedSpritePlayer::new(Handle::<SpriteAnimation>::new(animation));
@@ -52,7 +54,10 @@ pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRe
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = toml::map::Map::new();
-        t.insert("Animation".into(), toml::Value::String(AssetId::NIL.to_string()));
+        t.insert(
+            "Animation".into(),
+            toml::Value::String(AssetId::NIL.to_string()),
+        );
         t.insert("Speed".into(), toml::Value::Float(1.0));
         toml::Value::Table(t)
     }));
@@ -69,7 +74,11 @@ pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRe
         "Animation",
         desc::FieldType::AssetRef { asset_type: None },
     ));
-    cd.fields.push(desc::FieldDescriptor::new("Speed", "Speed", desc::FieldType::F32));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Speed",
+        "Speed",
+        desc::FieldType::F32,
+    ));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,

@@ -14,8 +14,8 @@ use bytemuck::cast_slice;
 use wgpu::util::DeviceExt;
 
 use crate::pipeline::{
-    atlas_bind_group_layout, compile_sprite_shader, create_sprite_pipeline,
-    view_bind_group_layout, SpritePipelineDescriptor, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
+    atlas_bind_group_layout, compile_sprite_shader, create_sprite_pipeline, view_bind_group_layout,
+    SpritePipelineDescriptor, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 use crate::sprite_asset::AlphaMode;
 
@@ -140,7 +140,11 @@ impl SpriteRenderResources {
     /// True if the cached pipelines match `target_format` and the sample
     /// count in `settings`. The lazy-init system uses this to detect a
     /// stale cache after a runtime `RenderTargetSettings` change.
-    pub fn matches(&self, target_format: wgpu::TextureFormat, settings: &RenderTargetSettings) -> bool {
+    pub fn matches(
+        &self,
+        target_format: wgpu::TextureFormat,
+        settings: &RenderTargetSettings,
+    ) -> bool {
         self.color_format == target_format && self.sample_count == settings.valid_sample_count()
     }
 }

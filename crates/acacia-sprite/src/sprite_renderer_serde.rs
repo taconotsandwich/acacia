@@ -32,15 +32,24 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let r = world.get_component::<SpriteRenderer>(entity)?;
         let mut t = toml::map::Map::new();
-        t.insert("Sprite".into(), toml::Value::String(r.sprite.id().to_string()));
+        t.insert(
+            "Sprite".into(),
+            toml::Value::String(r.sprite.id().to_string()),
+        );
         t.insert("PivotX".into(), toml::Value::Float(r.pivot.x as f64));
         t.insert("PivotY".into(), toml::Value::Float(r.pivot.y as f64));
         t.insert("ColorR".into(), toml::Value::Float(r.color[0] as f64));
         t.insert("ColorG".into(), toml::Value::Float(r.color[1] as f64));
         t.insert("ColorB".into(), toml::Value::Float(r.color[2] as f64));
         t.insert("ColorA".into(), toml::Value::Float(r.color[3] as f64));
-        t.insert("SortLayer".into(), toml::Value::Integer(r.sort_layer as i64));
-        t.insert("OrderInLayer".into(), toml::Value::Integer(r.order_in_layer as i64));
+        t.insert(
+            "SortLayer".into(),
+            toml::Value::Integer(r.sort_layer as i64),
+        );
+        t.insert(
+            "OrderInLayer".into(),
+            toml::Value::Integer(r.order_in_layer as i64),
+        );
         t.insert("Visible".into(), toml::Value::Boolean(r.is_visible()));
         t.insert("FlipX".into(), toml::Value::Boolean(r.flip_x()));
         t.insert("FlipY".into(), toml::Value::Boolean(r.flip_y()));
@@ -52,10 +61,12 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let t = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
-            component: SCHEMA_NAME.to_string(),
-            message: "expected TOML table".to_string(),
-        })?;
+        let t = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: SCHEMA_NAME.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
 
         let sprite_id = parse_asset_id_field(SCHEMA_NAME, t, "Sprite", AssetId::NIL)?;
         let pivot = Vec2::new(
@@ -103,7 +114,10 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = toml::map::Map::new();
-        t.insert("Sprite".into(), toml::Value::String(AssetId::NIL.to_string()));
+        t.insert(
+            "Sprite".into(),
+            toml::Value::String(AssetId::NIL.to_string()),
+        );
         t.insert("PivotX".into(), toml::Value::Float(0.5));
         t.insert("PivotY".into(), toml::Value::Float(0.5));
         t.insert("ColorR".into(), toml::Value::Float(1.0));
@@ -131,21 +145,61 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         "Sprite",
         desc::FieldType::AssetRef { asset_type: None },
     ));
-    cd.fields.push(desc::FieldDescriptor::new("PivotX", "Pivot X", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("PivotY", "Pivot Y", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("ColorR", "Color R", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("ColorG", "Color G", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("ColorB", "Color B", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("ColorA", "Color A", desc::FieldType::F32));
-    cd.fields.push(desc::FieldDescriptor::new("SortLayer", "Sort Layer", desc::FieldType::U32));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "PivotX",
+        "Pivot X",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "PivotY",
+        "Pivot Y",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ColorR",
+        "Color R",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ColorG",
+        "Color G",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ColorB",
+        "Color B",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ColorA",
+        "Color A",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "SortLayer",
+        "Sort Layer",
+        desc::FieldType::U32,
+    ));
     cd.fields.push(desc::FieldDescriptor::new(
         "OrderInLayer",
         "Order In Layer",
         desc::FieldType::I32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new("Visible", "Visible", desc::FieldType::Bool));
-    cd.fields.push(desc::FieldDescriptor::new("FlipX", "Flip X", desc::FieldType::Bool));
-    cd.fields.push(desc::FieldDescriptor::new("FlipY", "Flip Y", desc::FieldType::Bool));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Visible",
+        "Visible",
+        desc::FieldType::Bool,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "FlipX",
+        "Flip X",
+        desc::FieldType::Bool,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "FlipY",
+        "Flip Y",
+        desc::FieldType::Bool,
+    ));
     cd.fields.push(desc::FieldDescriptor::new(
         "UseAssetPivot",
         "Use Asset Pivot",
