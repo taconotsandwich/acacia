@@ -679,6 +679,13 @@ acacia_status_code acacia_character_get_velocity(acacia_entity entity, acacia_ve
 acacia_status_code acacia_character_set_skin_width(acacia_entity entity, float value);
 acacia_status_code acacia_character_set_slope_limit(acacia_entity entity, float value);
 acacia_status_code acacia_character_set_step_height(acacia_entity entity, float value);
+acacia_status_code acacia_character_controller_2d_move(acacia_entity entity, float x, float y);
+acacia_status_code acacia_character_controller_2d_get_is_grounded(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_character_controller_2d_get_ground_normal(acacia_entity entity, acacia_vec2* out);
+acacia_status_code acacia_character_controller_2d_get_velocity(acacia_entity entity, acacia_vec2* out);
+acacia_status_code acacia_character_controller_2d_set_skin_width(acacia_entity entity, float value);
+acacia_status_code acacia_character_controller_2d_set_slope_limit(acacia_entity entity, float value);
+acacia_status_code acacia_character_controller_2d_set_step_height(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_stretch_stiffness(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_bend_stiffness(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_damping(acacia_entity entity, float value);

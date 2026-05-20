@@ -23,12 +23,13 @@ use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
 use crate::components::{
-    BodyType, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D, Joint2D, JointMotor2D,
-    JointType2D, Rigidbody2D, World2DId,
+    BodyType, CharacterController2D, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D,
+    Joint2D, JointMotor2D, JointType2D, Rigidbody2D, World2DId,
 };
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::queries::{PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorld2D, PhysicsWorlds2D};
+use crate::systems::CharacterMotionBuffer2D;
 
 // ---------------------------------------------------------------------------
 // FFI-safe value types for this module
@@ -2109,6 +2110,255 @@ pub unsafe extern "C" fn acacia_joint_2d_remove(entity: FfiEntity) -> StatusCode
         }
         world.remove_component::<Joint2D>(e);
         StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// CharacterController2D — mirrors `acacia_character_*` in
+// `crates/acacia-scripting-ffi/src/ffi/character.rs`, modulo Vec3 → Vec2.
+// ---------------------------------------------------------------------------
+
+/// Queue a 2D character movement for the current frame. The actual motion is
+/// resolved by `character_move_2d` in `Phase::Update` with slide / step /
+/// ground-detection logic.
+#[no_mangle]
+pub extern "C" fn acacia_character_controller_2d_move(
+    entity: FfiEntity,
+    x: f32,
+    y: f32,
+) -> StatusCode {
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_resource_mut::<CharacterMotionBuffer2D>() {
+            Some(buffer) => {
+                buffer.add_motion(e, Vec2::new(x, y));
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("CharacterMotionBuffer2D resource not found");
+                StatusCode::InternalError
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read whether the 2D character controller is grounded.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `u8`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_character_controller_2d_get_is_grounded(
+    entity: FfiEntity,
+    out: *mut u8,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<CharacterController2D>(e) {
+            Some(cc) => {
+                unsafe { *out = if cc.is_grounded { 1 } else { 0 } };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no CharacterController2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the 2D ground-surface normal under the character.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_character_controller_2d_get_ground_normal(
+    entity: FfiEntity,
+    out: *mut FfiVec2,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<CharacterController2D>(e) {
+            Some(cc) => {
+                unsafe { *out = vec2_to_ffi(cc.ground_normal) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no CharacterController2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the 2D character displacement from the last move resolution.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_character_controller_2d_get_velocity(
+    entity: FfiEntity,
+    out: *mut FfiVec2,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<CharacterController2D>(e) {
+            Some(cc) => {
+                unsafe { *out = vec2_to_ffi(cc.velocity) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no CharacterController2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the 2D character controller's skin width.
+#[no_mangle]
+pub extern "C" fn acacia_character_controller_2d_set_skin_width(
+    entity: FfiEntity,
+    value: f32,
+) -> StatusCode {
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<CharacterController2D>(e) {
+            Some(cc) => {
+                cc.skin_width = value;
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no CharacterController2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the 2D character controller's slope limit (radians).
+#[no_mangle]
+pub extern "C" fn acacia_character_controller_2d_set_slope_limit(
+    entity: FfiEntity,
+    value: f32,
+) -> StatusCode {
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<CharacterController2D>(e) {
+            Some(cc) => {
+                cc.slope_limit = value;
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no CharacterController2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the 2D character controller's step height.
+#[no_mangle]
+pub extern "C" fn acacia_character_controller_2d_set_step_height(
+    entity: FfiEntity,
+    value: f32,
+) -> StatusCode {
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<CharacterController2D>(e) {
+            Some(cc) => {
+                cc.step_height = value;
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no CharacterController2D");
+                StatusCode::ComponentNotFound
+            }
+        }
     }) {
         Some(status) => status,
         None => {
