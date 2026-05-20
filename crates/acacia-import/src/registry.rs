@@ -92,6 +92,7 @@ impl ImporterRegistry {
         registry.register(crate::sprite_anim_importer::SpriteAnimImporter);
         registry.register(crate::sprite_sheet_importer::SpriteSheetImporter);
         registry.register(crate::aseprite_importer::AsepriteImporter);
+        registry.register(crate::tileset_importer::TilesetImporter);
         registry
     }
 
@@ -180,6 +181,9 @@ mod tests {
 
         let ogg = registry.get_for_file(Path::new("f.ogg"));
         assert!(ogg.extensions().contains(&"ogg"));
+
+        let tileset_import = registry.get_for_file(Path::new("terrain.tilesetimport"));
+        assert!(tileset_import.extensions().contains(&"tilesetimport"));
     }
 
     #[test]
