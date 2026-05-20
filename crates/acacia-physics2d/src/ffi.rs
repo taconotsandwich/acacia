@@ -1,0 +1,1739 @@
+//! C ABI bindings for the 2D physics surface.
+//!
+//! Mirrors `crates/acacia-scripting-ffi/src/ffi/{rigidbody,collider,physics_query,
+//! layer}.rs` for the 2D world. Lives in this crate (rather than under
+//! `acacia-scripting-ffi`) so the 2D physics surface can ship independently
+//! of the 3D-only scripting-ffi grab bag — the symbols are linked together
+//! into the runtime `cdylib` regardless.
+//!
+//! Scope: Stage 2 of the 2D physics roadmap. Joints / character controller /
+//! compound colliders / PhysicsMaterial / Capsule colliders are deferred.
+
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
+use glam::Vec2;
+
+use crate::components::{
+    BodyType, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D, Rigidbody2D, World2DId,
+};
+use crate::layers::{CollisionMatrix2D, Layers2D};
+use crate::queries::{PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
+use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorld2D, PhysicsWorlds2D};
+
+// ---------------------------------------------------------------------------
+// FFI-safe value types for this module
+// ---------------------------------------------------------------------------
+
+pub const COLLIDER_2D_TYPE_CIRCLE: u8 = 0;
+pub const COLLIDER_2D_TYPE_BOX: u8 = 1;
+
+pub const FORCE_MODE_2D_FORCE: u8 = 0;
+pub const FORCE_MODE_2D_IMPULSE: u8 = 1;
+
+pub const INTERPOLATION_2D_NONE: u8 = 0;
+pub const INTERPOLATION_2D_INTERPOLATE: u8 = 1;
+
+/// FFI-safe view of `Rigidbody2D`. Layout matches the generated `FfiRigidbody2D`
+/// in `bindings/output/ffi_types.rs` (size 28, alignment 4).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRigidbody2D {
+    pub gravity_scale: f32,
+    pub linear_damping: f32,
+    pub angular_damping: f32,
+    pub mass_override: f32,
+    pub world_id: u32,
+    pub freeze_position: FfiBVec2,
+    pub body_type: u8,
+    pub freeze_rotation: u8,
+    pub ccd_enabled: u8,
+    pub has_mass_override: u8,
+    pub interpolation: u8,
+}
+
+/// 2-component bool vector packed as bytes. Mirrors generated `FfiBVec2`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiBVec2 {
+    pub x: u8,
+    pub y: u8,
+}
+
+/// FFI-safe view of `ColliderProps2D`. Note: no `material` field — Stage 3
+/// adds `PhysicsMaterial2D`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiColliderProps2D {
+    pub offset: FfiVec2,
+    pub density: f32,
+    pub contact_skin: f32,
+    pub is_trigger: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiCircleCollider2D {
+    pub radius: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiBoxCollider2D {
+    pub half_extents: FfiVec2,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiLayers2D {
+    pub bits: u32,
+}
+
+/// 2D physics query descriptor. Layout matches generated `FfiPhysicsQuery2DFfi`
+/// (size 16, alignment 8) — `hit_backfaces` is omitted because rapier2d does
+/// not expose it; the layout reserves a slot for forward compatibility.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FfiPhysicsQuery2D {
+    pub layer_mask: u32,
+    pub trigger_mode: u8,
+    pub has_ignore: u8,
+    pub reserved0: u8,
+    pub reserved1: u8,
+    pub ignore_entity: u64,
+}
+
+/// 2D raycast / shapecast hit result. Layout matches generated
+/// `FfiRaycastHit2DFfi` (size 32, alignment 8).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FfiRaycastHit2D {
+    pub point: FfiVec2,
+    pub normal: FfiVec2,
+    pub distance: f32,
+    pub _padding: u32,
+    pub entity: u64,
+}
+
+// ---------------------------------------------------------------------------
+// Conversions
+// ---------------------------------------------------------------------------
+
+fn body_type_from_u8(value: u8) -> BodyType {
+    match value {
+        1 => BodyType::Kinematic,
+        2 => BodyType::Static,
+        _ => BodyType::Dynamic,
+    }
+}
+
+fn body_type_to_u8(value: BodyType) -> u8 {
+    match value {
+        BodyType::Dynamic => 0,
+        BodyType::Kinematic => 1,
+        BodyType::Static => 2,
+    }
+}
+
+fn interpolation_from_u8(value: u8) -> Interpolation2D {
+    match value {
+        1 => Interpolation2D::Interpolate,
+        _ => Interpolation2D::None,
+    }
+}
+
+fn interpolation_to_u8(value: Interpolation2D) -> u8 {
+    match value {
+        Interpolation2D::None => 0,
+        Interpolation2D::Interpolate => 1,
+    }
+}
+
+fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
+    Vec2::new(v.x, v.y)
+}
+
+fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
+    FfiVec2 { x: v.x, y: v.y }
+}
+
+pub(crate) fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
+    let (has_mass_override, mass_override) = match rb.mass_override {
+        Some(m) => (1u8, m),
+        None => (0u8, 0.0),
+    };
+    FfiRigidbody2D {
+        gravity_scale: rb.gravity_scale,
+        linear_damping: rb.linear_damping,
+        angular_damping: rb.angular_damping,
+        mass_override,
+        world_id: rb.world.0,
+        freeze_position: FfiBVec2 {
+            x: rb.freeze_position.x as u8,
+            y: rb.freeze_position.y as u8,
+        },
+        body_type: body_type_to_u8(rb.body_type),
+        freeze_rotation: rb.freeze_rotation as u8,
+        ccd_enabled: rb.ccd_enabled as u8,
+        has_mass_override,
+        interpolation: interpolation_to_u8(rb.interpolation),
+    }
+}
+
+pub(crate) fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Rigidbody2D {
+    Rigidbody2D {
+        body_type: body_type_from_u8(ffi.body_type),
+        gravity_scale: ffi.gravity_scale,
+        linear_damping: ffi.linear_damping,
+        angular_damping: ffi.angular_damping,
+        freeze_rotation: ffi.freeze_rotation != 0,
+        freeze_position: glam::BVec2::new(ffi.freeze_position.x != 0, ffi.freeze_position.y != 0),
+        ccd_enabled: ffi.ccd_enabled != 0,
+        mass_override: if ffi.has_mass_override != 0 {
+            Some(ffi.mass_override)
+        } else {
+            None
+        },
+        world: World2DId(ffi.world_id),
+        interpolation: interpolation_from_u8(ffi.interpolation),
+    }
+}
+
+fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
+    FfiColliderProps2D {
+        offset: vec2_to_ffi(p.offset),
+        density: p.density,
+        contact_skin: p.contact_skin,
+        is_trigger: p.is_trigger as u8,
+    }
+}
+
+fn collider_props_from_ffi(ffi: FfiColliderProps2D) -> ColliderProps2D {
+    ColliderProps2D {
+        offset: vec2_from_ffi(ffi.offset),
+        is_trigger: ffi.is_trigger != 0,
+        density: ffi.density,
+        contact_skin: ffi.contact_skin,
+    }
+}
+
+fn query_from_ffi(world: &World, query: FfiPhysicsQuery2D) -> PhysicsQuery2D {
+    let layers = if query.layer_mask == u32::MAX {
+        None
+    } else {
+        Some(query.layer_mask)
+    };
+    let queries_hit_triggers = world
+        .get_resource::<Physics2DConfig>()
+        .is_some_and(|_| true);
+    let trigger_mode = match query.trigger_mode {
+        1 => QueryTriggerMode2D::Ignore,
+        2 => QueryTriggerMode2D::Collide,
+        _ => {
+            if queries_hit_triggers {
+                QueryTriggerMode2D::Collide
+            } else {
+                QueryTriggerMode2D::Ignore
+            }
+        }
+    };
+    let ignore = if query.has_ignore != 0 {
+        Some(Entity::from(FfiEntity(query.ignore_entity)))
+    } else {
+        None
+    };
+    PhysicsQuery2D {
+        layers,
+        trigger_mode,
+        ignore,
+    }
+}
+
+fn write_hit(out_hit: *mut FfiRaycastHit2D, hit: PhysicsHit2D) {
+    unsafe {
+        *out_hit = FfiRaycastHit2D {
+            point: vec2_to_ffi(hit.point),
+            normal: vec2_to_ffi(hit.normal),
+            distance: hit.distance,
+            _padding: 0,
+            entity: FfiEntity::from(hit.entity).0,
+        };
+    }
+}
+
+fn copy_hits_to_buf(hits: Vec<PhysicsHit2D>, out_buf: *mut FfiRaycastHit2D, buf_len: i32) -> i32 {
+    let count = hits.len().min(buf_len.max(0) as usize);
+    for (i, hit) in hits.into_iter().take(count).enumerate() {
+        unsafe {
+            *out_buf.add(i) = FfiRaycastHit2D {
+                point: vec2_to_ffi(hit.point),
+                normal: vec2_to_ffi(hit.normal),
+                distance: hit.distance,
+                _padding: 0,
+                entity: FfiEntity::from(hit.entity).0,
+            };
+        }
+    }
+    count as i32
+}
+
+fn copy_overlap_entities_to_buf(
+    hits: Vec<crate::queries::OverlapHit2D>,
+    out_buf: *mut FfiEntity,
+    buf_len: i32,
+) -> i32 {
+    let count = hits.len().min(buf_len.max(0) as usize);
+    for (i, hit) in hits.into_iter().take(count).enumerate() {
+        unsafe {
+            *out_buf.add(i) = FfiEntity::from(hit.entity);
+        }
+    }
+    count as i32
+}
+
+// ---------------------------------------------------------------------------
+// Rigidbody2D component get / set
+// ---------------------------------------------------------------------------
+
+/// Copy the entity's `Rigidbody2D` into `out`.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiRigidbody2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_rigidbody_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiRigidbody2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Rigidbody2D>(e) {
+            Some(rb) => {
+                unsafe { *out = rigidbody_to_ffi(*rb) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no Rigidbody2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Write the entity's `Rigidbody2D`. Adds the component if missing.
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiRigidbody2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_rigidbody_2d_set(
+    entity: FfiEntity,
+    data: *const FfiRigidbody2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let new_rb = rigidbody_from_ffi(ffi);
+        // Match 3D behavior: if the body is being moved between worlds (or its
+        // body_type changes such that rapier needs to rebuild), drop the live
+        // rapier body so sync rebuilds it cleanly on the next step.
+        let prev_meta = world
+            .get_component::<Rigidbody2D>(e)
+            .map(|prev| (prev.world, prev.body_type));
+        let needs_rebuild = prev_meta
+            .map(|(prev_world, prev_body_type)| {
+                prev_world != new_rb.world || prev_body_type != new_rb.body_type
+            })
+            .unwrap_or(false);
+        if needs_rebuild {
+            let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
+            if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
+                if let Some(pw) = worlds.get_mut(prev_world) {
+                    if pw.lookup_body(e).is_some() {
+                        pw.remove_body(e);
+                    }
+                }
+            }
+        }
+        world.add_component(e, new_rb);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Force application
+// ---------------------------------------------------------------------------
+
+fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> StatusCode {
+    match with_world_mut(|world| {
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_resource_mut::<ForceBuffer2D>() {
+            Some(buf) => {
+                push(buf);
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("ForceBuffer2D resource not found");
+                StatusCode::InternalError
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Queue a force (or impulse, depending on `mode`) for the next physics step.
+///
+/// `mode` is one of:
+/// * 0 — `ForceMode2D::Force` (continuous force).
+/// * 1 — `ForceMode2D::Impulse` (instant impulse).
+///
+/// # Safety
+///
+/// `force` must point to a valid, readable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_rigidbody_2d_apply_force(
+    entity: FfiEntity,
+    force: *const FfiVec2,
+    mode: u8,
+) -> StatusCode {
+    if force.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let f = unsafe { *force };
+    let mode = match mode {
+        FORCE_MODE_2D_IMPULSE => ForceMode2D::Impulse,
+        _ => ForceMode2D::Force,
+    };
+    push_force_entry(Entity::from(entity), |buf| {
+        buf.add(Entity::from(entity), vec2_from_ffi(f), mode);
+    })
+}
+
+/// Queue an instant impulse. Equivalent to `apply_force` with mode = Impulse.
+///
+/// # Safety
+///
+/// `impulse` must point to a valid, readable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_rigidbody_2d_apply_impulse(
+    entity: FfiEntity,
+    impulse: *const FfiVec2,
+) -> StatusCode {
+    if impulse.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let i = unsafe { *impulse };
+    push_force_entry(Entity::from(entity), |buf| {
+        buf.add_impulse(Entity::from(entity), vec2_from_ffi(i));
+    })
+}
+
+/// Queue a continuous torque (scalar in 2D).
+#[no_mangle]
+pub extern "C" fn acacia_rigidbody_2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
+    push_force_entry(Entity::from(entity), |buf| {
+        buf.add_torque(Entity::from(entity), torque);
+    })
+}
+
+/// Queue an instant torque impulse (scalar in 2D).
+#[no_mangle]
+pub extern "C" fn acacia_rigidbody_2d_apply_torque_impulse(
+    entity: FfiEntity,
+    impulse: f32,
+) -> StatusCode {
+    push_force_entry(Entity::from(entity), |buf| {
+        buf.add_torque_impulse(Entity::from(entity), impulse);
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Linear / angular velocity get & set
+// ---------------------------------------------------------------------------
+
+fn entity_world_id(world: &World, entity: Entity) -> World2DId {
+    world
+        .get_component::<Rigidbody2D>(entity)
+        .map(|rb| rb.world)
+        .unwrap_or_default()
+}
+
+/// Read the linear velocity from the live rapier body.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_rigidbody_2d_get_linear_velocity(
+    entity: FfiEntity,
+    out: *mut FfiVec2,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let world_id = entity_world_id(world, e);
+        let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() else {
+            set_last_error("PhysicsWorlds2D resource not found");
+            return StatusCode::InternalError;
+        };
+        let Some(pw) = worlds.get(world_id) else {
+            set_last_error("entity's physics world has not been created");
+            return StatusCode::ComponentNotFound;
+        };
+        match pw.linear_velocity(e) {
+            Some(v) => {
+                unsafe { *out = vec2_to_ffi(v) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no 2D physics body");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the linear velocity on the live rapier body.
+///
+/// # Safety
+///
+/// `velocity` must point to a valid, readable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_rigidbody_2d_set_linear_velocity(
+    entity: FfiEntity,
+    velocity: *const FfiVec2,
+) -> StatusCode {
+    if velocity.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let v = unsafe { *velocity };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let world_id = entity_world_id(world, e);
+        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
+            set_last_error("PhysicsWorlds2D resource not found");
+            return StatusCode::InternalError;
+        };
+        let Some(pw) = worlds.get_mut(world_id) else {
+            set_last_error("entity's physics world has not been created");
+            return StatusCode::ComponentNotFound;
+        };
+        if pw.lookup_body(e).is_none() {
+            set_last_error("entity has no 2D physics body");
+            return StatusCode::ComponentNotFound;
+        }
+        pw.set_linear_velocity(e, vec2_from_ffi(v));
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the angular velocity (scalar in 2D) from the live rapier body.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `f32`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_rigidbody_2d_get_angular_velocity(
+    entity: FfiEntity,
+    out: *mut f32,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let world_id = entity_world_id(world, e);
+        let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() else {
+            set_last_error("PhysicsWorlds2D resource not found");
+            return StatusCode::InternalError;
+        };
+        let Some(pw) = worlds.get(world_id) else {
+            set_last_error("entity's physics world has not been created");
+            return StatusCode::ComponentNotFound;
+        };
+        match pw.angular_velocity(e) {
+            Some(av) => {
+                unsafe { *out = av };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no 2D physics body");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the angular velocity (scalar in 2D) on the live rapier body.
+#[no_mangle]
+pub extern "C" fn acacia_rigidbody_2d_set_angular_velocity(
+    entity: FfiEntity,
+    velocity: f32,
+) -> StatusCode {
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let world_id = entity_world_id(world, e);
+        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
+            set_last_error("PhysicsWorlds2D resource not found");
+            return StatusCode::InternalError;
+        };
+        let Some(pw) = worlds.get_mut(world_id) else {
+            set_last_error("entity's physics world has not been created");
+            return StatusCode::ComponentNotFound;
+        };
+        if pw.lookup_body(e).is_none() {
+            set_last_error("entity has no 2D physics body");
+            return StatusCode::ComponentNotFound;
+        }
+        pw.set_angular_velocity(e, velocity);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Wake a sleeping rigid body.
+#[no_mangle]
+pub extern "C" fn acacia_rigidbody_2d_wake_up(entity: FfiEntity) -> StatusCode {
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let world_id = entity_world_id(world, e);
+        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
+            set_last_error("PhysicsWorlds2D resource not found");
+            return StatusCode::InternalError;
+        };
+        let Some(pw) = worlds.get_mut(world_id) else {
+            set_last_error("entity's physics world has not been created");
+            return StatusCode::ComponentNotFound;
+        };
+        if pw.lookup_body(e).is_none() {
+            set_last_error("entity has no 2D physics body");
+            return StatusCode::ComponentNotFound;
+        }
+        pw.wake_up(e);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Collider2D + ColliderProps2D
+// ---------------------------------------------------------------------------
+
+/// Write the variant discriminant of the entity's `Collider2D` to `out`.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `u8`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_collider_2d_get_type(
+    entity: FfiEntity,
+    out: *mut u8,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Collider2D>(e) {
+            Some(Collider2D::Circle { .. }) => {
+                unsafe { *out = COLLIDER_2D_TYPE_CIRCLE };
+                StatusCode::Ok
+            }
+            Some(Collider2D::Box { .. }) => {
+                unsafe { *out = COLLIDER_2D_TYPE_BOX };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no Collider2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Copy the entity's `ColliderProps2D` into `out`.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiColliderProps2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_collider_props_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiColliderProps2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<ColliderProps2D>(e) {
+            Some(props) => {
+                unsafe { *out = collider_props_to_ffi(*props) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no ColliderProps2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Write the entity's `ColliderProps2D` (added if missing).
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiColliderProps2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_collider_props_2d_set(
+    entity: FfiEntity,
+    data: *const FfiColliderProps2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.add_component(e, collider_props_from_ffi(ffi));
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the entity's `Collider2D::Circle` data into `out`.
+/// Returns `ComponentNotFound` if the collider is a Box.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiCircleCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_circle_collider_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiCircleCollider2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Collider2D>(e) {
+            Some(Collider2D::Circle { radius }) => {
+                unsafe { *out = FfiCircleCollider2D { radius: *radius } };
+                StatusCode::Ok
+            }
+            Some(_) => {
+                set_last_error("collider is not a Circle");
+                StatusCode::ComponentNotFound
+            }
+            None => {
+                set_last_error("entity has no Collider2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Replace the entity's `Collider2D` with `Circle`.
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiCircleCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_circle_collider_2d_set(
+    entity: FfiEntity,
+    data: *const FfiCircleCollider2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.add_component(e, Collider2D::Circle { radius: ffi.radius });
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the entity's `Collider2D::Box` data into `out`.
+/// Returns `ComponentNotFound` if the collider is a Circle.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiBoxCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_box_collider_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiBoxCollider2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Collider2D>(e) {
+            Some(Collider2D::Box { half_extents }) => {
+                unsafe {
+                    *out = FfiBoxCollider2D {
+                        half_extents: vec2_to_ffi(*half_extents),
+                    }
+                };
+                StatusCode::Ok
+            }
+            Some(_) => {
+                set_last_error("collider is not a Box");
+                StatusCode::ComponentNotFound
+            }
+            None => {
+                set_last_error("entity has no Collider2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Replace the entity's `Collider2D` with `Box`.
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiBoxCollider2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_box_collider_2d_set(
+    entity: FfiEntity,
+    data: *const FfiBoxCollider2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.add_component(
+            e,
+            Collider2D::Box {
+                half_extents: vec2_from_ffi(ffi.half_extents),
+            },
+        );
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Layers2D + CollisionMatrix2D
+// ---------------------------------------------------------------------------
+
+/// Read the entity's `Layers2D` component.
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `FfiLayers2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_layers_2d(
+    entity: FfiEntity,
+    out: *mut FfiLayers2D,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<Layers2D>(e) {
+            Some(layers) => {
+                unsafe { *out = FfiLayers2D { bits: layers.bits } };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no Layers2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Write the entity's `Layers2D` component.
+///
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiLayers2D`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_set_layers_2d(
+    entity: FfiEntity,
+    data: *const FfiLayers2D,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let ffi = unsafe { *data };
+    match with_world_mut(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        world.add_component(e, Layers2D::from_bits(ffi.bits));
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+fn layer_bounds_ok(a: u8, b: u8) -> bool {
+    a < 32 && b < 32
+}
+
+/// Read whether layers `a` and `b` collide (writes 0 or 1 to `out`).
+///
+/// # Safety
+///
+/// `out` must point to a valid, writable `u8`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_collision_matrix_2d_get(
+    layer_a: u8,
+    layer_b: u8,
+    out: *mut u8,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if !layer_bounds_ok(layer_a, layer_b) {
+        set_last_error("layer index out of range (must be < 32)");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let value = world
+            .get_resource::<CollisionMatrix2D>()
+            .map(|m| u8::from(m.can_collide(layer_a, layer_b)))
+            .unwrap_or(1);
+        unsafe { *out = value };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Enable or disable a layer pair according to `can_collide` (non-zero = enable).
+#[no_mangle]
+pub extern "C" fn acacia_collision_matrix_2d_set(
+    layer_a: u8,
+    layer_b: u8,
+    can_collide: u8,
+) -> StatusCode {
+    if !layer_bounds_ok(layer_a, layer_b) {
+        set_last_error("layer index out of range (must be < 32)");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world_mut(|world| {
+        let Some(matrix) = world.get_resource_mut::<CollisionMatrix2D>() else {
+            set_last_error("CollisionMatrix2D resource not found");
+            return StatusCode::InternalError;
+        };
+        if can_collide != 0 {
+            matrix.enable(layer_a, layer_b);
+        } else {
+            matrix.disable(layer_a, layer_b);
+        }
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_collision_matrix_2d_enable(layer_a: u8, layer_b: u8) -> StatusCode {
+    acacia_collision_matrix_2d_set(layer_a, layer_b, 1)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_collision_matrix_2d_disable(layer_a: u8, layer_b: u8) -> StatusCode {
+    acacia_collision_matrix_2d_set(layer_a, layer_b, 0)
+}
+
+// ---------------------------------------------------------------------------
+// Gravity get / set
+// ---------------------------------------------------------------------------
+
+/// Read the current gravity vector for `world_id`.
+///
+/// # Safety
+///
+/// `out_gravity` must point to a valid, writable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
+    world_id: u32,
+    out_gravity: *mut FfiVec2,
+) -> StatusCode {
+    if out_gravity.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| {
+        let id = World2DId(world_id);
+        if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() {
+            if let Some(pw) = worlds.get(id) {
+                unsafe { *out_gravity = vec2_to_ffi(pw.gravity) };
+                return StatusCode::Ok;
+            }
+        }
+        // Fall back to `Physics2DConfig.gravity` for world 0 if no world
+        // exists yet.
+        if world_id == 0 {
+            if let Some(cfg) = world.get_resource::<Physics2DConfig>() {
+                unsafe { *out_gravity = vec2_to_ffi(cfg.gravity) };
+                return StatusCode::Ok;
+            }
+        }
+        set_last_error("physics world not initialized for the given world id");
+        StatusCode::ComponentNotFound
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the gravity vector for `world_id`. When `world_id == 0`, also updates
+/// `Physics2DConfig.gravity` so future worlds inherit the new value.
+///
+/// # Safety
+///
+/// `gravity` must point to a valid, readable `FfiVec2`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_set_gravity(
+    world_id: u32,
+    gravity: *const FfiVec2,
+) -> StatusCode {
+    if gravity.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let g = unsafe { *gravity };
+    let new_gravity = vec2_from_ffi(g);
+    match with_world_mut(|world| {
+        if world_id == 0 {
+            if let Some(cfg) = world.get_resource_mut::<Physics2DConfig>() {
+                cfg.gravity = new_gravity;
+            }
+        }
+        let id = World2DId(world_id);
+        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
+            set_last_error("PhysicsWorlds2D resource not found");
+            return StatusCode::InternalError;
+        };
+        if world_id == 0 {
+            // Keep the registry-level default in sync with config.
+            worlds.default_gravity = new_gravity;
+        }
+        // Create the world lazily so the call always succeeds for valid IDs.
+        let pw = worlds.get_or_default(id);
+        pw.gravity = new_gravity;
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Queries
+// ---------------------------------------------------------------------------
+
+fn with_physics_world<R>(world_id: u32, f: impl FnOnce(&World, &PhysicsWorld2D) -> R) -> Option<R> {
+    with_world(|world| {
+        let worlds = world.get_resource::<PhysicsWorlds2D>()?;
+        let pw = worlds.get(World2DId(world_id))?;
+        Some(f(world, pw))
+    })
+    .flatten()
+}
+
+/// Cast a 2D ray in `world_id` and return the closest hit.
+///
+/// # Safety
+///
+/// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null
+/// (in which case `FALSE` is always returned).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_raycast(
+    world_id: u32,
+    origin: FfiVec2,
+    direction: FfiVec2,
+    max_dist: f32,
+    query: FfiPhysicsQuery2D,
+    out_hit: *mut FfiRaycastHit2D,
+) -> FfiBool {
+    if out_hit.is_null() {
+        return FfiBool::FALSE;
+    }
+    let result = with_physics_world(world_id, |world, pw| {
+        let q = query_from_ffi(world, query);
+        pw.raycast(vec2_from_ffi(origin), vec2_from_ffi(direction), max_dist, q)
+    });
+    if let Some(Some(hit)) = result {
+        write_hit(out_hit, hit);
+        FfiBool::TRUE
+    } else {
+        FfiBool::FALSE
+    }
+}
+
+/// Cast a 2D ray and collect all hits.
+///
+/// # Safety
+///
+/// `out_buf` must point to a writable array of `buf_len` `FfiRaycastHit2D`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
+    world_id: u32,
+    origin: FfiVec2,
+    direction: FfiVec2,
+    max_dist: f32,
+    query: FfiPhysicsQuery2D,
+    out_buf: *mut FfiRaycastHit2D,
+    buf_len: i32,
+) -> i32 {
+    if out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+    let hits = with_physics_world(world_id, |world, pw| {
+        let q = query_from_ffi(world, query);
+        pw.raycast_all(vec2_from_ffi(origin), vec2_from_ffi(direction), max_dist, q)
+    });
+    match hits {
+        Some(hits) => copy_hits_to_buf(hits, out_buf, buf_len),
+        None => 0,
+    }
+}
+
+/// Cast a 2D circle along a direction.
+///
+/// # Safety
+///
+/// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
+    world_id: u32,
+    origin: FfiVec2,
+    angle: f32,
+    radius: f32,
+    direction: FfiVec2,
+    max_dist: f32,
+    query: FfiPhysicsQuery2D,
+    out_hit: *mut FfiRaycastHit2D,
+) -> FfiBool {
+    if out_hit.is_null() {
+        return FfiBool::FALSE;
+    }
+    let result = with_physics_world(world_id, |world, pw| {
+        let q = query_from_ffi(world, query);
+        pw.shapecast(
+            QueryShape2D::Circle { radius },
+            vec2_from_ffi(origin),
+            angle,
+            vec2_from_ffi(direction),
+            max_dist,
+            q,
+        )
+    });
+    if let Some(Some(hit)) = result {
+        write_hit(out_hit, hit);
+        FfiBool::TRUE
+    } else {
+        FfiBool::FALSE
+    }
+}
+
+/// Cast a 2D (rotated) box along a direction.
+///
+/// # Safety
+///
+/// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
+    world_id: u32,
+    origin: FfiVec2,
+    angle: f32,
+    half_extents: FfiVec2,
+    direction: FfiVec2,
+    max_dist: f32,
+    query: FfiPhysicsQuery2D,
+    out_hit: *mut FfiRaycastHit2D,
+) -> FfiBool {
+    if out_hit.is_null() {
+        return FfiBool::FALSE;
+    }
+    let result = with_physics_world(world_id, |world, pw| {
+        let q = query_from_ffi(world, query);
+        pw.shapecast(
+            QueryShape2D::Box {
+                half_extents: vec2_from_ffi(half_extents),
+            },
+            vec2_from_ffi(origin),
+            angle,
+            vec2_from_ffi(direction),
+            max_dist,
+            q,
+        )
+    });
+    if let Some(Some(hit)) = result {
+        write_hit(out_hit, hit);
+        FfiBool::TRUE
+    } else {
+        FfiBool::FALSE
+    }
+}
+
+/// Find all entities whose colliders overlap a circle.
+///
+/// # Safety
+///
+/// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
+    world_id: u32,
+    center: FfiVec2,
+    radius: f32,
+    query: FfiPhysicsQuery2D,
+    out_buf: *mut FfiEntity,
+    buf_len: i32,
+) -> i32 {
+    if out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+    let hits = with_physics_world(world_id, |world, pw| {
+        let q = query_from_ffi(world, query);
+        pw.overlap_circle(vec2_from_ffi(center), radius, q)
+    });
+    match hits {
+        Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
+        None => 0,
+    }
+}
+
+/// Find all entities whose colliders overlap a (rotated) box.
+///
+/// # Safety
+///
+/// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
+    world_id: u32,
+    center: FfiVec2,
+    angle: f32,
+    half_extents: FfiVec2,
+    query: FfiPhysicsQuery2D,
+    out_buf: *mut FfiEntity,
+    buf_len: i32,
+) -> i32 {
+    if out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+    let hits = with_physics_world(world_id, |world, pw| {
+        let q = query_from_ffi(world, query);
+        pw.overlap_box(vec2_from_ffi(center), vec2_from_ffi(half_extents), angle, q)
+    });
+    match hits {
+        Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
+        None => 0,
+    }
+}
+
+/// Find all entities whose colliders contain the given 2D point.
+///
+/// # Safety
+///
+/// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_2d_point_inside(
+    world_id: u32,
+    point: FfiVec2,
+    query: FfiPhysicsQuery2D,
+    out_buf: *mut FfiEntity,
+    buf_len: i32,
+) -> i32 {
+    if out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+    let hits = with_physics_world(world_id, |world, pw| {
+        let q = query_from_ffi(world, query);
+        pw.point_inside(vec2_from_ffi(point), q)
+    });
+    match hits {
+        Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
+        None => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::World;
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+    fn setup_world() -> World {
+        let mut world = World::new();
+        world.register_component::<Rigidbody2D>("Rigidbody2D");
+        world.register_component::<Collider2D>("Collider2D");
+        world.register_component::<ColliderProps2D>("ColliderProps2D");
+        world.register_component::<Layers2D>("Layers2D");
+        world.insert_resource(ForceBuffer2D::default());
+        world.insert_resource(PhysicsWorlds2D::default());
+        world.insert_resource(CollisionMatrix2D::default());
+        world.insert_resource(Physics2DConfig::default());
+        world
+    }
+
+    #[test]
+    fn ffi_rigidbody_2d_layout() {
+        assert_eq!(std::mem::size_of::<FfiRigidbody2D>(), 28);
+        assert_eq!(std::mem::align_of::<FfiRigidbody2D>(), 4);
+    }
+
+    #[test]
+    fn ffi_collider_props_2d_layout() {
+        assert_eq!(std::mem::size_of::<FfiColliderProps2D>(), 20);
+        assert_eq!(std::mem::align_of::<FfiColliderProps2D>(), 4);
+    }
+
+    #[test]
+    fn ffi_raycast_hit_2d_layout() {
+        assert_eq!(std::mem::size_of::<FfiRaycastHit2D>(), 32);
+        assert_eq!(std::mem::align_of::<FfiRaycastHit2D>(), 8);
+    }
+
+    #[test]
+    fn ffi_physics_query_2d_layout() {
+        assert_eq!(std::mem::size_of::<FfiPhysicsQuery2D>(), 16);
+        assert_eq!(std::mem::align_of::<FfiPhysicsQuery2D>(), 8);
+    }
+
+    #[test]
+    fn ffi_layers_2d_layout() {
+        assert_eq!(std::mem::size_of::<FfiLayers2D>(), 4);
+        assert_eq!(std::mem::align_of::<FfiLayers2D>(), 4);
+    }
+
+    #[test]
+    fn ffi_bvec2_layout() {
+        assert_eq!(std::mem::size_of::<FfiBVec2>(), 2);
+        assert_eq!(std::mem::align_of::<FfiBVec2>(), 1);
+    }
+
+    #[test]
+    fn raycast_null_out_returns_false() {
+        let q = FfiPhysicsQuery2D {
+            layer_mask: u32::MAX,
+            trigger_mode: 0,
+            has_ignore: 0,
+            reserved0: 0,
+            reserved1: 0,
+            ignore_entity: 0,
+        };
+        let zero = FfiVec2 { x: 0.0, y: 0.0 };
+        let result =
+            unsafe { acacia_physics_2d_raycast(0, zero, zero, 1.0, q, std::ptr::null_mut()) };
+        assert_eq!(result, FfiBool::FALSE);
+    }
+
+    #[test]
+    fn collision_matrix_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let mut out: u8 = 0;
+        assert_eq!(
+            unsafe { acacia_collision_matrix_2d_get(1, 2, &mut out) },
+            StatusCode::Ok
+        );
+        assert_eq!(out, 1);
+        assert_eq!(acacia_collision_matrix_2d_disable(1, 2), StatusCode::Ok);
+        assert_eq!(
+            unsafe { acacia_collision_matrix_2d_get(1, 2, &mut out) },
+            StatusCode::Ok
+        );
+        assert_eq!(out, 0);
+        assert_eq!(acacia_collision_matrix_2d_enable(1, 2), StatusCode::Ok);
+        assert_eq!(
+            unsafe { acacia_collision_matrix_2d_get(1, 2, &mut out) },
+            StatusCode::Ok
+        );
+        assert_eq!(out, 1);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn collision_matrix_layer_oob_invalid() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let mut out: u8 = 0;
+        assert_eq!(
+            unsafe { acacia_collision_matrix_2d_get(32, 0, &mut out) },
+            StatusCode::InvalidArgument
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn rigidbody_2d_set_and_get_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
+
+        let rb = FfiRigidbody2D {
+            gravity_scale: 0.5,
+            linear_damping: 0.1,
+            angular_damping: 0.2,
+            mass_override: 7.5,
+            world_id: 0,
+            freeze_position: FfiBVec2 { x: 1, y: 0 },
+            body_type: 1,
+            freeze_rotation: 1,
+            ccd_enabled: 1,
+            has_mass_override: 1,
+            interpolation: 1,
+        };
+        assert_eq!(unsafe { acacia_rigidbody_2d_set(e, &rb) }, StatusCode::Ok);
+        let mut out = rb;
+        out.gravity_scale = 0.0;
+        assert_eq!(
+            unsafe { acacia_rigidbody_2d_get(e, &mut out) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.gravity_scale, 0.5);
+        assert_eq!(out.linear_damping, 0.1);
+        assert_eq!(out.angular_damping, 0.2);
+        assert_eq!(out.mass_override, 7.5);
+        assert_eq!(out.body_type, 1);
+        assert_eq!(out.freeze_rotation, 1);
+        assert_eq!(out.freeze_position.x, 1);
+        assert_eq!(out.freeze_position.y, 0);
+        assert_eq!(out.ccd_enabled, 1);
+        assert_eq!(out.has_mass_override, 1);
+        assert_eq!(out.interpolation, 1);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn collider_2d_set_then_get_type() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
+
+        let circle = FfiCircleCollider2D { radius: 2.0 };
+        assert_eq!(
+            unsafe { acacia_circle_collider_2d_set(e, &circle) },
+            StatusCode::Ok
+        );
+        let mut disc: u8 = 255;
+        assert_eq!(
+            unsafe { acacia_collider_2d_get_type(e, &mut disc) },
+            StatusCode::Ok
+        );
+        assert_eq!(disc, COLLIDER_2D_TYPE_CIRCLE);
+
+        // Switching to Box.
+        let bx = FfiBoxCollider2D {
+            half_extents: FfiVec2 { x: 0.5, y: 0.5 },
+        };
+        assert_eq!(
+            unsafe { acacia_box_collider_2d_set(e, &bx) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_collider_2d_get_type(e, &mut disc) },
+            StatusCode::Ok
+        );
+        assert_eq!(disc, COLLIDER_2D_TYPE_BOX);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn collider_props_2d_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
+
+        let p = FfiColliderProps2D {
+            offset: FfiVec2 { x: 1.0, y: -2.0 },
+            density: 3.0,
+            contact_skin: 0.05,
+            is_trigger: 1,
+        };
+        assert_eq!(
+            unsafe { acacia_collider_props_2d_set(e, &p) },
+            StatusCode::Ok
+        );
+        let mut out = p;
+        out.density = 0.0;
+        assert_eq!(
+            unsafe { acacia_collider_props_2d_get(e, &mut out) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.offset.x, 1.0);
+        assert_eq!(out.offset.y, -2.0);
+        assert_eq!(out.density, 3.0);
+        assert_eq!(out.contact_skin, 0.05);
+        assert_eq!(out.is_trigger, 1);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn gravity_get_set_default_world() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let new_gravity = FfiVec2 { x: 0.0, y: -42.0 };
+        assert_eq!(
+            unsafe { acacia_physics_2d_set_gravity(0, &new_gravity) },
+            StatusCode::Ok
+        );
+        let mut out = FfiVec2 { x: 0.0, y: 0.0 };
+        assert_eq!(
+            unsafe { acacia_physics_2d_get_gravity(0, &mut out) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.y, -42.0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn apply_force_buffer_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
+
+        let f = FfiVec2 { x: 1.0, y: 2.0 };
+        assert_eq!(
+            unsafe { acacia_rigidbody_2d_apply_force(e, &f, FORCE_MODE_2D_IMPULSE) },
+            StatusCode::Ok
+        );
+        let buf = world.get_resource::<ForceBuffer2D>().unwrap();
+        assert_eq!(buf.len(), 1);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn layers_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
+
+        let layers = FfiLayers2D { bits: 0xdead_beef };
+        assert_eq!(
+            unsafe { acacia_entity_set_layers_2d(e, &layers) },
+            StatusCode::Ok
+        );
+        let mut out = FfiLayers2D { bits: 0 };
+        assert_eq!(
+            unsafe { acacia_entity_get_layers_2d(e, &mut out) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.bits, 0xdead_beef);
+
+        clear_world_ptr();
+    }
+}

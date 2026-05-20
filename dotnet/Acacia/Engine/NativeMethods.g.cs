@@ -612,6 +612,34 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_heightfield_collider_set(Entity entity, IntPtr heights_ptr, int rows, int cols, float scale_x, float scale_y, float scale_z);
 
+    /// <summary>Get the 2D collider shape discriminant (0 = Circle, 1 = Box).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_collider_2d_get_type(Entity entity, IntPtr @out);
+
+    /// <summary>Read the ColliderProps2D component from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_collider_props_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the ColliderProps2D component on an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_collider_props_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Read circle collider shape data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_circle_collider_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write circle collider shape data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_circle_collider_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Read box collider shape data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_box_collider_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write box collider shape data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_box_collider_2d_set(Entity entity, IntPtr data);
+
     /// <summary>Register the collision event callback function pointer.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_script_register_collision_callback(ulong callback);
@@ -1127,6 +1155,30 @@ internal static partial class NativeMethods
     /// <summary>Get the name of a layer by index. Returns bytes written, 0 if not found, or negative required length when the buffer is too small.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_layer_get_name(int layer, IntPtr out_buf, int buf_len);
+
+    /// <summary>Read the entity's `Layers2D` component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_get_layers_2d(Entity entity, IntPtr @out);
+
+    /// <summary>Write the entity's `Layers2D` component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_entity_set_layers_2d(Entity entity, IntPtr data);
+
+    /// <summary>Query whether two 2D layers can collide. Writes 0 or 1 to `out`.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_collision_matrix_2d_get(byte layer_a, byte layer_b, IntPtr @out);
+
+    /// <summary>Enable or disable collisions between two 2D layers.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_collision_matrix_2d_set(byte layer_a, byte layer_b, byte can_collide);
+
+    /// <summary>Enable collisions between two 2D layers (sets both directions).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_collision_matrix_2d_enable(byte layer_a, byte layer_b);
+
+    /// <summary>Disable collisions between two 2D layers (clears both directions).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_collision_matrix_2d_disable(byte layer_a, byte layer_b);
 
     /// <summary>Read the Light component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -1676,6 +1728,42 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_physics_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
+    /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_physics_2d_get_gravity(uint world_id, IntPtr out_gravity);
+
+    /// <summary>Set the physics gravity vector for the given world id (0 = default world). Also updates `Physics2DConfig.gravity` when world_id is 0.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_physics_2d_set_gravity(uint world_id, IntPtr gravity);
+
+    /// <summary>Cast a 2D ray in the given world and return the closest hit.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_physics_2d_raycast(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+
+    /// <summary>Cast a 2D ray and return all hits. Returns the number of hits written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_physics_2d_raycast_all(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
+    /// <summary>Cast a 2D circle along a direction and return the closest hit.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_physics_2d_shapecast_circle(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+
+    /// <summary>Cast a 2D box along a direction and return the closest hit.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_physics_2d_shapecast_box(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+
+    /// <summary>Find all entities whose colliders overlap a circle. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_physics_2d_overlap_circle(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
+    /// <summary>Find all entities whose colliders overlap a (rotated) box. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_physics_2d_overlap_box(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
+    /// <summary>Find all entities whose colliders contain the given 2D point. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_physics_2d_point_inside(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
     /// <summary>Enable or disable physics debug visualization.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_physics_debug_set_enabled(byte enabled);
@@ -1795,6 +1883,50 @@ internal static partial class NativeMethods
     /// <summary>Put a rigidbody to sleep.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_rigidbody_sleep(Entity entity);
+
+    /// <summary>Read the Rigidbody2D component from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the Rigidbody2D component on an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_apply_force(Entity entity, IntPtr force, byte mode);
+
+    /// <summary>Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_apply_impulse(Entity entity, IntPtr impulse);
+
+    /// <summary>Apply a continuous torque to the rigidbody (scalar in 2D).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_apply_torque(Entity entity, float torque);
+
+    /// <summary>Apply an instant torque impulse to the rigidbody (scalar in 2D).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_apply_torque_impulse(Entity entity, float impulse);
+
+    /// <summary>Read the linear velocity of the rigidbody from the live rapier body.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_get_linear_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Set the linear velocity of the rigidbody on the live rapier body.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_set_linear_velocity(Entity entity, IntPtr velocity);
+
+    /// <summary>Read the angular velocity of the rigidbody (scalar in 2D).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_get_angular_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Set the angular velocity of the rigidbody (scalar in 2D).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_set_angular_velocity(Entity entity, float velocity);
+
+    /// <summary>Wake up a sleeping rigidbody.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody_2d_wake_up(Entity entity);
 
     /// <summary>Register a script type with the engine.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
