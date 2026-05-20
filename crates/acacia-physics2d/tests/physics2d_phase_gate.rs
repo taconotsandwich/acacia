@@ -13,9 +13,9 @@ use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{
     BodyType, Collider2D, ColliderProps2D, CollisionEvent2D, CollisionEventKind2D,
-    CollisionMatrix2D, ForceBuffer2D, ForceMode2D, Interpolation2D, Layers2D, Physics2DPlugin,
-    PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D, TriggerEvent2D, TriggerEventKind2D,
-    World2DId,
+    CollisionMatrix2D, CombineMode2D, ForceBuffer2D, ForceMode2D, Interpolation2D, Layers2D,
+    Physics2DPlugin, PhysicsMaterial2D, PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D,
+    TriggerEvent2D, TriggerEventKind2D, World2DId,
 };
 use glam::Vec2;
 
@@ -821,5 +821,157 @@ fn edge_collider_collision_enter_fires() {
     assert!(
         seen_enter,
         "ball should Enter contact with the edge (segment) collider"
+    );
+}
+
+// -------------------------------------------------------------------------
+// 12. PhysicsMaterial2D restitution — drop two identical dynamic balls onto
+//     two static floors with different `PhysicsMaterial2D` (one high
+//     restitution, one zero). The high-restitution ball must reach a higher
+//     peak y after the first bounce than the zero-restitution ball.
+// -------------------------------------------------------------------------
+
+#[test]
+fn physics_material_2d_restitution_affects_bounce_height() {
+    fn drop_and_observe_peak(restitution: f32) -> f32 {
+        let mut app = new_app();
+
+        // Static floor with the given restitution. Default friction-combine /
+        // restitution-combine are `Average`, matching rapier defaults.
+        let floor = app.world.spawn();
+        app.world.insert(floor, make_static());
+        app.world
+            .insert(floor, Collider2D::rect(Vec2::new(20.0, 0.5)));
+        app.world.insert(
+            floor,
+            ColliderProps2D {
+                material: PhysicsMaterial2D {
+                    friction: 0.5,
+                    restitution,
+                    friction_combine: CombineMode2D::Average,
+                    // Use `Maximum` so the higher restitution value wins
+                    // regardless of the (zero) default on the ball.
+                    restitution_combine: CombineMode2D::Maximum,
+                },
+                ..ColliderProps2D::default()
+            },
+        );
+        insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
+
+        let ball = app.world.spawn();
+        app.world.insert(ball, make_dynamic(1.0));
+        app.world.insert(ball, Collider2D::circle(0.5));
+        // Default material on the ball (restitution = 0.0); the floor's
+        // `Maximum` rule means the contact uses the floor's value.
+        app.world.insert(ball, ColliderProps2D::default());
+        insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
+
+        // Run enough ticks for the ball to fall, hit, and bounce. Track the
+        // peak y observed strictly after the first ground impact (so we don't
+        // confuse the drop start with the bounce peak).
+        let mut min_y_seen: f32 = 5.0;
+        let mut peak_after_impact: f32 = 0.0;
+        let mut hit_floor = false;
+        for _ in 0..240 {
+            app.update();
+            let y = app.world.get::<GlobalTransform2D>(ball).unwrap().position.y;
+            if !hit_floor {
+                min_y_seen = min_y_seen.min(y);
+                // Heuristic: once the ball's y has stopped dropping
+                // (started moving back up), we treat the contact as having
+                // happened.
+                if y > min_y_seen + 0.05 {
+                    hit_floor = true;
+                    peak_after_impact = y;
+                }
+            } else {
+                peak_after_impact = peak_after_impact.max(y);
+            }
+        }
+        peak_after_impact
+    }
+
+    let peak_bouncy = drop_and_observe_peak(0.9);
+    let peak_dead = drop_and_observe_peak(0.0);
+
+    assert!(
+        peak_bouncy > peak_dead + 0.5,
+        "high-restitution floor should produce a noticeably higher bounce: peak_bouncy={}, peak_dead={}",
+        peak_bouncy,
+        peak_dead
+    );
+}
+
+// -------------------------------------------------------------------------
+// 13. PhysicsMaterial2D friction — slide a dynamic body along two static
+//     floors with different friction (low vs high). Apply identical sideways
+//     impulse and confirm the high-friction body decelerates more (covers
+//     less horizontal distance after N ticks).
+// -------------------------------------------------------------------------
+
+#[test]
+fn physics_material_2d_friction_affects_deceleration() {
+    fn drift_after_impulse(friction: f32) -> f32 {
+        let mut app = new_app();
+
+        let floor = app.world.spawn();
+        app.world.insert(floor, make_static());
+        app.world
+            .insert(floor, Collider2D::rect(Vec2::new(40.0, 0.5)));
+        app.world.insert(
+            floor,
+            ColliderProps2D {
+                material: PhysicsMaterial2D {
+                    friction,
+                    restitution: 0.0,
+                    // `Maximum` so the floor's friction value wins over the
+                    // ball's (default 0.5).
+                    friction_combine: CombineMode2D::Maximum,
+                    restitution_combine: CombineMode2D::Average,
+                },
+                ..ColliderProps2D::default()
+            },
+        );
+        insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
+
+        // Ball with default material (friction 0.5) but the floor wins via
+        // Maximum.
+        let ball = app.world.spawn();
+        app.world.insert(ball, make_dynamic(1.0));
+        app.world.insert(ball, Collider2D::circle(0.3));
+        app.world.insert(ball, ColliderProps2D::default());
+        // Place the ball just above the floor so it lands almost immediately.
+        insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 1.5));
+
+        // Let the ball settle on the floor for a few ticks before kicking.
+        for _ in 0..60 {
+            app.update();
+        }
+        let start_x = app.world.get::<GlobalTransform2D>(ball).unwrap().position.x;
+
+        // Apply a horizontal impulse along +X.
+        app.world.resource_mut::<ForceBuffer2D>().add(
+            ball,
+            Vec2::new(5.0, 0.0),
+            ForceMode2D::Impulse,
+        );
+
+        // Run enough ticks for the impulse-driven motion to fully decelerate
+        // under contact friction (rapier's tangent friction reduces linear vel).
+        for _ in 0..120 {
+            app.update();
+        }
+        let end_x = app.world.get::<GlobalTransform2D>(ball).unwrap().position.x;
+        end_x - start_x
+    }
+
+    let low_friction_drift = drift_after_impulse(0.05);
+    let high_friction_drift = drift_after_impulse(2.0);
+
+    assert!(
+        low_friction_drift > high_friction_drift,
+        "low-friction floor should let the ball drift farther than a high-friction one: low={}, high={}",
+        low_friction_drift,
+        high_friction_drift
     );
 }

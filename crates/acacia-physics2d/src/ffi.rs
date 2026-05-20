@@ -7,8 +7,13 @@
 //! into the runtime `cdylib` regardless.
 //!
 //! Scope: Stage 2 of the 2D physics roadmap, extended in Stage 3 with
-//! Capsule / Polygon / Edge collider variants. Joints / character controller /
-//! compound colliders / PhysicsMaterial are still deferred.
+//! Capsule / Polygon / Edge collider variants and Stage 4 with the embedded
+//! `PhysicsMaterial2D` field on `ColliderProps2D`. The material itself is NOT
+//! re-exported through `FfiColliderProps2D` — friction / restitution / combine
+//! rules are configured from Rust via the node-descriptor TOML, matching the
+//! 3D `acacia_physics::ffi` surface (which also omits `PhysicsMaterial` from
+//! the FFI). Joints / character controller / compound colliders are still
+//! deferred.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -66,8 +71,12 @@ pub struct FfiBVec2 {
     pub y: u8,
 }
 
-/// FFI-safe view of `ColliderProps2D`. Note: no `material` field — Stage 3
-/// adds `PhysicsMaterial2D`.
+/// FFI-safe view of `ColliderProps2D`. Note: the embedded `PhysicsMaterial2D`
+/// is intentionally NOT mirrored here — matching the 3D `acacia_physics::ffi`
+/// pattern, friction / restitution / combine rules are configured via the
+/// node-descriptor TOML, not via direct C# API. Calls to
+/// `acacia_collider_props_2d_set` preserve the existing material on the
+/// entity (see `collider_props_from_ffi` below).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps2D {
@@ -229,10 +238,16 @@ fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
     }
 }
 
-fn collider_props_from_ffi(ffi: FfiColliderProps2D) -> ColliderProps2D {
+/// Build a `ColliderProps2D` from FFI, preserving `material` from an existing
+/// component (when present) since the FFI struct does not carry material data.
+fn collider_props_from_ffi(
+    ffi: FfiColliderProps2D,
+    prev: Option<ColliderProps2D>,
+) -> ColliderProps2D {
     ColliderProps2D {
         offset: vec2_from_ffi(ffi.offset),
         is_trigger: ffi.is_trigger != 0,
+        material: prev.map(|p| p.material).unwrap_or_default(),
         density: ffi.density,
         contact_skin: ffi.contact_skin,
     }
@@ -846,7 +861,10 @@ pub unsafe extern "C" fn acacia_collider_props_2d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        world.add_component(e, collider_props_from_ffi(ffi));
+        // Preserve the existing PhysicsMaterial2D when the C# side writes via
+        // the FFI (the FFI struct does not carry material data).
+        let prev = world.get_component::<ColliderProps2D>(e).copied();
+        world.add_component(e, collider_props_from_ffi(ffi, prev));
         StatusCode::Ok
     }) {
         Some(status) => status,

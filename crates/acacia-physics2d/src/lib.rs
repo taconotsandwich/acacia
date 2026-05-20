@@ -26,8 +26,8 @@ pub mod systems;
 
 pub use app_ext::{App2DPhysicsExt, App2DQueriesExt};
 pub use components::{
-    BodyType, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D, PrevGlobalTransform2D,
-    Rigidbody2D, World2DId,
+    BodyType, Collider2D, ColliderProps2D, CombineMode2D, ForceMode2D, Interpolation2D,
+    PhysicsMaterial2D, PrevGlobalTransform2D, Rigidbody2D, World2DId,
 };
 pub use events::{
     CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,
