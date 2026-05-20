@@ -313,6 +313,20 @@ fn deserialize_node_components(
     node: &NodeData,
 ) -> Result<(), NodeError> {
     for (component_name, value) in &node.components {
+        // Friendly-name path: if the key matches a registered descriptor by
+        // its `name` (e.g. `Camera2D`, `SpriteRenderer`), hand the value
+        // straight to that descriptor's `deserialize_fn`. The deserialize_fn
+        // expects friendly field keys (e.g. `Zoom`, `BackgroundR`) rather
+        // than the stable UUID-keyed `fields` indirection. This is what
+        // hand-authored `.acacia` scenes use.
+        if let Some(descriptor) = registry.get_by_name(component_name) {
+            (descriptor.deserialize_fn)(world, entity, value)?;
+            continue;
+        }
+
+        // Stable descriptor-id path: the key must parse as a `DescriptorId`
+        // UUID and the value must follow the `fields = { <field-id> = ... }`
+        // schema. Used by the editor's serialize-out path.
         let payload = try_decode_component_payload(component_name, value).map_err(|message| {
             NodeError::ComponentDeserialize {
                 component: component_name.clone(),

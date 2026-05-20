@@ -173,10 +173,12 @@ id = "{root_id}"
 name = "Root"
 "#;
 
-/// 2D-flavored startup scene. One `Root` node and one `Camera` node carrying
-/// `LocalTransform2D` + `Camera2D`. Background color is a dark blue-gray so a
-/// freshly scaffolded project shows it's rendering even before any sprite is
-/// added.
+/// 2D-flavored startup scene. One `Root` node and one `Camera` node, both
+/// carrying `LocalTransform2D` so the loader treats the whole tree as 2D
+/// (a node without an explicit transform defaults to 3D, and mixing 2D and
+/// 3D in a hierarchy is rejected by the node loader). Background color is a
+/// dark blue-gray so a freshly scaffolded project shows it's rendering even
+/// before any sprite is added.
 const DEFAULT_NODE_TREE_2D: &str = r#"[node_file]
 id = "{tree_id}"
 name = "main"
@@ -185,6 +187,11 @@ format_version = 1
 [[node]]
 id = "{root_id}"
 name = "Root"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
 
 [[node]]
 id = "{camera_id}"
@@ -951,30 +958,36 @@ pub fn create_project(
     )?;
 
     let namespace = to_pascal_case(name);
-    std::fs::write(
-        project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
-        DEFAULT_CSPROJ.replace("{namespace}", &namespace),
-    )?;
-    std::fs::write(
-        project_dir.join("assets/scripts/SampleBehaviour.cs"),
-        DEFAULT_SAMPLE_BEHAVIOUR.replace("{namespace}", &namespace),
-    )?;
+    // C# scaffolding is opt-in via template. `Template::Game2D` skips it so a
+    // freshly scaffolded 2D project builds without needing the dotnet engine
+    // DLLs. Users can add C# scripts manually when they want behaviour.
+    let scaffold_csharp = !matches!(template, Template::Game2D);
+    if scaffold_csharp {
+        std::fs::write(
+            project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
+            DEFAULT_CSPROJ.replace("{namespace}", &namespace),
+        )?;
+        std::fs::write(
+            project_dir.join("assets/scripts/SampleBehaviour.cs"),
+            DEFAULT_SAMPLE_BEHAVIOUR.replace("{namespace}", &namespace),
+        )?;
 
-    let project_guid = format!("{{{}}}", uuid::Uuid::new_v4().to_string().to_uppercase());
-    let sln_content = DEFAULT_SLN
-        .replace("{project_guid}", &project_guid)
-        .replace("{project_name}", &namespace);
-    let sln_name = format!("{}.sln", namespace);
-    std::fs::write(project_dir.join(&sln_name), sln_content)?;
+        let project_guid = format!("{{{}}}", uuid::Uuid::new_v4().to_string().to_uppercase());
+        let sln_content = DEFAULT_SLN
+            .replace("{project_guid}", &project_guid)
+            .replace("{project_name}", &namespace);
+        let sln_name = format!("{}.sln", namespace);
+        std::fs::write(project_dir.join(&sln_name), sln_content)?;
 
-    match engine_paths {
-        Some(paths) => generate_directory_build_props(project_dir, paths)?,
-        None => {
-            tracing::warn!(
-                "Engine DLLs not found — Directory.Build.props not generated. \
-                 The C# project will not build until engine DLLs are available. \
-                 Re-open the project in the editor to auto-generate it."
-            );
+        match engine_paths {
+            Some(paths) => generate_directory_build_props(project_dir, paths)?,
+            None => {
+                tracing::warn!(
+                    "Engine DLLs not found — Directory.Build.props not generated. \
+                     The C# project will not build until engine DLLs are available. \
+                     Re-open the project in the editor to auto-generate it."
+                );
+            }
         }
     }
 
@@ -998,10 +1011,14 @@ pub fn create_project(
         project_dir.join("ProjectSettings/audio_mixer.acaciadata"),
         DEFAULT_AUDIO_MIXER,
     )?;
-    std::fs::write(
-        project_dir.join("ProjectSettings/audio_mixer.toml"),
-        DEFAULT_AUDIO_MIXER_GRAPH,
-    )?;
+    // `audio_mixer.toml` drives the C# audio-bus generator. Only emit it when
+    // C# scaffolding is enabled so the 2D template doesn't pull in dotnet.
+    if scaffold_csharp {
+        std::fs::write(
+            project_dir.join("ProjectSettings/audio_mixer.toml"),
+            DEFAULT_AUDIO_MIXER_GRAPH,
+        )?;
+    }
     std::fs::write(
         project_dir.join("ProjectSettings/terrain.acaciadata"),
         DEFAULT_TERRAIN,
@@ -1018,7 +1035,9 @@ pub fn create_project(
         project_dir.join("ProjectSettings/render_pipeline.acaciadata"),
         DEFAULT_RENDER_PIPELINE.replace("{renderer_id}", &renderer_id.to_string()),
     )?;
-    generate_project_audio_buses(project_dir, &namespace)?;
+    if scaffold_csharp {
+        generate_project_audio_buses(project_dir, &namespace)?;
+    }
 
     if !skip_git_init {
         let git_init = std::process::Command::new("git")
@@ -1381,6 +1400,56 @@ mod tests {
 
         let parsed: Result<toml::Value, _> = toml::from_str(&scene);
         assert!(parsed.is_ok(), "2D scene must parse as valid TOML");
+    }
+
+    #[test]
+    fn template_2d_skips_csharp_scaffolding() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("template-2d-no-cs");
+
+        create_project(
+            &project_path,
+            "template-2d-no-cs",
+            ScaffoldOptions {
+                template: Template::Game2D,
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        assert!(
+            !project_path
+                .join("assets/scripts/Template2dNoCs.csproj")
+                .exists(),
+            "2D template must not emit a .csproj"
+        );
+        assert!(
+            !project_path
+                .join("assets/scripts/SampleBehaviour.cs")
+                .exists(),
+            "2D template must not emit SampleBehaviour.cs"
+        );
+        assert!(
+            !project_path.join("Template2dNoCs.sln").exists(),
+            "2D template must not emit a .sln"
+        );
+        assert!(
+            !project_path
+                .join("assets/scripts/ProjectAudioBuses.g.cs")
+                .exists(),
+            "2D template must not emit ProjectAudioBuses.g.cs (no dotnet dep)"
+        );
+        assert!(
+            !project_path
+                .join("ProjectSettings/audio_mixer.toml")
+                .exists(),
+            "2D template must not emit audio_mixer.toml (the C# bus generator's input)"
+        );
+        assert!(
+            !project_path.join("Directory.Build.props").exists(),
+            "2D template must not write Directory.Build.props"
+        );
     }
 
     #[test]
