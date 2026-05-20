@@ -402,10 +402,15 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
  "acacia-node",
+ "acacia-render",
+ "bytemuck",
  "glam 0.30.10",
  "serde",
  "toml",
+ "tracing",
+ "wgpu",
 ]
 
 [[package]]

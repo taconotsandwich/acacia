@@ -1,0 +1,237 @@
+//! `Light2DRenderFeature` — fullscreen ambient + directional lighting pass.
+//!
+//! Reads `sprite_color`, applies all 2D lights from `Light2DBuffer`, and
+//! writes the result to `lit_color`. Mirrors the deferred lighting pattern
+//! at `crates/acacia-material/src/pbr_features.rs:130-294` but adapted for
+//! the 2D sprite pipeline.
+
+use acacia_ecs::World;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::RenderTargetSettings;
+
+use crate::light_buffer::Light2DBuffer;
+
+/// Fullscreen pass that composites ambient and directional 2D lighting onto
+/// the sprite color buffer.
+///
+/// `requires` — `sprite_color` (produced by the sprite forward pass).
+/// `produces` — `lit_color` (the final composited output).
+///
+/// Phase 3 will add `sprite_normal` to `requires` once the sprite MRT lands.
+#[derive(Default)]
+pub struct Light2DRenderFeature;
+
+impl RenderFeature for Light2DRenderFeature {
+    fn id(&self) -> &'static str {
+        "acacia::light2d"
+    }
+
+    fn name(&self) -> &str {
+        "2D Lighting"
+    }
+
+    fn description(&self) -> &str {
+        "Fullscreen ambient and directional 2D light pass over the sprite color buffer"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("sprite_color".into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("lit_color".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let format = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default()
+            .hdr_format;
+
+        graph.add_pass("light2d", |b| {
+            b.read("sprite_color");
+            b.write_color("lit_color", format);
+
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(light_buffer) = world.get_resource::<Light2DBuffer>() else {
+                    tracing::warn!("light2d: Light2DBuffer missing; skipping pass");
+                    return;
+                };
+
+                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
+                    tracing::warn!("light2d: light bind group lookup failed");
+                    return;
+                };
+
+                let Some(&sprite_color_id) = res.resource_names.get("sprite_color") else {
+                    tracing::warn!("light2d: sprite_color resource not found in graph");
+                    return;
+                };
+
+                let Some(sprite_color_handle) = res.allocations.texture_handle(sprite_color_id)
+                else {
+                    tracing::warn!("light2d: sprite_color texture handle missing");
+                    return;
+                };
+
+                let Ok(sprite_color_view) = res.textures.view(sprite_color_handle) else {
+                    tracing::warn!("light2d: sprite_color texture view failed");
+                    return;
+                };
+
+                let device = res.gpu.device();
+
+                let sprite_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("light2d_sprite_sampler"),
+                    mag_filter: wgpu::FilterMode::Nearest,
+                    min_filter: wgpu::FilterMode::Nearest,
+                    ..Default::default()
+                });
+
+                let sprite_bgl =
+                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("light2d_sprite_bgl"),
+                        entries: &[
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: true,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                                count: None,
+                            },
+                        ],
+                    });
+
+                let sprite_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("light2d_sprite_bg"),
+                    layout: &sprite_bgl,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(sprite_color_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(&sprite_sampler),
+                        },
+                    ],
+                });
+
+                // Bind group layout for the light storage buffer (group 1, binding 0).
+                // Constructed per-frame from the stored layout handle so we can share
+                // the layout with the bind group created at init time.
+                let Ok(light_bgl) = res.bind_groups.get_layout(light_buffer.bind_group_layout)
+                else {
+                    tracing::warn!("light2d: light bind group layout lookup failed");
+                    return;
+                };
+
+                let pipeline_layout =
+                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("light2d_pipeline_layout"),
+                        bind_group_layouts: &[&sprite_bgl, light_bgl],
+                        push_constant_ranges: &[],
+                    });
+
+                let shader_src = include_str!("../../../shaders/light2d/light2d.wgsl");
+                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("light2d_shader"),
+                    source: wgpu::ShaderSource::Wgsl(shader_src.into()),
+                });
+
+                let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("light2d_pipeline"),
+                    layout: Some(&pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        ..Default::default()
+                    },
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader_module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    multiview: None,
+                    cache: None,
+                });
+
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &sprite_bg, &[]);
+                pass.set_bind_group(1, light_bg, &[]);
+                pass.draw(0..3, 0..1);
+            });
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_render::feature::RenderFeature;
+    use acacia_render::graph::RenderGraph;
+
+    #[test]
+    fn feature_id_is_stable() {
+        let feature = Light2DRenderFeature;
+        assert_eq!(feature.id(), "acacia::light2d");
+    }
+
+    #[test]
+    fn feature_requires_sprite_color() {
+        let feature = Light2DRenderFeature;
+        let requires = feature.requires();
+        assert_eq!(requires, vec![PipelineSlot::Color("sprite_color".into())]);
+    }
+
+    #[test]
+    fn feature_produces_lit_color() {
+        let feature = Light2DRenderFeature;
+        let produces = feature.produces();
+        assert_eq!(produces, vec![PipelineSlot::Color("lit_color".into())]);
+    }
+
+    #[test]
+    fn build_adds_light2d_pass_to_graph() {
+        use acacia_ecs::world::World;
+
+        let mut graph = RenderGraph::new(1920, 1080);
+        let world = World::new();
+
+        // The sprite pass must exist before the feature's read("sprite_color") call.
+        graph.add_pass("sprite_forward", |b| {
+            b.write_color("sprite_color", wgpu::TextureFormat::Rgba8UnormSrgb);
+        });
+
+        let feature = Light2DRenderFeature;
+        feature.build(&mut graph, &world);
+
+        assert_eq!(graph.pass_count(), 2);
+    }
+}

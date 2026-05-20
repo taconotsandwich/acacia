@@ -8,7 +8,12 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-gpu = { path = "../acacia-gpu" }
 acacia-node = { path = "../acacia-node" }
+acacia-render = { path = "../acacia-render" }
+bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true
 toml.workspace = true
+tracing.workspace = true
+wgpu.workspace = true

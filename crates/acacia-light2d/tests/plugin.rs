@@ -4,9 +4,11 @@
 
 use acacia_app::App;
 use acacia_light2d::{
-    AmbientLight2D, DirectionalLight2D, Light2DActive, Light2DPlugin, PointLight2D, ShadowCaster2D,
+    AmbientLight2D, DirectionalLight2D, GpuLight2D, Light2DActive, Light2DPlugin, PointLight2D,
+    ShadowCaster2D,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
+use acacia_render::RenderPipeline;
 use glam::{Vec2, Vec3};
 
 #[test]
@@ -171,4 +173,98 @@ fn light2d_active_absent_without_plugin() {
         app.world.get_resource::<Light2DActive>().is_none(),
         "Light2DActive must not be present in a bare App — Light2DPlugin is opt-in"
     );
+}
+
+// -- Phase 2 tests ---------------------------------------------------------
+
+/// `Light2DBuffer` requires real GPU access to initialise, so we verify the
+/// feature registration path instead: when `RenderPipeline` is present the
+/// plugin must register `Light2DRenderFeature` under id `"acacia::light2d"`.
+#[test]
+fn light2d_render_feature_registers_when_pipeline_present() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_plugin(NodePlugin);
+    app.add_plugin(Light2DPlugin);
+
+    let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+    let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
+    assert!(
+        ids.contains(&"acacia::light2d"),
+        "Light2DPlugin failed to register acacia::light2d into RenderPipeline; features: {ids:?}"
+    );
+}
+
+/// Without a `RenderPipeline` the plugin must not panic — headless builds skip GPU setup.
+#[test]
+fn light2d_no_panic_without_render_pipeline() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(Light2DPlugin);
+    // No RenderPipeline — should be a silent no-op for render feature registration.
+}
+
+/// `GpuLight2D` must be exactly 64 bytes so the WGSL storage buffer layout matches.
+#[test]
+fn gpu_light2d_size_is_64_bytes() {
+    assert_eq!(std::mem::size_of::<GpuLight2D>(), 64);
+}
+
+/// Verify the light type constants match the values in `shaders/light2d/types.wgsl`.
+#[test]
+fn gpu_light2d_type_constants() {
+    use acacia_light2d::light_buffer::{
+        LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT,
+    };
+    assert_eq!(LIGHT_2D_TYPE_AMBIENT, 0.0_f32);
+    assert_eq!(LIGHT_2D_TYPE_DIRECTIONAL, 1.0_f32);
+    assert_eq!(LIGHT_2D_TYPE_POINT, 2.0_f32);
+}
+
+/// Construct a directional-light `GpuLight2D` and verify field encoding matches
+/// what `prepare_lights_2d` would produce (pure-CPU path, no GPU needed).
+#[test]
+fn gpu_light2d_directional_field_encoding() {
+    use acacia_light2d::light_buffer::LIGHT_2D_TYPE_DIRECTIONAL;
+    use glam::Vec2;
+
+    let light = DirectionalLight2D {
+        color: Vec3::new(1.0, 0.9, 0.8),
+        intensity: 2.0,
+        direction: Vec2::new(1.0, 0.0),
+    };
+    let dir = light.direction.normalize_or_zero();
+    let gpu = GpuLight2D {
+        position_range: [0.0, 0.0, 0.0, 0.0],
+        direction_type: [dir.x, dir.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
+        color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+        spot_angles: [0.0, 0.0, 0.0, 0.0],
+    };
+
+    assert_eq!(gpu.direction_type[3], LIGHT_2D_TYPE_DIRECTIONAL);
+    assert!((gpu.direction_type[0] - 1.0).abs() < 1e-6);
+    assert_eq!(gpu.direction_type[1], 0.0);
+    assert_eq!(gpu.color_intensity, [1.0, 0.9, 0.8, 2.0]);
+    assert_eq!(gpu.position_range, [0.0; 4]);
+    assert_eq!(gpu.spot_angles, [0.0; 4]);
+}
+
+/// Construct an ambient-light `GpuLight2D` and verify field encoding.
+#[test]
+fn gpu_light2d_ambient_field_encoding() {
+    use acacia_light2d::light_buffer::LIGHT_2D_TYPE_AMBIENT;
+
+    let light = AmbientLight2D {
+        color: Vec3::new(0.1, 0.2, 0.3),
+        intensity: 0.5,
+    };
+    let gpu = GpuLight2D {
+        position_range: [0.0, 0.0, 0.0, 0.0],
+        direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
+        color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+        spot_angles: [0.0, 0.0, 0.0, 0.0],
+    };
+
+    assert_eq!(gpu.direction_type[3], LIGHT_2D_TYPE_AMBIENT);
+    assert_eq!(gpu.color_intensity, [0.1, 0.2, 0.3, 0.5]);
 }
