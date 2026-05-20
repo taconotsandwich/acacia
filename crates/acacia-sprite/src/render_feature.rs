@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -30,7 +30,9 @@ use glam::Vec2;
 
 use crate::animation::AnimatedSpritePlayer;
 use crate::camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize};
-use crate::instance::{pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance};
+use crate::instance::{
+    pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
+};
 use crate::parallax::ParallaxOffset;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
@@ -89,8 +91,14 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
     let renderer_tid = ComponentTypeId::of::<SpriteRenderer>();
 
-    let screen = world.get_resource::<ScreenSize>().copied().unwrap_or_default();
-    let ppu = world.get_resource::<PixelsPerUnit>().copied().unwrap_or_default();
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .copied()
+        .unwrap_or_default();
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .copied()
+        .unwrap_or_default();
 
     // 1. Active camera (highest priority).
     let mut active_camera: Option<(Camera2D, Vec2)> = None;
@@ -123,6 +131,10 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     // per-frame atlas index map deterministically.
     struct Candidate {
         renderer: SpriteRenderer,
+        // Source entity. Used as the secondary sort key so sprites with
+        // identical (layer, translucency, order, atlas_index) keys land in
+        // a deterministic order instead of whatever `sort_unstable` picks.
+        entity: Entity,
         /// World position with `ParallaxOffset` applied. Sort-derivation uses
         /// `transform.position` directly (no parallax) so backgrounds don't
         /// shuffle order with the camera.
@@ -228,6 +240,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             }
             candidates.push(Candidate {
                 renderer,
+                entity,
                 position: effective_position,
                 rotation: transform.rotation,
                 scale: transform.scale,
@@ -240,28 +253,37 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         }
     }
 
-    // 3. Per-frame atlas index map. Order matches first-encounter during
-    // archetype iteration — stable within one frame. The v2 follow-on can
-    // switch to a deterministic sort (e.g., by asset path hash) once the
-    // importer is wired and we know the scene's atlas set up front.
+    // 3. Per-frame atlas index map. Sort by the underlying `Uuid` so the
+    // same scene produces the same `(asset → index)` mapping across runs
+    // — matches the determinism contract at the top of this module and in
+    // `sort_key.rs`. `AssetId` itself doesn't expose `Ord`, but the inner
+    // `Uuid` is `Ord` and is a stable total ordering of asset identities.
+    atlas_list.sort_by_key(|id| id.uuid());
     let mut atlas_index_by_id: HashMap<AssetId, u32> = HashMap::with_capacity(atlas_list.len());
     for (i, id) in atlas_list.iter().enumerate() {
         let idx = (i as u32).min(MAX_ATLAS_INDEX);
         atlas_index_by_id.insert(*id, idx);
     }
 
-    // 4. Build instances + sort keys.
-    let mut sprites: Vec<CollectedSprite> = Vec::with_capacity(candidates.len());
+    // 4. Build instances + sort keys. Track the source entity alongside each
+    // CollectedSprite so we can tie-break the sort deterministically when
+    // multiple sprites share the same key.
+    let mut sprites_with_entity: Vec<(Entity, CollectedSprite)> =
+        Vec::with_capacity(candidates.len());
     for c in candidates {
         // Re-resolve sprite + atlas (we already validated they're loaded).
         let sprite_handle = c.renderer.sprite.clone();
         let resolved = sprite_handle.get();
         let Some(sprite) = resolved else { continue };
-        let Some(atlas) = sprite.atlas.get() else { continue };
+        let Some(atlas) = sprite.atlas.get() else {
+            continue;
+        };
 
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
-        let translucent = matches!(atlas.alpha_mode, AlphaMode::Premultiplied | AlphaMode::Straight)
-            && (c.renderer.color[3] < 1.0 - f32::EPSILON);
+        let translucent = matches!(
+            atlas.alpha_mode,
+            AlphaMode::Premultiplied | AlphaMode::Straight
+        ) && (c.renderer.color[3] < 1.0 - f32::EPSILON);
 
         let order = c.order_override.unwrap_or(c.renderer.order_in_layer);
         let sort_key = encode(
@@ -281,16 +303,24 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             &atlas,
             atlas_index,
         );
-        sprites.push(CollectedSprite {
-            sort_key,
-            instance,
-            atlas_asset: sprite.atlas.id(),
-            atlas_texture: atlas.texture,
-            atlas_alpha_mode: atlas.alpha_mode,
-        });
+        sprites_with_entity.push((
+            c.entity,
+            CollectedSprite {
+                sort_key,
+                instance,
+                atlas_asset: sprite.atlas.id(),
+                atlas_texture: atlas.texture,
+                atlas_alpha_mode: atlas.alpha_mode,
+            },
+        ));
     }
 
-    sprites.sort_unstable_by_key(|s| s.sort_key);
+    // Tie-break by entity so sprites with identical sort_keys land in a
+    // stable order across runs. `sort_unstable_by_key` does not preserve
+    // insertion order, so without this tie-break the relative order of
+    // tied sprites depends on the unstable-sort implementation.
+    sprites_with_entity.sort_unstable_by_key(|(e, s)| (s.sort_key, *e));
+    let sprites: Vec<CollectedSprite> = sprites_with_entity.into_iter().map(|(_, s)| s).collect();
 
     CollectedFrame {
         sprites,
@@ -326,8 +356,7 @@ fn build_instance(
     let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
     let sprite_size_world = Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu);
 
-    let (affine_row0, affine_row1) =
-        compose_affine(position, rotation, scale, sprite_size_world);
+    let (affine_row0, affine_row1) = compose_affine(position, rotation, scale, sprite_size_world);
 
     // Region UV in atlas-normalized coords. `sprite.rect` is in atlas pixels;
     // divide by atlas dimensions to get [0, 1] UVs.
@@ -479,8 +508,7 @@ impl RenderFeature for SpriteRenderFeature {
                     // Find the matching prepared atlas by asset_id (the
                     // prepared list is in frame.atlases order; small linear
                     // scan is fine for the v1 atlas counts).
-                    let Some(prepared_atlas) =
-                        atlases.iter().find(|a| a.asset_id == current_atlas)
+                    let Some(prepared_atlas) = atlases.iter().find(|a| a.asset_id == current_atlas)
                     else {
                         batch_start = batch_end;
                         continue;
@@ -510,11 +538,7 @@ impl RenderFeature for SpriteRenderFeature {
                     });
                     pass.set_bind_group(1, &atlas_bg, &[]);
                     pass.set_pipeline(resources.pipeline_for(prepared_atlas.alpha_mode));
-                    pass.draw_indexed(
-                        0..6,
-                        0,
-                        (batch_start as u32)..(batch_end as u32),
-                    );
+                    pass.draw_indexed(0..6, 0, (batch_start as u32)..(batch_end as u32));
 
                     batch_start = batch_end;
                 }
@@ -746,6 +770,75 @@ mod tests {
         assert_eq!(r.sprite.id(), authored.id());
     }
 
+    #[test]
+    fn collect_atlas_list_is_sorted_by_asset_id() {
+        // The module's determinism contract is that `atlas_index` ↔ `AssetId`
+        // mapping is the same across runs given the same atlas set. Spawn
+        // four distinct atlases; `AssetId::new` generates random UUIDs so
+        // first-encounter spawn order almost certainly differs from sorted
+        // order. The collected `frame.atlases` must be sorted ascending.
+        let mut world = world_with_camera((800, 600));
+        let atlases = [
+            loaded_atlas(),
+            loaded_atlas(),
+            loaded_atlas(),
+            loaded_atlas(),
+        ];
+        for (i, atlas) in atlases.iter().enumerate() {
+            let sprite = loaded_sprite(atlas.clone());
+            let e = world.spawn();
+            world.add_component(e, SpriteRenderer::new(sprite));
+            world.add_component(e, make_global(Vec2::new(i as f32 * 0.1, 0.0)));
+        }
+
+        let frame = collect_sprites(&world);
+        assert_eq!(frame.atlases.len(), 4);
+        for w in frame.atlases.windows(2) {
+            assert!(
+                w[0].uuid() < w[1].uuid(),
+                "atlas list must be sorted ascending by AssetId; got {:?}",
+                frame.atlases
+            );
+        }
+    }
+
+    #[test]
+    fn collect_breaks_sort_key_ties_by_entity() {
+        // Sprites with identical (layer, translucency, order, atlas_index)
+        // produce identical sort_keys. The collect step tie-breaks by source
+        // entity so the relative order of tied sprites is deterministic
+        // regardless of how `sort_unstable_by_key` would have arranged ties.
+        let mut world = world_with_camera((800, 600));
+        let atlas = loaded_atlas();
+        let sprite = loaded_sprite(atlas);
+
+        let a = world.spawn();
+        world.add_component(a, SpriteRenderer::new(sprite.clone()));
+        world.add_component(a, make_global(Vec2::new(-1.0, 0.0)));
+
+        let b = world.spawn();
+        world.add_component(b, SpriteRenderer::new(sprite));
+        world.add_component(b, make_global(Vec2::new(1.0, 0.0)));
+
+        let frame = collect_sprites(&world);
+        assert_eq!(frame.sprites.len(), 2);
+        assert_eq!(
+            frame.sprites[0].sort_key, frame.sprites[1].sort_key,
+            "test setup invariant: sort_keys must tie for this test to exercise the tie-breaker"
+        );
+        // `a` was spawned first → lower entity index → sorts before `b`.
+        // `affine2_row0[2]` is the translation x in the 2×3 affine; entity
+        // `a` is at x=-1, entity `b` at x=+1.
+        assert_eq!(
+            frame.sprites[0].instance.affine2_row0[2], -1.0,
+            "first sprite should be the first-spawned entity (a, at x=-1.0)"
+        );
+        assert_eq!(
+            frame.sprites[1].instance.affine2_row0[2], 1.0,
+            "second sprite should be the second-spawned entity (b, at x=+1.0)"
+        );
+    }
+
     // -- compose_affine math (no GPU) -------------------------------------
 
     fn approx(a: f32, b: f32) -> bool {
@@ -766,12 +859,7 @@ mod tests {
         // Identity rotation + scale = 1 reduces the affine to a pure
         // translate + sprite-size scale, matching the pre-TRS form so
         // existing scenes that don't set rotation/scale don't regress.
-        let (r0, r1) = compose_affine(
-            Vec2::new(2.0, 3.0),
-            0.0,
-            Vec2::ONE,
-            Vec2::new(0.5, 0.25),
-        );
+        let (r0, r1) = compose_affine(Vec2::new(2.0, 3.0), 0.0, Vec2::ONE, Vec2::new(0.5, 0.25));
         approx_row(r0, [0.5, 0.0, 2.0]);
         approx_row(r1, [0.0, 0.25, 3.0]);
     }
@@ -782,12 +870,7 @@ mod tests {
         // submatrix to zero but still preserves the translation column.
         // Degeneracy is well-defined here so callers can pass scale.zero()
         // without producing NaN.
-        let (r0, r1) = compose_affine(
-            Vec2::new(5.0, -7.0),
-            0.0,
-            Vec2::ZERO,
-            Vec2::new(1.0, 1.0),
-        );
+        let (r0, r1) = compose_affine(Vec2::new(5.0, -7.0), 0.0, Vec2::ZERO, Vec2::new(1.0, 1.0));
         approx_row(r0, [0.0, 0.0, 5.0]);
         approx_row(r1, [0.0, 0.0, -7.0]);
     }
@@ -883,12 +966,7 @@ mod tests {
     fn affine_scale_multiplies_sprite_size() {
         // Entity scale composes with sprite_size_world before the matrix
         // build, so a 2× scale stretches the quad to 2 × sprite size.
-        let (r0, r1) = compose_affine(
-            Vec2::ZERO,
-            0.0,
-            Vec2::new(2.0, 3.0),
-            Vec2::new(0.5, 0.5),
-        );
+        let (r0, r1) = compose_affine(Vec2::ZERO, 0.0, Vec2::new(2.0, 3.0), Vec2::new(0.5, 0.5));
         approx_row(r0, [1.0, 0.0, 0.0]);
         approx_row(r1, [0.0, 1.5, 0.0]);
     }
