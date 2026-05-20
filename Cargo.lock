@@ -341,9 +341,11 @@ dependencies = [
  "acacia-sprite",
  "acacia-tilemap",
  "asefile",
+ "base64 0.22.1",
  "crunch",
  "ctt",
  "earcutr",
+ "flate2",
  "flume",
  "glam 0.30.10",
  "glob",
@@ -352,10 +354,12 @@ dependencies = [
  "insta",
  "lewton",
  "notify",
+ "quick-xml",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
  "toml",
+ "zstd",
 ]
 
 [[package]]
