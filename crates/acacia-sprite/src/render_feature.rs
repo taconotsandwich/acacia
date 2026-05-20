@@ -23,6 +23,7 @@ use std::collections::HashMap;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
+use acacia_loader::Handle;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
@@ -30,7 +31,9 @@ use glam::Vec2;
 
 use crate::animation::AnimatedSpritePlayer;
 use crate::camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize};
-use crate::instance::{pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance};
+use crate::instance::{
+    pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
+};
 use crate::parallax::ParallaxOffset;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
@@ -89,8 +92,14 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
     let renderer_tid = ComponentTypeId::of::<SpriteRenderer>();
 
-    let screen = world.get_resource::<ScreenSize>().copied().unwrap_or_default();
-    let ppu = world.get_resource::<PixelsPerUnit>().copied().unwrap_or_default();
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .copied()
+        .unwrap_or_default();
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .copied()
+        .unwrap_or_default();
 
     // 1. Active camera (highest priority).
     let mut active_camera: Option<(Camera2D, Vec2)> = None;
@@ -123,6 +132,11 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     // per-frame atlas index map deterministically.
     struct Candidate {
         renderer: SpriteRenderer,
+        // Sprite handle resolved at collect time — the animator override if
+        // an `AnimatedSpritePlayer` was present, otherwise the renderer's
+        // authored sprite. Built once during collect and reused at instance
+        // build so the animator override doesn't get silently dropped.
+        effective_sprite: Handle<Sprite>,
         /// World position with `ParallaxOffset` applied. Sort-derivation uses
         /// `transform.position` directly (no parallax) so backgrounds don't
         /// shuffle order with the camera.
@@ -228,6 +242,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             }
             candidates.push(Candidate {
                 renderer,
+                effective_sprite: sprite_handle,
                 position: effective_position,
                 rotation: transform.rotation,
                 scale: transform.scale,
@@ -254,14 +269,19 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     let mut sprites: Vec<CollectedSprite> = Vec::with_capacity(candidates.len());
     for c in candidates {
         // Re-resolve sprite + atlas (we already validated they're loaded).
-        let sprite_handle = c.renderer.sprite.clone();
-        let resolved = sprite_handle.get();
+        // Use the collect-time effective sprite so animator overrides land in
+        // the instance instead of the renderer's authored sprite.
+        let resolved = c.effective_sprite.get();
         let Some(sprite) = resolved else { continue };
-        let Some(atlas) = sprite.atlas.get() else { continue };
+        let Some(atlas) = sprite.atlas.get() else {
+            continue;
+        };
 
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
-        let translucent = matches!(atlas.alpha_mode, AlphaMode::Premultiplied | AlphaMode::Straight)
-            && (c.renderer.color[3] < 1.0 - f32::EPSILON);
+        let translucent = matches!(
+            atlas.alpha_mode,
+            AlphaMode::Premultiplied | AlphaMode::Straight
+        ) && (c.renderer.color[3] < 1.0 - f32::EPSILON);
 
         let order = c.order_override.unwrap_or(c.renderer.order_in_layer);
         let sort_key = encode(
@@ -326,8 +346,7 @@ fn build_instance(
     let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
     let sprite_size_world = Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu);
 
-    let (affine_row0, affine_row1) =
-        compose_affine(position, rotation, scale, sprite_size_world);
+    let (affine_row0, affine_row1) = compose_affine(position, rotation, scale, sprite_size_world);
 
     // Region UV in atlas-normalized coords. `sprite.rect` is in atlas pixels;
     // divide by atlas dimensions to get [0, 1] UVs.
@@ -479,8 +498,7 @@ impl RenderFeature for SpriteRenderFeature {
                     // Find the matching prepared atlas by asset_id (the
                     // prepared list is in frame.atlases order; small linear
                     // scan is fine for the v1 atlas counts).
-                    let Some(prepared_atlas) =
-                        atlases.iter().find(|a| a.asset_id == current_atlas)
+                    let Some(prepared_atlas) = atlases.iter().find(|a| a.asset_id == current_atlas)
                     else {
                         batch_start = batch_end;
                         continue;
@@ -510,11 +528,7 @@ impl RenderFeature for SpriteRenderFeature {
                     });
                     pass.set_bind_group(1, &atlas_bg, &[]);
                     pass.set_pipeline(resources.pipeline_for(prepared_atlas.alpha_mode));
-                    pass.draw_indexed(
-                        0..6,
-                        0,
-                        (batch_start as u32)..(batch_end as u32),
-                    );
+                    pass.draw_indexed(0..6, 0, (batch_start as u32)..(batch_end as u32));
 
                     batch_start = batch_end;
                 }
@@ -746,6 +760,53 @@ mod tests {
         assert_eq!(r.sprite.id(), authored.id());
     }
 
+    #[test]
+    fn collect_uses_animator_override_for_collected_atlas() {
+        // Regression: the build path used to re-read `renderer.sprite` after
+        // resolving the animator override at collect time, dropping the
+        // override and emitting the authored sprite's atlas. With two
+        // distinct atlases the bug is observable on `frame.sprites[0]`.
+        let mut world = world_with_camera((800, 600));
+        let authored_atlas = loaded_atlas();
+        let animated_atlas = loaded_atlas();
+        let authored_atlas_id = authored_atlas.id();
+        let animated_atlas_id = animated_atlas.id();
+        assert_ne!(authored_atlas_id, animated_atlas_id);
+
+        let authored = loaded_sprite(authored_atlas);
+        let animated = loaded_sprite(animated_atlas);
+
+        let anim = crate::sprite_asset::SpriteAnimation {
+            frames: vec![animated.clone()],
+            frame_duration: 1.0,
+            frame_offsets: Vec::new(),
+            loop_mode: crate::LoopMode::Loop,
+        };
+        let anim_handle = Handle::<crate::sprite_asset::SpriteAnimation>::new(AssetId::new());
+        anim_handle.set_loading();
+        anim_handle.set_loaded(anim);
+
+        let e = world.spawn();
+        world.add_component(e, SpriteRenderer::new(authored));
+        world.add_component(e, make_global(Vec2::ZERO));
+        world.add_component(e, AnimatedSpritePlayer::new(anim_handle));
+
+        let frame = collect_sprites(&world);
+        assert_eq!(frame.sprites.len(), 1);
+        assert_eq!(
+            frame.sprites[0].atlas_asset, animated_atlas_id,
+            "collected sprite must use the animator's atlas, not the authored one"
+        );
+        assert!(
+            frame.atlases.contains(&animated_atlas_id),
+            "atlas list must include the animator's atlas"
+        );
+        assert!(
+            !frame.atlases.contains(&authored_atlas_id),
+            "atlas list must not include the authored atlas (animator overrode it)"
+        );
+    }
+
     // -- compose_affine math (no GPU) -------------------------------------
 
     fn approx(a: f32, b: f32) -> bool {
@@ -766,12 +827,7 @@ mod tests {
         // Identity rotation + scale = 1 reduces the affine to a pure
         // translate + sprite-size scale, matching the pre-TRS form so
         // existing scenes that don't set rotation/scale don't regress.
-        let (r0, r1) = compose_affine(
-            Vec2::new(2.0, 3.0),
-            0.0,
-            Vec2::ONE,
-            Vec2::new(0.5, 0.25),
-        );
+        let (r0, r1) = compose_affine(Vec2::new(2.0, 3.0), 0.0, Vec2::ONE, Vec2::new(0.5, 0.25));
         approx_row(r0, [0.5, 0.0, 2.0]);
         approx_row(r1, [0.0, 0.25, 3.0]);
     }
@@ -782,12 +838,7 @@ mod tests {
         // submatrix to zero but still preserves the translation column.
         // Degeneracy is well-defined here so callers can pass scale.zero()
         // without producing NaN.
-        let (r0, r1) = compose_affine(
-            Vec2::new(5.0, -7.0),
-            0.0,
-            Vec2::ZERO,
-            Vec2::new(1.0, 1.0),
-        );
+        let (r0, r1) = compose_affine(Vec2::new(5.0, -7.0), 0.0, Vec2::ZERO, Vec2::new(1.0, 1.0));
         approx_row(r0, [0.0, 0.0, 5.0]);
         approx_row(r1, [0.0, 0.0, -7.0]);
     }
@@ -883,12 +934,7 @@ mod tests {
     fn affine_scale_multiplies_sprite_size() {
         // Entity scale composes with sprite_size_world before the matrix
         // build, so a 2× scale stretches the quad to 2 × sprite size.
-        let (r0, r1) = compose_affine(
-            Vec2::ZERO,
-            0.0,
-            Vec2::new(2.0, 3.0),
-            Vec2::new(0.5, 0.5),
-        );
+        let (r0, r1) = compose_affine(Vec2::ZERO, 0.0, Vec2::new(2.0, 3.0), Vec2::new(0.5, 0.5));
         approx_row(r0, [1.0, 0.0, 0.0]);
         approx_row(r1, [0.0, 1.5, 0.0]);
     }
