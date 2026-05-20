@@ -32,9 +32,9 @@ pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 pub use sort::{IsometricSort, ParallaxLayer, SortLayers, YSort};
 pub use sprite_asset::{
-    AtlasSpriteEntry, ColorSpace, Sprite, SpriteAnimation, SpriteFilter, SpriteMesh, SpriteWrap,
-    StoredAtlasEntry, StoredSprite, StoredSpriteAnimation, StoredSpriteMesh, StoredTextureAtlas,
-    TextureAtlas,
+    AtlasSpriteEntry, ColorSpace, PlaybackDirection, Sprite, SpriteAnimation, SpriteFilter,
+    SpriteMesh, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteAnimation,
+    StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
 };
 pub use visibility::VisibilityBitset2D;
 

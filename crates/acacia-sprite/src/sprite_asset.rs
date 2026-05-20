@@ -62,6 +62,21 @@ pub enum ColorSpace {
     Linear,
 }
 
+/// Playback direction for a sprite animation. Layered on top of [`LoopMode`]:
+/// `loop_mode` controls whether playback stops or restarts at the end;
+/// `direction` controls the per-cycle traversal order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlaybackDirection {
+    /// Frames `[0..N)` in order.
+    #[default]
+    Forward,
+    /// `[0..N-1]` then `[N-2..0]` per cycle.
+    PingPong,
+    /// Frames `[N-1..=0]` per cycle.
+    Reverse,
+}
+
 // ---------------------------------------------------------------------------
 // Runtime types (no serde — these hold Handle<T>)
 // ---------------------------------------------------------------------------
@@ -141,12 +156,14 @@ pub struct AtlasSpriteEntry {
 
 /// Frame-based sprite animation. `frames` is the in-order sequence of sprite
 /// handles; `frame_duration` is per-frame in seconds; `loop_mode` controls
-/// what happens when playback reaches the end.
+/// what happens when playback reaches the end; `direction` controls the
+/// per-cycle traversal order.
 #[derive(Debug, Clone)]
 pub struct SpriteAnimation {
     pub frames: Vec<Handle<Sprite>>,
     pub frame_duration: f32,
     pub loop_mode: LoopMode,
+    pub direction: PlaybackDirection,
 }
 
 impl Resource for SpriteAnimation {}
@@ -158,6 +175,7 @@ impl Default for SpriteAnimation {
             frames: Vec::new(),
             frame_duration: 1.0 / 12.0, // 12fps as a sensible default
             loop_mode: LoopMode::Loop,
+            direction: PlaybackDirection::Forward,
         }
     }
 }
@@ -231,6 +249,8 @@ pub struct StoredSpriteAnimation {
     pub frame_duration: f32,
     #[serde(default = "default_loop_mode")]
     pub loop_mode: LoopMode,
+    #[serde(default)]
+    pub direction: PlaybackDirection,
 }
 
 fn default_pixels_per_unit_stored() -> f32 {
@@ -328,10 +348,12 @@ mod tests {
             frames: vec![frame_a, frame_b],
             frame_duration: 0.125,
             loop_mode: LoopMode::Loop,
+            direction: PlaybackDirection::PingPong,
         };
         let toml = toml::to_string(&stored).expect("serialize");
         let parsed: StoredSpriteAnimation = toml::from_str(&toml).expect("deserialize");
         assert_eq!(parsed.frames, vec![frame_a, frame_b]);
         assert_eq!(parsed.frame_duration, 0.125);
+        assert_eq!(parsed.direction, PlaybackDirection::PingPong);
     }
 }

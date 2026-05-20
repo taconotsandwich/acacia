@@ -13,7 +13,7 @@ use acacia_asset::{
     hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
 };
 use acacia_sprite::sprite_asset::StoredSpriteAnimation;
-use acacia_sprite::LoopMode;
+use acacia_sprite::{LoopMode, PlaybackDirection};
 use serde::Deserialize;
 
 pub const SPRITE_ANIM_IMPORTER_VERSION: &str = "1";
@@ -35,17 +35,9 @@ pub struct AnimationSection {
     #[serde(rename = "loop")]
     pub loop_playback: bool,
     #[serde(default)]
-    pub direction: Option<AnimDirection>,
+    pub direction: Option<PlaybackDirection>,
     #[serde(default)]
     pub frames: Vec<AnimFrame>,
-}
-
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum AnimDirection {
-    Forward,
-    PingPong,
-    Reverse,
 }
 
 #[derive(Debug, Deserialize)]
@@ -106,12 +98,6 @@ impl Importer for SpriteAnimImporter {
             .or_else(|| file.animation.frames.first().and_then(|f| f.duration))
             .unwrap_or(1.0 / 12.0);
 
-        // The direction enum carries authoring intent. Today only `forward`
-        // maps directly to a runtime loop mode; ping-pong/reverse will land
-        // when the animator clip-driver consumes them. For now they degrade
-        // to the configured loop/once setting.
-        let _direction = file.animation.direction.unwrap_or(AnimDirection::Forward);
-
         let stored = StoredSpriteAnimation {
             frames: frame_ids.clone(),
             frame_duration,
@@ -120,6 +106,7 @@ impl Importer for SpriteAnimImporter {
             } else {
                 LoopMode::Once
             },
+            direction: file.animation.direction.unwrap_or_default(),
         };
 
         let toml_str = toml::to_string(&stored).map_err(|err| {

@@ -165,6 +165,7 @@ impl AssetLoader for SpriteAnimationLoader {
             frames,
             frame_duration: stored.frame_duration,
             loop_mode: stored.loop_mode,
+            direction: stored.direction,
         })
     }
 
@@ -281,6 +282,7 @@ mod tests {
             frames: vec![frame_a, frame_b],
             frame_duration: 0.125,
             loop_mode: crate::LoopMode::Loop,
+            direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
         let bytes = load_stored(&stored);
 
