@@ -6,18 +6,21 @@ use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
 use crate::components::{
-    Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D, World2DId,
+    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D,
+    Rigidbody2D, World2DId,
 };
 use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::node_descriptors::{
-    register_collider_descriptor_2d, register_collider_props_descriptor_2d,
-    register_layers2d_descriptor_2d, register_rigidbody_descriptor_2d,
+    register_character_controller_descriptor_2d, register_collider_descriptor_2d,
+    register_collider_props_descriptor_2d, register_layers2d_descriptor_2d,
+    register_rigidbody_descriptor_2d,
 };
 use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorlds2D};
 use crate::systems::{
-    joint_break_check_2d, joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d,
-    physics_step_2d, physics_sync_2d, physics_writeback_2d,
+    character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d,
+    physics_publish_events_2d, physics_step_2d, physics_sync_2d, physics_writeback_2d,
+    CharacterMotionBuffer2D,
 };
 
 pub struct Physics2DPlugin;
@@ -52,6 +55,7 @@ impl Physics2DPlugin {
         register_collider_descriptor_2d(registry);
         register_collider_props_descriptor_2d(registry);
         register_layers2d_descriptor_2d(registry);
+        register_character_controller_descriptor_2d(registry);
         Ok(())
     }
 }
@@ -66,6 +70,8 @@ impl Plugin for Physics2DPlugin {
             .register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
         app.world.register_component::<Layers2D>("Layers2D");
         app.world.register_component::<Joint2D>("Joint2D");
+        app.world
+            .register_component::<CharacterController2D>("CharacterController2D");
 
         if let Err(err) = Self::try_register_node_components(app) {
             tracing::warn!("{err}");
@@ -82,6 +88,7 @@ impl Plugin for Physics2DPlugin {
         app.add_resource(worlds);
         app.add_resource(ForceBuffer2D::default());
         app.add_resource(CollisionMatrix2D::default());
+        app.add_resource(CharacterMotionBuffer2D::new());
         app.add_event::<CollisionEvent2D>();
         app.add_event::<TriggerEvent2D>();
         app.add_event::<JointBreakEvent2D>();
@@ -114,6 +121,14 @@ impl Plugin for Physics2DPlugin {
             "PhysicsPublishEvents2D",
             physics_publish_events_2d,
         );
+
+        // CharacterMove2D runs in Phase::Update, matching the 3D analogue
+        // (see `crates/acacia-physics/src/plugin.rs` — `character_move` is
+        // registered into `Phase::Update`, not `FixedUpdate`). The corrected
+        // LocalTransform2D position written here is picked up by the next
+        // FixedUpdate's `physics_sync_2d`.
+        app.schedule
+            .add_system_to_set(Phase::Update, "CharacterMove2D", character_move_2d);
 
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "PhysicsCleanup2D", "PhysicsSync2D");

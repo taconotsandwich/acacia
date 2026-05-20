@@ -504,6 +504,34 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_character_set_step_height(Entity entity, float value);
 
+    /// <summary>Queue a 2D character movement for the current frame.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_character_controller_2d_move(Entity entity, float x, float y);
+
+    /// <summary>Check whether the 2D character controller is currently grounded.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_character_controller_2d_get_is_grounded(Entity entity, IntPtr @out);
+
+    /// <summary>Get the ground surface normal under the 2D character controller.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_character_controller_2d_get_ground_normal(Entity entity, IntPtr @out);
+
+    /// <summary>Get the displacement from the last 2D character move resolution.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_character_controller_2d_get_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Set how close the 2D character can get to colliders before being pushed back.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_character_controller_2d_set_skin_width(Entity entity, float value);
+
+    /// <summary>Set the maximum slope angle in radians the 2D character can walk up.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_character_controller_2d_set_slope_limit(Entity entity, float value);
+
+    /// <summary>Set the maximum height of obstacles the 2D character can step over.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_character_controller_2d_set_step_height(Entity entity, float value);
+
     /// <summary>Set the stretch stiffness of the cloth (0..1).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_cloth_set_stretch_stiffness(Entity entity, float value);

@@ -14,7 +14,7 @@ use acacia_api_desc as desc;
 use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::components::{Collider2D, ColliderProps2D, Rigidbody2D};
+use crate::components::{CharacterController2D, Collider2D, ColliderProps2D, Rigidbody2D};
 use crate::layers::Layers2D;
 
 pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
@@ -93,6 +93,30 @@ pub fn register_collider_props_descriptor_2d(registry: &mut NodeComponentRegistr
                 ),
                 field("density", "Density", desc::FieldType::F32),
                 field("contact_skin", "Contact Skin", desc::FieldType::F32),
+            ],
+        ),
+    );
+}
+
+pub fn register_character_controller_descriptor_2d(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<CharacterController2D>(
+        "CharacterController2D",
+        physics2d_descriptor(
+            "CharacterController2D",
+            "Character Controller 2D",
+            vec![
+                field(
+                    "shape",
+                    "Shape",
+                    custom_ref("acacia.physics2d.CharacterShape2D"),
+                ),
+                field("skin_width", "Skin Width", desc::FieldType::F32),
+                field("slope_limit", "Slope Limit", desc::FieldType::F32),
+                field("step_height", "Step Height", desc::FieldType::F32),
+                field("gravity_scale", "Gravity Scale", desc::FieldType::F32),
+                field("snap_to_ground", "Snap To Ground", desc::FieldType::F32),
+                field("layers", "Layers", desc::FieldType::U32),
+                field("max_iterations", "Max Iterations", desc::FieldType::U32),
             ],
         ),
     );
