@@ -13,6 +13,7 @@ acacia-fbx = { path = "../acacia-fbx" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-sprite = { path = "../acacia-sprite" }
+asefile = "0.3"
 ctt = { version = "0.4.0", default-features = false, features = ["encoder-bc7enc", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"] }
 crunch = "0.5"
 earcutr = "0.5"
@@ -24,6 +25,7 @@ notify.workspace = true
 hound.workspace = true
 lewton.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 
 [dev-dependencies]

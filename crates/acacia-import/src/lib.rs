@@ -1,3 +1,4 @@
+pub mod aseprite_importer;
 pub mod audio_importer;
 pub mod compression;
 pub mod copy_importer;
@@ -14,10 +15,12 @@ pub mod sprite_anim_importer;
 pub mod sprite_atlas_importer;
 pub mod sprite_emit;
 pub mod sprite_settings;
+pub mod sprite_sheet_importer;
 pub mod sprite_slicing;
 pub mod systems;
 pub mod watcher;
 
+pub use aseprite_importer::AsepriteImporter;
 pub use audio_importer::AudioImporter;
 pub use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
@@ -29,5 +32,6 @@ pub use registry::ImporterRegistry;
 pub use shader_importer::ShaderImporter;
 pub use sprite_anim_importer::SpriteAnimImporter;
 pub use sprite_atlas_importer::SpriteAtlasImporter;
+pub use sprite_sheet_importer::SpriteSheetImporter;
 pub use systems::poll_watcher_system;
 pub use watcher::{AssetWatcher, WatchEvent};
