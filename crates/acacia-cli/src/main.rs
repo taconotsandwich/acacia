@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 use acacia_cli::build::cmd_build;
+use acacia_cli::import::cmd_import;
 use acacia_cli::import_fbx::cmd_import_fbx;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::cmd_migrate_settings;
@@ -84,6 +85,18 @@ enum Commands {
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
         project: PathBuf,
+    },
+
+    /// Import every asset in `<project>/assets` for the given platform profile.
+    /// Writes cached artifacts under `<project>/.acacia-cache/imports/<profile>/`
+    /// and updates `assets.registry` + `import.manifest`.
+    Import {
+        /// Path to the project directory (must contain an `assets/` folder).
+        project: PathBuf,
+
+        /// Platform profile to import for: `desktop` (default), `mobile`, `web`.
+        #[arg(long, default_value = "desktop")]
+        profile: String,
     },
 
     /// Manage package dependencies.
@@ -226,6 +239,8 @@ fn main() {
         } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
 
         Commands::MigrateSettings { project } => cmd_migrate_settings(&project),
+
+        Commands::Import { project, profile } => cmd_import(&project, &profile),
 
         Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path).map(|report| {
             eprintln!("imported FBX: {}", report.staged_path.display());

@@ -50,8 +50,8 @@ fn import_modify_reimport_only_changed() {
         .id;
 
     // Both cache files must exist.
-    let cache_a = cache_dir.join(format!("{}.bin", id_a));
-    let cache_b = cache_dir.join(format!("{}.bin", id_b));
+    let cache_a = cache_dir.join("desktop").join(format!("{}.bin", id_a));
+    let cache_b = cache_dir.join("desktop").join(format!("{}.bin", id_b));
     assert!(cache_a.exists(), "cache file for data_a.txt should exist");
     assert!(cache_b.exists(), "cache file for data_b.txt should exist");
 
@@ -95,12 +95,12 @@ fn import_modify_reimport_only_changed() {
         .expect("manifest entry for data_b.txt after second import")
         .clone();
     assert_eq!(
-        entry_a_first.source_hash, entry_a_second.source_hash,
-        "data_a source hash must not change when content is unchanged"
+        entry_a_first.input_fingerprint, entry_a_second.input_fingerprint,
+        "data_a input fingerprint must not change when content is unchanged"
     );
     assert_eq!(
-        entry_b_first.source_hash, entry_b_second.source_hash,
-        "data_b source hash must not change when content is unchanged"
+        entry_b_first.input_fingerprint, entry_b_second.input_fingerprint,
+        "data_b input fingerprint must not change when content is unchanged"
     );
 
     // --- Modify data_b only ---
@@ -137,8 +137,8 @@ fn import_modify_reimport_only_changed() {
         .expect("manifest entry for data_a.txt after third import")
         .clone();
     assert_eq!(
-        entry_a_first.source_hash, entry_a_third.source_hash,
-        "data_a source hash must remain stable across the third import"
+        entry_a_first.input_fingerprint, entry_a_third.input_fingerprint,
+        "data_a fingerprint must remain stable across the third import"
     );
 
     // data_b's source hash must differ (it was re-imported with new content).
@@ -148,8 +148,8 @@ fn import_modify_reimport_only_changed() {
         .expect("manifest entry for data_b.txt after third import")
         .clone();
     assert_ne!(
-        entry_b_first.source_hash, entry_b_third.source_hash,
-        "data_b source hash must change after the source file was modified"
+        entry_b_first.input_fingerprint, entry_b_third.input_fingerprint,
+        "data_b fingerprint must change after the source file was modified"
     );
 
     // The cache file for data_b must now contain the new content.
@@ -242,8 +242,8 @@ fn import_all_creates_registry_and_manifest() {
         let restored = restored_manifest.get(id).expect("restored manifest entry");
 
         assert_eq!(
-            original.source_hash, restored.source_hash,
-            "source_hash must survive round-trip for id {}",
+            original.input_fingerprint, restored.input_fingerprint,
+            "input_fingerprint must survive round-trip for id {}",
             id
         );
         assert_eq!(
@@ -289,7 +289,7 @@ fn asset_id_stable_on_reimport_same_content() {
         .manifest()
         .get(id)
         .expect("manifest entry first")
-        .source_hash
+        .input_fingerprint
         .clone();
 
     pipeline.import_all().expect("second import");
@@ -298,18 +298,21 @@ fn asset_id_stable_on_reimport_same_content() {
         .manifest()
         .get(id)
         .expect("manifest entry second")
-        .source_hash
+        .input_fingerprint
         .clone();
 
     assert_eq!(
         hash_first, hash_second,
-        "source hash must be identical for unchanged content across multiple imports"
+        "input fingerprint must be identical for unchanged content across multiple imports"
     );
 
+    // The output hash is still a raw content hash; assert that it tracks the
+    // source bytes exactly.
     let expected_hash = hash_bytes(content);
+    let entry = pipeline.manifest().get(id).expect("entry");
     assert_eq!(
-        hash_first, expected_hash,
-        "source hash must match hash_bytes of the raw source content"
+        entry.output_hash, expected_hash,
+        "output hash must match hash_bytes of the raw source content"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -362,7 +365,8 @@ fn import_pipeline_verify_cache() {
 
     let id = imported[0];
 
-    let cache_file = cache_dir.join(format!("{}.bin", id));
+    // Step 1 keys the cache directory by platform profile.
+    let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
     assert!(cache_file.exists(), "cache file must exist after import");
 
     let cached_content = fs::read(&cache_file).expect("read cache file");
@@ -371,11 +375,6 @@ fn import_pipeline_verify_cache() {
     let entry = pipeline.manifest().get(id).expect("manifest entry");
 
     let expected_hash = hash_bytes(content);
-    assert_eq!(
-        entry.source_hash, expected_hash,
-        "manifest source_hash must equal hash_bytes of source content"
-    );
-
     assert_eq!(
         entry.output_hash, expected_hash,
         "manifest output_hash must equal hash_bytes of copied content"
@@ -475,6 +474,10 @@ fn import_manifest_snapshot() {
     for (real_id, placeholder) in &id_pairs {
         stabilized = stabilized.replace(real_id.as_str(), placeholder);
     }
+    // Redact the composite input fingerprint — it depends on the importer
+    // version and the platform-profile fingerprint, both of which we don't
+    // want to bake into the snapshot.
+    let stabilized = redact_fingerprint(&stabilized);
 
     let mut entry_blocks: Vec<String> = stabilized
         .trim()
@@ -539,7 +542,7 @@ fn large_file_import_succeeds() {
     assert_eq!(imported.len(), 1, "one file must be imported");
 
     let id = imported[0];
-    let cache_file = cache_dir.join(format!("{}.bin", id));
+    let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
     assert!(cache_file.exists(), "cache file for large asset must exist");
 
     let cached = fs::read(&cache_file).expect("read large cache file");
@@ -548,8 +551,8 @@ fn large_file_import_succeeds() {
     let entry = pipeline.manifest().get(id).expect("manifest entry");
     let expected_hash = hash_bytes(&large_content);
     assert_eq!(
-        entry.source_hash, expected_hash,
-        "manifest hash must be correct for large file"
+        entry.output_hash, expected_hash,
+        "manifest output hash must be correct for large file"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -627,10 +630,26 @@ fn delete_source_manifest_cleanup() {
 
     let fresh_manifest = ImportManifest::new();
     assert!(
-        fresh_manifest.needs_reimport(id_deleted, "anyhash"),
+        fresh_manifest.needs_reimport(id_deleted, "desktop", "anyhash"),
         "a fresh manifest must indicate the deleted asset needs reimport"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// Replace `input_fingerprint = "..."` values in TOML with a stable
+/// placeholder so the snapshot is independent of the importer-version /
+/// profile-hash contribution to the composite fingerprint.
+fn redact_fingerprint(toml: &str) -> String {
+    let mut out = String::with_capacity(toml.len());
+    for line in toml.lines() {
+        if line.starts_with("input_fingerprint = ") {
+            out.push_str("input_fingerprint = \"<redacted>\"");
+        } else {
+            out.push_str(line);
+        }
+        out.push('\n');
+    }
+    out
 }

@@ -7,8 +7,12 @@
 //! cross-cutting plugin groups.
 //!
 //! Composition (per spec the design notes):
-//! - `SpritePlugin` — registers 2D transform components, propagation, and
-//!   the `Camera2D` projection-sync system.
+//! - `SpritePlugin` — registers 2D transform components, propagation, the
+//!   `Camera2D` projection-sync system, sprite renderer + animator + parallax
+//!   components, animator/parallax systems, and `.node` descriptors.
+//! - `SpriteRenderPlugin` — registers the GPU sprite render feature into the
+//!   active `RenderPipeline` resource. Silent no-op when the render pipeline
+//!   isn't installed (server / headless builds).
 //! - `Physics2DPlugin` — scaffold for now; runtime ships in `2d/physics`.
 //! - `TilemapPlugin` — scaffold for now; runtime ships in `2d/tilemap`.
 //!
@@ -22,6 +26,7 @@ pub struct Plugins2D;
 impl PluginGroup for Plugins2D {
     fn build(self, app: &mut App) {
         app.add_plugin(acacia_sprite::SpritePlugin);
+        app.add_plugin(acacia_sprite::SpriteRenderPlugin);
         app.add_plugin(acacia_physics2d::Physics2DPlugin);
         app.add_plugin(acacia_tilemap::TilemapPlugin);
         // Light2DPlugin intentionally NOT included — opt-in per spec.

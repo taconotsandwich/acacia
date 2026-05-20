@@ -100,15 +100,11 @@ mod tests {
         fs::write(&source_file, build_triangle_glb()).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = GltfImporter
             .import(&mut ctx)
@@ -134,15 +130,11 @@ mod tests {
         fs::write(&source_file, b"not valid glb data").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = GltfImporter.import(&mut ctx);
         assert!(result.is_err(), "invalid GLB should produce an error");

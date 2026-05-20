@@ -395,28 +395,46 @@ fn type_name_from_path(path: &str) -> &str {
 }
 
 fn imported_cache_file(cache_dir: &Path, asset_id: AssetId) -> Result<Option<PathBuf>, CliError> {
-    let bin_path = cache_dir.join(format!("{asset_id}.bin"));
-    if bin_path.exists() {
-        return Ok(Some(bin_path));
-    }
-
-    if !cache_dir.exists() {
-        return Ok(None);
-    }
+    // Step 1 split the cache directory by profile: `{cache}/{profile}/...`.
+    // Older code wrote artifacts directly under `{cache}/`; we still check
+    // both for transitional builds.
+    let candidate_roots: Vec<PathBuf> = {
+        let mut roots = Vec::new();
+        roots.push(cache_dir.join("desktop"));
+        if cache_dir.exists() {
+            for entry in std::fs::read_dir(cache_dir)? {
+                let entry = entry?;
+                if entry.path().is_dir() && entry.file_name() != "desktop" {
+                    roots.push(entry.path());
+                }
+            }
+        }
+        roots.push(cache_dir.to_path_buf());
+        roots
+    };
 
     let prefix = format!("{asset_id}.");
     let mut matches = Vec::new();
-    for entry in std::fs::read_dir(cache_dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if !path.is_file() {
+    for root in candidate_roots {
+        let bin_path = root.join(format!("{asset_id}.bin"));
+        if bin_path.exists() {
+            return Ok(Some(bin_path));
+        }
+        if !root.exists() {
             continue;
         }
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.starts_with(&prefix) {
-            matches.push(path);
+        for entry in std::fs::read_dir(&root)? {
+            let entry = entry?;
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if name.starts_with(&prefix) {
+                matches.push(path);
+            }
         }
     }
     matches.sort();
@@ -1379,7 +1397,13 @@ version = "0.1.0"
         let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
         step_import(&ctx).unwrap();
 
-        assert!(ctx.cache_dir.join(format!("{fixed_id}.bin")).exists());
+        // Step 1 keys the cache directory by platform profile: the default
+        // profile name is `"desktop"`.
+        assert!(ctx
+            .cache_dir
+            .join("desktop")
+            .join(format!("{fixed_id}.bin"))
+            .exists());
         let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
         let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
         assert!(registry.lookup(fixed_id).is_some());

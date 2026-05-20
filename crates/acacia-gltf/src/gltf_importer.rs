@@ -20,17 +20,20 @@ impl Importer for GltfImporter {
 
         let encoded = encode_mesh(&mesh_data);
 
-        let output_filename = format!("{}.bin", ctx.asset_id);
-        let output_path = Path::new(&ctx.cache_dir).join(&output_filename);
-        fs::create_dir_all(&ctx.cache_dir)?;
+        // `ctx.cache_path` includes the active profile name so desktop and
+        // mobile builds do not overwrite each other's artifacts.
+        let output_path = ctx.cache_path(ctx.asset_id);
+        if let Some(parent) = Path::new(&output_path).parent() {
+            fs::create_dir_all(parent)?;
+        }
         fs::write(&output_path, &encoded)?;
 
-        let output_hash = hash_file(&output_path)?;
+        let output_hash = hash_file(Path::new(&output_path))?;
 
         Ok(ImportResult::single(
             ctx.asset_id,
             "Mesh",
-            output_path.to_string_lossy().to_string(),
+            output_path,
             output_hash,
             std::mem::take(&mut ctx.dependencies),
         ))
@@ -251,15 +254,11 @@ mod tests {
         fs::write(&glb_path, &glb_bytes).unwrap();
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: glb_path.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: vec![],
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            glb_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let importer = GltfImporter;
         let result = importer.import(&mut ctx).expect("import should succeed");
@@ -307,15 +306,11 @@ mod tests {
         let bad_path = test_dir.join("not_a_gltf.glb");
         fs::write(&bad_path, b"this is not a valid glTF file").unwrap();
 
-        let mut ctx = ImportContext {
-            asset_id: AssetId::new(),
-            source_path: bad_path.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: vec![],
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            bad_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let importer = GltfImporter;
         let result = importer.import(&mut ctx);

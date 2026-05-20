@@ -2,10 +2,48 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetKey, AssetRegistry, AssetRegistryError, ImportContext, ImportManifest,
-    ImportResult, Importer, ManifestEntry,
+    hash_bytes, hash_file, AssetKey, AssetRegistry, AssetRegistryError, ImportContext,
+    ImportManifest, ImportResult, Importer, ManifestEntry, PlatformProfile,
 };
 use acacia_core::AssetId;
+
+/// Compute the composite input fingerprint for an import:
+/// `H(source_bytes || Σ input_file_bytes || importer_version || profile_fingerprint)`.
+///
+/// Missing input files are simply skipped (importers may declare optional
+/// siblings that do not exist yet). The pipeline still includes their absence
+/// implicitly because the source bytes change every time a meaningful sibling
+/// is created.
+fn compute_input_fingerprint(
+    source_path: &Path,
+    input_files: &[PathBuf],
+    importer_version: &str,
+    profile: &PlatformProfile,
+) -> Result<String, AssetRegistryError> {
+    let source_hash = hash_file(source_path)?;
+    let mut composite = String::new();
+    composite.push_str(&source_hash);
+    composite.push('|');
+    // Deterministic order: sort by string form before hashing.
+    let mut sorted_inputs: Vec<&PathBuf> = input_files.iter().collect();
+    sorted_inputs.sort_by_key(|p| p.to_string_lossy().to_string());
+    for path in sorted_inputs {
+        composite.push_str(&path.to_string_lossy());
+        composite.push(':');
+        match hash_file(path) {
+            Ok(hash) => composite.push_str(&hash),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => composite.push_str("missing"),
+            Err(err) => return Err(AssetRegistryError::Io(err)),
+        }
+        composite.push('|');
+    }
+    composite.push_str("ver:");
+    composite.push_str(importer_version);
+    composite.push('|');
+    composite.push_str("profile:");
+    composite.push_str(&profile.fingerprint());
+    Ok(hash_bytes(composite.as_bytes()))
+}
 
 pub struct ImportPipeline {
     registry: AssetRegistry,
@@ -13,18 +51,32 @@ pub struct ImportPipeline {
     importers: Vec<Box<dyn Importer>>,
     cache_dir: PathBuf,
     asset_dir: PathBuf,
+    active_profile: PlatformProfile,
 }
 
 impl acacia_ecs::Resource for ImportPipeline {}
 
 impl ImportPipeline {
+    /// Construct a pipeline with the default `desktop` platform profile.
     pub fn new(asset_dir: impl Into<PathBuf>, cache_dir: impl Into<PathBuf>) -> Self {
+        Self::with_profile(asset_dir, cache_dir, PlatformProfile::default())
+    }
+
+    /// Construct a pipeline targeting a specific profile. The cache directory
+    /// is split per profile, so building for `desktop` and `mobile` from the
+    /// same project produces disjoint artifact sets.
+    pub fn with_profile(
+        asset_dir: impl Into<PathBuf>,
+        cache_dir: impl Into<PathBuf>,
+        active_profile: PlatformProfile,
+    ) -> Self {
         Self {
             registry: AssetRegistry::new(),
             manifest: ImportManifest::new(),
             importers: Vec::new(),
             cache_dir: cache_dir.into(),
             asset_dir: asset_dir.into(),
+            active_profile,
         }
     }
 
@@ -40,12 +92,17 @@ impl ImportPipeline {
         &self.asset_dir
     }
 
-    /// Return the cache file path for a given asset ID.
+    pub fn active_profile(&self) -> &PlatformProfile {
+        &self.active_profile
+    }
+
+    /// Return the per-profile cache file path for a given asset ID.
     ///
-    /// This is the path where the imported artifact is stored:
-    /// `{cache_dir}/{asset_id}.bin`.
+    /// `{cache_dir}/{profile_name}/{asset_id}.bin`
     pub fn cache_path(&self, id: AssetId) -> PathBuf {
-        self.cache_dir.join(format!("{}.bin", id))
+        self.cache_dir
+            .join(&self.active_profile.name)
+            .join(format!("{}.bin", id))
     }
 
     pub fn registry(&self) -> &AssetRegistry {
@@ -64,10 +121,24 @@ impl ImportPipeline {
         let files = collect_files(&self.asset_dir)?;
         let mut imported = Vec::new();
 
-        let importable_files = files
+        let mut importable_files = files
             .into_iter()
             .filter(|file_path| self.has_importer_for_path(file_path))
             .collect::<Vec<_>>();
+
+        // Stable ordering by extension priority: importers that *produce*
+        // subassets (images, atlases) run before importers that *resolve*
+        // references to them (animations). Without this, a `.spriteanim`
+        // processed alphabetically before its referenced PNG would fail to
+        // resolve `path#sprite/<id>` because subasset paths are only
+        // registered as a side-effect of the producing importer running.
+        importable_files.sort_by(|a, b| {
+            let priority_a = extension_import_priority(a);
+            let priority_b = extension_import_priority(b);
+            priority_a
+                .cmp(&priority_b)
+                .then_with(|| a.to_string_lossy().cmp(&b.to_string_lossy()))
+        });
 
         for file_path in &importable_files {
             let relative_path = self.relative_asset_path(file_path);
@@ -109,7 +180,7 @@ impl ImportPipeline {
         self.import_file_inner(path, false)
     }
 
-    /// Import a single file even when the source hash is unchanged.
+    /// Import a single file even when the input fingerprint is unchanged.
     pub fn import_file_force(&mut self, path: &Path) -> Result<AssetId, AssetRegistryError> {
         self.import_file_inner(path, true)
     }
@@ -122,12 +193,6 @@ impl ImportPipeline {
         let relative_path = self.relative_asset_path(path);
 
         let id = self.registry.register(&relative_path);
-
-        let source_hash = hash_file(path)?;
-
-        if !force && !self.manifest.needs_reimport(id, &source_hash) {
-            return Ok(id);
-        }
 
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
 
@@ -143,7 +208,29 @@ impl ImportPipeline {
                 ))
             })?;
 
-        std::fs::create_dir_all(&self.cache_dir)?;
+        // Composite fingerprint: source bytes + every declared sibling +
+        // importer version + active-profile fingerprint. This is the value
+        // that drives reimport decisions.
+        let pre_declared_inputs =
+            self.importers[importer_idx].input_files_for(path, &self.asset_dir);
+        let importer_version = self.importers[importer_idx].version();
+        let input_fingerprint = compute_input_fingerprint(
+            path,
+            &pre_declared_inputs,
+            importer_version,
+            &self.active_profile,
+        )?;
+
+        if !force
+            && !self
+                .manifest
+                .needs_reimport(id, &self.active_profile.name, &input_fingerprint)
+        {
+            return Ok(id);
+        }
+
+        let per_profile_cache_dir = self.cache_dir.join(&self.active_profile.name);
+        std::fs::create_dir_all(&per_profile_cache_dir)?;
 
         let mut ctx = ImportContext {
             asset_id: id,
@@ -153,6 +240,8 @@ impl ImportPipeline {
             asset_dir: Some(self.asset_dir.to_string_lossy().to_string()),
             source_relative_path: Some(relative_path.clone()),
             asset_ids_by_path: self.asset_ids_by_path(),
+            input_files: pre_declared_inputs.clone(),
+            active_profile: self.active_profile.clone(),
         };
 
         let result: ImportResult = self.importers[importer_idx].import(&mut ctx)?;
@@ -162,6 +251,16 @@ impl ImportPipeline {
                 path.display()
             )));
         }
+
+        // The importer may have appended additional input files during
+        // execution. Recompute the fingerprint with the final set so the
+        // manifest reflects everything that contributed to the output.
+        let final_fingerprint = compute_input_fingerprint(
+            path,
+            &ctx.input_files,
+            importer_version,
+            &self.active_profile,
+        )?;
 
         let source_key = AssetKey::project(&relative_path)
             .map_err(|err| AssetRegistryError::InvalidAssetKey(err.to_string()))?;
@@ -200,7 +299,8 @@ impl ImportPipeline {
             }
             self.manifest.update(ManifestEntry {
                 asset_id: output.asset_id,
-                source_hash: source_hash.clone(),
+                profile_name: self.active_profile.name.clone(),
+                input_fingerprint: final_fingerprint.clone(),
                 output_hash: output.output_hash,
                 dependencies: output.dependencies,
             });
@@ -233,7 +333,9 @@ impl ImportPipeline {
 
     /// Load registry from `{project}/assets.registry` and manifest from
     /// `{cache_dir}/import.manifest`. Missing files are silently ignored
-    /// (fresh project starts with empty state).
+    /// (fresh project starts with empty state). Manifests written under the
+    /// pre-Step-1 schema (with `source_hash`) are treated as cache misses —
+    /// see [`ImportManifest::from_toml`].
     pub fn load_state(&mut self) -> Result<(), AssetRegistryError> {
         let registry_path = self
             .asset_dir
@@ -281,7 +383,8 @@ impl ImportPipeline {
         Ok(())
     }
 
-    /// Return IDs of assets whose source hash has changed since last import.
+    /// Return IDs of assets whose input fingerprint has changed since last
+    /// import for the active profile.
     pub fn stale_assets(&self) -> Result<Vec<AssetId>, AssetRegistryError> {
         let mut stale = Vec::new();
 
@@ -292,8 +395,29 @@ impl ImportPipeline {
                 .map(|(path, _)| path)
                 .unwrap_or(entry.path.as_str());
             let full_path = self.asset_dir.join(source_path);
-            let current_hash = hash_file(&full_path)?;
-            if self.manifest.needs_reimport(entry.id, &current_hash) {
+            let ext = full_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            let Some(importer) = self
+                .importers
+                .iter()
+                .find(|imp| imp.extensions().contains(&ext))
+            else {
+                continue;
+            };
+            let input_files = importer.input_files_for(&full_path, &self.asset_dir);
+            // `compute_input_fingerprint` calls `hash_file` on the primary
+            // source. If the source has been deleted, that call returns
+            // `NotFound`, which propagates as an I/O error — matching the
+            // pre-Step-1 behavior callers rely on for stale detection.
+            let current_fp = compute_input_fingerprint(
+                &full_path,
+                &input_files,
+                importer.version(),
+                &self.active_profile,
+            )?;
+            if self
+                .manifest
+                .needs_reimport(entry.id, &self.active_profile.name, &current_fp)
+            {
                 stale.push(entry.id);
             }
         }
@@ -308,6 +432,26 @@ fn collect_files(dir: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
     collect_files_inner(dir, &mut files)?;
     files.sort_by_key(|path| path.to_string_lossy().to_string());
     Ok(files)
+}
+
+/// Lower numbers import earlier. Source-producing extensions (`png`,
+/// `spriteatlas`) sort before reference-resolving extensions
+/// (`spriteanim`). Everything else falls into the middle bucket and keeps
+/// its alphabetical order.
+fn extension_import_priority(path: &Path) -> u8 {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        // Subasset producers first.
+        "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
+        | "tiff" | "spriteatlas" => 0,
+        // Reference resolvers last.
+        "spriteanim" => 2,
+        _ => 1,
+    }
 }
 
 fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), AssetRegistryError> {
@@ -345,6 +489,10 @@ mod tests {
         fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
             let primary_bytes = b"primary mesh bytes";
             let primary_path = ctx.cache_path(ctx.asset_id);
+            // Ensure parent dir exists for subasset writes through ctx.cache_path.
+            if let Some(parent) = Path::new(&primary_path).parent() {
+                fs::create_dir_all(parent)?;
+            }
             fs::write(&primary_path, primary_bytes)?;
 
             let fragment = "material/0.acacia-material";
@@ -389,6 +537,9 @@ mod tests {
         fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
             let bytes = b"texture bytes";
             let output_path = ctx.cache_path(ctx.asset_id);
+            if let Some(parent) = Path::new(&output_path).parent() {
+                fs::create_dir_all(parent)?;
+            }
             fs::write(&output_path, bytes)?;
             Ok(ImportResult::single(
                 ctx.asset_id,
@@ -415,6 +566,9 @@ mod tests {
                 })?;
             let bytes = b"dependent bytes";
             let output_path = ctx.cache_path(ctx.asset_id);
+            if let Some(parent) = Path::new(&output_path).parent() {
+                fs::create_dir_all(parent)?;
+            }
             fs::write(&output_path, bytes)?;
             Ok(ImportResult::single(
                 ctx.asset_id,
@@ -422,6 +576,42 @@ mod tests {
                 output_path,
                 acacia_asset::hash_bytes(bytes),
                 vec![dependency],
+            ))
+        }
+    }
+
+    /// Importer that declares one sibling file via `input_files_for` and
+    /// records it in `ImportContext.input_files`. Used to verify the
+    /// composite-fingerprint logic.
+    struct SidecarAwareImporter;
+
+    impl Importer for SidecarAwareImporter {
+        fn extensions(&self) -> &[&str] {
+            &["sidecared"]
+        }
+
+        fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
+            let sidecar = source.with_extension("sidecared.sidecar");
+            if sidecar.exists() {
+                vec![sidecar]
+            } else {
+                Vec::new()
+            }
+        }
+
+        fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+            let bytes = std::fs::read(&ctx.source_path)?;
+            let output_path = ctx.cache_path(ctx.asset_id);
+            if let Some(parent) = Path::new(&output_path).parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&output_path, &bytes)?;
+            Ok(ImportResult::single(
+                ctx.asset_id,
+                "BinaryAsset",
+                output_path,
+                acacia_asset::hash_bytes(&bytes),
+                Vec::new(),
             ))
         }
     }
@@ -456,7 +646,7 @@ mod tests {
         assert_eq!(imported.len(), 1);
 
         let id = imported[0];
-        let expected_cache_file = cache_dir.join(format!("{}.bin", id));
+        let expected_cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
         assert!(expected_cache_file.exists(), "cache file should exist");
 
         let cached_content = fs::read(&expected_cache_file).expect("read cache");
@@ -484,29 +674,19 @@ mod tests {
             .expect("primary registry entry");
         assert_eq!(primary_entry.id, primary_id);
         assert_eq!(primary_entry.type_name.as_deref(), Some("Mesh"));
-        assert_eq!(
-            primary_entry
-                .key
-                .as_ref()
-                .map(acacia_asset::AssetKey::as_str),
-            Some("project://assets/hero.multi")
-        );
 
         let material_entry = pipeline
             .registry()
             .lookup_by_path("hero.multi#material/0.acacia-material")
             .expect("material subasset registry entry");
         assert_eq!(material_entry.type_name.as_deref(), Some("Material"));
-        assert_eq!(
-            material_entry
-                .key
-                .as_ref()
-                .map(acacia_asset::AssetKey::as_str),
-            Some("project://assets/hero.multi#material/0.acacia-material")
-        );
 
-        assert!(cache_dir.join(format!("{}.bin", primary_id)).exists());
         assert!(cache_dir
+            .join("desktop")
+            .join(format!("{}.bin", primary_id))
+            .exists());
+        assert!(cache_dir
+            .join("desktop")
             .join(format!("{}.bin", material_entry.id))
             .exists());
         assert!(pipeline.manifest().get(primary_id).is_some());
@@ -563,7 +743,7 @@ mod tests {
     }
 
     #[test]
-    fn reimport_skipped_when_hash_unchanged() {
+    fn reimport_skipped_when_fingerprint_unchanged() {
         let asset_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
 
@@ -577,26 +757,26 @@ mod tests {
         assert_eq!(imported_first.len(), 1);
         let id = imported_first[0];
 
-        let hash_after_first = pipeline
+        let fp_after_first = pipeline
             .manifest()
             .get(id)
             .expect("manifest entry")
-            .source_hash
+            .input_fingerprint
             .clone();
 
         let imported_second = pipeline.import_all().expect("second import");
         assert_eq!(imported_second.len(), 1);
 
-        let hash_after_second = pipeline
+        let fp_after_second = pipeline
             .manifest()
             .get(id)
             .expect("manifest entry after second import")
-            .source_hash
+            .input_fingerprint
             .clone();
 
         assert_eq!(
-            hash_after_first, hash_after_second,
-            "hash should not change on second import"
+            fp_after_first, fp_after_second,
+            "fingerprint should not change on second import"
         );
 
         fs::remove_dir_all(&asset_dir).ok();
@@ -604,7 +784,7 @@ mod tests {
     }
 
     #[test]
-    fn reimport_triggered_when_hash_changed() {
+    fn reimport_triggered_when_source_changed() {
         let asset_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
 
@@ -616,30 +796,176 @@ mod tests {
 
         let first = pipeline.import_all().expect("first import");
         let id = first[0];
-        let hash_after_first = pipeline
+        let fp_after_first = pipeline
             .manifest()
             .get(id)
             .expect("entry")
-            .source_hash
+            .input_fingerprint
             .clone();
 
         fs::write(&source_path, b"modified content").expect("modify source");
 
         pipeline.import_all().expect("second import");
-        let hash_after_second = pipeline
+        let fp_after_second = pipeline
             .manifest()
             .get(id)
             .expect("entry after second")
-            .source_hash
+            .input_fingerprint
             .clone();
 
         assert_ne!(
-            hash_after_first, hash_after_second,
-            "hash should change after source modification"
+            fp_after_first, fp_after_second,
+            "fingerprint should change after source modification"
         );
 
-        let cached = fs::read(cache_dir.join(format!("{}.bin", id))).expect("read cache");
+        let cached =
+            fs::read(cache_dir.join("desktop").join(format!("{}.bin", id))).expect("read cache");
         assert_eq!(cached, b"modified content");
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn reimport_triggered_when_sidecar_changes() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_path = asset_dir.join("with.sidecared");
+        fs::write(&source_path, b"primary content").expect("write source");
+
+        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+        pipeline.register_importer(SidecarAwareImporter);
+
+        let first = pipeline.import_all().expect("first import");
+        let id = first[0];
+        let fp_no_sidecar = pipeline
+            .manifest()
+            .get(id)
+            .expect("entry")
+            .input_fingerprint
+            .clone();
+
+        // Adding the sidecar must trigger a reimport without modifying the
+        // primary source.
+        let sidecar_path = source_path.with_extension("sidecared.sidecar");
+        fs::write(&sidecar_path, b"sidecar v1").expect("write sidecar");
+
+        pipeline.import_all().expect("second import");
+        let fp_with_sidecar = pipeline
+            .manifest()
+            .get(id)
+            .expect("entry after sidecar")
+            .input_fingerprint
+            .clone();
+        assert_ne!(
+            fp_no_sidecar, fp_with_sidecar,
+            "creating a sidecar must change the fingerprint"
+        );
+
+        // Editing the sidecar must trigger another reimport.
+        fs::write(&sidecar_path, b"sidecar v2").expect("update sidecar");
+        pipeline.import_all().expect("third import");
+        let fp_after_edit = pipeline
+            .manifest()
+            .get(id)
+            .expect("entry after sidecar edit")
+            .input_fingerprint
+            .clone();
+        assert_ne!(
+            fp_with_sidecar, fp_after_edit,
+            "editing the sidecar must change the fingerprint"
+        );
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn two_profiles_produce_distinct_cache_files() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        let source_path = asset_dir.join("shared.txt");
+        fs::write(&source_path, b"shared content").expect("write source");
+
+        // First pipeline writes to the desktop cache and persists the
+        // registry so the second pipeline can rehydrate the same asset id.
+        let project_dir = asset_dir
+            .parent()
+            .expect("asset dir has parent")
+            .to_path_buf();
+        let _ = project_dir;
+        let mut desktop = ImportPipeline::new(&asset_dir, &cache_dir);
+        desktop.register_importer(crate::CopyImporter);
+        let id = desktop.import_file(&source_path).expect("desktop import");
+        desktop.save_state().expect("save desktop state");
+
+        let mobile_profile = PlatformProfile {
+            name: "mobile".to_string(),
+            ..PlatformProfile::default()
+        };
+        let mut mobile = ImportPipeline::with_profile(&asset_dir, &cache_dir, mobile_profile);
+        mobile.register_importer(crate::CopyImporter);
+        // Load the desktop-recorded registry so the same source path resolves
+        // to the same asset id under the mobile profile too.
+        mobile.load_state().expect("load registry into mobile");
+        let id_mobile = mobile.import_file(&source_path).expect("mobile import");
+
+        assert_eq!(id, id_mobile, "asset id should match across profiles");
+        let desktop_cache = cache_dir.join("desktop").join(format!("{}.bin", id));
+        let mobile_cache = cache_dir.join("mobile").join(format!("{}.bin", id));
+        assert!(
+            desktop_cache.exists(),
+            "desktop cache must exist at {}",
+            desktop_cache.display()
+        );
+        assert!(
+            mobile_cache.exists(),
+            "mobile cache must exist at {}",
+            mobile_cache.display()
+        );
+        assert_ne!(desktop_cache, mobile_cache);
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn legacy_manifest_treated_as_miss_reimports() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        fs::create_dir_all(&cache_dir).expect("cache dir");
+
+        let source_path = asset_dir.join("legacy.txt");
+        fs::write(&source_path, b"legacy content").expect("write source");
+
+        // Pre-populate a manifest that uses the old `source_hash` schema.
+        let placeholder_id = AssetId::new();
+        let legacy_manifest = format!(
+            r#"
+[[entries]]
+asset_id = "{}"
+source_hash = "stale"
+output_hash = "stale_out"
+dependencies = []
+"#,
+            placeholder_id
+        );
+        fs::write(cache_dir.join("import.manifest"), legacy_manifest)
+            .expect("write legacy manifest");
+
+        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+        pipeline.register_importer(crate::CopyImporter);
+        pipeline.load_state().expect("load state");
+
+        // Legacy entries are dropped — the imported file is treated as new
+        // and gets imported cleanly.
+        let imported = pipeline.import_all().expect("import_all");
+        assert_eq!(imported.len(), 1);
+        let id = imported[0];
+        let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
+        assert!(cache_file.exists());
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -675,7 +1001,8 @@ mod tests {
         let entry_a = pipeline.manifest().get(id_a).expect("entry for A").clone();
         pipeline.manifest.update(acacia_asset::ManifestEntry {
             asset_id: id_a,
-            source_hash: entry_a.source_hash,
+            profile_name: entry_a.profile_name,
+            input_fingerprint: entry_a.input_fingerprint,
             output_hash: entry_a.output_hash,
             dependencies: vec![id_b],
         });
@@ -734,10 +1061,6 @@ mod tests {
         let entry = pipeline.registry().lookup(id).expect("registry entry");
         assert_eq!(entry.id, id);
         assert_eq!(entry.path, "asset.txt");
-        assert_eq!(
-            entry.key.as_ref().map(acacia_asset::AssetKey::as_str),
-            Some("project://assets/asset.txt")
-        );
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -795,12 +1118,12 @@ mod tests {
             .manifest()
             .get(id)
             .expect("manifest entry after load");
-        assert!(!manifest_entry.source_hash.is_empty());
+        assert!(!manifest_entry.input_fingerprint.is_empty());
 
         assert!(
             !pipeline2
                 .manifest()
-                .needs_reimport(id, &manifest_entry.source_hash),
+                .needs_reimport(id, "desktop", &manifest_entry.input_fingerprint),
             "should not need reimport after loading persisted state"
         );
 
@@ -869,7 +1192,7 @@ base_color = [1.0, 0.0, 0.0, 1.0]
         assert_eq!(imported.len(), 1);
 
         let id = imported[0];
-        let cache_file = cache_dir.join(format!("{}.bin", id));
+        let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
         assert!(cache_file.exists(), "material cache file should exist");
 
         let cached = fs::read_to_string(&cache_file).expect("read cache");

@@ -1,0 +1,13 @@
+
+[animation]
+name = "hero_walk"
+fps = 8
+loop = true
+direction = "forward"
+
+[[animation.frames]]
+sprite = "textures/hero.png#sprite/idle_0"
+duration = 0.125
+
+[[animation.frames]]
+sprite = "textures/hero.png#sprite/idle_1"

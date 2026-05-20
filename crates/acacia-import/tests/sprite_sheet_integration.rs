@@ -1,0 +1,294 @@
+//! Integration tests for the `.spritesheet` (TexturePacker / ShoeBox JSON)
+//! importer. Fixtures are generated at test time — no committed binaries.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use acacia_asset::{ImportContext, Importer, PlatformProfile};
+use acacia_core::AssetId;
+use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
+use acacia_import::ImporterRegistry;
+use acacia_sprite::sprite_asset::{StoredSprite, StoredTextureAtlas};
+use image::ImageEncoder;
+
+fn temp_dir(label: &str) -> PathBuf {
+    let id = AssetId::new();
+    let path = std::env::temp_dir().join(format!("acacia-spritesheet-int-{label}-{id}"));
+    fs::create_dir_all(&path).expect("create temp dir");
+    path
+}
+
+fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
+    let pixels: Vec<u8> = (0..w * h).flat_map(|_| color).collect();
+    let mut buf = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut buf)
+        .write_image(&pixels, w, h, image::ExtendedColorType::Rgba8)
+        .expect("encode png");
+    fs::write(path, &buf).expect("write png");
+}
+
+fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
+    let cache_dir = temp_dir("cache");
+    let mut ctx = ImportContext::new(
+        AssetId::new(),
+        descriptor.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
+    ctx.active_profile = PlatformProfile::default();
+    let result = SpriteSheetImporter
+        .import(&mut ctx)
+        .expect("spritesheet import should succeed");
+    let _ = cache_dir;
+    result
+}
+
+fn read_atlas(path: &str) -> StoredTextureAtlas {
+    let text = fs::read_to_string(path).expect("read atlas toml");
+    toml::from_str(&text).expect("parse atlas toml")
+}
+
+fn read_sprite(path: &str) -> StoredSprite {
+    let text = fs::read_to_string(path).expect("read sprite toml");
+    toml::from_str(&text).expect("parse sprite toml")
+}
+
+#[test]
+fn texturepacker_array_variant_emits_one_sprite_per_frame() {
+    let asset_dir = temp_dir("tp-array");
+    let image_path = asset_dir.join("sheet.png");
+    write_solid_png(&image_path, 32, 16, [200, 100, 50, 255]);
+
+    let json_path = asset_dir.join("sheet.json");
+    fs::write(
+        &json_path,
+        r#"
+{
+  "frames": [
+    {
+      "filename": "char/idle_0.png",
+      "frame": {"x": 0, "y": 0, "w": 16, "h": 16},
+      "trimmed": false,
+      "spriteSourceSize": {"x": 0, "y": 0, "w": 16, "h": 16},
+      "sourceSize": {"w": 16, "h": 16},
+      "pivot": {"x": 0.5, "y": 0.5}
+    },
+    {
+      "filename": "char/idle_1.png",
+      "frame": {"x": 16, "y": 0, "w": 16, "h": 16}
+    }
+  ],
+  "meta": {"image": "sheet.png", "size": {"w": 32, "h": 16}}
+}
+"#,
+    )
+    .expect("write json");
+
+    let descriptor = asset_dir.join("sheet.spritesheet");
+    fs::write(
+        &descriptor,
+        r#"
+[sheet]
+image = "sheet.png"
+metadata = "sheet.json"
+"#,
+    )
+    .expect("write descriptor");
+
+    let result = run(&asset_dir, &descriptor);
+
+    // 1 texture + 2 sprites + 1 atlas = 4 outputs.
+    assert_eq!(result.outputs.len(), 4, "{:#?}", result.outputs);
+
+    let atlas_output = result
+        .outputs
+        .iter()
+        .find(|o| o.type_name == "TextureAtlas")
+        .expect("atlas output");
+    let atlas = read_atlas(&atlas_output.output_path);
+    assert_eq!(atlas.sprites.len(), 2);
+    assert_eq!(atlas.width, 32);
+    assert_eq!(atlas.height, 16);
+
+    fs::remove_dir_all(&asset_dir).ok();
+}
+
+#[test]
+fn texturepacker_hash_variant_produces_matching_sprite_count() {
+    let asset_dir = temp_dir("tp-hash");
+    let image_path = asset_dir.join("sheet.png");
+    write_solid_png(&image_path, 32, 16, [255, 255, 255, 255]);
+
+    let json_path = asset_dir.join("sheet.json");
+    fs::write(
+        &json_path,
+        r#"
+{
+  "frames": {
+    "a.png": {"frame": {"x": 0, "y": 0, "w": 16, "h": 16}},
+    "b.png": {"frame": {"x": 16, "y": 0, "w": 16, "h": 16}}
+  },
+  "meta": {"image": "sheet.png", "size": {"w": 32, "h": 16}}
+}
+"#,
+    )
+    .expect("write json");
+
+    let descriptor = asset_dir.join("sheet.spritesheet");
+    fs::write(
+        &descriptor,
+        r#"
+[sheet]
+image = "sheet.png"
+metadata = "sheet.json"
+format = "auto"
+"#,
+    )
+    .expect("write descriptor");
+
+    let result = run(&asset_dir, &descriptor);
+    let atlas = read_atlas(
+        &result
+            .outputs
+            .iter()
+            .find(|o| o.type_name == "TextureAtlas")
+            .expect("atlas output")
+            .output_path,
+    );
+    assert_eq!(atlas.sprites.len(), 2);
+
+    fs::remove_dir_all(&asset_dir).ok();
+}
+
+#[test]
+fn preserves_trim_rect_from_sprite_source_size() {
+    let asset_dir = temp_dir("trim");
+    let image_path = asset_dir.join("sheet.png");
+    write_solid_png(&image_path, 32, 16, [255, 255, 255, 255]);
+    let json_path = asset_dir.join("sheet.json");
+    fs::write(
+        &json_path,
+        r#"
+{
+  "frames": [
+    {
+      "filename": "trimmed.png",
+      "frame": {"x": 4, "y": 2, "w": 8, "h": 6},
+      "trimmed": true,
+      "spriteSourceSize": {"x": 4, "y": 2, "w": 8, "h": 6},
+      "sourceSize": {"w": 16, "h": 16}
+    }
+  ]
+}
+"#,
+    )
+    .expect("write json");
+    let descriptor = asset_dir.join("sheet.spritesheet");
+    fs::write(
+        &descriptor,
+        r#"
+[sheet]
+image = "sheet.png"
+metadata = "sheet.json"
+"#,
+    )
+    .expect("write descriptor");
+
+    let result = run(&asset_dir, &descriptor);
+    let sprite_output = result
+        .outputs
+        .iter()
+        .find(|o| o.type_name == "Sprite")
+        .expect("sprite output");
+    let sprite = read_sprite(&sprite_output.output_path);
+    let trim = sprite.trim_rect.expect("trim_rect must be set");
+    assert!((trim.min.x - 4.0).abs() < 1e-6);
+    assert!((trim.min.y - 2.0).abs() < 1e-6);
+    assert!((trim.max.x - 12.0).abs() < 1e-6);
+    assert!((trim.max.y - 8.0).abs() < 1e-6);
+
+    fs::remove_dir_all(&asset_dir).ok();
+}
+
+#[test]
+fn no_op_reimport_is_silent_when_nothing_changed() {
+    let asset_dir = temp_dir("noop");
+    let cache_dir = temp_dir("noop-cache");
+    let image_path = asset_dir.join("sheet.png");
+    write_solid_png(&image_path, 32, 16, [128, 128, 128, 255]);
+    fs::write(
+        asset_dir.join("sheet.json"),
+        r#"{"frames": [{"filename": "a.png", "frame": {"x": 0, "y": 0, "w": 16, "h": 16}}]}"#,
+    )
+    .expect("metadata");
+    fs::write(
+        asset_dir.join("sheet.spritesheet"),
+        r#"[sheet]
+image = "sheet.png"
+metadata = "sheet.json"
+"#,
+    )
+    .expect("descriptor");
+
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    pipeline.import_all().expect("first run");
+    let stale = pipeline.stale_assets().expect("stale check");
+    assert!(
+        stale.is_empty(),
+        ".spritesheet should not be stale after a no-op reimport: {stale:?}"
+    );
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn registers_image_and_metadata_as_input_files() {
+    let asset_dir = temp_dir("inputs");
+    let image_path = asset_dir.join("sheet.png");
+    write_solid_png(&image_path, 16, 16, [255, 255, 255, 255]);
+    let json_path = asset_dir.join("sheet.json");
+    fs::write(
+        &json_path,
+        r#"{"frames": [{"filename": "a.png", "frame": {"x": 0, "y": 0, "w": 16, "h": 16}}]}"#,
+    )
+    .expect("write json");
+    let descriptor = asset_dir.join("sheet.spritesheet");
+    fs::write(
+        &descriptor,
+        r#"[sheet]
+image = "sheet.png"
+metadata = "sheet.json"
+"#,
+    )
+    .expect("write descriptor");
+
+    let cache_dir = temp_dir("inputs-cache");
+    let mut ctx = ImportContext::new(
+        AssetId::new(),
+        descriptor.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
+    ctx.active_profile = PlatformProfile::default();
+    let _ = SpriteSheetImporter
+        .import(&mut ctx)
+        .expect("import should succeed");
+
+    // Both image and metadata files must be recorded so editing them forces
+    // reimport.
+    assert!(
+        ctx.input_files.iter().any(|p| p == &image_path),
+        "image path missing from input_files: {:?}",
+        ctx.input_files
+    );
+    assert!(
+        ctx.input_files.iter().any(|p| p == &json_path),
+        "metadata path missing from input_files: {:?}",
+        ctx.input_files
+    );
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}

@@ -22,10 +22,12 @@ impl Importer for CopyImporter {
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
-        let output_filename = format!("{}.bin", ctx.asset_id);
-        let output_path = Path::new(&ctx.cache_dir).join(&output_filename);
-
-        fs::create_dir_all(&ctx.cache_dir)?;
+        // `ctx.cache_path` carries the per-profile subdirectory.
+        let output_path_str = ctx.cache_path(ctx.asset_id);
+        let output_path = Path::new(&output_path_str).to_path_buf();
+        if let Some(parent) = output_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
         fs::copy(source, &output_path)?;
 
         let output_hash = hash_file(&output_path)?;

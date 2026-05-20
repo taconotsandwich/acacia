@@ -1395,13 +1395,15 @@ path = "textures/hero.png"
                 r#"
 [[entries]]
 asset_id = "{material_id}"
-source_hash = "material"
+profile_name = "desktop"
+input_fingerprint = "material"
 output_hash = "material-out"
 dependencies = ["{texture_id}"]
 
 [[entries]]
 asset_id = "{texture_id}"
-source_hash = "texture"
+profile_name = "desktop"
+input_fingerprint = "texture"
 output_hash = "texture-out"
 dependencies = []
 "#

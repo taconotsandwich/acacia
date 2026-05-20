@@ -1,6 +1,7 @@
 pub mod build;
 pub mod bundle;
 pub mod error;
+pub mod import;
 pub mod import_fbx;
 pub mod manifest;
 pub mod merge_tool;

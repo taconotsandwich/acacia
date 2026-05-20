@@ -460,7 +460,10 @@ mod tests {
         };
 
         let result2 = combine_2d(&global_with_offset, &identity_local);
-        assert!(vec2_approx_eq(result2.position, global_with_offset.position));
+        assert!(vec2_approx_eq(
+            result2.position,
+            global_with_offset.position
+        ));
         assert!(vec2_approx_eq(result2.scale, global_with_offset.scale));
     }
 
