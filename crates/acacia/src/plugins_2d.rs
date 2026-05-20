@@ -14,7 +14,12 @@
 //!   active `RenderPipeline` resource. Silent no-op when the render pipeline
 //!   isn't installed (server / headless builds).
 //! - `Physics2DPlugin` — scaffold for now; runtime ships in `2d/physics`.
-//! - `TilemapPlugin` — scaffold for now; runtime ships in `2d/tilemap`.
+//! - `TilemapPlugin` — registers the `Tilemap` component, the
+//!   `Tileset`/`TileData` loaders, the `Tilemap` node descriptor, and the
+//!   tile-data hydration system.
+//! - `TilemapRenderPlugin` — registers the GPU tilemap render feature and
+//!   the per-frame prep system. Added after `TilemapPlugin` so the
+//!   `PreRender` system ordering (hydrate → prep) holds.
 //!
 //! `Light2DPlugin` is **intentionally excluded**: 2D lighting is an opt-in
 //! plugin that games include only when they need it.
@@ -29,6 +34,7 @@ impl PluginGroup for Plugins2D {
         app.add_plugin(acacia_sprite::SpriteRenderPlugin);
         app.add_plugin(acacia_physics2d::Physics2DPlugin);
         app.add_plugin(acacia_tilemap::TilemapPlugin);
+        app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
         // Light2DPlugin intentionally NOT included — opt-in per spec.
     }
 }

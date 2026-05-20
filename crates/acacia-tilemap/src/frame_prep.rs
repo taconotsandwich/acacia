@@ -11,9 +11,10 @@
 //!   `Tilemap + GlobalTransform2D`, drives `prepare_tilemap` for each, and
 //!   stores the sorted result in the [`TilemapPreparedFrame`] resource.
 //!
-//! The GPU buffer upload, atlas bind group, and `draw` call sit downstream
-//! of `TilemapPreparedFrame` and land on a follow-on branch (see the
-//! `lib.rs` doc comment).
+//! The downstream GPU work — uniform/storage buffer upload, atlas bind
+//! group construction, and `draw` emission — lives in
+//! [`crate::render_feature::TilemapRenderFeature`] and consumes the
+//! prepared frame each graph execute.
 
 use acacia_core::{AssetId, ComponentTypeId, Resource};
 use acacia_ecs::transform2d::GlobalTransform2D;
@@ -278,9 +279,16 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     frame.tilemaps.extend(prepared);
 }
 
-/// Pick the active `Camera2D` (highest priority; entity-index tiebreak) and
-/// return its world-space viewport. Returns `None` when no camera is present
-/// or its transform is missing.
+/// Pick the active `Camera2D` (highest priority; first-iterated wins on tie)
+/// and return its world-space viewport. Returns `None` when no camera is
+/// present or its transform is missing.
+///
+/// Tiebreak matches `acacia-sprite::render_feature::collect_sprites` (strict
+/// `>` comparison, so the first iterated camera at a given priority wins).
+/// Cross-feature consistency: a scene with two equal-priority `Camera2D`s
+/// must yield the same active camera for sprite culling, sprite view
+/// uniform, and tilemap prep — otherwise sprites and tilemaps in the same
+/// frame would cull against different viewports.
 fn active_viewport(
     world: &World,
     camera_tid: ComponentTypeId,
@@ -295,7 +303,7 @@ fn active_viewport(
         .copied()
         .unwrap_or_default();
 
-    let mut best: Option<(i32, u32, Camera2D, Vec2)> = None;
+    let mut best: Option<(Camera2D, Vec2)> = None;
     for table in world.archetypes().tables_iter() {
         if !table.has_component(camera_tid) || !table.has_component(transform_tid) {
             continue;
@@ -307,17 +315,17 @@ fn active_viewport(
             let Some(transform) = world.get_component::<GlobalTransform2D>(*entity) else {
                 continue;
             };
-            let entry = (cam.priority, entity.index(), cam, transform.position);
-            best = Some(match best {
-                None => entry,
-                Some(prev) if entry.0 > prev.0 => entry,
-                Some(prev) if entry.0 == prev.0 && entry.1 < prev.1 => entry,
-                Some(prev) => prev,
-            });
+            if best
+                .as_ref()
+                .map(|(c, _)| cam.priority > c.priority)
+                .unwrap_or(true)
+            {
+                best = Some((cam, transform.position));
+            }
         }
     }
 
-    let (_, _, cam, pos) = best?;
+    let (cam, pos) = best?;
     Some(viewport_rect(&cam, pos, &screen, &ppu))
 }
 

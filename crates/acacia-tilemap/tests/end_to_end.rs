@@ -3,9 +3,8 @@
 //! contains the visible tilemap with the expected sort key, info uniform,
 //! and packed tile buffer.
 //!
-//! Pure-CPU path; no `GpuDevice` required. The GPU draw machinery (storage
-//! buffer upload, atlas bind group, `draw` call) lands on a follow-on
-//! branch — see the lib.rs doc comment.
+//! Pure-CPU path; no `GpuDevice` required. GPU rasterisation is covered
+//! separately by `tests/pixel_snapshot.rs`.
 
 use acacia_app::App;
 use acacia_core::AssetId;

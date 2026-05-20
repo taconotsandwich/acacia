@@ -13,9 +13,9 @@
 //! them in registration order. The hydration system in `TilemapPlugin`
 //! must execute before [`prepare_tilemap_frame_system`] installed here, or
 //! the first frame's prep step will see an empty `Tilemap.tiles` and emit
-//! a draw list of all-empty cells (self-corrects on the next frame). The
-//! `Plugins2D` group satisfies this ordering by construction; bundling
-//! the plugins manually requires the call site to honour it.
+//! a draw list of all-empty cells (self-corrects on the next frame).
+//! `acacia::Plugins2D` adds both plugins in the right order; bundling
+//! manually requires the call site to honour it.
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;

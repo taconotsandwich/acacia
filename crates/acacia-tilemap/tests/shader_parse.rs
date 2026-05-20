@@ -3,8 +3,8 @@
 //!
 //! Catches WGSL syntax errors and basic semantic errors (undeclared
 //! identifiers, type mismatches, malformed bind-group layouts) without
-//! requiring a wgpu adapter. The full GPU pipeline + draw smoke test lands
-//! on a follow-on branch.
+//! requiring a wgpu adapter. The full GPU pipeline + draw smoke test
+//! lives in `tests/pixel_snapshot.rs`.
 
 use acacia_tilemap::TILEMAP_SHADER_SRC;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
