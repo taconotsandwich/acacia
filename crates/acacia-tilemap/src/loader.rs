@@ -1,9 +1,10 @@
 //! Loader bridging the on-disk [`StoredTileset`] TOML cache file and the
 //! runtime [`Tileset`] handle graph.
 //!
-//! Pattern mirrors `acacia-sprite::loader`: deserialise the stored form,
-//! resolve every `AssetId` field through `LoadContext::add_dependency`, then
-//! wrap the resolved id in a typed [`Handle`].
+//! Pattern mirrors `acacia-material` (the original reference) via
+//! `acacia-sprite::loader`: deserialise the stored form, resolve every
+//! `AssetId` field through `LoadContext::add_dependency`, then wrap the
+//! resolved id in a typed [`Handle`].
 
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
