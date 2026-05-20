@@ -11,12 +11,16 @@ use glam::Vec2;
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
 /// screen" and renders in front.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component,
+)]
 pub struct YSort;
 
 /// Marker component: sort by `position.x + position.y` (or a project-configured
 /// projection) for isometric scenes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component,
+)]
 pub struct IsometricSort;
 
 /// Parallax scrolling: the `PreRender` system in `2d/sprite` offsets the

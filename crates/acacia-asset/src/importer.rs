@@ -5,8 +5,20 @@ use acacia_core::AssetId;
 use uuid::Uuid;
 
 use crate::error::AssetRegistryError;
+use crate::profile::PlatformProfile;
 use crate::uri::AssetKey;
 
+/// Context passed to importers when they execute. Carries the resolution
+/// metadata (source path, cache directory) plus the mutable state importers
+/// produce (asset dependencies, additional input files).
+///
+/// New (Step 1) fields:
+/// - `input_files`: well-known sibling files (e.g. `.spriteimport`) or
+///   glob-resolved sources that contribute to the composite input fingerprint.
+///   Importers append to it via [`add_input_file`].
+/// - `active_profile`: the platform profile the pipeline is currently importing
+///   for. Importers consume per-platform overrides via this profile, and the
+///   pipeline uses its `name` to key the cache directory.
 pub struct ImportContext {
     pub asset_id: AssetId,
     pub source_path: String,
@@ -15,11 +27,51 @@ pub struct ImportContext {
     pub asset_dir: Option<String>,
     pub source_relative_path: Option<String>,
     pub asset_ids_by_path: HashMap<String, AssetId>,
+    /// Extra input files contributing to the composite input fingerprint.
+    /// Populated by importers via [`add_input_file`] and by the pipeline
+    /// before [`Importer::import`] runs (from [`Importer::input_files_for`]).
+    pub input_files: Vec<PathBuf>,
+    /// The active platform profile for this import.
+    pub active_profile: PlatformProfile,
 }
 
 impl ImportContext {
+    /// Construct an `ImportContext` with the new fields defaulted to empty
+    /// inputs and the `desktop` platform profile. Useful for tests and
+    /// single-file importer entry points that do not need profile customization.
+    pub fn new(
+        asset_id: AssetId,
+        source_path: impl Into<String>,
+        cache_dir: impl Into<String>,
+    ) -> Self {
+        Self {
+            asset_id,
+            source_path: source_path.into(),
+            cache_dir: cache_dir.into(),
+            dependencies: Vec::new(),
+            asset_dir: None,
+            source_relative_path: None,
+            asset_ids_by_path: HashMap::new(),
+            input_files: Vec::new(),
+            active_profile: PlatformProfile::default(),
+        }
+    }
+
+    /// Record an additional input file that should be hashed into the
+    /// composite input fingerprint. Editing this file must trigger a
+    /// reimport on the next run.
+    pub fn add_input_file(&mut self, path: PathBuf) {
+        if !self.input_files.contains(&path) {
+            self.input_files.push(path);
+        }
+    }
+
+    /// Cache file path for `asset_id`, keyed by the active platform profile so
+    /// `desktop` and `mobile` builds do not collide. Subassets resolve to
+    /// the same per-profile directory.
     pub fn cache_path(&self, asset_id: AssetId) -> String {
         std::path::Path::new(&self.cache_dir)
+            .join(&self.active_profile.name)
             .join(format!("{asset_id}.bin"))
             .to_string_lossy()
             .to_string()
@@ -51,35 +103,49 @@ impl ImportContext {
             return candidates;
         }
 
+        // Split off any fragment so we can build candidates for both the
+        // fragment-bearing form (subasset lookup) and the bare path form.
+        let (path_only, fragment) = match normalized.split_once('#') {
+            Some((p, f)) => (p.to_string(), Some(f.to_string())),
+            None => (normalized.clone(), None),
+        };
+
+        let push_with_fragment = |candidates: &mut Vec<String>, candidate: String| {
+            if let Some(fragment) = fragment.as_deref() {
+                push_unique_candidate(candidates, format!("{candidate}#{fragment}"));
+            }
+            push_unique_candidate(candidates, candidate);
+        };
+
         if let Ok(key) = AssetKey::parse(normalized.clone()) {
-            push_unique_candidate(
+            push_with_fragment(
                 &mut candidates,
                 strip_assets_prefix(key.path_without_scheme()).to_string(),
             );
         }
 
-        if let Some(relative) = absolute_asset_relative_path(&normalized, self.asset_dir.as_deref())
+        if let Some(relative) = absolute_asset_relative_path(&path_only, self.asset_dir.as_deref())
         {
-            push_unique_candidate(&mut candidates, relative);
+            push_with_fragment(&mut candidates, relative);
         }
 
-        if let Some(relative) = normalize_relative_asset_path(&normalized) {
-            push_unique_candidate(&mut candidates, strip_assets_prefix(&relative).to_string());
+        if let Some(relative) = normalize_relative_asset_path(&path_only) {
+            push_with_fragment(&mut candidates, strip_assets_prefix(&relative).to_string());
         }
 
         if let Some(source_relative_path) = self.source_relative_path.as_deref() {
             if let Some(parent) = source_relative_parent(source_relative_path) {
-                if let Some(relative) = join_relative_asset_path(&parent, &normalized) {
-                    push_unique_candidate(&mut candidates, relative);
+                if let Some(relative) = join_relative_asset_path(&parent, &path_only) {
+                    push_with_fragment(&mut candidates, relative);
                 }
             }
         }
 
-        if let Some(file_name) = Path::new(&normalized)
+        if let Some(file_name) = Path::new(&path_only)
             .file_name()
             .and_then(|name| name.to_str())
         {
-            push_unique_candidate(&mut candidates, file_name.to_string());
+            push_with_fragment(&mut candidates, file_name.to_string());
         }
 
         candidates
@@ -193,9 +259,34 @@ impl ImportResult {
     }
 }
 
+/// An importer transforms a single source file into one or more typed assets.
+///
+/// Step 1 added two hooks that drive the composite input fingerprint:
+///
+/// - [`Importer::input_files_for`] declares well-known sibling files that the
+///   pipeline must mix into the source hash (e.g. `.spriteimport` sidecars).
+///   Editing such a sibling forces a reimport even though the primary source
+///   file has not changed.
+/// - [`Importer::version`] declares the importer's logic version. Bump this
+///   when the import algorithm changes — every dependent asset will reimport
+///   on the next run without anyone having to touch source files.
 pub trait Importer: Send + Sync + 'static {
     fn extensions(&self) -> &[&str];
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError>;
+
+    /// Well-known sibling files that influence this import. Default: no extras.
+    /// Importers that consume sidecars override this to return the sidecar
+    /// path when it exists. Files that do not exist may be returned — the
+    /// pipeline filters them out before hashing.
+    fn input_files_for(&self, _source: &Path) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    /// Importer logic version. Bumping invalidates every cached artifact
+    /// produced by this importer. Default: `"1"`.
+    fn version(&self) -> &'static str {
+        "1"
+    }
 }
 
 #[cfg(test)]
@@ -235,35 +326,61 @@ mod tests {
     }
 
     #[test]
+    fn importer_default_version_is_one() {
+        let importer = CopyImporter;
+        assert_eq!(importer.version(), "1");
+    }
+
+    #[test]
+    fn importer_default_input_files_is_empty() {
+        let importer = CopyImporter;
+        let inputs = importer.input_files_for(Path::new("/tmp/anything.bin"));
+        assert!(inputs.is_empty());
+    }
+
+    #[test]
     fn import_context_can_be_created() {
-        let ctx = ImportContext {
-            asset_id: AssetId::new(),
-            source_path: "assets/test.bin".to_string(),
-            cache_dir: ".acacia-cache".to_string(),
-            dependencies: vec![],
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: HashMap::new(),
-        };
+        let ctx = ImportContext::new(AssetId::new(), "assets/test.bin", ".acacia-cache");
         assert_eq!(ctx.source_path, "assets/test.bin");
         assert_eq!(ctx.cache_dir, ".acacia-cache");
         assert!(ctx.dependencies.is_empty());
+        assert!(ctx.input_files.is_empty());
+        assert_eq!(ctx.active_profile.name, "desktop");
+    }
+
+    #[test]
+    fn import_context_cache_path_includes_profile_directory() {
+        let id = AssetId::new();
+        let ctx = ImportContext::new(id, "src.bin", "/tmp/cache");
+        let path = ctx.cache_path(id);
+        assert!(
+            path.contains("/desktop/"),
+            "cache path must contain the profile name: {path}"
+        );
+    }
+
+    #[test]
+    fn import_context_add_input_file_records_dedup() {
+        let mut ctx = ImportContext::new(AssetId::new(), "src.bin", "/tmp/cache");
+        let path = PathBuf::from("src.bin.spriteimport");
+        ctx.add_input_file(path.clone());
+        ctx.add_input_file(path.clone());
+        assert_eq!(ctx.input_files.len(), 1);
+        assert_eq!(ctx.input_files[0], path);
     }
 
     #[test]
     fn import_context_resolves_asset_references_by_project_path() {
         let texture_id = AssetId::new();
-        let mut asset_ids_by_path = HashMap::new();
-        asset_ids_by_path.insert("textures/hair.png".to_string(), texture_id);
-        let ctx = ImportContext {
-            asset_id: AssetId::new(),
-            source_path: "/project/assets/models/hero.fbx".to_string(),
-            cache_dir: ".acacia-cache".to_string(),
-            dependencies: vec![],
-            asset_dir: Some("/project/assets".to_string()),
-            source_relative_path: Some("models/hero.fbx".to_string()),
-            asset_ids_by_path,
-        };
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            "/project/assets/models/hero.fbx",
+            ".acacia-cache",
+        );
+        ctx.asset_dir = Some("/project/assets".to_string());
+        ctx.source_relative_path = Some("models/hero.fbx".to_string());
+        ctx.asset_ids_by_path
+            .insert("textures/hair.png".to_string(), texture_id);
 
         assert_eq!(
             ctx.resolve_asset_reference("project://assets/textures/hair.png"),

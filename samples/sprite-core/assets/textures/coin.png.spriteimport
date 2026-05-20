@@ -1,0 +1,8 @@
+
+[sprite]
+mode = "automatic"
+pixels_per_unit = 100.0
+
+[sprite.automatic]
+min_alpha = 1
+trim = true

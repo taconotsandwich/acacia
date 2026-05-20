@@ -86,7 +86,13 @@ impl Importer for FbxImporter {
             (Vec::new(), Vec::new())
         };
 
-        fs::create_dir_all(&ctx.cache_dir)?;
+        // The pipeline routes outputs through `ctx.cache_path`, which
+        // includes the active profile name. Use any subasset (or the primary)
+        // cache path's parent to create the on-disk directory.
+        let primary_cache_path = ctx.cache_path(ctx.asset_id);
+        if let Some(parent) = std::path::Path::new(&primary_cache_path).parent() {
+            fs::create_dir_all(parent)?;
+        }
 
         let mut outputs = Vec::new();
         let mut primary_written = false;
@@ -4025,17 +4031,15 @@ alpha_mode = "cutoff:0.35"
         )
         .unwrap();
 
-        let mut asset_ids_by_path = HashMap::new();
-        asset_ids_by_path.insert("textures/hair.png".to_string(), texture_id);
-        let ctx = ImportContext {
-            asset_id: AssetId::new(),
-            source_path: fbx_path.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: vec![],
-            asset_dir: Some(asset_dir.to_string_lossy().to_string()),
-            source_relative_path: Some("models/hero.fbx".to_string()),
-            asset_ids_by_path,
-        };
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            fbx_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
+        ctx.source_relative_path = Some("models/hero.fbx".to_string());
+        ctx.asset_ids_by_path
+            .insert("textures/hair.png".to_string(), texture_id);
 
         let settings = FbxImportSettings::load(&fbx_path, &ctx).expect("load settings");
         let hair = settings.material_settings("Hair").expect("hair material");
@@ -4065,15 +4069,13 @@ albedo_texture = "textures/missing.png"
         )
         .unwrap();
 
-        let ctx = ImportContext {
-            asset_id: AssetId::new(),
-            source_path: fbx_path.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: vec![],
-            asset_dir: Some(asset_dir.to_string_lossy().to_string()),
-            source_relative_path: Some("models/hero.fbx".to_string()),
-            asset_ids_by_path: HashMap::new(),
-        };
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            fbx_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
+        ctx.source_relative_path = Some("models/hero.fbx".to_string());
 
         let err =
             FbxImportSettings::load(&fbx_path, &ctx).expect_err("missing texture should fail");
@@ -4103,15 +4105,11 @@ albedo_texture = "textures/missing.png"
         let bad_path = test_dir.join("not_an_fbx.fbx");
         fs::write(&bad_path, b"this is not a valid FBX file").unwrap();
 
-        let mut ctx = ImportContext {
-            asset_id: AssetId::new(),
-            source_path: bad_path.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: vec![],
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: HashMap::new(),
-        };
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            bad_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let importer = FbxImporter;
         let result = importer.import(&mut ctx);
@@ -4292,15 +4290,11 @@ albedo_texture = "textures/missing.png"
         fs::write(&fbx_path, &fbx_bytes).unwrap();
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: fbx_path.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: vec![],
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: HashMap::new(),
-        };
+            fbx_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let importer = FbxImporter;
         let result = importer.import(&mut ctx).expect("import should succeed");

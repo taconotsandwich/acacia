@@ -4,11 +4,13 @@ expression: sorted_manifest
 ---
 [[entries]]
 asset_id = "00000000-0000-0000-0000-000000000001"
-source_hash = "f2d722bda3e770bf"
+profile_name = "desktop"
+input_fingerprint = "<redacted>"
 output_hash = "f2d722bda3e770bf"
 dependencies = []
 [[entries]]
 asset_id = "00000000-0000-0000-0000-000000000002"
-source_hash = "408556e419c52ee1"
+profile_name = "desktop"
+input_fingerprint = "<redacted>"
 output_hash = "408556e419c52ee1"
 dependencies = []

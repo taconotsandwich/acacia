@@ -1,0 +1,8 @@
+
+[sprite]
+mode = "grid"
+pixels_per_unit = 100.0
+
+[sprite.grid]
+cell_size = [16, 16]
+name_prefix = "tile"

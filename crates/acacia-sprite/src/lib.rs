@@ -4,6 +4,8 @@
 //! build rendering on top of:
 //! - [`Camera2D`] + orthographic projection sync system
 //! - Asset type definitions: [`Sprite`], [`TextureAtlas`], [`SpriteAnimation`]
+//! - Stored types and TOML loaders bridging on-disk artifacts to runtime
+//!   handles (see [`loader::SpriteLoader`])
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
 //! - Resources: [`SortLayers`], [`PixelsPerUnit`], [`ScreenSize`],
 //!   [`VisibilityBitset2D`]
@@ -13,6 +15,7 @@
 //! sort-key encoding, and shaders ship later with `2d/sprite`.
 
 pub mod camera2d;
+pub mod loader;
 pub mod plugin;
 pub mod rect2;
 pub mod sort;
@@ -24,10 +27,15 @@ pub use camera2d::{
     world_to_screen, Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR,
     DEFAULT_PIXELS_PER_UNIT, DEFAULT_ZOOM,
 };
+pub use loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
 pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 pub use sort::{IsometricSort, ParallaxLayer, SortLayers, YSort};
-pub use sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAnimation, TextureAtlas};
+pub use sprite_asset::{
+    AtlasSpriteEntry, ColorSpace, PlaybackDirection, Sprite, SpriteAnimation, SpriteFilter,
+    SpriteMesh, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteAnimation,
+    StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
+};
 pub use visibility::VisibilityBitset2D;
 
 /// Frame-based sprite animation loop mode. Re-exported from `acacia-animation`

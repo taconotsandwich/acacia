@@ -337,8 +337,13 @@ dependencies = [
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-sprite",
+ "crunch",
  "ctt",
+ "earcutr",
  "flume",
+ "glam 0.30.10",
+ "glob",
  "hound",
  "image",
  "insta",
@@ -766,13 +771,29 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-image",
  "acacia-loader",
  "acacia-render",
  "glam 0.30.10",
  "insta",
  "proptest",
  "serde",
+ "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-sprite-core-sample"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-image",
+ "acacia-import",
+ "acacia-loader",
+ "acacia-sprite",
+ "image",
+ "toml",
 ]
 
 [[package]]
@@ -1706,6 +1727,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28"
 
 [[package]]
+name = "crunch"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0dc013e70da3bfe5b552de26a1f34ecf67d61ea811251d2bf75c1324a1ecb425"
+
+[[package]]
 name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1971,6 +1998,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cd1511a7b6a56299bd043a9c167a6d2bfb37bf84a6dfceaba651168adfb43c87"
 dependencies = [
  "dtoa",
+]
+
+[[package]]
+name = "earcutr"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "afc28d89ac6cb489f679fcf51aaa62b4667bb0fb73a30f1d4d23949069707c07"
+dependencies = [
+ "itertools 0.14.0",
+ "num-traits",
 ]
 
 [[package]]

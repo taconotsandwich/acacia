@@ -97,10 +97,7 @@ pub fn save_node(
             // derived at runtime and should not be persisted.
             if matches!(
                 descriptor.name,
-                "LocalTransform"
-                    | "GlobalTransform"
-                    | "LocalTransform2D"
-                    | "GlobalTransform2D"
+                "LocalTransform" | "GlobalTransform" | "LocalTransform2D" | "GlobalTransform2D"
             ) {
                 continue;
             }

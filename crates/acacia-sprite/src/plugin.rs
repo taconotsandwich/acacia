@@ -9,8 +9,10 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::Phase;
+use acacia_loader::AssetServer;
 
 use crate::camera2d::{sync_camera2d_projection_system, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
 use crate::sort::{IsometricSort, ParallaxLayer, SortLayers, YSort};
 use crate::visibility::VisibilityBitset2D;
 
@@ -42,6 +44,18 @@ impl Plugin for SpritePlugin {
         }
         if app.world.get_resource::<VisibilityBitset2D>().is_none() {
             app.add_resource(VisibilityBitset2D::new());
+        }
+
+        // Ensure AssetServer exists and register the sprite loaders so cache
+        // files emitted by the importer can be loaded into runtime handles.
+        if app.world.get_resource::<AssetServer>().is_none() {
+            app.add_resource(AssetServer::new());
+        }
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(SpriteLoader);
+            server.register_loader(TextureAtlasLoader);
+            server.register_loader(SpriteAnimationLoader);
         }
 
         // Propagation runs as an exclusive system in `PreRender`, mirroring

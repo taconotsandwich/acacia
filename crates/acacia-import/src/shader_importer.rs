@@ -27,9 +27,15 @@ impl Importer for ShaderImporter {
             ));
         }
 
-        let output_filename = format!("{}.shader", ctx.asset_id);
-        let output_path = Path::new(&ctx.cache_dir).join(&output_filename);
-        fs::create_dir_all(&ctx.cache_dir)?;
+        // Compose the per-profile cache directory from `ctx.cache_path` and
+        // swap the default `.bin` extension for `.shader`.
+        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin_path = Path::new(&cache_bin);
+        let cache_parent = cache_bin_path
+            .parent()
+            .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
+        let output_path = cache_parent.join(format!("{}.shader", ctx.asset_id));
+        fs::create_dir_all(cache_parent)?;
         fs::write(&output_path, source_text.as_bytes())?;
 
         let output_hash = hash_file(&output_path)?;
@@ -72,15 +78,11 @@ mod tests {
         fs::write(&source_file, shader_src).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = ShaderImporter
             .import(&mut ctx)
@@ -103,15 +105,11 @@ mod tests {
         fs::write(&source_file, "   ").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext {
+        let mut ctx = ImportContext::new(
             asset_id,
-            source_path: source_file.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: std::collections::HashMap::new(),
-        };
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
 
         let result = ShaderImporter.import(&mut ctx);
         assert!(result.is_err(), "empty shader should fail");

@@ -38,7 +38,10 @@ fn plugins_2d_registers_all_2d_components() {
     app.world.add_component(entity, IsometricSort);
     app.world.add_component(entity, ParallaxLayer::default());
 
-    assert!(app.world.get_component::<LocalTransform2D>(entity).is_some());
+    assert!(app
+        .world
+        .get_component::<LocalTransform2D>(entity)
+        .is_some());
     assert!(app.world.get_component::<Camera2D>(entity).is_some());
     assert!(app.world.get_component::<YSort>(entity).is_some());
 }
