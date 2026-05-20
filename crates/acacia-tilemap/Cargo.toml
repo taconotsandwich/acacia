@@ -19,4 +19,5 @@ toml.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+naga = { version = "24", features = ["wgsl-in"] }
 proptest.workspace = true

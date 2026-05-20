@@ -832,6 +832,7 @@ dependencies = [
  "acacia-sprite",
  "bytemuck",
  "glam 0.30.10",
+ "naga",
  "proptest",
  "serde",
  "toml",
