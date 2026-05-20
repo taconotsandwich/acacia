@@ -826,6 +826,7 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
  "acacia-loader",
  "acacia-node",
  "acacia-render",
@@ -837,6 +838,7 @@ dependencies = [
  "serde",
  "toml",
  "tracing",
+ "wgpu",
 ]
 
 [[package]]

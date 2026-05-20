@@ -23,6 +23,7 @@ use acacia_render::RenderPipeline;
 
 use crate::frame_prep::{prepare_tilemap_frame_system, TilemapPreparedFrame};
 use crate::render_feature::TilemapRenderFeature;
+use crate::render_resources::register_lazy_init_system;
 
 pub struct TilemapRenderPlugin;
 
@@ -39,6 +40,9 @@ impl Plugin for TilemapRenderPlugin {
         if app.world.get_resource::<TilemapPreparedFrame>().is_none() {
             app.add_resource(TilemapPreparedFrame::new());
         }
+        // Lazy GPU pipeline init (EarlyUpdate). Safely no-ops without
+        // `GpuDevice` / `RenderTargetSettings`.
+        register_lazy_init_system(app);
         // PreRender so the prepared frame is ready before the render-graph
         // execute walk. Matches `SpriteRenderPlugin::register_frame_prep_system`.
         app.add_exclusive_system(Phase::PreRender, prepare_tilemap_frame_system);

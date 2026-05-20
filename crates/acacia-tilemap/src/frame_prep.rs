@@ -18,6 +18,7 @@
 use acacia_core::{AssetId, ComponentTypeId, Resource};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
+use acacia_gpu::TextureHandle;
 use acacia_loader::Handle;
 use acacia_sprite::{
     camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize},
@@ -68,6 +69,10 @@ pub struct CollectedTilemap {
     pub tile_buffer: Vec<u32>,
     /// Atlas this tilemap renders against. Bound to the per-draw atlas slot.
     pub atlas_asset: acacia_core::AssetId,
+    /// GPU texture handle for the atlas. `None` means the atlas asset is
+    /// loaded but its texture upload hasn't completed; the render feature
+    /// skips draws in this case (mirrors `acacia-sprite::CollectedSprite`).
+    pub atlas_texture: Option<TextureHandle>,
     /// Per-frame dense atlas index (also encoded into `sort_key`).
     pub atlas_index: u32,
     /// Convenience access to the tileset handle. Re-emitted so the consuming
@@ -129,6 +134,7 @@ pub fn prepare_tilemap(
         info,
         tile_buffer,
         atlas_asset: tileset.atlas.id(),
+        atlas_texture: atlas.gpu_texture,
         atlas_index,
         tileset: tilemap.tileset.clone(),
     })

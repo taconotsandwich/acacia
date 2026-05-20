@@ -34,9 +34,11 @@
 pub mod frame_prep;
 pub mod hydration;
 pub mod loader;
+pub mod pipeline;
 pub mod plugin;
 pub mod render_feature;
 pub mod render_plugin;
+pub mod render_resources;
 pub mod sort;
 pub mod tile_data;
 pub mod tilemap;
@@ -50,9 +52,14 @@ pub use frame_prep::{
 };
 pub use hydration::hydrate_tilemap_tiles_system;
 pub use loader::TilesetLoader;
+pub use pipeline::{
+    compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
+    TilemapPipelineDescriptor,
+};
 pub use plugin::TilemapPlugin;
 pub use render_feature::{TilemapRenderFeature, TILEMAP_FEATURE_ID};
 pub use render_plugin::TilemapRenderPlugin;
+pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};
 pub use tilemap::{OutOfBounds, TileDataLenMismatch, Tilemap};

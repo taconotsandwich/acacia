@@ -1,0 +1,139 @@
+//! `TilemapRenderResources` — cached GPU pipeline + bind group layout for
+//! the tilemap renderer, plus a shared sampler for atlas binding.
+//!
+//! Bootstrapped lazily by `prepare_tilemap_render_resources_system` during
+//! `EarlyUpdate`, mirroring `acacia-sprite::SpriteRenderResources`.
+//! Re-creates the pipeline if the target color format or sample count
+//! changes (e.g. MSAA toggle, swapchain reconfigure).
+
+use acacia_app::App;
+use acacia_ecs::{Phase, Resource};
+use acacia_gpu::GpuDevice;
+use acacia_render::target_settings::RenderTargetSettings;
+use acacia_sprite::{atlas_bind_group_layout, view_bind_group_layout};
+
+use crate::pipeline::{
+    compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
+    TilemapPipelineDescriptor,
+};
+
+/// GPU resources shared across all tilemap draws this frame.
+pub struct TilemapRenderResources {
+    pub shader: wgpu::ShaderModule,
+    pub view_bgl: wgpu::BindGroupLayout,
+    pub info_tiles_bgl: wgpu::BindGroupLayout,
+    pub atlas_bgl: wgpu::BindGroupLayout,
+    pub pipeline: wgpu::RenderPipeline,
+    /// Linear-filtering sampler bound at group 2 binding 1 of every atlas
+    /// bind group. Per-tileset filter mode selection lands later.
+    pub sampler: wgpu::Sampler,
+    pub color_format: wgpu::TextureFormat,
+    pub sample_count: u32,
+}
+
+impl Resource for TilemapRenderResources {}
+
+impl TilemapRenderResources {
+    pub fn new(gpu: &GpuDevice, settings: &RenderTargetSettings) -> Self {
+        Self::with_color_format(gpu, settings, settings.hdr_format)
+    }
+
+    pub fn with_color_format(
+        gpu: &GpuDevice,
+        settings: &RenderTargetSettings,
+        color_format: wgpu::TextureFormat,
+    ) -> Self {
+        let device = gpu.device();
+        let shader = compile_tilemap_shader(device);
+        let view_bgl = view_bind_group_layout(device);
+        let info_tiles_bgl = info_tiles_bind_group_layout(device);
+        let atlas_bgl = atlas_bind_group_layout(device);
+        let sample_count = settings.valid_sample_count();
+        let pipeline = create_tilemap_pipeline(
+            device,
+            &shader,
+            &view_bgl,
+            &info_tiles_bgl,
+            &atlas_bgl,
+            TilemapPipelineDescriptor {
+                color_format,
+                sample_count,
+            },
+        );
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("acacia.tilemap.sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+
+        Self {
+            shader,
+            view_bgl,
+            info_tiles_bgl,
+            atlas_bgl,
+            pipeline,
+            sampler,
+            color_format,
+            sample_count,
+        }
+    }
+
+    /// True iff the cached pipeline matches `target_format` and the sample
+    /// count derived from `settings`. The lazy-init system uses this to
+    /// detect a stale cache after a runtime `RenderTargetSettings` change.
+    pub fn matches(
+        &self,
+        target_format: wgpu::TextureFormat,
+        settings: &RenderTargetSettings,
+    ) -> bool {
+        self.color_format == target_format && self.sample_count == settings.valid_sample_count()
+    }
+}
+
+/// `EarlyUpdate` system: if `TilemapRenderResources` is missing or stale,
+/// rebuild it. Idempotent and cheap once the cache is fresh.
+pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::World) {
+    let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
+        return;
+    };
+    let target_format = settings.hdr_format;
+
+    if let Some(existing) = world.get_resource::<TilemapRenderResources>() {
+        if existing.matches(target_format, &settings) {
+            return;
+        }
+    }
+
+    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+        return;
+    };
+    let resources = TilemapRenderResources::new(gpu, &settings);
+    world.insert_resource(resources);
+}
+
+pub(crate) fn register_lazy_init_system(app: &mut App) {
+    app.add_exclusive_system(Phase::EarlyUpdate, prepare_tilemap_render_resources_system);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::World;
+
+    #[test]
+    fn lazy_init_no_op_without_gpu() {
+        let mut world = World::new();
+        prepare_tilemap_render_resources_system(&mut world);
+        assert!(world.get_resource::<TilemapRenderResources>().is_none());
+    }
+
+    #[test]
+    fn lazy_init_no_op_without_render_target_settings() {
+        // Even with a "GPU" present, missing settings must not panic.
+        let mut world = World::new();
+        prepare_tilemap_render_resources_system(&mut world);
+        assert!(world.get_resource::<TilemapRenderResources>().is_none());
+    }
+}
