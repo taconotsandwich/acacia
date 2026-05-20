@@ -1,0 +1,7 @@
+
+[sprite]
+mode = "polygon"
+pixels_per_unit = 100.0
+
+[sprite.polygon]
+sides = 6

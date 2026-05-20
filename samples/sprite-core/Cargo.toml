@@ -1,0 +1,18 @@
+[package]
+name = "acacia-sprite-core-sample"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "acacia-sprite-core"
+path = "src/main.rs"
+
+[dependencies]
+acacia-asset = { path = "../../crates/acacia-asset" }
+acacia-core = { path = "../../crates/acacia-core" }
+acacia-image = { path = "../../crates/acacia-image" }
+acacia-import = { path = "../../crates/acacia-import" }
+acacia-loader = { path = "../../crates/acacia-loader" }
+acacia-sprite = { path = "../../crates/acacia-sprite" }
+image = { workspace = true }
+toml = { workspace = true }
