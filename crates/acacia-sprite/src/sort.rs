@@ -11,33 +11,38 @@ use glam::Vec2;
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
 /// screen" and renders in front.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component,
+)]
 pub struct YSort;
 
 /// Marker component: sort by `position.x + position.y` (or a project-configured
 /// projection) for isometric scenes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component,
+)]
 pub struct IsometricSort;
 
 /// Parallax scrolling: the `PreRender` system in `2d/sprite` offsets the
 /// entity's `GlobalTransform2D.position` by `(camera_position * scroll_factor)`
 /// to simulate depth via differential scroll speeds.
+///
+/// This first-slice implementation only differentially scrolls the layer; it
+/// does not yet tile/wrap when the camera leaves the layer's authored bounds.
+/// A `repeat` field will return alongside the wrap-mode and instance-
+/// duplication logic in a later slice.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct ParallaxLayer {
     /// Multiplier on camera movement. `1.0` moves with the camera (no
     /// parallax); `0.0` is fixed (background card); `< 1.0` appears farther
     /// (background); `> 1.0` appears closer (foreground foliage).
     pub scroll_factor: Vec2,
-    /// Tile horizontally / vertically when the camera leaves the layer's
-    /// authored bounds.
-    pub repeat: bool,
 }
 
 impl Default for ParallaxLayer {
     fn default() -> Self {
         Self {
             scroll_factor: Vec2::ONE,
-            repeat: false,
         }
     }
 }
@@ -143,10 +148,9 @@ mod tests {
     }
 
     #[test]
-    fn parallax_default_is_one_one_no_repeat() {
+    fn parallax_default_scroll_factor_is_one_one() {
         let p = ParallaxLayer::default();
         assert_eq!(p.scroll_factor, Vec2::ONE);
-        assert!(!p.repeat);
     }
 
     #[test]
