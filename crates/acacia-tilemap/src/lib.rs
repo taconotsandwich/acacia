@@ -1,17 +1,35 @@
 //! Tilemap rendering and collision for Acacia.
 //!
-//! Foundation scaffold. The `Tilemap` component, `Tileset` asset,
-//! storage-buffer-backed render pass, greedy collision merge, and Tiled
-//! `.tmx`/`.tmj` importer land in the `2d/tilemap` and `2d/tiled-import`
-//! branches.
+//! Shipped so far on this branch:
+//! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`] (+ stored
+//!   siblings)
+//! - TOML cache loader: [`TilesetLoader`]
+//!
+//! Pending in later commits on this branch:
+//! - `Tilemap` component, `TileData` binary loader, node descriptor
+//! - Storage-buffer-backed render pass with visible-range culling
+//! - `TilemapPlugin` / `TilemapRenderPlugin` wiring
+//!
+//! The greedy collision merge that emits `Collider2D::Box` shapes waits on
+//! the `acacia-physics2d` runtime. The Tiled `.tmx`/`.tmj` importer is a
+//! separate branch.
+
+pub mod loader;
+pub mod tileset;
+
+pub use loader::TilesetLoader;
+pub use tileset::{
+    StoredTileCollision, StoredTileDef, StoredTileset, TileCollision, TileDef, Tileset,
+};
 
 use acacia_app::{App, Plugin};
 
-/// Plugin scaffold for the tilemap subsystem.
+/// Plugin scaffold for the tilemap subsystem. Fully wired in a later commit
+/// on this branch; included now so dependents continue to compile.
 pub struct TilemapPlugin;
 
 impl Plugin for TilemapPlugin {
     fn build(&self, _app: &mut App) {
-        // Intentionally empty in the foundation branch.
+        // Intentionally empty — final wiring lands with the render plugin.
     }
 }

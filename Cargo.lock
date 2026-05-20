@@ -825,8 +825,12 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-loader",
  "acacia-sprite",
  "glam 0.30.10",
+ "proptest",
+ "serde",
+ "toml",
 ]
 
 [[package]]
