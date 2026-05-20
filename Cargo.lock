@@ -810,6 +810,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
+ "acacia-light2d",
  "acacia-loader",
  "acacia-node",
  "acacia-render",

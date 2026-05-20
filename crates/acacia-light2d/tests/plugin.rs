@@ -195,6 +195,25 @@ fn light2d_render_feature_registers_when_pipeline_present() {
     );
 }
 
+/// Phase 3 contract: the light2d render feature `requires` both
+/// `sprite_color` AND `sprite_normal` (the latter is the normal-map MRT
+/// attachment the sprite pass emits when `Light2DActive` is in the world).
+#[test]
+fn light2d_render_feature_requires_sprite_color_and_normal() {
+    use acacia_render::feature::{PipelineSlot, RenderFeature};
+
+    let feature = acacia_light2d::Light2DRenderFeature;
+    let requires = feature.requires();
+    assert!(
+        requires.contains(&PipelineSlot::Color("sprite_color".into())),
+        "light2d feature must require sprite_color; got {requires:?}"
+    );
+    assert!(
+        requires.contains(&PipelineSlot::Color("sprite_normal".into())),
+        "light2d feature must require sprite_normal (Phase 3 MRT contract); got {requires:?}"
+    );
+}
+
 /// Without a `RenderPipeline` the plugin must not panic — headless builds skip GPU setup.
 #[test]
 fn light2d_no_panic_without_render_pipeline() {

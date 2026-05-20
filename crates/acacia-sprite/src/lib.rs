@@ -48,7 +48,9 @@ pub use camera2d::{
     Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_PIXELS_PER_UNIT,
     DEFAULT_ZOOM,
 };
-pub use frame_prep::{PreparedAtlas, SpriteInstanceBuffer, SpritePreparedFrame};
+pub use frame_prep::{
+    PreparedAtlas, SpriteInstanceBuffer, SpriteNormalMapBindings, SpritePreparedFrame,
+};
 pub use instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, vertex_buffer_layout,
     SpriteInstance, INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y,
@@ -56,13 +58,17 @@ pub use instance::{
 pub use loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
 pub use parallax::{parallax_offset_system, ParallaxOffset};
 pub use pipeline::{
-    atlas_bind_group_layout, blend_state_for, compile_sprite_shader, create_sprite_pipeline,
-    quad_vertex_buffer_layout, view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex,
-    ViewUniform, SPRITE_SHADER_SRC, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
+    atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
+    create_sprite_pipeline, normal_bind_group_layout, quad_vertex_buffer_layout,
+    view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex, ViewUniform,
+    SPRITE_LIT_SHADER_SRC, SPRITE_NORMAL_FORMAT, SPRITE_SHADER_SRC, UNIT_QUAD_INDICES,
+    UNIT_QUAD_VERTICES,
 };
 pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
-pub use render_feature::{collect_sprites, CollectedFrame, CollectedSprite, SpriteRenderFeature};
+pub use render_feature::{
+    collect_sprites, CollectedFrame, CollectedSprite, SpriteRenderFeature, SPRITE_NORMAL_TARGET,
+};
 pub use render_plugin::SpriteRenderPlugin;
 pub use render_resources::SpriteRenderResources;
 pub use renderer::{

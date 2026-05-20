@@ -5,7 +5,8 @@
 //
 // Bindings:
 //   group(0) binding(0) — sprite_color texture (sampled)
-//   group(0) binding(1) — sprite_color sampler
+//   group(0) binding(1) — sprite_color sampler (shared with normal)
+//   group(0) binding(2) — sprite_normal texture (sampled)
 //   group(1) binding(0) — LightBuffer2D storage buffer (read-only)
 //
 // Types inlined here; must stay in sync with `GpuLight2D` in
@@ -36,6 +37,7 @@ struct LightBuffer2D {
 
 @group(0) @binding(0) var sprite_color_texture: texture_2d<f32>;
 @group(0) @binding(1) var sprite_color_sampler: sampler;
+@group(0) @binding(2) var sprite_normal_texture: texture_2d<f32>;
 
 @group(1) @binding(0) var<storage, read> light_buffer: LightBuffer2D;
 
@@ -61,6 +63,11 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let sprite = textureSample(sprite_color_texture, sprite_color_sampler, in.uv);
+    // sprite_normal is `Rgba16Float`: the sprite shader writes the normalized
+    // view-space normal directly. Re-normalize to absorb any minor precision
+    // loss across the attachment + sampler.
+    let normal_sample = textureSample(sprite_normal_texture, sprite_color_sampler, in.uv);
+    let view_normal = normalize(normal_sample.xyz);
 
     var lit = vec3<f32>(0.0, 0.0, 0.0);
 
@@ -75,11 +82,18 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             // Ambient: uniform additive tint over the sprite color.
             lit += sprite.rgb * color * intensity;
         } else if light_type == LIGHT_2D_TYPE_DIRECTIONAL {
-            // Directional: without per-pixel normals (Phase 3), the surface
-            // normal is implicitly (0, 0, 1). Any in-plane 2D direction gives
-            // dot(N, -dir_xy_extended) == 0, so we fall back to the same
-            // flat-uniform tint as ambient until normals land in Phase 3.
-            lit += sprite.rgb * color * intensity;
+            // Directional: dot product with per-pixel view-space normal. The
+            // light's `direction_type.xy` is the direction the light travels;
+            // surface lit normal points *toward* the source, so flip the
+            // sign. Lift to 3D with z = 1 (light comes "from above" the 2D
+            // plane, toward the viewer) so a flat sprite normal (0, 0, 1)
+            // still receives directional contribution and normal-mapped
+            // sprites get a meaningful directional gradient.
+            let light_dir_3d = normalize(vec3<f32>(-light.direction_type.x,
+                                                  -light.direction_type.y,
+                                                  1.0));
+            let n_dot_l = max(dot(view_normal, light_dir_3d), 0.0);
+            lit += sprite.rgb * color * intensity * n_dot_l;
         }
         // LIGHT_2D_TYPE_POINT handled in Phase 4.
     }

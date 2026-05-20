@@ -8,13 +8,14 @@
 
 use acacia_app::App;
 use acacia_ecs::Resource;
-use acacia_gpu::GpuDevice;
+use acacia_gpu::{GpuDevice, TextureDescriptor, TextureDimension, TextureHandle, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
 use bytemuck::cast_slice;
 use wgpu::util::DeviceExt;
 
 use crate::pipeline::{
-    atlas_bind_group_layout, compile_sprite_shader, create_sprite_pipeline, view_bind_group_layout,
+    atlas_bind_group_layout, compile_sprite_lit_shader, compile_sprite_shader,
+    create_sprite_pipeline, normal_bind_group_layout, view_bind_group_layout,
     SpritePipelineDescriptor, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 use crate::sprite_asset::AlphaMode;
@@ -23,10 +24,21 @@ use crate::sprite_asset::AlphaMode;
 /// startup (or first frame the GPU is available); reused every frame.
 pub struct SpriteRenderResources {
     pub shader: wgpu::ShaderModule,
+    /// Lit-variant shader module used when the sprite pass runs in MRT mode.
+    /// Compiled at the same time as `shader` so both variants are always
+    /// available without an extra GPU upload at toggle time.
+    pub shader_lit: wgpu::ShaderModule,
     pub view_bgl: wgpu::BindGroupLayout,
     pub atlas_bgl: wgpu::BindGroupLayout,
+    /// Group-2 layout for the normal-map texture + sampler used by the lit
+    /// pipeline. Always created (cheap) so callers can build per-atlas
+    /// normal bind groups without a second resource rebuild when lighting
+    /// gets toggled.
+    pub normal_bgl: wgpu::BindGroupLayout,
     pipeline_premul: wgpu::RenderPipeline,
     pipeline_straight: wgpu::RenderPipeline,
+    pipeline_premul_lit: wgpu::RenderPipeline,
+    pipeline_straight_lit: wgpu::RenderPipeline,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: wgpu::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
@@ -39,6 +51,11 @@ pub struct SpriteRenderResources {
     pub color_format: wgpu::TextureFormat,
     /// MSAA sample count the pipelines were built against.
     pub sample_count: u32,
+    /// 1×1 neutral normal-map texture used for sprites without an authored
+    /// normal map. Encoded as `(0.5, 0.5, 1.0)` so the lit shader's decode
+    /// `(c*2-1)` produces a `(0, 0, 1)` tangent-space normal — i.e. matches
+    /// an unmapped sprite's implicit normal.
+    pub default_normal_texture: TextureHandle,
 }
 
 impl Resource for SpriteRenderResources {}
@@ -62,15 +79,56 @@ impl SpriteRenderResources {
     /// by standalone 2D projects (which target the swapchain format
     /// directly, e.g. `Rgba8UnormSrgb`) and by tests that render to an
     /// offscreen target.
+    ///
+    /// Both unlit and lit pipeline variants are always built. The lit
+    /// variants stay unused if no `Light2DPlugin` is installed; the GPU cost
+    /// is the four small `RenderPipeline` objects and one 1×1 default normal
+    /// texture, paid once per `(color_format, sample_count)` pair.
+    ///
+    /// **Backward-compatible API.** Leaves `default_normal_texture` as
+    /// [`TextureHandle::PLACEHOLDER`]. Callers that need a real allocated
+    /// default normal texture (i.e., the production lazy-init system) must
+    /// use [`Self::with_color_format_in`] which threads the engine's
+    /// `TextureStore` through. Unlit-only test paths that never sample the
+    /// default normal can keep using this constructor unchanged.
     pub fn with_color_format(
         gpu: &GpuDevice,
         settings: &RenderTargetSettings,
         color_format: wgpu::TextureFormat,
     ) -> Self {
         let device = gpu.device();
+        Self::build_inner(device, gpu, settings, color_format, None)
+    }
+
+    /// Build sprite render resources writing the default normal texture into
+    /// the caller-supplied `textures` store. Used by the lazy-init system so
+    /// the default normal handle is registered in the production
+    /// `TextureStore` and downstream bind groups can resolve it.
+    pub fn with_color_format_in(
+        gpu: &GpuDevice,
+        settings: &RenderTargetSettings,
+        color_format: wgpu::TextureFormat,
+        textures: &mut TextureStore,
+    ) -> Self {
+        let device = gpu.device();
+        Self::build_inner(device, gpu, settings, color_format, Some(textures))
+    }
+
+    /// Shared construction path for the two public constructors. Allocates
+    /// the default normal texture when `textures` is `Some`; uses
+    /// [`TextureHandle::PLACEHOLDER`] otherwise.
+    fn build_inner(
+        device: &wgpu::Device,
+        gpu: &GpuDevice,
+        settings: &RenderTargetSettings,
+        color_format: wgpu::TextureFormat,
+        textures: Option<&mut TextureStore>,
+    ) -> Self {
         let shader = compile_sprite_shader(device);
+        let shader_lit = compile_sprite_lit_shader(device);
         let view_bgl = view_bind_group_layout(device);
         let atlas_bgl = atlas_bind_group_layout(device);
+        let normal_bgl = normal_bind_group_layout(device);
         let sample_count = settings.valid_sample_count();
 
         let pipeline_premul = create_sprite_pipeline(
@@ -78,10 +136,12 @@ impl SpriteRenderResources {
             &shader,
             &view_bgl,
             &atlas_bgl,
+            None,
             SpritePipelineDescriptor {
                 color_format,
                 sample_count,
                 alpha_mode: AlphaMode::Premultiplied,
+                lit: false,
             },
         );
         let pipeline_straight = create_sprite_pipeline(
@@ -89,10 +149,38 @@ impl SpriteRenderResources {
             &shader,
             &view_bgl,
             &atlas_bgl,
+            None,
             SpritePipelineDescriptor {
                 color_format,
                 sample_count,
                 alpha_mode: AlphaMode::Straight,
+                lit: false,
+            },
+        );
+        let pipeline_premul_lit = create_sprite_pipeline(
+            device,
+            &shader_lit,
+            &view_bgl,
+            &atlas_bgl,
+            Some(&normal_bgl),
+            SpritePipelineDescriptor {
+                color_format,
+                sample_count,
+                alpha_mode: AlphaMode::Premultiplied,
+                lit: true,
+            },
+        );
+        let pipeline_straight_lit = create_sprite_pipeline(
+            device,
+            &shader_lit,
+            &view_bgl,
+            &atlas_bgl,
+            Some(&normal_bgl),
+            SpritePipelineDescriptor {
+                color_format,
+                sample_count,
+                alpha_mode: AlphaMode::Straight,
+                lit: true,
             },
         );
 
@@ -115,25 +203,48 @@ impl SpriteRenderResources {
             ..Default::default()
         });
 
+        let default_normal_texture = match textures {
+            Some(store) => create_default_normal_texture(gpu, store),
+            None => TextureHandle::PLACEHOLDER,
+        };
+
         Self {
             shader,
+            shader_lit,
             view_bgl,
             atlas_bgl,
+            normal_bgl,
             pipeline_premul,
             pipeline_straight,
+            pipeline_premul_lit,
+            pipeline_straight_lit,
             quad_vertex_buffer,
             quad_index_buffer,
             sampler,
             color_format,
             sample_count,
+            default_normal_texture,
         }
     }
 
-    /// Pick the render pipeline matching the atlas's alpha mode.
+    /// Pick the render pipeline matching the atlas's alpha mode (unlit
+    /// single-target variant). Used when `Light2DPlugin` is absent.
     pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &wgpu::RenderPipeline {
         match alpha_mode {
             AlphaMode::Premultiplied => &self.pipeline_premul,
             AlphaMode::Straight => &self.pipeline_straight,
+        }
+    }
+
+    /// Pick the (alpha-mode, lit?) render pipeline. The lit variants emit a
+    /// second `sprite_normal` color attachment and bind a normal-map at
+    /// group(2); see [`crate::pipeline::SpritePipelineDescriptor::lit`].
+    pub fn pipeline_for_variant(&self, alpha_mode: AlphaMode, lit: bool) -> &wgpu::RenderPipeline {
+        match (alpha_mode, lit) {
+            (AlphaMode::Premultiplied, false) => &self.pipeline_premul,
+            (AlphaMode::Straight, false) => &self.pipeline_straight,
+            (AlphaMode::Premultiplied, true) => &self.pipeline_premul_lit,
+            (AlphaMode::Straight, true) => &self.pipeline_straight_lit,
         }
     }
 
@@ -177,11 +288,77 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
         }
     }
 
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+    if world.get_resource::<GpuDevice>().is_none() {
         return;
+    }
+
+    // If `TextureStore` is in the world (the production renderer / acacia-gpu
+    // init path inserts it) we allocate the default neutral normal texture
+    // inside that store so the render feature can resolve it at bind time.
+    // Without `TextureStore` we fall back to the placeholder handle — that
+    // path is only used by tests that don't exercise the lit pipeline.
+    let resources = if world.get_resource::<TextureStore>().is_some() {
+        let mut textures = world.remove_resource::<TextureStore>().expect(
+            "prepare_sprite_render_resources_system: TextureStore was just confirmed present",
+        );
+        let resources = {
+            let gpu = world.get_resource::<GpuDevice>().unwrap();
+            SpriteRenderResources::with_color_format_in(
+                gpu,
+                &settings,
+                target_format,
+                &mut textures,
+            )
+        };
+        world.insert_resource(textures);
+        resources
+    } else {
+        let gpu = world.get_resource::<GpuDevice>().unwrap();
+        SpriteRenderResources::with_color_format(gpu, &settings, target_format)
     };
-    let resources = SpriteRenderResources::with_color_format(gpu, &settings, target_format);
     world.insert_resource(resources);
+}
+
+/// Allocate a 1×1 neutral normal texture in `textures` and return its
+/// handle. Texel `(128, 128, 255, 255)` decodes to tangent-space normal
+/// `(0, 0, 1)` after the shader's `(c * 2 - 1)` unpack.
+///
+/// `Rgba8Unorm` (not sRGB): normals encode linearly. Setting the texture as
+/// `Rgba8UnormSrgb` would gamma-decode the bytes and produce a non-unit
+/// normal.
+fn create_default_normal_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHandle {
+    let handle = textures.create(
+        gpu,
+        &TextureDescriptor {
+            label: "acacia.sprite.default_normal",
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+        },
+    );
+    let _ = textures.write(
+        gpu,
+        handle,
+        &[128u8, 128, 255, 255],
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    handle
 }
 
 /// Helper to register the lazy-init system. Called from `SpriteRenderPlugin`.

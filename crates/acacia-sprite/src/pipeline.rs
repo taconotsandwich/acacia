@@ -24,6 +24,18 @@ use crate::sprite_asset::AlphaMode;
 /// Source for [`sprite.wgsl`] — embedded into the binary at compile time.
 pub const SPRITE_SHADER_SRC: &str = include_str!("shaders/sprite.wgsl");
 
+/// Source for [`sprite_lit.wgsl`] — the MRT variant emitting color + normal.
+/// Selected at pipeline build time when `Light2DPlugin` is installed.
+///
+/// Two shader strings (one per variant) rather than a single string with
+/// `#ifdef HAS_NORMAL_MAP` guards: the sprite shader is loaded via
+/// `include_str!` + `wgpu::ShaderSource::Wgsl` directly and does not go
+/// through `acacia-shader`'s preprocessor, so `#ifdef` directives would land
+/// unprocessed in the WGSL feed and fail compilation. Wiring the preprocessor
+/// in just for the sprite shader would be a much bigger change than this
+/// phase warrants; two strings is the smaller, more localized fix.
+pub const SPRITE_LIT_SHADER_SRC: &str = include_str!("shaders/sprite_lit.wgsl");
+
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.
 #[repr(C)]
@@ -95,6 +107,17 @@ pub fn compile_sprite_shader(device: &Device) -> ShaderModule {
     })
 }
 
+/// Compile the lit (MRT) variant of the sprite shader. Emits `@location(0)`
+/// color and `@location(1)` float normal (`Rgba16Float`; see
+/// [`SPRITE_NORMAL_FORMAT`]). Used by sprite pipelines built with
+/// `lit: true` when `Light2DPlugin` is installed.
+pub fn compile_sprite_lit_shader(device: &Device) -> ShaderModule {
+    device.create_shader_module(ShaderModuleDescriptor {
+        label: Some("acacia.sprite.shader_lit"),
+        source: ShaderSource::Wgsl(SPRITE_LIT_SHADER_SRC.into()),
+    })
+}
+
 /// Bind group layout for group 0 (per-frame view uniform).
 pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
@@ -136,6 +159,46 @@ pub fn atlas_bind_group_layout(device: &Device) -> BindGroupLayout {
         ],
     })
 }
+
+/// Bind group layout for group 2 (per-atlas normal-map texture + sampler).
+/// Same shape as [`atlas_bind_group_layout`] but used by the lit pipeline
+/// variant. Only created when `Light2DPlugin` is installed; the unlit
+/// pipeline does not include this layout.
+pub fn normal_bind_group_layout(device: &Device) -> BindGroupLayout {
+    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("acacia.sprite.normal_bgl"),
+        entries: &[
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    })
+}
+
+/// Color format used for the `sprite_normal` MRT attachment when the sprite
+/// pass runs in lit mode.
+///
+/// `Rgba16Float`, not the `Rgba8Snorm` quoted in the spec: `Rgba8Snorm` lacks
+/// the `RENDER_ATTACHMENT` capability across most wgpu backends (validated
+/// against the wgpu format table), and the sprite pass needs to *write* to
+/// this texture, not just sample it. `Rgba16Float` is the smallest renderable
+/// format that round-trips a signed-normalized 3-component normal with
+/// enough precision, and matches the existing 3D normal-buffer choice at
+/// `crates/acacia-material/src/pbr_features.rs:50`.
+pub const SPRITE_NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 /// Blend state for the chosen `AlphaMode`. Mirrors the contract documented in
 /// the plan: premultiplied → `(One, OneMinusSrcAlpha)`; straight → `(SrcAlpha,
@@ -179,30 +242,79 @@ pub struct SpritePipelineDescriptor {
     pub sample_count: u32,
     /// Alpha mode → blend state choice.
     pub alpha_mode: AlphaMode,
+    /// Lit variant flag. When `true` the pipeline binds a normal-map
+    /// `BindGroupLayout` at group 2 and writes a second `Rgba16Float` color
+    /// target ([`SPRITE_NORMAL_FORMAT`]) at `@location(1)`. Selected when
+    /// `Light2DPlugin` is installed.
+    pub lit: bool,
 }
 
 /// Build the sprite render pipeline. The caller owns + reuses the result
 /// across draws.
+///
+/// `normal_bgl` is only consulted when `desc.lit == true`; pass `None` for
+/// the unlit pipeline. Passing `None` while `lit == true` is a programmer
+/// error and panics with a clear message.
 pub fn create_sprite_pipeline(
     device: &Device,
     shader: &ShaderModule,
     view_bgl: &BindGroupLayout,
     atlas_bgl: &BindGroupLayout,
+    normal_bgl: Option<&BindGroupLayout>,
     desc: SpritePipelineDescriptor,
 ) -> RenderPipeline {
-    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some("acacia.sprite.pipeline_layout"),
-        bind_group_layouts: &[view_bgl, atlas_bgl],
-        push_constant_ranges: &[],
-    });
+    let label = if desc.lit {
+        "acacia.sprite.pipeline_lit"
+    } else {
+        "acacia.sprite.pipeline"
+    };
+    let layout = if desc.lit {
+        let normal_bgl = normal_bgl.expect("create_sprite_pipeline: lit=true requires normal_bgl");
+        device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("acacia.sprite.pipeline_layout_lit"),
+            bind_group_layouts: &[view_bgl, atlas_bgl, normal_bgl],
+            push_constant_ranges: &[],
+        })
+    } else {
+        device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("acacia.sprite.pipeline_layout"),
+            bind_group_layouts: &[view_bgl, atlas_bgl],
+            push_constant_ranges: &[],
+        })
+    };
 
     let vertex_layouts = [
         quad_vertex_buffer_layout(),
         instance::vertex_buffer_layout(),
     ];
 
+    let color_target = ColorTargetState {
+        format: desc.color_format,
+        blend: Some(blend_state_for(desc.alpha_mode)),
+        write_mask: ColorWrites::ALL,
+    };
+    // The normal target has no blend: each fragment writes its tangent-space
+    // normal directly, replacing whatever was there. Light overlap is
+    // resolved later in the `light2d` pass — there's no need for the sprite
+    // pass to combine normals across draws (the topmost sprite per pixel
+    // owns the normal, matching what the color target does for opaque
+    // sprites and matching the spec).
+    let normal_target = ColorTargetState {
+        format: SPRITE_NORMAL_FORMAT,
+        blend: None,
+        write_mask: ColorWrites::ALL,
+    };
+
+    let lit_targets = [Some(color_target.clone()), Some(normal_target)];
+    let unlit_targets = [Some(color_target)];
+    let targets: &[Option<ColorTargetState>] = if desc.lit {
+        &lit_targets
+    } else {
+        &unlit_targets
+    };
+
     device.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some("acacia.sprite.pipeline"),
+        label: Some(label),
         layout: Some(&layout),
         vertex: VertexState {
             module: shader,
@@ -213,11 +325,7 @@ pub fn create_sprite_pipeline(
         fragment: Some(FragmentState {
             module: shader,
             entry_point: Some("fs_main"),
-            targets: &[Some(ColorTargetState {
-                format: desc.color_format,
-                blend: Some(blend_state_for(desc.alpha_mode)),
-                write_mask: ColorWrites::ALL,
-            })],
+            targets,
             compilation_options: PipelineCompilationOptions::default(),
         }),
         primitive: PrimitiveState {

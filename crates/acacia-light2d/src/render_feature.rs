@@ -36,7 +36,10 @@ impl RenderFeature for Light2DRenderFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("sprite_color".into())]
+        vec![
+            PipelineSlot::Color("sprite_color".into()),
+            PipelineSlot::Color("sprite_normal".into()),
+        ]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
@@ -52,6 +55,7 @@ impl RenderFeature for Light2DRenderFeature {
 
         graph.add_pass("light2d", |b| {
             b.read("sprite_color");
+            b.read("sprite_normal");
             b.write_color("lit_color", format);
 
             b.set_execute_with_world(move |ctx, world, res| {
@@ -65,19 +69,32 @@ impl RenderFeature for Light2DRenderFeature {
                     return;
                 };
 
+                // Resolve both color and normal source textures from the graph.
                 let Some(&sprite_color_id) = res.resource_names.get("sprite_color") else {
                     tracing::warn!("light2d: sprite_color resource not found in graph");
                     return;
                 };
-
+                let Some(&sprite_normal_id) = res.resource_names.get("sprite_normal") else {
+                    tracing::warn!("light2d: sprite_normal resource not found in graph");
+                    return;
+                };
                 let Some(sprite_color_handle) = res.allocations.texture_handle(sprite_color_id)
                 else {
                     tracing::warn!("light2d: sprite_color texture handle missing");
                     return;
                 };
+                let Some(sprite_normal_handle) = res.allocations.texture_handle(sprite_normal_id)
+                else {
+                    tracing::warn!("light2d: sprite_normal texture handle missing");
+                    return;
+                };
 
                 let Ok(sprite_color_view) = res.textures.view(sprite_color_handle) else {
                     tracing::warn!("light2d: sprite_color texture view failed");
+                    return;
+                };
+                let Ok(sprite_normal_view) = res.textures.view(sprite_normal_handle) else {
+                    tracing::warn!("light2d: sprite_normal texture view failed");
                     return;
                 };
 
@@ -90,6 +107,10 @@ impl RenderFeature for Light2DRenderFeature {
                     ..Default::default()
                 });
 
+                // Group 0: 2 textures + 1 sampler (sampler shared between color
+                // and normal since the underlying sprite UVs match — same
+                // viewport-relative attachments). Saves one sampler + one
+                // bind-group slot vs the two-bind-group split.
                 let sprite_bgl =
                     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                         label: Some("light2d_sprite_bgl"),
@@ -112,6 +133,18 @@ impl RenderFeature for Light2DRenderFeature {
                                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                                 count: None,
                             },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 2,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: true,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
                         ],
                     });
 
@@ -126,6 +159,10 @@ impl RenderFeature for Light2DRenderFeature {
                         wgpu::BindGroupEntry {
                             binding: 1,
                             resource: wgpu::BindingResource::Sampler(&sprite_sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::TextureView(sprite_normal_view),
                         },
                     ],
                 });
@@ -204,10 +241,16 @@ mod tests {
     }
 
     #[test]
-    fn feature_requires_sprite_color() {
+    fn feature_requires_sprite_color_and_normal() {
         let feature = Light2DRenderFeature;
         let requires = feature.requires();
-        assert_eq!(requires, vec![PipelineSlot::Color("sprite_color".into())]);
+        assert_eq!(
+            requires,
+            vec![
+                PipelineSlot::Color("sprite_color".into()),
+                PipelineSlot::Color("sprite_normal".into()),
+            ]
+        );
     }
 
     #[test]
@@ -224,9 +267,12 @@ mod tests {
         let mut graph = RenderGraph::new(1920, 1080);
         let world = World::new();
 
-        // The sprite pass must exist before the feature's read("sprite_color") call.
+        // The sprite pass must exist before the feature's read("sprite_color") +
+        // read("sprite_normal") calls. Phase 3 added sprite_normal as a
+        // required upstream attachment.
         graph.add_pass("sprite_forward", |b| {
             b.write_color("sprite_color", wgpu::TextureFormat::Rgba8UnormSrgb);
+            b.write_color("sprite_normal", wgpu::TextureFormat::Rgba16Float);
         });
 
         let feature = Light2DRenderFeature;

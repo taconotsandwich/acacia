@@ -67,6 +67,12 @@ pub struct CollectedSprite {
     /// Alpha mode baked into the atlas at import time. Selects the matching
     /// blend pipeline.
     pub atlas_alpha_mode: crate::sprite_asset::AlphaMode,
+    /// Asset-layer handle to this sprite's optional companion normal map.
+    /// Phase 3: the frame-prep step resolves the handle's GPU texture and
+    /// stuffs it into the matching `PreparedAtlas.normal_texture`. The
+    /// resolver lives in `frame_prep` so the collect path stays pure-CPU
+    /// without depending on the asset's GPU upload state.
+    pub normal_map: Option<acacia_loader::Handle<acacia_image::Image>>,
 }
 
 /// Collect output: sprites sorted ascending by `sort_key`, plus the per-
@@ -351,6 +357,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
                 atlas_asset: sprite.atlas.id(),
                 atlas_texture,
                 atlas_alpha_mode: atlas.alpha_mode,
+                normal_map: sprite.normal_map.clone(),
             },
         ));
     }
@@ -460,6 +467,10 @@ fn clamp_to_i16(value: f32) -> i16 {
     value.clamp(i16::MIN as f32, i16::MAX as f32) as i16
 }
 
+/// Graph-resource name the lit sprite pass writes its second (normal) color
+/// attachment under. Consumed by `acacia-light2d`'s render feature.
+pub const SPRITE_NORMAL_TARGET: &str = "sprite_normal";
+
 /// The render-feature wrapper. Registered with the render graph through
 /// `SpriteRenderPlugin`. Reads the `SpritePreparedFrame` +
 /// `SpriteInstanceBuffer` resources built each frame by
@@ -472,6 +483,14 @@ fn clamp_to_i16(value: f32) -> i16 {
 /// to the window. Set `target` to `"hdr"` to slot the sprite pass into the 3D
 /// HDR chain — sprites then composite over whatever earlier features (opaques,
 /// skybox, etc.) produced before the tonemap/composite stage runs.
+///
+/// **Light2D MRT activation.** When [`acacia_light2d::Light2DActive`] is in
+/// the world, the sprite pass switches to a multi-render-target pipeline
+/// emitting `sprite_color` (the configured `target`) **and** a second
+/// `Rgba8Snorm` `sprite_normal` attachment. The `light2d` render feature
+/// reads both. This costs the pipeline rebuild + one extra texture per
+/// frame; absent `Light2DActive`, the sprite pass is byte-identical to
+/// pre-Phase-3 behavior.
 pub struct SpriteRenderFeature {
     /// Graph resource the `sprite_forward` pass writes its color attachment
     /// into. Defaults to [`FRAME_TARGET_GRAPH_OUTPUT`](acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
@@ -502,6 +521,18 @@ impl SpriteRenderFeature {
     }
 }
 
+/// Returns `true` when the sprite pass should run in lit/MRT mode this
+/// frame. Equivalent to checking that `Light2DActive` is in the world.
+///
+/// Centralized so the `build()` path and `produces()` answer agree, and so
+/// the test suite has a single function to drive in unit tests without
+/// reflecting a `&dyn RenderFeature`.
+fn light2d_active(world: &World) -> bool {
+    world
+        .get_resource::<acacia_light2d::Light2DActive>()
+        .is_some()
+}
+
 impl RenderFeature for SpriteRenderFeature {
     fn id(&self) -> &'static str {
         "acacia::sprite"
@@ -516,7 +547,19 @@ impl RenderFeature for SpriteRenderFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(self.target.to_string())]
+        // The sprite feature always claims to produce the configured `target`
+        // (color) and `sprite_normal`. Whether the second slot actually gets
+        // emitted into the graph at build() time depends on Light2DActive;
+        // produces() can't see the world but validation only complains about
+        // an unsatisfied `requires`, never an "over-produces". The
+        // `sprite_normal` slot is only ever consumed by the light2d render
+        // feature, which itself is only registered when Light2DActive is in
+        // the world — so the conservative-overclaim never reaches a real
+        // graph read without a matching write.
+        vec![
+            PipelineSlot::Color(self.target.to_string()),
+            PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
+        ]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -562,14 +605,22 @@ impl RenderFeature for SpriteRenderFeature {
         }
 
         let target: &str = &self.target;
+        let lit = light2d_active(world);
 
-        graph.add_pass("sprite_forward", |b| {
+        graph.add_pass("sprite_forward", move |b| {
             // Write to the configured target. With LoadOp::Load we composite
             // over whatever earlier features produced; the graph-level clear
             // color (set by `sync_camera2d_clear_color_system` for 2D-only
             // pipelines) drives the first-frame background.
             b.write_color(target, format);
-            b.set_execute_with_world(|ctx, world, res| {
+            if lit {
+                // Phase 3: light2d-active pipeline emits a second color
+                // attachment carrying view-space normals. The light2d
+                // render feature reads this and uses it for per-pixel
+                // directional/point lighting.
+                b.write_color(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT);
+            }
+            b.set_execute_with_world(move |ctx, world, res| {
                 use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
                 use crate::render_resources::SpriteRenderResources;
                 use crate::view_uniform::SpriteViewBuffer;
@@ -651,7 +702,40 @@ impl RenderFeature for SpriteRenderFeature {
                         ],
                     });
                     pass.set_bind_group(1, &atlas_bg, &[]);
-                    pass.set_pipeline(resources.pipeline_for(prepared_atlas.alpha_mode));
+
+                    if lit {
+                        // Resolve the normal-map atlas. The prepare step
+                        // resolves it to the default 1×1 neutral when the
+                        // sprite asset has no normal map. If even that's
+                        // missing (e.g. lazy init not complete), fall
+                        // through to the SpriteRenderResources default.
+                        let normal_handle = prepared_atlas
+                            .normal_texture
+                            .unwrap_or(resources.default_normal_texture);
+                        let Ok(normal_view) = res.textures.view(normal_handle) else {
+                            batch_start = batch_end;
+                            continue;
+                        };
+                        let normal_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: Some("acacia.sprite.normal_bg"),
+                            layout: &resources.normal_bgl,
+                            entries: &[
+                                wgpu::BindGroupEntry {
+                                    binding: 0,
+                                    resource: wgpu::BindingResource::TextureView(normal_view),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 1,
+                                    resource: wgpu::BindingResource::Sampler(&resources.sampler),
+                                },
+                            ],
+                        });
+                        pass.set_bind_group(2, &normal_bg, &[]);
+                    }
+
+                    pass.set_pipeline(
+                        resources.pipeline_for_variant(prepared_atlas.alpha_mode, lit),
+                    );
                     pass.draw_indexed(0..6, 0, (batch_start as u32)..(batch_end as u32));
 
                     batch_start = batch_end;
