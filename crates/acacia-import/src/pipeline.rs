@@ -211,7 +211,8 @@ impl ImportPipeline {
         // Composite fingerprint: source bytes + every declared sibling +
         // importer version + active-profile fingerprint. This is the value
         // that drives reimport decisions.
-        let pre_declared_inputs = self.importers[importer_idx].input_files_for(path);
+        let pre_declared_inputs =
+            self.importers[importer_idx].input_files_for(path, &self.asset_dir);
         let importer_version = self.importers[importer_idx].version();
         let input_fingerprint = compute_input_fingerprint(
             path,
@@ -402,7 +403,7 @@ impl ImportPipeline {
             else {
                 continue;
             };
-            let input_files = importer.input_files_for(&full_path);
+            let input_files = importer.input_files_for(&full_path, &self.asset_dir);
             // `compute_input_fingerprint` calls `hash_file` on the primary
             // source. If the source has been deleted, that call returns
             // `NotFound`, which propagates as an I/O error — matching the
@@ -589,7 +590,7 @@ mod tests {
             &["sidecared"]
         }
 
-        fn input_files_for(&self, source: &Path) -> Vec<PathBuf> {
+        fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
             let sidecar = source.with_extension("sidecared.sidecar");
             if sidecar.exists() {
                 vec![sidecar]

@@ -278,7 +278,13 @@ pub trait Importer: Send + Sync + 'static {
     /// Importers that consume sidecars override this to return the sidecar
     /// path when it exists. Files that do not exist may be returned — the
     /// pipeline filters them out before hashing.
-    fn input_files_for(&self, _source: &Path) -> Vec<PathBuf> {
+    ///
+    /// `asset_dir` is the project's asset root (the directory the pipeline
+    /// walks for sources). Importers that resolve globs against the asset
+    /// root must use it here so the pre-flight fingerprint matches the
+    /// fingerprint computed after `import()` runs; otherwise the importer
+    /// re-runs on every invocation.
+    fn input_files_for(&self, _source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
         Vec::new()
     }
 
@@ -334,7 +340,7 @@ mod tests {
     #[test]
     fn importer_default_input_files_is_empty() {
         let importer = CopyImporter;
-        let inputs = importer.input_files_for(Path::new("/tmp/anything.bin"));
+        let inputs = importer.input_files_for(Path::new("/tmp/anything.bin"), Path::new("/tmp"));
         assert!(inputs.is_empty());
     }
 

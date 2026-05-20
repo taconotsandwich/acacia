@@ -668,6 +668,48 @@ mode = "single"
     fs::remove_dir_all(&cache).ok();
 }
 
+/// A `.spriteatlas` source resolves its inputs via globs declared in the
+/// descriptor. The pre-flight fingerprint check in the pipeline must
+/// pre-resolve those same globs (via `Importer::input_files_for`) so a
+/// no-op reimport finds zero stale assets. Without that override the
+/// importer would re-run on every invocation because pre-flight inputs
+/// would be empty while the manifest entry includes every resolved PNG.
+#[test]
+fn spriteatlas_no_op_reimport_is_silent_when_nothing_changed() {
+    let asset_dir = temp_dir("atlas-noop");
+    let cache_dir = temp_dir("atlas-noop-cache");
+    let buttons_dir = asset_dir.join("ui/buttons");
+    fs::create_dir_all(&buttons_dir).expect("buttons dir");
+    write_solid_png(&buttons_dir.join("a.png"), 8, 8, [255, 0, 0, 255]);
+    write_solid_png(&buttons_dir.join("b.png"), 8, 8, [0, 255, 0, 255]);
+    fs::write(
+        asset_dir.join("ui.spriteatlas"),
+        r#"
+[atlas]
+name = "ui"
+max_size = 128
+padding = 1
+trim = false
+
+[[atlas.sources]]
+path = "ui/buttons/*.png"
+"#,
+    )
+    .expect("descriptor");
+
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    pipeline.import_all().expect("first run");
+    let stale = pipeline.stale_assets().expect("stale check");
+    assert!(
+        stale.is_empty(),
+        ".spriteatlas should not be stale after a no-op reimport: {stale:?}"
+    );
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
 /// Re-running the pipeline against the same project with an unchanged PNG +
 /// sidecar must not redo work (composite fingerprint stable).
 #[test]
