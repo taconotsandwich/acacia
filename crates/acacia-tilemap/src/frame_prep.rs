@@ -1,18 +1,29 @@
-//! CPU-side per-frame preparation for one tilemap layer.
+//! CPU-side per-frame preparation for the tilemap render path.
 //!
-//! The render path uses one draw call per tilemap entity. The CPU prep step
-//! computes the visible tile range, packs the visible slice of the tile grid
-//! into a flat `u32` storage buffer (one entry per visible cell, in
-//! row-major order over the half-open `[min_x..max_x, min_y..max_y]`
-//! rectangle), and builds a `TilemapInfo` uniform with the geometry the
-//! vertex shader needs to position and UV each tile.
+//! Two layers:
+//! - [`prepare_tilemap`] — pure function, one tilemap layer at a time:
+//!   visible-range cull, pack visible-cell slice into a flat `u32` storage
+//!   buffer (row-major over the half-open `[min_x..max_x, min_y..max_y]`
+//!   rectangle), build the `TilemapInfo` uniform, derive a sort key. No
+//!   World access; trivially unit-testable.
+//! - [`prepare_tilemap_frame_system`] — `PreRender` system, runs over the
+//!   whole World: picks the active `Camera2D`, walks every entity with
+//!   `Tilemap + GlobalTransform2D`, drives `prepare_tilemap` for each, and
+//!   stores the sorted result in the [`TilemapPreparedFrame`] resource.
 //!
-//! This module is the pure-logic part of the render path. The GPU buffer
-//! upload, bind group construction, and `draw_indexed` call land in the
-//! render-plugin commit.
+//! The GPU buffer upload, atlas bind group, and `draw` call sit downstream
+//! of `TilemapPreparedFrame` and land on a follow-on branch (see the
+//! `lib.rs` doc comment).
 
+use acacia_core::{AssetId, ComponentTypeId, Resource};
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::world::World;
 use acacia_loader::Handle;
-use acacia_sprite::{Rect2, TextureAtlas};
+use acacia_sprite::{
+    camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize},
+    Rect2, TextureAtlas,
+};
+use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
 use crate::sort::encode_tilemap_sort_key;
@@ -35,7 +46,7 @@ pub const EMPTY_TILE_GPU: u32 = 0xFFFF_FFFF;
 /// `tileset_tile_size_px` is in atlas-pixel units (one full tile in the
 /// packed atlas, used by the shader to compute the per-cell UV rect).
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Pod, Zeroable)]
 pub struct TilemapInfo {
     pub origin: [f32; 2],
     pub tile_world_size: [f32; 2],
@@ -117,10 +128,191 @@ pub fn prepare_tilemap(
         sort_key: encode_tilemap_sort_key(tilemap.sort_layer, tilemap.sort_order, atlas_index),
         info,
         tile_buffer,
-        atlas_asset: tilemap.tileset.id(),
+        atlas_asset: tileset.atlas.id(),
         atlas_index,
         tileset: tilemap.tileset.clone(),
     })
+}
+
+/// Per-frame collected output: every visible tilemap layer ready to draw,
+/// sorted ascending by `sort_key` so the consuming render feature can walk
+/// the slice in painter's order without re-sorting. Stored as a `Resource`
+/// in the World; rebuilt every frame by [`prepare_tilemap_frame_system`].
+#[derive(Debug, Clone, Default)]
+pub struct TilemapPreparedFrame {
+    pub tilemaps: Vec<CollectedTilemap>,
+}
+
+impl Resource for TilemapPreparedFrame {}
+
+impl TilemapPreparedFrame {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn clear(&mut self) {
+        self.tilemaps.clear();
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tilemaps.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.tilemaps.len()
+    }
+}
+
+/// `PreRender` system. Walks every entity with `Tilemap + GlobalTransform2D`,
+/// resolves the referenced `Tileset` + `TextureAtlas` through their loaded
+/// handles, computes the per-tilemap visible range and packed tile buffer,
+/// assigns a per-frame dense atlas index, and stores a sorted list of
+/// [`CollectedTilemap`]s in the [`TilemapPreparedFrame`] resource for the
+/// render feature to consume.
+///
+/// Entities are skipped when:
+/// - The active `Camera2D` is missing.
+/// - The tileset asset isn't loaded yet (placeholder handle / pending load).
+/// - The atlas asset isn't loaded yet.
+/// - The tilemap is degenerate (`size = (0, 0)`) or doesn't intersect the
+///   viewport.
+///
+/// The atlas-index assignment matches `acacia-sprite::collect_sprites`:
+/// atlases are sorted by their stable `AssetId` so identical scenes produce
+/// identical sort keys across runs.
+pub fn prepare_tilemap_frame_system(world: &mut World) {
+    let camera_tid = ComponentTypeId::of::<Camera2D>();
+    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
+    let tilemap_tid = ComponentTypeId::of::<Tilemap>();
+
+    let viewport = match active_viewport(world, camera_tid, transform_tid) {
+        Some(rect) => rect,
+        None => {
+            if let Some(frame) = world.get_resource_mut::<TilemapPreparedFrame>() {
+                frame.clear();
+            }
+            return;
+        }
+    };
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .copied()
+        .unwrap_or_default()
+        .0;
+
+    // Collect every (entity, world_origin) candidate first, so we can release
+    // archetype borrows before we look up assets and mutate the prepared
+    // frame.
+    let mut candidates: Vec<(acacia_core::Entity, Vec2)> = Vec::new();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(tilemap_tid) || !table.has_component(transform_tid) {
+            continue;
+        }
+        for entity in table.entities() {
+            let Some(transform) = world.get_component::<GlobalTransform2D>(*entity) else {
+                continue;
+            };
+            candidates.push((*entity, transform.position));
+        }
+    }
+
+    // First pass: gather distinct loaded atlases by AssetId so we can assign
+    // a deterministic per-frame index. Sort the resulting list by AssetId for
+    // stability across runs.
+    let mut atlas_ids: Vec<AssetId> = candidates
+        .iter()
+        .filter_map(|(entity, _)| {
+            let tilemap = world.get_component::<Tilemap>(*entity)?;
+            let tileset = tilemap.tileset.get()?;
+            tileset.atlas.get().map(|_| tileset.atlas.id())
+        })
+        .collect();
+    atlas_ids.sort_by_key(|id| id.uuid());
+    atlas_ids.dedup();
+
+    let mut prepared = Vec::with_capacity(candidates.len());
+    for (entity, world_origin) in candidates {
+        let Some(tilemap_ref) = world.get_component::<Tilemap>(entity) else {
+            continue;
+        };
+        let tilemap = tilemap_ref.clone();
+        let Some(tileset) = tilemap.tileset.get() else {
+            continue;
+        };
+        let Some(atlas) = tileset.atlas.get() else {
+            continue;
+        };
+        let atlas_index = match atlas_ids.iter().position(|id| *id == tileset.atlas.id()) {
+            Some(i) => i as u32,
+            None => continue,
+        };
+        if let Some(collected) = prepare_tilemap(
+            &tilemap,
+            &tileset,
+            &atlas,
+            atlas_index,
+            world_origin,
+            ppu,
+            viewport,
+        ) {
+            prepared.push(collected);
+        }
+    }
+
+    prepared.sort_unstable_by_key(|c| c.sort_key);
+
+    let frame = match world.get_resource_mut::<TilemapPreparedFrame>() {
+        Some(existing) => existing,
+        None => {
+            world.insert_resource(TilemapPreparedFrame::new());
+            world.resource_mut::<TilemapPreparedFrame>()
+        }
+    };
+    frame.clear();
+    frame.tilemaps.extend(prepared);
+}
+
+/// Pick the active `Camera2D` (highest priority; entity-index tiebreak) and
+/// return its world-space viewport. Returns `None` when no camera is present
+/// or its transform is missing.
+fn active_viewport(
+    world: &World,
+    camera_tid: ComponentTypeId,
+    transform_tid: ComponentTypeId,
+) -> Option<Rect2> {
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .copied()
+        .unwrap_or_default();
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .copied()
+        .unwrap_or_default();
+
+    let mut best: Option<(i32, u32, Camera2D, Vec2)> = None;
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(camera_tid) || !table.has_component(transform_tid) {
+            continue;
+        }
+        for entity in table.entities() {
+            let Some(cam) = world.get_component::<Camera2D>(*entity).copied() else {
+                continue;
+            };
+            let Some(transform) = world.get_component::<GlobalTransform2D>(*entity) else {
+                continue;
+            };
+            let entry = (cam.priority, entity.index(), cam, transform.position);
+            best = Some(match best {
+                None => entry,
+                Some(prev) if entry.0 > prev.0 => entry,
+                Some(prev) if entry.0 == prev.0 && entry.1 < prev.1 => entry,
+                Some(prev) => prev,
+            });
+        }
+    }
+
+    let (_, _, cam, pos) = best?;
+    Some(viewport_rect(&cam, pos, &screen, &ppu))
 }
 
 /// Slice the tilemap's row-major `tiles` array along the half-open `range`,

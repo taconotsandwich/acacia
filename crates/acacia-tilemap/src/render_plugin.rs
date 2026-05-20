@@ -7,8 +7,10 @@
 //! `SpritePlugin` / `SpriteRenderPlugin` split.
 
 use acacia_app::{App, Plugin};
+use acacia_ecs::Phase;
 use acacia_render::RenderPipeline;
 
+use crate::frame_prep::{prepare_tilemap_frame_system, TilemapPreparedFrame};
 use crate::render_feature::TilemapRenderFeature;
 
 pub struct TilemapRenderPlugin;
@@ -23,6 +25,12 @@ impl Plugin for TilemapRenderPlugin {
                  not registered"
             );
         }
+        if app.world.get_resource::<TilemapPreparedFrame>().is_none() {
+            app.add_resource(TilemapPreparedFrame::new());
+        }
+        // PreRender so the prepared frame is ready before the render-graph
+        // execute walk. Matches `SpriteRenderPlugin::register_frame_prep_system`.
+        app.add_exclusive_system(Phase::PreRender, prepare_tilemap_frame_system);
     }
 }
 

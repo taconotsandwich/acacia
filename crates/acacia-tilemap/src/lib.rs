@@ -7,18 +7,27 @@
 //! - [`Tilemap`] component, [`TileData`] binary asset + [`TileDataLoader`]
 //! - Node-file descriptor for `Tilemap`
 //! - Pure-logic visible-tile-range culling ([`visible_tile_range`])
-//! - CPU frame-prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort key,
-//!   `TilemapInfo` uniform, packed visible-tile storage buffer payload)
+//! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
+//!   key, `TilemapInfo` uniform, packed visible-tile storage buffer payload)
+//! - World-level prep system + resource: [`prepare_tilemap_frame_system`]
+//!   writes a sorted [`TilemapPreparedFrame`] each frame, ready for the
+//!   render feature to consume
 //! - Storage-buffer-backed WGSL shader source ([`TILEMAP_SHADER_SRC`])
 //! - [`TilemapPlugin`] (data registration + tile-data hydration)
-//! - [`TilemapRenderPlugin`] + [`TilemapRenderFeature`] (render-graph wiring)
+//! - [`TilemapRenderPlugin`] + [`TilemapRenderFeature`] (render-graph
+//!   wiring + frame-prep system registration)
 //!
-//! Still pending on a follow-on branch:
-//! - The GPU draw machinery — cached pipeline, per-tilemap storage buffer
-//!   upload, atlas bind group, `draw` emission. The render feature is
-//!   registered into the pipeline and adds a `tilemap_forward` pass, but
-//!   the pass's execute body is currently a no-op (mirroring the sprite
-//!   `pipeline → rendering` two-branch split).
+//! The full data path is exercised end-to-end via `App::run_once` in
+//! `tests/end_to_end.rs`: plugin install → component spawn → hydration →
+//! frame prep → sorted `TilemapPreparedFrame`.
+//!
+//! Still pending on a follow-on branch (matching the sprite team's two-
+//! branch split):
+//! - GPU draw emission — wgpu pipeline cache, view/info/atlas bind groups,
+//!   storage-buffer upload, `draw` call. The `tilemap_forward` pass is
+//!   registered in the render graph and the prepared frame is built every
+//!   frame; only the pass execute body is currently a no-op.
+//! - Pixel-snapshot regression test (depends on the GPU pipeline).
 //! - Greedy collision merge — waits on `acacia-physics2d`'s `Collider2D`.
 //! - Tiled `.tmx`/`.tmj` importer — its own branch.
 
@@ -35,7 +44,10 @@ pub mod tilemap_serde;
 pub mod tileset;
 pub mod visible_range;
 
-pub use frame_prep::{prepare_tilemap, CollectedTilemap, TilemapInfo, EMPTY_TILE_GPU};
+pub use frame_prep::{
+    prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap, TilemapInfo,
+    TilemapPreparedFrame, EMPTY_TILE_GPU,
+};
 pub use hydration::hydrate_tilemap_tiles_system;
 pub use loader::TilesetLoader;
 pub use plugin::TilemapPlugin;
