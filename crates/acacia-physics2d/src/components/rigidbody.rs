@@ -53,7 +53,8 @@ pub struct Rigidbody2D {
     pub angular_damping: f32,
     pub freeze_rotation: bool,
     pub freeze_position: BVec2,
-    /// Per-body CCD flag. Reserved in slice A; wired to rapier in slice C.
+    /// Enable continuous-collision detection on this body to prevent
+    /// tunneling at high speed.
     pub ccd_enabled: bool,
     pub mass_override: Option<f32>,
     /// Which physics world this body lives in. Default `World2DId(0)`.

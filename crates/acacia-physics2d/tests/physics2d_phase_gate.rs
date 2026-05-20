@@ -975,3 +975,100 @@ fn physics_material_2d_friction_affects_deceleration() {
         high_friction_drift
     );
 }
+
+// -------------------------------------------------------------------------
+// 14. CCD anti-tunneling — two identical scenarios except one body has
+//     ccd_enabled=true. Both bodies start at x=0 with linvel=(200, 0),
+//     headed for a thin static wall at x=1.0. Without CCD, the body
+//     integrates ≈3.33 units in one tick at dt=1/60 and tunnels straight
+//     through the wall. With CCD, rapier's shape-cast sweep prevents the
+//     overshoot and the body lands on the near side (or stopped on contact).
+// -------------------------------------------------------------------------
+
+#[test]
+fn ccd_prevents_tunneling_through_thin_static_collider() {
+    fn run_scenario(ccd_enabled: bool) -> (f32, bool) {
+        let mut app = new_app();
+
+        // Thin static wall: rect of half-extents (0.05, 1.0) centered at
+        // x = 1.0. Total wall thickness = 0.1 along X.
+        let wall_x: f32 = 1.0;
+        let wall_half_x: f32 = 0.05;
+        let wall = app.world.spawn();
+        app.world.insert(wall, make_static());
+        app.world
+            .insert(wall, Collider2D::rect(Vec2::new(wall_half_x, 1.0)));
+        insert_transform_2d(&mut app.world, wall, Vec2::new(wall_x, 0.0));
+
+        // High-speed dynamic body, gravity off so motion is purely along +X.
+        // Small circle radius so the body fits comfortably on the near side
+        // of the wall when CCD stops it.
+        let ball = app.world.spawn();
+        app.world.insert(
+            ball,
+            Rigidbody2D {
+                gravity_scale: 0.0,
+                linear_damping: 0.0,
+                mass_override: Some(1.0),
+                ccd_enabled,
+                ..Rigidbody2D::default()
+            },
+        );
+        app.world.insert(ball, Collider2D::circle(0.05));
+        insert_transform_2d(&mut app.world, ball, Vec2::ZERO);
+
+        // First tick wires the body into rapier. Then we set its linear
+        // velocity directly (200 units/s along +X) and step once. Naive
+        // integration in 1/60 s would move the body ≈3.33 units — well past
+        // the wall at x = 1.0 — so without CCD the body tunnels through.
+        app.update();
+        app.world
+            .resource_mut::<PhysicsWorlds2D>()
+            .get_mut(World2DId(0))
+            .expect("default world 0 exists")
+            .set_linear_velocity(ball, Vec2::new(200.0, 0.0));
+        app.update();
+
+        let pos_x = app.world.get::<GlobalTransform2D>(ball).unwrap().position.x;
+        let collided = collision_events_for_pair(&app, ball, wall)
+            .iter()
+            .any(|(_, _, k)| *k == "Enter");
+        (pos_x, collided)
+    }
+
+    let (pos_no_ccd, _) = run_scenario(false);
+    let (pos_with_ccd, ccd_collided) = run_scenario(true);
+
+    let wall_far_side = 1.0 + 0.05; // wall_x + wall_half_x
+
+    // Without CCD: a single 1/60 s integration step with v = 200 moves the
+    // body ~3.33 units, so it ends up past the wall's far side.
+    assert!(
+        pos_no_ccd > wall_far_side,
+        "without CCD the body should tunnel through the thin wall (expected x > {}, got x = {})",
+        wall_far_side,
+        pos_no_ccd
+    );
+
+    // With CCD: the body must either stay on the near side of the wall, or
+    // (depending on rapier's CCD behavior) at least register a collision
+    // Enter event. Either condition is sufficient evidence that CCD did its
+    // job — both should not happen for the tunneling case above.
+    let stopped_on_near_side = pos_with_ccd < wall_far_side;
+    assert!(
+        stopped_on_near_side || ccd_collided,
+        "with CCD the body must not tunnel (expected x < {} OR a collision Enter event, got x = {}, collided = {})",
+        wall_far_side,
+        pos_with_ccd,
+        ccd_collided
+    );
+
+    // Sanity that CCD made a measurable difference: the no-CCD body should
+    // end up substantially further along +X than the CCD body.
+    assert!(
+        pos_no_ccd - pos_with_ccd > 0.5,
+        "CCD should hold the body well back of the no-CCD body's tunneled position: no_ccd_x = {}, with_ccd_x = {}",
+        pos_no_ccd,
+        pos_with_ccd
+    );
+}
