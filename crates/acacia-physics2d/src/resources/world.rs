@@ -106,6 +106,14 @@ impl PhysicsWorld2D {
         self.rigid_body_set.get(handle)
     }
 
+    /// Borrow the live rapier `Collider` for an entity, if it has one.
+    /// Useful for external observers (tests, debug overlays) that need to
+    /// read the world-space position of a parented collider.
+    pub fn get_collider(&self, entity: Entity) -> Option<&Collider> {
+        let handle = self.lookup_collider(entity)?;
+        self.collider_set.get(handle)
+    }
+
     /// Mutably borrow the live rapier `RigidBody` for an entity, if it has one.
     pub fn get_body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
         let handle = self.lookup_body(entity)?;
@@ -319,6 +327,71 @@ impl PhysicsWorld2D {
             self.entity_to_collider.insert(entity, ch);
             self.collider_to_entity.insert(ch, entity);
         }
+    }
+
+    /// Attach a `Collider2D`-only child entity's shape as an additional
+    /// collider on a parent body. The child's `LocalTransform2D` (if any) is
+    /// composed with `ColliderProps2D.offset` to position the collider in the
+    /// body's local frame.
+    ///
+    /// If a collider already exists for `child_entity` (re-sync path), only
+    /// the live properties that are cheap to refresh (collision groups,
+    /// translation, rotation, sensor flag, friction, restitution) are
+    /// updated — the underlying rapier shape is preserved. Shape mutations go
+    /// through `rebuild_child_collider`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sync_child_collider(
+        &mut self,
+        child_entity: Entity,
+        body_handle: RigidBodyHandle,
+        collider: &Collider2D,
+        props: Option<&ColliderProps2D>,
+        layers: Option<&Layers2D>,
+        local_pos: Vec2,
+        local_rot: f32,
+        matrix: Option<&CollisionMatrix2D>,
+    ) {
+        if let Some(ch) = self.lookup_collider(child_entity) {
+            // Re-sync the live, cheap fields. Shape stays put.
+            if let Some(col) = self.collider_set.get_mut(ch) {
+                let base_offset = props.map(|p| p.offset).unwrap_or(Vec2::ZERO);
+                col.set_position_wrt_parent(pose_from_pos_angle(
+                    base_offset + local_pos,
+                    local_rot,
+                ));
+                col.set_collision_groups(compute_interaction_groups(layers, matrix));
+                if let Some(props) = props {
+                    col.set_sensor(props.is_trigger);
+                    col.set_friction(props.material.friction);
+                    col.set_restitution(props.material.restitution);
+                }
+            }
+            return;
+        }
+
+        let Some(mut rapier_col) = build_rapier_collider(collider, props, layers, matrix) else {
+            return;
+        };
+        // Compose the child's LocalTransform2D with the props.offset so the
+        // collider lives in the body's local frame at the requested pose.
+        let base_offset = props.map(|p| p.offset).unwrap_or(Vec2::ZERO);
+        rapier_col.set_position_wrt_parent(pose_from_pos_angle(base_offset + local_pos, local_rot));
+
+        let ch =
+            self.collider_set
+                .insert_with_parent(rapier_col, body_handle, &mut self.rigid_body_set);
+        self.entity_to_collider.insert(child_entity, ch);
+        self.collider_to_entity.insert(ch, child_entity);
+    }
+
+    /// Return every entity currently tracked as a child collider in this
+    /// world (i.e., has a `ColliderHandle` but no `RigidBodyHandle`).
+    pub fn tracked_child_collider_entities(&self) -> Vec<Entity> {
+        self.entity_to_collider
+            .keys()
+            .copied()
+            .filter(|e| !self.entity_to_body.contains_key(e))
+            .collect()
     }
 
     /// Apply one force-buffer entry to this world's rapier body for the entity.
