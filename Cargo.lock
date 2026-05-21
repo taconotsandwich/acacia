@@ -732,6 +732,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-tween"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+ "glam 0.30.10",
+ "insta",
+ "proptest",
+ "smallvec",
+]
+
+[[package]]
 name = "acacia-ui"
 version = "0.1.0"
 dependencies = [
