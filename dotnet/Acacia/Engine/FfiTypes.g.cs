@@ -387,6 +387,31 @@ internal struct FfiRigidbody
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenCompleted
+{
+    public uint TweenIdIndex;
+    public uint TweenIdGeneration;
+    public ulong Entity;
+    public ulong CallbackId;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenDebugInfo
+{
+    public uint Index;
+    public uint Generation;
+    public ulong Entity;
+    public byte Property;
+    public byte EaseKind;
+    public byte LoopMode;
+    public byte State;
+    public float Elapsed;
+    public float Duration;
+    public float Delay;
+    public float Progress;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {
     public ulong Bits;
@@ -452,6 +477,8 @@ internal enum StatusCode : int
     InternalError = 5,
     AlreadyExists = 6,
     MissingRequiredComponent = 7,
+    PoolFull = 8,
+    InvalidHandle = 9,
 }
 
 [StructLayout(LayoutKind.Sequential)]

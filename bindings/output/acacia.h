@@ -431,6 +431,8 @@ typedef enum acacia_status_code {
     ACACIA_STATUS_CODE_INTERNAL_ERROR = 5,
     ACACIA_STATUS_CODE_ALREADY_EXISTS = 6,
     ACACIA_STATUS_CODE_MISSING_REQUIRED_COMPONENT = 7,
+    ACACIA_STATUS_CODE_POOL_FULL = 8,
+    ACACIA_STATUS_CODE_INVALID_HANDLE = 9,
 } acacia_status_code;
 
 typedef struct acacia_ffi_color {

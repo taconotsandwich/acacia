@@ -1,0 +1,113 @@
+using System.Numerics;
+
+namespace Acacia.Engine.Tweening;
+
+/// <summary>
+/// Static entry point for creating tweens against an entity's transform.
+/// Returns <see cref="TweenHandle.Invalid"/> when the tween pool is exhausted
+/// or when the target entity has been despawned. Custom float and color tweens
+/// (which require <c>TweenBinding</c>) are deferred to a follow-up commit.
+/// </summary>
+public static class Tween
+{
+    public static TweenHandle Position(EntityRef entity, Vector3 to, float duration)
+    {
+        unsafe
+        {
+            uint index = 0;
+            uint generation = 0;
+            StatusCode status = NativeMethods.acacia_tween_create_position(
+                entity.Inner,
+                to.X, to.Y, to.Z,
+                duration,
+                (IntPtr)(&index),
+                (IntPtr)(&generation));
+            return HandleOrInvalid(status, index, generation, "Tween.Position failed");
+        }
+    }
+
+    public static TweenHandle Rotation(EntityRef entity, Quaternion to, float duration)
+    {
+        unsafe
+        {
+            uint index = 0;
+            uint generation = 0;
+            StatusCode status = NativeMethods.acacia_tween_create_rotation(
+                entity.Inner,
+                to.X, to.Y, to.Z, to.W,
+                duration,
+                (IntPtr)(&index),
+                (IntPtr)(&generation));
+            return HandleOrInvalid(status, index, generation, "Tween.Rotation failed");
+        }
+    }
+
+    public static TweenHandle Scale(EntityRef entity, Vector3 to, float duration)
+    {
+        unsafe
+        {
+            uint index = 0;
+            uint generation = 0;
+            StatusCode status = NativeMethods.acacia_tween_create_scale(
+                entity.Inner,
+                to.X, to.Y, to.Z,
+                duration,
+                (IntPtr)(&index),
+                (IntPtr)(&generation));
+            return HandleOrInvalid(status, index, generation, "Tween.Scale failed");
+        }
+    }
+
+    public static TweenHandle UniformScale(EntityRef entity, float to, float duration)
+    {
+        unsafe
+        {
+            uint index = 0;
+            uint generation = 0;
+            StatusCode status = NativeMethods.acacia_tween_create_uniform_scale(
+                entity.Inner,
+                to,
+                duration,
+                (IntPtr)(&index),
+                (IntPtr)(&generation));
+            return HandleOrInvalid(status, index, generation, "Tween.UniformScale failed");
+        }
+    }
+
+    /// <summary>Kill every live tween targeting the given entity. No-op when the entity has none.</summary>
+    public static void KillAll(EntityRef entity)
+    {
+        StatusCode status = NativeMethods.acacia_tween_kill_all_for_entity(entity.Inner);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Tween.KillAll failed", status));
+    }
+
+    /// <summary>Number of currently-live tweens across all entities.</summary>
+    public static uint ActiveCount
+    {
+        get
+        {
+            unsafe
+            {
+                uint count = 0;
+                StatusCode status = NativeMethods.acacia_tween_active_count((IntPtr)(&count));
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("Tween.ActiveCount failed", status));
+                return count;
+            }
+        }
+    }
+
+    private static TweenHandle HandleOrInvalid(
+        StatusCode status, uint index, uint generation, string message)
+    {
+        if (status == StatusCode.Ok)
+            return new TweenHandle(index, generation);
+        // PoolFull and EntityDead are recoverable: callers get an invalid
+        // handle and continue. Other non-Ok codes are programmer bugs.
+        if (status == StatusCode.PoolFull || status == StatusCode.EntityDead)
+            return TweenHandle.Invalid;
+        throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+}

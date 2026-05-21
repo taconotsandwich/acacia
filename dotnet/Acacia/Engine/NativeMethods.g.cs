@@ -1960,6 +1960,90 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_entity_get_global_rotation(Entity entity, IntPtr @out);
 
+    /// <summary>Initialize the tween pool, registry, completion table, and FFI queue resources. Idempotent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_init(uint capacity);
+
+    /// <summary>Create a position tween from the entity's current LocalTransform.position to (to_x, to_y, to_z).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_create_position(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
+
+    /// <summary>Create a rotation tween (slerp) from the entity's current rotation to the given quaternion.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_create_rotation(Entity entity, float to_x, float to_y, float to_z, float to_w, float duration, IntPtr out_index, IntPtr out_generation);
+
+    /// <summary>Create a non-uniform scale tween from the entity's current LocalTransform.scale to (to_x, to_y, to_z).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_create_scale(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
+
+    /// <summary>Create a uniform scale tween broadcast to every component of LocalTransform.scale.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_create_uniform_scale(Entity entity, float to, float duration, IntPtr out_index, IntPtr out_generation);
+
+    /// <summary>Create an f32 tween at byte_offset inside the named component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_create_float(Entity entity, uint component_type, uint byte_offset, float to, float duration, IntPtr out_index, IntPtr out_generation);
+
+    /// <summary>Create a Vec4 color tween at byte_offset inside the named component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_create_color(Entity entity, uint component_type, uint byte_offset, float to_r, float to_g, float to_b, float to_a, float duration, IntPtr out_index, IntPtr out_generation);
+
+    /// <summary>Set the easing function for a live tween. `ease` must be a valid EaseKind discriminant.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_set_ease(uint index, uint generation, byte ease);
+
+    /// <summary>Set the initial delay (seconds) before interpolation begins.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_set_delay(uint index, uint generation, float delay);
+
+    /// <summary>Configure loop behaviour. mode: 0=Once, 1=Loop, 2=PingPong. count=0 means infinite for Loop and PingPong.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_set_loops(uint index, uint generation, uint count, byte mode);
+
+    /// <summary>Override the tween's start value. The four floats are reinterpreted to match the tween's property variant.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_set_from(uint index, uint generation, float x, float y, float z, float w);
+
+    /// <summary>Pause a running tween. The tween system stops advancing elapsed time.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_pause(uint index, uint generation);
+
+    /// <summary>Resume a paused tween.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_resume(uint index, uint generation);
+
+    /// <summary>Free the slot immediately. Does not write the target component and does not fire OnComplete.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_kill(uint index, uint generation);
+
+    /// <summary>Jump the tween to t=1.0, fire OnComplete if registered, and free the slot.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_complete(uint index, uint generation);
+
+    /// <summary>Write 1 to out_active when the slot is allocated (paused tweens count as active), 0 otherwise.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_is_active(uint index, uint generation, IntPtr out_active);
+
+    /// <summary>Register an opaque callback id surfaced via acacia_tween_drain_completions when the tween finishes.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_set_on_complete(uint index, uint generation, ulong callback_id);
+
+    /// <summary>Kill every live tween targeting the given entity. Returns Ok even when nothing was killed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_kill_all_for_entity(Entity entity);
+
+    /// <summary>Write the number of currently-live tweens into out_count.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_active_count(IntPtr out_count);
+
+    /// <summary>Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_drain_completions(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count);
+
+    /// <summary>Fill out_buffer with debug snapshots for up to buffer_capacity live tweens. Writes the actual count into out_count.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tween_debug_list(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count);
+
     /// <summary>Get UICanvas data for an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_ui_canvas_get(Entity entity, IntPtr out_data);
