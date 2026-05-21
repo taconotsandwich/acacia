@@ -1,0 +1,52 @@
+---
+source: crates/acacia-collections/tests/spatial_map_snapshot.rs
+assertion_line: 44
+expression: results
+---
+[
+  [
+    48,
+    106
+  ],
+  [],
+  [],
+  [],
+  [
+    153
+  ],
+  [],
+  [],
+  [
+    2,
+    126
+  ],
+  [
+    31
+  ],
+  [],
+  [
+    129
+  ],
+  [],
+  [
+    169
+  ],
+  [
+    140
+  ],
+  [
+    146
+  ],
+  [
+    46,
+    113
+  ],
+  [],
+  [
+    82,
+    143,
+    182
+  ],
+  [],
+  []
+]
