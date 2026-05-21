@@ -1,0 +1,181 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
+namespace Acacia.Engine.Collections;
+
+/// <summary>
+/// K-d tree for nearest-neighbor queries over a static point set. Built once via
+/// <see cref="Build"/>; release with <see cref="Dispose"/>.
+/// </summary>
+/// <typeparam name="T">
+/// Element value type. Must be <c>unmanaged</c> and at most 8 bytes (it is packed into a <c>ulong</c>
+/// before crossing the FFI boundary).
+/// </typeparam>
+public sealed class KdTree<T> : IDisposable where T : unmanaged
+{
+    private IntPtr _handle;
+
+    private KdTree(IntPtr handle)
+    {
+        _handle = handle;
+    }
+
+    /// <summary>
+    /// Build a k-d tree from a sequence of <c>(Position, Value)</c> pairs. The input is consumed
+    /// once; subsequent edits to the source span do not affect the tree.
+    /// </summary>
+    /// <exception cref="InvalidOperationException"><c>sizeof(T) &gt; 8</c>, or the native allocator returned null.</exception>
+    public static KdTree<T> Build(ReadOnlySpan<(Vector3 Position, T Value)> points)
+    {
+        ValueMarshal.EnsureValueSizeFits<T>();
+
+        int count = points.Length;
+        unsafe
+        {
+            // Empty trees are valid; native side handles zero-count builds.
+            if (count == 0)
+            {
+                IntPtr emptyHandle = NativeMethods.acacia_collections_kd_tree_build(
+                    IntPtr.Zero, IntPtr.Zero, 0);
+                if (emptyHandle == IntPtr.Zero)
+                    throw new InvalidOperationException("Failed to allocate native KdTree.");
+                return new KdTree<T>(emptyHandle);
+            }
+
+            // Decompose the SoA / AoS input into parallel Vec3 and ulong arrays expected by the FFI.
+            Span<Vec3> positions = count <= 64 ? stackalloc Vec3[count] : new Vec3[count];
+            Span<ulong> values = count <= 64 ? stackalloc ulong[count] : new ulong[count];
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 p = points[i].Position;
+                positions[i] = new Vec3 { X = p.X, Y = p.Y, Z = p.Z };
+                values[i] = ValueMarshal.PackValue(points[i].Value);
+            }
+
+            fixed (Vec3* pPositions = positions)
+            fixed (ulong* pValues = values)
+            {
+                IntPtr handle = NativeMethods.acacia_collections_kd_tree_build(
+                    (IntPtr)pPositions, (IntPtr)pValues, count);
+                if (handle == IntPtr.Zero)
+                    throw new InvalidOperationException("Failed to allocate native KdTree.");
+                return new KdTree<T>(handle);
+            }
+        }
+    }
+
+    /// <summary>Find the single nearest point to <paramref name="query"/>. Returns <c>null</c> when the tree is empty.</summary>
+    public NearestResult<T>? Nearest(Vector3 query)
+    {
+        ThrowIfDisposed();
+        unsafe
+        {
+            Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+            FfiNearestResult ffi;
+            byte ok = NativeMethods.acacia_collections_kd_tree_nearest(_handle, ffiQuery, (IntPtr)(&ffi));
+            if (ok == 0) return null;
+
+            return new NearestResult<T>(
+                ValueMarshal.UnpackValue<T>(ffi.Value),
+                new Vector3(ffi.Position.X, ffi.Position.Y, ffi.Position.Z),
+                ffi.DistanceSq);
+        }
+    }
+
+    /// <summary>
+    /// Find the <paramref name="k"/> nearest points to <paramref name="query"/>, ordered by ascending
+    /// squared distance. Writes up to <c>min(k, results.Length)</c> results and returns the count.
+    /// </summary>
+    public int KNearest(Vector3 query, int k, Span<NearestResult<T>> results)
+    {
+        ThrowIfDisposed();
+        if (k <= 0 || results.IsEmpty) return 0;
+
+        unsafe
+        {
+            Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+            int cap = Math.Min(k, results.Length);
+            Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
+            fixed (FfiNearestResult* p = scratch)
+            {
+                int written = NativeMethods.acacia_collections_kd_tree_k_nearest(
+                    _handle, ffiQuery, k, (IntPtr)p, cap);
+                UnpackResults(scratch[..written], results[..written]);
+                return written;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Find every point within <paramref name="radius"/> of <paramref name="query"/>. Writes up to
+    /// <c>results.Length</c> results and returns the count (truncated if the buffer is smaller than the match set).
+    /// </summary>
+    public int WithinRadius(Vector3 query, float radius, Span<NearestResult<T>> results)
+    {
+        ThrowIfDisposed();
+        if (results.IsEmpty) return 0;
+
+        unsafe
+        {
+            Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+            int cap = results.Length;
+            Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
+            fixed (FfiNearestResult* p = scratch)
+            {
+                int written = NativeMethods.acacia_collections_kd_tree_within_radius(
+                    _handle, ffiQuery, radius, (IntPtr)p, cap);
+                UnpackResults(scratch[..written], results[..written]);
+                return written;
+            }
+        }
+    }
+
+    /// <summary>Number of points in the tree.</summary>
+    public int Count
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NativeMethods.acacia_collections_kd_tree_len(_handle);
+        }
+    }
+
+    /// <summary>Release the native handle.</summary>
+    public void Dispose()
+    {
+        if (_handle != IntPtr.Zero)
+        {
+            NativeMethods.acacia_collections_kd_tree_dispose(_handle);
+            _handle = IntPtr.Zero;
+        }
+        GC.SuppressFinalize(this);
+    }
+
+    ~KdTree()
+    {
+        if (_handle != IntPtr.Zero)
+        {
+            NativeMethods.acacia_collections_kd_tree_dispose(_handle);
+            _handle = IntPtr.Zero;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void ThrowIfDisposed()
+    {
+        if (_handle == IntPtr.Zero)
+            throw new ObjectDisposedException(nameof(KdTree<T>));
+    }
+
+    private static void UnpackResults(ReadOnlySpan<FfiNearestResult> source, Span<NearestResult<T>> destination)
+    {
+        for (int i = 0; i < source.Length; i++)
+        {
+            FfiNearestResult r = source[i];
+            destination[i] = new NearestResult<T>(
+                ValueMarshal.UnpackValue<T>(r.Value),
+                new Vector3(r.Position.X, r.Position.Y, r.Position.Z),
+                r.DistanceSq);
+        }
+    }
+}
