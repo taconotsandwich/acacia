@@ -57,6 +57,24 @@ impl SpriteAtlasTextures {
     }
 }
 
+/// Round mip dimensions up to the nearest block boundary for the given format.
+///
+/// `Queue::write_texture` rejects copies whose width/height aren't multiples
+/// of the destination format's block dimensions. Block-compressed formats
+/// (BC7, ASTC, ETC2) use 4x4 blocks; the compressor pads each mip's data
+/// out to a full block but the *logical* `mip.width`/`mip.height` can shrink
+/// past block boundaries at higher mip levels (e.g. a 1090x1806 mip in a
+/// BC7 chain). Uncompressed formats use 1x1 blocks, so the original
+/// dimensions pass through unchanged.
+fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> wgpu::Extent3d {
+    let (block_w, block_h) = format.block_dimensions();
+    wgpu::Extent3d {
+        width: mip_w.div_ceil(block_w) * block_w,
+        height: mip_h.div_ceil(block_h) * block_h,
+        depth_or_array_layers: 1,
+    }
+}
+
 fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
     match format {
         ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -103,6 +121,7 @@ fn upload_image(
 
     for level in 0..image.mip_count() {
         let mip = image.mip_level(level)?;
+        let extent = block_aligned_copy_extent(image.format, mip.width, mip.height);
         if textures
             .write_mip(
                 gpu,
@@ -114,11 +133,7 @@ fn upload_image(
                     bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),
                 },
-                wgpu::Extent3d {
-                    width: mip.width,
-                    height: mip.height,
-                    depth_or_array_layers: 1,
-                },
+                extent,
             )
             .is_err()
         {
@@ -260,5 +275,57 @@ pub struct SpriteAtlasUploadPlugin;
 impl Plugin for SpriteAtlasUploadPlugin {
     fn build(&self, app: &mut App) {
         register_atlas_upload_system(app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rgba8_copy_extent_passes_through_unchanged() {
+        let extent = block_aligned_copy_extent(ImageFormat::Rgba8, 1090, 1806);
+        assert_eq!(extent.width, 1090);
+        assert_eq!(extent.height, 1806);
+        assert_eq!(extent.depth_or_array_layers, 1);
+    }
+
+    #[test]
+    fn bc7_copy_extent_rounds_up_to_block_boundary() {
+        // Real-world case from a 2180x3612 BC7 atlas: mip 1 = 1090x1806,
+        // neither dim is a multiple of 4, so wgpu's write_texture rejects
+        // the copy unless we round up.
+        let extent = block_aligned_copy_extent(ImageFormat::Bc7, 1090, 1806);
+        assert_eq!(extent.width, 1092);
+        assert_eq!(extent.height, 1808);
+        assert_eq!(extent.width % 4, 0);
+        assert_eq!(extent.height % 4, 0);
+    }
+
+    #[test]
+    fn bc7_copy_extent_below_block_size_rounds_up_to_block() {
+        // The smallest mip levels (1x1, 2x2, 3x3) of a BC7 chain all collapse
+        // into a single 4x4 block of compressed data.
+        for (w, h) in [(1u32, 1u32), (2, 2), (3, 3), (4, 4)] {
+            let extent = block_aligned_copy_extent(ImageFormat::Bc7, w, h);
+            assert_eq!(extent.width, 4, "w={w}");
+            assert_eq!(extent.height, 4, "h={h}");
+        }
+    }
+
+    #[test]
+    fn bc7_copy_extent_already_aligned_passes_through() {
+        let extent = block_aligned_copy_extent(ImageFormat::Bc7, 2180, 3612);
+        assert_eq!(extent.width, 2180);
+        assert_eq!(extent.height, 3612);
+    }
+
+    #[test]
+    fn astc4x4_and_etc2_use_4x4_blocks() {
+        for format in [ImageFormat::Astc4x4, ImageFormat::Etc2] {
+            let extent = block_aligned_copy_extent(format, 1090, 1806);
+            assert_eq!(extent.width, 1092, "format={format:?}");
+            assert_eq!(extent.height, 1808, "format={format:?}");
+        }
     }
 }
