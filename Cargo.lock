@@ -686,6 +686,7 @@ dependencies = [
  "acacia-app",
  "acacia-audio",
  "acacia-cloth",
+ "acacia-collections",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",

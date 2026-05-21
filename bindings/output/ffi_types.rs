@@ -113,6 +113,42 @@ pub struct FfiClothSkinningCoefficient {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAabb {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiSpatialHandle {
+    pub index: u32,
+    pub generation: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiBvhHandle {
+    pub index: u32,
+    pub generation: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNearestResult {
+    pub value: u64,
+    pub position: Vec3,
+    pub distance_sq: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRayHit {
+    pub value: u64,
+    pub distance: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps {
     pub offset: Vec3,
     pub friction: f32,

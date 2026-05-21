@@ -12,6 +12,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio" }
 acacia-cloth = { path = "../acacia-cloth" }
+acacia-collections = { path = "../acacia-collections" }
 acacia-input = { path = "../acacia-input" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-render = { path = "../acacia-render" }

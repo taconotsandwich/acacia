@@ -536,6 +536,110 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_cloth_add_sphere_collider(Entity entity, float x, float y, float z, float radius);
 
+    /// <summary>Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns an opaque handle; dispose with acacia_collections_spatial_map_dispose.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr acacia_collections_spatial_map_new(FfiAabb bounds, uint max_leaf_elements, uint max_depth);
+
+    /// <summary>Free a SpatialMap previously returned by acacia_collections_spatial_map_new.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_spatial_map_dispose(IntPtr map);
+
+    /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_collections_spatial_map_insert(IntPtr map, FfiAabb aabb, ulong value, IntPtr out_handle);
+
+    /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_collections_spatial_map_remove(IntPtr map, FfiSpatialHandle handle, IntPtr out_value);
+
+    /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_spatial_map_update(IntPtr map, FfiSpatialHandle handle, FfiAabb new_aabb);
+
+    /// <summary>Remove all elements from the SpatialMap.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_spatial_map_clear(IntPtr map);
+
+    /// <summary>Rebuild the SpatialMap from its current live element set. Invalidates all outstanding handles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_spatial_map_rebuild(IntPtr map);
+
+    /// <summary>Number of elements currently stored in the SpatialMap.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_spatial_map_len(IntPtr map);
+
+    /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_spatial_map_query_aabb(IntPtr map, FfiAabb query, IntPtr out_buf, int buf_len);
+
+    /// <summary>Find all elements whose AABBs overlap a sphere. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_spatial_map_query_sphere(IntPtr map, Vec3 center, float radius, IntPtr out_buf, int buf_len);
+
+    /// <summary>Build a KdTree from parallel arrays of points and values of the given length. Returns an opaque handle; dispose with acacia_collections_kd_tree_dispose.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr acacia_collections_kd_tree_build(IntPtr points, IntPtr values, int count);
+
+    /// <summary>Free a KdTree previously returned by acacia_collections_kd_tree_build.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_kd_tree_dispose(IntPtr tree);
+
+    /// <summary>Number of points stored in the KdTree.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_kd_tree_len(IntPtr tree);
+
+    /// <summary>Find the nearest point to query. Returns true if a result was written (false if the tree is empty).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_collections_kd_tree_nearest(IntPtr tree, Vec3 query, IntPtr out_result);
+
+    /// <summary>Find the k nearest points to query, ordered by ascending squared distance. Returns the number written (capped at min(k, buf_len)).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_kd_tree_k_nearest(IntPtr tree, Vec3 query, int k, IntPtr out_buf, int buf_len);
+
+    /// <summary>Find all points within radius of query. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_kd_tree_within_radius(IntPtr tree, Vec3 query, float radius, IntPtr out_buf, int buf_len);
+
+    /// <summary>Build a BvhTree from parallel arrays of AABBs and values of the given length. Returns an opaque handle; dispose with acacia_collections_bvh_tree_dispose.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr acacia_collections_bvh_tree_build(IntPtr aabbs, IntPtr values, int count);
+
+    /// <summary>Free a BvhTree previously returned by acacia_collections_bvh_tree_build.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_bvh_tree_dispose(IntPtr tree);
+
+    /// <summary>Number of elements currently stored in the BvhTree.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_bvh_tree_len(IntPtr tree);
+
+    /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_collections_bvh_tree_insert(IntPtr tree, FfiAabb aabb, ulong value, IntPtr out_handle);
+
+    /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true. Triggers a BVH rebuild.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_collections_bvh_tree_remove(IntPtr tree, FfiBvhHandle handle, IntPtr out_value);
+
+    /// <summary>Update the AABB of an existing element. No-op for stale handles. Triggers a BVH rebuild.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_bvh_tree_update(IntPtr tree, FfiBvhHandle handle, FfiAabb new_aabb);
+
+    /// <summary>Remove all elements from the BvhTree.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_bvh_tree_clear(IntPtr tree);
+
+    /// <summary>Rebuild the BvhTree from its current live element set.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_collections_bvh_tree_rebuild(IntPtr tree);
+
+    /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_bvh_tree_query_aabb(IntPtr tree, FfiAabb query, IntPtr out_buf, int buf_len);
+
+    /// <summary>Cast a ray through the BvhTree and return hit elements ordered by ascending entry distance. Returns the number written (capped at buf_len).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_collections_bvh_tree_raycast(IntPtr tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
+
     /// <summary>Read the ColliderProps component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_collider_props_get(Entity entity, IntPtr @out);

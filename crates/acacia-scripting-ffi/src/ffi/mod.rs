@@ -7,6 +7,7 @@ pub mod audio_voice;
 pub mod camera;
 pub mod character;
 pub mod cloth;
+pub mod collections;
 pub mod collider;
 pub mod collision_events;
 pub mod component_probe;

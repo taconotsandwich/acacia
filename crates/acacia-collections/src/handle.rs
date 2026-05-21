@@ -10,9 +10,15 @@ pub struct SpatialHandle {
     generation: u32,
 }
 
-#[allow(dead_code)]
 impl SpatialHandle {
     pub(crate) fn new(index: u32, generation: u32) -> Self {
+        Self { index, generation }
+    }
+
+    /// Reconstruct a handle from its raw `(index, generation)` parts. Intended
+    /// for FFI marshaling; do not use to fabricate arbitrary handles in
+    /// safe Rust code.
+    pub fn from_raw_parts(index: u32, generation: u32) -> Self {
         Self { index, generation }
     }
 
@@ -22,6 +28,12 @@ impl SpatialHandle {
 
     pub(crate) fn generation(&self) -> u32 {
         self.generation
+    }
+
+    /// Decompose a handle into its raw `(index, generation)` parts. Intended
+    /// for FFI marshaling.
+    pub fn into_raw_parts(self) -> (u32, u32) {
+        (self.index, self.generation)
     }
 }
 
@@ -36,9 +48,15 @@ pub struct BvhHandle {
     generation: u32,
 }
 
-#[allow(dead_code)]
 impl BvhHandle {
     pub(crate) fn new(index: u32, generation: u32) -> Self {
+        Self { index, generation }
+    }
+
+    /// Reconstruct a handle from its raw `(index, generation)` parts. Intended
+    /// for FFI marshaling; do not use to fabricate arbitrary handles in
+    /// safe Rust code.
+    pub fn from_raw_parts(index: u32, generation: u32) -> Self {
         Self { index, generation }
     }
 
@@ -48,6 +66,12 @@ impl BvhHandle {
 
     pub(crate) fn generation(&self) -> u32 {
         self.generation
+    }
+
+    /// Decompose a handle into its raw `(index, generation)` parts. Intended
+    /// for FFI marshaling.
+    pub fn into_raw_parts(self) -> (u32, u32) {
+        (self.index, self.generation)
     }
 }
 
