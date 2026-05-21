@@ -5,11 +5,13 @@ edition = "2021"
 
 [features]
 default = []
+profiler = ["dep:acacia-profiler"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
 glam = { workspace = true }
 hashbrown = { workspace = true }
 smallvec = { workspace = true }

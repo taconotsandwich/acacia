@@ -740,6 +740,7 @@ dependencies = [
  "acacia-core",
  "acacia-derive",
  "acacia-ecs",
+ "acacia-profiler",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "glam 0.30.10",

@@ -33,6 +33,12 @@ struct WriteRecord {
 /// ping-pong iterations, write into the target component, and reap completed
 /// or dead-entity slots after the iteration loop.
 pub fn tween_system_tick(world: &mut World, delta_time: f32) {
+    // Profiler scope spec 7f §8.4. The guard wraps the entire tick body,
+    // including the resource-restore at the end, so the timeline captures
+    // total wall time per tick.
+    #[cfg(feature = "profiler")]
+    let _tick_guard = acacia_profiler::scope::ScopeGuard::new("tween_system");
+
     // Take the pool out so we can hand `&mut World` to write_interpolated_value
     // without aliasing with the pool iterator's borrow.
     let mut pool = world
@@ -135,6 +141,12 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
         }
     }
 
+    // Capture the per-frame completion count before draining so the
+    // profiler counter span below reflects the correct value. This counts
+    // every freed slot, including silent dead-entity reaps.
+    #[cfg(feature = "profiler")]
+    let completed_this_frame = completions.len() as u32;
+
     let mut table = world
         .remove_resource::<CompletionTable>()
         .unwrap_or_else(|| CompletionTable::new(0));
@@ -158,6 +170,21 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
             }
         }
         pool.free(id);
+    }
+
+    // Emit pseudo-counters as zero-duration spans whose name carries the
+    // count. acacia-profiler currently exposes only timing spans, so we
+    // encode the value in the name until a real counter API lands. Spans
+    // are emitted once per tick (never inside the iteration loop) and
+    // always emit, even at zero, so the trace shows the current frame's
+    // state. See spec 7f §8.4.
+    #[cfg(feature = "profiler")]
+    {
+        let live = pool.live_count();
+        acacia_profiler::scope::begin(&format!("tween_count={}", live));
+        acacia_profiler::scope::end();
+        acacia_profiler::scope::begin(&format!("tween_completions={}", completed_this_frame));
+        acacia_profiler::scope::end();
     }
 
     world.insert_resource(table);
