@@ -56,6 +56,10 @@ pub struct ProjectManifest {
     /// Known group IDs: `"2D"`, `"3D"`. Unknown IDs are ignored with a warning.
     #[serde(default)]
     pub plugins: PluginsConfig,
+
+    /// Project-wide 2D rendering knobs (`[rendering_2d]`).
+    #[serde(default)]
+    pub rendering_2d: Rendering2DConfig,
 }
 
 /// `[plugins]` table in `acacia.toml`. Declares which `PluginGroup`s the
@@ -109,6 +113,27 @@ impl SortLayersConfig {
             Some(v) if !v.is_empty() => v.clone(),
             _ => vec!["Default".to_string(), "UI".to_string()],
         }
+    }
+}
+
+/// `[rendering_2d]` table in `acacia.toml`. Project-wide 2D rendering knobs.
+#[derive(Debug, Default, Deserialize)]
+pub struct Rendering2DConfig {
+    /// When set, the projection axis used by `IsometricSort` becomes
+    /// `(cos(angle), sin(angle))` with `angle` in degrees. When unset, the
+    /// renderer falls back to the default `x + y` formula
+    /// (`axis = (1, 1)`).
+    pub isometric_angle: Option<f32>,
+}
+
+impl Rendering2DConfig {
+    /// Compute the projection axis. Returns `None` when no override is
+    /// configured, signalling "use the default `x + y` formula".
+    pub fn isometric_axis(&self) -> Option<[f32; 2]> {
+        self.isometric_angle.map(|deg| {
+            let rad = deg.to_radians();
+            [rad.cos(), rad.sin()]
+        })
     }
 }
 
@@ -716,6 +741,73 @@ order = ["Background", "Default", "Foreground", "UI"]
         assert_eq!(
             manifest.sort_layers.resolved(),
             vec!["Background", "Default", "Foreground", "UI"]
+        );
+    }
+
+    #[test]
+    fn rendering_2d_defaults_when_table_absent() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert!(manifest.rendering_2d.isometric_angle.is_none());
+        assert!(manifest.rendering_2d.isometric_axis().is_none());
+    }
+
+    #[test]
+    fn rendering_2d_angle_set_resolves_to_cos_sin() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[rendering_2d]
+isometric_angle = 30.0
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        let axis = manifest.rendering_2d.isometric_axis().unwrap();
+        let expected_cos = 30_f32.to_radians().cos();
+        let expected_sin = 30_f32.to_radians().sin();
+        assert!(
+            (axis[0] - expected_cos).abs() < 1e-6,
+            "cos mismatch: {} vs {}",
+            axis[0],
+            expected_cos
+        );
+        assert!(
+            (axis[1] - expected_sin).abs() < 1e-6,
+            "sin mismatch: {} vs {}",
+            axis[1],
+            expected_sin
+        );
+    }
+
+    #[test]
+    fn rendering_2d_angle_set_to_45_matches_legacy_proportional() {
+        // The legacy formula `x + y` is proportional to the 45-degree
+        // projection axis `(cos(45°), sin(45°))` with a scale factor of √2.
+        // An `isometric_angle = 45.0` override produces an axis of
+        // `(≈0.7071, ≈0.7071)`, which is the unit-length version of the
+        // legacy `(1, 1)` axis. The difference in scale is intentional: the
+        // user is switching to a "real" iso projection with unit magnitude.
+        let cfg = Rendering2DConfig {
+            isometric_angle: Some(45.0),
+        };
+        let axis = cfg.isometric_axis().unwrap();
+        let expected = std::f32::consts::FRAC_1_SQRT_2; // 1 / sqrt(2) ≈ 0.7071
+        assert!(
+            (axis[0] - expected).abs() < 1e-6,
+            "axis.x mismatch: {} vs {}",
+            axis[0],
+            expected
+        );
+        assert!(
+            (axis[1] - expected).abs() < 1e-6,
+            "axis.y mismatch: {} vs {}",
+            axis[1],
+            expected
         );
     }
 }

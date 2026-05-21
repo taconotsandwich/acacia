@@ -244,10 +244,21 @@ fn add_project_plugins(app: &mut App) {
         }
     };
 
+    apply_runtime_config(app, &config);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
     for group in &config.plugins {
         match group.as_str() {
             "2D" => {
                 tracing::info!("registering 2D plugin group");
+                if let Some(angle) = config.isometric_angle {
+                    tracing::info!("installing IsometricProjection({angle} deg) from acacia.toml");
+                    app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
+                        angle,
+                    ));
+                }
                 app.add_plugin(acacia_sprite::SpritePlugin);
                 app.add_plugin(acacia_sprite::SpriteRenderPlugin);
                 app.add_plugin(acacia_physics2d::Physics2DPlugin);
@@ -343,6 +354,12 @@ struct RuntimeConfig {
     /// `add_project_plugins`; unknown IDs log a warning and are skipped.
     #[serde(default)]
     plugins: Vec<String>,
+    /// Project-configured iso projection angle in degrees, sourced from
+    /// `acacia.toml`'s `[rendering_2d].isometric_angle`. The runtime
+    /// installs `IsometricProjection::from_angle_degrees(angle)` before
+    /// `SpritePlugin` runs when the `"2D"` group is enabled.
+    #[serde(default)]
+    isometric_angle: Option<f32>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1022,5 +1039,37 @@ mod tests {
             .world
             .get_component::<acacia_render::MeshRenderer>(entity)
             .is_some()));
+    }
+
+    #[test]
+    fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
+        let config = RuntimeConfig {
+            plugins: vec!["2D".to_string()],
+            isometric_angle: Some(30.0),
+            ..RuntimeConfig::default()
+        };
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(acacia_node::NodePlugin);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        apply_runtime_config(&mut app, &config);
+
+        let proj = app
+            .world
+            .get_resource::<acacia_sprite::IsometricProjection>()
+            .expect("IsometricProjection resource should be present");
+        let expected_cos = 30_f32.to_radians().cos();
+        let expected_sin = 30_f32.to_radians().sin();
+        assert!(
+            (proj.axis.x - expected_cos).abs() < 1e-6,
+            "axis.x mismatch: {} vs {expected_cos}",
+            proj.axis.x
+        );
+        assert!(
+            (proj.axis.y - expected_sin).abs() < 1e-6,
+            "axis.y mismatch: {} vs {expected_sin}",
+            proj.axis.y
+        );
     }
 }

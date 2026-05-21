@@ -134,6 +134,45 @@ impl Default for SortLayers {
 
 impl Resource for SortLayers {}
 
+/// Project-configured projection axis used by `IsometricSort` to derive
+/// per-entity sort keys.
+///
+/// The default axis is `Vec2::new(1.0, 1.0)`, which makes the sort formula
+/// `position.x + position.y` — matching the pinned 2D conventions.
+///
+/// To use a true isometric projection at angle θ from horizontal, install
+/// `IsometricProjection::from_angle_degrees(θ)` as a resource before
+/// `SpritePlugin` runs.
+#[derive(Debug, Clone, Copy)]
+pub struct IsometricProjection {
+    pub axis: Vec2,
+}
+
+impl Default for IsometricProjection {
+    fn default() -> Self {
+        Self { axis: Vec2::ONE }
+    }
+}
+
+impl Resource for IsometricProjection {}
+
+impl IsometricProjection {
+    /// Build a projection axis from an angle measured in degrees from the
+    /// horizontal axis. `axis = (cos θ, sin θ)`.
+    pub fn from_angle_degrees(angle_deg: f32) -> Self {
+        let rad = angle_deg.to_radians();
+        Self {
+            axis: Vec2::new(rad.cos(), rad.sin()),
+        }
+    }
+
+    /// Project a 2D world position onto the iso axis. Returns the scalar
+    /// "depth along iso" used as the sort key in `SpriteRenderFeature`.
+    pub fn project(&self, position: Vec2) -> f32 {
+        position.x * self.axis.x + position.y * self.axis.y
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,5 +220,46 @@ mod tests {
         assert_eq!(s.lookup_or_warn("Default"), 0);
         assert_eq!(s.lookup_or_warn("UI"), 1);
         assert_eq!(s.lookup_or_warn("typo"), 0);
+    }
+
+    #[test]
+    fn iso_projection_default_axis_is_unit_diagonal() {
+        let p = IsometricProjection::default();
+        assert_eq!(p.axis, Vec2::ONE);
+    }
+
+    #[test]
+    fn iso_projection_default_matches_x_plus_y() {
+        let p = IsometricProjection::default();
+        assert_eq!(p.project(Vec2::new(3.0, 5.0)), 8.0);
+    }
+
+    #[test]
+    fn iso_projection_45_degrees_gives_proportional_to_x_plus_y() {
+        let p = IsometricProjection::from_angle_degrees(45.0);
+        let result = p.project(Vec2::new(3.0, 5.0));
+        // Legacy formula gives 8.0; 45-degree unit projection is 8.0 / sqrt(2).
+        let expected = 8.0 * std::f32::consts::FRAC_1_SQRT_2;
+        assert!(
+            (result - expected).abs() < 1e-6,
+            "expected {expected}, got {result}"
+        );
+    }
+
+    #[test]
+    fn iso_projection_30_degrees_emphasises_x_more_than_y() {
+        let p = IsometricProjection::from_angle_degrees(30.0);
+        let proj_x = p.project(Vec2::new(1.0, 0.0));
+        let proj_y = p.project(Vec2::new(0.0, 1.0));
+        let expected_cos = 30_f32.to_radians().cos();
+        let expected_sin = 30_f32.to_radians().sin();
+        assert!(
+            (proj_x - expected_cos).abs() < 1e-6,
+            "x-proj mismatch: {proj_x} vs {expected_cos}"
+        );
+        assert!(
+            (proj_y - expected_sin).abs() < 1e-6,
+            "y-proj mismatch: {proj_y} vs {expected_sin}"
+        );
     }
 }

@@ -329,6 +329,7 @@ dependencies = [
 name = "acacia-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-asset",
  "acacia-audio",
  "acacia-core",
@@ -338,11 +339,15 @@ dependencies = [
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-node",
  "acacia-sprite",
+ "acacia-tilemap",
  "asefile",
+ "base64 0.22.1",
  "crunch",
  "ctt",
  "earcutr",
+ "flate2",
  "flume",
  "glam 0.30.10",
  "glob",
@@ -351,9 +356,14 @@ dependencies = [
  "insta",
  "lewton",
  "notify",
+ "quick-xml",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
  "toml",
+ "tracing",
+ "uuid",
+ "zstd",
 ]
 
 [[package]]

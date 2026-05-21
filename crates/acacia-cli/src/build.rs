@@ -320,6 +320,12 @@ struct RuntimeManifest {
     startup_node_bin: Option<String>,
     #[serde(default)]
     plugins: Vec<String>,
+    /// Project-configured isometric sort angle in degrees. When `Some`,
+    /// the runtime installs `IsometricProjection::from_angle_degrees(angle)`
+    /// before `SpritePlugin` runs. When `None`, the renderer falls back to
+    /// the default `x + y` formula.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    isometric_angle: Option<f32>,
 }
 
 fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
@@ -337,6 +343,7 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
         startup_scene,
         startup_node_bin,
         plugins: ctx.manifest.plugins.resolved(),
+        isometric_angle: ctx.manifest.rendering_2d.isometric_angle,
     };
     let toml = toml::to_string_pretty(&manifest)
         .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
@@ -1659,6 +1666,66 @@ format_version = 1
             manifest.startup_node_bin.as_deref(),
             Some("scenes/levels/start.bin")
         );
+    }
+
+    #[test]
+    fn runtime_manifest_serialises_isometric_angle_when_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "iso-game"
+[engine]
+version = "0.1.0"
+[rendering_2d]
+isometric_angle = 30.0
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_write_runtime_manifest(&ctx).unwrap();
+
+        let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+            .expect("runtime manifest should exist");
+        assert!(
+            manifest_text.contains("isometric_angle"),
+            "runtime.toml should contain isometric_angle when set"
+        );
+        let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+        assert_eq!(manifest.isometric_angle, Some(30.0));
+    }
+
+    #[test]
+    fn runtime_manifest_omits_isometric_angle_when_not_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "plain-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_write_runtime_manifest(&ctx).unwrap();
+
+        let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+            .expect("runtime manifest should exist");
+        assert!(
+            !manifest_text.contains("isometric_angle"),
+            "runtime.toml should NOT contain isometric_angle when not set"
+        );
+        let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+        assert_eq!(manifest.isometric_angle, None);
     }
 
     #[test]

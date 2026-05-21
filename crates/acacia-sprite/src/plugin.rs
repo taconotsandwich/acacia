@@ -19,7 +19,7 @@ use crate::camera2d_serde::register_camera2d_descriptor;
 use crate::loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
 use crate::renderer::SpriteRenderer;
-use crate::sort::{IsometricSort, ParallaxLayer, SortLayers, YSort};
+use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
 use crate::sort_serde::{
     register_isometric_sort_descriptor, register_parallax_layer_descriptor,
     register_ysort_descriptor,
@@ -64,6 +64,9 @@ impl Plugin for SpritePlugin {
         // Resource defaults.
         if app.world.get_resource::<SortLayers>().is_none() {
             app.add_resource(SortLayers::defaults());
+        }
+        if app.world.get_resource::<IsometricProjection>().is_none() {
+            app.add_resource(IsometricProjection::default());
         }
         if app.world.get_resource::<PixelsPerUnit>().is_none() {
             app.add_resource(PixelsPerUnit::default());

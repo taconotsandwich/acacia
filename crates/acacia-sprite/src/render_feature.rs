@@ -41,7 +41,7 @@ use crate::instance::{
 use crate::parallax::ParallaxOffset;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
-use crate::sort::{IsometricSort, YSort};
+use crate::sort::{IsometricProjection, IsometricSort, YSort};
 use crate::sort_key::{encode, MAX_ATLAS_INDEX};
 use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
 
@@ -255,8 +255,12 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             } else if has_ysort {
                 Some(clamp_to_i16(-transform.position.y * DEFAULT_Y_SORT_SCALE))
             } else if has_iso {
+                let iso = world
+                    .get_resource::<IsometricProjection>()
+                    .copied()
+                    .unwrap_or_default();
                 Some(clamp_to_i16(
-                    -(transform.position.x + transform.position.y) * DEFAULT_Y_SORT_SCALE,
+                    -iso.project(transform.position) * DEFAULT_Y_SORT_SCALE,
                 ))
             } else {
                 None
@@ -1167,6 +1171,44 @@ mod tests {
         );
         approx_row(r0, [-1.0, 0.0, 4.0]);
         approx_row(r1, [0.0, -1.0, 8.0]);
+    }
+
+    #[test]
+    fn iso_projection_resource_used_for_sort_key() {
+        // Confirm that a custom IsometricProjection resource changes which
+        // entity sorts "in front". With 30-degree projection:
+        //   entity A at (10, 0): depth = cos(30°) * 10 ≈ 8.66
+        //   entity B at (0, 10): depth = sin(30°) * 10 ≈ 5.0
+        // Entity B has smaller depth → smaller sort key → renders first
+        // (further from viewer). The sort key encodes -depth * scale so a
+        // larger depth means a more negative order_override → smaller sort key.
+        // We verify using the math directly so the test does not require GPU
+        // resources (consistent with the other unit tests in this module).
+        let iso = crate::sort::IsometricProjection::from_angle_degrees(30.0);
+        let depth_a = iso.project(Vec2::new(10.0, 0.0));
+        let depth_b = iso.project(Vec2::new(0.0, 10.0));
+        assert!(
+            (depth_a - 30_f32.to_radians().cos() * 10.0).abs() < 1e-5,
+            "depth_a mismatch: {depth_a}"
+        );
+        assert!(
+            (depth_b - 30_f32.to_radians().sin() * 10.0).abs() < 1e-5,
+            "depth_b mismatch: {depth_b}"
+        );
+        // A larger depth means the entity is rendered later (in front).
+        assert!(
+            depth_a > depth_b,
+            "entity at (10,0) should project deeper than (0,10) at 30°"
+        );
+        // Verify the sort-key polarity: higher depth → more negative order
+        // override → sorts earlier in the ascending sort key list → drawn on
+        // top because the encode packs order in the key's sign.
+        let order_a = clamp_to_i16(-depth_a * DEFAULT_Y_SORT_SCALE);
+        let order_b = clamp_to_i16(-depth_b * DEFAULT_Y_SORT_SCALE);
+        assert!(
+            order_a < order_b,
+            "entity A (deeper) should have a more-negative order ({order_a}) than B ({order_b})"
+        );
     }
 
     #[test]
