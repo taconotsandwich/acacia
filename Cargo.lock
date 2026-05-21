@@ -736,6 +736,7 @@ name = "acacia-tween"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "glam 0.30.10",
  "insta",

@@ -7,6 +7,7 @@ edition = "2021"
 default = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 glam = { workspace = true }
