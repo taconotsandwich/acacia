@@ -1,0 +1,17 @@
+[package]
+name = "acacia-collections"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+glam.workspace = true
+parry3d.workspace = true
+smallvec.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+insta.workspace = true
+rand = "0.8"
