@@ -1,4 +1,9 @@
 //! CompletionTable and TweenCompleted event (see spec 7f §4.9-4.10).
+//!
+//! [`CompletionQueueFfi`] is a parallel queue that mirrors `TweenCompleted`
+//! events for the FFI bridge. It exists alongside the ECS event so script
+//! callers can drain completion handles between frames without subscribing to
+//! the typed event channel.
 
 use acacia_core::Entity;
 use acacia_ecs::event::Event;
@@ -91,3 +96,24 @@ impl CompletionTable {
 }
 
 impl Resource for CompletionTable {}
+
+/// Parallel FFI completion record. The script bridge drains these via
+/// `acacia_tween_drain_completions` and dispatches the matching managed
+/// callback by `callback_id`.
+#[derive(Clone, Copy, Debug)]
+pub struct TweenCompletedFfiEntry {
+    pub tween_id_index: u32,
+    pub tween_id_generation: u32,
+    pub entity_bits: u64,
+    pub callback_id: u64,
+}
+
+/// World-side queue of completed-tween records exposed to FFI. The tween system
+/// pushes one entry per finished tween that had a registered callback; the FFI
+/// `drain_completions` entry point copies entries out in FIFO order.
+#[derive(Default)]
+pub struct CompletionQueueFfi {
+    pub pending: Vec<TweenCompletedFfiEntry>,
+}
+
+impl Resource for CompletionQueueFfi {}

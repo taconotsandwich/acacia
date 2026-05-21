@@ -361,6 +361,27 @@ typedef struct acacia_rigidbody {
     uint8_t has_mass_override;
 } acacia_rigidbody;
 
+typedef struct acacia_tween_completed_ffi {
+    uint32_t tween_id_index;
+    uint32_t tween_id_generation;
+    uint64_t entity;
+    uint64_t callback_id;
+} acacia_tween_completed_ffi;
+
+typedef struct acacia_tween_debug_info_ffi {
+    uint32_t index;
+    uint32_t generation;
+    uint64_t entity;
+    uint8_t property;
+    uint8_t ease_kind;
+    uint8_t loop_mode;
+    uint8_t state;
+    float elapsed;
+    float duration;
+    float delay;
+    float progress;
+} acacia_tween_debug_info_ffi;
+
 typedef struct acacia_entity {
     uint64_t bits;
 } acacia_entity;
@@ -935,6 +956,27 @@ acacia_status_code acacia_entity_set_position(acacia_entity entity, const acacia
 acacia_status_code acacia_entity_get_global_transform(acacia_entity entity, acacia_transform* out);
 acacia_status_code acacia_entity_get_global_position(acacia_entity entity, acacia_vec3* out);
 acacia_status_code acacia_entity_get_global_rotation(acacia_entity entity, acacia_quat* out);
+acacia_status_code acacia_tween_init(uint32_t capacity);
+acacia_status_code acacia_tween_create_position(acacia_entity entity, float to_x, float to_y, float to_z, float duration, uint32_t* out_index, uint32_t* out_generation);
+acacia_status_code acacia_tween_create_rotation(acacia_entity entity, float to_x, float to_y, float to_z, float to_w, float duration, uint32_t* out_index, uint32_t* out_generation);
+acacia_status_code acacia_tween_create_scale(acacia_entity entity, float to_x, float to_y, float to_z, float duration, uint32_t* out_index, uint32_t* out_generation);
+acacia_status_code acacia_tween_create_uniform_scale(acacia_entity entity, float to, float duration, uint32_t* out_index, uint32_t* out_generation);
+acacia_status_code acacia_tween_create_float(acacia_entity entity, uint32_t component_type, uint32_t byte_offset, float to, float duration, uint32_t* out_index, uint32_t* out_generation);
+acacia_status_code acacia_tween_create_color(acacia_entity entity, uint32_t component_type, uint32_t byte_offset, float to_r, float to_g, float to_b, float to_a, float duration, uint32_t* out_index, uint32_t* out_generation);
+acacia_status_code acacia_tween_set_ease(uint32_t index, uint32_t generation, uint8_t ease);
+acacia_status_code acacia_tween_set_delay(uint32_t index, uint32_t generation, float delay);
+acacia_status_code acacia_tween_set_loops(uint32_t index, uint32_t generation, uint32_t count, uint8_t mode);
+acacia_status_code acacia_tween_set_from(uint32_t index, uint32_t generation, float x, float y, float z, float w);
+acacia_status_code acacia_tween_pause(uint32_t index, uint32_t generation);
+acacia_status_code acacia_tween_resume(uint32_t index, uint32_t generation);
+acacia_status_code acacia_tween_kill(uint32_t index, uint32_t generation);
+acacia_status_code acacia_tween_complete(uint32_t index, uint32_t generation);
+acacia_status_code acacia_tween_is_active(uint32_t index, uint32_t generation, uint8_t* out_active);
+acacia_status_code acacia_tween_set_on_complete(uint32_t index, uint32_t generation, uint64_t callback_id);
+acacia_status_code acacia_tween_kill_all_for_entity(acacia_entity entity);
+acacia_status_code acacia_tween_active_count(uint32_t* out_count);
+acacia_status_code acacia_tween_drain_completions(acacia_tween_completed_ffi* out_buffer, uint32_t buffer_capacity, uint32_t* out_count);
+acacia_status_code acacia_tween_debug_list(acacia_tween_debug_info_ffi* out_buffer, uint32_t buffer_capacity, uint32_t* out_count);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

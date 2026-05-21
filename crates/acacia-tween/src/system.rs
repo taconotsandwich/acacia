@@ -4,7 +4,9 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 use smallvec::SmallVec;
 
-use crate::completion::{CompletionTable, TweenCompleted};
+use crate::completion::{
+    CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry,
+};
 use crate::pool::{LoopMode, TweenId, TweenPool, TweenState, TweenValue};
 use crate::property::{write_interpolated_value, TweenProperty};
 
@@ -136,6 +138,7 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
     let mut table = world
         .remove_resource::<CompletionTable>()
         .unwrap_or_else(|| CompletionTable::new(0));
+    let mut ffi_queue = world.remove_resource::<CompletionQueueFfi>();
 
     for (id, completion_index, entity) in completions.drain(..) {
         if completion_index != u32::MAX {
@@ -145,11 +148,22 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
                 entity,
                 callback_id,
             });
+            if let Some(queue) = ffi_queue.as_mut() {
+                queue.pending.push(TweenCompletedFfiEntry {
+                    tween_id_index: id.index,
+                    tween_id_generation: id.generation,
+                    entity_bits: (entity.generation() as u64) << 32 | entity.index() as u64,
+                    callback_id,
+                });
+            }
         }
         pool.free(id);
     }
 
     world.insert_resource(table);
+    if let Some(queue) = ffi_queue {
+        world.insert_resource(queue);
+    }
     world.insert_resource(pool);
 }
 

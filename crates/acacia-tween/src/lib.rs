@@ -8,7 +8,7 @@ pub mod registry;
 pub mod system;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
-pub use completion::{CompletionTable, TweenCompleted};
+pub use completion::{CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry};
 pub use pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
 pub use property::TweenProperty;
 pub use registry::TweenRegistry;
@@ -46,6 +46,13 @@ impl Plugin for TweenPlugin {
             .is_none()
         {
             app.add_resource(completion::CompletionTable::new(self.capacity / 4));
+        }
+        if app
+            .world
+            .get_resource::<completion::CompletionQueueFfi>()
+            .is_none()
+        {
+            app.add_resource(completion::CompletionQueueFfi::default());
         }
         app.add_exclusive_system(Phase::Update, system::tween_system_exclusive);
     }

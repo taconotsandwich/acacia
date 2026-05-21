@@ -447,6 +447,31 @@ pub struct FfiRigidbody {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenCompletedFfi {
+    pub tween_id_index: u32,
+    pub tween_id_generation: u32,
+    pub entity: u64,
+    pub callback_id: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenDebugInfoFfi {
+    pub index: u32,
+    pub generation: u32,
+    pub entity: u64,
+    pub property: u8,
+    pub ease_kind: u8,
+    pub loop_mode: u8,
+    pub state: u8,
+    pub elapsed: f32,
+    pub duration: f32,
+    pub delay: f32,
+    pub progress: f32,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiFfiRenderMode(pub u8);
 

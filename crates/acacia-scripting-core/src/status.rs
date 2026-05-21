@@ -10,6 +10,8 @@ pub enum StatusCode {
     InternalError = 5,
     AlreadyExists = 6,
     MissingRequiredComponent = 7,
+    PoolFull = 8,
+    InvalidHandle = 9,
 }
 
 #[cfg(test)]
@@ -32,5 +34,7 @@ mod tests {
         assert_eq!(StatusCode::InternalError as u32, 5);
         assert_eq!(StatusCode::AlreadyExists as u32, 6);
         assert_eq!(StatusCode::MissingRequiredComponent as u32, 7);
+        assert_eq!(StatusCode::PoolFull as u32, 8);
+        assert_eq!(StatusCode::InvalidHandle as u32, 9);
     }
 }

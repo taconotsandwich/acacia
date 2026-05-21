@@ -31,5 +31,6 @@ pub mod rigidbody;
 pub mod script;
 pub mod texture;
 pub mod trail_renderer;
+pub mod tween;
 pub mod ui;
 pub mod window;
