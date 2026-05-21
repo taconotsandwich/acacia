@@ -13,6 +13,7 @@ use wgpu::util::DeviceExt;
 
 use crate::components::Light2DViewport;
 use crate::light_buffer::Light2DBuffer;
+use crate::shadow_pass::SHADOW_MAP_2D_NAME;
 
 /// Fullscreen pass that composites ambient and directional 2D lighting onto
 /// the sprite color buffer.
@@ -41,6 +42,7 @@ impl RenderFeature for Light2DRenderFeature {
         vec![
             PipelineSlot::Color("sprite_color".into()),
             PipelineSlot::Color("sprite_normal".into()),
+            PipelineSlot::Color(SHADOW_MAP_2D_NAME.into()),
         ]
     }
 
@@ -58,6 +60,7 @@ impl RenderFeature for Light2DRenderFeature {
         graph.add_pass("light2d", |b| {
             b.read("sprite_color");
             b.read("sprite_normal");
+            b.read(SHADOW_MAP_2D_NAME);
             b.write_color("lit_color", format);
 
             b.set_execute_with_world(move |ctx, world, res| {
@@ -95,6 +98,14 @@ impl RenderFeature for Light2DRenderFeature {
                     tracing::warn!("light2d: sprite_normal texture handle missing");
                     return;
                 };
+                let Some(&shadow_map_id) = res.resource_names.get(SHADOW_MAP_2D_NAME) else {
+                    tracing::warn!("light2d: shadow_map_2d resource not found in graph");
+                    return;
+                };
+                let Some(shadow_map_handle) = res.allocations.texture_handle(shadow_map_id) else {
+                    tracing::warn!("light2d: shadow_map_2d texture handle missing");
+                    return;
+                };
 
                 let Ok(sprite_color_view) = res.textures.view(sprite_color_handle) else {
                     tracing::warn!("light2d: sprite_color texture view failed");
@@ -102,6 +113,10 @@ impl RenderFeature for Light2DRenderFeature {
                 };
                 let Ok(sprite_normal_view) = res.textures.view(sprite_normal_handle) else {
                     tracing::warn!("light2d: sprite_normal texture view failed");
+                    return;
+                };
+                let Ok(shadow_map_view) = res.textures.view(shadow_map_handle) else {
+                    tracing::warn!("light2d: shadow_map_2d texture view failed");
                     return;
                 };
 
@@ -114,10 +129,12 @@ impl RenderFeature for Light2DRenderFeature {
                     ..Default::default()
                 });
 
-                // Group 0: 2 textures + 1 sampler (sampler shared between color
-                // and normal since the underlying sprite UVs match — same
-                // viewport-relative attachments). Saves one sampler + one
-                // bind-group slot vs the two-bind-group split.
+                // Group 0: 3 textures + 1 sampler. Sampler is shared between
+                // color and normal (their UVs match — both are
+                // viewport-relative sprite attachments). The shadow map is
+                // sampled via textureLoad (no sampler needed) since it
+                // requires integer coordinates anyway, and it is R32Float
+                // (not filterable).
                 let sprite_bgl =
                     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                         label: Some("light2d_sprite_bgl"),
@@ -152,6 +169,18 @@ impl RenderFeature for Light2DRenderFeature {
                                 },
                                 count: None,
                             },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 3,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: false,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
                         ],
                     });
 
@@ -170,6 +199,10 @@ impl RenderFeature for Light2DRenderFeature {
                         wgpu::BindGroupEntry {
                             binding: 2,
                             resource: wgpu::BindingResource::TextureView(sprite_normal_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::TextureView(shadow_map_view),
                         },
                     ],
                 });
@@ -291,6 +324,7 @@ mod tests {
             vec![
                 PipelineSlot::Color("sprite_color".into()),
                 PipelineSlot::Color("sprite_normal".into()),
+                PipelineSlot::Color(SHADOW_MAP_2D_NAME.into()),
             ]
         );
     }
@@ -311,15 +345,18 @@ mod tests {
 
         // The sprite pass must exist before the feature's read("sprite_color") +
         // read("sprite_normal") calls. Phase 3 added sprite_normal as a
-        // required upstream attachment.
+        // required upstream attachment; Phase 5 added shadow_map_2d.
         graph.add_pass("sprite_forward", |b| {
             b.write_color("sprite_color", wgpu::TextureFormat::Rgba8UnormSrgb);
             b.write_color("sprite_normal", wgpu::TextureFormat::Rgba16Float);
+        });
+        graph.add_compute_pass("shadow2d", |b| {
+            b.write_color_fixed(SHADOW_MAP_2D_NAME, wgpu::TextureFormat::R32Float, 256, 16);
         });
 
         let feature = Light2DRenderFeature;
         feature.build(&mut graph, &world);
 
-        assert_eq!(graph.pass_count(), 2);
+        assert_eq!(graph.pass_count(), 3);
     }
 }

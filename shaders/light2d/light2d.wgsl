@@ -1,4 +1,4 @@
-// light2d/light2d.wgsl — Fullscreen 2D ambient + directional lighting pass.
+// light2d/light2d.wgsl — Fullscreen 2D ambient + directional + point lighting.
 //
 // Both vs_main and fs_main live here so they can be loaded as a single
 // wgpu::ShaderModule, following the convention in `shaders/post/`.
@@ -7,11 +7,16 @@
 //   group(0) binding(0) — sprite_color texture (sampled)
 //   group(0) binding(1) — sprite_color sampler (shared with normal)
 //   group(0) binding(2) — sprite_normal texture (sampled)
+//   group(0) binding(3) — shadow_map_2d texture (256 × 16, R32Float, sampled via textureLoad)
 //   group(1) binding(0) — LightBuffer2D storage buffer (read-only)
 //   group(2) binding(0) — LightViewUniform (cam_uniform for world-pos reconstruction)
 //
 // Types inlined here; must stay in sync with `GpuLight2D` in
 // `crates/acacia-light2d/src/light_buffer.rs` and `shaders/light2d/types.wgsl`.
+//
+// Shadow encoding (Phase 5): `light.spot_angles[1]` carries the shadow-map
+// row index for point lights — `-1.0` if the light is not shadow-casting,
+// otherwise `0.0..15.0`. See `crates/acacia-light2d/src/frame_prep.rs`.
 
 // -- 2D light types --------------------------------------------------------
 
@@ -39,6 +44,7 @@ struct LightBuffer2D {
 @group(0) @binding(0) var sprite_color_texture: texture_2d<f32>;
 @group(0) @binding(1) var sprite_color_sampler: sampler;
 @group(0) @binding(2) var sprite_normal_texture: texture_2d<f32>;
+@group(0) @binding(3) var shadow_map_2d: texture_2d<f32>;
 
 @group(1) @binding(0) var<storage, read> light_buffer: LightBuffer2D;
 
@@ -111,24 +117,50 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             let light_pos = light.position_range.xy;
             let radius    = light.position_range.w;
             let falloff   = light.spot_angles.x;
+            let slot_idx_f = light.spot_angles.y;
 
             // Reconstruct world position from screen UV using cam_uniform.
             let world_x = view_2d.cam_uniform.x + (in.uv.x * 2.0 - 1.0) * view_2d.cam_uniform.z;
             let world_y = view_2d.cam_uniform.y + (1.0 - in.uv.y * 2.0) * view_2d.cam_uniform.w;
             let frag_world = vec2<f32>(world_x, world_y);
 
-            let to_light = light_pos - frag_world;
-            let dist     = length(to_light);
+            let to_light_vec = light_pos - frag_world;
+            let dist = length(to_light_vec);
 
             if (dist < radius) {
-                let t   = clamp(1.0 - dist / radius, 0.0, 1.0);
-                let att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
+                var in_shadow = false;
+                if (slot_idx_f >= 0.0) {
+                    // Fragment's angle relative to the light. `atan2` returns
+                    // [-π, π]; remap to [0, 2π) and snap to the matching
+                    // shadow-map texel.
+                    let frag_dir = frag_world - light_pos;
+                    var angle = atan2(frag_dir.y, frag_dir.x);
+                    if (angle < 0.0) {
+                        angle = angle + 6.28318530718;
+                    }
+                    let angle_idx = u32(angle / 6.28318530718 * 256.0) % 256u;
+                    let slot_idx = i32(slot_idx_f);
+                    let shadow_dist = textureLoad(
+                        shadow_map_2d,
+                        vec2<i32>(i32(angle_idx), slot_idx),
+                        0,
+                    ).r;
+                    // A small bias avoids self-shadowing at the occluder edge.
+                    if (shadow_dist > 0.0 && dist > shadow_dist + 0.001) {
+                        in_shadow = true;
+                    }
+                }
 
-                // Lift to 3D with z=1 — same convention as directional lights.
-                let l_dir_3d = normalize(vec3<f32>(to_light, 1.0));
-                let n_dot_l  = max(dot(view_normal, l_dir_3d), 0.0);
+                if (!in_shadow) {
+                    let t   = clamp(1.0 - dist / radius, 0.0, 1.0);
+                    let att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
 
-                lit += sprite.rgb * color * intensity * att * n_dot_l;
+                    // Lift to 3D with z=1 — same convention as directional lights.
+                    let l_dir_3d = normalize(vec3<f32>(to_light_vec, 1.0));
+                    let n_dot_l  = max(dot(view_normal, l_dir_3d), 0.0);
+
+                    lit += sprite.rgb * color * intensity * att * n_dot_l;
+                }
             }
         }
     }

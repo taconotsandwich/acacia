@@ -24,6 +24,7 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
 }
 
 const LIGHT2D_WGSL: &str = include_str!("../../../shaders/light2d/light2d.wgsl");
+const SHADOW2D_WGSL: &str = include_str!("../../../shaders/light2d/shadow2d.wgsl");
 
 #[test]
 fn light2d_shader_compiles_without_panicking() {
@@ -41,5 +42,22 @@ fn light2d_shader_compiles_without_panicking() {
     assert!(
         err.is_none(),
         "light2d.wgsl failed to compile: {err:?}\n\nshader source:\n{LIGHT2D_WGSL}"
+    );
+}
+
+#[test]
+fn shadow2d_shader_compiles_without_panicking() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let device = gpu.device();
+
+    device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let _module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("shadow2d.wgsl test"),
+        source: wgpu::ShaderSource::Wgsl(SHADOW2D_WGSL.into()),
+    });
+    let err = pollster::block_on(device.pop_error_scope());
+    assert!(
+        err.is_none(),
+        "shadow2d.wgsl failed to compile: {err:?}\n\nshader source:\n{SHADOW2D_WGSL}"
     );
 }

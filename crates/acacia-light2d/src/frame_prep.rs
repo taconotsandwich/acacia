@@ -5,6 +5,7 @@
 //! the system is registered under the label `"PrepareLights2D"` in `PreRender`,
 //! ordered before `"CollectDrawLists"`.
 
+use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_gpu::{BufferStore, GpuDevice};
@@ -14,6 +15,7 @@ use crate::light_buffer::{
     GpuLight2D, Light2DBuffer, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL,
     LIGHT_2D_TYPE_POINT, MAX_LIGHTS_2D,
 };
+use crate::shadow::ShadowPreparedFrame;
 
 /// Soft per-frame limit on shadow-casting lights. Phase 4 does not enforce
 /// this for point lights yet (Phase 5 adds shadows). `MAX_LIGHTS_2D` (256) is
@@ -39,8 +41,9 @@ pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 pub fn prepare_lights_2d(
     ambient_lights: Query<'_, &AmbientLight2D>,
     dir_lights: Query<'_, (&GlobalTransform2D, &DirectionalLight2D)>,
-    point_lights: Query<'_, (&GlobalTransform2D, &PointLight2D)>,
+    point_lights: Query<'_, (Entity, &GlobalTransform2D, &PointLight2D)>,
     viewport: Option<Res<Light2DViewport>>,
+    shadow_frame: Option<Res<ShadowPreparedFrame>>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     light_buf: Option<ResMut<Light2DBuffer>>,
@@ -79,9 +82,12 @@ pub fn prepare_lights_2d(
     }
 
     // Point lights: collect candidates in entity-index order, cull against the
-    // viewport (if available), then pack the survivors.
+    // viewport (if available), then pack the survivors. `spot_angles[1]`
+    // carries the shadow-map slot index assigned by `prepare_shadow_frame`
+    // (-1.0 when this light is not shadow-casting this frame).
     let vp = viewport.as_deref().copied();
-    for (transform, light) in point_lights.iter() {
+    let shadow_frame_ref = shadow_frame.as_deref();
+    for (entity, transform, light) in point_lights.iter() {
         if lights.len() >= MAX_LIGHTS_2D {
             break;
         }
@@ -95,11 +101,15 @@ pub fn prepare_lights_2d(
             }
         }
 
+        let slot_index = shadow_frame_ref
+            .map(|f| f.slot_index_for(entity))
+            .unwrap_or(-1.0);
+
         lights.push(GpuLight2D {
             position_range: [world_x, world_y, 0.0, radius],
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [light.falloff, 0.0, 0.0, 0.0],
+            spot_angles: [light.falloff, slot_index, 0.0, 0.0],
         });
     }
 
