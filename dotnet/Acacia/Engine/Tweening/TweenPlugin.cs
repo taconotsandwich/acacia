@@ -31,6 +31,20 @@ public static class TweenPlugin
     }
 
     /// <summary>
+    /// Single per-frame entry point: drain completion delegates first so any
+    /// finishing tween's callback runs before sequence polling, then advance
+    /// every <see cref="TweenSequence"/> playback enrolled in
+    /// <see cref="TweenSequenceRunner"/> by <paramref name="deltaSeconds"/>.
+    /// Zero managed allocation when no completions are pending and no
+    /// sequences are running.
+    /// </summary>
+    public static void Tick(float deltaSeconds)
+    {
+        DrainCompletions();
+        TweenSequenceRunner.Tick(deltaSeconds);
+    }
+
+    /// <summary>
     /// Drain pending completion delegates, invoke each <see cref="Action"/> on
     /// the calling thread, and remove them from the callback registry. Call
     /// once per frame after the engine's Update phase. Zero managed allocation
