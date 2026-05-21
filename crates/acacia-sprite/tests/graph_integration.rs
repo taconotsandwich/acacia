@@ -389,6 +389,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
                 asset_id: *id,
                 texture: metadata.0.unwrap(),
                 alpha_mode: metadata.1,
+                normal_texture: None,
             }
         })
         .collect();

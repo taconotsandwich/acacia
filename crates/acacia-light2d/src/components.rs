@@ -1,0 +1,129 @@
+//! 2D lighting component types.
+//!
+//! Color is `glam::Vec3` (linear RGB, no alpha), matching the 3D light
+//! convention in `acacia-render`. Intensity is a linear multiplier with no
+//! unit implied — games that want physically-based units should scale by the
+//! camera exposure in a post-pass.
+
+use acacia_ecs::{Component, Resource};
+use glam::{Vec2, Vec3};
+
+/// Emits light in all directions from a single 2D point.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct PointLight2D {
+    pub color: Vec3,
+    pub intensity: f32,
+    /// Attenuation cutoff distance in world units.
+    pub radius: f32,
+    /// Falloff exponent: 1.0 = linear, 2.0 = quadratic.
+    pub falloff: f32,
+}
+
+impl Default for PointLight2D {
+    fn default() -> Self {
+        Self {
+            color: Vec3::ONE,
+            intensity: 1.0,
+            radius: 5.0,
+            falloff: 1.0,
+        }
+    }
+}
+
+/// Emits light along a fixed direction across the whole scene.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct DirectionalLight2D {
+    pub color: Vec3,
+    pub intensity: f32,
+    /// Normalized direction the light travels (not the direction it faces).
+    pub direction: Vec2,
+}
+
+impl Default for DirectionalLight2D {
+    fn default() -> Self {
+        Self {
+            color: Vec3::ONE,
+            intensity: 1.0,
+            direction: Vec2::NEG_Y,
+        }
+    }
+}
+
+/// Constant background light that applies uniformly to all lit sprites.
+///
+/// This is a per-entity component (not a global `Resource`) so that scenes
+/// can have ambient light authored via the node editor alongside other entities.
+/// The renderer picks up all live `AmbientLight2D` components each frame and
+/// accumulates them.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct AmbientLight2D {
+    pub color: Vec3,
+    pub intensity: f32,
+}
+
+impl Default for AmbientLight2D {
+    fn default() -> Self {
+        Self {
+            color: Vec3::ONE,
+            intensity: 1.0,
+        }
+    }
+}
+
+/// Closed polygon (in local space) that occludes point light rays.
+///
+/// Vertices wind consistently and form a closed polygon in local entity
+/// space; the renderer transforms them to world space via `GlobalTransform2D`
+/// each frame. Concave polygons are supported — the shadow ray-cast operates
+/// on all edges. An empty `shape` disables shadow casting without removing
+/// the component.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+pub struct ShadowCaster2D {
+    pub shape: Vec<Vec2>,
+}
+
+impl Default for ShadowCaster2D {
+    fn default() -> Self {
+        Self { shape: Vec::new() }
+    }
+}
+
+/// Marker resource inserted by `Light2DPlugin`.
+///
+/// The sprite render feature reads for this resource in its own `build()` to
+/// decide whether to enable the normal-map MRT second attachment (Phase 3).
+/// If the resource is absent the sprite pass writes a single color target as
+/// normal and the `light2d` render pass is never added to the graph.
+#[derive(Debug, Default)]
+pub struct Light2DActive;
+
+impl Resource for Light2DActive {}
+
+/// Per-frame camera viewport data written by the sprite frame-prep system and
+/// read by `prepare_lights_2d` for point-light CPU culling and by the light2d
+/// render feature for GPU world-position reconstruction.
+///
+/// `acacia-sprite` depends on `acacia-light2d`, so this resource lives here
+/// (upstream) and is written there (downstream). When `Light2DActive` is not
+/// in the world the sprite prep system skips writing it. When no `Camera2D`
+/// exists `prepare_lights_2d` falls back to "include all point lights" rather
+/// than reading this resource.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Light2DViewport {
+    /// World-space viewport bounds: [min.x, min.y, max.x, max.y].
+    ///
+    /// Used by `prepare_lights_2d` to cull point lights whose bounding circles
+    /// don't intersect the expanded viewport.
+    pub world_rect: [f32; 4],
+    /// Camera world position and half-extents: [cam_x, cam_y, half_w, half_h].
+    ///
+    /// Uploaded to the GPU as a uniform so the light2d fragment shader can
+    /// reconstruct each fragment's world position from its screen-space UV:
+    /// ```wgsl
+    /// let world_x = cam_uniform.x + (uv.x * 2.0 - 1.0) * cam_uniform.z;
+    /// let world_y = cam_uniform.y + (1.0 - uv.y * 2.0) * cam_uniform.w;
+    /// ```
+    pub cam_uniform: [f32; 4],
+}
+
+impl Resource for Light2DViewport {}

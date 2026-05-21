@@ -3,7 +3,8 @@ use std::cell::RefCell;
 use crate::ffi::camera::FfiCamera;
 use acacia_animation::root_motion::RootMotionMode;
 use acacia_core::Entity;
-use acacia_scripting_core::{FfiLight, FfiRigidbody};
+use acacia_scripting_core::{FfiLight, FfiLight2D, FfiRigidbody};
+use glam::Vec2;
 
 /// Domain-specific deferred commands (physics, render).
 #[derive(Debug)]
@@ -30,6 +31,14 @@ pub enum DomainCommand {
     SetLight {
         entity: Entity,
         data: FfiLight,
+    },
+    SetLight2D {
+        entity: Entity,
+        data: FfiLight2D,
+    },
+    SetShadowCaster2D {
+        entity: Entity,
+        shape: Vec<Vec2>,
     },
     SetRigidbody {
         entity: Entity,
@@ -179,6 +188,20 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             DomainCommand::SetLight { entity, data } => {
                 if world.is_alive(entity) {
                     crate::ffi::light::write_light(world, entity, &data);
+                }
+            }
+            DomainCommand::SetLight2D { entity, data } => {
+                if world.is_alive(entity) {
+                    crate::ffi::light2d::write_light2d(world, entity, &data);
+                }
+            }
+            DomainCommand::SetShadowCaster2D { entity, shape } => {
+                if world.is_alive(entity) {
+                    if let Some(sc) =
+                        world.get_component_mut::<acacia_light2d::ShadowCaster2D>(entity)
+                    {
+                        sc.shape = shape;
+                    }
                 }
             }
             DomainCommand::SetRigidbody { entity, data } => {

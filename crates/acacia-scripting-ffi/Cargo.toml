@@ -15,6 +15,7 @@ acacia-cloth = { path = "../acacia-cloth" }
 acacia-input = { path = "../acacia-input" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-render = { path = "../acacia-render" }
+acacia-light2d = { path = "../acacia-light2d" }
 acacia-image = { path = "../acacia-image" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-line = { path = "../acacia-line" }

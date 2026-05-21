@@ -18,6 +18,7 @@ pub mod input;
 pub mod joints;
 pub mod layer;
 pub mod light;
+pub mod light2d;
 pub mod line_renderer;
 pub mod material;
 pub mod mesh_renderer;

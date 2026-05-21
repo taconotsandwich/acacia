@@ -80,6 +80,48 @@ pub struct FfiScriptTypeId(pub u64);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FfiGCHandle(pub u64);
 
+/// Discriminator for [`FfiLight2D`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiLight2DType(pub i32);
+
+impl FfiLight2DType {
+    pub const POINT: Self = Self(0);
+    pub const DIRECTIONAL: Self = Self(1);
+    pub const AMBIENT: Self = Self(2);
+}
+
+/// FFI-safe union of all 2D light component types.
+///
+/// Fields that are not relevant for a given `light_type` are present for
+/// padding / alignment parity and should be treated as zero on read.
+///
+/// Layout (40 bytes on all targets, all fields `f32` or `i32`/`u8`):
+///   - `light_type`  : i32  — FfiLight2DType discriminator
+///   - `color_r/g/b` : f32  — linear-RGB, no alpha
+///   - `intensity`   : f32  — linear multiplier
+///   - `radius`      : f32  — PointLight2D attenuation cutoff (world units)
+///   - `falloff`     : f32  — PointLight2D exponent (1=linear, 2=quadratic)
+///   - `direction_x` : f32  — DirectionalLight2D normalized direction X
+///   - `direction_y` : f32  — DirectionalLight2D normalized direction Y
+///   - `enabled`     : u8   — 0 = disabled, non-zero = enabled (unused by 2D
+///                            lights today but kept for ABI parity with FfiLight)
+///   - 3 bytes implicit trailing padding
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiLight2D {
+    pub light_type: FfiLight2DType,
+    pub color_r: f32,
+    pub color_g: f32,
+    pub color_b: f32,
+    pub intensity: f32,
+    pub radius: f32,
+    pub falloff: f32,
+    pub direction_x: f32,
+    pub direction_y: f32,
+    pub enabled: u8,
+}
+
 /// FFI-safe boolean (0 = false, non-zero = true).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,6 +222,30 @@ mod tests {
     fn ffi_bool_nonzero_is_true() {
         assert!(bool::from(FfiBool(42)));
         assert!(bool::from(FfiBool(255)));
+    }
+
+    #[test]
+    fn ffi_light2d_size_align() {
+        assert_eq!(mem::size_of::<FfiLight2D>(), 40);
+        assert_eq!(mem::align_of::<FfiLight2D>(), 4);
+    }
+
+    #[test]
+    fn ffi_light2d_enabled_offset() {
+        use std::ptr;
+        let base = ptr::null::<FfiLight2D>() as usize;
+        let enabled_offset = unsafe {
+            let s = ptr::null::<FfiLight2D>();
+            ptr::addr_of!((*s).enabled) as usize
+        };
+        assert_eq!(enabled_offset - base, 36);
+    }
+
+    #[test]
+    fn ffi_light2d_type_discriminants() {
+        assert_eq!(FfiLight2DType::POINT, FfiLight2DType(0));
+        assert_eq!(FfiLight2DType::DIRECTIONAL, FfiLight2DType(1));
+        assert_eq!(FfiLight2DType::AMBIENT, FfiLight2DType(2));
     }
 
     #[test]

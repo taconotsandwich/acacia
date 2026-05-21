@@ -1,0 +1,135 @@
+// Sprite render shader — MRT variant emitting color + normal.
+//
+// Compiled when the sprite pipeline runs under `Light2DPlugin`. Shares vertex,
+// uniform, and group(0)/group(1) bindings with `sprite.wgsl`; adds a group(2)
+// normal-map texture+sampler and a second `@location(1)` float normal output
+// (Rgba16Float; the spec calls for Rgba8Snorm, but wgpu's render-attachment
+// support for Rgba8Snorm isn't reliable across backends — see SPRITE_NORMAL_FORMAT).
+//
+// NOTE: the vertex stage `vs_main` is duplicated verbatim from `sprite.wgsl`
+// because that shader does not run through `acacia-shader`'s `#ifdef`
+// preprocessor today; any change to the vertex layout must touch both files.
+//
+// TODO: rotated sprites with normal maps need a per-instance TBN matrix.
+// Phase 3 assumes axis-aligned sprite quads (tangent = +X, bitangent = +Y).
+//
+// Vertex slot 0 = shared unit quad (positions in [0, 1], uv in [0, 1]).
+// Vertex slot 1 = per-instance SpriteInstance (see src/instance.rs).
+//
+// Group 0 binding 0 = view-projection uniform (mat4x4).
+// Group 1 binding 0 = atlas color texture, binding 1 = atlas sampler.
+// Group 2 binding 0 = normal-map texture, binding 1 = normal-map sampler.
+//
+// Tangent-space convention for axis-aligned sprite quads: tangent = (+X),
+// bitangent = (+Y), surface normal = (+Z out of screen). A sampled tangent-
+// space normal of (0, 0, 1) (i.e. neutral) maps to view-space (+Z), matching
+// the implicit normal a non-normal-mapped sprite would emit.
+
+struct ViewUniform {
+    view_projection: mat4x4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> view: ViewUniform;
+@group(1) @binding(0) var atlas_texture: texture_2d<f32>;
+@group(1) @binding(1) var atlas_sampler: sampler;
+@group(2) @binding(0) var normal_texture: texture_2d<f32>;
+@group(2) @binding(1) var normal_sampler: sampler;
+
+struct VertexInput {
+    // Slot 0: unit quad.
+    @location(0) corner: vec2<f32>,
+    @location(1) uv: vec2<f32>,
+    // Slot 1: per-instance.
+    @location(2) affine_row0: vec3<f32>,
+    @location(3) affine_row1: vec3<f32>,
+    @location(4) region_uv: vec4<f32>,
+    @location(5) pivot: vec2<f32>,
+    @location(6) color: vec4<f32>,
+    @location(7) flags_atlas: u32,
+};
+
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) tint: vec4<f32>,
+    @location(2) region_min: vec2<f32>,
+    @location(3) region_max: vec2<f32>,
+};
+
+struct FragmentOutput {
+    @location(0) color: vec4<f32>,
+    @location(1) normal: vec4<f32>,
+};
+
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    let cutoff = vec3<f32>(0.04045);
+    let linear_lo = c / 12.92;
+    let linear_hi = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
+    return select(linear_hi, linear_lo, c <= cutoff);
+}
+
+@vertex
+fn vs_main(in: VertexInput) -> VertexOutput {
+    let pivoted = in.corner - in.pivot;
+    let world_pos = vec2<f32>(
+        dot(in.affine_row0, vec3<f32>(pivoted, 1.0)),
+        dot(in.affine_row1, vec3<f32>(pivoted, 1.0)),
+    );
+    let clip = view.view_projection * vec4<f32>(world_pos, 0.0, 1.0);
+
+    let flip_x = (in.flags_atlas & 1u) != 0u;
+    let flip_y = (in.flags_atlas & 2u) != 0u;
+    var u = in.uv.x;
+    var v = in.uv.y;
+    if (flip_x) {
+        u = 1.0 - u;
+    }
+    if (flip_y) {
+        v = 1.0 - v;
+    }
+
+    let region_min = in.region_uv.xy;
+    let region_max = in.region_uv.zw;
+    let uv = mix(region_min, region_max, vec2<f32>(u, v));
+
+    var out: VertexOutput;
+    out.clip_position = clip;
+    out.uv = uv;
+    out.tint = in.color;
+    out.region_min = region_min;
+    out.region_max = region_max;
+    return out;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> FragmentOutput {
+    // Atlas sample (same as the unlit shader).
+    let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
+    let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
+    let uv = clamp(in.uv, in.region_min + half_texel, in.region_max - half_texel);
+    let sampled = textureSample(atlas_texture, atlas_sampler, uv);
+
+    let tint_linear = vec4<f32>(srgb_to_linear(in.tint.rgb), in.tint.a);
+
+    // Normal sample. The normal map is bound at group(2). When no per-sprite
+    // normal map is authored, the frame-prep step binds a 1×1 neutral texture
+    // encoding (0.5, 0.5, 1.0), so the decoded tangent-space normal is
+    // (0, 0, 1) — equivalent to an unmapped sprite.
+    //
+    // The atlas-region UV is reused: the importer guarantees the normal map
+    // shares the color atlas's packing rect when present, and the neutral
+    // fallback is 1×1 so the UV is irrelevant.
+    let normal_sample = textureSample(normal_texture, normal_sampler, uv);
+    let tangent_space_normal = normalize(normal_sample.rgb * 2.0 - vec3<f32>(1.0));
+
+    // Sprite tangent basis is axis-aligned (tangent = +X, bitangent = +Y,
+    // surface normal = +Z), so the tangent-space normal IS the view-space
+    // normal for a sprite facing +Z. This holds while the camera looks down
+    // the -Z axis (the default 2D camera convention). The `Rgba16Float`
+    // attachment stores the floats directly (no encoding); the downstream
+    // `light2d` pass samples and uses them without an unpack step.
+    var out: FragmentOutput;
+    out.color = vec4<f32>(sampled.rgb * tint_linear.rgb, sampled.a * tint_linear.a);
+    out.normal = vec4<f32>(tangent_space_normal, 1.0);
+    return out;
+}

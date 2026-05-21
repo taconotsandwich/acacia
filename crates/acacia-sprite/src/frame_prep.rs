@@ -25,6 +25,45 @@ use crate::render_feature::{collect_sprites, CollectedSprite};
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::AlphaMode;
 
+/// `AssetId(Image) → TextureHandle` map for sprite normal-map images that
+/// already have a GPU texture allocated.
+///
+/// Populated externally (the sprite-asset GPU upload pipeline lands in a
+/// follow-up phase; tests and tooling can also populate this map directly
+/// to drive the lit pass without a real importer). The frame-prep step
+/// consults this map to convert each sprite's authored `normal_map`
+/// `Handle<Image>` into the GPU `TextureHandle` the render feature binds.
+///
+/// TODO(Phase4+): wire an asset-driven upload system that fills this map
+/// from `Sprite::normal_map` handles automatically.
+///
+/// Absent entries are not an error — the render feature falls back to the
+/// 1×1 neutral default normal stored on `SpriteRenderResources`.
+#[derive(Default, Debug, Clone)]
+pub struct SpriteNormalMapBindings {
+    /// Asset-id-keyed map; the asset id is read from the sprite's
+    /// `normal_map: Handle<Image>` handle.
+    pub map: HashMap<AssetId, TextureHandle>,
+}
+
+impl Resource for SpriteNormalMapBindings {}
+
+impl SpriteNormalMapBindings {
+    pub fn new() -> Self {
+        Self {
+            map: HashMap::new(),
+        }
+    }
+
+    pub fn insert(&mut self, image_id: AssetId, texture: TextureHandle) {
+        self.map.insert(image_id, texture);
+    }
+
+    pub fn get(&self, image_id: AssetId) -> Option<TextureHandle> {
+        self.map.get(&image_id).copied()
+    }
+}
+
 /// GPU vertex buffer holding this frame's `SpriteInstance` data. Grown on
 /// demand; never shrunk (sprite counts in real scenes are stable in the
 /// long run).
@@ -117,6 +156,22 @@ pub struct PreparedAtlas {
     pub asset_id: AssetId,
     pub texture: TextureHandle,
     pub alpha_mode: AlphaMode,
+    /// Resolved GPU normal-map texture for sprites sharing this color atlas.
+    /// `None` means "use the renderer's default neutral 1×1 normal map"; this
+    /// happens when no sprite within the batch has a `normal_map` set, or
+    /// when the normal map's GPU upload hasn't completed yet.
+    ///
+    /// Batching dimension stays atlas-based (matching the pre-Phase-3 model)
+    /// — one normal atlas per color atlas, the most recent sprite to claim
+    /// the batch wins. Sprites within the same color atlas that author
+    /// different normal maps will land in the same batch but only one
+    /// normal map is sampled. Live with the limitation in Phase 3; mixed
+    /// normal maps within a single color atlas would need either per-
+    /// instance normal indexing or atlas-side normal-page allocation.
+    ///
+    /// TODO: revisit per-instance normal indexing or atlas-side normal-page
+    /// allocation if users report mixed-normal-author atlases as a problem.
+    pub normal_texture: Option<TextureHandle>,
 }
 
 /// `PreRender` exclusive system: collect sprites, upload instance data,
@@ -138,7 +193,9 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     // Phase 1: collect sprites (CPU-side; reads world immutably).
     let collected = collect_sprites(world);
     let instances: Vec<SpriteInstance> = collected.sprites.iter().map(|s| s.instance).collect();
-    let prepared_atlases = build_prepared_atlases(&collected.sprites, &collected.atlases);
+    let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
+    let prepared_atlases =
+        build_prepared_atlases(&collected.sprites, &collected.atlases, normal_bindings);
 
     // Phase 2: ensure both resources exist.
     if world.get_resource::<SpriteInstanceBuffer>().is_none() {
@@ -216,29 +273,55 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
 /// uploaded) are emitted with `texture = TextureHandle::PLACEHOLDER`; the
 /// render feature treats the placeholder as "skip this batch" via
 /// `TextureStore::view` returning `Err`.
+///
+/// `normal_texture` is resolved per-atlas from the **first** sprite in the
+/// list that carries a loaded normal map for that atlas. Sprites without an
+/// authored normal map don't contribute; the render feature falls back to
+/// the sprite resources' default neutral normal in that case. See the
+/// limitation noted on [`PreparedAtlas::normal_texture`].
 fn build_prepared_atlases(
     sprites: &[CollectedSprite],
     atlas_list: &[AssetId],
+    normal_bindings: Option<&SpriteNormalMapBindings>,
 ) -> Vec<PreparedAtlas> {
-    let mut metadata: HashMap<AssetId, (TextureHandle, AlphaMode)> = HashMap::new();
+    struct AtlasMeta {
+        texture: TextureHandle,
+        alpha_mode: AlphaMode,
+        normal_texture: Option<TextureHandle>,
+    }
+    let mut metadata: HashMap<AssetId, AtlasMeta> = HashMap::new();
     for sprite in sprites {
-        if metadata.contains_key(&sprite.atlas_asset) {
-            continue;
+        let entry = metadata
+            .entry(sprite.atlas_asset)
+            .or_insert_with(|| AtlasMeta {
+                texture: sprite.atlas_texture.unwrap_or(TextureHandle::PLACEHOLDER),
+                alpha_mode: sprite.atlas_alpha_mode,
+                normal_texture: None,
+            });
+        // First sprite within the atlas batch that has a resolved normal map
+        // wins. Subsequent sprites in the same batch don't override even if
+        // they author different normal maps — see PreparedAtlas comment.
+        if entry.normal_texture.is_none() {
+            if let (Some(handle), Some(bindings)) = (sprite.normal_map.as_ref(), normal_bindings) {
+                if let Some(gpu_handle) = bindings.get(handle.id()) {
+                    entry.normal_texture = Some(gpu_handle);
+                }
+            }
         }
-        let texture = sprite.atlas_texture.unwrap_or(TextureHandle::PLACEHOLDER);
-        metadata.insert(sprite.atlas_asset, (texture, sprite.atlas_alpha_mode));
     }
     atlas_list
         .iter()
         .map(|id| {
-            let (texture, alpha_mode) = metadata
-                .get(id)
-                .copied()
-                .unwrap_or((TextureHandle::PLACEHOLDER, AlphaMode::Premultiplied));
+            let entry = metadata.get(id);
             PreparedAtlas {
                 asset_id: *id,
-                texture,
-                alpha_mode,
+                texture: entry
+                    .map(|e| e.texture)
+                    .unwrap_or(TextureHandle::PLACEHOLDER),
+                alpha_mode: entry
+                    .map(|e| e.alpha_mode)
+                    .unwrap_or(AlphaMode::Premultiplied),
+                normal_texture: entry.and_then(|e| e.normal_texture),
             }
         })
         .collect()
@@ -247,6 +330,20 @@ fn build_prepared_atlases(
 /// Helper to register the prepare system.
 pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
     app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_sprite_frame_system);
+}
+
+/// Test-facing thin wrapper around the private `build_prepared_atlases`.
+/// Exposed so integration tests can exercise the resolver in isolation
+/// from the full frame-prep flow (which needs a real `GpuDevice`).
+///
+/// Not part of the public render API — callers in production code use
+/// `prepare_sprite_frame_system` instead.
+pub fn build_prepared_atlases_for_test(
+    sprites: &[CollectedSprite],
+    atlas_list: &[AssetId],
+    normal_bindings: Option<&SpriteNormalMapBindings>,
+) -> Vec<PreparedAtlas> {
+    build_prepared_atlases(sprites, atlas_list, normal_bindings)
 }
 
 #[cfg(test)]
@@ -298,6 +395,7 @@ mod tests {
             atlas_asset: asset_id,
             atlas_texture: texture,
             atlas_alpha_mode: AlphaMode::Premultiplied,
+            normal_map: None,
         };
 
         // Sprites: A, B, A, B, A — multiple references to each atlas.
@@ -311,10 +409,12 @@ mod tests {
         // atlas_list order: A first, then B (matches first-encounter order).
         let atlas_list = vec![atlas_a, atlas_b];
 
-        let prepared = build_prepared_atlases(&sprites, &atlas_list);
+        let prepared = build_prepared_atlases(&sprites, &atlas_list, None);
         assert_eq!(prepared.len(), 2);
         assert_eq!(prepared[0].asset_id, atlas_a);
         assert_eq!(prepared[1].asset_id, atlas_b);
+        assert!(prepared[0].normal_texture.is_none());
+        assert!(prepared[1].normal_texture.is_none());
     }
 
     #[test]
@@ -334,13 +434,83 @@ mod tests {
             atlas_asset: atlas,
             atlas_texture: None, // GPU upload hasn't completed
             atlas_alpha_mode: AlphaMode::Straight,
+            normal_map: None,
         };
-        let prepared = build_prepared_atlases(&[sprite], &[atlas]);
+        let prepared = build_prepared_atlases(&[sprite], &[atlas], None);
         assert_eq!(prepared.len(), 1);
         assert_eq!(prepared[0].texture, TextureHandle::PLACEHOLDER);
+        assert!(prepared[0].normal_texture.is_none());
         // Alpha mode is preserved even when texture is missing — the
         // render feature uses it to pick the pipeline once the texture
         // eventually loads.
         assert!(matches!(prepared[0].alpha_mode, AlphaMode::Straight));
+    }
+
+    #[test]
+    fn build_prepared_atlases_resolves_normal_map_via_bindings() {
+        use crate::instance::SpriteInstance;
+        use acacia_image::Image;
+        use acacia_loader::Handle;
+
+        let atlas = AssetId::new();
+        let normal_image_id = AssetId::new();
+        let normal_handle = Handle::<Image>::new(normal_image_id);
+        let sprite_with_normal = CollectedSprite {
+            sort_key: 0,
+            instance: SpriteInstance {
+                affine2_row0: [0.0; 3],
+                affine2_row1: [0.0; 3],
+                region_uv: [0; 4],
+                pivot: [0; 2],
+                color: [0; 4],
+                flags_atlas: 0,
+            },
+            atlas_asset: atlas,
+            atlas_texture: Some(TextureHandle::PLACEHOLDER),
+            atlas_alpha_mode: AlphaMode::Premultiplied,
+            normal_map: Some(normal_handle),
+        };
+
+        let mut bindings = SpriteNormalMapBindings::new();
+        let normal_texture = TextureHandle::PLACEHOLDER;
+        bindings.insert(normal_image_id, normal_texture);
+
+        let prepared = build_prepared_atlases(&[sprite_with_normal], &[atlas], Some(&bindings));
+        assert_eq!(prepared.len(), 1);
+        assert_eq!(
+            prepared[0].normal_texture,
+            Some(normal_texture),
+            "normal_texture should be resolved from SpriteNormalMapBindings"
+        );
+    }
+
+    #[test]
+    fn build_prepared_atlases_normal_none_when_sprite_has_no_normal_map() {
+        use crate::instance::SpriteInstance;
+
+        let atlas = AssetId::new();
+        let sprite = CollectedSprite {
+            sort_key: 0,
+            instance: SpriteInstance {
+                affine2_row0: [0.0; 3],
+                affine2_row1: [0.0; 3],
+                region_uv: [0; 4],
+                pivot: [0; 2],
+                color: [0; 4],
+                flags_atlas: 0,
+            },
+            atlas_asset: atlas,
+            atlas_texture: Some(TextureHandle::PLACEHOLDER),
+            atlas_alpha_mode: AlphaMode::Premultiplied,
+            normal_map: None,
+        };
+
+        let bindings = SpriteNormalMapBindings::new();
+        let prepared = build_prepared_atlases(&[sprite], &[atlas], Some(&bindings));
+        assert_eq!(prepared.len(), 1);
+        assert!(
+            prepared[0].normal_texture.is_none(),
+            "sprite without normal_map should yield normal_texture = None"
+        );
     }
 }

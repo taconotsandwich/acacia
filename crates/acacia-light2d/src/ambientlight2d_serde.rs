@@ -1,0 +1,128 @@
+//! `NodeComponentDescriptor` registration for `AmbientLight2D`.
+
+use std::sync::Arc;
+
+use acacia_api_desc as desc;
+use acacia_core::ComponentTypeId;
+use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use glam::Vec3;
+
+use crate::components::AmbientLight2D;
+use crate::serde_helpers::float_field;
+
+const SCHEMA_NAME: &str = "AmbientLight2D";
+const DESCRIPTOR_KEY: &str = "acacia.light2d.AmbientLight2D";
+
+pub fn register_ambientlight2d_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name(SCHEMA_NAME).is_some() {
+        return;
+    }
+
+    let type_id = ComponentTypeId::of::<AmbientLight2D>();
+
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+        let c = world.get_component::<AmbientLight2D>(entity)?;
+        let mut t = toml::map::Map::new();
+        t.insert("ColorR".into(), toml::Value::Float(c.color.x as f64));
+        t.insert("ColorG".into(), toml::Value::Float(c.color.y as f64));
+        t.insert("ColorB".into(), toml::Value::Float(c.color.z as f64));
+        t.insert("Intensity".into(), toml::Value::Float(c.intensity as f64));
+        Some(toml::Value::Table(t))
+    });
+
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
+        let t = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: SCHEMA_NAME.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
+        let color = Vec3::new(
+            float_field(SCHEMA_NAME, t, "ColorR", 1.0)?,
+            float_field(SCHEMA_NAME, t, "ColorG", 1.0)?,
+            float_field(SCHEMA_NAME, t, "ColorB", 1.0)?,
+        );
+        let intensity = float_field(SCHEMA_NAME, t, "Intensity", 1.0)?;
+        world.add_component(entity, AmbientLight2D { color, intensity });
+        Ok(())
+    });
+
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
+        let mut t = toml::map::Map::new();
+        t.insert("ColorR".into(), toml::Value::Float(1.0));
+        t.insert("ColorG".into(), toml::Value::Float(1.0));
+        t.insert("ColorB".into(), toml::Value::Float(1.0));
+        t.insert("Intensity".into(), toml::Value::Float(1.0));
+        toml::Value::Table(t)
+    }));
+
+    let mut cd = desc::ComponentDescriptor::new(
+        desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
+        SCHEMA_NAME,
+        "Ambient Light 2D",
+        desc::ComponentCategory::Rendering,
+        desc::ComponentClassification::authoring(),
+    );
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ColorR",
+        "Color R",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ColorG",
+        "Color G",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ColorB",
+        "Color B",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Intensity",
+        "Intensity",
+        desc::FieldType::F32,
+    ));
+
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        SCHEMA_NAME,
+        cd,
+        type_id,
+        serialize_fn,
+        deserialize_fn,
+        default_fn,
+        Vec::new(),
+    ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::World;
+
+    #[test]
+    fn descriptor_round_trips() {
+        let mut world = World::new();
+        world.register_component::<AmbientLight2D>("AmbientLight2D");
+        let mut registry = NodeComponentRegistry::new();
+        register_ambientlight2d_descriptor(&mut registry);
+
+        let e = world.spawn();
+        world.add_component(
+            e,
+            AmbientLight2D {
+                color: Vec3::new(0.1, 0.2, 0.3),
+                intensity: 0.4,
+            },
+        );
+
+        let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+        let v = (d.serialize_fn)(&world, e).unwrap();
+        let loaded = world.spawn();
+        (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
+
+        let c2 = world.get_component::<AmbientLight2D>(loaded).unwrap();
+        assert_eq!(c2.color, Vec3::new(0.1, 0.2, 0.3));
+        assert_eq!(c2.intensity, 0.4);
+    }
+}

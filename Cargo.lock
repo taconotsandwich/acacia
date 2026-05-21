@@ -398,12 +398,20 @@ dependencies = [
 name = "acacia-light2d"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
+ "acacia-node",
  "acacia-render",
- "acacia-sprite",
+ "bytemuck",
  "glam 0.30.10",
+ "pollster",
+ "serde",
+ "toml",
+ "tracing",
+ "wgpu",
 ]
 
 [[package]]
@@ -738,6 +746,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-input",
+ "acacia-light2d",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -803,6 +812,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
+ "acacia-light2d",
  "acacia-loader",
  "acacia-node",
  "acacia-render",

@@ -251,10 +251,12 @@ fn pipeline_builds_for_premultiplied_and_straight() {
             &shader,
             &view_bgl,
             &atlas_bgl,
+            None,
             SpritePipelineDescriptor {
                 color_format: wgpu::TextureFormat::Rgba8UnormSrgb,
                 sample_count: 1,
                 alpha_mode: mode,
+                lit: false,
             },
         );
     }
@@ -274,10 +276,12 @@ fn single_sprite_renders_centre_pixel_non_black() {
         &shader,
         &view_bgl,
         &atlas_bgl,
+        None,
         SpritePipelineDescriptor {
             color_format: wgpu::TextureFormat::Rgba8UnormSrgb,
             sample_count: 1,
             alpha_mode: AlphaMode::Premultiplied,
+            lit: false,
         },
     );
 
@@ -387,10 +391,12 @@ fn two_sprites_two_atlases_render_to_separate_halves() {
         &shader,
         &view_bgl,
         &atlas_bgl,
+        None,
         SpritePipelineDescriptor {
             color_format: wgpu::TextureFormat::Rgba8UnormSrgb,
             sample_count: 1,
             alpha_mode: AlphaMode::Premultiplied,
+            lit: false,
         },
     );
 
@@ -556,10 +562,12 @@ fn rotated_sprite_swaps_top_to_right_and_bottom_to_left() {
         &shader,
         &view_bgl,
         &atlas_bgl,
+        None,
         SpritePipelineDescriptor {
             color_format: wgpu::TextureFormat::Rgba8UnormSrgb,
             sample_count: 1,
             alpha_mode: AlphaMode::Premultiplied,
+            lit: false,
         },
     );
 

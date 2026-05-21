@@ -9,6 +9,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::Phase;
+use acacia_light2d::Light2DViewport;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
@@ -16,6 +17,7 @@ use crate::animated_sprite_player_serde::register_animated_sprite_player_descrip
 use crate::animation::{animated_sprite_tick_system, AnimatedSpritePlayer};
 use crate::camera2d::{sync_camera2d_projection_system, Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera2d_descriptor;
+use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
 use crate::renderer::SpriteRenderer;
@@ -77,6 +79,12 @@ impl Plugin for SpritePlugin {
         if app.world.get_resource::<VisibilityBitset2D>().is_none() {
             app.add_resource(VisibilityBitset2D::new());
         }
+        // Default viewport resource so the light2d viewport system can update it
+        // via ResMut without needing insert-if-absent logic. When Light2DActive is
+        // absent the system is a no-op and this resource is never meaningfully read.
+        if app.world.get_resource::<Light2DViewport>().is_none() {
+            app.add_resource(Light2DViewport::default());
+        }
 
         // Ensure AssetServer exists and register the sprite loaders so cache
         // files emitted by the importer can be loaded into runtime handles.
@@ -108,5 +116,11 @@ impl Plugin for SpritePlugin {
         // Camera2D → Camera projection sync (data flow only; the 3D renderer
         // consumes the resulting Camera component as normal).
         app.add_exclusive_system(Phase::PreRender, sync_camera2d_projection_system);
+
+        // Light2D viewport prep: computes the active camera's world-space AABB
+        // each frame and writes it to `Light2DViewport`. Ordered before
+        // `"PrepareLights2D"` in `PreRender` so the light-culling step sees
+        // this frame's viewport. No-ops when `Light2DActive` is absent.
+        register_light2d_viewport_system(app);
     }
 }
