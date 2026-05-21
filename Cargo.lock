@@ -737,8 +737,10 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
+ "acacia-derive",
  "acacia-ecs",
  "glam 0.30.10",
+ "hashbrown 0.15.5",
  "insta",
  "proptest",
  "smallvec",

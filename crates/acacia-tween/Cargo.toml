@@ -11,8 +11,10 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 glam = { workspace = true }
+hashbrown = { workspace = true }
 smallvec = { workspace = true }
 
 [dev-dependencies]
+acacia-derive = { path = "../acacia-derive" }
 insta = { workspace = true }
 proptest = { workspace = true }

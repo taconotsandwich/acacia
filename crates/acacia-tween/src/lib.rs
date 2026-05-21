@@ -10,6 +10,7 @@ pub mod system;
 // Re-exports (only types that exist so far; expanded as batches complete)
 pub use pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
 pub use property::TweenProperty;
+pub use registry::TweenRegistry;
 
 use acacia_app::{App, Plugin};
 
