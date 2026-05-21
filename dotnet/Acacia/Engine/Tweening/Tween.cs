@@ -3,10 +3,11 @@ using System.Numerics;
 namespace Acacia.Engine.Tweening;
 
 /// <summary>
-/// Static entry point for creating tweens against an entity's transform.
-/// Returns <see cref="TweenHandle.Invalid"/> when the tween pool is exhausted
-/// or when the target entity has been despawned. Custom float and color tweens
-/// (which require <c>TweenBinding</c>) are deferred to a follow-up commit.
+/// Static entry point for creating tweens against an entity. Returns
+/// <see cref="TweenHandle.Invalid"/> when the tween pool is exhausted or when
+/// the target entity has been despawned. Custom float and color tweens use
+/// <see cref="TweenBinding"/> to address an arbitrary field on a registered
+/// component.
 /// </summary>
 public static class Tween
 {
@@ -71,6 +72,44 @@ public static class Tween
                 (IntPtr)(&index),
                 (IntPtr)(&generation));
             return HandleOrInvalid(status, index, generation, "Tween.UniformScale failed");
+        }
+    }
+
+    /// <summary>Tween a <c>float</c> field on a registered component to <paramref name="to"/> over <paramref name="duration"/> seconds.</summary>
+    public static TweenHandle Float(EntityRef entity, TweenBinding binding, float to, float duration)
+    {
+        unsafe
+        {
+            uint index = 0;
+            uint generation = 0;
+            StatusCode status = NativeMethods.acacia_tween_create_float(
+                entity.Inner,
+                binding.ComponentType,
+                binding.ByteOffset,
+                to,
+                duration,
+                (IntPtr)(&index),
+                (IntPtr)(&generation));
+            return HandleOrInvalid(status, index, generation, "Tween.Float failed");
+        }
+    }
+
+    /// <summary>Tween a <see cref="Vector4"/> color field on a registered component to <paramref name="to"/> over <paramref name="duration"/> seconds.</summary>
+    public static TweenHandle Color(EntityRef entity, TweenBinding binding, Vector4 to, float duration)
+    {
+        unsafe
+        {
+            uint index = 0;
+            uint generation = 0;
+            StatusCode status = NativeMethods.acacia_tween_create_color(
+                entity.Inner,
+                binding.ComponentType,
+                binding.ByteOffset,
+                to.X, to.Y, to.Z, to.W,
+                duration,
+                (IntPtr)(&index),
+                (IntPtr)(&generation));
+            return HandleOrInvalid(status, index, generation, "Tween.Color failed");
         }
     }
 
