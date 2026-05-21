@@ -83,16 +83,7 @@ impl Plugin for Light2DPlugin {
             app.add_resource(Light2DActive);
         }
 
-        // CPU-side shadow-prep result. The GPU `ShadowMap2D` resource (storage
-        // buffers + bind group handles) is inserted lazily by external GPU
-        // init code that has access to `GpuDevice` and `BufferStore`, in the
-        // same shape `Light2DBuffer` is bootstrapped.
-        //
-        // TODO(Phase 7): wire a GPU-init system that calls
-        // `ShadowMap2D::new(gpu, buffers)` and `Light2DBuffer::new(gpu)` and
-        // inserts them into the world. Until that lands the GPU pipeline runs
-        // silently no-op because the execute closures guard on these
-        // resources and warn-and-return.
+        // CPU-side shadow-prep result.
         if app.world.get_resource::<ShadowPreparedFrame>().is_none() {
             app.add_resource(ShadowPreparedFrame::default());
         }
@@ -101,6 +92,12 @@ impl Plugin for Light2DPlugin {
         // can encode each light's slot index into `GpuLight2D.spot_angles[1]`.
         shadow::register_shadow_prep_system(app);
         frame_prep::register_frame_prep_system(app);
+
+        // GPU resources (`Light2DBuffer`, `ShadowMap2D`). Created only when a
+        // live `GpuDevice` + `BufferStore` + `BindGroupStore` are present;
+        // skipped in headless tests. Pattern from `UnlitPlugin::try_init_gpu`
+        // at `crates/acacia-material/src/plugin.rs:117-201`.
+        try_init_gpu(app);
 
         // Render feature registration (no-op when RenderPipeline is absent, e.g.
         // headless builds). Mirrors SpriteRenderPlugin at
@@ -112,4 +109,43 @@ impl Plugin for Light2DPlugin {
             pipeline.add_feature(Box::new(Light2DRenderFeature::default()));
         }
     }
+}
+
+/// Create GPU pipeline resources for the light2d stack when a `GpuDevice` is
+/// available. When no `GpuDevice` is present (headless tests) this is a no-op
+/// and the render features warn-and-return at execute time.
+///
+/// Inserts:
+/// - `Light2DBuffer` — the per-frame light storage buffer + bind group.
+/// - `ShadowMap2D` — the three shadow-pass storage buffers (edges, ranges,
+///   per-light position+radius rows).
+fn try_init_gpu(app: &mut App) {
+    use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice};
+
+    let world = &mut app.world;
+
+    if world.get_resource::<GpuDevice>().is_none()
+        || world.get_resource::<BufferStore>().is_none()
+        || world.get_resource::<BindGroupStore>().is_none()
+    {
+        return;
+    }
+
+    // Remove temporarily to avoid borrow conflicts during construction.
+    let gpu = world.remove_resource::<GpuDevice>().unwrap();
+    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
+    let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
+
+    if world.get_resource::<Light2DBuffer>().is_none() {
+        let light_buffer = Light2DBuffer::new(&gpu, &mut buffers, &mut bind_groups);
+        world.insert_resource(light_buffer);
+    }
+    if world.get_resource::<ShadowMap2D>().is_none() {
+        let shadow_map = ShadowMap2D::new(&gpu, &mut buffers);
+        world.insert_resource(shadow_map);
+    }
+
+    world.insert_resource(gpu);
+    world.insert_resource(buffers);
+    world.insert_resource(bind_groups);
 }

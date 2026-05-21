@@ -312,3 +312,56 @@ fn gpu_light2d_ambient_field_encoding() {
     assert_eq!(gpu.direction_type[3], LIGHT_2D_TYPE_AMBIENT);
     assert_eq!(gpu.color_intensity, [0.1, 0.2, 0.3, 0.5]);
 }
+
+/// Phase 7 contract: when a live `GpuDevice` + `BufferStore` + `BindGroupStore`
+/// exist in the world, `Light2DPlugin::build` must bootstrap both
+/// `Light2DBuffer` (per-frame light storage) and `ShadowMap2D` (shadow upload
+/// buffers) so the render features are actually drivable. Without this hook
+/// the `light2d` and `shadow2d` passes warn-and-skip every frame.
+#[test]
+fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
+    use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice};
+    use acacia_light2d::{Light2DBuffer, ShadowMap2D};
+
+    let Ok(gpu) = GpuDevice::new(None) else {
+        eprintln!("skipping light2d gpu-init test: no adapter available");
+        return;
+    };
+
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_resource(gpu);
+    app.add_resource(BufferStore::new());
+    app.add_resource(BindGroupStore::new());
+    app.add_plugin(Light2DPlugin);
+
+    assert!(
+        app.world.get_resource::<Light2DBuffer>().is_some(),
+        "Light2DPlugin must insert Light2DBuffer when GpuDevice is present"
+    );
+    assert!(
+        app.world.get_resource::<ShadowMap2D>().is_some(),
+        "Light2DPlugin must insert ShadowMap2D when GpuDevice is present"
+    );
+}
+
+/// Headless contract: when no `GpuDevice` exists the plugin must still install
+/// cleanly without inserting GPU resources. Mirrors the test pattern used by
+/// the sprite render plugin.
+#[test]
+fn light2d_plugin_skips_gpu_init_in_headless_mode() {
+    use acacia_light2d::{Light2DBuffer, ShadowMap2D};
+
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(Light2DPlugin);
+
+    assert!(
+        app.world.get_resource::<Light2DBuffer>().is_none(),
+        "Light2DBuffer must not be inserted without a GpuDevice"
+    );
+    assert!(
+        app.world.get_resource::<ShadowMap2D>().is_none(),
+        "ShadowMap2D must not be inserted without a GpuDevice"
+    );
+}
