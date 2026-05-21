@@ -746,6 +746,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-input",
+ "acacia-light2d",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
