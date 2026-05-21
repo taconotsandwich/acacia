@@ -86,3 +86,5 @@ impl TweenRegistry {
             .map(|(&(tid, off), &name)| (tid, off, name))
     }
 }
+
+impl acacia_ecs::Resource for TweenRegistry {}

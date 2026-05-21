@@ -209,3 +209,5 @@ impl TweenPool {
             })
     }
 }
+
+impl acacia_ecs::Resource for TweenPool {}
