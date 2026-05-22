@@ -2172,6 +2172,14 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_field_map_load(IntPtr path_ptr, int path_len);
 
+    /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_sprite_renderer_set_sprite(Entity entity, IntPtr asset_id_ptr);
+
+    /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_sprite_renderer_get_sprite(Entity entity, IntPtr out_asset_id_ptr);
+
     /// <summary>Create a new runtime Texture2D with the given dimensions and format.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_texture2d_create(uint width, uint height, byte format, IntPtr out_handle);

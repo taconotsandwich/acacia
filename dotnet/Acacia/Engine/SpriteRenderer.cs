@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>Renders a 2D sprite in the scene.</summary>
-internal sealed class SpriteRenderer : Renderer
+public sealed class SpriteRenderer : Renderer
 {
     internal SpriteRenderer(EntityRef entity) : base(entity) { }
 
@@ -13,4 +13,39 @@ internal sealed class SpriteRenderer : Renderer
 
     /// <summary>Sorting order within the same layer.</summary>
     public int SortingOrder { get; set; }
+
+    /// <summary>The displayed <see cref="Sprite"/> asset.</summary>
+    /// <remarks>
+    /// Setting this writes through to the underlying ECS component via FFI.
+    /// The new handle is resolved through the world's AssetServer so it
+    /// participates in the catalog reference graph -- callers should not
+    /// pre-load the sprite to keep it alive, the renderer will hold the
+    /// reference once set.
+    /// </remarks>
+    public unsafe AssetRef<Sprite> Sprite
+    {
+        get
+        {
+            byte* idBytes = stackalloc byte[16];
+            StatusCode status = NativeMethods.acacia_sprite_renderer_get_sprite(
+                Entity.Inner, (IntPtr)idBytes);
+            ThrowIfFailed(status);
+            return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+        }
+        set
+        {
+            byte* idBytes = stackalloc byte[16];
+            UuidConvert.ToBigEndian(value.Id.Value, idBytes);
+            StatusCode status = NativeMethods.acacia_sprite_renderer_set_sprite(
+                Entity.Inner, (IntPtr)idBytes);
+            ThrowIfFailed(status);
+        }
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Native SpriteRenderer call failed", status));
+    }
 }
