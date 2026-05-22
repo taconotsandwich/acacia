@@ -109,6 +109,15 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_held);
     retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_up);
     retain!(acacia_scripting::ffi::input::acacia_input_mouse_delta);
+    // Action-map lookup: `Input.ResolveAction(...).IsValid` calls
+    // `acacia_input_find_action` and the three value-metadata helpers it
+    // forwards to from `Input.FindActionCached`. Without these retained the
+    // managed `[DllImport]` declarations resolve at runtime to nothing and
+    // every action-based input script crashes with `EntryPointNotFoundException`.
+    retain!(acacia_scripting::ffi::input::acacia_input_find_action);
+    retain!(acacia_scripting::ffi::input::acacia_input_action_value_kind);
+    retain!(acacia_scripting::ffi::input::acacia_input_action_value_type_id);
+    retain!(acacia_scripting::ffi::input::acacia_input_action_value_schema_hash);
 
     retain!(acacia_scripting::ffi::physics_query::acacia_physics_get_gravity);
     retain!(acacia_scripting::ffi::physics_query::acacia_physics_set_gravity);
