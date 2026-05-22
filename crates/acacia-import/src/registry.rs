@@ -3,6 +3,13 @@ use std::path::Path;
 
 use acacia_asset::{Importer, PlatformProfile, TextureFormatOverride};
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImporterDescriptor {
+    pub id: String,
+    pub extensions: Vec<String>,
+    pub is_fallback: bool,
+}
+
 /// Registry that maps file extensions to their importer implementations.
 ///
 /// Each extension is mapped to an index into the `importers` vec. When no
@@ -57,9 +64,42 @@ impl ImporterRegistry {
         self.importers[self.fallback_idx].as_ref()
     }
 
+    pub fn get_by_id(&self, id: &str) -> Option<&dyn Importer> {
+        self.importers
+            .iter()
+            .find(|importer| importer.id() == id)
+            .map(|importer| importer.as_ref())
+    }
+
+    pub fn has_importer_for_file(&self, path: &Path) -> bool {
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            return false;
+        };
+        self.extension_map.contains_key(&ext.to_lowercase())
+            || self.importers[self.fallback_idx]
+                .extensions()
+                .contains(&ext)
+    }
+
     /// Return all registered importers (including the fallback).
     pub fn all_importers(&self) -> &[Box<dyn Importer>] {
         &self.importers
+    }
+
+    pub fn descriptors(&self) -> Vec<ImporterDescriptor> {
+        self.importers
+            .iter()
+            .enumerate()
+            .map(|(idx, importer)| ImporterDescriptor {
+                id: importer.id().to_string(),
+                extensions: importer
+                    .extensions()
+                    .iter()
+                    .map(|extension| (*extension).to_string())
+                    .collect(),
+                is_fallback: idx == self.fallback_idx,
+            })
+            .collect()
     }
 
     /// Create a registry pre-populated with all built-in importers, using the
@@ -148,6 +188,7 @@ mod tests {
         let importer = registry.get_for_file(Path::new("model.glb"));
         assert!(importer.extensions().contains(&"glb"));
         assert!(importer.extensions().contains(&"gltf"));
+        assert_eq!(registry.get_by_id("gltf").map(Importer::id), Some("gltf"));
     }
 
     #[test]
@@ -212,6 +253,15 @@ mod tests {
             crate::UI_DOCUMENT_IMPORTER_VERSION,
             "html should map to UIDocumentImporter"
         );
+
+        let ids = registry
+            .descriptors()
+            .into_iter()
+            .map(|descriptor| descriptor.id)
+            .collect::<Vec<_>>();
+        assert!(ids.contains(&"copy".to_string()));
+        assert!(ids.contains(&"image".to_string()));
+        assert!(ids.contains(&"shader".to_string()));
     }
 
     #[test]

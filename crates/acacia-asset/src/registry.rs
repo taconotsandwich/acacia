@@ -23,6 +23,7 @@ struct RegistryFile {
     assets: Vec<RegistryEntry>,
 }
 
+#[derive(Clone)]
 pub struct AssetRegistry {
     entries: Vec<RegistryEntry>,
     by_id: HashMap<AssetId, usize>,

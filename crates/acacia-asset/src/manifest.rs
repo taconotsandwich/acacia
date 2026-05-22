@@ -84,6 +84,7 @@ struct LegacyManifestEntry {
     dependencies: Vec<AssetId>,
 }
 
+#[derive(Clone)]
 pub struct ImportManifest {
     entries: HashMap<ManifestKey, ManifestEntry>,
 }

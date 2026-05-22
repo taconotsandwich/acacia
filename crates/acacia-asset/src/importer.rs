@@ -269,7 +269,12 @@ impl ImportResult {
 ///   when the import algorithm changes — every dependent asset will reimport
 ///   on the next run without anyone having to touch source files.
 pub trait Importer: Send + Sync + 'static {
+    fn id(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+
     fn extensions(&self) -> &[&str];
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError>;
 
     /// Well-known sibling files that influence this import. Default: no extras.

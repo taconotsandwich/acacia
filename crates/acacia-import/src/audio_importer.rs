@@ -65,6 +65,10 @@ impl AudioMetadata {
 pub struct AudioImporter;
 
 impl Importer for AudioImporter {
+    fn id(&self) -> &'static str {
+        "audio"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["wav", "ogg"]
     }

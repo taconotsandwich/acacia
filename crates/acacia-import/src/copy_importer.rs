@@ -9,6 +9,10 @@ use acacia_asset::{
 pub struct CopyImporter;
 
 impl Importer for CopyImporter {
+    fn id(&self) -> &'static str {
+        "copy"
+    }
+
     fn extensions(&self) -> &[&str] {
         &[
             "txt",

@@ -7,6 +7,10 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 pub struct FbxImporter;
 
 impl Importer for FbxImporter {
+    fn id(&self) -> &'static str {
+        "fbx"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["fbx"]
     }
