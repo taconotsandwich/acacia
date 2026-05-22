@@ -94,6 +94,7 @@ impl ImporterRegistry {
         registry.register(crate::aseprite_importer::AsepriteImporter);
         registry.register(crate::tileset_importer::TilesetImporter);
         registry.register(crate::tiled_map_importer::TiledMapImporter);
+        registry.register(crate::tile_data_importer::TileDataImporter);
         registry
     }
 

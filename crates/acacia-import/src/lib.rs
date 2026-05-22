@@ -18,6 +18,7 @@ pub mod sprite_settings;
 pub mod sprite_sheet_importer;
 pub mod sprite_slicing;
 pub mod systems;
+pub mod tile_data_importer;
 pub mod tiled_map;
 pub mod tiled_map_importer;
 pub mod tileset_importer;
@@ -38,6 +39,7 @@ pub use sprite_anim_importer::SpriteAnimImporter;
 pub use sprite_atlas_importer::SpriteAtlasImporter;
 pub use sprite_sheet_importer::SpriteSheetImporter;
 pub use systems::poll_watcher_system;
+pub use tile_data_importer::TileDataImporter;
 pub use tiled_map::{
     from_str as tiled_from_str, from_tmj_str, from_tmx_str, EmbeddedTileset, Layer, ObjectLayer,
     ObjectShape, Orientation, PropertyValue, RenderOrder, TileDef, TileLayer, TiledMap,
