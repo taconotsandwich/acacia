@@ -1,19 +1,33 @@
 // Tilemap render shader.
 //
 // One draw call per Tilemap entity. The CPU prep step packs the visible
-// half-open rectangle of tile ids into a flat `array<u32>` storage buffer in
-// row-major order and computes the matching `TilemapInfo` uniform. The
-// vertex shader synthesises 6 vertices per visible cell from
-// `@builtin(vertex_index)` alone.
+// half-open rectangle of tile ids into a flat `array<u32>` storage buffer
+// and computes the matching `TilemapInfo` uniform. The vertex shader
+// synthesises 6 vertices per visible cell from `@builtin(vertex_index)`
+// alone.
+//
+// Orthogonal layers (`projection_kind == 0`): `tile_data` is row-major
+// over the `[range_origin..range_origin+range_size]` bbox; cell `(gx, gy)`
+// is derived from `tile_index` directly. Each cell's quad spans world
+// `[origin + (gx, gy) * tw, origin + (gx+1, gy+1) * tw]`.
+//
+// Isometric layers (`projection_kind == 1`): `tile_data` only contains
+// non-empty cells, pre-sorted back-to-front on the CPU. `cell_coords[i]`
+// gives the `(gx, gy)` of cell `i`. The tile centre lives at
+// `origin + ((gx - gy) * tw / 2, (gx + gy) * th / 2)` and the quad spans
+// `centre + (corner - 0.5) * (tw, th)`.
 //
 // Group 0 binding 0 = view-projection uniform (mat4x4, shared with sprite).
 // Group 1 binding 0 = TilemapInfo uniform.
-// Group 1 binding 1 = visible-tile storage buffer (`array<u32>`, length =
-//                      info.range_size.x * info.range_size.y).
+// Group 1 binding 1 = visible-tile storage buffer (`array<u32>`, length
+//                      depends on projection mode).
 // Group 1 binding 2 = per-tile UV lookup table (`array<vec4<f32>>`, length =
 //                      info.tile_uv_count, indexed by tile id, entries are
 //                      `[u_min, v_min, u_max, v_max]` in normalised atlas
 //                      coordinates).
+// Group 1 binding 3 = per-cell grid coords (`array<vec2<u32>>`, used only
+//                      by isometric layers; orthogonal layers bind a single
+//                      zero-pad entry which is never read).
 // Group 2 binding 0 = atlas texture.
 // Group 2 binding 1 = atlas sampler.
 
@@ -28,13 +42,17 @@ struct TilemapInfo {
     range_size: vec2<u32>,
     atlas_size_px: vec2<f32>,
     tile_uv_count: u32,
-    _pad0: u32,
+    projection_kind: u32,
 };
+
+const PROJECTION_ORTHOGONAL: u32 = 0u;
+const PROJECTION_ISOMETRIC: u32 = 1u;
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
 @group(1) @binding(0) var<uniform> info: TilemapInfo;
 @group(1) @binding(1) var<storage, read> tile_data: array<u32>;
 @group(1) @binding(2) var<storage, read> tile_uvs: array<vec4<f32>>;
+@group(1) @binding(3) var<storage, read> cell_coords: array<vec2<u32>>;
 @group(2) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(2) @binding(1) var atlas_sampler: sampler;
 
@@ -63,18 +81,32 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     );
     let corner = corner_lut[local_corner];
 
-    // Visible-range grid coordinates of this tile.
-    let range_w = info.range_size.x;
-    let visible_x = tile_index % max(range_w, 1u);
-    let visible_y = tile_index / max(range_w, 1u);
-
-    let grid_x = i32(info.range_origin.x) + i32(visible_x);
-    let grid_y = i32(info.range_origin.y) + i32(visible_y);
-
-    // World position of this quad corner.
-    let world_pos = info.origin
-        + vec2<f32>(f32(grid_x), f32(grid_y)) * info.tile_world_size
-        + corner * info.tile_world_size;
+    // Resolve grid coords + world position per projection mode.
+    var grid_x: i32;
+    var grid_y: i32;
+    var world_pos: vec2<f32>;
+    if (info.projection_kind == PROJECTION_ISOMETRIC) {
+        let gc = cell_coords[tile_index];
+        grid_x = i32(gc.x);
+        grid_y = i32(gc.y);
+        // Iso tile centre at origin + ((gx-gy)*tw/2, (gx+gy)*th/2). Quad
+        // spans centre + (corner - 0.5) * tile_world_size.
+        let half = info.tile_world_size * 0.5;
+        let centre = info.origin
+            + vec2<f32>(f32(grid_x - grid_y), f32(grid_x + grid_y)) * half;
+        world_pos = centre + (corner - vec2<f32>(0.5, 0.5)) * info.tile_world_size;
+    } else {
+        // Orthogonal: derive grid coords from tile_index over the visible
+        // range bbox. World quad spans `origin + (gx, gy) * tw + corner * tw`.
+        let range_w = info.range_size.x;
+        let visible_x = tile_index % max(range_w, 1u);
+        let visible_y = tile_index / max(range_w, 1u);
+        grid_x = i32(info.range_origin.x) + i32(visible_x);
+        grid_y = i32(info.range_origin.y) + i32(visible_y);
+        world_pos = info.origin
+            + vec2<f32>(f32(grid_x), f32(grid_y)) * info.tile_world_size
+            + corner * info.tile_world_size;
+    }
 
     var out: VertexOutput;
 

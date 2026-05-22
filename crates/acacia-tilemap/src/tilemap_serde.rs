@@ -10,11 +10,12 @@
 //! TileData = "00000000-0000-0000-0000-000000000000"
 //! SortLayer = 0
 //! SortOrder = 0
+//! Projection = "Orthogonal"  # or "Isometric"; defaults to Orthogonal
 //! ```
 //!
 //! `Tileset` and `TileData` are asset references serialised as UUID strings.
 //! `SizeX`/`SizeY` are split into scalars per the project convention used by
-//! `sprite_renderer_serde.rs`.
+//! `sprite_renderer_serde.rs`. `Projection` is an optional string enum.
 
 use std::sync::Arc;
 
@@ -26,7 +27,7 @@ use acacia_sprite::serde_helpers::{int_field, parse_asset_id_field};
 use glam::UVec2;
 
 use crate::tile_data::TileData;
-use crate::tilemap::Tilemap;
+use crate::tilemap::{Projection, Tilemap};
 use crate::tileset::Tileset;
 
 const SCHEMA_NAME: &str = "Tilemap";
@@ -60,6 +61,10 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             "SortOrder".into(),
             toml::Value::Integer(m.sort_order as i64),
         );
+        t.insert(
+            "Projection".into(),
+            toml::Value::String(projection_to_str(m.projection).into()),
+        );
         Some(toml::Value::Table(t))
     });
 
@@ -84,6 +89,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             i16::MIN as i64,
             i16::MAX as i64,
         )? as i16;
+        let projection = parse_projection_field(t)?;
 
         let tilemap = Tilemap::empty(
             Handle::<Tileset>::new(tileset_id),
@@ -91,7 +97,8 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             UVec2::new(size_x, size_y),
             sort_layer,
             sort_order,
-        );
+        )
+        .with_projection(projection);
         world.add_component(entity, tilemap);
         Ok(())
     });
@@ -110,6 +117,10 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         t.insert("SizeY".into(), toml::Value::Integer(0));
         t.insert("SortLayer".into(), toml::Value::Integer(0));
         t.insert("SortOrder".into(), toml::Value::Integer(0));
+        t.insert(
+            "Projection".into(),
+            toml::Value::String(projection_to_str(Projection::Orthogonal).into()),
+        );
         toml::Value::Table(t)
     }));
 
@@ -150,6 +161,13 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         "Sort Order",
         desc::FieldType::I32,
     ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Projection",
+        "Projection",
+        desc::FieldType::Enum {
+            variants: vec!["Orthogonal".into(), "Isometric".into()],
+        },
+    ));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
@@ -160,6 +178,40 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         default_fn,
         Vec::new(),
     ));
+}
+
+/// Canonical TOML string name for each [`Projection`] variant.
+fn projection_to_str(p: Projection) -> &'static str {
+    match p {
+        Projection::Orthogonal => "Orthogonal",
+        Projection::Isometric => "Isometric",
+    }
+}
+
+/// Read the optional `Projection` field. Missing values default to
+/// `Orthogonal` (backwards-compatible with pre-iso tilemap nodes). Returns
+/// [`NodeError::ComponentDeserialize`] for non-string values or unknown
+/// variant names.
+fn parse_projection_field(
+    t: &toml::map::Map<String, toml::Value>,
+) -> Result<Projection, NodeError> {
+    let Some(v) = t.get("Projection") else {
+        return Ok(Projection::Orthogonal);
+    };
+    let name = v.as_str().ok_or_else(|| NodeError::ComponentDeserialize {
+        component: SCHEMA_NAME.to_string(),
+        message: "Projection must be a string".to_string(),
+    })?;
+    match name {
+        "Orthogonal" => Ok(Projection::Orthogonal),
+        "Isometric" => Ok(Projection::Isometric),
+        other => Err(NodeError::ComponentDeserialize {
+            component: SCHEMA_NAME.to_string(),
+            message: format!(
+                "unknown Projection variant '{other}'; expected 'Orthogonal' or 'Isometric'"
+            ),
+        }),
+    }
 }
 
 #[cfg(test)]
@@ -201,6 +253,110 @@ mod tests {
         // Tile array is allocated empty pending hydration.
         assert_eq!(m2.tiles.len(), 64 * 32);
         assert!(m2.tiles.iter().all(|t| t.is_none()));
+        // Default projection survives a round-trip.
+        assert_eq!(m2.projection, Projection::Orthogonal);
+    }
+
+    #[test]
+    fn projection_round_trips_orthogonal_and_isometric() {
+        // Round-trip both Projection variants through serialize → deserialize.
+        // The exercise also covers the canonical TOML string names so a
+        // converter writing `Projection = "Isometric"` lands a working iso
+        // tilemap.
+        for variant in [Projection::Orthogonal, Projection::Isometric] {
+            let mut world = World::new();
+            world.register_component::<Tilemap>("Tilemap");
+            let mut registry = NodeComponentRegistry::new();
+            register_tilemap_descriptor(&mut registry);
+
+            let e = world.spawn();
+            let m = Tilemap::empty(
+                Handle::<Tileset>::new(AssetId::new()),
+                Handle::<TileData>::new(AssetId::new()),
+                UVec2::new(8, 8),
+                0,
+                0,
+            )
+            .with_projection(variant);
+            world.add_component(e, m);
+
+            let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+            let v = (d.serialize_fn)(&world, e).unwrap();
+
+            // Confirm the TOML string carries the canonical variant name.
+            let projection_str = v
+                .as_table()
+                .and_then(|t| t.get("Projection"))
+                .and_then(|v| v.as_str())
+                .expect("Projection field present as string");
+            let expected_str = match variant {
+                Projection::Orthogonal => "Orthogonal",
+                Projection::Isometric => "Isometric",
+            };
+            assert_eq!(projection_str, expected_str);
+
+            let loaded = world.spawn();
+            (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
+            let m2 = world.get_component::<Tilemap>(loaded).unwrap();
+            assert_eq!(m2.projection, variant);
+        }
+    }
+
+    #[test]
+    fn projection_defaults_to_orthogonal_when_field_absent() {
+        let mut world = World::new();
+        world.register_component::<Tilemap>("Tilemap");
+        let mut registry = NodeComponentRegistry::new();
+        register_tilemap_descriptor(&mut registry);
+
+        // No Projection key — should default to Orthogonal so pre-iso TOML
+        // files keep parsing.
+        let mut t = toml::map::Map::new();
+        t.insert(
+            "Tileset".into(),
+            toml::Value::String(AssetId::new().to_string()),
+        );
+        t.insert(
+            "TileData".into(),
+            toml::Value::String(AssetId::new().to_string()),
+        );
+        t.insert("SizeX".into(), toml::Value::Integer(2));
+        t.insert("SizeY".into(), toml::Value::Integer(2));
+        let v = toml::Value::Table(t);
+
+        let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+        let e = world.spawn();
+        (d.deserialize_fn)(&mut world, e, &v).unwrap();
+
+        let m = world.get_component::<Tilemap>(e).unwrap();
+        assert_eq!(m.projection, Projection::Orthogonal);
+    }
+
+    #[test]
+    fn projection_rejects_unknown_variant() {
+        let mut world = World::new();
+        world.register_component::<Tilemap>("Tilemap");
+        let mut registry = NodeComponentRegistry::new();
+        register_tilemap_descriptor(&mut registry);
+
+        let mut t = toml::map::Map::new();
+        t.insert(
+            "Tileset".into(),
+            toml::Value::String(AssetId::new().to_string()),
+        );
+        t.insert(
+            "TileData".into(),
+            toml::Value::String(AssetId::new().to_string()),
+        );
+        t.insert("SizeX".into(), toml::Value::Integer(2));
+        t.insert("SizeY".into(), toml::Value::Integer(2));
+        t.insert("Projection".into(), toml::Value::String("Hexagonal".into()));
+        let v = toml::Value::Table(t);
+
+        let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+        let e = world.spawn();
+        let err = (d.deserialize_fn)(&mut world, e, &v).unwrap_err();
+        assert!(matches!(err, NodeError::ComponentDeserialize { .. }));
     }
 
     #[test]

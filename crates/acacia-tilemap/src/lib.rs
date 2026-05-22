@@ -73,7 +73,7 @@ pub use render_plugin::TilemapRenderPlugin;
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};
-pub use tilemap::{OutOfBounds, TileDataLenMismatch, Tilemap};
+pub use tilemap::{OutOfBounds, Projection, TileDataLenMismatch, Tilemap};
 pub use tilemap_serde::register_tilemap_descriptor;
 pub use tileset::{
     StoredTileCollision, StoredTileDef, StoredTileset, TileCollision, TileDef, Tileset,

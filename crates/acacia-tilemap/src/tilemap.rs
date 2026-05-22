@@ -20,6 +20,26 @@ use glam::UVec2;
 use crate::tile_data::TileData;
 use crate::tileset::Tileset;
 
+/// World-space projection mode for a tilemap layer.
+///
+/// `Orthogonal` is the default: tile `(gx, gy)`'s min corner lives at
+/// `origin + (gx, gy) * tile_world_size`. Cells form a regular grid and
+/// never overlap, so draw order within a layer is irrelevant.
+///
+/// `Isometric` projects tile coordinates onto a diamond grid:
+/// tile `(gx, gy)`'s centre lives at
+/// `origin + ((gx - gy) * tw / 2, (gx + gy) * th / 2)` where
+/// `(tw, th) = tile_world_size`. Cells overlap vertically, so the renderer
+/// emits them back-to-front (lower `gx + gy` first) via CPU-side sorting.
+/// Visible-range culling expands the orthogonal bbox by ±1 cell to cover
+/// diamond overlap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Projection {
+    #[default]
+    Orthogonal,
+    Isometric,
+}
+
 /// Result of attempting to mutate a tile out of bounds via [`Tilemap::set_tile`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutOfBounds {
@@ -73,6 +93,9 @@ pub struct Tilemap {
     pub tiles: Vec<Option<u16>>,
     pub sort_layer: u8,
     pub sort_order: i16,
+    /// World-space projection mode (orthogonal grid vs. isometric diamond).
+    /// Defaults to `Orthogonal` for backwards compatibility.
+    pub projection: Projection,
 }
 
 impl Tilemap {
@@ -96,6 +119,7 @@ impl Tilemap {
             tiles: vec![None; cell_count],
             sort_layer,
             sort_order,
+            projection: Projection::Orthogonal,
         }
     }
 
@@ -123,7 +147,15 @@ impl Tilemap {
             tiles,
             sort_layer,
             sort_order,
+            projection: Projection::Orthogonal,
         })
+    }
+
+    /// Set the projection mode in-place. Returns `self` so it can chain off
+    /// the constructors above without breaking their existing signatures.
+    pub fn with_projection(mut self, projection: Projection) -> Self {
+        self.projection = projection;
+        self
     }
 
     /// Total cell count (`size.x * size.y`), saturating on overflow.
@@ -211,6 +243,19 @@ mod tests {
         let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(3, 2), 0, 0);
         assert_eq!(m.tiles.len(), 6);
         assert!(m.tiles.iter().all(|t| t.is_none()));
+    }
+
+    #[test]
+    fn empty_constructor_defaults_to_orthogonal_projection() {
+        let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+        assert_eq!(m.projection, Projection::Orthogonal);
+    }
+
+    #[test]
+    fn with_projection_overrides_default() {
+        let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0)
+            .with_projection(Projection::Isometric);
+        assert_eq!(m.projection, Projection::Isometric);
     }
 
     #[test]

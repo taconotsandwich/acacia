@@ -30,23 +30,26 @@ use glam::Vec2;
 
 use crate::sort::encode_tilemap_sort_key;
 use crate::tile_data::EMPTY_TILE;
-use crate::tilemap::Tilemap;
+use crate::tilemap::{Projection, Tilemap};
 use crate::tileset::Tileset;
-use crate::visible_range::{visible_tile_range, TileRange};
+use crate::visible_range::{visible_tile_range, visible_tile_range_iso, TileRange};
 
 /// `u32` sentinel emitted into the visible-tile storage buffer for empty
 /// cells. The vertex shader skips quads whose `tile_id == EMPTY_TILE_GPU` by
 /// emitting a degenerate triangle.
 pub const EMPTY_TILE_GPU: u32 = 0xFFFF_FFFF;
 
-/// GPU uniform layout for one tilemap draw call. All fields are pairs of
-/// 4-byte scalars (8-byte alignment) and the struct's total size is 48
-/// bytes — a multiple of 16, matching wgpu's uniform-buffer alignment
-/// requirements and the WGSL `vec2<f32>` / `vec2<u32>` layout used in
-/// `shaders/tilemap.wgsl`.
+/// GPU uniform layout for one tilemap draw call.
 ///
 /// Per-tile UV rects are uploaded separately as a storage-buffer table
-/// indexed by tile id (see [`CollectedTilemap::tile_uvs`]).
+/// indexed by tile id (see [`CollectedTilemap::tile_uvs`]). Per-cell grid
+/// coordinates are uploaded separately as well for isometric layers (see
+/// [`CollectedTilemap::cell_coords`]); orthogonal layers derive cell coords
+/// from `range_origin` + `tile_index` in the shader.
+///
+/// Total size: 48 bytes (a multiple of 16, satisfying wgpu's uniform-buffer
+/// alignment requirements). Fields are pairs of 4-byte scalars or scalars
+/// themselves; no padding required.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Pod, Zeroable)]
 pub struct TilemapInfo {
@@ -59,9 +62,10 @@ pub struct TilemapInfo {
     /// `tileset.tiles.len()` so the shader can range-check `tile_id` before
     /// indexing; tiles >= this value render as empty.
     pub tile_uv_count: u32,
-    /// Padding to keep the struct a multiple of 16 bytes (uniform-buffer
-    /// layout requirement).
-    pub _pad0: u32,
+    /// Projection mode: `0 = Orthogonal`, `1 = Isometric`. Matches
+    /// [`Projection`] (cast via `as u32`). The shader branches on this to
+    /// pick the world-placement formula and the cell-coordinate source.
+    pub projection_kind: u32,
 }
 
 /// One tilemap ready for upload. The render-feature commit consumes this to
@@ -71,9 +75,21 @@ pub struct TilemapInfo {
 pub struct CollectedTilemap {
     pub sort_key: u64,
     pub info: TilemapInfo,
-    /// Visible-tile storage buffer payload. `tile_buffer.len()` ==
-    /// `info.range_size[0] * info.range_size[1]`.
+    /// Visible-tile storage buffer payload, one tile id per visible cell in
+    /// draw order. For orthogonal layers this is row-major over the
+    /// `range_origin..range_size` bbox. For isometric layers cells are
+    /// sorted back-to-front (lower `grid_x + grid_y` first) so painter's
+    /// blending produces the correct overlap; the parallel
+    /// [`cell_coords`](Self::cell_coords) buffer carries the per-cell grid
+    /// coordinates the shader needs to position the quad.
     pub tile_buffer: Vec<u32>,
+    /// Per-cell grid coordinates for isometric layers, ordered to match
+    /// [`tile_buffer`](Self::tile_buffer). Entry `i` is
+    /// `[grid_x, grid_y]` of the cell whose tile id is `tile_buffer[i]`.
+    /// Orthogonal layers leave this padded to a single zero entry — wgpu
+    /// storage buffers cannot be zero-sized — and the shader derives cell
+    /// coords from `range_origin` + `tile_index` instead.
+    pub cell_coords: Vec<[u32; 2]>,
     /// Per-tile UV table, indexed by tile id. Each entry is
     /// `[u_min, v_min, u_max, v_max]` in normalized atlas coordinates
     /// (`sprite_rect / atlas_size`). The shader looks up the rect for each
@@ -130,12 +146,25 @@ pub fn prepare_tilemap(
         tileset.tile_size.x as f32 / ppu,
         tileset.tile_size.y as f32 / ppu,
     );
-    let range = visible_tile_range(world_origin, tile_world_size, tilemap.size, viewport);
+    let range = match tilemap.projection {
+        Projection::Orthogonal => {
+            visible_tile_range(world_origin, tile_world_size, tilemap.size, viewport)
+        }
+        Projection::Isometric => {
+            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size, viewport)
+        }
+    };
     if range.is_empty() {
         return None;
     }
 
-    let tile_buffer = pack_visible_tiles(tilemap, range);
+    let (tile_buffer, cell_coords) = match tilemap.projection {
+        Projection::Orthogonal => (pack_visible_tiles(tilemap, range), vec![[0u32; 2]]),
+        Projection::Isometric => pack_visible_tiles_iso(tilemap, range),
+    };
+    if tile_buffer.is_empty() {
+        return None;
+    }
     let tile_uvs = build_tile_uv_table(tileset, atlas);
     let tile_uv_count = tileset.tiles.len() as u32;
 
@@ -146,13 +175,14 @@ pub fn prepare_tilemap(
         range_size: [range.width(), range.height()],
         atlas_size_px: [atlas.width.max(1) as f32, atlas.height.max(1) as f32],
         tile_uv_count,
-        _pad0: 0,
+        projection_kind: tilemap.projection as u32,
     };
 
     Some(CollectedTilemap {
         sort_key: encode_tilemap_sort_key(tilemap.sort_layer, tilemap.sort_order, atlas_index),
         info,
         tile_buffer,
+        cell_coords,
         tile_uvs,
         atlas_asset: tileset.atlas.id(),
         atlas_texture: atlas.gpu_texture,
@@ -399,6 +429,48 @@ fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<u32> {
     out
 }
 
+/// Iso-mode packing. Walks the visible-range bbox, drops `None` cells (no
+/// quad emitted at all — iso cells overlap, so degenerate quads at the
+/// origin would still consume sort slots), and sorts the remaining cells
+/// back-to-front by `(grid_x + grid_y)` ascending so painter's blending
+/// produces correct overlap. Ties broken by `grid_y` ascending then
+/// `grid_x` ascending for a stable order across frames.
+///
+/// Returns paired `(tile_ids, cell_coords)` so the GPU has both the tile
+/// id and the cell's grid coordinates per quad. Lengths always match.
+fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<u32>, Vec<[u32; 2]>) {
+    let stride = tilemap.size.x as usize;
+    let mut entries: Vec<(u32, u32, u32)> = Vec::new();
+    for ty in range.min_y..range.max_y {
+        let row_base = ty as usize * stride;
+        for tx in range.min_x..range.max_x {
+            let cell = tilemap.tiles.get(row_base + tx as usize).copied().flatten();
+            let raw = match cell {
+                None => continue,
+                Some(id) if id == EMPTY_TILE => continue,
+                Some(id) => id as u32,
+            };
+            entries.push((tx, ty, raw));
+        }
+    }
+    // Back-to-front order: lower (gx + gy) sums first, then gy, then gx.
+    entries.sort_unstable_by(|a, b| {
+        let depth_a = a.0 + a.1;
+        let depth_b = b.0 + b.1;
+        depth_a
+            .cmp(&depth_b)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    let mut tile_buffer = Vec::with_capacity(entries.len());
+    let mut cell_coords = Vec::with_capacity(entries.len());
+    for (gx, gy, id) in entries {
+        tile_buffer.push(id);
+        cell_coords.push([gx, gy]);
+    }
+    (tile_buffer, cell_coords)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -625,5 +697,118 @@ mod tests {
         assert_eq!(table[1], [0.5, 0.0, 1.0, 0.5]);
         assert_eq!(table[2], [0.0, 0.5, 0.5, 1.0]);
         assert_eq!(table[3], [0.5, 0.5, 1.0, 1.0]);
+    }
+
+    fn make_iso_tilemap(size: UVec2, tiles: Vec<Option<u16>>) -> Tilemap {
+        Tilemap::with_tiles(
+            Handle::<Tileset>::new(AssetId::new()),
+            Handle::new(AssetId::new()),
+            size,
+            0,
+            0,
+            tiles,
+        )
+        .unwrap()
+        .with_projection(crate::tilemap::Projection::Isometric)
+    }
+
+    #[test]
+    fn iso_prepare_emits_back_to_front_cell_coords() {
+        // 2x2 iso tilemap, all four tiles populated. The back-to-front order
+        // by (gx + gy) ascending, with ties broken by gy then gx:
+        //   (0,0) sum=0, (1,0) sum=1, (0,1) sum=1, (1,1) sum=2.
+        // So cell_coords expected: [(0,0), (1,0), (0,1), (1,1)].
+        // Tie-break: sum=1 → (1,0) gy=0 before (0,1) gy=1.
+        let tilemap = make_iso_tilemap(
+            UVec2::new(2, 2),
+            vec![Some(10), Some(11), Some(12), Some(13)],
+        );
+        let tileset = make_tileset(UVec2::new(16, 16));
+        let atlas = make_atlas(256, 256);
+        let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
+        let result =
+            prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+
+        assert_eq!(result.info.projection_kind, 1);
+        assert_eq!(
+            result.cell_coords,
+            vec![[0, 0], [1, 0], [0, 1], [1, 1]],
+            "iso cells must be sorted back-to-front by (gx+gy), then gy, then gx"
+        );
+        assert_eq!(
+            result.tile_buffer,
+            vec![10, 11, 12, 13],
+            "tile_buffer must match cell_coords order"
+        );
+    }
+
+    #[test]
+    fn iso_prepare_skips_none_cells() {
+        // Half-populated 2x2: (0,0)=Some, (1,0)=None, (0,1)=None, (1,1)=Some.
+        // Only two quads should be emitted, in back-to-front order:
+        // (0,0) then (1,1).
+        let tilemap = make_iso_tilemap(UVec2::new(2, 2), vec![Some(7), None, None, Some(9)]);
+        let tileset = make_tileset(UVec2::new(16, 16));
+        let atlas = make_atlas(256, 256);
+        let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
+        let result =
+            prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+
+        assert_eq!(result.tile_buffer.len(), 2);
+        assert_eq!(result.tile_buffer, vec![7, 9]);
+        assert_eq!(result.cell_coords, vec![[0, 0], [1, 1]]);
+    }
+
+    #[test]
+    fn iso_prepare_returns_none_when_all_visible_cells_are_empty() {
+        let tilemap = make_iso_tilemap(UVec2::new(2, 2), vec![None; 4]);
+        let tileset = make_tileset(UVec2::new(16, 16));
+        let atlas = make_atlas(256, 256);
+        let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
+        let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport);
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn iso_world_pos_formula_for_a_few_tiles() {
+        // Iso centre at origin (0, 0), tile_world_size = (1, 0.5).
+        // Tile (gx, gy) centre = ((gx-gy)*0.5, (gx+gy)*0.25).
+        let cases = [
+            ((0, 0), (0.0, 0.0)),
+            ((1, 0), (0.5, 0.25)),
+            ((0, 1), (-0.5, 0.25)),
+            ((2, 1), (0.5, 0.75)),
+        ];
+        let tw = 1.0_f32;
+        let th = 0.5_f32;
+        for ((gx, gy), (ex, ey)) in cases {
+            let cx = (gx as f32 - gy as f32) * tw * 0.5;
+            let cy = (gx as f32 + gy as f32) * th * 0.5;
+            assert!(
+                (cx - ex).abs() < 1e-6,
+                "iso x for ({gx},{gy}) = {cx}, expected {ex}"
+            );
+            assert!(
+                (cy - ey).abs() < 1e-6,
+                "iso y for ({gx},{gy}) = {cy}, expected {ey}"
+            );
+        }
+    }
+
+    #[test]
+    fn orthogonal_prepare_uses_padded_cell_coords_buffer() {
+        // Sanity: orthogonal tilemaps preserve their row-major tile buffer
+        // and pad cell_coords to a single entry (storage buffer can't be
+        // zero-sized but the shader doesn't read this buffer for ortho).
+        let tilemap = make_tilemap(UVec2::new(2, 2), vec![Some(0); 4], 0, 0);
+        let tileset = make_tileset(UVec2::new(16, 16));
+        let atlas = make_atlas(256, 256);
+        let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
+        let result =
+            prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+
+        assert_eq!(result.info.projection_kind, 0);
+        assert_eq!(result.tile_buffer.len(), 4);
+        assert_eq!(result.cell_coords, vec![[0, 0]], "ortho pad-one entry");
     }
 }

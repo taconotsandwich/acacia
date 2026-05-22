@@ -156,7 +156,7 @@ impl RenderFeature for TilemapRenderFeature {
                         continue;
                     };
 
-                    // Per-draw info uniform buffer (48 bytes).
+                    // Per-draw info uniform buffer.
                     let info_buffer = device.create_buffer(&wgpu::BufferDescriptor {
                         label: Some("acacia.tilemap.info_uniform"),
                         size: std::mem::size_of::<crate::frame_prep::TilemapInfo>() as u64,
@@ -186,6 +186,19 @@ impl RenderFeature for TilemapRenderFeature {
                     });
                     queue.write_buffer(&tile_uvs_buffer, 0, cast_slice(&collected.tile_uvs));
 
+                    // Per-draw per-cell grid coord table. Isometric layers
+                    // read this to position each quad; orthogonal layers
+                    // ignore the buffer but still bind a single-entry pad
+                    // (storage buffers can't be zero-sized).
+                    let coord_count = collected.cell_coords.len().max(1);
+                    let cell_coords_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("acacia.tilemap.cell_coords_storage"),
+                        size: (coord_count * std::mem::size_of::<[u32; 2]>()) as u64,
+                        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    queue.write_buffer(&cell_coords_buffer, 0, cast_slice(&collected.cell_coords));
+
                     let info_tiles_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
                         label: Some("acacia.tilemap.info_tiles_bg"),
                         layout: &resources.info_tiles_bgl,
@@ -201,6 +214,10 @@ impl RenderFeature for TilemapRenderFeature {
                             wgpu::BindGroupEntry {
                                 binding: 2,
                                 resource: tile_uvs_buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 3,
+                                resource: cell_coords_buffer.as_entire_binding(),
                             },
                         ],
                     });

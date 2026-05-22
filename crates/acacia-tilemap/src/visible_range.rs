@@ -108,6 +108,76 @@ pub fn visible_tile_range(
     }
 }
 
+/// Visible tile range for an isometric tilemap layer.
+///
+/// For iso layouts, tile `(gx, gy)`'s centre lives at
+/// `origin + ((gx - gy) * tw / 2, (gx + gy) * th / 2)`. The viewport's
+/// four corners are inverse-projected into tile-space, the resulting
+/// bounding box is expanded by ±1 cell to cover diamond overlap on the
+/// edges, and the result is clamped to the grid bounds.
+///
+/// Returns an empty range when the grid or `tile_world_size` is degenerate.
+pub fn visible_tile_range_iso(
+    tilemap_origin: Vec2,
+    tile_world_size: Vec2,
+    grid_size: UVec2,
+    viewport: Rect2,
+) -> TileRange {
+    if grid_size.x == 0 || grid_size.y == 0 || tile_world_size.x <= 0.0 || tile_world_size.y <= 0.0
+    {
+        return TileRange::EMPTY;
+    }
+    let grid_x = grid_size.x as i64;
+    let grid_y = grid_size.y as i64;
+
+    // Inverse iso projection: given world (wx, wy) relative to the tilemap
+    // origin, the continuous tile coordinate is
+    //   gx = wx/tw + wy/th
+    //   gy = wy/th - wx/tw
+    let inv_tw = 1.0 / tile_world_size.x;
+    let inv_th = 1.0 / tile_world_size.y;
+
+    let corners = [
+        viewport.min - tilemap_origin,
+        Vec2::new(viewport.max.x, viewport.min.y) - tilemap_origin,
+        Vec2::new(viewport.min.x, viewport.max.y) - tilemap_origin,
+        viewport.max - tilemap_origin,
+    ];
+
+    let mut min_gx = f32::INFINITY;
+    let mut max_gx = f32::NEG_INFINITY;
+    let mut min_gy = f32::INFINITY;
+    let mut max_gy = f32::NEG_INFINITY;
+    for c in corners {
+        let gx = c.x * inv_tw + c.y * inv_th;
+        let gy = c.y * inv_th - c.x * inv_tw;
+        min_gx = min_gx.min(gx);
+        max_gx = max_gx.max(gx);
+        min_gy = min_gy.min(gy);
+        max_gy = max_gy.max(gy);
+    }
+
+    // Expand by ±1 cell to cover diamond overlap on the visible edges:
+    // a cell whose centre lies just outside the viewport may still have its
+    // diamond corners poking in.
+    let fx0 = min_gx.floor() as i64 - 1;
+    let fy0 = min_gy.floor() as i64 - 1;
+    let fx1 = max_gx.ceil() as i64 + 1;
+    let fy1 = max_gy.ceil() as i64 + 1;
+
+    let min_x = fx0.max(0).min(grid_x) as u32;
+    let max_x = fx1.max(0).min(grid_x) as u32;
+    let min_y = fy0.max(0).min(grid_y) as u32;
+    let max_y = fy1.max(0).min(grid_y) as u32;
+
+    TileRange {
+        min_x,
+        max_x: max_x.max(min_x),
+        min_y,
+        max_y: max_y.max(min_y),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,6 +321,119 @@ mod tests {
         assert_eq!(range.max_x, 2);
         assert_eq!(range.min_y, 0);
         assert_eq!(range.max_y, 2);
+    }
+
+    #[test]
+    fn iso_empty_grid_returns_empty_range() {
+        let range = visible_tile_range_iso(
+            Vec2::ZERO,
+            Vec2::splat(1.0),
+            UVec2::ZERO,
+            Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        );
+        assert_eq!(range, TileRange::EMPTY);
+    }
+
+    #[test]
+    fn iso_zero_tile_size_returns_empty_range() {
+        let range = visible_tile_range_iso(
+            Vec2::ZERO,
+            Vec2::ZERO,
+            UVec2::new(4, 4),
+            Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        );
+        assert_eq!(range, TileRange::EMPTY);
+    }
+
+    #[test]
+    fn iso_viewport_covers_full_grid_yields_full_range() {
+        // 4x4 iso grid with 2x1 tiles: the grid diamond spans
+        // x ∈ [-3, 3], y ∈ [0, 3.5] in world space (tile centres are at
+        // ((gx-gy)*1, (gx+gy)*0.5)). A big viewport covers it all.
+        let range = visible_tile_range_iso(
+            Vec2::ZERO,
+            Vec2::new(2.0, 1.0),
+            UVec2::new(4, 4),
+            Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        );
+        assert_eq!(range.min_x, 0);
+        assert_eq!(range.max_x, 4);
+        assert_eq!(range.min_y, 0);
+        assert_eq!(range.max_y, 4);
+    }
+
+    #[test]
+    fn iso_viewport_outside_grid_yields_empty_range() {
+        // Iso 4x4 grid at origin with 2x1 tiles spans roughly
+        // x ∈ [-3, 3], y ∈ [0, 3.5]. Viewport far to the right.
+        let range = visible_tile_range_iso(
+            Vec2::ZERO,
+            Vec2::new(2.0, 1.0),
+            UVec2::new(4, 4),
+            Rect2::new(Vec2::new(100.0, 0.0), Vec2::new(200.0, 4.0)),
+        );
+        assert!(range.is_empty(), "got non-empty range {:?}", range);
+    }
+
+    #[test]
+    fn iso_bbox_for_pinhole_viewport_stays_small_and_includes_target_cell() {
+        // A near-zero-size viewport over world (0, 4) on a 9x9 iso grid
+        // (tile_world = 1x1) hits the cell whose centre is (gx-gy, gx+gy)*0.5
+        // = (0, 4) → gx = gy = 4. After the ±1 margin and ceil/floor of the
+        // float-bbox the range may extend a couple of cells either way, but
+        // should never blow up beyond the inverse-iso bbox + 2 margin cells.
+        let range = visible_tile_range_iso(
+            Vec2::ZERO,
+            Vec2::splat(1.0),
+            UVec2::new(9, 9),
+            Rect2::new(Vec2::new(0.0, 4.0), Vec2::new(0.01, 4.01)),
+        );
+        // Target cell (4, 4) is included.
+        assert!(
+            range.min_x <= 4 && 4 < range.max_x && range.min_y <= 4 && 4 < range.max_y,
+            "target cell (4,4) missing from range {range:?}"
+        );
+        // Range stays compact: at most ~4 cells per axis (1 cell + margin +
+        // float-rounding slack).
+        assert!(
+            range.width() <= 4 && range.height() <= 4,
+            "iso pinhole range {range:?} blew up beyond expected margin"
+        );
+    }
+
+    #[test]
+    fn iso_visible_range_brute_force_covers_intersecting_cells() {
+        // Brute-force: enumerate every cell of a small iso grid, compute
+        // its world AABB, check if it intersects the viewport, and assert
+        // every such cell is inside the computed range. Margin allows the
+        // range to include extra cells that don't actually intersect.
+        let origin = Vec2::new(-5.0, -2.0);
+        let tile_size = Vec2::new(2.0, 1.0);
+        let grid = UVec2::new(8, 8);
+        let viewport = Rect2::new(Vec2::new(-3.0, 0.0), Vec2::new(2.0, 4.0));
+
+        let range = visible_tile_range_iso(origin, tile_size, grid, viewport);
+
+        for gy in 0..grid.y {
+            for gx in 0..grid.x {
+                let centre = origin
+                    + Vec2::new(
+                        (gx as f32 - gy as f32) * tile_size.x * 0.5,
+                        (gx as f32 + gy as f32) * tile_size.y * 0.5,
+                    );
+                let half = tile_size * 0.5;
+                let aabb = Rect2::new(centre - half, centre + half);
+                if aabb.intersects(&viewport) {
+                    assert!(
+                        gx >= range.min_x
+                            && gx < range.max_x
+                            && gy >= range.min_y
+                            && gy < range.max_y,
+                        "intersecting cell ({gx},{gy}) missing from range {range:?}"
+                    );
+                }
+            }
+        }
     }
 
     proptest! {
