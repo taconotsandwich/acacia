@@ -91,9 +91,36 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         )? as i16;
         let projection = parse_projection_field(t)?;
 
+        // Resolve handles through the `AssetServer` when present so the
+        // referenced Tileset + TileData (and their transitive deps such as
+        // the TextureAtlas) start loading. Falling back to bare `Handle::new`
+        // when no server is wired preserves test fixtures that hand-populate
+        // handles via `set_loaded`. Mirrors the pattern in
+        // `acacia_sprite::sprite_renderer_serde::deserialize_fn`.
+        let (tileset_handle, tile_data_handle) = {
+            let server_opt = world.get_resource::<acacia_loader::AssetServer>();
+            let ts = if tileset_id != AssetId::NIL {
+                match server_opt {
+                    Some(server) => server.load::<Tileset>(tileset_id),
+                    None => Handle::<Tileset>::new(tileset_id),
+                }
+            } else {
+                Handle::<Tileset>::new(tileset_id)
+            };
+            let td = if tile_data_id != AssetId::NIL {
+                match server_opt {
+                    Some(server) => server.load::<TileData>(tile_data_id),
+                    None => Handle::<TileData>::new(tile_data_id),
+                }
+            } else {
+                Handle::<TileData>::new(tile_data_id)
+            };
+            (ts, td)
+        };
+
         let tilemap = Tilemap::empty(
-            Handle::<Tileset>::new(tileset_id),
-            Handle::<TileData>::new(tile_data_id),
+            tileset_handle,
+            tile_data_handle,
             UVec2::new(size_x, size_y),
             sort_layer,
             sort_order,
