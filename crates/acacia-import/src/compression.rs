@@ -221,6 +221,51 @@ pub fn compress_mip(
         .map_err(|_| "texture compression worker panicked".to_string())?
 }
 
+/// Pad an RGBA8 buffer so its width and height are multiples of 4 (the block
+/// size for BC7/BC1/ASTC/ETC2). The added columns/rows replicate the
+/// rightmost/bottom-most logical pixel; runtime sampling is clamped to the
+/// original `(width, height)` extent so the padding never appears on screen.
+fn pad_to_block_alignment(
+    data: &[u8],
+    width: u32,
+    height: u32,
+    padded_width: u32,
+    padded_height: u32,
+) -> Vec<u8> {
+    debug_assert!(padded_width >= width && padded_height >= height);
+    debug_assert_eq!(data.len(), (width * height * 4) as usize);
+    let mut out = vec![0u8; (padded_width * padded_height * 4) as usize];
+    let src_row_bytes = (width * 4) as usize;
+    let dst_row_bytes = (padded_width * 4) as usize;
+    for y in 0..height {
+        let src = (y * width * 4) as usize;
+        let dst = (y * padded_width * 4) as usize;
+        out[dst..dst + src_row_bytes].copy_from_slice(&data[src..src + src_row_bytes]);
+        if padded_width > width {
+            let last_px = [
+                data[src + src_row_bytes - 4],
+                data[src + src_row_bytes - 3],
+                data[src + src_row_bytes - 2],
+                data[src + src_row_bytes - 1],
+            ];
+            for x in width..padded_width {
+                let dst_px = dst + (x * 4) as usize;
+                out[dst_px..dst_px + 4].copy_from_slice(&last_px);
+            }
+        }
+    }
+    if padded_height > height {
+        let last_row_start = ((height - 1) * padded_width * 4) as usize;
+        let last_row_end = last_row_start + dst_row_bytes;
+        let last_row = out[last_row_start..last_row_end].to_vec();
+        for y in height..padded_height {
+            let dst = (y * padded_width * 4) as usize;
+            out[dst..dst + dst_row_bytes].copy_from_slice(&last_row);
+        }
+    }
+    out
+}
+
 fn compress_mip_on_worker(
     rgba_data: Vec<u8>,
     width: u32,
@@ -229,12 +274,36 @@ fn compress_mip_on_worker(
     format_id: u32,
     input_space: ColorSpace,
 ) -> Result<CompressedMip, String> {
+    // BC7/BC1/ASTC/ETC2 encode in 4x4 blocks. When width or height isn't a
+    // multiple of 4, the underlying block encoder still emits ceil(w/4) *
+    // ceil(h/4) blocks, but reads a full 4x4 pixel tile for each — including
+    // the partial blocks on the right/bottom edges. Without padding it
+    // dereferences memory past the input buffer, which has historically
+    // crashed `ctt-bc7enc-rdo` with EXC_BAD_ACCESS on large mip pyramids.
+    //
+    // Pad the input to (ceil(w/4)*4, ceil(h/4)*4) with replicated edge
+    // pixels so every block tile is fully populated. The compressed output
+    // has the same block count and per-mip byte size as the unpadded path —
+    // sampling is clamped to the logical extent so the replicated pixels
+    // are never read at runtime.
+    let padded_width = width.div_ceil(4) * 4;
+    let padded_height = height.div_ceil(4) * 4;
+    let (surface_data, surface_w, surface_h) = if padded_width != width || padded_height != height {
+        (
+            pad_to_block_alignment(&rgba_data, width, height, padded_width, padded_height),
+            padded_width,
+            padded_height,
+        )
+    } else {
+        (rgba_data, width, height)
+    };
+
     let surface = Surface {
-        data: rgba_data,
-        width,
-        height,
+        data: surface_data,
+        width: surface_w,
+        height: surface_h,
         depth: 1,
-        stride: width * 4,
+        stride: surface_w * 4,
         slice_stride: 0,
         format: Format::R8G8B8A8_UNORM,
         color_space: input_space,
@@ -483,5 +552,94 @@ mod tests {
         // G and B remain zero — no halo bleed-in.
         assert!(downscaled[1].abs() < 1e-5);
         assert!(downscaled[2].abs() < 1e-5);
+    }
+
+    #[test]
+    fn pad_to_block_alignment_no_op_when_already_aligned() {
+        let data = vec![1, 2, 3, 4, 5, 6, 7, 8]; // 2x1 RGBA pixels
+        let padded = pad_to_block_alignment(&data, 2, 1, 2, 1);
+        assert_eq!(padded, data);
+    }
+
+    #[test]
+    fn pad_to_block_alignment_replicates_right_edge() {
+        // 5x4 RGBA: last column pixel = (90, 91, 92, 93). Padded to 8x4
+        // should repeat that pixel across the three padding columns.
+        let mut data = vec![0u8; 5 * 4 * 4];
+        for y in 0..4 {
+            let last = (y * 5 + 4) * 4;
+            data[last] = 90;
+            data[last + 1] = 91;
+            data[last + 2] = 92;
+            data[last + 3] = 93;
+        }
+        let padded = pad_to_block_alignment(&data, 5, 4, 8, 4);
+        assert_eq!(padded.len(), 8 * 4 * 4);
+        for y in 0..4 {
+            for x in 5..8 {
+                let off = (y * 8 + x) * 4;
+                assert_eq!(&padded[off..off + 4], &[90, 91, 92, 93], "y={y} x={x}");
+            }
+        }
+    }
+
+    #[test]
+    fn pad_to_block_alignment_replicates_bottom_edge() {
+        // 4x5 RGBA: last row replicated across 3 padding rows up to 4x8.
+        let mut data = vec![0u8; 4 * 5 * 4];
+        for x in 0..4 {
+            let off = (4 * 4 + x) * 4; // y = 4 (last row)
+            data[off] = 10;
+            data[off + 1] = 20;
+            data[off + 2] = 30;
+            data[off + 3] = 40;
+        }
+        let padded = pad_to_block_alignment(&data, 4, 5, 4, 8);
+        assert_eq!(padded.len(), 4 * 8 * 4);
+        for y in 5..8 {
+            for x in 0..4 {
+                let off = (y * 4 + x) * 4;
+                assert_eq!(&padded[off..off + 4], &[10, 20, 30, 40], "y={y} x={x}");
+            }
+        }
+    }
+
+    #[test]
+    fn bc_format_handles_non_multiple_of_four_dims() {
+        // Regression: large flare-game tileset mip levels routinely arrive
+        // here with dimensions like 1090x2766 or 5x5. Prior to the padding
+        // fix, ctt-bc7enc-rdo dereferenced past the input buffer and
+        // SIGSEGV'd. This exercises the smallest non-aligned case.
+        let data = vec![255u8; 5 * 5 * 4];
+        let result = compress_mip(
+            &data,
+            5,
+            5,
+            TextureFormatOverride::Bc,
+            InputColorSpace::Srgb,
+        )
+        .unwrap();
+        assert_eq!(result.format, FORMAT_BC7);
+        // 5x5 rounds up to 2x2 = 4 BC7 blocks, 16 bytes each.
+        assert_eq!(result.data.len(), 4 * 16);
+    }
+
+    #[test]
+    fn bc_format_handles_tall_unaligned_mip() {
+        // The exact mip-1 shape that crashed acacia-flare's grassland
+        // composite (1090x2766) is too big for unit tests, but the same
+        // block-alignment math applies to 6x10: rounds up to 8x12 = 6
+        // blocks total.
+        let data = vec![128u8; 6 * 10 * 4];
+        let result = compress_mip(
+            &data,
+            6,
+            10,
+            TextureFormatOverride::Bc,
+            InputColorSpace::Srgb,
+        )
+        .unwrap();
+        assert_eq!(result.format, FORMAT_BC7);
+        assert_eq!(result.data.len(), 6 * 16);
     }
 }
