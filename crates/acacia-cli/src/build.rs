@@ -954,6 +954,7 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
 
     let mut command = std::process::Command::new("cargo");
     command
+        .current_dir(workspace_root())
         .arg("build")
         .arg("-p")
         .arg("acacia-runtime")
