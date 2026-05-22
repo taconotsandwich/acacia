@@ -208,6 +208,29 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_physics2d::ffi::acacia_physics_2d_overlap_circle);
     retain!(acacia_physics2d::ffi::acacia_physics_2d_overlap_box);
     retain!(acacia_physics2d::ffi::acacia_physics_2d_point_inside);
+
+    // UI FFI — backs `UI.Query`, `Element.*`, and `ElementStyle.*` on the
+    // C# side. Without these, the first `UI.Query("#hp-fill")` from a HUD
+    // script throws `EntryPointNotFoundException` because the linker
+    // strips the unreferenced symbols out of the shipped binary.
+    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_get);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_set);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_add);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_remove);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_query);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_query_on);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_text);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_set_text);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_set_attribute);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_attribute);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_set_style);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_style);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_add_class);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_remove_class);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_has_class);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_pseudo_state);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_events_read);
+    retain!(acacia_scripting::ffi::ui::acacia_ui_free_string);
 }
 
 #[cfg(target_arch = "wasm32")]
