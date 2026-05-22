@@ -174,6 +174,18 @@ impl RenderFeature for TilemapRenderFeature {
                     });
                     queue.write_buffer(&tiles_buffer, 0, cast_slice(&collected.tile_buffer));
 
+                    // Per-draw per-tile UV lookup table. `tile_uvs` is
+                    // guaranteed non-empty by `prepare_tilemap` (padded to a
+                    // single zero entry when the tileset has no tile defs).
+                    let uv_count = collected.tile_uvs.len().max(1);
+                    let tile_uvs_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("acacia.tilemap.tile_uvs_storage"),
+                        size: (uv_count * std::mem::size_of::<[f32; 4]>()) as u64,
+                        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    queue.write_buffer(&tile_uvs_buffer, 0, cast_slice(&collected.tile_uvs));
+
                     let info_tiles_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
                         label: Some("acacia.tilemap.info_tiles_bg"),
                         layout: &resources.info_tiles_bgl,
@@ -185,6 +197,10 @@ impl RenderFeature for TilemapRenderFeature {
                             wgpu::BindGroupEntry {
                                 binding: 1,
                                 resource: tiles_buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: tile_uvs_buffer.as_entire_binding(),
                             },
                         ],
                     });

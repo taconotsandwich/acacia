@@ -21,11 +21,11 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::RenderPipeline;
 use acacia_sprite::{
-    AlphaMode, Camera2D, FilterMode, PixelsPerUnit, ScreenSize, SpritePlugin, SpriteRenderPlugin,
-    TextureAtlas,
+    AlphaMode, Camera2D, FilterMode, PixelsPerUnit, Rect2, ScreenSize, SpritePlugin,
+    SpriteRenderPlugin, TextureAtlas,
 };
 use acacia_tilemap::{
-    TileData, Tilemap, TilemapPlugin, TilemapRenderFeature, TilemapRenderPlugin, Tileset,
+    TileData, TileDef, Tilemap, TilemapPlugin, TilemapRenderFeature, TilemapRenderPlugin, Tileset,
 };
 use glam::{UVec2, Vec2};
 
@@ -96,10 +96,16 @@ fn make_red_atlas_handle(textures: &mut TextureStore, gpu: &GpuDevice) -> Handle
 }
 
 fn make_loaded_tileset(atlas: Handle<TextureAtlas>) -> Handle<Tileset> {
+    // Single tile id 0 spans the entire 4x4 atlas. The shader now reads UV
+    // rects from a per-tile lookup table indexed by tile id, so the tileset
+    // must carry at least one `TileDef`.
     let ts = Tileset {
         atlas,
         tile_size: UVec2::new(4, 4),
-        tiles: Vec::new(),
+        tiles: vec![TileDef::from_rect(Rect2::new(
+            Vec2::ZERO,
+            Vec2::new(4.0, 4.0),
+        ))],
     };
     let h = Handle::<Tileset>::new(AssetId::new());
     h.set_loading();

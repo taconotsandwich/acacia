@@ -10,6 +10,10 @@
 // Group 1 binding 0 = TilemapInfo uniform.
 // Group 1 binding 1 = visible-tile storage buffer (`array<u32>`, length =
 //                      info.range_size.x * info.range_size.y).
+// Group 1 binding 2 = per-tile UV lookup table (`array<vec4<f32>>`, length =
+//                      info.tile_uv_count, indexed by tile id, entries are
+//                      `[u_min, v_min, u_max, v_max]` in normalised atlas
+//                      coordinates).
 // Group 2 binding 0 = atlas texture.
 // Group 2 binding 1 = atlas sampler.
 
@@ -23,12 +27,14 @@ struct TilemapInfo {
     range_origin: vec2<u32>,
     range_size: vec2<u32>,
     atlas_size_px: vec2<f32>,
-    tileset_tile_size_px: vec2<f32>,
+    tile_uv_count: u32,
+    _pad0: u32,
 };
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
 @group(1) @binding(0) var<uniform> info: TilemapInfo;
 @group(1) @binding(1) var<storage, read> tile_data: array<u32>;
+@group(1) @binding(2) var<storage, read> tile_uvs: array<vec4<f32>>;
 @group(2) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(2) @binding(1) var atlas_sampler: sampler;
 
@@ -73,9 +79,10 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     var out: VertexOutput;
 
     let raw = tile_data[tile_index];
-    if (raw == EMPTY_TILE) {
-        // Degenerate quad (collapsed to origin) so empty cells emit zero
-        // pixels without us having to skip draws on the CPU side.
+    // Tile ids outside the per-tile UV table also collapse to a degenerate
+    // quad — this happens when a tileset has no tile defs (count = 0) or
+    // when authored data references a tile id past the tileset.
+    if (raw == EMPTY_TILE || raw >= info.tile_uv_count) {
         out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
         out.uv = vec2<f32>(0.0, 0.0);
         out.is_empty = 1.0;
@@ -84,15 +91,12 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
 
     let clip = view.view_projection * vec4<f32>(world_pos, 0.0, 1.0);
 
-    // UV: assume a regular row-major atlas of tiles sized
-    // `info.tileset_tile_size_px`. Tile id `t` lives at column
-    // `t % cols`, row `t / cols`.
-    let cols = max(u32(info.atlas_size_px.x / info.tileset_tile_size_px.x), 1u);
-    let tile_id = raw;
-    let tx = tile_id % cols;
-    let ty = tile_id / cols;
-    let uv_min = vec2<f32>(f32(tx), f32(ty)) * info.tileset_tile_size_px / info.atlas_size_px;
-    let uv_max = uv_min + info.tileset_tile_size_px / info.atlas_size_px;
+    // UV: look up the per-tile rect from the storage-buffer table. Each entry
+    // is `[u_min, v_min, u_max, v_max]` in normalised atlas coordinates,
+    // already divided by atlas dimensions on the CPU side.
+    let uv_rect = tile_uvs[raw];
+    let uv_min = uv_rect.xy;
+    let uv_max = uv_rect.zw;
     let uv = mix(uv_min, uv_max, corner);
 
     out.clip_position = clip;

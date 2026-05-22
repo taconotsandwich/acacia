@@ -45,8 +45,8 @@ pub const EMPTY_TILE_GPU: u32 = 0xFFFF_FFFF;
 /// requirements and the WGSL `vec2<f32>` / `vec2<u32>` layout used in
 /// `shaders/tilemap.wgsl`.
 ///
-/// `tileset_tile_size_px` is in atlas-pixel units (one full tile in the
-/// packed atlas, used by the shader to compute the per-cell UV rect).
+/// Per-tile UV rects are uploaded separately as a storage-buffer table
+/// indexed by tile id (see [`CollectedTilemap::tile_uvs`]).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Pod, Zeroable)]
 pub struct TilemapInfo {
@@ -55,7 +55,13 @@ pub struct TilemapInfo {
     pub range_origin: [u32; 2],
     pub range_size: [u32; 2],
     pub atlas_size_px: [f32; 2],
-    pub tileset_tile_size_px: [f32; 2],
+    /// Number of valid entries in the per-tile UV table. Set to
+    /// `tileset.tiles.len()` so the shader can range-check `tile_id` before
+    /// indexing; tiles >= this value render as empty.
+    pub tile_uv_count: u32,
+    /// Padding to keep the struct a multiple of 16 bytes (uniform-buffer
+    /// layout requirement).
+    pub _pad0: u32,
 }
 
 /// One tilemap ready for upload. The render-feature commit consumes this to
@@ -68,6 +74,16 @@ pub struct CollectedTilemap {
     /// Visible-tile storage buffer payload. `tile_buffer.len()` ==
     /// `info.range_size[0] * info.range_size[1]`.
     pub tile_buffer: Vec<u32>,
+    /// Per-tile UV table, indexed by tile id. Each entry is
+    /// `[u_min, v_min, u_max, v_max]` in normalized atlas coordinates
+    /// (`sprite_rect / atlas_size`). The shader looks up the rect for each
+    /// visible cell's `tile_id` and interpolates across the quad corners.
+    ///
+    /// Tile ids `>= info.tile_uv_count` are treated as empty by the shader,
+    /// so this slice is always non-empty (padded with a single zero entry
+    /// when the source tileset has no tile defs) — wgpu storage buffers
+    /// cannot be zero-sized.
+    pub tile_uvs: Vec<[f32; 4]>,
     /// Atlas this tilemap renders against. Bound to the per-draw atlas slot.
     pub atlas_asset: acacia_core::AssetId,
     /// GPU texture handle for the atlas. `None` means the atlas asset is
@@ -120,6 +136,8 @@ pub fn prepare_tilemap(
     }
 
     let tile_buffer = pack_visible_tiles(tilemap, range);
+    let tile_uvs = build_tile_uv_table(tileset, atlas);
+    let tile_uv_count = tileset.tiles.len() as u32;
 
     let info = TilemapInfo {
         origin: world_origin.into(),
@@ -127,18 +145,48 @@ pub fn prepare_tilemap(
         range_origin: [range.min_x, range.min_y],
         range_size: [range.width(), range.height()],
         atlas_size_px: [atlas.width.max(1) as f32, atlas.height.max(1) as f32],
-        tileset_tile_size_px: [tileset.tile_size.x as f32, tileset.tile_size.y as f32],
+        tile_uv_count,
+        _pad0: 0,
     };
 
     Some(CollectedTilemap {
         sort_key: encode_tilemap_sort_key(tilemap.sort_layer, tilemap.sort_order, atlas_index),
         info,
         tile_buffer,
+        tile_uvs,
         atlas_asset: tileset.atlas.id(),
         atlas_texture: atlas.gpu_texture,
         atlas_index,
         tileset: tilemap.tileset.clone(),
     })
+}
+
+/// Build the per-tile UV lookup table by normalising each
+/// [`TileDef::sprite_rect`] against the atlas pixel dimensions. The result
+/// is indexed by tile id (entry `i` corresponds to `tileset.tiles[i]`).
+///
+/// Returns a single zero-filled entry when the tileset has no tile defs —
+/// wgpu storage buffers cannot be zero-sized, and any cell carrying a
+/// tile id at this point would render as empty regardless (`tile_uv_count
+/// == 0` short-circuits the shader's lookup).
+pub fn build_tile_uv_table(tileset: &Tileset, atlas: &TextureAtlas) -> Vec<[f32; 4]> {
+    let inv_w = 1.0 / atlas.width.max(1) as f32;
+    let inv_h = 1.0 / atlas.height.max(1) as f32;
+    if tileset.tiles.is_empty() {
+        return vec![[0.0; 4]];
+    }
+    tileset
+        .tiles
+        .iter()
+        .map(|t| {
+            [
+                t.sprite_rect.min.x * inv_w,
+                t.sprite_rect.min.y * inv_h,
+                t.sprite_rect.max.x * inv_w,
+                t.sprite_rect.max.y * inv_h,
+            ]
+        })
+        .collect()
 }
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
@@ -509,6 +557,73 @@ mod tests {
         assert!((result.info.tile_world_size[0] - 0.24).abs() < 1e-6);
         assert!((result.info.tile_world_size[1] - 0.32).abs() < 1e-6);
         assert_eq!(result.info.atlas_size_px, [512.0, 256.0]);
-        assert_eq!(result.info.tileset_tile_size_px, [24.0, 32.0]);
+        // No tile defs in the tileset → UV table is a single zero-pad entry
+        // (storage buffers can't be empty) and the count reports zero so the
+        // shader skips lookups.
+        assert_eq!(result.info.tile_uv_count, 0);
+        assert_eq!(result.tile_uvs, vec![[0.0; 4]]);
+    }
+
+    #[test]
+    fn build_tile_uv_table_normalises_sprite_rects_to_atlas_dimensions() {
+        use crate::tileset::TileDef;
+        use acacia_sprite::Rect2;
+
+        // 1024x512 atlas, one tile at rect (100, 50) - (200, 100).
+        // Expected normalised UV = [100/1024, 50/512, 200/1024, 100/512].
+        let atlas = make_atlas(1024, 512);
+        let tileset = Tileset {
+            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+            tile_size: UVec2::new(64, 64),
+            tiles: vec![TileDef::from_rect(Rect2::new(
+                Vec2::new(100.0, 50.0),
+                Vec2::new(200.0, 100.0),
+            ))],
+        };
+        let table = build_tile_uv_table(&tileset, &atlas);
+        assert_eq!(table.len(), 1);
+        let entry = table[0];
+        assert!((entry[0] - 100.0 / 1024.0).abs() < 1e-6);
+        assert!((entry[1] - 50.0 / 512.0).abs() < 1e-6);
+        assert!((entry[2] - 200.0 / 1024.0).abs() < 1e-6);
+        assert!((entry[3] - 100.0 / 512.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn build_tile_uv_table_returns_single_zero_entry_for_empty_tileset() {
+        let atlas = make_atlas(256, 256);
+        let tileset = make_tileset(UVec2::new(16, 16));
+        assert!(tileset.tiles.is_empty());
+        let table = build_tile_uv_table(&tileset, &atlas);
+        assert_eq!(
+            table,
+            vec![[0.0, 0.0, 0.0, 0.0]],
+            "storage buffer must not be empty; pad to one entry"
+        );
+    }
+
+    #[test]
+    fn build_tile_uv_table_handles_multiple_tiles() {
+        use crate::tileset::TileDef;
+        use acacia_sprite::Rect2;
+
+        // 4 tiles in a 32x32 atlas, each 16x16.
+        let atlas = make_atlas(32, 32);
+        let tileset = Tileset {
+            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![
+                TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::new(16.0, 16.0))),
+                TileDef::from_rect(Rect2::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
+                TileDef::from_rect(Rect2::new(Vec2::new(0.0, 16.0), Vec2::new(16.0, 32.0))),
+                TileDef::from_rect(Rect2::new(Vec2::new(16.0, 16.0), Vec2::splat(32.0))),
+            ],
+        };
+        let table = build_tile_uv_table(&tileset, &atlas);
+        assert_eq!(table.len(), 4);
+        assert_eq!(table[0], [0.0, 0.0, 0.5, 0.5]);
+        assert_eq!(table[1], [0.5, 0.0, 1.0, 0.5]);
+        assert_eq!(table[2], [0.0, 0.5, 0.5, 1.0]);
+        assert_eq!(table[3], [0.5, 0.5, 1.0, 1.0]);
     }
 }

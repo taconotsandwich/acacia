@@ -202,6 +202,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
             sort_key: 0,
             info: TilemapInfo::default(),
             tile_buffer: Vec::new(),
+            tile_uvs: Vec::new(),
             atlas_asset: AssetId::new(),
             atlas_texture: None,
             atlas_index: 0,

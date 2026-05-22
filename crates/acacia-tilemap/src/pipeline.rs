@@ -8,8 +8,9 @@
 //! match the sprite renderer's bit-for-bit, so a `SpriteViewBuffer` and a
 //! sprite-side atlas bind group both bind cleanly into this pipeline.
 //!
-//! Tilemap-only group 1 holds the per-draw `TilemapInfo` uniform (binding 0)
-//! and the visible-tile storage buffer (binding 1).
+//! Tilemap-only group 1 holds the per-draw `TilemapInfo` uniform (binding 0),
+//! the visible-tile storage buffer (binding 1), and the per-tile UV lookup
+//! table storage buffer (binding 2).
 
 use wgpu::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
@@ -29,9 +30,9 @@ pub fn compile_tilemap_shader(device: &Device) -> ShaderModule {
     })
 }
 
-/// Bind group layout for group 1 (per-draw tilemap info uniform + visible-
-/// tile storage buffer). Vertex-only since the fragment shader only samples
-/// the atlas.
+/// Bind group layout for group 1 (per-draw tilemap info uniform, visible-
+/// tile storage buffer, and per-tile UV lookup table). Vertex-only since
+/// the fragment shader only samples the atlas.
 pub fn info_tiles_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.tilemap.info_tiles_bgl"),
@@ -48,6 +49,16 @@ pub fn info_tiles_bind_group_layout(device: &Device) -> BindGroupLayout {
             },
             BindGroupLayoutEntry {
                 binding: 1,
+                visibility: ShaderStages::VERTEX,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 2,
                 visibility: ShaderStages::VERTEX,
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Storage { read_only: true },
