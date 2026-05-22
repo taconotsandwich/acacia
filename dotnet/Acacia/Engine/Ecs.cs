@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Acacia.Engine;
 
 /// <summary>Internal ECS bridge for raw data and archetype queries.</summary>
@@ -9,11 +11,28 @@ internal static class Ecs
         internal static ComponentTypeId TypeId;
     }
 
+    /// <summary>Reverse lookup of registered ids keyed by <see cref="Type"/>.</summary>
+    private static readonly ConcurrentDictionary<Type, UIntPtr> TypeIdByType = new();
+
     /// <summary>Register the Rust-side component type id for a C# raw data struct type.</summary>
     internal static void RegisterComponentTypeId<T>(UIntPtr nativeTypeId) where T : unmanaged
     {
         ComponentTypeSlot<T>.Registered = true;
         ComponentTypeSlot<T>.TypeId = new ComponentTypeId { Id = nativeTypeId };
+        TypeIdByType[typeof(T)] = nativeTypeId;
+    }
+
+    /// <summary>
+    /// Resolve the raw component type id for <paramref name="type"/> as a
+    /// 32-bit value suitable for the tween FFI. Returns 0 when the type has
+    /// not been registered; callers (TweenBinding) treat 0 as a sentinel that
+    /// the runtime FFI rejects with <c>ComponentNotFound</c>.
+    /// </summary>
+    internal static uint GetComponentTypeIdRaw(Type type)
+    {
+        if (TypeIdByType.TryGetValue(type, out UIntPtr id))
+            return (uint)id.ToUInt64();
+        return 0;
     }
 
     /// <summary>Return whether the entity has raw ECS data of type <typeparamref name="T"/>.</summary>

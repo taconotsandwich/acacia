@@ -48,6 +48,7 @@ members = [
     "crates/acacia-line",
     "crates/acacia-animation",
     "crates/acacia-cloth",
+    "crates/acacia-tween",
     "crates/acacia-api-desc",
     "crates/acacia-sprite",
     "crates/acacia-physics2d",

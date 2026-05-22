@@ -1,0 +1,24 @@
+[package]
+name = "acacia-tween"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = []
+profiler = ["dep:acacia-profiler"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
+glam = { workspace = true }
+hashbrown = { workspace = true }
+smallvec = { workspace = true }
+
+[dev-dependencies]
+acacia-derive = { path = "../acacia-derive" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
+insta = { workspace = true }
+proptest = { workspace = true }

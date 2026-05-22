@@ -1,0 +1,120 @@
+using System.Numerics;
+
+namespace Acacia.Engine.Tweening;
+
+/// <summary>
+/// Lightweight handle to an active tween. Value type, 8 bytes, passed in
+/// registers on all target platforms. A stale handle (generation mismatch)
+/// silently no-ops on all methods.
+/// </summary>
+public readonly struct TweenHandle : IEquatable<TweenHandle>
+{
+    internal readonly uint Index;
+    internal readonly uint Generation;
+
+    internal TweenHandle(uint index, uint generation)
+    {
+        Index = index;
+        Generation = generation;
+    }
+
+    public static TweenHandle Invalid => new(uint.MaxValue, uint.MaxValue);
+
+    public bool IsActive()
+    {
+        unsafe
+        {
+            byte active = 0;
+            StatusCode status = NativeMethods.acacia_tween_is_active(Index, Generation, (IntPtr)(&active));
+            ThrowIfFatal(status, "Tween IsActive failed");
+            return active != 0;
+        }
+    }
+
+    public TweenHandle SetEase(Ease ease)
+    {
+        StatusCode status = NativeMethods.acacia_tween_set_ease(Index, Generation, (byte)ease);
+        ThrowIfFatal(status, "Tween SetEase failed");
+        return this;
+    }
+
+    public TweenHandle SetDelay(float delay)
+    {
+        StatusCode status = NativeMethods.acacia_tween_set_delay(Index, Generation, delay);
+        ThrowIfFatal(status, "Tween SetDelay failed");
+        return this;
+    }
+
+    public TweenHandle SetLoops(int count, LoopMode mode = LoopMode.Loop)
+    {
+        StatusCode status = NativeMethods.acacia_tween_set_loops(
+            Index, Generation, (uint)count, (byte)mode);
+        ThrowIfFatal(status, "Tween SetLoops failed");
+        return this;
+    }
+
+    public TweenHandle SetFrom(Vector3 from)
+    {
+        StatusCode status = NativeMethods.acacia_tween_set_from(
+            Index, Generation, from.X, from.Y, from.Z, 0f);
+        ThrowIfFatal(status, "Tween SetFrom failed");
+        return this;
+    }
+
+    public TweenHandle OnComplete(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        ulong callbackId = TweenCallbackRegistry.Register(callback);
+        StatusCode status = NativeMethods.acacia_tween_set_on_complete(
+            Index, Generation, callbackId);
+        if (status != StatusCode.Ok)
+        {
+            // Stale slot: drop the orphaned delegate to avoid leaking.
+            TweenCallbackRegistry.Take(callbackId);
+            ThrowIfFatal(status, "Tween OnComplete failed");
+        }
+        return this;
+    }
+
+    public void Pause()
+    {
+        StatusCode status = NativeMethods.acacia_tween_pause(Index, Generation);
+        ThrowIfFatal(status, "Tween Pause failed");
+    }
+
+    public void Resume()
+    {
+        StatusCode status = NativeMethods.acacia_tween_resume(Index, Generation);
+        ThrowIfFatal(status, "Tween Resume failed");
+    }
+
+    public void Kill()
+    {
+        StatusCode status = NativeMethods.acacia_tween_kill(Index, Generation);
+        ThrowIfFatal(status, "Tween Kill failed");
+    }
+
+    /// <summary>Jump to t=1.0 immediately and fire OnComplete if registered.</summary>
+    public void Complete()
+    {
+        StatusCode status = NativeMethods.acacia_tween_complete(Index, Generation);
+        ThrowIfFatal(status, "Tween Complete failed");
+    }
+
+    public bool Equals(TweenHandle other)
+        => Index == other.Index && Generation == other.Generation;
+
+    public override bool Equals(object? obj) => obj is TweenHandle h && Equals(h);
+    public override int GetHashCode() => HashCode.Combine(Index, Generation);
+    public static bool operator ==(TweenHandle a, TweenHandle b) => a.Equals(b);
+    public static bool operator !=(TweenHandle a, TweenHandle b) => !a.Equals(b);
+
+    private static void ThrowIfFatal(StatusCode status, string message)
+    {
+        if (status == StatusCode.Ok) return;
+        // Stale handles silently no-op per spec 7f section 5.6. Other non-Ok
+        // codes signal programmer bugs and surface as exceptions.
+        if (status == StatusCode.InvalidHandle) return;
+        throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+}
