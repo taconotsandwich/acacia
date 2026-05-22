@@ -155,6 +155,41 @@ internal struct FfiConeCollider
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiColliderProps2D
+{
+    public Vec2 Offset;
+    public float Density;
+    public float ContactSkin;
+    public byte IsTrigger;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiCircleCollider2D
+{
+    public float Radius;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiBoxCollider2D
+{
+    public Vec2 HalfExtents;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiCapsuleCollider2D
+{
+    public float HalfHeight;
+    public float Radius;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiEdgeCollider2D
+{
+    public Vec2 A;
+    public Vec2 B;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiContactPoint
 {
     public float PositionX;
@@ -282,6 +317,44 @@ internal struct FfiJoint
     public byte HasMotor;
 }
 
+public enum JointType2D : byte
+{
+    Fixed = 0,
+    Revolute = 1,
+    Prismatic = 2,
+    Distance = 3,
+    Spring = 4,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiJoint2D
+{
+    public ulong ConnectedEntity;
+    public JointType2D JointType;
+    public float AnchorAX;
+    public float AnchorAY;
+    public float AnchorBX;
+    public float AnchorBY;
+    public float AxisX;
+    public float AxisY;
+    public float MinLimit;
+    public float MaxLimit;
+    public float Stiffness;
+    public float Damping;
+    public float MaxForce;
+    public float BreakForce;
+    public float BreakTorque;
+    public byte EnableCollision;
+    public byte HasLimits;
+    public byte HasMotor;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiLayers2D
+{
+    public uint Bits;
+}
+
 public enum LightType : byte
 {
     Directional = 0,
@@ -393,6 +466,27 @@ internal struct FfiRaycastHit
     public ulong Entity;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPhysicsQuery2D
+{
+    public uint LayerMask;
+    public byte TriggerMode;
+    public byte HasIgnore;
+    public byte Reserved0;
+    public byte Reserved1;
+    public ulong IgnoreEntity;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRaycastHit2D
+{
+    public Vec2 Point;
+    public Vec2 Normal;
+    public float Distance;
+    public uint Padding;
+    public ulong Entity;
+}
+
 public enum BodyType : byte
 {
     Dynamic = 0,
@@ -420,6 +514,29 @@ internal struct FfiRigidbody
     public BodyType BodyType;
     public byte CcdEnabled;
     public byte HasMassOverride;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct BVec2
+{
+    public byte X;
+    public byte Y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRigidbody2D
+{
+    public float GravityScale;
+    public float LinearDamping;
+    public float AngularDamping;
+    public float MassOverride;
+    public uint WorldId;
+    public BVec2 FreezePosition;
+    public BodyType BodyType;
+    public byte FreezeRotation;
+    public byte CcdEnabled;
+    public byte HasMassOverride;
+    public byte Interpolation;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -483,6 +600,25 @@ internal struct FfiTransform
     public Vec3 Position;
     public Quat Rotation;
     public Vec3 Scale;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTransform2D
+{
+    public Vec2 Position;
+    public float Rotation;
+    public Vec2 Scale;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiCamera2D
+{
+    public float Zoom;
+    public float BackgroundColorR;
+    public float BackgroundColorG;
+    public float BackgroundColorB;
+    public float BackgroundColorA;
+    public int Priority;
 }
 
 [StructLayout(LayoutKind.Sequential)]
