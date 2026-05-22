@@ -73,6 +73,42 @@ internal struct FfiCamera
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAabb
+{
+    public Vec3 Min;
+    public Vec3 Max;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSpatialHandle
+{
+    public uint Index;
+    public uint Generation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiBvhHandle
+{
+    public uint Index;
+    public uint Generation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNearestResult
+{
+    public ulong Value;
+    public Vec3 Position;
+    public float DistanceSq;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRayHit
+{
+    public ulong Value;
+    public float Distance;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct ColliderProps
 {
     public Vec3 Offset;

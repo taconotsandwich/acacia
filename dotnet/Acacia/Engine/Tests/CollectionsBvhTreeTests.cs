@@ -1,0 +1,105 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+using Acacia.Engine;
+using Acacia.Engine.Collections;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// Wrapper-level tests for <see cref="BvhTree{T}"/>. End-to-end FFI behavior is exercised
+/// by the cross-crate Phase 9 integration suite.
+/// </summary>
+public class CollectionsBvhTreeTests
+{
+    [Fact]
+    public void BvhHandle_Equality()
+    {
+        var a = new BvhHandle(5, 1);
+        var b = new BvhHandle(5, 1);
+        var c = new BvhHandle(5, 2);
+
+        Assert.Equal(a, b);
+        Assert.True(a == b);
+        Assert.NotEqual(a, c);
+        Assert.True(a != c);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+    }
+
+    [Fact]
+    public void RayHit_Constructor_PreservesFields()
+    {
+        var hit = new RayHit<int>(42, 7.5f);
+        Assert.Equal(42, hit.Value);
+        Assert.Equal(7.5f, hit.Distance);
+    }
+
+    [Fact]
+    public void FfiRayHitLayout_IsStable()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiRayHit>());
+    }
+
+    [Fact]
+    public void Build_OversizedValueType_Throws()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb, Matrix4x4)>.Empty));
+    }
+
+    /// <summary>End-to-end FFI round trip. Skipped when native symbols aren't hosted.</summary>
+    [Fact]
+    public void RoundTrip_BuildRaycastDispose()
+    {
+        if (!CollectionsFfiAvailability.IsAvailable) return;
+
+        var elements = new (Aabb Bounds, long Value)[]
+        {
+            (Aabb.FromCenterHalfExtents(new Vector3(0f, 0f, 0f), new Vector3(0.5f)), 1),
+            (Aabb.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(0.5f)), 2),
+            (Aabb.FromCenterHalfExtents(new Vector3(6f, 0f, 0f), new Vector3(0.5f)), 3),
+        };
+
+        var tree = BvhTree<long>.Build(elements);
+        try
+        {
+            Assert.Equal(3, tree.Count);
+
+            Span<long> overlaps = stackalloc long[4];
+            int n = tree.QueryAabb(
+                Aabb.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(1f)),
+                overlaps);
+            Assert.Equal(1, n);
+            Assert.Equal(2L, overlaps[0]);
+
+            Span<RayHit<long>> hits = stackalloc RayHit<long>[8];
+            int hitCount = tree.Raycast(
+                origin: new Vector3(-2f, 0f, 0f),
+                direction: new Vector3(1f, 0f, 0f),
+                maxDistance: 100f,
+                results: hits);
+            Assert.Equal(3, hitCount);
+            // Ordered by ascending entry distance.
+            Assert.Equal(1L, hits[0].Value);
+            Assert.Equal(2L, hits[1].Value);
+            Assert.Equal(3L, hits[2].Value);
+            Assert.True(hits[0].Distance <= hits[1].Distance);
+            Assert.True(hits[1].Distance <= hits[2].Distance);
+
+            // Insert grows the tree and triggers a native rebuild.
+            BvhHandle h = tree.Insert(
+                Aabb.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)),
+                4L);
+            Assert.Equal(4, tree.Count);
+            Assert.True(tree.Remove(h));
+            Assert.Equal(3, tree.Count);
+        }
+        finally
+        {
+            tree.Dispose();
+        }
+
+        Assert.Throws<ObjectDisposedException>(() => tree.Count);
+    }
+}

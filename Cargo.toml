@@ -54,6 +54,7 @@ members = [
     "crates/acacia-physics2d",
     "crates/acacia-tilemap",
     "crates/acacia-light2d",
+    "crates/acacia-collections",
     "samples/sprite-core",
 ]
 
@@ -88,6 +89,7 @@ wgpu = "24"
 pollster = "0.4"
 rapier3d = { version = "0.32", features = ["simd-stable"] }
 rapier2d = { version = "0.32", features = ["simd-stable"] }
+parry3d = "0.26"
 insta = { version = "1", features = ["json"] }
 serde_json = "1"
 cpal = "0.15"

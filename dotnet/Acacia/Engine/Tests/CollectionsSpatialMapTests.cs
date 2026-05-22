@@ -1,0 +1,179 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+using Acacia.Engine;
+using Acacia.Engine.Collections;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// Wrapper-level tests for <see cref="SpatialMap{T}"/>. End-to-end FFI behavior is exercised
+/// by the cross-crate Phase 9 integration suite. Tests here cover layout, marshaling, argument
+/// validation, and dispose semantics that do not require the native library to be loaded.
+/// </summary>
+public class CollectionsSpatialMapTests
+{
+    [Fact]
+    public void SpatialHandleLayout_MatchesFfiHandle()
+    {
+        Assert.Equal(Marshal.SizeOf<FfiSpatialHandle>(), Unsafe.SizeOf<SpatialHandle>());
+        // Round-trip through Unsafe.As to prove the fields land in the same byte positions.
+        var handle = new SpatialHandle(0xAABBCCDD, 0x11223344);
+        FfiSpatialHandle ffi = Unsafe.As<SpatialHandle, FfiSpatialHandle>(ref handle);
+        Assert.Equal(0xAABBCCDDu, ffi.Index);
+        Assert.Equal(0x11223344u, ffi.Generation);
+    }
+
+    [Fact]
+    public void BvhHandleLayout_MatchesFfiHandle()
+    {
+        Assert.Equal(Marshal.SizeOf<FfiBvhHandle>(), Unsafe.SizeOf<BvhHandle>());
+        var handle = new BvhHandle(0xDEADBEEF, 0xBADC0FFE);
+        FfiBvhHandle ffi = Unsafe.As<BvhHandle, FfiBvhHandle>(ref handle);
+        Assert.Equal(0xDEADBEEFu, ffi.Index);
+        Assert.Equal(0xBADC0FFEu, ffi.Generation);
+    }
+
+    [Fact]
+    public void AabbLayout_MatchesFfiAabb()
+    {
+        Assert.Equal(Marshal.SizeOf<FfiAabb>(), Unsafe.SizeOf<Aabb>());
+        var aabb = Aabb.FromMinMax(new Vector3(1f, 2f, 3f), new Vector3(4f, 5f, 6f));
+        FfiAabb ffi = Unsafe.As<Aabb, FfiAabb>(ref aabb);
+        Assert.Equal(1f, ffi.Min.X);
+        Assert.Equal(2f, ffi.Min.Y);
+        Assert.Equal(3f, ffi.Min.Z);
+        Assert.Equal(4f, ffi.Max.X);
+        Assert.Equal(5f, ffi.Max.Y);
+        Assert.Equal(6f, ffi.Max.Z);
+    }
+
+    [Fact]
+    public void SpatialHandle_Equality()
+    {
+        var a = new SpatialHandle(1, 2);
+        var b = new SpatialHandle(1, 2);
+        var c = new SpatialHandle(1, 3);
+        var d = new SpatialHandle(2, 2);
+
+        Assert.Equal(a, b);
+        Assert.True(a == b);
+        Assert.NotEqual(a, c);
+        Assert.True(a != c);
+        Assert.NotEqual(a, d);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+    }
+
+    [Fact]
+    public void Aabb_HelpersProduceExpectedGeometry()
+    {
+        var box = Aabb.FromCenterHalfExtents(new Vector3(1f, 2f, 3f), new Vector3(0.5f));
+        Assert.Equal(new Vector3(0.5f, 1.5f, 2.5f), box.Min);
+        Assert.Equal(new Vector3(1.5f, 2.5f, 3.5f), box.Max);
+        Assert.Equal(new Vector3(1f, 2f, 3f), box.Center);
+        Assert.Equal(new Vector3(1f, 1f, 1f), box.Extents);
+        Assert.Equal(new Vector3(0.5f, 0.5f, 0.5f), box.HalfExtents);
+    }
+
+    [Fact]
+    public void Aabb_Contains_InclusiveOfFaces()
+    {
+        var unit = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        Assert.True(unit.Contains(new Vector3(0.5f)));
+        Assert.True(unit.Contains(Vector3.Zero));
+        Assert.True(unit.Contains(Vector3.One));
+        Assert.False(unit.Contains(new Vector3(-0.01f, 0.5f, 0.5f)));
+        Assert.False(unit.Contains(new Vector3(0.5f, 1.01f, 0.5f)));
+    }
+
+    [Fact]
+    public void Aabb_Intersects_TouchingAndDisjoint()
+    {
+        var a = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        var touching = Aabb.FromMinMax(new Vector3(1f, 0f, 0f), new Vector3(2f, 1f, 1f));
+        var disjoint = Aabb.FromMinMax(new Vector3(2f, 0f, 0f), new Vector3(3f, 1f, 1f));
+        var nested = Aabb.FromMinMax(new Vector3(0.2f), new Vector3(0.8f));
+
+        Assert.True(a.Intersects(touching));
+        Assert.False(a.Intersects(disjoint));
+        Assert.True(a.Intersects(nested));
+        Assert.True(a.Intersects(a));
+    }
+
+    [Fact]
+    public void Aabb_FfiReinterpretMatchesManualCopy()
+    {
+        var aabb = Aabb.FromMinMax(new Vector3(-1f, -2f, -3f), new Vector3(4f, 5f, 6f));
+        FfiAabb ffi = aabb.AsFfi();
+        Assert.Equal(-1f, ffi.Min.X);
+        Assert.Equal(-2f, ffi.Min.Y);
+        Assert.Equal(-3f, ffi.Min.Z);
+        Assert.Equal(4f, ffi.Max.X);
+        Assert.Equal(5f, ffi.Max.Y);
+        Assert.Equal(6f, ffi.Max.Z);
+    }
+
+    [Fact]
+    public void Constructor_NegativeArguments_Throw()
+    {
+        Aabb b = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxDepth: -1));
+    }
+
+    [Fact]
+    public void Constructor_OversizedValueType_Throws()
+    {
+        Aabb b = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        // Vector3 is 12 bytes, exceeding the 8-byte u64 budget.
+        Assert.Throws<InvalidOperationException>(() => new SpatialMap<Vector3>(b));
+    }
+
+    [Fact]
+    public void Marshal_PackUnpackRoundtripsAllSupportedSizes()
+    {
+        Assert.Equal((byte)0x12, ValueMarshal.UnpackValue<byte>(ValueMarshal.PackValue<byte>(0x12)));
+        Assert.Equal((ushort)0x1234, ValueMarshal.UnpackValue<ushort>(ValueMarshal.PackValue<ushort>(0x1234)));
+        Assert.Equal(0x12345678u, ValueMarshal.UnpackValue<uint>(ValueMarshal.PackValue<uint>(0x12345678u)));
+        Assert.Equal(0x0123456789abcdefUL, ValueMarshal.UnpackValue<ulong>(ValueMarshal.PackValue<ulong>(0x0123456789abcdefUL)));
+        Assert.Equal(-42L, ValueMarshal.UnpackValue<long>(ValueMarshal.PackValue<long>(-42L)));
+    }
+
+    /// <summary>
+    /// End-to-end FFI round trip. Skipped in <c>dotnet test</c> (no native symbols hosted in the
+    /// test process); exercised in the Phase 9 cross-crate integration suite.
+    /// </summary>
+    [Fact]
+    public void RoundTrip_InsertQueryDispose()
+    {
+        if (!CollectionsFfiAvailability.IsAvailable) return;
+
+        var map = new SpatialMap<long>(Aabb.FromMinMax(new Vector3(-10f), new Vector3(10f)));
+        try
+        {
+            var unit = new Vector3(0.5f);
+            SpatialHandle h1 = map.Insert(Aabb.FromCenterHalfExtents(new Vector3(0f), unit), 1);
+            SpatialHandle h2 = map.Insert(Aabb.FromCenterHalfExtents(new Vector3(5f), unit), 2);
+            SpatialHandle h3 = map.Insert(Aabb.FromCenterHalfExtents(new Vector3(-5f), unit), 3);
+            Assert.Equal(3, map.Count);
+            Assert.NotEqual(h1, h2);
+            Assert.NotEqual(h2, h3);
+
+            Span<long> hits = stackalloc long[8];
+            int n = map.QueryAabb(Aabb.FromCenterHalfExtents(new Vector3(0f), new Vector3(1f)), hits);
+            Assert.Equal(1, n);
+            Assert.Equal(1L, hits[0]);
+
+            Assert.True(map.Remove(h2));
+            Assert.Equal(2, map.Count);
+        }
+        finally
+        {
+            map.Dispose();
+        }
+
+        Assert.Throws<ObjectDisposedException>(() => map.Count);
+    }
+}
