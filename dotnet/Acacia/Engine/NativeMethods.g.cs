@@ -256,6 +256,34 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_animation_clip_track_count(ulong handle);
 
+    /// <summary>Sprite-entry count of a loaded TextureAtlas.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_texture_atlas_sprite_count(ulong handle);
+
+    /// <summary>Copy the UTF-8 name of the TextureAtlas sprite at the given index.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_texture_atlas_sprite_name_at(ulong handle, int index, IntPtr out_ptr, int out_len);
+
+    /// <summary>Copy the TextureAtlas sprite id at the given index as a 16-byte UUID.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_texture_atlas_sprite_id_at(ulong handle, int index, IntPtr out_asset_id_ptr);
+
+    /// <summary>Look up a TextureAtlas sprite by name and copy its id as a 16-byte UUID.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_texture_atlas_sprite_id_for_name(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_asset_id_ptr);
+
+    /// <summary>Copy the underlying image asset id of a loaded TextureAtlas as a 16-byte UUID.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_texture_atlas_image_id(ulong handle, IntPtr out_asset_id_ptr);
+
+    /// <summary>Copy the parent atlas id of a loaded Sprite as a 16-byte UUID.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_sprite_atlas_id(ulong handle, IntPtr out_asset_id_ptr);
+
+    /// <summary>Pixels-per-unit baked into a loaded Sprite.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_sprite_pixels_per_unit(ulong handle);
+
     /// <summary>Release an asset handle, decrementing its reference count.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_handle_release(ulong handle);

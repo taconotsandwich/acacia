@@ -1,0 +1,149 @@
+using System.Text;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// A packed sprite atlas loaded through the AssetServer. Mirrors
+/// <c>acacia_sprite::sprite_asset::TextureAtlas</c>; provides name-based
+/// lookup of the contained <see cref="Sprite"/> frames.
+/// </summary>
+public sealed class TextureAtlas : Asset
+{
+    private readonly AssetServerAssetState _state;
+    private string[]? _spriteNamesCache;
+
+    internal TextureAtlas(AssetId id, ulong handle)
+    {
+        Id = id;
+        _state = new AssetServerAssetState(handle);
+    }
+
+    internal ulong Handle => _state.Handle;
+
+    /// <summary>Number of sprite entries in this atlas.</summary>
+    public int SpriteCount
+    {
+        get
+        {
+            int count = NativeMethods.acacia_texture_atlas_sprite_count(Handle);
+            if (count < 0)
+                throw new InvalidOperationException("TextureAtlas is not loaded.");
+            return count;
+        }
+    }
+
+    /// <summary>
+    /// The sprite names in this atlas, in the order the importer packed them.
+    /// The list is cached on first access; reload the atlas if the importer
+    /// re-runs.
+    /// </summary>
+    public IReadOnlyList<string> SpriteNames
+    {
+        get
+        {
+            _spriteNamesCache ??= BuildSpriteNames();
+            return _spriteNamesCache;
+        }
+    }
+
+    /// <summary>The underlying image asset; <c>null</c> when the atlas has no
+    /// image (test fixtures that upload directly).</summary>
+    public AssetRef<TextureAsset>? Texture
+    {
+        get
+        {
+            unsafe
+            {
+                byte* idBytes = stackalloc byte[16];
+                StatusCode status = NativeMethods.acacia_texture_atlas_image_id(Handle, (IntPtr)idBytes);
+                if (status == StatusCode.InvalidArgument)
+                {
+                    // Distinguish "no image" from "not loaded" via the last error.
+                    return null;
+                }
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("TextureAtlas is not loaded", status));
+                return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+            }
+        }
+    }
+
+    /// <summary>Return the sprite reference for the entry whose name matches
+    /// <paramref name="name"/>; returns <c>null</c> if not present.</summary>
+    public unsafe AssetRef<Sprite>? TryGetByName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+        byte* idBytes = stackalloc byte[16];
+        StatusCode status;
+        fixed (byte* namePtr = nameBytes)
+        {
+            status = NativeMethods.acacia_texture_atlas_sprite_id_for_name(
+                Handle, (IntPtr)namePtr, nameBytes.Length, (IntPtr)idBytes);
+        }
+        if (status == StatusCode.InvalidArgument)
+            return null;
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"TextureAtlas lookup failed for '{name}'", status));
+        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+    }
+
+    /// <summary>Return the sprite reference for the entry whose name matches
+    /// <paramref name="name"/>; throws when not present.</summary>
+    public AssetRef<Sprite> GetByName(string name)
+    {
+        return TryGetByName(name)
+            ?? throw new KeyNotFoundException(
+                $"TextureAtlas '{Id}' has no sprite named '{name}'.");
+    }
+
+    /// <summary>Return the sprite reference at the given packed index.</summary>
+    public unsafe AssetRef<Sprite> GetByIndex(int index)
+    {
+        if (index < 0)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        byte* idBytes = stackalloc byte[16];
+        StatusCode status = NativeMethods.acacia_texture_atlas_sprite_id_at(
+            Handle, index, (IntPtr)idBytes);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"TextureAtlas index {index} is invalid", status));
+        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
+    }
+
+    private unsafe string[] BuildSpriteNames()
+    {
+        int count = SpriteCount;
+        if (count == 0)
+            return Array.Empty<string>();
+
+        string[] names = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+            int len = NativeMethods.acacia_texture_atlas_sprite_name_at(
+                Handle, i, IntPtr.Zero, 0);
+            if (len < 0)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
+            if (len == 0)
+            {
+                names[i] = string.Empty;
+                continue;
+            }
+
+            byte[] buffer = new byte[len];
+            fixed (byte* ptr = buffer)
+            {
+                int copied = NativeMethods.acacia_texture_atlas_sprite_name_at(
+                    Handle, i, (IntPtr)ptr, buffer.Length);
+                if (copied < 0)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
+            }
+            names[i] = Encoding.UTF8.GetString(buffer);
+        }
+        return names;
+    }
+}

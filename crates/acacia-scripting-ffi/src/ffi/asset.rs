@@ -158,6 +158,8 @@ fn requested_asset_type_aliases(type_name: &str) -> &'static [&'static str] {
         "AnimationClipAsset" => &["AnimationClip", "AnimationClipAsset"],
         "MontageAsset" => &["Montage", "MontageAsset"],
         "NodeAsset" => &["Node", "NodeAsset"],
+        "TextureAtlas" => &["TextureAtlas"],
+        "Sprite" => &["Sprite"],
         _ => &[],
     }
 }

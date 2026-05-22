@@ -18,6 +18,8 @@ public static class Assets
         RegisterAssetServerAsset<AudioClipAsset>("AudioClipAsset", static (id, handle) => new AudioClipAsset(id, handle));
         RegisterAssetServerAsset<AnimationClipAsset>("AnimationClipAsset", static (id, handle) => new AnimationClipAsset(id, handle));
         RegisterAssetServerAsset<MontageAsset>("MontageAsset", static (id, handle) => new MontageAsset(id, handle));
+        RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
+        RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
         RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");
     }
 

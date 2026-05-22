@@ -31,6 +31,7 @@ pub mod profiler;
 pub mod render_pipeline;
 pub mod rigidbody;
 pub mod script;
+pub mod sprite;
 pub mod texture;
 pub mod trail_renderer;
 pub mod tween;

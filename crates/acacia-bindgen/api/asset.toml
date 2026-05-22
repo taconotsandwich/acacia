@@ -323,6 +323,72 @@ params = [
 doc = "Track count of a loaded AnimationClipAsset."
 
 [[functions]]
+name = "acacia_texture_atlas_sprite_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Sprite-entry count of a loaded TextureAtlas."
+
+[[functions]]
+name = "acacia_texture_atlas_sprite_name_at"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "i32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Copy the UTF-8 name of the TextureAtlas sprite at the given index."
+
+[[functions]]
+name = "acacia_texture_atlas_sprite_id_at"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "i32" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Copy the TextureAtlas sprite id at the given index as a 16-byte UUID."
+
+[[functions]]
+name = "acacia_texture_atlas_sprite_id_for_name"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Look up a TextureAtlas sprite by name and copy its id as a 16-byte UUID."
+
+[[functions]]
+name = "acacia_texture_atlas_image_id"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Copy the underlying image asset id of a loaded TextureAtlas as a 16-byte UUID."
+
+[[functions]]
+name = "acacia_sprite_atlas_id"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Copy the parent atlas id of a loaded Sprite as a 16-byte UUID."
+
+[[functions]]
+name = "acacia_sprite_pixels_per_unit"
+returns = "f32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Pixels-per-unit baked into a loaded Sprite."
+
+[[functions]]
 name = "acacia_handle_release"
 returns = "StatusCode"
 params = [

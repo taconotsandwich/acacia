@@ -32,6 +32,7 @@ acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-window = { path = "../acacia-window" }
 acacia-shader = { path = "../acacia-shader" }
+acacia-sprite = { path = "../acacia-sprite" }
 acacia-tween = { path = "../acacia-tween" }
 dashmap.workspace = true
 glam.workspace = true
