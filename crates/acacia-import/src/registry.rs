@@ -95,6 +95,7 @@ impl ImporterRegistry {
         registry.register(crate::tileset_importer::TilesetImporter);
         registry.register(crate::tiled_map_importer::TiledMapImporter);
         registry.register(crate::tile_data_importer::TileDataImporter);
+        registry.register(crate::ui_document_importer::UIDocumentImporter);
         registry
     }
 
@@ -201,6 +202,14 @@ mod tests {
             tmj.version(),
             crate::TILED_MAP_IMPORTER_VERSION,
             "tmj should map to TiledMapImporter"
+        );
+
+        let html = registry.get_for_file(Path::new("ui/hud.html"));
+        assert!(html.extensions().contains(&"html"));
+        assert_eq!(
+            html.version(),
+            crate::UI_DOCUMENT_IMPORTER_VERSION,
+            "html should map to UIDocumentImporter"
         );
     }
 

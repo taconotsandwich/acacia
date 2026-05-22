@@ -23,6 +23,7 @@ pub mod tiled_map;
 pub mod tiled_map_importer;
 pub mod tileset_importer;
 pub mod tileset_settings;
+pub mod ui_document_importer;
 pub mod watcher;
 
 pub use aseprite_importer::AsepriteImporter;
@@ -46,6 +47,7 @@ pub use tiled_map::{
     TiledObject, TiledParseError, TilesetImage, TilesetRef,
 };
 pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_VERSION};
+pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_VERSION};
 pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_VERSION};
 pub use tileset_settings::{
     merge_with_defaults, slice_grid, to_stored_tileset, GridParams, SimpleCollision, SlicedTile,
