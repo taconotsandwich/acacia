@@ -47,6 +47,19 @@ impl SpriteAtlasTextures {
         self.entries.get(&atlas_id).copied()
     }
 
+    /// Insert an uploaded texture handle for `atlas_id`. Used by upload
+    /// systems outside this crate (e.g. `acacia_tilemap`'s tileset-atlas
+    /// upload) that share the same side-table cache.
+    pub fn insert(&mut self, atlas_id: AssetId, handle: TextureHandle) {
+        self.entries.insert(atlas_id, handle);
+    }
+
+    /// True iff `atlas_id` already has an uploaded texture in this cache.
+    /// Convenience for upload systems that need to skip already-cached entries.
+    pub fn contains(&self, atlas_id: AssetId) -> bool {
+        self.entries.contains_key(&atlas_id)
+    }
+
     /// Number of atlases currently cached. Useful for tests / metrics.
     pub fn len(&self) -> usize {
         self.entries.len()
@@ -87,7 +100,13 @@ fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
     }
 }
 
-fn upload_image(
+/// Upload an [`Image`] to the GPU as a 2D texture. Returns the
+/// [`TextureHandle`] on success or `None` when the image data isn't yet
+/// ready (mip-level missing, format unsupported by adapter, write_mip
+/// failure). Exposed for cross-crate atlas uploads (e.g.
+/// `acacia_tilemap`'s tileset-atlas upload) that share the same
+/// [`SpriteAtlasTextures`] cache.
+pub fn upload_image(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     image: &Image,

@@ -38,6 +38,7 @@
 //! - Tiled `.tmx`/`.tmj` importer — its own branch per the scaffold's
 //!   original guidance and CONTRIBUTING.md.
 
+pub mod atlas_upload;
 pub mod collision;
 pub mod frame_prep;
 pub mod hydration;

@@ -23,7 +23,7 @@ use acacia_gpu::TextureHandle;
 use acacia_loader::Handle;
 use acacia_sprite::{
     camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize},
-    Rect2, TextureAtlas,
+    Rect2, SpriteAtlasTextures, TextureAtlas,
 };
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
@@ -301,15 +301,36 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         }
     }
 
+    // Tileset asset references the atlas through `Handle<TextureAtlas>` fields
+    // populated by `TilesetLoader` using `Handle::<TextureAtlas>::new(id)` —
+    // these are *independent* HandleInner objects, not the server's tracked
+    // handles. To observe atlas load completion we resolve through the
+    // server's canonical handle table (mirrors
+    // `acacia_sprite::atlas_upload::upload_sprite_atlas_textures_system`).
+
     // First pass: gather distinct loaded atlases by AssetId so we can assign
     // a deterministic per-frame index. Sort the resulting list by AssetId for
-    // stability across runs.
+    // stability across runs. Prefer the baked handle on the tileset (test
+    // fixtures hand-populate it via `set_loaded`); fall back to the server's
+    // canonical handle table for runtime-loaded atlases whose bake-time
+    // handle was created bare by `TilesetLoader`.
     let mut atlas_ids: Vec<AssetId> = candidates
         .iter()
         .filter_map(|(entity, _)| {
             let tilemap = world.get_component::<Tilemap>(*entity)?;
             let tileset = tilemap.tileset.get()?;
-            tileset.atlas.get().map(|_| tileset.atlas.id())
+            let atlas_id = tileset.atlas.id();
+            if atlas_id == AssetId::NIL {
+                return None;
+            }
+            if tileset.atlas.get().is_some() {
+                return Some(atlas_id);
+            }
+            let server = world.get_resource::<acacia_loader::AssetServer>()?;
+            let canonical = server
+                .get_handle::<TextureAtlas>(atlas_id)
+                .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id));
+            canonical.get().map(|_| atlas_id)
         })
         .collect();
     atlas_ids.sort_by_key(|id| id.uuid());
@@ -324,14 +345,30 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         let Some(tileset) = tilemap.tileset.get() else {
             continue;
         };
-        let Some(atlas) = tileset.atlas.get() else {
+        let atlas_id = tileset.atlas.id();
+        // Prefer the baked handle (test fixtures use `set_loaded` directly).
+        // Fall back to the server's canonical handle table for runtime-loaded
+        // atlases — `TilesetLoader::add_dependency` makes the server load the
+        // atlas, but the handle baked into the Tileset asset stays bare and
+        // never observes the load completion.
+        let atlas_handle = if tileset.atlas.get().is_some() {
+            tileset.atlas.clone()
+        } else {
+            match world.get_resource::<acacia_loader::AssetServer>() {
+                Some(server) if atlas_id != AssetId::NIL => server
+                    .get_handle::<TextureAtlas>(atlas_id)
+                    .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id)),
+                _ => tileset.atlas.clone(),
+            }
+        };
+        let Some(atlas) = atlas_handle.get() else {
             continue;
         };
-        let atlas_index = match atlas_ids.iter().position(|id| *id == tileset.atlas.id()) {
+        let atlas_index = match atlas_ids.iter().position(|id| *id == atlas_id) {
             Some(i) => i as u32,
             None => continue,
         };
-        if let Some(collected) = prepare_tilemap(
+        if let Some(mut collected) = prepare_tilemap(
             &tilemap,
             &tileset,
             &atlas,
@@ -340,6 +377,16 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             ppu,
             viewport,
         ) {
+            // The atlas asset's `gpu_texture` field is None for runtime-loaded
+            // atlases; the actual handle lives in the shared
+            // `SpriteAtlasTextures` side-table written by
+            // `upload_tilemap_atlas_textures_system` (mirrors the sprite path's
+            // `acacia_sprite::render_feature::collect_sprites` fallback).
+            if collected.atlas_texture.is_none() {
+                if let Some(cache) = world.get_resource::<SpriteAtlasTextures>() {
+                    collected.atlas_texture = cache.get(atlas_id);
+                }
+            }
             prepared.push(collected);
         }
     }

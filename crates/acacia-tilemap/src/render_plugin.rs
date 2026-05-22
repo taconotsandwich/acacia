@@ -21,6 +21,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_render::RenderPipeline;
 
+use crate::atlas_upload::register_tilemap_atlas_upload_system;
 use crate::frame_prep::{prepare_tilemap_frame_system, TilemapPreparedFrame};
 use crate::render_feature::TilemapRenderFeature;
 use crate::render_resources::register_lazy_init_system;
@@ -43,6 +44,10 @@ impl Plugin for TilemapRenderPlugin {
         // Lazy GPU pipeline init (EarlyUpdate). Safely no-ops without
         // `GpuDevice` / `RenderTargetSettings`.
         register_lazy_init_system(app);
+        // PreRender systems run in registration order. Upload the tileset
+        // atlases first so the prep step sees populated GPU texture handles
+        // and can emit draw calls on the same frame.
+        register_tilemap_atlas_upload_system(app);
         // PreRender so the prepared frame is ready before the render-graph
         // execute walk. Matches `SpriteRenderPlugin::register_frame_prep_system`.
         app.add_exclusive_system(Phase::PreRender, prepare_tilemap_frame_system);
