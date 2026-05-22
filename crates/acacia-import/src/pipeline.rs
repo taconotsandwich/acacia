@@ -126,6 +126,31 @@ impl ImportPipeline {
             .filter(|file_path| self.has_importer_for_path(file_path))
             .collect::<Vec<_>>();
 
+        // Filter out files claimed as inputs by another importer. When a
+        // descriptor file (e.g. `.tilesetimport`, `.spriteatlas`) declares
+        // a sibling source (typically a PNG) via `input_files_for`, that
+        // sibling is logically owned by the descriptor — importing it
+        // again as a standalone asset would duplicate work and, for large
+        // textures, can trip block-encoder bugs that the descriptor's
+        // per-format settings would otherwise bypass.
+        let claimed_inputs: HashSet<PathBuf> = {
+            let mut claimed: HashSet<PathBuf> = HashSet::new();
+            for file_path in &importable_files {
+                let ext = file_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+                for importer in &self.importers {
+                    if importer.extensions().contains(&ext) {
+                        for input in importer.input_files_for(file_path, &self.asset_dir) {
+                            if &input != file_path {
+                                claimed.insert(input);
+                            }
+                        }
+                    }
+                }
+            }
+            claimed
+        };
+        importable_files.retain(|p| !claimed_inputs.contains(p));
+
         // Stable ordering by extension priority: importers that *produce*
         // subassets (images, atlases) run before importers that *resolve*
         // references to them (animations). Without this, a `.spriteanim`
