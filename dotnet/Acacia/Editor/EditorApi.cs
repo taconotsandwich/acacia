@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Diagnostics;
+using System.Threading;
 using Acacia.Engine;
 
 namespace Acacia.Editor;
@@ -19,9 +21,159 @@ public sealed class EditorBridgeUnavailableException : InvalidOperationException
 
 internal static class EditorApi
 {
-    internal static T NotReady<T>() => throw new EditorBridgeUnavailableException();
+    private static readonly AsyncLocal<IEditorBridge?> InstalledBridge = new();
 
-    internal static void NotReady() => throw new EditorBridgeUnavailableException();
+    internal static T NotReady<T>() => Invoke<T>(CurrentApiName());
+
+    internal static T NotReady<T>(params EditorApiArgument[] arguments) =>
+        Invoke<T>(CurrentApiName(), arguments);
+
+    internal static void NotReady() => Invoke(CurrentApiName());
+
+    internal static void NotReady(params EditorApiArgument[] arguments) =>
+        Invoke(CurrentApiName(), arguments);
+
+    internal static IDisposable InstallBridge(IEditorBridge bridge)
+    {
+        var previous = InstalledBridge.Value;
+        InstalledBridge.Value = bridge;
+        return new EditorBridgeScope(previous);
+    }
+
+    internal static IDisposable InstallNativeHost(IEditorHostTransport transport) =>
+        InstallBridge(new EditorHostBridge(new NativeEditorHost(transport)));
+
+    internal static T Invoke<T>(string api, params EditorApiArgument[] arguments)
+    {
+        var bridge = InstalledBridge.Value ?? throw new EditorBridgeUnavailableException();
+        return bridge.Invoke<T>(api, ToArgumentDictionary(arguments));
+    }
+
+    internal static void Invoke(string api, params EditorApiArgument[] arguments)
+    {
+        var bridge = InstalledBridge.Value ?? throw new EditorBridgeUnavailableException();
+        bridge.Invoke(api, ToArgumentDictionary(arguments));
+    }
+
+    internal static EditorApiArgument Arg(string name, object? value) => new(name, value);
+
+    private static IReadOnlyDictionary<string, object?> ToArgumentDictionary(EditorApiArgument[] arguments)
+    {
+        if (arguments.Length == 0)
+        {
+            return EmptyArguments.Value;
+        }
+
+        return arguments.ToDictionary(argument => argument.Name, argument => argument.Value);
+    }
+
+    private static string CurrentApiName()
+    {
+        var method = new StackFrame(2, false).GetMethod();
+        var memberName = method?.Name ?? "Unknown";
+        if (memberName.StartsWith("get_", StringComparison.Ordinal)
+            || memberName.StartsWith("set_", StringComparison.Ordinal))
+        {
+            memberName = memberName[4..];
+        }
+
+        var declaringType = method?.DeclaringType?.FullName ?? "Acacia.Editor.Unknown";
+        return $"{declaringType}.{memberName}";
+    }
+
+    private sealed class EditorBridgeScope : IDisposable
+    {
+        private readonly IEditorBridge? previous;
+        private bool disposed;
+
+        internal EditorBridgeScope(IEditorBridge? previous)
+        {
+            this.previous = previous;
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            InstalledBridge.Value = previous;
+            disposed = true;
+        }
+    }
+
+    private static class EmptyArguments
+    {
+        internal static readonly IReadOnlyDictionary<string, object?> Value =
+            new Dictionary<string, object?>();
+    }
+}
+
+internal readonly record struct EditorApiArgument(string Name, object? Value);
+
+internal interface IEditorBridge
+{
+    T Invoke<T>(string api, IReadOnlyDictionary<string, object?> arguments);
+
+    void Invoke(string api, IReadOnlyDictionary<string, object?> arguments);
+}
+
+internal sealed class EditorBridgeRouter : IEditorBridge
+{
+    private readonly Dictionary<string, Func<IReadOnlyDictionary<string, object?>, object?>> valueRoutes = new();
+    private readonly Dictionary<string, Action<IReadOnlyDictionary<string, object?>>> voidRoutes = new();
+
+    public EditorBridgeRouter Register<T>(
+        string api,
+        Func<IReadOnlyDictionary<string, object?>, T> route)
+    {
+        valueRoutes.Add(api, arguments => route(arguments));
+        return this;
+    }
+
+    public EditorBridgeRouter Register(
+        string api,
+        Action<IReadOnlyDictionary<string, object?>> route)
+    {
+        voidRoutes.Add(api, route);
+        return this;
+    }
+
+    public T Invoke<T>(string api, IReadOnlyDictionary<string, object?> arguments)
+    {
+        if (!valueRoutes.TryGetValue(api, out var route))
+        {
+            throw MissingRoute(api);
+        }
+
+        var value = route(arguments);
+        if (value is T typed)
+        {
+            return typed;
+        }
+
+        if (value is null && default(T) is null)
+        {
+            return default!;
+        }
+
+        throw new InvalidOperationException(
+            $"Editor bridge route '{api}' returned {value?.GetType().FullName ?? "null"} for requested type {typeof(T).FullName}.");
+    }
+
+    public void Invoke(string api, IReadOnlyDictionary<string, object?> arguments)
+    {
+        if (!voidRoutes.TryGetValue(api, out var route))
+        {
+            throw MissingRoute(api);
+        }
+
+        route(arguments);
+    }
+
+    private static EditorBridgeUnavailableException MissingRoute(string api) =>
+        new($"The editor bridge has no route for '{api}'.");
 }
 
 /// <summary>Current editor play state.</summary>
@@ -43,6 +195,9 @@ public enum EditorEventKind
     AssetChanged,
     PlayModeChanged,
     WindowChanged,
+    LayoutChanged,
+    UiDocumentChanged,
+    BuildChanged,
     ConsoleChanged,
     ProfilerChanged,
 }
@@ -66,13 +221,18 @@ public sealed record EditorSession(
 public static class EditorApplication
 {
     public static event Action<PlayModeState>? PlayModeChanged;
+    public static event Action<EditorSession>? ProjectChanged;
+    public static event Action<string>? SceneChanged;
     public static event Action<EditorEvent>? EventReceived;
+    public static event Action? Quitting;
 
     public static EditorSession Session => EditorApi.NotReady<EditorSession>();
 
     public static PlayModeState PlayModeState => EditorApi.NotReady<PlayModeState>();
 
     public static bool IsPlaying => PlayModeState is PlayModeState.Playing or PlayModeState.Paused;
+
+    public static bool IsPaused => PlayModeState is PlayModeState.Paused;
 
     public static void EnterPlayMode() => EditorApi.NotReady();
 
@@ -86,9 +246,17 @@ public static class EditorApplication
 
     public static void SaveAll() => EditorApi.NotReady();
 
+    public static void RepaintAll() => EditorApi.NotReady();
+
     internal static void RaisePlayModeChanged(PlayModeState state) => PlayModeChanged?.Invoke(state);
 
+    internal static void RaiseProjectChanged(EditorSession session) => ProjectChanged?.Invoke(session);
+
+    internal static void RaiseSceneChanged(string scenePath) => SceneChanged?.Invoke(scenePath);
+
     internal static void RaiseEvent(EditorEvent editorEvent) => EventReceived?.Invoke(editorEvent);
+
+    internal static void RaiseQuitting() => Quitting?.Invoke();
 }
 
 /// <summary>Serializable transform snapshot used by hierarchy, inspector, viewport, and undo operations.</summary>
@@ -108,7 +276,9 @@ public readonly record struct ComponentTypeRef(string StableId, string DisplayNa
 {
     public bool IsEmpty => string.IsNullOrWhiteSpace(StableId);
 
-    public override string ToString() => string.IsNullOrWhiteSpace(DisplayName) ? StableId : DisplayName;
+    public static ComponentTypeRef Empty => default;
+
+    public override string ToString() => string.IsNullOrWhiteSpace(DisplayName) ? StableId ?? string.Empty : DisplayName;
 }
 
 /// <summary>Stable property path inside a component or settings object.</summary>

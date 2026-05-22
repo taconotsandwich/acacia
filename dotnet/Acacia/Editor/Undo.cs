@@ -1,6 +1,7 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Scene;
+using Acacia.Editor.UI;
 using Acacia.Engine;
 
 namespace Acacia.Editor.Undo;
@@ -24,6 +25,13 @@ public enum EditorOperationKind
     DeleteAsset,
     CreateFolder,
     DeleteFolder,
+    SetAssetLabels,
+    SetUiText,
+    SetUiAttribute,
+    SetUiStyle,
+    AddUiClass,
+    RemoveUiClass,
+    Custom,
 }
 
 /// <summary>Base type for persistent editor mutations.</summary>
@@ -176,6 +184,69 @@ public sealed record DeleteFolderOperation(
     public override EditorOperationKind Kind => EditorOperationKind.DeleteFolder;
 }
 
+public sealed record SetAssetLabelsOperation(
+    string Label,
+    AssetId Asset,
+    IReadOnlyList<string> PreviousLabels,
+    IReadOnlyList<string> NewLabels) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetAssetLabels;
+}
+
+public sealed record SetUiTextOperation(
+    string Label,
+    UiElementRef Element,
+    string PreviousText,
+    string NewText) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetUiText;
+}
+
+public sealed record SetUiAttributeOperation(
+    string Label,
+    UiElementRef Element,
+    string Name,
+    string? PreviousValue,
+    string? NewValue) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetUiAttribute;
+}
+
+public sealed record SetUiStyleOperation(
+    string Label,
+    UiElementRef Element,
+    string Property,
+    string? PreviousValue,
+    string? NewValue) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetUiStyle;
+}
+
+public sealed record AddUiClassOperation(
+    string Label,
+    UiElementRef Element,
+    string ClassName) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.AddUiClass;
+}
+
+public sealed record RemoveUiClassOperation(
+    string Label,
+    UiElementRef Element,
+    string ClassName) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.RemoveUiClass;
+}
+
+public sealed record CustomEditorOperation(
+    string Label,
+    string ApplyCommandId,
+    string RevertCommandId,
+    IReadOnlyDictionary<string, string> Arguments) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.Custom;
+}
+
 public sealed class OperationScope : IDisposable
 {
     internal OperationScope(string label)
@@ -191,21 +262,27 @@ public sealed class OperationScope : IDisposable
 /// <summary>Undo facade. Persistent editor changes should enter through this operation model.</summary>
 public static class EditorUndo
 {
+    public static event Action? Changed;
+
     public static bool CanUndo => EditorApi.NotReady<bool>();
 
     public static bool CanRedo => EditorApi.NotReady<bool>();
 
+    public static string? NextUndoLabel => EditorApi.NotReady<string?>();
+
+    public static string? NextRedoLabel => EditorApi.NotReady<string?>();
+
     public static OperationScope BeginOperationScope(string label) =>
-        EditorApi.NotReady<OperationScope>();
+        EditorApi.NotReady<OperationScope>(EditorApi.Arg("label", label));
 
     public static void EndOperationScope(OperationScope scope) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("scope", scope));
 
     public static void Execute(EditorOperation operation) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("operation", operation));
 
     public static void Record(EditorOperation operation) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("operation", operation));
 
     public static void Undo() =>
         EditorApi.NotReady();
@@ -215,4 +292,6 @@ public static class EditorUndo
 
     public static void Clear() =>
         EditorApi.NotReady();
+
+    internal static void RaiseChanged() => Changed?.Invoke();
 }

@@ -49,19 +49,21 @@ public static class Launcher
     public static LauncherSettings Settings
     {
         get => EditorApi.NotReady<LauncherSettings>();
-        set => EditorApi.NotReady();
+        set => EditorApi.NotReady(EditorApi.Arg("value", value));
     }
 
     public static LauncherProjectStatus ValidateProjectPath(string path) =>
-        EditorApi.NotReady<LauncherProjectStatus>();
+        EditorApi.NotReady<LauncherProjectStatus>(EditorApi.Arg("path", path));
 
     public static LauncherProjectInfo CreateProject(NewProjectOptions options) =>
-        EditorApi.NotReady<LauncherProjectInfo>();
+        EditorApi.NotReady<LauncherProjectInfo>(EditorApi.Arg("options", options));
 
     public static LauncherProjectInfo RegisterExistingProject(string path) =>
-        EditorApi.NotReady<LauncherProjectInfo>();
+        EditorApi.NotReady<LauncherProjectInfo>(EditorApi.Arg("path", path));
 
-    public static void RemoveRecentProject(string path) => EditorApi.NotReady();
+    public static void RemoveRecentProject(string path) =>
+        EditorApi.NotReady(EditorApi.Arg("path", path));
 
-    public static void OpenProject(string path) => EditorApi.NotReady();
+    public static void OpenProject(string path) =>
+        EditorApi.NotReady(EditorApi.Arg("path", path));
 }

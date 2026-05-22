@@ -114,37 +114,83 @@ public sealed record InspectorContext(
     IReadOnlyList<EntityRef> Targets,
     IReadOnlyList<InspectorComponentState> Components);
 
+public sealed record InspectorEditorDescriptor(
+    string Id,
+    ComponentTypeRef ComponentType,
+    string DisplayName,
+    int Priority = 0);
+
+/// <summary>Base class for custom C# component inspectors.</summary>
+public abstract class InspectorEditor
+{
+    public virtual bool CanEdit(InspectorContext context) => true;
+
+    public abstract void OnInspectorGUI(InspectorContext context);
+}
+
+public static class InspectorEditorRegistry
+{
+    public static void Register<TEditor>(InspectorEditorDescriptor descriptor, Func<TEditor> factory)
+        where TEditor : InspectorEditor =>
+        EditorApi.NotReady(
+            EditorApi.Arg("editorType", typeof(TEditor)),
+            EditorApi.Arg("descriptor", descriptor),
+            EditorApi.Arg("factory", factory));
+
+    public static IReadOnlyList<InspectorEditorDescriptor> GetRegisteredEditors() =>
+        EditorApi.NotReady<IReadOnlyList<InspectorEditorDescriptor>>();
+}
+
 /// <summary>Inspector schema and property-editing facade.</summary>
 public static class Inspector
 {
     public static InspectorContext Inspect(EntityRef entity) =>
-        EditorApi.NotReady<InspectorContext>();
+        EditorApi.NotReady<InspectorContext>(EditorApi.Arg("entity", entity));
 
     public static InspectorContext Inspect(IReadOnlyList<EntityRef> entities) =>
-        EditorApi.NotReady<InspectorContext>();
+        EditorApi.NotReady<InspectorContext>(EditorApi.Arg("entities", entities));
 
     public static IReadOnlyList<ComponentSchema> GetComponentSchemas(EntityRef entity) =>
-        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>();
+        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>(EditorApi.Arg("entity", entity));
 
     public static IReadOnlyList<ComponentSchema> GetAttachableComponents(EntityRef entity) =>
-        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>();
+        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>(EditorApi.Arg("entity", entity));
 
     public static void AttachComponent(EntityRef entity, ComponentTypeRef componentType) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(
+            EditorApi.Arg("entity", entity),
+            EditorApi.Arg("componentType", componentType));
 
     public static void RemoveComponent(EntityRef entity, ComponentTypeRef componentType) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(
+            EditorApi.Arg("entity", entity),
+            EditorApi.Arg("componentType", componentType));
 
     public static PropertyValue GetValue(EntityRef entity, ComponentTypeRef componentType, PropertyPath path) =>
-        EditorApi.NotReady<PropertyValue>();
+        EditorApi.NotReady<PropertyValue>(
+            EditorApi.Arg("entity", entity),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path));
 
     public static void SetValue(
         EntityRef entity,
         ComponentTypeRef componentType,
         PropertyPath path,
         PropertyValue value) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(
+            EditorApi.Arg("entity", entity),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path),
+            EditorApi.Arg("value", value));
 
     public static void ResetComponent(EntityRef entity, ComponentTypeRef componentType) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(
+            EditorApi.Arg("entity", entity),
+            EditorApi.Arg("componentType", componentType));
+
+    public static void RegisterCustomEditor<TEditor>(
+        InspectorEditorDescriptor descriptor,
+        Func<TEditor> factory)
+        where TEditor : InspectorEditor =>
+        InspectorEditorRegistry.Register(descriptor, factory);
 }

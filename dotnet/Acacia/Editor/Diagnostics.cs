@@ -44,18 +44,21 @@ public static class EditorConsole
     public static event Action<ConsoleLogEntry>? EntryReceived;
 
     public static IReadOnlyList<ConsoleLogEntry> GetEntries(ConsoleLogFilter filter = default) =>
-        EditorApi.NotReady<IReadOnlyList<ConsoleLogEntry>>();
+        EditorApi.NotReady<IReadOnlyList<ConsoleLogEntry>>(EditorApi.Arg("filter", filter));
 
     public static void Clear() => EditorApi.NotReady();
 
-    public static void SetPaused(bool paused) => EditorApi.NotReady();
+    public static void SetPaused(bool paused) =>
+        EditorApi.NotReady(EditorApi.Arg("paused", paused));
 
-    public static void SetCollapseEnabled(bool enabled) => EditorApi.NotReady();
+    public static void SetCollapseEnabled(bool enabled) =>
+        EditorApi.NotReady(EditorApi.Arg("enabled", enabled));
 
-    public static void SetClearOnPlay(bool enabled) => EditorApi.NotReady();
+    public static void SetClearOnPlay(bool enabled) =>
+        EditorApi.NotReady(EditorApi.Arg("enabled", enabled));
 
     public static ConsoleCommandResult Execute(string commandLine) =>
-        EditorApi.NotReady<ConsoleCommandResult>();
+        EditorApi.NotReady<ConsoleCommandResult>(EditorApi.Arg("commandLine", commandLine));
 
     public static IReadOnlyList<ConsoleCommand> GetCommands() =>
         EditorApi.NotReady<IReadOnlyList<ConsoleCommand>>();
@@ -98,14 +101,14 @@ public static class EditorProfiler
     public static ProfilerConfig Config
     {
         get => EditorApi.NotReady<ProfilerConfig>();
-        set => EditorApi.NotReady();
+        set => EditorApi.NotReady(EditorApi.Arg("value", value));
     }
 
     public static ProfilerFrame GetFrame(ulong frameId) =>
-        EditorApi.NotReady<ProfilerFrame>();
+        EditorApi.NotReady<ProfilerFrame>(EditorApi.Arg("frameId", frameId));
 
     public static IReadOnlyList<ProfilerFrame> GetFrames(ProfilerFrameRange range) =>
-        EditorApi.NotReady<IReadOnlyList<ProfilerFrame>>();
+        EditorApi.NotReady<IReadOnlyList<ProfilerFrame>>(EditorApi.Arg("range", range));
 
     public static void Clear() => EditorApi.NotReady();
 
@@ -114,7 +117,7 @@ public static class EditorProfiler
     public static void Resume() => EditorApi.NotReady();
 
     public static string ExportChromeTrace(ProfilerFrameRange range) =>
-        EditorApi.NotReady<string>();
+        EditorApi.NotReady<string>(EditorApi.Arg("range", range));
 
     internal static void RaiseFrameReceived(ProfilerFrame frame) => FrameReceived?.Invoke(frame);
 }
