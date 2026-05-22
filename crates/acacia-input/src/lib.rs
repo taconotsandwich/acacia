@@ -43,6 +43,13 @@ use serde::{Deserialize, Serialize};
 pub struct InputSettings {
     pub default_scheme: Option<String>,
     pub log_capacity: usize,
+    /// Raw `[input]` sub-table from the source `.acaciadata` file, if
+    /// present. Carried verbatim so `apply_to_world` can re-parse it into an
+    /// [`crate::config::InputConfig`] and merge the action map into the
+    /// world's [`plugin::InputResource`] at boot. `None` when the project's
+    /// input file has no `[input]` block (settings-only files).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_map: Option<toml::Table>,
 }
 
 impl Default for InputSettings {
@@ -50,6 +57,7 @@ impl Default for InputSettings {
         Self {
             default_scheme: Some("KeyboardMouse".to_string()),
             log_capacity: 120,
+            action_map: None,
         }
     }
 }
@@ -75,9 +83,17 @@ impl SettingsProvider for InputSettings {
             .map(|v| v as usize)
             .unwrap_or(defaults.log_capacity);
 
+        // Capture the `[input]` sub-table so apply_to_world can wire the
+        // action map into the runtime InputResource.
+        let action_map = table
+            .get("input")
+            .and_then(|v| v.as_table())
+            .cloned();
+
         Ok(Self {
             default_scheme,
             log_capacity,
+            action_map,
         })
     }
 
@@ -101,7 +117,50 @@ impl SettingsProvider for InputSettings {
             toml::Value::Integer(self.log_capacity as i64),
         );
 
+        if let Some(map) = &self.action_map {
+            table.insert("input".to_string(), toml::Value::Table(map.clone()));
+        }
+
         Ok(table)
+    }
+
+    fn apply_to_world(&self, world: &mut acacia_ecs::World) {
+        let Some(map_table) = self.action_map.as_ref() else {
+            return;
+        };
+
+        // Wrap the captured sub-table back into a `[input] = { ... }` shape
+        // expected by `InputConfig::from_toml`, so the parser sees the same
+        // structure as if loading the original file directly.
+        let mut wrapped = toml::Table::new();
+        wrapped.insert("input".to_string(), toml::Value::Table(map_table.clone()));
+        let toml_str = match toml::to_string(&wrapped) {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::warn!("failed to serialize input.acaciadata action map: {e}");
+                return;
+            }
+        };
+
+        let config = match crate::config::InputConfig::from_toml(&toml_str) {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::warn!("failed to parse input.acaciadata action map: {e}");
+                return;
+            }
+        };
+
+        let Some(resource) = world.get_resource_mut::<plugin::InputResource>() else {
+            tracing::warn!(
+                "InputResource not present; skipping action-map apply. \
+                 Ensure InputPlugin is built before settings load."
+            );
+            return;
+        };
+
+        if let Err(e) = resource.reload_config(&config) {
+            tracing::warn!("InputResource::reload_config failed: {e}");
+        }
     }
 
     fn has_companion() -> bool {
@@ -140,5 +199,112 @@ impl SettingsProvider for InputSettings {
                 ],
             }],
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::World;
+
+    #[test]
+    fn from_toml_table_captures_action_map_sub_table() {
+        let toml_text = r#"
+type = "InputSettings"
+default_scheme = "KeyboardMouse"
+log_capacity = 64
+
+[input]
+default_scheme = "KeyboardMouse"
+log_capacity = 64
+
+[input.maps.gameplay.actions.MoveUp]
+type = "Button"
+
+[[input.maps.gameplay.actions.MoveUp.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/W"
+"#;
+        let table: toml::Table = toml::from_str(toml_text).unwrap();
+        let settings = InputSettings::from_toml_table(&table).unwrap();
+        assert_eq!(settings.default_scheme.as_deref(), Some("KeyboardMouse"));
+        assert_eq!(settings.log_capacity, 64);
+        let map = settings
+            .action_map
+            .as_ref()
+            .expect("action_map captured");
+        assert!(map.contains_key("maps"), "captured [input] block has maps");
+    }
+
+    /// Mirror of the action-map block in
+    /// `acacia-flare/ProjectSettings/input.acaciadata`. Verifies that the
+    /// settings path resolves `MoveUp` to W + ArrowUp through the runtime
+    /// `InputResource`.
+    const FLARE_INPUT_TOML: &str = r#"
+type = "InputSettings"
+default_scheme = "KeyboardMouse"
+log_capacity = 120
+
+[input]
+default_scheme = "KeyboardMouse"
+log_capacity = 120
+
+[input.schemes.KeyboardMouse]
+devices = ["Keyboard", "Mouse"]
+
+[input.maps.gameplay.actions.MoveUp]
+type = "Button"
+
+[[input.maps.gameplay.actions.MoveUp.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/W"
+
+[[input.maps.gameplay.actions.MoveUp.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/ArrowUp"
+"#;
+
+    #[test]
+    fn apply_to_world_merges_action_map_into_input_resource() {
+        let table: toml::Table = toml::from_str(FLARE_INPUT_TOML).unwrap();
+        let settings = InputSettings::from_toml_table(&table).unwrap();
+
+        let mut world = World::new();
+        world.insert_resource(plugin::InputResource::new());
+
+        settings.apply_to_world(&mut world);
+
+        let resource = world
+            .get_resource::<plugin::InputResource>()
+            .expect("InputResource present");
+        let gameplay = resource
+            .action_maps
+            .maps
+            .get("gameplay")
+            .expect("gameplay action map was merged in");
+        let move_up = gameplay
+            .actions
+            .get("MoveUp")
+            .expect("MoveUp action present");
+        let bindings = gameplay
+            .bindings
+            .get(&move_up.action_id)
+            .expect("MoveUp has bindings");
+
+        let paths: Vec<&str> = bindings
+            .iter()
+            .filter_map(|b| match &b.source {
+                crate::mapping::BindingSource::Simple { path } => Some(path.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            paths.contains(&"Keyboard/W"),
+            "expected Keyboard/W bound to MoveUp, got {paths:?}"
+        );
+        assert!(
+            paths.contains(&"Keyboard/ArrowUp"),
+            "expected Keyboard/ArrowUp bound to MoveUp, got {paths:?}"
+        );
     }
 }
