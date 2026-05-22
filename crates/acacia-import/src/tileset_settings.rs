@@ -59,6 +59,10 @@ pub enum TilesetSettingsError {
     /// The grid produced zero tiles (image too small for even one cell).
     #[error("grid produced no tiles; image may be too small for the given cell_size and offset")]
     EmptyGrid,
+
+    /// `mode = "explicit"` requires every `[[tile]]` entry to set `rect`.
+    #[error("tile {id} is missing required `rect` in explicit mode")]
+    MissingExplicitRect { id: u16 },
 }
 
 // ---------------------------------------------------------------------------
@@ -184,6 +188,11 @@ pub enum SlicingMode {
         /// Path to the Tiled tileset file, relative to the source image.
         source: String,
     },
+    /// Per-tile arbitrary rects, supplied via the top-level `[[tile]]` array.
+    /// Every entry must set `rect = [x, y, w, h]`. Used by importers fed from
+    /// non-uniform sources (e.g. tilesets with irregular cell sizes or
+    /// pre-composited multi-atlas packs).
+    Explicit,
 }
 
 impl SlicingMode {
@@ -284,8 +293,12 @@ impl TilesetSliceSettings {
 /// One entry in the `[[tile]]` array — per-tile overrides.
 #[derive(Debug, Clone, Deserialize)]
 pub struct TileOverride {
-    /// Tile id (row-major, 0-based).
+    /// Tile id (row-major in grid mode, caller-chosen in explicit mode).
     pub id: u16,
+    /// Source-image pixel rect `[x, y, w, h]`. Required in explicit mode;
+    /// ignored in grid mode (which derives rects from `cell_size`).
+    #[serde(default)]
+    pub rect: Option<[u32; 4]>,
     /// Override collision shape. If absent the default (no collision) applies.
     #[serde(default)]
     pub collision: Option<TileCollisionSettings>,
@@ -484,6 +497,58 @@ pub fn slice_grid(
         }
     }
 
+    Ok(tiles)
+}
+
+// ---------------------------------------------------------------------------
+// Explicit slicing
+// ---------------------------------------------------------------------------
+
+/// Build `SlicedTile`s directly from per-tile `[[tile]]` entries when the
+/// caller specified `mode = "explicit"`. Every override must carry a `rect`;
+/// the function returns [`TilesetSettingsError::MissingExplicitRect`] for
+/// the first override that doesn't.
+///
+/// Tile ids are caller-chosen (not row-major), which matches how non-uniform
+/// upstream tilesets number their tiles. Names follow the same prefix rule
+/// as [`slice_grid`].
+pub fn slice_explicit(
+    image_size: [u32; 2],
+    overrides: &[TileOverride],
+    name_prefix: Option<&str>,
+) -> Result<Vec<SlicedTile>, TilesetSettingsError> {
+    let [img_w, img_h] = image_size;
+    let mut tiles: Vec<SlicedTile> = Vec::with_capacity(overrides.len());
+    for ov in overrides {
+        let rect = ov
+            .rect
+            .ok_or(TilesetSettingsError::MissingExplicitRect { id: ov.id })?;
+        let [x, y, w, h] = rect;
+        if w == 0
+            || h == 0
+            || x.checked_add(w).map_or(true, |r| r > img_w)
+            || y.checked_add(h).map_or(true, |b| b > img_h)
+        {
+            return Err(TilesetSettingsError::TileOutOfBounds { id: ov.id, rect });
+        }
+
+        let prefix = name_prefix.unwrap_or("tile");
+        let name = format!("{prefix}_{}", ov.id);
+        let collision = ov
+            .collision
+            .as_ref()
+            .and_then(TileCollisionSettings::to_stored);
+        tiles.push(SlicedTile {
+            id: ov.id,
+            name,
+            rect,
+            collision,
+            properties: ov.properties.clone(),
+        });
+    }
+    if tiles.is_empty() {
+        return Err(TilesetSettingsError::EmptyGrid);
+    }
     Ok(tiles)
 }
 
@@ -700,6 +765,7 @@ texture.filter = "nearest"
         };
         let overrides = vec![TileOverride {
             id: 0,
+            rect: None,
             collision: Some(TileCollisionSettings::Simple(SimpleCollision::Full)),
             properties: {
                 let mut m = BTreeMap::new();
@@ -730,6 +796,7 @@ texture.filter = "nearest"
         };
         let overrides = vec![TileOverride {
             id: 0,
+            rect: None,
             collision: Some(TileCollisionSettings::Simple(SimpleCollision::None)),
             properties: BTreeMap::new(),
         }];
@@ -746,6 +813,7 @@ texture.filter = "nearest"
         };
         let overrides = vec![TileOverride {
             id: 0,
+            rect: None,
             collision: Some(TileCollisionSettings::Shape {
                 vertices: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
             }),
@@ -775,6 +843,7 @@ texture.filter = "nearest"
         // 2x2 grid = 4 tiles (ids 0..3); override id 999 is unknown.
         let overrides = vec![TileOverride {
             id: 999,
+            rect: None,
             collision: None,
             properties: BTreeMap::new(),
         }];
@@ -884,6 +953,93 @@ source = "terrain.tsj"
             }
             other => panic!("expected TiledJson, got {other:?}"),
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Explicit slicing
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn explicit_mode_parses_from_toml() {
+        let raw = r#"
+[tileset]
+mode = "explicit"
+
+[[tile]]
+id = 16
+rect = [1061, 2698, 192, 96]
+properties = { offset_x = 96, offset_y = 48 }
+
+[[tile]]
+id = 17
+rect = [1798, 2682, 192, 96]
+"#;
+        let settings = merge(raw, "desktop");
+        assert!(matches!(settings.tileset.mode, Some(SlicingMode::Explicit)));
+        assert_eq!(settings.tiles.len(), 2);
+        assert_eq!(settings.tiles[0].id, 16);
+        assert_eq!(settings.tiles[0].rect, Some([1061, 2698, 192, 96]));
+        assert_eq!(
+            settings.tiles[0].properties.get("offset_x"),
+            Some(&toml::Value::Integer(96))
+        );
+        assert_eq!(settings.tiles[1].rect, Some([1798, 2682, 192, 96]));
+    }
+
+    #[test]
+    fn slice_explicit_emits_sliced_tile_per_override() {
+        let overrides = vec![
+            TileOverride {
+                id: 16,
+                rect: Some([100, 200, 32, 48]),
+                collision: None,
+                properties: BTreeMap::new(),
+            },
+            TileOverride {
+                id: 17,
+                rect: Some([200, 200, 32, 48]),
+                collision: Some(TileCollisionSettings::Simple(SimpleCollision::Full)),
+                properties: BTreeMap::new(),
+            },
+        ];
+        let tiles = slice_explicit([512, 512], &overrides, Some("grass")).expect("slice");
+        assert_eq!(tiles.len(), 2);
+        assert_eq!(tiles[0].id, 16);
+        assert_eq!(tiles[0].name, "grass_16");
+        assert_eq!(tiles[0].rect, [100, 200, 32, 48]);
+        assert!(tiles[0].collision.is_none());
+        assert_eq!(tiles[1].id, 17);
+        assert_eq!(tiles[1].collision, Some(StoredTileCollision::Full));
+    }
+
+    #[test]
+    fn slice_explicit_rejects_missing_rect() {
+        let overrides = vec![TileOverride {
+            id: 7,
+            rect: None,
+            collision: None,
+            properties: BTreeMap::new(),
+        }];
+        let err = slice_explicit([64, 64], &overrides, None).expect_err("should fail");
+        assert!(
+            matches!(err, TilesetSettingsError::MissingExplicitRect { id: 7 }),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn slice_explicit_rejects_out_of_bounds_rect() {
+        let overrides = vec![TileOverride {
+            id: 1,
+            rect: Some([60, 0, 16, 16]),
+            collision: None,
+            properties: BTreeMap::new(),
+        }];
+        let err = slice_explicit([64, 64], &overrides, None).expect_err("should fail");
+        assert!(
+            matches!(err, TilesetSettingsError::TileOutOfBounds { id: 1, .. }),
+            "unexpected error: {err}"
+        );
     }
 
     #[test]
