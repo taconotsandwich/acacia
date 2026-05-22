@@ -121,6 +121,35 @@ fn plugin_registers_resources() {
 }
 
 #[test]
+fn plugin_registers_ui_document_loader() {
+    use acacia_loader::handle::HandleState;
+    use acacia_loader::AssetServer;
+
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+
+    let server = app
+        .world
+        .get_resource::<AssetServer>()
+        .expect("AssetServer should be inserted by UiPlugin");
+
+    let html = b"<html><body><div id=\"a\">hi</div></body></html>";
+    let id = AssetId::new();
+    let handle = server.load_from_bytes::<UIDocument>(id, html);
+
+    assert_eq!(
+        handle.state(),
+        HandleState::Loaded,
+        "UIDocumentLoader should hydrate raw HTML bytes synchronously"
+    );
+    let doc = handle.get().expect("UIDocument should be available");
+    assert!(
+        doc.dom.query_selector("#a").is_some(),
+        "loader output should expose the parsed DOM"
+    );
+}
+
+#[test]
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);

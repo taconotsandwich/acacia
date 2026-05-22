@@ -1,5 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
+use acacia_loader::AssetServer;
 use acacia_render::RenderPipeline;
 use acacia_ui_paint::{
     UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiOverlayFeature, UiScreenCameraDrawList,
@@ -8,6 +9,7 @@ use acacia_ui_paint::{
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 
 use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiEventQueue};
+use crate::document_loader::UIDocumentLoader;
 use crate::systems::{
     ui_canvas_sync_system, ui_gpu_upload_system, ui_input_system, ui_layout_system,
     ui_paint_system, ui_style_resolution_system, ui_text_shaping_system, ui_transition_system,
@@ -29,6 +31,17 @@ impl Plugin for UiPlugin {
         app.add_resource(UiGpuBuffers::default());
         app.add_resource(UiScreenCameraDrawList::new());
         app.add_resource(UiWorldSpaceDrawList::new());
+
+        // Ensure AssetServer exists and register the UIDocument loader so
+        // `.html` cache files imported with `type_name = "UIDocument"` can be
+        // hydrated into `UIDocument` handles at runtime.
+        if app.world.get_resource::<AssetServer>().is_none() {
+            app.add_resource(AssetServer::new());
+        }
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(UIDocumentLoader);
+        }
 
         app.world.register_component::<crate::UICanvas>("UICanvas");
 
