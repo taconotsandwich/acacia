@@ -217,6 +217,26 @@ impl SlicingMode {
 // Raw TOML schema structs
 // ---------------------------------------------------------------------------
 
+/// Override for the compressed texture format on a tileset import.
+///
+/// When omitted, the per-platform profile chooses the format (BC on
+/// desktop, ASTC on mobile, ETC2 on web). Projects that hit encoder
+/// bugs on a specific atlas — for instance, ctt-bc7enc-rdo crashes on
+/// very large multi-source composites with many solid-alpha blocks —
+/// can pin `format = "original"` to ship the texture uncompressed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TilesetFormatOverride {
+    /// Ship the texture uncompressed as RGBA8.
+    Original,
+    /// Force BC7 (desktop default; redundant when on desktop).
+    Bc,
+    /// Force ASTC 4x4 (mobile default; redundant when on mobile).
+    Astc,
+    /// Force ETC2 RGBA (web default; redundant when on web).
+    Etc2,
+}
+
 /// `[texture]` sub-table of a `.tilesetimport` file.
 ///
 /// Every field is `Option<T>` so partial sidecars work. Defaults are applied
@@ -234,6 +254,10 @@ pub struct TilesetTextureSettings {
     /// Atlas padding between tiles when repacking, in pixels.
     #[serde(default)]
     pub padding: Option<u32>,
+    /// Override the per-platform compressed format. `None` keeps the
+    /// platform profile's choice.
+    #[serde(default)]
+    pub format: Option<TilesetFormatOverride>,
 }
 
 impl TilesetTextureSettings {
@@ -244,6 +268,7 @@ impl TilesetTextureSettings {
         self.color_space = self.color_space.or(other.color_space);
         self.premultiplied = self.premultiplied.or(other.premultiplied);
         self.padding = self.padding.or(other.padding);
+        self.format = self.format.or(other.format);
     }
 
     /// Apply engine defaults for any field still `None` after merging.
