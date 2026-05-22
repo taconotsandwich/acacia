@@ -80,6 +80,12 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::node::acacia_node_get_root_count);
     retain!(acacia_scripting::ffi::node::acacia_node_get_roots);
     retain!(acacia_scripting::ffi::node::acacia_node_find_by_group);
+    // Group membership: `Node.AddToGroup` / `RemoveFromGroup` / `IsInGroup`
+    // wrap these. Without retention the C# Node API throws at the first
+    // group-tagging call from gameplay scripts.
+    retain!(acacia_scripting::ffi::node::acacia_node_group_add);
+    retain!(acacia_scripting::ffi::node::acacia_node_group_remove);
+    retain!(acacia_scripting::ffi::node::acacia_node_group_contains);
 
     retain!(acacia_scripting::ffi::asset::acacia_asset_load);
     retain!(acacia_scripting::ffi::asset::acacia_asset_load_ref);
