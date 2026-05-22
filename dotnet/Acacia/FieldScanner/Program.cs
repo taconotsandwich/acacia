@@ -92,7 +92,10 @@ static class FieldScanner
 
         var manifestType = assembly.GetType("Acacia.Generated.EcsFieldManifest")
             ?? throw new InvalidOperationException(
-                "Generated ECS field manifest not found. Ensure the Acacia source generator ran for this assembly.");
+                "Generated ECS field manifest not found. The Acacia source generator did not run for this assembly. " +
+                "If you're building this project outside of `acacia build`, add a ProjectReference to " +
+                "Acacia.SourceGenerator.csproj with OutputItemType=\"Analyzer\" and ReferenceOutputAssembly=\"false\" " +
+                "in the script project's .csproj.");
         var jsonField = manifestType.GetField("Json", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)
             ?? throw new InvalidOperationException("Generated ECS field manifest is missing its Json constant.");
         var json = jsonField.GetRawConstantValue() as string
