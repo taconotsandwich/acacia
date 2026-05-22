@@ -1,0 +1,2484 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData};
+use uuid::Uuid;
+
+const MAX_NODE_NAME_LEN: usize = 256;
+
+#[derive(Debug, thiserror::Error)]
+pub enum EditorStateError {
+    #[error("no editable scene document is loaded")]
+    NoSceneDocument,
+
+    #[error("no scene node is selected")]
+    NoSelectedNode,
+
+    #[error("invalid node id '{0}'")]
+    InvalidNodeId(String),
+
+    #[error("invalid parent node id '{0}'")]
+    InvalidParentNodeId(String),
+
+    #[error("scene must contain exactly one root node, found {0}")]
+    InvalidRootCount(usize),
+
+    #[error("node id '{0}' appears more than once")]
+    DuplicateNodeId(String),
+
+    #[error("node '{node_id}' references missing parent '{parent_id}'")]
+    MissingParent { node_id: String, parent_id: String },
+
+    #[error("node hierarchy contains a cycle involving '{0}'")]
+    CyclicHierarchy(String),
+
+    #[error("node '{node_id}' has invalid name: {message}")]
+    InvalidNodeName { node_id: String, message: String },
+
+    #[error("node '{node_id}' has invalid transform: {message}")]
+    InvalidTransform { node_id: String, message: String },
+
+    #[error("invalid transform value '{value}': {message}")]
+    InvalidTransformInput { value: String, message: String },
+
+    #[error("invalid script name '{0}'")]
+    InvalidScriptName(String),
+
+    #[error("script asset '{0}' was not found")]
+    MissingScriptAsset(String),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorTool {
+    Select,
+    Move,
+    Rotate,
+    Scale,
+}
+
+impl EditorTool {
+    pub fn from_id(value: &str) -> Option<Self> {
+        match value {
+            "select" => Some(Self::Select),
+            "move" => Some(Self::Move),
+            "rotate" => Some(Self::Rotate),
+            "scale" => Some(Self::Scale),
+            _ => None,
+        }
+    }
+
+    pub fn id(&self) -> &'static str {
+        match self {
+            Self::Select => "select",
+            Self::Move => "move",
+            Self::Rotate => "rotate",
+            Self::Scale => "scale",
+        }
+    }
+
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Select => "Select",
+            Self::Move => "Move",
+            Self::Rotate => "Rotate",
+            Self::Scale => "Scale",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ConsoleLevel {
+    Info,
+    Warn,
+    Error,
+}
+
+impl ConsoleLevel {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Info => "Info",
+            Self::Warn => "Warn",
+            Self::Error => "Error",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InspectorField {
+    pub group: String,
+    pub name: String,
+    pub value: String,
+}
+
+impl InspectorField {
+    pub fn new(
+        group: impl Into<String>,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Self {
+        Self {
+            group: group.into(),
+            name: name.into(),
+            value: value.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SceneNode {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub parent_id: Option<String>,
+    pub order: i32,
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+    pub components: toml::Table,
+    pub scripts: toml::Table,
+    pub instance: Option<String>,
+    pub overrides: Option<toml::Table>,
+    pub inspector_fields: Vec<InspectorField>,
+}
+
+impl SceneNode {
+    pub fn new(id: impl Into<String>, name: impl Into<String>, kind: impl Into<String>) -> Self {
+        let mut node = Self {
+            id: id.into(),
+            name: name.into(),
+            kind: kind.into(),
+            parent_id: None,
+            order: 0,
+            position: [0.0, 0.0, 0.0],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0, 1.0, 1.0],
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: None,
+            overrides: None,
+            inspector_fields: Vec::new(),
+        };
+        node.refresh_inspector_fields();
+        node
+    }
+
+    pub fn from_node_data(node: NodeData) -> Self {
+        let mut scene_node = Self {
+            id: node.id.to_string(),
+            name: node.name,
+            kind: "Node".to_string(),
+            parent_id: node.parent.map(|value| value.to_string()),
+            order: node.order,
+            position: node.transform.position,
+            rotation: node.transform.rotation,
+            scale: node.transform.scale,
+            components: node.components,
+            scripts: node.scripts,
+            instance: node.instance,
+            overrides: node.overrides,
+            inspector_fields: Vec::new(),
+        };
+        scene_node.refresh_inspector_fields();
+        scene_node
+    }
+
+    pub fn with_inspector_fields(mut self, fields: Vec<InspectorField>) -> Self {
+        self.inspector_fields = fields;
+        self
+    }
+
+    pub fn with_parent_id(mut self, parent_id: Option<String>) -> Self {
+        self.parent_id = parent_id;
+        self.refresh_inspector_fields();
+        self
+    }
+
+    pub fn with_order(mut self, order: i32) -> Self {
+        self.order = order;
+        self.refresh_inspector_fields();
+        self
+    }
+
+    pub fn with_transform(
+        mut self,
+        position: [f32; 3],
+        rotation: [f32; 4],
+        scale: [f32; 3],
+    ) -> Self {
+        self.position = position;
+        self.rotation = rotation;
+        self.scale = scale;
+        self.refresh_inspector_fields();
+        self
+    }
+
+    pub fn to_node_data(&self) -> Result<NodeData, EditorStateError> {
+        let id = self
+            .id
+            .parse::<Uuid>()
+            .map_err(|_| EditorStateError::InvalidNodeId(self.id.clone()))?;
+        let parent = self
+            .parent_id
+            .as_ref()
+            .map(|value| {
+                value
+                    .parse::<Uuid>()
+                    .map_err(|_| EditorStateError::InvalidParentNodeId(value.clone()))
+            })
+            .transpose()?;
+
+        Ok(NodeData {
+            id,
+            name: self.name.clone(),
+            order: self.order,
+            parent,
+            transform: TransformData {
+                position: self.position,
+                rotation: self.rotation,
+                scale: self.scale,
+            },
+            components: self.components.clone(),
+            scripts: self.scripts.clone(),
+            instance: self.instance.clone(),
+            overrides: self.overrides.clone(),
+        })
+    }
+
+    fn refresh_inspector_fields(&mut self) {
+        let parent = self.parent_id.clone().unwrap_or_else(|| "root".to_string());
+        self.inspector_fields = vec![
+            InspectorField::new("Node", "Id", self.id.clone()),
+            InspectorField::new("Node", "Parent", parent),
+            InspectorField::new("Node", "Order", self.order.to_string()),
+            InspectorField::new("Transform", "Position", format_vec3(self.position)),
+            InspectorField::new("Transform", "Rotation", format_quat(self.rotation)),
+            InspectorField::new("Transform", "Scale", format_vec3(self.scale)),
+        ];
+        for script_name in self.scripts.keys() {
+            self.inspector_fields
+                .push(InspectorField::new("Scripts", script_name, "Attached"));
+        }
+    }
+
+    fn name_or_fallback(&self) -> String {
+        if self.name.is_empty() {
+            "node".to_string()
+        } else {
+            self.name.clone()
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AssetLifecycleState {
+    Registered,
+    Imported,
+    ImportStale,
+    SourceMissing,
+}
+
+impl AssetLifecycleState {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Registered => "Registered",
+            Self::Imported => "Imported",
+            Self::ImportStale => "Import Stale",
+            Self::SourceMissing => "Source Missing",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AssetEntry {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub path: String,
+    pub lifecycle_state: AssetLifecycleState,
+    pub inspector_fields: Vec<InspectorField>,
+}
+
+impl AssetEntry {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        kind: impl Into<String>,
+        path: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            kind: kind.into(),
+            path: path.into(),
+            lifecycle_state: AssetLifecycleState::Registered,
+            inspector_fields: Vec::new(),
+        }
+    }
+
+    pub fn with_lifecycle_state(mut self, state: AssetLifecycleState) -> Self {
+        self.lifecycle_state = state;
+        self
+    }
+
+    pub fn with_inspector_fields(mut self, fields: Vec<InspectorField>) -> Self {
+        self.inspector_fields = fields;
+        self
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ConsoleEntry {
+    pub level: ConsoleLevel,
+    pub message: String,
+    pub source: String,
+}
+
+impl ConsoleEntry {
+    pub fn info(message: impl Into<String>, source: impl Into<String>) -> Self {
+        Self {
+            level: ConsoleLevel::Info,
+            message: message.into(),
+            source: source.into(),
+        }
+    }
+
+    pub fn warn(message: impl Into<String>, source: impl Into<String>) -> Self {
+        Self {
+            level: ConsoleLevel::Warn,
+            message: message.into(),
+            source: source.into(),
+        }
+    }
+
+    pub fn error(message: impl Into<String>, source: impl Into<String>) -> Self {
+        Self {
+            level: ConsoleLevel::Error,
+            message: message.into(),
+            source: source.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EditorPanelSnapshot {
+    pub project_name: String,
+    pub project_path: String,
+    pub scene_nodes: Vec<SceneNode>,
+    pub inspector_fields: Vec<InspectorField>,
+    pub assets: Vec<AssetEntry>,
+    pub console_entries: Vec<ConsoleEntry>,
+    pub selected_node_id: String,
+    pub selected_node_name: String,
+    pub selected_node_position: String,
+    pub selected_node_rotation: String,
+    pub selected_node_scale: String,
+    pub selected_asset_id: String,
+    pub active_tool: EditorTool,
+    pub viewport_status: String,
+    pub dirty_state: EditorDirtyState,
+    pub is_scene_dirty: bool,
+    pub is_asset_registry_dirty: bool,
+    pub is_project_settings_dirty: bool,
+    pub are_scripts_dirty: bool,
+    pub is_project_dirty: bool,
+    pub can_save_scene: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub undo_label: String,
+    pub redo_label: String,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EditorDirtyState {
+    pub scene: bool,
+    pub asset_registry: bool,
+    pub project_settings: bool,
+    pub scripts: bool,
+}
+
+impl EditorDirtyState {
+    pub fn any(&self) -> bool {
+        self.scene || self.asset_registry || self.project_settings || self.scripts
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EditorState {
+    project_name: String,
+    project_path: String,
+    scene_document: Option<SceneDocumentMetadata>,
+    scene_nodes: Vec<SceneNode>,
+    saved_scene_nodes: Vec<SceneNode>,
+    assets: Vec<AssetEntry>,
+    saved_assets: Vec<AssetEntry>,
+    project_settings_dirty: bool,
+    scripts_dirty: bool,
+    console_entries: Vec<ConsoleEntry>,
+    selected_node_id: String,
+    selected_asset_id: String,
+    active_tool: EditorTool,
+    viewport_status: String,
+    history: CommandHistory,
+}
+
+impl Default for EditorState {
+    fn default() -> Self {
+        Self {
+            project_name: "No Project".to_string(),
+            project_path: String::new(),
+            scene_document: None,
+            scene_nodes: Vec::new(),
+            saved_scene_nodes: Vec::new(),
+            assets: Vec::new(),
+            saved_assets: Vec::new(),
+            project_settings_dirty: false,
+            scripts_dirty: false,
+            console_entries: Vec::new(),
+            selected_node_id: String::new(),
+            selected_asset_id: String::new(),
+            active_tool: EditorTool::Select,
+            viewport_status: "No scene loaded.".to_string(),
+            history: CommandHistory::default(),
+        }
+    }
+}
+
+impl EditorState {
+    pub fn set_project(
+        &mut self,
+        name: impl Into<String>,
+        path: impl Into<String>,
+        viewport_status: impl Into<String>,
+    ) {
+        self.project_name = name.into();
+        self.project_path = path.into();
+        self.viewport_status = viewport_status.into();
+        self.selected_node_id.clear();
+        self.selected_asset_id.clear();
+        self.scene_document = None;
+        self.scene_nodes.clear();
+        self.saved_scene_nodes.clear();
+        self.assets.clear();
+        self.saved_assets.clear();
+        self.project_settings_dirty = false;
+        self.scripts_dirty = false;
+        self.history.clear();
+        self.console_entries
+            .push(ConsoleEntry::info("Project state refreshed.", "editor"));
+    }
+
+    pub fn set_scene_document(&mut self, relative_path: impl Into<String>, header: &NodeHeader) {
+        self.scene_document = Some(SceneDocumentMetadata {
+            relative_path: relative_path.into(),
+            id: header.id,
+            name: header.name.clone(),
+            format_version: header.format_version,
+            settings: header.settings.clone(),
+        });
+        self.history.clear();
+    }
+
+    pub fn set_scene_nodes(&mut self, nodes: Vec<SceneNode>) {
+        self.scene_nodes = nodes;
+        self.saved_scene_nodes = self.scene_nodes.clone();
+        self.history.clear();
+        if !self.selected_node_id.is_empty()
+            && !self
+                .scene_nodes
+                .iter()
+                .any(|node| node.id == self.selected_node_id)
+        {
+            self.selected_node_id.clear();
+        }
+    }
+
+    pub fn project_path(&self) -> &str {
+        &self.project_path
+    }
+
+    pub fn scene_document_path(&self) -> Option<&str> {
+        self.scene_document
+            .as_ref()
+            .map(|document| document.relative_path.as_str())
+    }
+
+    pub fn to_node_file(&self) -> Result<NodeFile, EditorStateError> {
+        let Some(document) = &self.scene_document else {
+            return Err(EditorStateError::NoSceneDocument);
+        };
+        self.validate_scene_graph()?;
+
+        Ok(NodeFile {
+            header: NodeHeader {
+                id: document.id,
+                name: document.name.clone(),
+                format_version: document.format_version,
+                settings: document.settings.clone(),
+            },
+            nodes: self
+                .scene_nodes
+                .iter()
+                .map(SceneNode::to_node_data)
+                .collect::<Result<Vec<_>, _>>()?,
+        })
+    }
+
+    pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {
+        self.assets = assets;
+        self.saved_assets = self.assets.clone();
+        self.history.clear();
+        self.clear_stale_asset_selection();
+    }
+
+    pub fn set_assets_dirty(&mut self, assets: Vec<AssetEntry>) {
+        self.replace_assets_undoable("Update assets", assets);
+    }
+
+    pub fn replace_assets_undoable(&mut self, label: impl Into<String>, assets: Vec<AssetEntry>) {
+        if self.assets == assets {
+            return;
+        }
+
+        let mut after = self.current_asset_state();
+        after.assets = assets;
+        if !after.selection.asset_id.is_empty()
+            && !after
+                .assets
+                .iter()
+                .any(|asset| asset.id == after.selection.asset_id)
+        {
+            after.selection = SelectionState::empty();
+            after.viewport_status = "Asset selection cleared.".to_string();
+        }
+
+        self.execute_command(EditorCommand::Assets {
+            label: label.into(),
+            before: self.current_asset_state(),
+            after,
+        });
+    }
+
+    pub fn mark_assets_saved(&mut self) {
+        self.saved_assets = self.assets.clone();
+    }
+
+    pub fn mark_project_settings_dirty(&mut self) {
+        self.project_settings_dirty = true;
+    }
+
+    pub fn mark_project_settings_saved(&mut self) {
+        self.project_settings_dirty = false;
+    }
+
+    pub fn mark_scripts_dirty(&mut self) {
+        self.scripts_dirty = true;
+    }
+
+    pub fn mark_scripts_saved(&mut self) {
+        self.scripts_dirty = false;
+    }
+
+    fn clear_stale_asset_selection(&mut self) {
+        if !self.selected_asset_id.is_empty()
+            && !self
+                .assets
+                .iter()
+                .any(|asset| asset.id == self.selected_asset_id)
+        {
+            self.selected_asset_id.clear();
+            self.viewport_status = if self.selected_node_id.is_empty() {
+                "Asset selection cleared.".to_string()
+            } else {
+                self.viewport_status.clone()
+            };
+        }
+    }
+
+    pub fn select_node(&mut self, id: &str) {
+        let Some(node) = self.scene_nodes.iter().find(|node| node.id == id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Node selection no longer exists.",
+                "editor",
+            ));
+            return;
+        };
+
+        let before = self.current_selection();
+        let after = SelectionState::node(node.id.clone());
+        if before == after {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Selection {
+            label: format!("Select node {}", node.name),
+            before,
+            before_status: self.viewport_status.clone(),
+            after,
+            after_status: format!("Selected node: {}", node.name),
+        });
+    }
+
+    pub fn select_asset(&mut self, id: &str) {
+        let Some(asset) = self.assets.iter().find(|asset| asset.id == id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Asset selection no longer exists.",
+                "editor",
+            ));
+            return;
+        };
+
+        let before = self.current_selection();
+        let after = SelectionState::asset(asset.id.clone());
+        if before == after {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Selection {
+            label: format!("Select asset {}", asset.name),
+            before,
+            before_status: self.viewport_status.clone(),
+            after,
+            after_status: format!("Selected asset: {}", asset.name),
+        });
+    }
+
+    pub fn activate_tool(&mut self, id: &str) {
+        let Some(tool) = EditorTool::from_id(id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Unknown editor tool {id}"),
+                "toolbar",
+            ));
+            return;
+        };
+
+        if self.active_tool == tool {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Tool {
+            before: self.active_tool.clone(),
+            after: tool.clone(),
+            label: format!("Set tool {}", tool.label()),
+        });
+    }
+
+    pub fn clear_console(&mut self) {
+        self.console_entries.clear();
+    }
+
+    pub fn create_scene_node(&mut self) {
+        if self.scene_document.is_none() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Open a scene before creating nodes.",
+                "hierarchy",
+            ));
+            return;
+        }
+
+        let mut after_nodes = self.scene_nodes.clone();
+        let parent_id = match self.parent_for_new_node() {
+            Ok(parent_id) => parent_id,
+            Err(err) => {
+                self.console_entries
+                    .push(ConsoleEntry::warn(err.to_string(), "hierarchy"));
+                return;
+            }
+        };
+        let order = self.next_sibling_order(parent_id.as_deref());
+        let node_id = Uuid::new_v4().to_string();
+        let node_name = self.next_node_name("Node");
+        after_nodes.push(
+            SceneNode::new(node_id.clone(), node_name.clone(), "Node")
+                .with_parent_id(parent_id)
+                .with_order(order),
+        );
+
+        let mut after = self.current_scene_state();
+        after.nodes = after_nodes;
+        after.selection = SelectionState::node(node_id);
+        after.viewport_status = format!("Created node: {node_name}");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Create node {node_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+    }
+
+    pub fn duplicate_selected_node(&mut self) {
+        let Some(source) = self
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+            .cloned()
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before duplicating.",
+                "hierarchy",
+            ));
+            return;
+        };
+
+        let subtree_ids = self.descendant_ids(&source.id);
+        let subtree_nodes = self
+            .scene_nodes
+            .iter()
+            .filter(|node| subtree_ids.iter().any(|id| id == &node.id))
+            .cloned()
+            .collect::<Vec<_>>();
+        let id_map = subtree_nodes
+            .iter()
+            .map(|node| (node.id.clone(), Uuid::new_v4().to_string()))
+            .collect::<HashMap<_, _>>();
+        let duplicate_parent_id = if source.parent_id.is_none() {
+            Some(source.id.clone())
+        } else {
+            source.parent_id.clone()
+        };
+
+        let mut after = self.current_scene_state();
+        let mut duplicate_root_id = String::new();
+        let mut duplicate_root_name = String::new();
+        for source_node in subtree_nodes {
+            let mut duplicate = source_node.clone();
+            duplicate.id = id_map
+                .get(&source_node.id)
+                .cloned()
+                .unwrap_or_else(|| Uuid::new_v4().to_string());
+            if source_node.id == source.id {
+                duplicate.name = self.next_duplicate_node_name(&source.name);
+                duplicate.parent_id = duplicate_parent_id.clone();
+                duplicate.order = self.next_sibling_order(duplicate.parent_id.as_deref());
+                duplicate_root_id = duplicate.id.clone();
+                duplicate_root_name = duplicate.name.clone();
+            } else {
+                duplicate.parent_id = source_node
+                    .parent_id
+                    .as_ref()
+                    .and_then(|parent_id| id_map.get(parent_id).cloned());
+            }
+            duplicate.refresh_inspector_fields();
+            after.nodes.push(duplicate);
+        }
+        after.selection = SelectionState::node(duplicate_root_id);
+        after.viewport_status = format!("Duplicated node: {duplicate_root_name}");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Duplicate node {}", source.name),
+            before: self.current_scene_state(),
+            after,
+        });
+    }
+
+    pub fn delete_selected_node(&mut self) {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before deleting.",
+                "hierarchy",
+            ));
+            return;
+        }
+
+        let Some(node) = self
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+            .cloned()
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Selected node no longer exists.",
+                "hierarchy",
+            ));
+            return;
+        };
+
+        if node.parent_id.is_none() && self.root_node_ids().len() == 1 {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Root node cannot be deleted.",
+                "hierarchy",
+            ));
+            return;
+        }
+
+        let deleted_ids = self.descendant_ids(&node.id);
+        let after_nodes = self
+            .scene_nodes
+            .iter()
+            .filter(|candidate| !deleted_ids.iter().any(|id| id == &candidate.id))
+            .cloned()
+            .collect::<Vec<_>>();
+
+        let mut after = self.current_scene_state();
+        after.nodes = after_nodes;
+        after.selection = SelectionState::empty();
+        after.viewport_status = format!("Deleted node: {}", node.name);
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Delete node {}", node.name),
+            before: self.current_scene_state(),
+            after,
+        });
+    }
+
+    pub fn rename_selected_node(&mut self, name: &str) -> Result<(), EditorStateError> {
+        let name = name.trim();
+        let Some(index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == self.selected_node_id)
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before renaming.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        };
+
+        if self.scene_nodes[index].name == name {
+            return Ok(());
+        }
+
+        validate_scene_node_name(&self.selected_node_id, name)?;
+
+        let old_name = self.scene_nodes[index].name.clone();
+        let mut after = self.current_scene_state();
+        after.nodes[index].name = name.to_string();
+        after.nodes[index].refresh_inspector_fields();
+        after.viewport_status = format!("Renamed node: {name}");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Rename node {old_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn set_selected_node_transform_field(
+        &mut self,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == self.selected_node_id)
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing transform.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        };
+
+        let mut next_node = self.scene_nodes[index].clone();
+        match field {
+            "position" => {
+                next_node.position = parse_vec3(value)?;
+            }
+            "rotation" => {
+                next_node.rotation = parse_quat(value)?;
+            }
+            "scale" => {
+                next_node.scale = parse_vec3(value)?;
+            }
+            _ => {
+                return Err(EditorStateError::InvalidTransformInput {
+                    value: value.to_string(),
+                    message: format!("unknown transform field '{field}'"),
+                });
+            }
+        }
+        validate_scene_node_transform(&next_node)?;
+
+        if next_node.position == self.scene_nodes[index].position
+            && next_node.rotation == self.scene_nodes[index].rotation
+            && next_node.scale == self.scene_nodes[index].scale
+        {
+            return Ok(());
+        }
+
+        next_node.refresh_inspector_fields();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!(
+            "Edited {} transform.",
+            self.scene_nodes[index].name_or_fallback()
+        );
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!(
+                "Edit {} transform",
+                self.scene_nodes[index].name_or_fallback()
+            ),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn attach_script_to_selected_node(
+        &mut self,
+        script_name: &str,
+    ) -> Result<(), EditorStateError> {
+        let script_name = normalize_script_name(script_name)?;
+        let Some(script_name) = self.resolve_script_asset_name(&script_name) else {
+            return Err(EditorStateError::MissingScriptAsset(script_name));
+        };
+        let Some(index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == self.selected_node_id)
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before attaching a script.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        };
+
+        if self.scene_nodes[index].scripts.contains_key(&script_name) {
+            self.console_entries.push(ConsoleEntry::info(
+                format!("Script {script_name} is already attached."),
+                "inspector",
+            ));
+            return Ok(());
+        }
+
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node
+            .scripts
+            .insert(script_name.clone(), toml::Value::Table(toml::Table::new()));
+        next_node.refresh_inspector_fields();
+
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!(
+            "Attached script {script_name} to {}.",
+            self.scene_nodes[index].name_or_fallback()
+        );
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!(
+                "Attach script {script_name} to {}",
+                self.scene_nodes[index].name_or_fallback()
+            ),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    fn resolve_script_asset_name(&self, script_name: &str) -> Option<String> {
+        let short_name = script_name.rsplit('.').next().unwrap_or(script_name);
+        self.assets.iter().find_map(|asset| {
+            if !asset.path.ends_with(".cs") {
+                return None;
+            }
+            let Some(stem) = asset
+                .path
+                .rsplit('/')
+                .next()
+                .and_then(|name| name.strip_suffix(".cs"))
+            else {
+                return None;
+            };
+            (stem == script_name || stem == short_name).then(|| stem.to_string())
+        })
+    }
+
+    pub fn flush_selected_node_inspector(
+        &mut self,
+        name: &str,
+        position: &str,
+        rotation: &str,
+        scale: &str,
+    ) -> Result<(), EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            return Ok(());
+        }
+
+        let Some(index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == self.selected_node_id)
+        else {
+            return Err(EditorStateError::NoSelectedNode);
+        };
+
+        let name = name.trim();
+        validate_scene_node_name(&self.selected_node_id, name)?;
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node.name = name.to_string();
+        next_node.position = parse_vec3(position)?;
+        next_node.rotation = parse_quat(rotation)?;
+        next_node.scale = parse_vec3(scale)?;
+        validate_scene_node_transform(&next_node)?;
+
+        if next_node.name == self.scene_nodes[index].name
+            && next_node.position == self.scene_nodes[index].position
+            && next_node.rotation == self.scene_nodes[index].rotation
+            && next_node.scale == self.scene_nodes[index].scale
+        {
+            return Ok(());
+        }
+
+        next_node.refresh_inspector_fields();
+        let mut after = self.current_scene_state();
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} inspector.");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Edit {label_name} inspector"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn mark_scene_saved(&mut self) {
+        self.saved_scene_nodes = self.scene_nodes.clone();
+        self.console_entries
+            .push(ConsoleEntry::info("Scene saved.", "project"));
+        self.viewport_status = "Scene saved.".to_string();
+    }
+
+    pub fn report_error(&mut self, message: impl Into<String>, source: impl Into<String>) {
+        self.console_entries
+            .push(ConsoleEntry::error(message, source));
+    }
+
+    pub fn report_info(&mut self, message: impl Into<String>, source: impl Into<String>) {
+        self.console_entries
+            .push(ConsoleEntry::info(message, source));
+    }
+
+    pub fn undo(&mut self) -> Option<String> {
+        let Some(command) = self.history.undo_stack.pop() else {
+            self.console_entries
+                .push(ConsoleEntry::warn("Nothing to undo.", "history"));
+            return None;
+        };
+
+        let label = command.label().to_string();
+        command.undo(self);
+        self.history.redo_stack.push(command);
+        self.console_entries
+            .push(ConsoleEntry::info(format!("Undid {label}"), "history"));
+        Some(label)
+    }
+
+    pub fn redo(&mut self) -> Option<String> {
+        let Some(command) = self.history.redo_stack.pop() else {
+            self.console_entries
+                .push(ConsoleEntry::warn("Nothing to redo.", "history"));
+            return None;
+        };
+
+        let label = command.label().to_string();
+        command.redo(self);
+        self.history.undo_stack.push(command);
+        self.console_entries
+            .push(ConsoleEntry::info(format!("Redid {label}"), "history"));
+        Some(label)
+    }
+
+    pub fn next_undo_label(&self) -> Option<&str> {
+        self.history.undo_label()
+    }
+
+    pub fn next_redo_label(&self) -> Option<&str> {
+        self.history.redo_label()
+    }
+
+    pub fn snapshot(&self) -> EditorPanelSnapshot {
+        let dirty_state = EditorDirtyState {
+            scene: self.scene_nodes != self.saved_scene_nodes,
+            asset_registry: self.assets != self.saved_assets,
+            project_settings: self.project_settings_dirty,
+            scripts: self.scripts_dirty,
+        };
+        EditorPanelSnapshot {
+            project_name: self.project_name.clone(),
+            project_path: self.project_path.clone(),
+            scene_nodes: self.scene_nodes.clone(),
+            inspector_fields: self.current_inspector_fields(),
+            assets: self.assets.clone(),
+            console_entries: self.console_entries.clone(),
+            selected_node_id: self.selected_node_id.clone(),
+            selected_node_name: self
+                .scene_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| node.name.clone())
+                .unwrap_or_default(),
+            selected_node_position: self
+                .scene_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| format_vec3_lossless(node.position))
+                .unwrap_or_default(),
+            selected_node_rotation: self
+                .scene_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| format_quat_lossless(node.rotation))
+                .unwrap_or_default(),
+            selected_node_scale: self
+                .scene_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| format_vec3_lossless(node.scale))
+                .unwrap_or_default(),
+            selected_asset_id: self.selected_asset_id.clone(),
+            active_tool: self.active_tool.clone(),
+            viewport_status: self.viewport_status.clone(),
+            is_scene_dirty: dirty_state.scene,
+            is_asset_registry_dirty: dirty_state.asset_registry,
+            is_project_settings_dirty: dirty_state.project_settings,
+            are_scripts_dirty: dirty_state.scripts,
+            is_project_dirty: dirty_state.any(),
+            dirty_state,
+            can_save_scene: self.scene_document.is_some(),
+            can_undo: self.history.can_undo(),
+            can_redo: self.history.can_redo(),
+            undo_label: self.history.undo_label().unwrap_or_default().to_string(),
+            redo_label: self.history.redo_label().unwrap_or_default().to_string(),
+        }
+    }
+
+    fn current_inspector_fields(&self) -> Vec<InspectorField> {
+        if let Some(node) = self
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+        {
+            return node.inspector_fields.clone();
+        }
+
+        if let Some(asset) = self
+            .assets
+            .iter()
+            .find(|asset| asset.id == self.selected_asset_id)
+        {
+            return asset.inspector_fields.clone();
+        }
+
+        Vec::new()
+    }
+
+    fn execute_command(&mut self, command: EditorCommand) {
+        let label = command.label().to_string();
+        command.redo(self);
+        self.history.push(command);
+        self.console_entries
+            .push(ConsoleEntry::info(label, "command"));
+    }
+
+    fn current_selection(&self) -> SelectionState {
+        if !self.selected_node_id.is_empty() {
+            return SelectionState::node(self.selected_node_id.clone());
+        }
+
+        if !self.selected_asset_id.is_empty() {
+            return SelectionState::asset(self.selected_asset_id.clone());
+        }
+
+        SelectionState::empty()
+    }
+
+    fn apply_selection_state(&mut self, selection: &SelectionState, viewport_status: &str) {
+        if !selection.node_id.is_empty()
+            && !self
+                .scene_nodes
+                .iter()
+                .any(|node| node.id == selection.node_id)
+        {
+            self.selected_node_id.clear();
+            self.selected_asset_id.clear();
+            self.viewport_status = "Selection target no longer exists.".to_string();
+            self.console_entries.push(ConsoleEntry::warn(
+                "Selection target no longer exists.",
+                "history",
+            ));
+            return;
+        }
+
+        if !selection.asset_id.is_empty()
+            && !self
+                .assets
+                .iter()
+                .any(|asset| asset.id == selection.asset_id)
+        {
+            self.selected_node_id.clear();
+            self.selected_asset_id.clear();
+            self.viewport_status = "Selection target no longer exists.".to_string();
+            self.console_entries.push(ConsoleEntry::warn(
+                "Selection target no longer exists.",
+                "history",
+            ));
+            return;
+        }
+
+        self.selected_node_id = selection.node_id.clone();
+        self.selected_asset_id = selection.asset_id.clone();
+        self.viewport_status = viewport_status.to_string();
+    }
+
+    fn current_scene_state(&self) -> SceneState {
+        SceneState {
+            nodes: self.scene_nodes.clone(),
+            selection: self.current_selection(),
+            viewport_status: self.viewport_status.clone(),
+        }
+    }
+
+    fn current_asset_state(&self) -> AssetState {
+        AssetState {
+            assets: self.assets.clone(),
+            selection: self.current_selection(),
+            viewport_status: self.viewport_status.clone(),
+        }
+    }
+
+    fn apply_scene_state(&mut self, scene_state: &SceneState) {
+        self.scene_nodes = scene_state.nodes.clone();
+        self.apply_selection_state(&scene_state.selection, &scene_state.viewport_status);
+    }
+
+    fn apply_asset_state(&mut self, asset_state: &AssetState) {
+        self.assets = asset_state.assets.clone();
+        self.apply_selection_state(&asset_state.selection, &asset_state.viewport_status);
+    }
+
+    fn validate_scene_graph(&self) -> Result<(), EditorStateError> {
+        let mut ids = HashSet::new();
+        for node in &self.scene_nodes {
+            if !ids.insert(node.id.as_str()) {
+                return Err(EditorStateError::DuplicateNodeId(node.id.clone()));
+            }
+        }
+
+        let root_count = self.root_node_ids().len();
+        if root_count != 1 {
+            return Err(EditorStateError::InvalidRootCount(root_count));
+        }
+
+        for node in &self.scene_nodes {
+            validate_scene_node_name(&node.id, &node.name)?;
+            validate_scene_node_transform(node)?;
+            if let Some(parent_id) = &node.parent_id {
+                if !ids.contains(parent_id.as_str()) {
+                    return Err(EditorStateError::MissingParent {
+                        node_id: node.id.clone(),
+                        parent_id: parent_id.clone(),
+                    });
+                }
+            }
+        }
+
+        let parent_by_id = self
+            .scene_nodes
+            .iter()
+            .map(|node| (node.id.as_str(), node.parent_id.as_deref()))
+            .collect::<HashMap<_, _>>();
+        for node in &self.scene_nodes {
+            let mut visited = HashSet::new();
+            let mut cursor = Some(node.id.as_str());
+            while let Some(node_id) = cursor {
+                if !visited.insert(node_id) {
+                    return Err(EditorStateError::CyclicHierarchy(node.id.clone()));
+                }
+                cursor = parent_by_id.get(node_id).and_then(|parent| *parent);
+            }
+        }
+
+        Ok(())
+    }
+
+    fn parent_for_new_node(&self) -> Result<Option<String>, EditorStateError> {
+        if self.scene_nodes.is_empty() {
+            return Ok(None);
+        }
+
+        if !self.selected_node_id.is_empty()
+            && self
+                .scene_nodes
+                .iter()
+                .any(|node| node.id == self.selected_node_id)
+        {
+            return Ok(Some(self.selected_node_id.clone()));
+        }
+
+        let roots = self.root_node_ids();
+        match roots.as_slice() {
+            [root_id] => Ok(Some(root_id.clone())),
+            _ => Err(EditorStateError::InvalidRootCount(roots.len())),
+        }
+    }
+
+    fn root_node_ids(&self) -> Vec<String> {
+        self.scene_nodes
+            .iter()
+            .filter(|node| node.parent_id.is_none())
+            .map(|node| node.id.clone())
+            .collect()
+    }
+
+    fn next_node_name(&self, base: &str) -> String {
+        if !self.scene_nodes.iter().any(|node| node.name == base) {
+            return base.to_string();
+        }
+
+        for suffix in 2.. {
+            let candidate = format!("{base} {suffix}");
+            if !self.scene_nodes.iter().any(|node| node.name == candidate) {
+                return candidate;
+            }
+        }
+
+        unreachable!("unbounded suffix search should always find a name")
+    }
+
+    fn next_duplicate_node_name(&self, source_name: &str) -> String {
+        let base = if source_name.is_empty() {
+            "Node"
+        } else {
+            source_name
+        };
+        for suffix in 0.. {
+            let copy_suffix = if suffix == 0 {
+                " Copy".to_string()
+            } else {
+                format!(" Copy {}", suffix + 1)
+            };
+            let Some(max_base_len) = MAX_NODE_NAME_LEN.checked_sub(copy_suffix.len()) else {
+                continue;
+            };
+            let candidate = format!("{}{}", truncate_utf8(base, max_base_len), copy_suffix);
+            if validate_scene_node_name("", &candidate).is_ok()
+                && !self.scene_nodes.iter().any(|node| node.name == candidate)
+            {
+                return candidate;
+            }
+        }
+
+        unreachable!("unbounded suffix search should always find a duplicate name")
+    }
+
+    fn next_sibling_order(&self, parent_id: Option<&str>) -> i32 {
+        self.scene_nodes
+            .iter()
+            .filter(|node| node.parent_id.as_deref() == parent_id)
+            .map(|node| node.order)
+            .max()
+            .unwrap_or(-1)
+            + 1
+    }
+
+    fn descendant_ids(&self, root_id: &str) -> Vec<String> {
+        let mut deleted_ids = vec![root_id.to_string()];
+        let mut cursor = 0;
+        while let Some(parent_id) = deleted_ids.get(cursor).cloned() {
+            for child in self
+                .scene_nodes
+                .iter()
+                .filter(|node| node.parent_id.as_deref() == Some(parent_id.as_str()))
+            {
+                if !deleted_ids.iter().any(|id| id == &child.id) {
+                    deleted_ids.push(child.id.clone());
+                }
+            }
+            cursor += 1;
+        }
+        deleted_ids
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct SceneDocumentMetadata {
+    relative_path: String,
+    id: Uuid,
+    name: String,
+    format_version: u32,
+    settings: NodeSettings,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct SceneState {
+    nodes: Vec<SceneNode>,
+    selection: SelectionState,
+    viewport_status: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct AssetState {
+    assets: Vec<AssetEntry>,
+    selection: SelectionState,
+    viewport_status: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct CommandHistory {
+    undo_stack: Vec<EditorCommand>,
+    redo_stack: Vec<EditorCommand>,
+}
+
+impl CommandHistory {
+    fn push(&mut self, command: EditorCommand) {
+        self.undo_stack.push(command);
+        self.redo_stack.clear();
+    }
+
+    fn clear(&mut self) {
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+    }
+
+    fn can_undo(&self) -> bool {
+        !self.undo_stack.is_empty()
+    }
+
+    fn can_redo(&self) -> bool {
+        !self.redo_stack.is_empty()
+    }
+
+    fn undo_label(&self) -> Option<&str> {
+        self.undo_stack.last().map(EditorCommand::label)
+    }
+
+    fn redo_label(&self) -> Option<&str> {
+        self.redo_stack.last().map(EditorCommand::label)
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct SelectionState {
+    node_id: String,
+    asset_id: String,
+}
+
+impl SelectionState {
+    fn empty() -> Self {
+        Self::default()
+    }
+
+    fn node(node_id: String) -> Self {
+        Self {
+            node_id,
+            asset_id: String::new(),
+        }
+    }
+
+    fn asset(asset_id: String) -> Self {
+        Self {
+            node_id: String::new(),
+            asset_id,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum EditorCommand {
+    Selection {
+        label: String,
+        before: SelectionState,
+        before_status: String,
+        after: SelectionState,
+        after_status: String,
+    },
+    Tool {
+        label: String,
+        before: EditorTool,
+        after: EditorTool,
+    },
+    Scene {
+        label: String,
+        before: SceneState,
+        after: SceneState,
+    },
+    Assets {
+        label: String,
+        before: AssetState,
+        after: AssetState,
+    },
+}
+
+impl EditorCommand {
+    fn label(&self) -> &str {
+        match self {
+            Self::Selection { label, .. }
+            | Self::Tool { label, .. }
+            | Self::Scene { label, .. }
+            | Self::Assets { label, .. } => label,
+        }
+    }
+
+    fn undo(&self, state: &mut EditorState) {
+        match self {
+            Self::Selection {
+                before,
+                before_status,
+                ..
+            } => state.apply_selection_state(before, before_status),
+            Self::Tool { before, .. } => {
+                state.active_tool = before.clone();
+            }
+            Self::Scene { before, .. } => {
+                state.apply_scene_state(before);
+            }
+            Self::Assets { before, .. } => {
+                state.apply_asset_state(before);
+            }
+        }
+    }
+
+    fn redo(&self, state: &mut EditorState) {
+        match self {
+            Self::Selection {
+                after,
+                after_status,
+                ..
+            } => state.apply_selection_state(after, after_status),
+            Self::Tool { after, .. } => {
+                state.active_tool = after.clone();
+            }
+            Self::Scene { after, .. } => {
+                state.apply_scene_state(after);
+            }
+            Self::Assets { after, .. } => {
+                state.apply_asset_state(after);
+            }
+        }
+    }
+}
+
+fn format_vec3(value: [f32; 3]) -> String {
+    format!("{:.3}, {:.3}, {:.3}", value[0], value[1], value[2])
+}
+
+fn format_quat(value: [f32; 4]) -> String {
+    format!(
+        "{:.3}, {:.3}, {:.3}, {:.3}",
+        value[0], value[1], value[2], value[3]
+    )
+}
+
+fn format_vec3_lossless(value: [f32; 3]) -> String {
+    format!(
+        "{}, {}, {}",
+        format_f32_lossless(value[0]),
+        format_f32_lossless(value[1]),
+        format_f32_lossless(value[2])
+    )
+}
+
+fn format_quat_lossless(value: [f32; 4]) -> String {
+    format!(
+        "{}, {}, {}, {}",
+        format_f32_lossless(value[0]),
+        format_f32_lossless(value[1]),
+        format_f32_lossless(value[2]),
+        format_f32_lossless(value[3])
+    )
+}
+
+fn format_f32_lossless(value: f32) -> String {
+    value.to_string()
+}
+
+fn parse_vec3(value: &str) -> Result<[f32; 3], EditorStateError> {
+    let values = parse_f32_list(value, 3)?;
+    Ok([values[0], values[1], values[2]])
+}
+
+fn parse_quat(value: &str) -> Result<[f32; 4], EditorStateError> {
+    let values = parse_f32_list(value, 4)?;
+    Ok([values[0], values[1], values[2], values[3]])
+}
+
+fn parse_f32_list(value: &str, expected_len: usize) -> Result<Vec<f32>, EditorStateError> {
+    let parts = value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+        .collect::<Vec<_>>();
+    if parts.len() != expected_len {
+        return Err(EditorStateError::InvalidTransformInput {
+            value: value.to_string(),
+            message: format!("expected {expected_len} numeric values"),
+        });
+    }
+
+    parts
+        .into_iter()
+        .map(|part| {
+            part.parse::<f32>()
+                .map_err(|err| EditorStateError::InvalidTransformInput {
+                    value: value.to_string(),
+                    message: err.to_string(),
+                })
+        })
+        .collect()
+}
+
+fn normalize_script_name(value: &str) -> Result<String, EditorStateError> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(EditorStateError::InvalidScriptName(value.to_string()));
+    }
+
+    for part in value.split('.') {
+        if !is_csharp_identifier(part) {
+            return Err(EditorStateError::InvalidScriptName(value.to_string()));
+        }
+    }
+
+    Ok(value.to_string())
+}
+
+fn is_csharp_identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first == '_' || first.is_ascii_alphabetic()) {
+        return false;
+    }
+
+    chars.all(|value| value == '_' || value.is_ascii_alphanumeric())
+}
+
+fn validate_scene_node_name(node_id: &str, name: &str) -> Result<(), EditorStateError> {
+    if name.is_empty() {
+        return Ok(());
+    }
+
+    if name == "." || name == ".." {
+        return Err(EditorStateError::InvalidNodeName {
+            node_id: node_id.to_string(),
+            message: "name cannot be '.' or '..'".to_string(),
+        });
+    }
+
+    if name.chars().any(char::is_control) {
+        return Err(EditorStateError::InvalidNodeName {
+            node_id: node_id.to_string(),
+            message: "name cannot contain control characters".to_string(),
+        });
+    }
+
+    const DISALLOWED_NAME_CHARS: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+    if name.chars().any(|c| DISALLOWED_NAME_CHARS.contains(&c)) {
+        return Err(EditorStateError::InvalidNodeName {
+            node_id: node_id.to_string(),
+            message: "name contains a reserved character".to_string(),
+        });
+    }
+
+    if name.len() > MAX_NODE_NAME_LEN {
+        return Err(EditorStateError::InvalidNodeName {
+            node_id: node_id.to_string(),
+            message: format!("name cannot exceed {MAX_NODE_NAME_LEN} bytes"),
+        });
+    }
+
+    Ok(())
+}
+
+fn validate_scene_node_transform(node: &SceneNode) -> Result<(), EditorStateError> {
+    const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
+
+    validate_finite_vec(&node.id, "position", &node.position)?;
+    validate_finite_vec(&node.id, "rotation", &node.rotation)?;
+    validate_finite_vec(&node.id, "scale", &node.scale)?;
+
+    let length_squared = node.rotation.iter().map(|value| value * value).sum::<f32>();
+    if length_squared <= MIN_QUAT_LENGTH_SQUARED {
+        return Err(EditorStateError::InvalidTransform {
+            node_id: node.id.clone(),
+            message: "rotation quaternion must have non-zero length".to_string(),
+        });
+    }
+
+    Ok(())
+}
+
+fn validate_finite_vec<const N: usize>(
+    node_id: &str,
+    field: &str,
+    values: &[f32; N],
+) -> Result<(), EditorStateError> {
+    for (index, value) in values.iter().enumerate() {
+        if !value.is_finite() {
+            return Err(EditorStateError::InvalidTransform {
+                node_id: node_id.to_string(),
+                message: format!("{field}[{index}] must be finite, got {value}"),
+            });
+        }
+    }
+
+    Ok(())
+}
+
+fn truncate_utf8(value: &str, max_bytes: usize) -> &str {
+    if value.len() <= max_bytes {
+        return value;
+    }
+
+    let mut boundary = max_bytes;
+    while !value.is_char_boundary(boundary) {
+        boundary -= 1;
+    }
+    &value[..boundary]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn attach_scene_document(state: &mut EditorState) {
+        let header = NodeHeader {
+            id: Uuid::new_v4(),
+            name: "main".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        };
+        state.set_scene_document("assets/scenes/main.acacia", &header);
+    }
+
+    #[test]
+    fn default_state_is_empty_and_honest() {
+        let snapshot = EditorState::default().snapshot();
+
+        assert_eq!(snapshot.project_name, "No Project");
+        assert!(snapshot.project_path.is_empty());
+        assert!(snapshot.scene_nodes.is_empty());
+        assert!(snapshot.assets.is_empty());
+        assert!(snapshot.console_entries.is_empty());
+        assert_eq!(snapshot.viewport_status, "No scene loaded.");
+        assert!(!snapshot.is_scene_dirty);
+        assert!(!snapshot.is_asset_registry_dirty);
+        assert!(!snapshot.is_project_settings_dirty);
+        assert!(!snapshot.are_scripts_dirty);
+        assert!(!snapshot.is_project_dirty);
+        assert_eq!(snapshot.dirty_state, EditorDirtyState::default());
+        assert!(!snapshot.can_undo);
+        assert!(!snapshot.can_redo);
+    }
+
+    #[test]
+    fn scene_create_rename_delete_and_undo_round_trip() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+
+        state.create_scene_node();
+        state.rename_selected_node("Player").unwrap();
+        let created_snapshot = state.snapshot();
+
+        assert_eq!(created_snapshot.scene_nodes.len(), 1);
+        assert_eq!(created_snapshot.selected_node_name, "Player");
+        assert!(created_snapshot.can_save_scene);
+        assert!(created_snapshot.is_scene_dirty);
+
+        state.delete_selected_node();
+        assert_eq!(state.snapshot().scene_nodes.len(), 1);
+
+        state.create_scene_node();
+        state.delete_selected_node();
+        assert_eq!(state.snapshot().scene_nodes.len(), 1);
+
+        state.undo();
+        assert_eq!(state.snapshot().scene_nodes.len(), 2);
+
+        state.undo();
+        assert_eq!(state.snapshot().selected_node_name, "Player");
+    }
+
+    #[test]
+    fn scene_dirty_state_tracks_save_and_undo_to_saved_nodes() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+
+        assert!(!state.snapshot().is_scene_dirty);
+
+        state.select_node(&root_id);
+        state.rename_selected_node("Player").unwrap();
+        assert!(state.snapshot().is_scene_dirty);
+
+        state.mark_scene_saved();
+        assert!(!state.snapshot().is_scene_dirty);
+
+        state.rename_selected_node("Camera").unwrap();
+        assert!(state.snapshot().is_scene_dirty);
+
+        state.undo();
+        assert!(!state.snapshot().is_scene_dirty);
+    }
+
+    #[test]
+    fn dirty_state_tracks_assets_settings_and_scripts_independently() {
+        let mut state = EditorState::default();
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "main.acacia",
+            "Scene",
+            "assets/scenes/main.acacia",
+        )]);
+
+        assert!(!state.snapshot().is_project_dirty);
+
+        state.set_assets_dirty(vec![AssetEntry::new(
+            "asset-2",
+            "player.cs",
+            "Script",
+            "assets/scripts/player.cs",
+        )]);
+        let snapshot = state.snapshot();
+        assert!(snapshot.is_asset_registry_dirty);
+        assert!(snapshot.is_project_dirty);
+        assert_eq!(
+            snapshot.dirty_state,
+            EditorDirtyState {
+                scene: false,
+                asset_registry: true,
+                project_settings: false,
+                scripts: false,
+            }
+        );
+
+        state.mark_assets_saved();
+        state.mark_project_settings_dirty();
+        state.mark_scripts_dirty();
+        let snapshot = state.snapshot();
+        assert!(!snapshot.is_asset_registry_dirty);
+        assert!(snapshot.is_project_settings_dirty);
+        assert!(snapshot.are_scripts_dirty);
+        assert!(snapshot.is_project_dirty);
+
+        state.mark_project_settings_saved();
+        state.mark_scripts_saved();
+        assert!(!state.snapshot().is_project_dirty);
+    }
+
+    #[test]
+    fn asset_registry_replacements_are_undoable() {
+        let mut state = EditorState::default();
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "main.acacia",
+            "Scene",
+            "assets/scenes/main.acacia",
+        )]);
+        state.select_asset("asset-1");
+
+        state.replace_assets_undoable(
+            "Import asset",
+            vec![AssetEntry::new(
+                "asset-2",
+                "player.prefab",
+                "Prefab",
+                "assets/player.prefab",
+            )],
+        );
+        let imported = state.snapshot();
+        assert!(imported.is_asset_registry_dirty);
+        assert!(imported.can_undo);
+        assert_eq!(imported.undo_label, "Import asset");
+        assert_eq!(imported.assets[0].id, "asset-2");
+        assert!(imported.selected_asset_id.is_empty());
+
+        state.undo();
+        let restored = state.snapshot();
+        assert!(!restored.is_asset_registry_dirty);
+        assert_eq!(restored.assets[0].id, "asset-1");
+        assert_eq!(restored.selected_asset_id, "asset-1");
+
+        state.redo();
+        let redone = state.snapshot();
+        assert!(redone.is_asset_registry_dirty);
+        assert_eq!(redone.assets[0].id, "asset-2");
+        assert!(redone.selected_asset_id.is_empty());
+    }
+
+    #[test]
+    fn selection_tool_and_asset_refresh_do_not_dirty_scene() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "main.acacia",
+            "Scene",
+            "assets/scenes/main.acacia",
+        )]);
+
+        state.select_node(&root_id);
+        state.activate_tool("move");
+        state.set_assets(vec![AssetEntry::new(
+            "asset-2",
+            "player.cs",
+            "Script",
+            "assets/scripts/player.cs",
+        )]);
+
+        assert!(!state.snapshot().is_scene_dirty);
+    }
+
+    #[test]
+    fn duplicate_selected_node_creates_sibling_and_can_redo() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(Uuid::new_v4().to_string(), "Camera", "Node")
+                .with_parent_id(Some(root_id)),
+        ]);
+        let original_id = state.snapshot().scene_nodes[0].id.clone();
+
+        let camera_id = state.snapshot().scene_nodes[1].id.clone();
+        state.select_node(&camera_id);
+        state.duplicate_selected_node();
+        let duplicate_snapshot = state.snapshot();
+
+        assert_eq!(duplicate_snapshot.scene_nodes.len(), 3);
+        assert_eq!(duplicate_snapshot.selected_node_name, "Camera Copy");
+
+        state.undo();
+        assert_eq!(state.snapshot().scene_nodes.len(), 2);
+
+        state.redo();
+        assert_eq!(state.snapshot().scene_nodes.len(), 3);
+        assert_eq!(state.snapshot().selected_node_name, "Camera Copy");
+        assert_ne!(original_id, state.snapshot().selected_node_id);
+    }
+
+    #[test]
+    fn create_without_selection_adds_child_under_existing_root() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+
+        state.create_scene_node();
+        let snapshot = state.snapshot();
+
+        assert_eq!(snapshot.scene_nodes.len(), 2);
+        assert_eq!(
+            snapshot
+                .scene_nodes
+                .iter()
+                .filter(|node| node.parent_id.is_none())
+                .count(),
+            1
+        );
+        assert!(snapshot
+            .scene_nodes
+            .iter()
+            .any(|node| node.parent_id.as_deref() == Some(root_id.as_str())));
+    }
+
+    #[test]
+    fn duplicate_root_duplicates_subtree_without_second_root() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(child_id, "Child", "Node").with_parent_id(Some(root_id.clone())),
+        ]);
+
+        state.select_node(&root_id);
+        state.duplicate_selected_node();
+        let snapshot = state.snapshot();
+
+        assert_eq!(snapshot.scene_nodes.len(), 4);
+        assert_eq!(
+            snapshot
+                .scene_nodes
+                .iter()
+                .filter(|node| node.parent_id.is_none())
+                .count(),
+            1
+        );
+        let copied_root = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| node.name == "Root Copy")
+            .unwrap();
+        assert_eq!(copied_root.parent_id.as_deref(), Some(root_id.as_str()));
+        assert!(snapshot.scene_nodes.iter().any(|node| {
+            node.name == "Child" && node.parent_id.as_deref() == Some(copied_root.id.as_str())
+        }));
+    }
+
+    #[test]
+    fn duplicate_long_name_stays_loader_valid() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let long_name = "a".repeat(MAX_NODE_NAME_LEN);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), long_name, "Node")]);
+
+        state.select_node(&root_id);
+        state.duplicate_selected_node();
+        let snapshot = state.snapshot();
+        let duplicate = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == snapshot.selected_node_id)
+            .unwrap();
+
+        assert!(duplicate.name.len() <= MAX_NODE_NAME_LEN);
+        assert!(validate_scene_node_name(&duplicate.id, &duplicate.name).is_ok());
+    }
+
+    #[test]
+    fn delete_only_root_is_blocked() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+
+        state.select_node(&root_id);
+        state.delete_selected_node();
+        let snapshot = state.snapshot();
+
+        assert_eq!(snapshot.scene_nodes.len(), 1);
+        assert_eq!(snapshot.scene_nodes[0].id, root_id);
+        assert!(snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "Root node cannot be deleted."));
+    }
+
+    #[test]
+    fn to_node_file_rejects_invalid_root_count() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![
+            SceneNode::new(Uuid::new_v4().to_string(), "Root", "Node"),
+            SceneNode::new(Uuid::new_v4().to_string(), "Second Root", "Node"),
+        ]);
+
+        let result = state.to_node_file();
+
+        assert!(matches!(result, Err(EditorStateError::InvalidRootCount(2))));
+    }
+
+    #[test]
+    fn to_node_file_rejects_loader_invalid_node_name() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![SceneNode::new(
+            Uuid::new_v4().to_string(),
+            "bad/name",
+            "Node",
+        )]);
+
+        let result = state.to_node_file();
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::InvalidNodeName { .. })
+        ));
+    }
+
+    #[test]
+    fn to_node_file_rejects_nonfinite_transform() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![SceneNode::new(
+            Uuid::new_v4().to_string(),
+            "Root",
+            "Node",
+        )
+        .with_transform([f32::NAN, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])]);
+
+        let result = state.to_node_file();
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::InvalidTransform { .. })
+        ));
+    }
+
+    #[test]
+    fn to_node_file_rejects_zero_rotation() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![SceneNode::new(
+            Uuid::new_v4().to_string(),
+            "Root",
+            "Node",
+        )
+        .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 1.0, 1.0])]);
+
+        let result = state.to_node_file();
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::InvalidTransform { .. })
+        ));
+    }
+
+    #[test]
+    fn to_node_file_accepts_loader_valid_small_rotation() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![SceneNode::new(
+            Uuid::new_v4().to_string(),
+            "Root",
+            "Node",
+        )
+        .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0001], [1.0, 1.0, 1.0])]);
+
+        let result = state.to_node_file();
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn rename_allows_empty_loader_valid_name() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.select_node(&root_id);
+
+        let result = state.rename_selected_node("");
+        let snapshot = state.snapshot();
+
+        assert!(result.is_ok());
+        assert_eq!(snapshot.selected_node_name, "");
+        assert!(state.to_node_file().is_ok());
+    }
+
+    #[test]
+    fn to_node_file_preserves_scene_node_fields() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.to_string(), "Player", "Node")
+            .with_transform([1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [2.0, 2.0, 2.0])]);
+
+        let node_file = state.to_node_file().unwrap();
+
+        assert_eq!(node_file.nodes[0].id, node_id);
+        assert_eq!(node_file.nodes[0].name, "Player");
+        assert_eq!(node_file.nodes[0].transform.position, [1.0, 2.0, 3.0]);
+        assert_eq!(node_file.nodes[0].transform.scale, [2.0, 2.0, 2.0]);
+    }
+
+    #[test]
+    fn transform_edit_updates_selected_node_and_supports_undo() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.select_node(&node_id);
+
+        state
+            .set_selected_node_transform_field("position", "1, 2, 3")
+            .unwrap();
+        let edited_snapshot = state.snapshot();
+
+        assert_eq!(edited_snapshot.selected_node_position, "1, 2, 3");
+        assert_eq!(
+            edited_snapshot.inspector_fields[3].value,
+            "1.000, 2.000, 3.000"
+        );
+
+        state.undo();
+
+        assert_eq!(state.snapshot().selected_node_position, "0, 0, 0");
+    }
+
+    #[test]
+    fn transform_edit_rejects_invalid_input_without_mutating() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.select_node(&node_id);
+
+        let result = state.set_selected_node_transform_field("scale", "1, nope, 3");
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::InvalidTransformInput { .. })
+        ));
+        assert_eq!(state.snapshot().selected_node_scale, "1, 1, 1");
+    }
+
+    #[test]
+    fn atomic_inspector_flush_preserves_all_pending_fields() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.select_node(&node_id);
+
+        state
+            .flush_selected_node_inspector(
+                "Actor",
+                "0.0001, 0.0002, 0.0003",
+                "0, 0, 0, 0.0001",
+                "2, 2, 2",
+            )
+            .unwrap();
+        let node_file = state.to_node_file().unwrap();
+
+        assert_eq!(state.snapshot().selected_node_name, "Actor");
+        assert_eq!(
+            state.snapshot().selected_node_position,
+            "0.0001, 0.0002, 0.0003"
+        );
+        assert_eq!(state.snapshot().selected_node_rotation, "0, 0, 0, 0.0001");
+        assert_eq!(
+            node_file.nodes[0].transform.position,
+            [0.0001, 0.0002, 0.0003]
+        );
+        assert_eq!(
+            node_file.nodes[0].transform.rotation,
+            [0.0, 0.0, 0.0, 0.0001]
+        );
+    }
+
+    #[test]
+    fn attach_script_to_selected_node_is_undoable_and_persistent() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_assets(vec![AssetEntry::new(
+            "script-1",
+            "PlayerController.cs",
+            "Script",
+            "assets/scripts/PlayerController.cs",
+        )]);
+        state.select_node(&node_id);
+
+        state
+            .attach_script_to_selected_node("PlayerController")
+            .unwrap();
+        let node_file = state.to_node_file().unwrap();
+
+        assert!(node_file.nodes[0].scripts.contains_key("PlayerController"));
+        assert!(state
+            .snapshot()
+            .inspector_fields
+            .iter()
+            .any(|field| field.group == "Scripts" && field.name == "PlayerController"));
+
+        state.undo();
+
+        assert!(!state.to_node_file().unwrap().nodes[0]
+            .scripts
+            .contains_key("PlayerController"));
+    }
+
+    #[test]
+    fn attach_script_accepts_registered_fully_qualified_name() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_assets(vec![AssetEntry::new(
+            "script-1",
+            "PlayerController.cs",
+            "Script",
+            "assets/scripts/PlayerController.cs",
+        )]);
+        state.select_node(&node_id);
+
+        state
+            .attach_script_to_selected_node("PlayerController")
+            .unwrap();
+        state
+            .attach_script_to_selected_node("SampleProject.Scripts.PlayerController")
+            .unwrap();
+        let node_file = state.to_node_file().unwrap();
+
+        assert_eq!(node_file.nodes[0].scripts.len(), 1);
+        assert!(node_file.nodes[0].scripts.contains_key("PlayerController"));
+    }
+
+    #[test]
+    fn attach_script_rejects_invalid_names() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_assets(vec![AssetEntry::new(
+            "script-1",
+            "PlayerController.cs",
+            "Script",
+            "assets/scripts/PlayerController.cs",
+        )]);
+        state.select_node(&node_id);
+
+        let result = state.attach_script_to_selected_node("bad/name");
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::InvalidScriptName(_))
+        ));
+    }
+
+    #[test]
+    fn attach_script_rejects_missing_script_assets() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.select_node(&node_id);
+
+        let result = state.attach_script_to_selected_node("PlayerController");
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::MissingScriptAsset(name)) if name == "PlayerController"
+        ));
+    }
+
+    #[test]
+    fn node_selection_updates_selection_inspector_and_console() {
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")
+            .with_inspector_fields(vec![InspectorField::new(
+                "Transform",
+                "Position",
+                "0, 1, 2",
+            )])]);
+
+        state.select_node("node-1");
+        let snapshot = state.snapshot();
+
+        assert_eq!(snapshot.selected_node_id, "node-1");
+        assert!(snapshot.selected_asset_id.is_empty());
+        assert_eq!(snapshot.inspector_fields[0].name, "Position");
+        assert_eq!(snapshot.viewport_status, "Selected node: Camera");
+        assert_eq!(snapshot.console_entries.len(), 1);
+        assert!(snapshot.can_undo);
+        assert_eq!(snapshot.undo_label, "Select node Camera");
+    }
+
+    #[test]
+    fn asset_selection_clears_node_selection() {
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")]);
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "main.acacia",
+            "Scene",
+            "assets/scenes/main.acacia",
+        )]);
+
+        state.select_node("node-1");
+        state.select_asset("asset-1");
+        let snapshot = state.snapshot();
+
+        assert_eq!(snapshot.selected_asset_id, "asset-1");
+        assert!(snapshot.selected_node_id.is_empty());
+        assert_eq!(snapshot.viewport_status, "Selected asset: main.acacia");
+    }
+
+    #[test]
+    fn tool_activation_changes_tool_and_can_clear_console() {
+        let mut state = EditorState::default();
+
+        state.activate_tool("move");
+        let snapshot = state.snapshot();
+
+        assert_eq!(snapshot.active_tool, EditorTool::Move);
+        assert_eq!(snapshot.console_entries.len(), 1);
+
+        state.clear_console();
+        assert!(state.snapshot().console_entries.is_empty());
+    }
+
+    #[test]
+    fn selection_commands_support_undo_and_redo() {
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")]);
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "main.acacia",
+            "Scene",
+            "assets/scenes/main.acacia",
+        )]);
+
+        state.select_node("node-1");
+        state.select_asset("asset-1");
+        state.undo();
+        let undo_snapshot = state.snapshot();
+
+        assert_eq!(undo_snapshot.selected_node_id, "node-1");
+        assert!(undo_snapshot.selected_asset_id.is_empty());
+        assert!(undo_snapshot.can_redo);
+        assert_eq!(undo_snapshot.redo_label, "Select asset main.acacia");
+
+        state.redo();
+        let redo_snapshot = state.snapshot();
+
+        assert_eq!(redo_snapshot.selected_asset_id, "asset-1");
+        assert!(redo_snapshot.selected_node_id.is_empty());
+    }
+
+    #[test]
+    fn tool_commands_support_undo_and_redo() {
+        let mut state = EditorState::default();
+
+        state.activate_tool("move");
+        state.undo();
+
+        assert_eq!(state.snapshot().active_tool, EditorTool::Select);
+
+        state.redo();
+
+        assert_eq!(state.snapshot().active_tool, EditorTool::Move);
+    }
+
+    #[test]
+    fn replacing_scene_data_clears_history() {
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")]);
+        state.select_node("node-1");
+
+        state.set_scene_nodes(vec![SceneNode::new("node-2", "Light", "Node")]);
+        let snapshot = state.snapshot();
+
+        assert!(snapshot.selected_node_id.is_empty());
+        assert!(!snapshot.can_undo);
+        assert!(!snapshot.can_redo);
+    }
+
+    #[test]
+    fn replacing_asset_data_clears_history() {
+        let mut state = EditorState::default();
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "main.acacia",
+            "Scene",
+            "assets/scenes/main.acacia",
+        )]);
+        state.select_asset("asset-1");
+
+        state.set_assets(vec![AssetEntry::new(
+            "asset-2",
+            "player.cs",
+            "Script",
+            "src/player.cs",
+        )]);
+        let snapshot = state.snapshot();
+
+        assert!(snapshot.selected_asset_id.is_empty());
+        assert!(!snapshot.can_undo);
+        assert!(!snapshot.can_redo);
+    }
+}

@@ -285,6 +285,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-import",
+ "acacia-node",
+ "acacia-project",
+ "dirs",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.18",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-fbx"
 version = "0.1.0"
 dependencies = [

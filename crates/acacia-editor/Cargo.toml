@@ -1,0 +1,25 @@
+[package]
+name = "acacia-editor"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "acacia_editor"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset" }
+acacia-core = { path = "../acacia-core" }
+acacia-import = { path = "../acacia-import" }
+acacia-node = { path = "../acacia-node" }
+acacia-project = { path = "../acacia-project" }
+dirs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

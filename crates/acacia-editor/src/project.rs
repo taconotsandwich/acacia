@@ -1,0 +1,2540 @@
+use std::path::{Component, Path, PathBuf};
+use std::process::Command;
+
+use acacia_asset::{
+    hash_file,
+    registry::{AssetRegistry, RegistryEntry},
+    AssetKey, ImportManifest,
+};
+use acacia_core::AssetId;
+use acacia_import::{ImportOptions, ImportOutcome, ImporterRegistry};
+use acacia_node::{read_node_file, write_node_file, NodeFile};
+use acacia_project::{manifest::ProjectManifest, scaffold};
+
+use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField, SceneNode};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ManagedProjectAssetOutput {
+    pub asset_id: String,
+    pub path: String,
+    pub type_name: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LoadedProjectInfo {
+    pub name: String,
+    pub project_dir: PathBuf,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AssetFilesystemOperation {
+    pub label: String,
+    project_dir: PathBuf,
+    before_registry_toml: String,
+    after_registry_toml: String,
+    moves: Vec<AssetFileMove>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProjectImportOptions {
+    pub force: bool,
+    pub importer_id: Option<String>,
+}
+
+impl ProjectImportOptions {
+    pub fn new(force: bool) -> Self {
+        Self {
+            force,
+            importer_id: None,
+        }
+    }
+
+    pub fn with_importer(mut self, importer_id: impl Into<String>) -> Self {
+        self.importer_id = Some(importer_id.into());
+        self
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProjectImportOutcome {
+    pub asset_id: AssetId,
+    pub importer_id: String,
+    pub source_path: String,
+    pub skipped: bool,
+}
+
+impl AssetFilesystemOperation {
+    pub fn has_effect(&self) -> bool {
+        self.before_registry_toml != self.after_registry_toml || !self.moves.is_empty()
+    }
+
+    pub fn undo(&self) -> Result<(), EditorProjectError> {
+        apply_asset_file_moves(
+            self.moves
+                .iter()
+                .rev()
+                .cloned()
+                .map(AssetFileMove::reversed),
+        )?;
+        std::fs::write(
+            self.project_dir.join("assets.registry"),
+            &self.before_registry_toml,
+        )?;
+        Ok(())
+    }
+
+    pub fn redo(&self) -> Result<(), EditorProjectError> {
+        apply_asset_file_moves(self.moves.iter().cloned())?;
+        std::fs::write(
+            self.project_dir.join("assets.registry"),
+            &self.after_registry_toml,
+        )?;
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct AssetFileMove {
+    from: PathBuf,
+    to: PathBuf,
+}
+
+impl AssetFileMove {
+    fn reversed(self) -> Self {
+        Self {
+            from: self.to,
+            to: self.from,
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum EditorProjectError {
+    #[error("project path is empty")]
+    EmptyPath,
+
+    #[error("project path '{0}' must be a folder or acacia.toml")]
+    InvalidPath(String),
+
+    #[error(transparent)]
+    Manifest(#[from] acacia_project::manifest::ManifestError),
+
+    #[error(transparent)]
+    Project(#[from] acacia_project::scaffold::ProjectError),
+
+    #[error(transparent)]
+    Node(#[from] acacia_node::NodeError),
+
+    #[error(transparent)]
+    AssetRegistry(#[from] acacia_asset::error::AssetRegistryError),
+
+    #[error(transparent)]
+    State(#[from] crate::state::EditorStateError),
+
+    #[error("no project is open")]
+    NoOpenProject,
+
+    #[error("project has no editable startup scene")]
+    NoStartupScene,
+
+    #[error("project-relative path '{0}' must stay inside the project")]
+    InvalidProjectRelativePath(String),
+
+    #[error("asset id '{0}' was not found")]
+    AssetNotFound(String),
+
+    #[error("asset path is empty")]
+    EmptyAssetPath,
+
+    #[error("asset path '{0}' must stay inside the project")]
+    InvalidAssetPath(String),
+
+    #[error("asset path already exists: {0}")]
+    AssetPathExists(String),
+
+    #[error("invalid script name '{0}'")]
+    InvalidScriptName(String),
+
+    #[error("script file already exists: {0}")]
+    ScriptExists(String),
+
+    #[error(
+        "Acacia.Engine.dll was not found; set ACACIA_ENGINE_DIR or build dotnet/Acacia/Engine"
+    )]
+    EnginePathsUnavailable,
+
+    #[error("dotnet build failed: {0}")]
+    DotnetBuildFailed(String),
+
+    #[error("Acacia.FieldScanner failed: {0}")]
+    FieldScannerFailed(String),
+
+    #[error("Acacia.FieldScanner project was not found: {0}")]
+    FieldScannerUnavailable(String),
+
+    #[error("failed to run dotnet build: {0}")]
+    DotnetUnavailable(String),
+
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+pub fn open_project_into_state(
+    state: &mut EditorState,
+    path: impl AsRef<Path>,
+) -> Result<LoadedProjectInfo, EditorProjectError> {
+    let project_dir = normalize_project_dir(path.as_ref())?;
+    let manifest = ProjectManifest::load(&project_dir)?;
+    let project_name = manifest.project.name.clone();
+    let loaded_scene = load_startup_scene(&project_dir, &manifest)?;
+    let assets = load_asset_registry(&project_dir)?;
+    let viewport_status = loaded_scene
+        .as_ref()
+        .map(|scene| format!("Loaded startup scene: {}", scene.relative_path))
+        .unwrap_or_else(|| "Project has no startup scene.".to_string());
+
+    state.set_project(
+        manifest.project.name,
+        project_dir.display().to_string(),
+        viewport_status,
+    );
+    if let Some(scene) = loaded_scene {
+        state.set_scene_document(scene.relative_path, &scene.node_file.header);
+        state.set_scene_nodes(scene_nodes_from_file(scene.node_file));
+    } else {
+        state.set_scene_nodes(Vec::new());
+    }
+    state.set_assets(assets);
+    Ok(LoadedProjectInfo {
+        name: project_name,
+        project_dir,
+    })
+}
+
+pub fn save_project_scene_from_state(state: &EditorState) -> Result<(), EditorProjectError> {
+    if state.project_path().is_empty() {
+        return Err(EditorProjectError::NoOpenProject);
+    }
+
+    let Some(scene_path) = state.scene_document_path() else {
+        return Err(EditorProjectError::NoStartupScene);
+    };
+
+    let (_, scene_file) =
+        writable_project_relative_file(Path::new(state.project_path()), scene_path)?;
+    let node_file = state.to_node_file()?;
+    write_node_file(&scene_file, &node_file)?;
+    Ok(())
+}
+
+pub fn refresh_project_assets(state: &mut EditorState) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let assets = load_asset_registry(&project_dir)?;
+    state.set_assets(assets);
+    state.report_info("Asset registry refreshed.", "assets");
+    Ok(())
+}
+
+pub fn register_project_asset(
+    state: &mut EditorState,
+    path: &str,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let relative_path = normalize_asset_path(path)?;
+    let registry_path = project_dir.join("assets.registry");
+    let mut registry = read_asset_registry(&registry_path)?;
+    registry.register(&relative_path);
+    write_asset_registry(&registry_path, &registry)?;
+    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.report_info(format!("Registered asset {relative_path}"), "assets");
+    Ok(())
+}
+
+pub fn register_managed_project_asset(
+    state: &mut EditorState,
+    asset_id: &str,
+    path: &str,
+    type_name: &str,
+) -> Result<(), EditorProjectError> {
+    register_managed_project_assets(
+        state,
+        &[ManagedProjectAssetOutput {
+            asset_id: asset_id.to_string(),
+            path: path.to_string(),
+            type_name: type_name.to_string(),
+        }],
+    )
+}
+
+pub fn register_managed_project_assets(
+    state: &mut EditorState,
+    outputs: &[ManagedProjectAssetOutput],
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let mut registry = read_asset_registry(&registry_path)?;
+    let mut registered_paths = Vec::new();
+    for output in outputs {
+        let relative_path = normalize_asset_path(&output.path)?;
+        let id = parse_asset_id(&output.asset_id)?;
+        let key = AssetKey::project(&relative_path).map_err(|err| {
+            EditorProjectError::AssetRegistry(acacia_asset::AssetRegistryError::InvalidAssetKey(
+                err.to_string(),
+            ))
+        })?;
+        registry.register_with_id_key_and_type(id, &relative_path, key, &output.type_name)?;
+        registered_paths.push(relative_path);
+    }
+
+    write_asset_registry(&registry_path, &registry)?;
+    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.report_info(
+        format!("Registered managed assets {}", registered_paths.join(", ")),
+        "assets",
+    );
+    Ok(())
+}
+
+pub fn get_project_asset_by_path(
+    state: &EditorState,
+    path: &str,
+) -> Result<Option<AssetEntry>, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let relative_path = normalize_asset_path(path)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let import_manifest = read_import_manifest(&project_dir)?;
+    Ok(registry
+        .lookup_by_path(&relative_path)
+        .cloned()
+        .map(|entry| asset_entry_from_registry_entry(&project_dir, &entry, &import_manifest))
+        .transpose()?)
+}
+
+pub fn rename_project_asset(
+    state: &mut EditorState,
+    asset_id: &str,
+    new_name: &str,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    let new_name = normalize_asset_file_name(new_name)?;
+    let target_path = Path::new(&entry.path)
+        .parent()
+        .and_then(Path::to_str)
+        .filter(|parent| !parent.is_empty())
+        .map(|parent| format!("{}/{}", parent.replace('\\', "/"), new_name))
+        .unwrap_or(new_name);
+    move_project_asset(state, asset_id, &target_path)
+}
+
+pub fn rename_project_asset_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    new_name: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    let new_name = normalize_asset_file_name(new_name)?;
+    let target_path = Path::new(&entry.path)
+        .parent()
+        .and_then(Path::to_str)
+        .filter(|parent| !parent.is_empty())
+        .map(|parent| format!("{}/{}", parent.replace('\\', "/"), new_name))
+        .unwrap_or(new_name);
+    move_project_asset_journaled(state, asset_id, &target_path)
+}
+
+pub fn move_project_asset(
+    state: &mut EditorState,
+    asset_id: &str,
+    target_path: &str,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let registry = read_asset_registry(&registry_path)?;
+    let id = parse_asset_id(asset_id)?;
+    let mut entries = registry.all_entries().to_vec();
+    let Some(index) = entries.iter().position(|entry| entry.id == id) else {
+        return Err(EditorProjectError::AssetNotFound(asset_id.to_string()));
+    };
+    let source_path = entries[index].path.clone();
+    let source_file_path = source_path_from_registry_path(&source_path);
+    let target_path = normalize_asset_path(target_path)?;
+    if source_file_path == target_path {
+        state.report_info(format!("Asset already at {target_path}"), "assets");
+        return Ok(());
+    }
+
+    retarget_same_source_asset_entries(&mut entries, &source_file_path, &target_path)?;
+    let (_, source_file) = existing_project_relative_file(&project_dir, &source_file_path)?;
+    let (_, target_file) = writable_project_relative_file(&project_dir, &target_path)?;
+    if target_file.exists() {
+        return Err(EditorProjectError::AssetPathExists(target_path));
+    }
+    if let Some(parent) = target_file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::rename(&source_file, &target_file)?;
+
+    let registry = registry_from_entries(entries)?;
+    write_asset_registry(&registry_path, &registry)?;
+    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.report_info(format!("Moved asset to {target_path}"), "assets");
+    Ok(())
+}
+
+pub fn move_project_asset_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    target_path: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let registry = read_asset_registry(&registry_path)?;
+    let before_registry_toml = registry.to_toml()?;
+    let id = parse_asset_id(asset_id)?;
+    let mut entries = registry.all_entries().to_vec();
+    let Some(index) = entries.iter().position(|entry| entry.id == id) else {
+        return Err(EditorProjectError::AssetNotFound(asset_id.to_string()));
+    };
+    let source_path = entries[index].path.clone();
+    let source_file_path = source_path_from_registry_path(&source_path);
+    let target_path = normalize_asset_path(target_path)?;
+    if source_file_path == target_path {
+        state.report_info(format!("Asset already at {target_path}"), "assets");
+        return Ok(AssetFilesystemOperation {
+            label: format!("Move asset {source_file_path}"),
+            project_dir,
+            before_registry_toml: before_registry_toml.clone(),
+            after_registry_toml: before_registry_toml,
+            moves: Vec::new(),
+        });
+    }
+
+    retarget_same_source_asset_entries(&mut entries, &source_file_path, &target_path)?;
+    let (_, source_file) = existing_project_relative_file(&project_dir, &source_file_path)?;
+    let (_, target_file) = writable_project_relative_file(&project_dir, &target_path)?;
+    if target_file.exists() {
+        return Err(EditorProjectError::AssetPathExists(target_path));
+    }
+    let file_move = AssetFileMove {
+        from: source_file.clone(),
+        to: target_file.clone(),
+    };
+    apply_asset_file_moves([file_move.clone()])?;
+
+    let after_registry = registry_from_entries(entries)?;
+    let after_registry_toml = after_registry.to_toml()?;
+    write_asset_registry(&registry_path, &after_registry)?;
+    state.replace_assets_undoable(
+        format!("Move asset {source_file_path}"),
+        asset_entries_from_registry(&project_dir, &after_registry)?,
+    );
+    state.report_info(format!("Moved asset to {target_path}"), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Move asset {source_file_path}"),
+        project_dir,
+        before_registry_toml,
+        after_registry_toml,
+        moves: vec![file_move],
+    })
+}
+
+pub fn delete_project_asset(
+    state: &mut EditorState,
+    asset_id: &str,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let registry = read_asset_registry(&registry_path)?;
+    let id = parse_asset_id(asset_id)?;
+    let mut entries = registry.all_entries().to_vec();
+    let removed_entry = remove_asset_entries_for_delete(&mut entries, id, asset_id)?;
+
+    if removed_entry.path == source_path_from_registry_path(&removed_entry.path) {
+        if let Ok((_, asset_file)) =
+            existing_project_relative_file(&project_dir, &removed_entry.path)
+        {
+            if asset_file.is_file() {
+                std::fs::remove_file(asset_file)?;
+            }
+        }
+    }
+
+    let registry = registry_from_entries(entries)?;
+    write_asset_registry(&registry_path, &registry)?;
+    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.report_info(format!("Removed asset {asset_id}"), "assets");
+    Ok(())
+}
+
+pub fn delete_project_asset_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let registry = read_asset_registry(&registry_path)?;
+    let before_registry_toml = registry.to_toml()?;
+    let id = parse_asset_id(asset_id)?;
+    let mut entries = registry.all_entries().to_vec();
+    let removed_entry = remove_asset_entries_for_delete(&mut entries, id, asset_id)?;
+
+    let mut moves = Vec::new();
+    if removed_entry.path == source_path_from_registry_path(&removed_entry.path) {
+        if let Ok((_, asset_file)) =
+            existing_project_relative_file(&project_dir, &removed_entry.path)
+        {
+            if asset_file.is_file() {
+                let trash_file = editor_asset_trash_file(&project_dir, &removed_entry);
+                moves.push(AssetFileMove {
+                    from: asset_file,
+                    to: trash_file,
+                });
+            }
+        }
+    }
+    apply_asset_file_moves(moves.clone())?;
+
+    let after_registry = registry_from_entries(entries)?;
+    let after_registry_toml = after_registry.to_toml()?;
+    write_asset_registry(&registry_path, &after_registry)?;
+    state.replace_assets_undoable(
+        format!("Delete asset {asset_id}"),
+        asset_entries_from_registry(&project_dir, &after_registry)?,
+    );
+    state.report_info(format!("Removed asset {asset_id}"), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Delete asset {asset_id}"),
+        project_dir,
+        before_registry_toml,
+        after_registry_toml,
+        moves,
+    })
+}
+
+pub fn create_project_script_asset(
+    state: &mut EditorState,
+    script_name: &str,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let manifest = ProjectManifest::load(&project_dir)?;
+    let class_name = normalize_script_class_name(script_name)?;
+    scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
+    write_directory_build_props_if_available(&project_dir)?;
+    let namespace = project_script_namespace(&manifest.project.name);
+    let script_path = project_dir
+        .join("assets/scripts")
+        .join(format!("{class_name}.cs"));
+    if script_path.exists() {
+        return Err(EditorProjectError::ScriptExists(
+            script_path.display().to_string(),
+        ));
+    }
+
+    std::fs::write(&script_path, script_template(&namespace, &class_name))?;
+    if let Err(err) = register_project_asset(state, &format!("assets/scripts/{class_name}.cs")) {
+        let _ = std::fs::remove_file(&script_path);
+        return Err(err);
+    }
+    state.report_info(format!("Created C# script {class_name}."), "scripting");
+    state.mark_scripts_dirty();
+    Ok(())
+}
+
+pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let manifest = ProjectManifest::load(&project_dir)?;
+    refresh_directory_build_props(&project_dir)?;
+    let csproj = scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
+    let output_dir = project_dir.join("build/editor/debug/scripts-native");
+    std::fs::create_dir_all(&output_dir)?;
+    let output = Command::new("dotnet")
+        .arg("build")
+        .arg(&csproj)
+        .arg("-c")
+        .arg("Debug")
+        .arg("-o")
+        .arg(&output_dir)
+        .arg("-p:GenerateRuntimeConfigurationFiles=true")
+        .current_dir(&project_dir)
+        .output()
+        .map_err(|err| EditorProjectError::DotnetUnavailable(err.to_string()))?;
+
+    if !output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(EditorProjectError::DotnetBuildFailed(format!(
+            "stdout: {}; stderr: {}",
+            stdout.trim(),
+            stderr.trim()
+        )));
+    }
+
+    run_field_scanner(
+        &csproj,
+        &output_dir,
+        &project_dir.join(".acacia-cache/field-scanner/editor"),
+    )?;
+
+    state.report_info(
+        format!("C# scripts built to {}.", output_dir.display()),
+        "scripting",
+    );
+    state.mark_scripts_saved();
+    Ok(())
+}
+
+pub fn import_project_asset(
+    state: &mut EditorState,
+    path: &str,
+    force: bool,
+) -> Result<AssetId, EditorProjectError> {
+    import_project_asset_with_options(state, path, ProjectImportOptions::new(force))
+        .map(|outcome| outcome.asset_id)
+}
+
+pub fn import_project_asset_with_options(
+    state: &mut EditorState,
+    path: &str,
+    options: ProjectImportOptions,
+) -> Result<ProjectImportOutcome, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let relative_path = normalize_asset_path(path)?;
+    let source_file = resolve_asset_source_file(&project_dir, &relative_path)?
+        .ok_or_else(|| EditorProjectError::InvalidAssetPath(relative_path.clone()))?;
+
+    let outcome = import_project_file(&project_dir, &source_file, options)?;
+    state.set_assets(load_asset_registry(&project_dir)?);
+    state.report_info(
+        format!(
+            "Imported asset {relative_path} with importer {}.",
+            outcome.importer_id
+        ),
+        "assets",
+    );
+    Ok(outcome)
+}
+
+pub fn reimport_project_asset(
+    state: &mut EditorState,
+    asset_id: &str,
+) -> Result<AssetId, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    let source_path = source_path_from_registry_path(&entry.path);
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
+
+    let outcome = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true))?;
+    state.set_assets(load_asset_registry(&project_dir)?);
+    state.report_info(
+        format!(
+            "Reimported asset {source_path} with importer {}.",
+            outcome.importer_id
+        ),
+        "assets",
+    );
+    Ok(outcome.asset_id)
+}
+
+pub fn reimport_stale_project_assets(
+    state: &mut EditorState,
+) -> Result<Vec<AssetId>, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let mut stale_source_paths = load_asset_registry(&project_dir)?
+        .into_iter()
+        .filter(|asset| asset.lifecycle_state == AssetLifecycleState::ImportStale)
+        .map(|asset| source_path_from_registry_path(&asset.path))
+        .collect::<Vec<_>>();
+    stale_source_paths.sort();
+    stale_source_paths.dedup();
+
+    let mut imported = Vec::new();
+    for source_path in stale_source_paths {
+        imported.push(import_project_asset(state, &source_path, true)?);
+    }
+    if imported.is_empty() {
+        state.report_info("No stale assets to reimport.", "assets");
+    } else {
+        state.report_info(
+            format!("Reimported {} stale assets.", imported.len()),
+            "assets",
+        );
+    }
+    Ok(imported)
+}
+
+pub fn create_project_into_state(
+    state: &mut EditorState,
+    path: impl AsRef<Path>,
+) -> Result<LoadedProjectInfo, EditorProjectError> {
+    let project_dir = project_dir_from_create_path(path.as_ref())?;
+    let name = project_dir
+        .file_name()
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.is_empty())
+        .unwrap_or("acacia-project");
+
+    let engine_paths = resolve_engine_paths();
+    scaffold::create_project(&project_dir, name, false, engine_paths.as_ref())?;
+    open_project_into_state(state, project_dir)
+}
+
+fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjectError> {
+    if path.as_os_str().is_empty() {
+        return Err(EditorProjectError::EmptyPath);
+    }
+
+    let project_dir = if path.file_name().and_then(|value| value.to_str()) == Some("acacia.toml") {
+        path.parent()
+            .ok_or_else(|| EditorProjectError::InvalidPath(path.display().to_string()))?
+            .to_path_buf()
+    } else {
+        path.to_path_buf()
+    };
+
+    if project_dir.as_os_str().is_empty() {
+        return Err(EditorProjectError::InvalidPath(path.display().to_string()));
+    }
+
+    Ok(project_dir)
+}
+
+fn project_dir_from_create_path(path: &Path) -> Result<PathBuf, EditorProjectError> {
+    if path.as_os_str().is_empty() {
+        return Err(EditorProjectError::EmptyPath);
+    }
+
+    if path.file_name().and_then(|value| value.to_str()) == Some("acacia.toml") {
+        return Err(EditorProjectError::InvalidPath(path.display().to_string()));
+    }
+
+    Ok(path.to_path_buf())
+}
+
+struct LoadedScene {
+    relative_path: String,
+    node_file: NodeFile,
+}
+
+fn load_startup_scene(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+) -> Result<Option<LoadedScene>, EditorProjectError> {
+    let Some(scene_path) = &manifest.build.startup_scene else {
+        return Ok(None);
+    };
+
+    let (scene_path, scene_file) = existing_project_relative_file(project_dir, scene_path)?;
+    let content = read_node_file(&scene_file)?;
+    let node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    Ok(Some(LoadedScene {
+        relative_path: scene_path,
+        node_file,
+    }))
+}
+
+fn scene_nodes_from_file(node_file: NodeFile) -> Vec<SceneNode> {
+    node_file
+        .nodes
+        .into_iter()
+        .map(SceneNode::from_node_data)
+        .collect()
+}
+
+fn load_asset_registry(project_dir: &Path) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    let registry_path = project_dir.join("assets.registry");
+    asset_entries_from_registry(project_dir, &read_asset_registry(&registry_path)?)
+}
+
+fn import_project_file(
+    project_dir: &Path,
+    source_file: &Path,
+    options: ProjectImportOptions,
+) -> Result<ProjectImportOutcome, EditorProjectError> {
+    let cache_dir = project_dir.join(".acacia-cache/imports");
+    let registry_path = project_dir.join("assets.registry");
+    let manifest_path = cache_dir.join("import.manifest");
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(project_dir, &cache_dir);
+    pipeline.load_state_from_paths(&registry_path, &manifest_path)?;
+    let outcome = pipeline.import_file_with_options(
+        source_file,
+        ImportOptions {
+            force: options.force,
+            importer_id: options.importer_id,
+        },
+    )?;
+    pipeline.save_state_to_paths(&registry_path, &manifest_path)?;
+    Ok(project_import_outcome(outcome))
+}
+
+fn project_import_outcome(outcome: ImportOutcome) -> ProjectImportOutcome {
+    ProjectImportOutcome {
+        asset_id: outcome.asset_id,
+        importer_id: outcome.importer_id,
+        source_path: outcome.source_path,
+        skipped: outcome.skipped,
+    }
+}
+
+fn read_asset_registry(registry_path: &Path) -> Result<AssetRegistry, EditorProjectError> {
+    if !registry_path.exists() {
+        return Ok(AssetRegistry::new());
+    }
+
+    Ok(AssetRegistry::from_toml(&std::fs::read_to_string(
+        registry_path,
+    )?)?)
+}
+
+fn write_asset_registry(
+    registry_path: &Path,
+    registry: &AssetRegistry,
+) -> Result<(), EditorProjectError> {
+    write_project_file_atomically(registry_path, registry.to_toml()?.as_bytes())?;
+    Ok(())
+}
+
+fn asset_entries_from_registry(
+    project_dir: &Path,
+    registry: &AssetRegistry,
+) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    let import_manifest = read_import_manifest(project_dir)?;
+    registry
+        .all_entries()
+        .iter()
+        .map(|entry| asset_entry_from_registry_entry(project_dir, entry, &import_manifest))
+        .collect()
+}
+
+fn asset_entry_from_registry_entry(
+    project_dir: &Path,
+    entry: &RegistryEntry,
+    import_manifest: &ImportManifest,
+) -> Result<AssetEntry, EditorProjectError> {
+    let path = entry.path.clone();
+    let kind = entry
+        .type_name
+        .clone()
+        .unwrap_or_else(|| infer_asset_kind(&path).to_string());
+    let key = entry
+        .key
+        .as_ref()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    let lifecycle_state = asset_lifecycle_state(project_dir, entry, import_manifest)?;
+    Ok(AssetEntry::new(
+        entry.id.to_string(),
+        asset_name(&path),
+        kind.clone(),
+        path.clone(),
+    )
+    .with_lifecycle_state(lifecycle_state.clone())
+    .with_inspector_fields(vec![
+        InspectorField::new("Asset", "Id", entry.id.to_string()),
+        InspectorField::new("Asset", "Kind", kind),
+        InspectorField::new("Asset", "Path", path),
+        InspectorField::new("Asset", "Key", key),
+        InspectorField::new("Import", "State", lifecycle_state.label()),
+    ]))
+}
+
+fn asset_lifecycle_state(
+    project_dir: &Path,
+    entry: &RegistryEntry,
+    import_manifest: &ImportManifest,
+) -> Result<AssetLifecycleState, EditorProjectError> {
+    let source_path = source_path_from_registry_path(&entry.path);
+    let Some(source_file) = resolve_asset_source_file(project_dir, &source_path)? else {
+        return Ok(AssetLifecycleState::SourceMissing);
+    };
+
+    let Some(manifest_entry) = import_manifest.get(entry.id) else {
+        return Ok(AssetLifecycleState::Registered);
+    };
+
+    let current_hash = hash_file(&source_file)?;
+    if current_hash == manifest_entry.source_hash {
+        Ok(AssetLifecycleState::Imported)
+    } else {
+        Ok(AssetLifecycleState::ImportStale)
+    }
+}
+
+fn read_import_manifest(project_dir: &Path) -> Result<ImportManifest, EditorProjectError> {
+    for manifest_path in [
+        project_dir.join(".acacia-cache/imports/import.manifest"),
+        project_dir.join(".acacia-cache/import.manifest"),
+    ] {
+        if manifest_path.exists() {
+            let contents = std::fs::read_to_string(manifest_path)?;
+            if let Ok(manifest) = ImportManifest::from_toml(&contents) {
+                return Ok(manifest);
+            }
+        }
+    }
+
+    Ok(ImportManifest::new())
+}
+
+fn resolve_asset_source_file(
+    project_dir: &Path,
+    source_path: &str,
+) -> Result<Option<PathBuf>, EditorProjectError> {
+    let project_root = project_dir.canonicalize()?;
+    for candidate in [
+        project_dir.join(source_path),
+        project_dir.join("assets").join(source_path),
+    ] {
+        if !candidate.exists() {
+            continue;
+        }
+        let canonical = candidate.canonicalize()?;
+        if !canonical.starts_with(&project_root) {
+            return Err(EditorProjectError::InvalidAssetPath(
+                source_path.to_string(),
+            ));
+        }
+        return Ok(Some(candidate));
+    }
+
+    Ok(None)
+}
+
+fn source_path_from_registry_path(path: &str) -> String {
+    path.split_once('#')
+        .map(|(source, _)| source.to_string())
+        .unwrap_or_else(|| path.to_string())
+}
+
+fn retarget_same_source_asset_path(path: &str, source_path: &str, target_path: &str) -> String {
+    if path == source_path {
+        return target_path.to_string();
+    }
+
+    let suffix = path
+        .strip_prefix(source_path)
+        .and_then(|value| value.strip_prefix('#'))
+        .expect("same-source asset path should start with the source path");
+    format!("{target_path}#{suffix}")
+}
+
+fn retarget_same_source_asset_entries(
+    entries: &mut [RegistryEntry],
+    source_path: &str,
+    target_path: &str,
+) -> Result<(), EditorProjectError> {
+    let affected_indices = entries
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| {
+            (source_path_from_registry_path(&entry.path) == source_path).then_some(index)
+        })
+        .collect::<Vec<_>>();
+    let updates = affected_indices
+        .iter()
+        .map(|index| {
+            (
+                *index,
+                retarget_same_source_asset_path(&entries[*index].path, source_path, target_path),
+            )
+        })
+        .collect::<Vec<_>>();
+
+    for (position, (_, new_path)) in updates.iter().enumerate() {
+        if updates[..position]
+            .iter()
+            .any(|(_, existing_path)| existing_path == new_path)
+            || entries
+                .iter()
+                .enumerate()
+                .any(|(index, entry)| !affected_indices.contains(&index) && entry.path == *new_path)
+        {
+            return Err(EditorProjectError::AssetPathExists(new_path.clone()));
+        }
+    }
+
+    for (index, new_path) in updates {
+        entries[index].path = new_path.clone();
+        entries[index].key = AssetKey::project(&new_path).ok();
+    }
+
+    Ok(())
+}
+
+fn remove_asset_entries_for_delete(
+    entries: &mut Vec<RegistryEntry>,
+    id: AssetId,
+    asset_id: &str,
+) -> Result<RegistryEntry, EditorProjectError> {
+    let removed_entry = entries
+        .iter()
+        .find(|entry| entry.id == id)
+        .cloned()
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    let source_path = source_path_from_registry_path(&removed_entry.path);
+
+    if removed_entry.path == source_path {
+        entries.retain(|entry| source_path_from_registry_path(&entry.path) != source_path);
+    } else {
+        entries.retain(|entry| entry.id != id);
+    }
+
+    Ok(removed_entry)
+}
+
+#[derive(serde::Serialize)]
+struct RegistryFileWrite {
+    assets: Vec<RegistryEntry>,
+}
+
+fn registry_from_entries(entries: Vec<RegistryEntry>) -> Result<AssetRegistry, EditorProjectError> {
+    let toml = toml::to_string(&RegistryFileWrite { assets: entries })
+        .map_err(acacia_asset::error::AssetRegistryError::from)?;
+    Ok(AssetRegistry::from_toml(&toml)?)
+}
+
+fn apply_asset_file_moves(
+    moves: impl IntoIterator<Item = AssetFileMove>,
+) -> Result<(), EditorProjectError> {
+    let mut completed = Vec::new();
+    for file_move in moves {
+        if !file_move.from.exists() {
+            rollback_asset_file_moves(&completed);
+            return Err(EditorProjectError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("asset file {} was not found", file_move.from.display()),
+            )));
+        }
+        if file_move.to.exists() {
+            rollback_asset_file_moves(&completed);
+            return Err(EditorProjectError::AssetPathExists(
+                file_move.to.display().to_string(),
+            ));
+        }
+        if let Some(parent) = file_move.to.parent() {
+            if let Err(err) = std::fs::create_dir_all(parent) {
+                rollback_asset_file_moves(&completed);
+                return Err(EditorProjectError::Io(err));
+            }
+        }
+        if let Err(err) = std::fs::rename(&file_move.from, &file_move.to) {
+            rollback_asset_file_moves(&completed);
+            return Err(EditorProjectError::Io(err));
+        }
+        completed.push(file_move);
+    }
+    Ok(())
+}
+
+fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
+    for file_move in completed.iter().rev() {
+        let _ = std::fs::rename(&file_move.to, &file_move.from);
+    }
+}
+
+fn write_project_file_atomically(path: &Path, contents: &[u8]) -> Result<(), EditorProjectError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    let file_name = path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("file");
+    let tmp_path = path.with_file_name(format!(
+        ".{file_name}.{}.tmp",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or_default()
+    ));
+
+    match std::fs::write(&tmp_path, contents).and_then(|_| std::fs::rename(&tmp_path, path)) {
+        Ok(()) => Ok(()),
+        Err(err) => {
+            let _ = std::fs::remove_file(tmp_path);
+            Err(EditorProjectError::Io(err))
+        }
+    }
+}
+
+fn editor_asset_trash_file(project_dir: &Path, entry: &RegistryEntry) -> PathBuf {
+    project_dir.join(".acacia-cache/editor-trash").join(format!(
+        "{}-{}",
+        entry.id,
+        asset_name(&entry.path)
+    ))
+}
+
+fn open_project_dir_from_state(state: &EditorState) -> Result<PathBuf, EditorProjectError> {
+    if state.project_path().is_empty() {
+        return Err(EditorProjectError::NoOpenProject);
+    }
+
+    Ok(PathBuf::from(state.project_path()))
+}
+
+fn parse_asset_id(asset_id: &str) -> Result<AssetId, EditorProjectError> {
+    asset_id
+        .parse::<AssetId>()
+        .map_err(|_| EditorProjectError::AssetNotFound(asset_id.to_string()))
+}
+
+fn normalize_project_relative_path(path: &str) -> Result<String, EditorProjectError> {
+    let value = path.trim().replace('\\', "/");
+    if value.is_empty() || value.chars().any(char::is_control) {
+        return Err(EditorProjectError::InvalidProjectRelativePath(value));
+    }
+
+    let normalized = normalize_relative_components(&value)
+        .ok_or_else(|| EditorProjectError::InvalidProjectRelativePath(value.clone()))?;
+    if normalized
+        .split('/')
+        .next()
+        .is_some_and(|part| part.ends_with(':'))
+    {
+        return Err(EditorProjectError::InvalidProjectRelativePath(value));
+    }
+    Ok(normalized)
+}
+
+fn existing_project_relative_file(
+    project_dir: &Path,
+    relative_path: &str,
+) -> Result<(String, PathBuf), EditorProjectError> {
+    let normalized = normalize_project_relative_path(relative_path)?;
+    let candidate = project_dir.join(&normalized);
+    let project_root = project_dir.canonicalize()?;
+    let target = candidate.canonicalize()?;
+    if !target.starts_with(&project_root) {
+        return Err(EditorProjectError::InvalidProjectRelativePath(normalized));
+    }
+    Ok((normalized, candidate))
+}
+
+fn writable_project_relative_file(
+    project_dir: &Path,
+    relative_path: &str,
+) -> Result<(String, PathBuf), EditorProjectError> {
+    let normalized = normalize_project_relative_path(relative_path)?;
+    let candidate = project_dir.join(&normalized);
+    let project_root = project_dir.canonicalize()?;
+    let target = match candidate.canonicalize() {
+        Ok(target) => target,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            canonical_existing_parent(&candidate, &normalized)?
+        }
+        Err(err) => return Err(EditorProjectError::Io(err)),
+    };
+    if !target.starts_with(&project_root) {
+        return Err(EditorProjectError::InvalidProjectRelativePath(normalized));
+    }
+    Ok((normalized, candidate))
+}
+
+fn canonical_existing_parent(
+    candidate: &Path,
+    normalized: &str,
+) -> Result<PathBuf, EditorProjectError> {
+    let mut parent = candidate
+        .parent()
+        .ok_or_else(|| EditorProjectError::InvalidProjectRelativePath(normalized.to_string()))?;
+    loop {
+        match parent.canonicalize() {
+            Ok(path) => return Ok(path),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                parent = parent.parent().ok_or_else(|| {
+                    EditorProjectError::InvalidProjectRelativePath(normalized.to_string())
+                })?;
+            }
+            Err(err) => return Err(EditorProjectError::Io(err)),
+        }
+    }
+}
+
+fn normalize_asset_path(path: &str) -> Result<String, EditorProjectError> {
+    let value = path.trim().replace('\\', "/");
+    if value.is_empty() {
+        return Err(EditorProjectError::EmptyAssetPath);
+    }
+    if value.chars().any(char::is_control) {
+        return Err(EditorProjectError::InvalidAssetPath(value));
+    }
+
+    let normalized = normalize_relative_components(&value)
+        .ok_or_else(|| EditorProjectError::InvalidAssetPath(value.clone()))?;
+    if normalized
+        .split('/')
+        .next()
+        .is_some_and(|part| part.ends_with(':'))
+    {
+        return Err(EditorProjectError::InvalidAssetPath(value));
+    }
+    AssetKey::project(&normalized).map_err(|_| EditorProjectError::InvalidAssetPath(value))?;
+    Ok(normalized)
+}
+
+fn normalize_asset_file_name(name: &str) -> Result<String, EditorProjectError> {
+    let value = name.trim();
+    if value.is_empty()
+        || value == "."
+        || value == ".."
+        || value.contains('/')
+        || value.contains('\\')
+        || value.chars().any(char::is_control)
+        || value.ends_with(':')
+    {
+        return Err(EditorProjectError::InvalidAssetPath(value.to_string()));
+    }
+    Ok(value.to_string())
+}
+
+fn normalize_script_class_name(value: &str) -> Result<String, EditorProjectError> {
+    let value = value.trim();
+    let value = value.strip_suffix(".cs").unwrap_or(value);
+    if !is_valid_csharp_identifier(value) {
+        return Err(EditorProjectError::InvalidScriptName(value.to_string()));
+    }
+    Ok(value.to_string())
+}
+
+fn is_valid_csharp_identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first == '_' || first.is_ascii_alphabetic()) {
+        return false;
+    }
+    chars.all(|value| value == '_' || value.is_ascii_alphanumeric()) && !is_csharp_keyword(value)
+}
+
+fn project_script_namespace(project_name: &str) -> String {
+    let namespace = pascal_case(project_name);
+    if is_valid_csharp_identifier(&namespace) {
+        namespace
+    } else {
+        format!("Acacia{namespace}")
+    }
+}
+
+fn pascal_case(value: &str) -> String {
+    let mut out = String::new();
+    for part in value
+        .split(|value: char| !value.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+    {
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            out.push(first.to_ascii_uppercase());
+            out.extend(chars);
+        }
+    }
+    if out.is_empty() {
+        "AcaciaProject".to_string()
+    } else {
+        out
+    }
+}
+
+fn script_template(namespace: &str, class_name: &str) -> String {
+    format!(
+        r#"using Acacia.Engine;
+
+namespace {namespace}.Scripts;
+
+public class {class_name} : AcaciaScript, IStart, IUpdate
+{{
+    public void Start()
+    {{
+    }}
+
+    public void Update()
+    {{
+    }}
+}}
+"#
+    )
+}
+
+fn write_directory_build_props_if_available(project_dir: &Path) -> Result<(), EditorProjectError> {
+    let Some(paths) = resolve_engine_paths() else {
+        return Ok(());
+    };
+    scaffold::generate_directory_build_props(project_dir, &paths)?;
+    Ok(())
+}
+
+fn refresh_directory_build_props(project_dir: &Path) -> Result<(), EditorProjectError> {
+    if let Some(paths) = resolve_engine_paths() {
+        scaffold::generate_directory_build_props(project_dir, &paths)?;
+        return Ok(());
+    }
+    if project_dir.join("Directory.Build.props").exists() {
+        return Ok(());
+    }
+    Err(EditorProjectError::EnginePathsUnavailable)
+}
+
+fn resolve_engine_paths() -> Option<scaffold::EnginePaths> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
+        candidates.push(PathBuf::from(dir));
+    }
+
+    let workspace_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf);
+    if let Some(workspace) = workspace_path {
+        candidates.push(workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0"));
+        candidates.push(workspace.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"));
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe
+            .parent()
+            .and_then(Path::parent)
+            .map(|path| path.join("lib/dotnet"))
+        {
+            candidates.push(dir);
+        }
+    }
+
+    let engine_dll = candidates
+        .iter()
+        .map(|candidate| candidate.join("Acacia.Engine.dll"))
+        .find(|path| path.exists())?;
+
+    let source_generator_dll = candidates.iter().find_map(|candidate| {
+        [
+            candidate.join("Acacia.SourceGenerator.dll"),
+            candidate.join("analyzers/Acacia.SourceGenerator.dll"),
+        ]
+        .into_iter()
+        .find(|path| path.exists())
+    });
+
+    Some(scaffold::EnginePaths {
+        engine_dll,
+        source_generator_dll,
+    })
+}
+
+fn run_field_scanner(
+    csproj: &Path,
+    output_dir: &Path,
+    field_scan_output_dir: &Path,
+) -> Result<(), EditorProjectError> {
+    let assembly = output_dir.join(format!("{}.dll", managed_assembly_name(csproj)));
+    if !assembly.exists() {
+        return Err(EditorProjectError::DotnetBuildFailed(format!(
+            "compiled script assembly {} was not found",
+            assembly.display()
+        )));
+    }
+
+    let scanner_project = workspace_root().join("dotnet/Acacia/FieldScanner/FieldScanner.csproj");
+    if !scanner_project.exists() {
+        return Err(EditorProjectError::FieldScannerUnavailable(
+            scanner_project.display().to_string(),
+        ));
+    }
+
+    std::fs::create_dir_all(field_scan_output_dir)?;
+    let output = Command::new("dotnet")
+        .arg("run")
+        .arg("--project")
+        .arg(&scanner_project)
+        .arg("--")
+        .arg("--assembly")
+        .arg(&assembly)
+        .arg("--rust-output")
+        .arg(field_scan_output_dir)
+        .arg("--bin-output")
+        .arg(output_dir)
+        .output()
+        .map_err(|err| EditorProjectError::DotnetUnavailable(err.to_string()))?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    Err(EditorProjectError::FieldScannerFailed(format!(
+        "stdout: {}; stderr: {}",
+        stdout.trim(),
+        stderr.trim()
+    )))
+}
+
+fn managed_assembly_name(csproj: &Path) -> String {
+    let stem = csproj
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("GameAssembly");
+    let Ok(text) = std::fs::read_to_string(csproj) else {
+        return stem.to_string();
+    };
+    let Some(start) = text.find("<AssemblyName>") else {
+        return stem.to_string();
+    };
+    let value_start = start + "<AssemblyName>".len();
+    let Some(relative_end) = text[value_start..].find("</AssemblyName>") else {
+        return stem.to_string();
+    };
+    let value = text[value_start..value_start + relative_end].trim();
+    if value.is_empty() {
+        stem.to_string()
+    } else {
+        value.to_string()
+    }
+}
+
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf()
+}
+
+fn is_csharp_keyword(value: &str) -> bool {
+    matches!(
+        value,
+        "abstract"
+            | "as"
+            | "base"
+            | "bool"
+            | "break"
+            | "byte"
+            | "case"
+            | "catch"
+            | "char"
+            | "checked"
+            | "class"
+            | "const"
+            | "continue"
+            | "decimal"
+            | "default"
+            | "delegate"
+            | "do"
+            | "double"
+            | "else"
+            | "enum"
+            | "event"
+            | "explicit"
+            | "extern"
+            | "false"
+            | "finally"
+            | "fixed"
+            | "float"
+            | "for"
+            | "foreach"
+            | "goto"
+            | "if"
+            | "implicit"
+            | "in"
+            | "int"
+            | "interface"
+            | "internal"
+            | "is"
+            | "lock"
+            | "long"
+            | "namespace"
+            | "new"
+            | "null"
+            | "object"
+            | "operator"
+            | "out"
+            | "override"
+            | "params"
+            | "private"
+            | "protected"
+            | "public"
+            | "readonly"
+            | "ref"
+            | "return"
+            | "sbyte"
+            | "sealed"
+            | "short"
+            | "sizeof"
+            | "stackalloc"
+            | "static"
+            | "string"
+            | "struct"
+            | "switch"
+            | "this"
+            | "throw"
+            | "true"
+            | "try"
+            | "typeof"
+            | "uint"
+            | "ulong"
+            | "unchecked"
+            | "unsafe"
+            | "ushort"
+            | "using"
+            | "virtual"
+            | "void"
+            | "volatile"
+            | "while"
+    )
+}
+
+fn normalize_relative_components(value: &str) -> Option<String> {
+    let mut parts = Vec::new();
+    for component in Path::new(value).components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_str()?.to_string()),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+fn asset_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or(path)
+        .to_string()
+}
+
+fn infer_asset_kind(path: &str) -> &'static str {
+    match Path::new(path)
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+    {
+        "acacia" => "Scene",
+        "acacia-material" => "Material",
+        "acaciadata" => "Data",
+        "cs" => "Script",
+        "csproj" => "Script Project",
+        "sln" => "Solution",
+        _ => "Asset",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::EditorStateError;
+    use acacia_asset::ManifestEntry;
+    use acacia_node::{NodeHeader, NodeSettings};
+    use uuid::Uuid;
+
+    #[test]
+    fn open_created_project_populates_scene_and_assets() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let snapshot = state.snapshot();
+
+        assert_eq!(snapshot.project_name, "sample-project");
+        assert_eq!(snapshot.project_path, project_dir.display().to_string());
+        assert_eq!(snapshot.scene_nodes.len(), 1);
+        assert!(!snapshot.assets.is_empty());
+        assert!(snapshot
+            .viewport_status
+            .contains("assets/scenes/main.acacia"));
+    }
+
+    #[test]
+    fn open_accepts_manifest_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        let mut state = EditorState::default();
+
+        let info = open_project_into_state(&mut state, project_dir.join("acacia.toml")).unwrap();
+
+        assert_eq!(state.snapshot().project_name, "sample-project");
+        assert_eq!(info.project_dir, project_dir);
+    }
+
+    #[test]
+    fn open_rejects_startup_scene_outside_project() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"[project]
+name = "sample-project"
+
+[build]
+startup_scene = "../outside.acacia"
+"#,
+        )
+        .unwrap();
+        let mut state = EditorState::default();
+
+        let result = open_project_into_state(&mut state, &project_dir);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidProjectRelativePath(_))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_rejects_startup_scene_symlink_outside_project() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        let outside_scene = temp.path().join("outside.acacia");
+        std::fs::write(&outside_scene, "outside").unwrap();
+        std::os::unix::fs::symlink(
+            &outside_scene,
+            project_dir.join("assets/scenes/outside-link.acacia"),
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"[project]
+name = "sample-project"
+
+[build]
+startup_scene = "assets/scenes/outside-link.acacia"
+"#,
+        )
+        .unwrap();
+        let mut state = EditorState::default();
+
+        let result = open_project_into_state(&mut state, &project_dir);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidProjectRelativePath(_))
+        ));
+    }
+
+    #[test]
+    fn create_rejects_manifest_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = EditorState::default();
+
+        let result = create_project_into_state(&mut state, temp.path().join("acacia.toml"));
+
+        assert!(matches!(result, Err(EditorProjectError::InvalidPath(_))));
+    }
+
+    #[test]
+    fn save_project_scene_persists_node_edits() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let root_id = state.snapshot().scene_nodes[0].id.clone();
+        state.select_node(&root_id);
+        state.rename_selected_node("Player").unwrap();
+        save_project_scene_from_state(&state).unwrap();
+
+        let mut reopened = EditorState::default();
+        open_project_into_state(&mut reopened, &project_dir).unwrap();
+
+        assert_eq!(reopened.snapshot().scene_nodes[0].name, "Player");
+    }
+
+    #[test]
+    fn save_project_scene_rejects_invalid_root_count() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        state.set_scene_nodes(vec![
+            SceneNode::new(Uuid::new_v4().to_string(), "Root", "Node"),
+            SceneNode::new(Uuid::new_v4().to_string(), "Second Root", "Node"),
+        ]);
+        let result = save_project_scene_from_state(&state);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::State(
+                EditorStateError::InvalidRootCount(2)
+            ))
+        ));
+    }
+
+    #[test]
+    fn save_project_scene_rejects_escaped_scene_document_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let header = NodeHeader {
+            id: Uuid::new_v4(),
+            name: "Escaped Scene".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        };
+        state.set_scene_document("../outside.acacia", &header);
+        let result = save_project_scene_from_state(&state);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidProjectRelativePath(_))
+        ));
+        assert!(!temp.path().join("outside.acacia").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_project_scene_rejects_symlink_scene_document_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let outside_scene = temp.path().join("outside.acacia");
+        std::fs::write(&outside_scene, "outside").unwrap();
+        std::os::unix::fs::symlink(
+            &outside_scene,
+            project_dir.join("assets/scenes/outside-link.acacia"),
+        )
+        .unwrap();
+        let header = NodeHeader {
+            id: Uuid::new_v4(),
+            name: "Escaped Scene".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        };
+        state.set_scene_document("assets/scenes/outside-link.acacia", &header);
+        let result = save_project_scene_from_state(&state);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidProjectRelativePath(_))
+        ));
+        assert_eq!(std::fs::read_to_string(outside_scene).unwrap(), "outside");
+    }
+
+    #[test]
+    fn register_refresh_and_delete_project_asset_update_registry() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let registered = state
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap();
+
+        let mut reopened = EditorState::default();
+        open_project_into_state(&mut reopened, &project_dir).unwrap();
+        assert!(reopened
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.prefab"));
+
+        delete_project_asset(&mut reopened, &registered.id).unwrap();
+        refresh_project_assets(&mut reopened).unwrap();
+
+        assert!(!reopened
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.prefab"));
+    }
+
+    #[test]
+    fn register_project_asset_rejects_outside_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let result = register_project_asset(&mut state, "../outside.asset");
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidAssetPath(_))
+        ));
+    }
+
+    #[test]
+    fn register_project_asset_rejects_registry_unreadable_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+
+        assert!(matches!(
+            register_project_asset(&mut state, "assets/.."),
+            Err(EditorProjectError::InvalidAssetPath(_))
+        ));
+        assert!(matches!(
+            register_project_asset(&mut state, "bad\u{7}path.asset"),
+            Err(EditorProjectError::InvalidAssetPath(_))
+        ));
+
+        let mut reopened = EditorState::default();
+        open_project_into_state(&mut reopened, &project_dir).unwrap();
+    }
+
+    #[test]
+    fn register_project_asset_normalizes_dot_prefixes_without_escape() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        register_project_asset(&mut state, ".//foo.png").unwrap();
+        register_project_asset(&mut state, ".///bar.png").unwrap();
+        let snapshot = state.snapshot();
+
+        assert!(snapshot.assets.iter().any(|asset| asset.path == "foo.png"));
+        assert!(snapshot.assets.iter().any(|asset| asset.path == "bar.png"));
+        assert!(!snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path.starts_with('/')));
+    }
+
+    #[test]
+    fn register_project_asset_rejects_absolute_like_prefixes() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+
+        assert!(matches!(
+            register_project_asset(&mut state, "/tmp/foo.png"),
+            Err(EditorProjectError::InvalidAssetPath(_))
+        ));
+        assert!(matches!(
+            register_project_asset(&mut state, "C:/foo.png"),
+            Err(EditorProjectError::InvalidAssetPath(_))
+        ));
+    }
+
+    #[test]
+    fn delete_selected_project_asset_clears_stale_selection_status() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap()
+            .id
+            .clone();
+
+        state.select_asset(&asset_id);
+        delete_project_asset(&mut state, &asset_id).unwrap();
+        let snapshot = state.snapshot();
+
+        assert!(snapshot.selected_asset_id.is_empty());
+        assert_eq!(snapshot.viewport_status, "Asset selection cleared.");
+    }
+
+    #[test]
+    fn get_project_asset_by_path_uses_normalized_registry_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        register_project_asset(&mut state, ".//assets/custom/player.prefab").unwrap();
+        let asset = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(asset.path, "assets/custom/player.prefab");
+        assert_eq!(asset.name, "player.prefab");
+    }
+
+    #[test]
+    fn project_assets_report_import_lifecycle_state() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        let asset_path = project_dir.join("assets/custom/player.prefab");
+        std::fs::write(&asset_path, "prefab-v1").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+
+        let registered = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+            .unwrap()
+            .unwrap();
+        assert_eq!(registered.lifecycle_state, AssetLifecycleState::Registered);
+        assert!(registered.inspector_fields.iter().any(|field| {
+            field.group == "Import" && field.name == "State" && field.value == "Registered"
+        }));
+
+        let mut manifest = ImportManifest::new();
+        manifest.update(ManifestEntry {
+            asset_id: registered.id.parse().unwrap(),
+            source_hash: hash_file(&asset_path).unwrap(),
+            output_hash: "cached-prefab-v1".to_string(),
+            dependencies: Vec::new(),
+        });
+        std::fs::create_dir_all(project_dir.join(".acacia-cache")).unwrap();
+        std::fs::write(
+            project_dir.join(".acacia-cache/import.manifest"),
+            manifest.to_toml().unwrap(),
+        )
+        .unwrap();
+
+        refresh_project_assets(&mut state).unwrap();
+        let imported = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+            .unwrap()
+            .unwrap();
+        assert_eq!(imported.lifecycle_state, AssetLifecycleState::Imported);
+
+        std::fs::write(&asset_path, "prefab-v2").unwrap();
+        refresh_project_assets(&mut state).unwrap();
+        let stale = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+            .unwrap()
+            .unwrap();
+        assert_eq!(stale.lifecycle_state, AssetLifecycleState::ImportStale);
+
+        std::fs::remove_file(asset_path).unwrap();
+        refresh_project_assets(&mut state).unwrap();
+        let missing = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+            .unwrap()
+            .unwrap();
+        assert_eq!(missing.lifecycle_state, AssetLifecycleState::SourceMissing);
+    }
+
+    #[test]
+    fn project_assets_prefer_imports_manifest_over_legacy_manifest() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        let asset_path = project_dir.join("assets/custom/player.prefab");
+        std::fs::write(&asset_path, "prefab-v1").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let registered = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+            .unwrap()
+            .unwrap();
+
+        let mut legacy_manifest = ImportManifest::new();
+        legacy_manifest.update(ManifestEntry {
+            asset_id: registered.id.parse().unwrap(),
+            source_hash: "stale-hash".to_string(),
+            output_hash: "legacy-output".to_string(),
+            dependencies: Vec::new(),
+        });
+        let mut imports_manifest = ImportManifest::new();
+        imports_manifest.update(ManifestEntry {
+            asset_id: registered.id.parse().unwrap(),
+            source_hash: hash_file(&asset_path).unwrap(),
+            output_hash: "new-output".to_string(),
+            dependencies: Vec::new(),
+        });
+        std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
+        std::fs::write(
+            project_dir.join(".acacia-cache/import.manifest"),
+            legacy_manifest.to_toml().unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join(".acacia-cache/imports/import.manifest"),
+            imports_manifest.to_toml().unwrap(),
+        )
+        .unwrap();
+
+        refresh_project_assets(&mut state).unwrap();
+        let asset = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(asset.lifecycle_state, AssetLifecycleState::Imported);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn import_project_asset_rejects_symlink_source_outside_project() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let outside = temp.path().join("outside.txt");
+        std::fs::write(&outside, "outside").unwrap();
+        std::os::unix::fs::symlink(&outside, project_dir.join("assets/outside-link.txt")).unwrap();
+
+        let result = import_project_asset(&mut state, "assets/outside-link.txt", false);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidAssetPath(_))
+        ));
+    }
+
+    #[test]
+    fn reimport_stale_project_assets_deduplicates_subasset_sources() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/multi.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "v1").unwrap();
+        let primary_id = AssetId::new();
+        let subasset_id = AssetId::new();
+        let registry = registry_from_entries(vec![
+            RegistryEntry {
+                id: primary_id,
+                path: "assets/custom/multi.txt".to_string(),
+                key: AssetKey::project("assets/custom/multi.txt").ok(),
+                type_name: Some("TextAsset".to_string()),
+                file_id: None,
+            },
+            RegistryEntry {
+                id: subasset_id,
+                path: "assets/custom/multi.txt#child".to_string(),
+                key: AssetKey::project("assets/custom/multi.txt#child").ok(),
+                type_name: Some("SubAsset".to_string()),
+                file_id: None,
+            },
+        ])
+        .unwrap();
+        write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+        let mut manifest = ImportManifest::new();
+        for asset_id in [primary_id, subasset_id] {
+            manifest.update(ManifestEntry {
+                asset_id,
+                source_hash: "stale-hash".to_string(),
+                output_hash: "old-output".to_string(),
+                dependencies: Vec::new(),
+            });
+        }
+        std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
+        std::fs::write(
+            project_dir.join(".acacia-cache/imports/import.manifest"),
+            manifest.to_toml().unwrap(),
+        )
+        .unwrap();
+        refresh_project_assets(&mut state).unwrap();
+
+        let imported = reimport_stale_project_assets(&mut state).unwrap();
+
+        assert_eq!(imported.len(), 1);
+    }
+
+    #[test]
+    fn project_assets_resolve_import_pipeline_relative_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::write(project_dir.join("assets/player.prefab"), "prefab").unwrap();
+        register_project_asset(&mut state, "player.prefab").unwrap();
+
+        let asset = get_project_asset_by_path(&state, "player.prefab")
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(asset.lifecycle_state, AssetLifecycleState::Registered);
+    }
+
+    #[test]
+    fn import_project_asset_supports_forced_importer_selection() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/forced.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "forced").unwrap();
+
+        let outcome = import_project_asset_with_options(
+            &mut state,
+            "assets/custom/forced.txt",
+            ProjectImportOptions::new(false).with_importer("copy"),
+        )
+        .unwrap();
+
+        assert_eq!(outcome.importer_id, "copy");
+        assert!(state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/forced.txt"
+                && asset.lifecycle_state == AssetLifecycleState::Imported));
+    }
+
+    #[test]
+    fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/unsupported.binpack");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "unsupported").unwrap();
+
+        let result = import_project_asset(&mut state, "assets/custom/unsupported.binpack", false);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::AssetRegistry(
+                acacia_asset::AssetRegistryError::Import(_)
+            ))
+        ));
+        let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+        assert!(registry
+            .lookup_by_path("assets/custom/unsupported.binpack")
+            .is_none());
+    }
+
+    #[test]
+    fn project_open_ignores_malformed_import_manifest_cache() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        std::fs::write(
+            project_dir.join(".acacia-cache/import.manifest"),
+            "not = [toml",
+        )
+        .unwrap();
+        let mut state = EditorState::default();
+
+        open_project_into_state(&mut state, &project_dir).unwrap();
+
+        assert_eq!(state.snapshot().project_name, "sample-project");
+    }
+
+    #[test]
+    fn move_project_asset_moves_file_and_updates_registry() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap()
+            .id
+            .clone();
+
+        move_project_asset(&mut state, &asset_id, "assets/custom/enemy.prefab").unwrap();
+
+        assert!(!project_dir.join("assets/custom/player.prefab").exists());
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("assets/custom/enemy.prefab")).unwrap(),
+            "prefab"
+        );
+        assert!(state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/enemy.prefab"));
+
+        let mut reopened = EditorState::default();
+        open_project_into_state(&mut reopened, &project_dir).unwrap();
+        assert!(reopened
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/enemy.prefab"));
+    }
+
+    #[test]
+    fn move_project_asset_updates_same_source_subassets() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/multi.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "multi").unwrap();
+        let primary_id = AssetId::new();
+        let subasset_id = AssetId::new();
+        let registry = registry_from_entries(vec![
+            RegistryEntry {
+                id: primary_id,
+                path: "assets/custom/multi.txt".to_string(),
+                key: AssetKey::project("assets/custom/multi.txt").ok(),
+                type_name: Some("TextAsset".to_string()),
+                file_id: None,
+            },
+            RegistryEntry {
+                id: subasset_id,
+                path: "assets/custom/multi.txt#child".to_string(),
+                key: AssetKey::project("assets/custom/multi.txt#child").ok(),
+                type_name: Some("GeneratedTextAsset".to_string()),
+                file_id: None,
+            },
+        ])
+        .unwrap();
+        write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+        refresh_project_assets(&mut state).unwrap();
+
+        move_project_asset_journaled(
+            &mut state,
+            &primary_id.to_string(),
+            "assets/custom/renamed.txt",
+        )
+        .unwrap();
+
+        assert!(!project_dir.join("assets/custom/multi.txt").exists());
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("assets/custom/renamed.txt")).unwrap(),
+            "multi"
+        );
+        assert!(state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/renamed.txt"));
+        assert!(state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/renamed.txt#child"));
+        assert!(!state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/multi.txt#child"));
+    }
+
+    #[test]
+    fn move_project_asset_creates_missing_target_folders() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap()
+            .id
+            .clone();
+
+        move_project_asset(&mut state, &asset_id, "assets/new-folder/enemy.prefab").unwrap();
+
+        assert!(!project_dir.join("assets/custom/player.prefab").exists());
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("assets/new-folder/enemy.prefab")).unwrap(),
+            "prefab"
+        );
+        assert!(state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/new-folder/enemy.prefab"));
+    }
+
+    #[test]
+    fn move_project_asset_rejects_duplicate_target() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        std::fs::write(project_dir.join("assets/custom/player.prefab"), "player").unwrap();
+        std::fs::write(project_dir.join("assets/custom/enemy.prefab"), "enemy").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        register_project_asset(&mut state, "assets/custom/enemy.prefab").unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap()
+            .id
+            .clone();
+
+        let result = move_project_asset(&mut state, &asset_id, "assets/custom/enemy.prefab");
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::AssetPathExists(_))
+        ));
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("assets/custom/player.prefab")).unwrap(),
+            "player"
+        );
+    }
+
+    #[test]
+    fn asset_file_move_batch_rolls_back_completed_moves_on_failure() {
+        let temp = tempfile::tempdir().unwrap();
+        let first_source = temp.path().join("first.txt");
+        let first_target = temp.path().join("moved/first.txt");
+        let second_source = temp.path().join("second.txt");
+        let second_target = temp.path().join("existing.txt");
+        std::fs::write(&first_source, "first").unwrap();
+        std::fs::write(&second_source, "second").unwrap();
+        std::fs::write(&second_target, "existing").unwrap();
+
+        let result = apply_asset_file_moves([
+            AssetFileMove {
+                from: first_source.clone(),
+                to: first_target.clone(),
+            },
+            AssetFileMove {
+                from: second_source.clone(),
+                to: second_target.clone(),
+            },
+        ]);
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::AssetPathExists(_))
+        ));
+        assert_eq!(std::fs::read_to_string(&first_source).unwrap(), "first");
+        assert!(!first_target.exists());
+        assert_eq!(std::fs::read_to_string(&second_source).unwrap(), "second");
+        assert_eq!(std::fs::read_to_string(&second_target).unwrap(), "existing");
+    }
+
+    #[test]
+    fn rename_project_asset_keeps_parent_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap()
+            .id
+            .clone();
+
+        rename_project_asset(&mut state, &asset_id, "hero.prefab").unwrap();
+
+        assert!(project_dir.join("assets/custom/hero.prefab").exists());
+        assert!(state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/hero.prefab"));
+    }
+
+    #[test]
+    fn delete_project_asset_removes_file_when_present() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap()
+            .id
+            .clone();
+
+        delete_project_asset(&mut state, &asset_id).unwrap();
+
+        assert!(!project_dir.join("assets/custom/player.prefab").exists());
+        assert!(
+            get_project_asset_by_path(&state, "assets/custom/player.prefab")
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn delete_project_asset_removes_same_source_subassets() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/multi.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "multi").unwrap();
+        let primary_id = AssetId::new();
+        let subasset_id = AssetId::new();
+        let registry = registry_from_entries(vec![
+            RegistryEntry {
+                id: primary_id,
+                path: "assets/custom/multi.txt".to_string(),
+                key: AssetKey::project("assets/custom/multi.txt").ok(),
+                type_name: Some("TextAsset".to_string()),
+                file_id: None,
+            },
+            RegistryEntry {
+                id: subasset_id,
+                path: "assets/custom/multi.txt#child".to_string(),
+                key: AssetKey::project("assets/custom/multi.txt#child").ok(),
+                type_name: Some("GeneratedTextAsset".to_string()),
+                file_id: None,
+            },
+        ])
+        .unwrap();
+        write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+        refresh_project_assets(&mut state).unwrap();
+
+        let operation =
+            delete_project_asset_journaled(&mut state, &primary_id.to_string()).unwrap();
+
+        assert!(!asset_path.exists());
+        assert!(!state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/multi.txt"));
+        assert!(!state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/multi.txt#child"));
+
+        operation.undo().unwrap();
+        let reopened_registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+        let paths = reopened_registry
+            .all_entries()
+            .iter()
+            .map(|entry| entry.path.as_str())
+            .collect::<Vec<_>>();
+        assert!(asset_path.exists());
+        assert!(paths.contains(&"assets/custom/multi.txt"));
+        assert!(paths.contains(&"assets/custom/multi.txt#child"));
+    }
+
+    #[test]
+    fn create_project_script_asset_creates_file_and_registry_entry() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_script_asset(&mut state, "PlayerController").unwrap();
+        let script_path = project_dir.join("assets/scripts/PlayerController.cs");
+
+        assert!(script_path.exists());
+        assert!(std::fs::read_to_string(&script_path)
+            .unwrap()
+            .contains("class PlayerController"));
+        assert!(state
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/scripts/PlayerController.cs"));
+        assert!(state.snapshot().are_scripts_dirty);
+    }
+
+    #[test]
+    fn create_project_script_asset_rejects_invalid_name() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let result = create_project_script_asset(&mut state, "bad/name");
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidScriptName(_))
+        ));
+    }
+
+    #[test]
+    fn create_project_script_asset_rejects_repeated_extension() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let result = create_project_script_asset(&mut state, "Player.cs.cs");
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidScriptName(_))
+        ));
+        assert!(!project_dir.join("assets/scripts/Player.cs").exists());
+    }
+
+    #[test]
+    fn create_project_script_asset_rejects_csharp_keywords() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let result = create_project_script_asset(&mut state, "class");
+
+        assert!(matches!(
+            result,
+            Err(EditorProjectError::InvalidScriptName(_))
+        ));
+        assert!(!project_dir.join("assets/scripts/class.cs").exists());
+    }
+
+    #[test]
+    fn script_namespace_from_project_name_is_csharp_valid() {
+        assert_eq!(project_script_namespace("123-project"), "Acacia123Project");
+        assert_eq!(project_script_namespace("sample-project"), "SampleProject");
+    }
+}

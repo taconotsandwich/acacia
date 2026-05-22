@@ -1,0 +1,1546 @@
+use std::path::Path;
+
+use crate::{
+    project::{self, EditorProjectError, LoadedProjectInfo},
+    state::{EditorPanelSnapshot, EditorState},
+};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorCommandStatus {
+    Succeeded,
+    Failed,
+    NoOp,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorCommandErrorKind {
+    Project,
+    State,
+    Asset,
+    Validation,
+    ExternalTool,
+    Io,
+    Unknown,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorRefreshHint {
+    Scene,
+    Assets,
+    Inspector,
+    Console,
+    History,
+    Project,
+    Jobs,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EditorCommandResult {
+    pub status: EditorCommandStatus,
+    pub message: String,
+    pub source: String,
+    pub error_kind: Option<EditorCommandErrorKind>,
+    pub refresh_hints: Vec<EditorRefreshHint>,
+}
+
+impl EditorCommandResult {
+    pub fn succeeded(
+        message: impl Into<String>,
+        source: impl Into<String>,
+        refresh_hints: Vec<EditorRefreshHint>,
+    ) -> Self {
+        Self {
+            status: EditorCommandStatus::Succeeded,
+            message: message.into(),
+            source: source.into(),
+            error_kind: None,
+            refresh_hints,
+        }
+    }
+
+    pub fn failed(
+        message: impl Into<String>,
+        source: impl Into<String>,
+        error_kind: EditorCommandErrorKind,
+        refresh_hints: Vec<EditorRefreshHint>,
+    ) -> Self {
+        Self {
+            status: EditorCommandStatus::Failed,
+            message: message.into(),
+            source: source.into(),
+            error_kind: Some(error_kind),
+            refresh_hints,
+        }
+    }
+
+    pub fn no_op(
+        message: impl Into<String>,
+        source: impl Into<String>,
+        refresh_hints: Vec<EditorRefreshHint>,
+    ) -> Self {
+        Self {
+            status: EditorCommandStatus::NoOp,
+            message: message.into(),
+            source: source.into(),
+            error_kind: None,
+            refresh_hints,
+        }
+    }
+
+    pub fn is_success(&self) -> bool {
+        self.status == EditorCommandStatus::Succeeded
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub struct EditorJobId(u64);
+
+impl EditorJobId {
+    pub fn as_u64(self) -> u64 {
+        self.0
+    }
+
+    pub fn from_u64(value: u64) -> Self {
+        Self(value)
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorJobKind {
+    OpenProject,
+    SaveScene,
+    ImportAssets,
+    BuildScripts,
+    Custom(String),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorJobStatus {
+    Queued,
+    Running,
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EditorJobSnapshot {
+    pub id: EditorJobId,
+    pub kind: EditorJobKind,
+    pub label: String,
+    pub status: EditorJobStatus,
+    pub progress_percent: u8,
+    pub message: String,
+    pub error_kind: Option<EditorCommandErrorKind>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorJobOperation {
+    NoOp,
+    SaveScene,
+    BuildScripts,
+    ImportAsset(String),
+    ReimportAsset(String),
+    ReimportStaleAssets,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EditorJobRequest {
+    pub kind: EditorJobKind,
+    pub label: String,
+    pub operation: EditorJobOperation,
+}
+
+impl EditorJobRequest {
+    pub fn new(kind: EditorJobKind, label: impl Into<String>) -> Self {
+        Self {
+            kind,
+            label: label.into(),
+            operation: EditorJobOperation::NoOp,
+        }
+    }
+
+    pub fn with_operation(mut self, operation: EditorJobOperation) -> Self {
+        self.operation = operation;
+        self
+    }
+}
+
+#[derive(Debug, Default)]
+struct AssetOperationJournal {
+    undo_stack: Vec<project::AssetFilesystemOperation>,
+    redo_stack: Vec<project::AssetFilesystemOperation>,
+}
+
+impl AssetOperationJournal {
+    fn push(&mut self, operation: project::AssetFilesystemOperation) {
+        self.undo_stack.push(operation);
+        self.redo_stack.clear();
+    }
+
+    fn undo_if_matches(&mut self, label: Option<&str>) -> Result<bool, EditorProjectError> {
+        let Some(label) = label else {
+            return Ok(false);
+        };
+        let Some(operation) = self.undo_stack.last() else {
+            return Ok(false);
+        };
+        if operation.label != label {
+            return Ok(false);
+        }
+        let operation = operation.clone();
+        operation.undo()?;
+        let operation = self
+            .undo_stack
+            .pop()
+            .expect("last operation checked above should exist");
+        self.redo_stack.push(operation);
+        Ok(true)
+    }
+
+    fn redo_if_matches(&mut self, label: Option<&str>) -> Result<bool, EditorProjectError> {
+        let Some(label) = label else {
+            return Ok(false);
+        };
+        let Some(operation) = self.redo_stack.last() else {
+            return Ok(false);
+        };
+        if operation.label != label {
+            return Ok(false);
+        }
+        let operation = operation.clone();
+        operation.redo()?;
+        let operation = self
+            .redo_stack
+            .pop()
+            .expect("last operation checked above should exist");
+        self.undo_stack.push(operation);
+        Ok(true)
+    }
+}
+
+#[derive(Debug)]
+pub struct EditorService {
+    state: EditorState,
+    jobs: Vec<EditorJobSnapshot>,
+    job_operations: Vec<(EditorJobId, EditorJobOperation)>,
+    asset_journal: AssetOperationJournal,
+    next_job_id: u64,
+}
+
+impl Default for EditorService {
+    fn default() -> Self {
+        Self {
+            state: EditorState::default(),
+            jobs: Vec::new(),
+            job_operations: Vec::new(),
+            asset_journal: AssetOperationJournal::default(),
+            next_job_id: 1,
+        }
+    }
+}
+
+impl EditorService {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn from_state(state: EditorState) -> Self {
+        Self {
+            state,
+            ..Self::default()
+        }
+    }
+
+    pub fn open_project(
+        path: impl AsRef<Path>,
+    ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
+        let mut state = EditorState::default();
+        let project = project::open_project_into_state(&mut state, path)?;
+        Ok((Self::from_state(state), project))
+    }
+
+    pub fn create_project(
+        path: impl AsRef<Path>,
+    ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
+        let mut state = EditorState::default();
+        let project = project::create_project_into_state(&mut state, path)?;
+        Ok((Self::from_state(state), project))
+    }
+
+    pub fn snapshot(&self) -> EditorPanelSnapshot {
+        self.state.snapshot()
+    }
+
+    pub fn jobs(&self) -> Vec<EditorJobSnapshot> {
+        self.jobs.clone()
+    }
+
+    pub fn enqueue_job(&mut self, kind: EditorJobKind, label: impl Into<String>) -> EditorJobId {
+        self.enqueue_job_request(EditorJobRequest::new(kind, label))
+    }
+
+    pub fn enqueue_job_request(&mut self, request: EditorJobRequest) -> EditorJobId {
+        let id = EditorJobId(self.next_job_id);
+        self.next_job_id += 1;
+        let label = request.label;
+        self.jobs.push(EditorJobSnapshot {
+            id,
+            kind: request.kind,
+            label: label.clone(),
+            status: EditorJobStatus::Queued,
+            progress_percent: 0,
+            message: format!("Queued {label}."),
+            error_kind: None,
+        });
+        self.job_operations.push((id, request.operation));
+        id
+    }
+
+    pub fn run_next_job(&mut self) -> EditorCommandResult {
+        let Some(id) = self
+            .jobs
+            .iter()
+            .find(|job| job.status == EditorJobStatus::Queued)
+            .map(|job| job.id)
+        else {
+            return EditorCommandResult::no_op(
+                "No queued jobs.",
+                "jobs",
+                vec![EditorRefreshHint::Jobs],
+            );
+        };
+        self.run_job(id)
+    }
+
+    pub fn run_job(&mut self, id: EditorJobId) -> EditorCommandResult {
+        let Some(status) = self
+            .jobs
+            .iter()
+            .find(|job| job.id == id)
+            .map(|job| job.status.clone())
+        else {
+            return EditorCommandResult::failed(
+                format!("Job {} was not found.", id.as_u64()),
+                "jobs",
+                EditorCommandErrorKind::Validation,
+                vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+            );
+        };
+
+        match status {
+            EditorJobStatus::Queued => {
+                let started = self.start_job(id);
+                if started.status != EditorCommandStatus::Succeeded {
+                    return started;
+                }
+            }
+            EditorJobStatus::Running => {}
+            EditorJobStatus::Succeeded | EditorJobStatus::Failed | EditorJobStatus::Cancelled => {
+                return EditorCommandResult::no_op(
+                    format!("Job {} is already terminal.", id.as_u64()),
+                    "jobs",
+                    vec![EditorRefreshHint::Jobs],
+                );
+            }
+        }
+
+        let operation = self.job_operation(id);
+        let result = match operation {
+            EditorJobOperation::NoOp => {
+                self.update_job_progress(id, 100, "Job completed.");
+                EditorCommandResult::succeeded(
+                    "Job completed.",
+                    "jobs",
+                    vec![EditorRefreshHint::Jobs],
+                )
+            }
+            EditorJobOperation::SaveScene => self.save_scene(),
+            EditorJobOperation::BuildScripts => self.build_scripts(),
+            EditorJobOperation::ImportAsset(path) => self.import_asset(&path),
+            EditorJobOperation::ReimportAsset(asset_id) => self.reimport_asset(&asset_id),
+            EditorJobOperation::ReimportStaleAssets => self.reimport_stale_assets(),
+        };
+
+        if self
+            .jobs
+            .iter()
+            .any(|job| job.id == id && job.status == EditorJobStatus::Cancelled)
+        {
+            return EditorCommandResult::no_op(
+                format!("Job {} was cancelled.", id.as_u64()),
+                "jobs",
+                vec![EditorRefreshHint::Jobs],
+            );
+        }
+
+        match result.status {
+            EditorCommandStatus::Succeeded | EditorCommandStatus::NoOp => {
+                let operation_refresh_hints = result.refresh_hints.clone();
+                let message = if result.message.is_empty() {
+                    "Job completed.".to_string()
+                } else {
+                    result.message.clone()
+                };
+                let mut completed = self.complete_job(id, message);
+                merge_refresh_hints(&mut completed.refresh_hints, operation_refresh_hints);
+                completed
+            }
+            EditorCommandStatus::Failed => {
+                let operation_refresh_hints = result.refresh_hints;
+                let mut failed = self.fail_job(
+                    id,
+                    result
+                        .error_kind
+                        .clone()
+                        .unwrap_or(EditorCommandErrorKind::Unknown),
+                    result.message,
+                );
+                merge_refresh_hints(&mut failed.refresh_hints, operation_refresh_hints);
+                failed
+            }
+        }
+    }
+
+    pub fn start_job(&mut self, id: EditorJobId) -> EditorCommandResult {
+        let Some(job) = self.job_mut(id) else {
+            return EditorCommandResult::failed(
+                format!("Job {} was not found.", id.as_u64()),
+                "jobs",
+                EditorCommandErrorKind::Validation,
+                vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+            );
+        };
+        if job.status != EditorJobStatus::Queued {
+            return EditorCommandResult::no_op(
+                format!("Job {} is not queued.", id.as_u64()),
+                "jobs",
+                vec![EditorRefreshHint::Jobs],
+            );
+        }
+
+        job.status = EditorJobStatus::Running;
+        job.message = format!("Running {}.", job.label);
+        EditorCommandResult::succeeded(
+            format!("Started job {}.", id.as_u64()),
+            "jobs",
+            vec![EditorRefreshHint::Jobs],
+        )
+    }
+
+    pub fn update_job_progress(
+        &mut self,
+        id: EditorJobId,
+        progress_percent: u8,
+        message: impl Into<String>,
+    ) -> EditorCommandResult {
+        let Some(job) = self.job_mut(id) else {
+            return EditorCommandResult::failed(
+                format!("Job {} was not found.", id.as_u64()),
+                "jobs",
+                EditorCommandErrorKind::Validation,
+                vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+            );
+        };
+        if job.status != EditorJobStatus::Running {
+            return EditorCommandResult::no_op(
+                format!("Job {} is not running.", id.as_u64()),
+                "jobs",
+                vec![EditorRefreshHint::Jobs],
+            );
+        }
+
+        job.progress_percent = progress_percent.min(100);
+        job.message = message.into();
+        EditorCommandResult::succeeded(
+            format!("Updated job {}.", id.as_u64()),
+            "jobs",
+            vec![EditorRefreshHint::Jobs],
+        )
+    }
+
+    pub fn complete_job(
+        &mut self,
+        id: EditorJobId,
+        message: impl Into<String>,
+    ) -> EditorCommandResult {
+        let Some(job) = self.job_mut(id) else {
+            return EditorCommandResult::failed(
+                format!("Job {} was not found.", id.as_u64()),
+                "jobs",
+                EditorCommandErrorKind::Validation,
+                vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+            );
+        };
+        if !matches!(
+            job.status,
+            EditorJobStatus::Queued | EditorJobStatus::Running
+        ) {
+            return EditorCommandResult::no_op(
+                format!("Job {} is already terminal.", id.as_u64()),
+                "jobs",
+                vec![EditorRefreshHint::Jobs],
+            );
+        }
+
+        job.status = EditorJobStatus::Succeeded;
+        job.progress_percent = 100;
+        job.message = message.into();
+        job.error_kind = None;
+        EditorCommandResult::succeeded(
+            format!("Completed job {}.", id.as_u64()),
+            "jobs",
+            vec![EditorRefreshHint::Jobs],
+        )
+    }
+
+    pub fn fail_job(
+        &mut self,
+        id: EditorJobId,
+        error_kind: EditorCommandErrorKind,
+        message: impl Into<String>,
+    ) -> EditorCommandResult {
+        let Some(job) = self.job_mut(id) else {
+            return EditorCommandResult::failed(
+                format!("Job {} was not found.", id.as_u64()),
+                "jobs",
+                EditorCommandErrorKind::Validation,
+                vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+            );
+        };
+        if !matches!(
+            job.status,
+            EditorJobStatus::Queued | EditorJobStatus::Running
+        ) {
+            return EditorCommandResult::no_op(
+                format!("Job {} is already terminal.", id.as_u64()),
+                "jobs",
+                vec![EditorRefreshHint::Jobs],
+            );
+        }
+
+        let message = message.into();
+        job.status = EditorJobStatus::Failed;
+        job.message = message.clone();
+        job.error_kind = Some(error_kind.clone());
+        EditorCommandResult::failed(
+            message,
+            "jobs",
+            error_kind,
+            vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+        )
+    }
+
+    pub fn cancel_job(&mut self, id: EditorJobId) -> EditorCommandResult {
+        let Some(job) = self.job_mut(id) else {
+            return EditorCommandResult::failed(
+                format!("Job {} was not found.", id.as_u64()),
+                "jobs",
+                EditorCommandErrorKind::Validation,
+                vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+            );
+        };
+        if !matches!(
+            job.status,
+            EditorJobStatus::Queued | EditorJobStatus::Running
+        ) {
+            return EditorCommandResult::no_op(
+                format!("Job {} is already terminal.", id.as_u64()),
+                "jobs",
+                vec![EditorRefreshHint::Jobs],
+            );
+        }
+
+        job.status = EditorJobStatus::Cancelled;
+        job.message = format!("Cancelled {}.", job.label);
+        EditorCommandResult::succeeded(
+            format!("Cancelled job {}.", id.as_u64()),
+            "jobs",
+            vec![EditorRefreshHint::Jobs],
+        )
+    }
+
+    pub fn select_node(&mut self, id: &str) -> EditorCommandResult {
+        self.state.select_node(id);
+        EditorCommandResult::succeeded(
+            "Node selection updated.",
+            "editor",
+            vec![
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn select_asset(&mut self, id: &str) -> EditorCommandResult {
+        self.state.select_asset(id);
+        EditorCommandResult::succeeded(
+            "Asset selection updated.",
+            "editor",
+            vec![
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn refresh_assets(&mut self) -> EditorCommandResult {
+        match project::refresh_project_assets(&mut self.state) {
+            Ok(()) => EditorCommandResult::succeeded(
+                "Asset registry refreshed.",
+                "assets",
+                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+            ),
+            Err(err) => self.report_project_error("Asset refresh failed", "assets", err),
+        }
+    }
+
+    pub fn register_asset(&mut self, path: &str) -> EditorCommandResult {
+        let result = project::register_project_asset(&mut self.state, path);
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Registered asset {path}."),
+                "assets",
+                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+            ),
+            Err(err) => self.report_project_error("Asset register failed", "assets", err),
+        }
+    }
+
+    pub fn register_managed_asset_output(
+        &mut self,
+        asset_id: &str,
+        path: &str,
+        type_name: &str,
+    ) -> EditorCommandResult {
+        let result =
+            project::register_managed_project_asset(&mut self.state, asset_id, path, type_name);
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Registered managed asset {path}."),
+                "assets",
+                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+            ),
+            Err(err) => self.report_project_error("Managed asset register failed", "assets", err),
+        }
+    }
+
+    pub fn register_managed_asset_outputs(
+        &mut self,
+        outputs: &[project::ManagedProjectAssetOutput],
+    ) -> EditorCommandResult {
+        let result = project::register_managed_project_assets(&mut self.state, outputs);
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                "Registered managed asset outputs.",
+                "assets",
+                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+            ),
+            Err(err) => self.report_project_error("Managed asset register failed", "assets", err),
+        }
+    }
+
+    pub fn import_asset(&mut self, path: &str) -> EditorCommandResult {
+        self.import_asset_with_options(path, false, None)
+    }
+
+    pub fn import_asset_with_options(
+        &mut self,
+        path: &str,
+        force: bool,
+        importer_id: Option<&str>,
+    ) -> EditorCommandResult {
+        let mut options = project::ProjectImportOptions::new(force);
+        if let Some(importer_id) = importer_id {
+            options = options.with_importer(importer_id);
+        }
+        match project::import_project_asset_with_options(&mut self.state, path, options) {
+            Ok(outcome) => EditorCommandResult::succeeded(
+                format!(
+                    "Imported asset {path} with importer {}.",
+                    outcome.importer_id
+                ),
+                "assets",
+                vec![
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::Jobs,
+                ],
+            ),
+            Err(err) => self.report_project_error("Asset import failed", "assets", err),
+        }
+    }
+
+    pub fn reimport_asset(&mut self, asset_id: &str) -> EditorCommandResult {
+        match project::reimport_project_asset(&mut self.state, asset_id) {
+            Ok(_) => EditorCommandResult::succeeded(
+                format!("Reimported asset {asset_id}."),
+                "assets",
+                vec![
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::Jobs,
+                ],
+            ),
+            Err(err) => self.report_project_error("Asset reimport failed", "assets", err),
+        }
+    }
+
+    pub fn reimport_stale_assets(&mut self) -> EditorCommandResult {
+        match project::reimport_stale_project_assets(&mut self.state) {
+            Ok(imported) => {
+                let status = if imported.is_empty() {
+                    EditorCommandStatus::NoOp
+                } else {
+                    EditorCommandStatus::Succeeded
+                };
+                EditorCommandResult {
+                    status,
+                    message: format!("Reimported {} stale assets.", imported.len()),
+                    source: "assets".to_string(),
+                    error_kind: None,
+                    refresh_hints: vec![
+                        EditorRefreshHint::Assets,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::Jobs,
+                    ],
+                }
+            }
+            Err(err) => self.report_project_error("Stale asset reimport failed", "assets", err),
+        }
+    }
+
+    pub fn delete_selected_asset(&mut self) -> EditorCommandResult {
+        let asset_id = self.snapshot().selected_asset_id;
+        self.delete_asset(&asset_id)
+    }
+
+    pub fn rename_asset(&mut self, asset_id: &str, new_name: &str) -> EditorCommandResult {
+        match project::rename_project_asset_journaled(&mut self.state, asset_id, new_name) {
+            Ok(operation) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                    EditorCommandResult::succeeded(
+                        format!("Renamed asset {asset_id}."),
+                        "assets",
+                        refresh_hints,
+                    )
+                } else {
+                    EditorCommandResult::no_op(
+                        format!("Asset {asset_id} already has that name."),
+                        "assets",
+                        refresh_hints,
+                    )
+                }
+            }
+            Err(err) => self.report_project_error("Asset rename failed", "assets", err),
+        }
+    }
+
+    pub fn move_asset(&mut self, asset_id: &str, target_path: &str) -> EditorCommandResult {
+        match project::move_project_asset_journaled(&mut self.state, asset_id, target_path) {
+            Ok(operation) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                    EditorCommandResult::succeeded(
+                        format!("Moved asset {asset_id}."),
+                        "assets",
+                        refresh_hints,
+                    )
+                } else {
+                    EditorCommandResult::no_op(
+                        format!("Asset {asset_id} already at {target_path}."),
+                        "assets",
+                        refresh_hints,
+                    )
+                }
+            }
+            Err(err) => self.report_project_error("Asset move failed", "assets", err),
+        }
+    }
+
+    pub fn delete_asset(&mut self, asset_id: &str) -> EditorCommandResult {
+        match project::delete_project_asset_journaled(&mut self.state, asset_id) {
+            Ok(operation) => {
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                }
+                EditorCommandResult::succeeded(
+                    "Deleted selected asset.",
+                    "assets",
+                    vec![
+                        EditorRefreshHint::Assets,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                )
+            }
+            Err(err) => self.report_project_error("Asset delete failed", "assets", err),
+        }
+    }
+
+    pub fn open_selected_asset(&mut self) -> EditorCommandResult {
+        let snapshot = self.snapshot();
+        if let Some(asset) = snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.id == snapshot.selected_asset_id)
+        {
+            self.state
+                .report_info(format!("Selected asset path: {}", asset.path), "assets");
+            return EditorCommandResult::succeeded(
+                format!("Selected asset path: {}", asset.path),
+                "assets",
+                vec![EditorRefreshHint::Console],
+            );
+        }
+        EditorCommandResult::no_op(
+            "No asset selected.",
+            "assets",
+            vec![EditorRefreshHint::Console],
+        )
+    }
+
+    pub fn create_script_asset(&mut self, script_name: &str) -> EditorCommandResult {
+        let result = project::create_project_script_asset(&mut self.state, script_name);
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Created C# script {script_name}."),
+                "scripting",
+                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+            ),
+            Err(err) => self.report_project_error("Script create failed", "scripting", err),
+        }
+    }
+
+    pub fn build_scripts(&mut self) -> EditorCommandResult {
+        match project::build_project_scripts(&mut self.state) {
+            Ok(()) => EditorCommandResult::succeeded(
+                "C# scripts built.",
+                "scripting",
+                vec![EditorRefreshHint::Console],
+            ),
+            Err(err) => self.report_project_error("Script build failed", "scripting", err),
+        }
+    }
+
+    pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
+        let result = self.state.attach_script_to_selected_node(script_name);
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Attached script {script_name}."),
+                "scripting",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Script attach failed: {err}");
+                self.state.report_error(&message, "scripting");
+                EditorCommandResult::failed(
+                    message,
+                    "scripting",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console],
+                )
+            }
+        }
+    }
+
+    pub fn activate_tool(&mut self, id: &str) -> EditorCommandResult {
+        self.state.activate_tool(id);
+        EditorCommandResult::succeeded(
+            format!("Activated tool {id}."),
+            "toolbar",
+            vec![EditorRefreshHint::Console, EditorRefreshHint::History],
+        )
+    }
+
+    pub fn clear_console(&mut self) -> EditorCommandResult {
+        self.state.clear_console();
+        EditorCommandResult::succeeded(
+            "Console cleared.",
+            "console",
+            vec![EditorRefreshHint::Console],
+        )
+    }
+
+    pub fn create_scene_node(&mut self) -> EditorCommandResult {
+        self.state.create_scene_node();
+        EditorCommandResult::succeeded(
+            "Created scene node.",
+            "hierarchy",
+            vec![
+                EditorRefreshHint::Scene,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
+        self.state.duplicate_selected_node();
+        EditorCommandResult::succeeded(
+            "Duplicated selected node.",
+            "hierarchy",
+            vec![
+                EditorRefreshHint::Scene,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn delete_selected_node(&mut self) -> EditorCommandResult {
+        self.state.delete_selected_node();
+        EditorCommandResult::succeeded(
+            "Deleted selected node.",
+            "hierarchy",
+            vec![
+                EditorRefreshHint::Scene,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn rename_selected_node(&mut self, name: &str) -> EditorCommandResult {
+        match self.state.rename_selected_node(name) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Renamed selected node to {name}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Rename failed: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console],
+                )
+            }
+        }
+    }
+
+    pub fn flush_selected_node_inspector(
+        &mut self,
+        name: &str,
+        position: &str,
+        rotation: &str,
+        scale: &str,
+    ) -> EditorCommandResult {
+        if self.snapshot().selected_node_id.is_empty() {
+            return EditorCommandResult::no_op(
+                "No selected node inspector to flush.",
+                "inspector",
+                vec![],
+            );
+        }
+
+        let result = self
+            .state
+            .flush_selected_node_inspector(name, position, rotation, scale);
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                "Flushed selected node inspector.",
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Pending inspector edit blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
+    pub fn save_scene(&mut self) -> EditorCommandResult {
+        let result = project::save_project_scene_from_state(&self.state);
+        match result {
+            Ok(()) => {
+                self.state.mark_scene_saved();
+                EditorCommandResult::succeeded(
+                    "Scene saved.",
+                    "project",
+                    vec![EditorRefreshHint::Scene, EditorRefreshHint::Console],
+                )
+            }
+            Err(err) => self.report_project_error("Save failed", "project", err),
+        }
+    }
+
+    pub fn undo(&mut self) -> EditorCommandResult {
+        let asset_label = self.state.next_undo_label().map(str::to_string);
+        match self.asset_journal.undo_if_matches(asset_label.as_deref()) {
+            Ok(_) => {
+                self.state.undo();
+            }
+            Err(err) => return self.report_project_error("Undo failed", "history", err),
+        }
+        EditorCommandResult::succeeded(
+            "Undo requested.",
+            "history",
+            vec![
+                EditorRefreshHint::Scene,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn redo(&mut self) -> EditorCommandResult {
+        let asset_label = self.state.next_redo_label().map(str::to_string);
+        match self.asset_journal.redo_if_matches(asset_label.as_deref()) {
+            Ok(_) => {
+                self.state.redo();
+            }
+            Err(err) => return self.report_project_error("Redo failed", "history", err),
+        }
+        EditorCommandResult::succeeded(
+            "Redo requested.",
+            "history",
+            vec![
+                EditorRefreshHint::Scene,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    fn job_mut(&mut self, id: EditorJobId) -> Option<&mut EditorJobSnapshot> {
+        self.jobs.iter_mut().find(|job| job.id == id)
+    }
+
+    fn job_operation(&self, id: EditorJobId) -> EditorJobOperation {
+        self.job_operations
+            .iter()
+            .find(|(job_id, _)| *job_id == id)
+            .map(|(_, operation)| operation.clone())
+            .unwrap_or(EditorJobOperation::NoOp)
+    }
+
+    fn report_project_error(
+        &mut self,
+        prefix: &str,
+        source: &'static str,
+        err: EditorProjectError,
+    ) -> EditorCommandResult {
+        let kind = project_error_kind(&err);
+        let message = format!("{prefix}: {err}");
+        self.state.report_error(&message, source);
+        EditorCommandResult::failed(message, source, kind, vec![EditorRefreshHint::Console])
+    }
+}
+
+fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
+    match err {
+        EditorProjectError::State(_) => EditorCommandErrorKind::State,
+        EditorProjectError::AssetRegistry(_)
+        | EditorProjectError::AssetNotFound(_)
+        | EditorProjectError::EmptyAssetPath
+        | EditorProjectError::InvalidAssetPath(_)
+        | EditorProjectError::AssetPathExists(_) => EditorCommandErrorKind::Asset,
+        EditorProjectError::InvalidPath(_)
+        | EditorProjectError::EmptyPath
+        | EditorProjectError::InvalidProjectRelativePath(_)
+        | EditorProjectError::InvalidScriptName(_)
+        | EditorProjectError::ScriptExists(_) => EditorCommandErrorKind::Validation,
+        EditorProjectError::EnginePathsUnavailable
+        | EditorProjectError::DotnetBuildFailed(_)
+        | EditorProjectError::FieldScannerFailed(_)
+        | EditorProjectError::FieldScannerUnavailable(_)
+        | EditorProjectError::DotnetUnavailable(_) => EditorCommandErrorKind::ExternalTool,
+        EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
+        EditorProjectError::Manifest(_)
+        | EditorProjectError::Project(_)
+        | EditorProjectError::Node(_)
+        | EditorProjectError::NoOpenProject
+        | EditorProjectError::NoStartupScene => EditorCommandErrorKind::Project,
+    }
+}
+
+fn merge_refresh_hints(target: &mut Vec<EditorRefreshHint>, source: Vec<EditorRefreshHint>) {
+    for hint in source {
+        if !target.contains(&hint) {
+            target.push(hint);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn service_runs_queued_noop_jobs() {
+        let mut service = EditorService::new();
+        let job_id = service.enqueue_job_request(EditorJobRequest::new(
+            EditorJobKind::Custom("noop".to_string()),
+            "No-op",
+        ));
+
+        let result = service.run_next_job();
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert_eq!(service.jobs()[0].id, job_id);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Succeeded);
+        assert_eq!(service.jobs()[0].progress_percent, 100);
+    }
+
+    #[test]
+    fn service_run_job_executes_save_scene_operation() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let root_id = service.snapshot().scene_nodes[0].id.clone();
+        service.select_node(&root_id);
+        service.rename_selected_node("Player");
+        let job_id = service.enqueue_job_request(
+            EditorJobRequest::new(EditorJobKind::SaveScene, "Save scene")
+                .with_operation(EditorJobOperation::SaveScene),
+        );
+
+        let result = service.run_job(job_id);
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Jobs));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Scene));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Succeeded);
+        assert!(!service.snapshot().is_scene_dirty);
+
+        let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
+        assert_eq!(reopened.snapshot().scene_nodes[0].name, "Player");
+    }
+
+    #[test]
+    fn service_run_job_reports_operation_failures() {
+        let mut service = EditorService::new();
+        let job_id = service.enqueue_job_request(
+            EditorJobRequest::new(EditorJobKind::SaveScene, "Save scene")
+                .with_operation(EditorJobOperation::SaveScene),
+        );
+
+        let result = service.run_job(job_id);
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Failed);
+        assert_eq!(
+            service.jobs()[0].error_kind,
+            Some(EditorCommandErrorKind::Project)
+        );
+    }
+
+    #[test]
+    fn service_run_job_respects_cancelled_jobs() {
+        let mut service = EditorService::new();
+        let job_id = service.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
+        service.start_job(job_id);
+        service.cancel_job(job_id);
+
+        let result = service.run_job(job_id);
+
+        assert_eq!(result.status, EditorCommandStatus::NoOp);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Cancelled);
+    }
+
+    #[test]
+    fn service_imports_and_reimports_assets() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/data.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "v1").unwrap();
+
+        let imported = service.import_asset("assets/custom/data.txt");
+
+        assert_eq!(imported.status, EditorCommandStatus::Succeeded);
+        let asset = service
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.path == "assets/custom/data.txt")
+            .unwrap();
+        assert_eq!(asset.kind, "TextAsset");
+        assert_eq!(
+            asset.lifecycle_state,
+            crate::state::AssetLifecycleState::Imported
+        );
+        assert!(project_dir
+            .join(".acacia-cache/imports")
+            .join(format!("{}.bin", asset.id))
+            .exists());
+
+        std::fs::write(&asset_path, "v2").unwrap();
+        service.refresh_assets();
+        let stale = service
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.path == "assets/custom/data.txt")
+            .unwrap();
+        assert_eq!(
+            stale.lifecycle_state,
+            crate::state::AssetLifecycleState::ImportStale
+        );
+
+        let reimported = service.reimport_asset(&stale.id);
+        assert_eq!(reimported.status, EditorCommandStatus::Succeeded);
+        let refreshed = service
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.path == "assets/custom/data.txt")
+            .unwrap();
+        assert_eq!(
+            refreshed.lifecycle_state,
+            crate::state::AssetLifecycleState::Imported
+        );
+    }
+
+    #[test]
+    fn service_runs_import_asset_jobs() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/job.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "job").unwrap();
+        let job_id = service.enqueue_job_request(
+            EditorJobRequest::new(EditorJobKind::ImportAssets, "Import job asset").with_operation(
+                EditorJobOperation::ImportAsset("assets/custom/job.txt".to_string()),
+            ),
+        );
+
+        let result = service.run_job(job_id);
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Succeeded);
+        assert!(service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/job.txt"
+                && asset.lifecycle_state == crate::state::AssetLifecycleState::Imported));
+    }
+
+    #[test]
+    fn service_reimports_stale_assets() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/stale.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "v1").unwrap();
+        service.import_asset("assets/custom/stale.txt");
+
+        std::fs::write(&asset_path, "v2").unwrap();
+        service.refresh_assets();
+        let result = service.reimport_stale_assets();
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/stale.txt"
+                && asset.lifecycle_state == crate::state::AssetLifecycleState::Imported));
+    }
+
+    #[test]
+    fn service_undo_redo_restores_renamed_asset_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/player.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "player").unwrap();
+        service.register_asset("assets/custom/player.txt");
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.txt")
+            .unwrap()
+            .id
+            .clone();
+
+        let renamed = service.rename_asset(&asset_id, "hero.txt");
+        assert_eq!(renamed.status, EditorCommandStatus::Succeeded);
+        assert!(!project_dir.join("assets/custom/player.txt").exists());
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("assets/custom/hero.txt")).unwrap(),
+            "player"
+        );
+
+        let undone = service.undo();
+        assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+        assert!(project_dir.join("assets/custom/player.txt").exists());
+        assert!(!project_dir.join("assets/custom/hero.txt").exists());
+        assert!(service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.txt"));
+
+        let redone = service.redo();
+        assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+        assert!(project_dir.join("assets/custom/hero.txt").exists());
+        assert!(!project_dir.join("assets/custom/player.txt").exists());
+    }
+
+    #[test]
+    fn service_noop_asset_move_does_not_block_previous_undo() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/player.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "player").unwrap();
+        service.register_asset("assets/custom/player.txt");
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.txt")
+            .unwrap()
+            .id
+            .clone();
+
+        let renamed = service.rename_asset(&asset_id, "hero.txt");
+        assert_eq!(renamed.status, EditorCommandStatus::Succeeded);
+        let moved = service.move_asset(&asset_id, "assets/custom/hero.txt");
+        assert_eq!(moved.status, EditorCommandStatus::NoOp);
+
+        let undone = service.undo();
+        assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+        assert!(project_dir.join("assets/custom/player.txt").exists());
+        assert!(!project_dir.join("assets/custom/hero.txt").exists());
+        assert!(service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.txt"));
+    }
+
+    #[test]
+    fn service_undo_redo_restores_deleted_asset_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/delete-me.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "delete-me").unwrap();
+        service.register_asset("assets/custom/delete-me.txt");
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/delete-me.txt")
+            .unwrap()
+            .id
+            .clone();
+
+        let deleted = service.delete_asset(&asset_id);
+        assert_eq!(deleted.status, EditorCommandStatus::Succeeded);
+        assert!(!asset_path.exists());
+        assert!(!service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+
+        let undone = service.undo();
+        assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+        assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "delete-me");
+        assert!(service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+
+        let redone = service.redo();
+        assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+        assert!(!asset_path.exists());
+    }
+
+    #[test]
+    fn service_asset_undo_conflicts_leave_state_unchanged() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_path = project_dir.join("assets/custom/conflict.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "original").unwrap();
+        service.register_asset("assets/custom/conflict.txt");
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/conflict.txt")
+            .unwrap()
+            .id
+            .clone();
+
+        service.delete_asset(&asset_id);
+        std::fs::write(&asset_path, "conflict").unwrap();
+        let undone = service.undo();
+
+        assert_eq!(undone.status, EditorCommandStatus::Failed);
+        assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "conflict");
+        assert!(!service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/conflict.txt"));
+    }
+
+    #[test]
+    fn service_jobs_track_queue_progress_and_completion() {
+        let mut service = EditorService::new();
+
+        let job_id = service.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
+        assert_eq!(job_id.as_u64(), 1);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Queued);
+
+        let started = service.start_job(job_id);
+        assert_eq!(started.status, EditorCommandStatus::Succeeded);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Running);
+
+        let progressed = service.update_job_progress(job_id, 42, "Compiling scripts.");
+        assert_eq!(progressed.status, EditorCommandStatus::Succeeded);
+        assert_eq!(service.jobs()[0].progress_percent, 42);
+        assert_eq!(service.jobs()[0].message, "Compiling scripts.");
+
+        let completed = service.complete_job(job_id, "Scripts built.");
+        assert_eq!(completed.status, EditorCommandStatus::Succeeded);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Succeeded);
+        assert_eq!(service.jobs()[0].progress_percent, 100);
+        assert_eq!(service.jobs()[0].message, "Scripts built.");
+    }
+
+    #[test]
+    fn service_jobs_report_missing_and_terminal_transitions() {
+        let mut service = EditorService::new();
+        let missing = service.start_job(EditorJobId(404));
+        assert_eq!(missing.status, EditorCommandStatus::Failed);
+        assert_eq!(missing.error_kind, Some(EditorCommandErrorKind::Validation));
+
+        let job_id = service.enqueue_job(EditorJobKind::ImportAssets, "Import assets");
+        let cancelled = service.cancel_job(job_id);
+        assert_eq!(cancelled.status, EditorCommandStatus::Succeeded);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Cancelled);
+
+        let restart = service.start_job(job_id);
+        assert_eq!(restart.status, EditorCommandStatus::NoOp);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Cancelled);
+    }
+
+    #[test]
+    fn service_jobs_capture_failures() {
+        let mut service = EditorService::new();
+        let job_id = service.enqueue_job(EditorJobKind::Custom("scan".to_string()), "Scan assets");
+
+        let failed = service.fail_job(
+            job_id,
+            EditorCommandErrorKind::ExternalTool,
+            "Scanner failed.",
+        );
+
+        assert_eq!(failed.status, EditorCommandStatus::Failed);
+        assert_eq!(service.jobs()[0].status, EditorJobStatus::Failed);
+        assert_eq!(
+            service.jobs()[0].error_kind,
+            Some(EditorCommandErrorKind::ExternalTool)
+        );
+        assert_eq!(service.jobs()[0].message, "Scanner failed.");
+    }
+
+    #[test]
+    fn service_create_edit_save_and_reopen_round_trip() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let root_id = service.snapshot().scene_nodes[0].id.clone();
+
+        service.select_node(&root_id);
+        let result = service.rename_selected_node("Player");
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+        assert!(service.snapshot().is_scene_dirty);
+
+        let result = service.save_scene();
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(!service.snapshot().is_scene_dirty);
+
+        let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
+        assert_eq!(reopened.snapshot().scene_nodes[0].name, "Player");
+    }
+
+    #[test]
+    fn service_reports_failed_asset_registration() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+
+        let result = service.register_asset("../outside.asset");
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Asset));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+        assert!(service.snapshot().console_entries.iter().any(|entry| {
+            entry.source == "assets" && entry.message.starts_with("Asset register failed:")
+        }));
+    }
+
+    #[test]
+    fn service_reports_noop_for_empty_inspector_flush() {
+        let mut service = EditorService::new();
+
+        let result = service.flush_selected_node_inspector("", "", "", "");
+
+        assert_eq!(result.status, EditorCommandStatus::NoOp);
+        assert!(!result.is_success());
+    }
+}
