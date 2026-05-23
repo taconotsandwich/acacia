@@ -1076,25 +1076,24 @@ fn parse_tmx_data(
     let mut gids = Vec::new();
 
     match encoding.as_str() {
-        "csv" | "" => {
-            // Read text content or <tile> children
+        "csv" => {
             let content = read_text_content(reader, b"data")?;
-            if !content.trim().is_empty() {
-                for tok in content.split(',') {
-                    let t = tok.trim();
-                    if !t.is_empty() {
-                        let g: u32 = t.parse().map_err(|_| TiledParseError::InvalidValue {
-                            field: "tile gid".to_string(),
-                            value: t.to_string(),
-                        })?;
-                        gids.push(g);
-                    }
+            for tok in content.split(',') {
+                let t = tok.trim();
+                if !t.is_empty() {
+                    let g: u32 = t.parse().map_err(|_| TiledParseError::InvalidValue {
+                        field: "tile gid".to_string(),
+                        value: t.to_string(),
+                    })?;
+                    gids.push(g);
                 }
-            } else {
-                // No encoding — <tile gid="N"/> children consumed by read_text_content already won't work
-                // Re-approach: if CSV content is empty it means XML tile children were used (unusual).
-                // Return empty for now; caller checks length.
             }
+        }
+        "" => {
+            // No encoding attribute: the data is either CSV text or a sequence
+            // of `<tile gid="N"/>` child elements. Peek at the first non-empty
+            // event to decide which path to take.
+            gids = parse_tmx_data_unencoded(reader)?;
         }
         "base64" => {
             let content = read_text_content(reader, b"data")?;
@@ -1568,6 +1567,98 @@ fn decode_base64_tile_data(
         .chunks_exact(4)
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect())
+}
+
+/// Parse `<data>` content when no encoding attribute is present.
+///
+/// Tiled can write either:
+/// - CSV text: `1,0,2,0,...` (rare — older Tiled used this with no encoding attr)
+/// - `<tile gid="N"/>` child elements (the more common no-encoding form)
+///
+/// This function reads events until `</data>` and decides based on the first
+/// significant event: a `Text`/`CData` event with non-whitespace content means
+/// CSV; an `Empty`/`Start` event for `<tile>` means XML children.
+fn parse_tmx_data_unencoded(reader: &mut Reader<&[u8]>) -> Result<Vec<u32>, TiledParseError> {
+    let mut gids: Vec<u32> = Vec::new();
+    let mut csv_buf = String::new();
+    let mut mode: Option<bool> = None; // Some(true) = csv, Some(false) = xml tiles
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Text(e)) => {
+                let text = e
+                    .decode()
+                    .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+                if !text.trim().is_empty() {
+                    // Non-whitespace text: CSV mode.
+                    mode = Some(true);
+                    csv_buf.push_str(&text);
+                }
+            }
+            Ok(Event::CData(e)) => {
+                let text = e
+                    .decode()
+                    .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+                if !text.trim().is_empty() {
+                    mode = Some(true);
+                    csv_buf.push_str(&text);
+                }
+            }
+            Ok(Event::Empty(ref e)) if e.name().as_ref() == b"tile" => {
+                mode = Some(false);
+                let mut gid = 0u32;
+                for attr in e.attributes() {
+                    let attr = attr?;
+                    if attr.key.as_ref() == b"gid" {
+                        let val = attr
+                            .unescape_value()
+                            .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+                        gid = val.parse().unwrap_or(0);
+                    }
+                }
+                gids.push(gid);
+            }
+            Ok(Event::Start(ref e)) if e.name().as_ref() == b"tile" => {
+                mode = Some(false);
+                let mut gid = 0u32;
+                for attr in e.attributes() {
+                    let attr = attr?;
+                    if attr.key.as_ref() == b"gid" {
+                        let val = attr
+                            .unescape_value()
+                            .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+                        gid = val.parse().unwrap_or(0);
+                    }
+                }
+                gids.push(gid);
+                skip_element(reader)?;
+            }
+            Ok(Event::Start(_)) => {
+                skip_element(reader)?;
+            }
+            Ok(Event::End(ref e)) if e.name().as_ref() == b"data" => break,
+            Ok(Event::Eof) => break,
+            Err(err) => return Err(TiledParseError::Xml(err.to_string())),
+            _ => {}
+        }
+    }
+
+    if mode == Some(true) {
+        // CSV path: parse the accumulated text.
+        gids.clear();
+        for tok in csv_buf.split(',') {
+            let t = tok.trim();
+            if !t.is_empty() {
+                let g: u32 = t.parse().map_err(|_| TiledParseError::InvalidValue {
+                    field: "tile gid".to_string(),
+                    value: t.to_string(),
+                })?;
+                gids.push(g);
+            }
+        }
+    }
+
+    Ok(gids)
 }
 
 /// Read all text content until the closing `end_tag`, consuming any nested
@@ -2243,5 +2334,33 @@ mod tests {
             "all three layers should have distinct ids, got: {ids:?}"
         );
         assert!(ids.iter().all(|&id| id != 0), "no id should remain 0");
+    }
+
+    // ── Fix 2: <tile gid="N"/> XML children in <data> ───────────────────────
+
+    #[test]
+    fn tmx_tile_element_children_in_data_with_no_encoding() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<map tiledversion="0.9.0" orientation="orthogonal" renderorder="right-down"
+     width="2" height="2" tilewidth="16" tileheight="16" infinite="0">
+    <layer id="1" name="Ground" width="2" height="2">
+        <data>
+            <tile gid="3"/>
+            <tile gid="1"/>
+            <tile gid="0"/>
+            <tile gid="2"/>
+        </data>
+    </layer>
+</map>"#;
+        let map = from_tmx_str(xml).unwrap();
+        assert_eq!(map.layers.len(), 1);
+        let Layer::Tile(ref layer) = map.layers[0] else {
+            panic!("expected tile layer");
+        };
+        assert_eq!(
+            layer.data,
+            vec![3u32, 1, 0, 2],
+            "tile element gids should be collected in order"
+        );
     }
 }
