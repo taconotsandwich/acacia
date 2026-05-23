@@ -138,6 +138,10 @@ impl Plugin for ReplicationPlugin {
         app.add_resource(ReplicationTicks::new());
         app.add_resource(ReplicationAcks::new());
         app.add_resource(ClientAckCursor::new());
+        // W8.5 fix A4: cache encode_full output per (entity, component) so
+        // unchanged rows skip re-encoding each tick. See
+        // `replication/systems.rs::EncodeFullCache`.
+        app.add_resource(crate::replication::systems::EncodeFullCache::new());
 
         // Build & install the registry.
         let mut registry = ReplicationRegistry::new();

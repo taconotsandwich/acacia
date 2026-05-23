@@ -313,6 +313,48 @@ impl<I> Clone for ServerInputHandler<I> {
 
 impl<I: Send + Sync + 'static> Resource for ServerInputHandler<I> {}
 
+/// W8.5 fix A9: client-side disconnect handler for the prediction module.
+///
+/// When the server connection drops we (a) drop any unacked inputs from the
+/// local `InputBuffer` so reconciliation does not re-send stale predictions
+/// after reconnect, and (b) clear `PredictionConfig.server_conn` so
+/// subsequent `net_predict_system` calls become local-only until a fresh
+/// connection installs a new server id.
+///
+/// Generic over `I: NetMessage + Clone` so it matches the buffer type the
+/// `PredictionPlugin<S>` installs.
+pub fn net_predict_handle_disconnect<I>(world: &mut acacia_ecs::World)
+where
+    I: Send + Sync + 'static,
+{
+    let lost_server: bool = {
+        let server_conn = world
+            .get_resource::<PredictionConfig>()
+            .and_then(|c| c.server_conn);
+        let Some(server_conn) = server_conn else {
+            return;
+        };
+        match world.read_events::<crate::core::net::NetEvent>() {
+            Some(events) => events.iter().any(|ev| {
+                matches!(ev, crate::core::net::NetEvent::Disconnected { conn, .. } if *conn == server_conn)
+            }),
+            None => false,
+        }
+    };
+    if !lost_server {
+        return;
+    }
+    // Clear the in-flight input buffer so reconnect starts clean.
+    if let Some(buf) = world.get_resource_mut::<InputBuffer<I>>() {
+        // No public `clear`, so reconstruct in place.
+        let cap = buf.capacity();
+        *buf = InputBuffer::<I>::with_capacity(cap);
+    }
+    if let Some(cfg) = world.get_resource_mut::<PredictionConfig>() {
+        cfg.server_conn = None;
+    }
+}
+
 /// Drain the per-tick `NetInbox<InputEnvelope<I>>` on the server. Each
 /// drained envelope is dispatched to the registered
 /// [`ServerInputHandler<I>`] (a no-op by default).

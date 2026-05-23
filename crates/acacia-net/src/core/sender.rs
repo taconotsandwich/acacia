@@ -75,10 +75,11 @@ impl<T: NetMessage> Sender<T> {
 
     /// Send `msg` to every currently-known connection.
     ///
-    /// Tentative-tier placement (5h §Stable vs Tentative): the broadcast
-    /// surface may move to `Net::broadcast::<T>` or to a
-    /// replication-internal helper after W4. Until then, this is the only
-    /// broadcast affordance.
+    /// **W8.5: promoted from Tentative to Stable.** The dogfood pass (W8)
+    /// found that broadcast is the natural editor-sync verb and the
+    /// only one for the C# `Network.Broadcast<T>` facade. The placement
+    /// on `Sender<T>` stays for now -- a top-level `Net::broadcast::<T>`
+    /// duplicate is W9+ scope.
     pub fn broadcast(&self, msg: T) -> Result<(), NetError> {
         let bytes = codec::encode::<T>(self.kind, &msg)?;
         self.runtime.send(NetCommand::Broadcast {

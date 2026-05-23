@@ -12,8 +12,32 @@ use serde::{Deserialize, Serialize};
 #[repr(u8)]
 pub enum ChannelKind {
     /// Ordered, guaranteed, head-of-line. QUIC: bidirectional stream.
+    ///
+    /// **Cross-type ordering caveat (W8.5 A7).** Ordering is **per-message-type**:
+    /// each registered `T` gets its own QUIC stream. Two messages of
+    /// different types sent in sequence on the same engine thread may
+    /// arrive at the receiver in *either* order. Consumers porting from
+    /// TCP / WebSocket / "single ordered stream" mental models are often
+    /// surprised here -- the editor-livesync dogfood (W8) hit this when
+    /// a `Spawn` and a `Move` for the same entity arrived out of order.
+    ///
+    /// If cross-type ordering matters, use one of:
+    ///
+    /// 1. A single wrapper message that carries an enum payload (every
+    ///    variant rides the same stream).
+    /// 2. Manual sequence numbers + a re-orderer on the receive side.
+    /// 3. The same `Sender<T>` (typed) for every message you need
+    ///    ordered together -- two `Sender<T>` instances for different `T`
+    ///    share **nothing** at the stream level.
+    ///
+    /// The same caveat applies to `ReliableUnordered` (each `T` rides
+    /// short-lived streams keyed by type id).
     ReliableOrdered = 0,
     /// Guaranteed, unordered. QUIC: short-lived streams.
+    ///
+    /// Same per-type stream caveat as `ReliableOrdered`. Unordered does
+    /// not mean "one shared firehose"; each `T` is its own delivery
+    /// lane.
     ReliableUnordered = 1,
     /// Fire-and-forget. QUIC: datagram.
     Unreliable = 2,

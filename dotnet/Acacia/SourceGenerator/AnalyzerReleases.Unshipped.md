@@ -10,3 +10,4 @@ ACACIA005 | Acacia.Usage | Error | Script class must be top-level and non-generi
 ACACIA101 | Acacia.Networking | Error | Unsupported [NetMessage] field type
 ACACIA102 | Acacia.Networking | Error | [ServerRpc] / [ClientRpc] methods must return void
 ACACIA103 | Acacia.Networking | Warning | [ServerOnly] / [ClientOnly] requires AcaciaScript
+ACACIA104 | Acacia.Networking | Error | Unsupported [ServerRpc] / [ClientRpc] parameter type

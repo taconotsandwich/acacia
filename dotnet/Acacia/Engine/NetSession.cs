@@ -44,6 +44,11 @@ public sealed class NetSession : IDisposable
     private bool _isClient;
     private bool _isHost;
 
+    // W8.5 fix A2: when non-zero, this is the handle returned by
+    // `acacia_net_standalone_create`; Dispose calls
+    // `acacia_net_standalone_destroy` on it.
+    private ulong _standaloneHandle;
+
     private readonly HashSet<ClientId> _connections = new();
     private IReadOnlyCollection<ClientId>? _connectionsView;
 
@@ -82,6 +87,79 @@ public sealed class NetSession : IDisposable
         var session = new NetSession();
         NetPump.Register(session);
         return session;
+    }
+
+    /// <summary>
+    /// W8.5 fix A2: bootstrap a self-contained session backed by a minimal
+    /// in-proc <c>App + World</c> and <c>NetPlugin</c>. Intended for samples,
+    /// harnesses, and integration tests that want to exercise the network
+    /// surface *without* the full engine runtime hosting the world pointer.
+    /// </summary>
+    /// <remarks>
+    /// <para>Production games continue to drive the engine runtime; the runtime
+    /// installs the world pointer through its existing path. A
+    /// <see cref="NetSession"/> built here is the *only* world-installer on
+    /// this thread for its lifetime.</para>
+    /// <para>The returned session must be driven with <see cref="Tick"/> each
+    /// frame (the FFI is single-threaded same-thread). <see cref="Dispose"/>
+    /// tears down the standalone App and clears the world pointer.</para>
+    /// <para>Pass <paramref name="listenAddress"/> to start a server; pass
+    /// <c>null</c> for a client-only build (call <see cref="StartClient"/>
+    /// to dial after construction).</para>
+    /// </remarks>
+    public static NetSession CreateStandalone(string? listenAddress = null)
+    {
+        var session = new NetSession();
+        ulong handle = 0;
+        unsafe
+        {
+            uint status;
+            if (listenAddress == null)
+            {
+                status = NativeMethods.acacia_net_standalone_create(
+                    mode: 0, addr_ptr: IntPtr.Zero, addr_len: 0, out_handle: (IntPtr)(&handle));
+            }
+            else
+            {
+                byte[] utf8 = Encoding.UTF8.GetBytes(listenAddress);
+                fixed (byte* ptr = utf8)
+                {
+                    status = NativeMethods.acacia_net_standalone_create(
+                        mode: 1, addr_ptr: (IntPtr)ptr, addr_len: utf8.Length,
+                        out_handle: (IntPtr)(&handle));
+                }
+            }
+            NetStatus.ThrowIfError(status, "acacia_net_standalone_create");
+        }
+        session._standaloneHandle = handle;
+        if (listenAddress != null)
+        {
+            lock (session._stateLock)
+            {
+                session._isServer = true;
+            }
+        }
+        NetPump.Register(session);
+        return session;
+    }
+
+    /// <summary>
+    /// W8.5 fix A2: drive one schedule tick. Standalone sessions need this
+    /// to advance the network plugin's pumps. Runtime-hosted sessions are
+    /// driven by the engine's per-frame `ScriptBridge.InvokeSwapEvents`
+    /// and do not need to call this.
+    /// </summary>
+    public void Tick()
+    {
+        ThrowIfDisposed();
+        if (_standaloneHandle != 0)
+        {
+            uint status = NativeMethods.acacia_net_standalone_tick(_standaloneHandle);
+            if (status != 0) NetStatus.ConsumeAndIgnoreLastError();
+        }
+        // After the App update, drain the C# managed pumps (events + inboxes).
+        DrainEvents();
+        DrainInboxes();
     }
 
     // -----------------------------------------------------------------------
@@ -526,11 +604,29 @@ public sealed class NetSession : IDisposable
         _disposed = true;
         try
         {
+            // W8.5 fix A10: drive a graceful close on every known connection
+            // before tearing down. `Stop` walks `_connections` and issues
+            // `acacia_net_disconnect`, which routes through QUIC's
+            // `connection.close(...)` so the peer observes `RemoteClose`
+            // rather than `Lost("timed out")`.
             Stop();
         }
         catch
         {
             // Best-effort.
+        }
+        // W8.5 fix A2: tear down the standalone runtime if we installed one.
+        if (_standaloneHandle != 0)
+        {
+            try
+            {
+                _ = NativeMethods.acacia_net_standalone_destroy(_standaloneHandle);
+            }
+            catch
+            {
+                // Best-effort; ignore loader/teardown errors.
+            }
+            _standaloneHandle = 0;
         }
         NetPump.Unregister(this);
         ClientConnected = null;
@@ -868,13 +964,14 @@ public sealed class NetException : Exception
 // type-id, channel, encode, and decode delegates land in the dispatch table
 // before any user code runs.
 //
-// Until the generator ships, the registry exposes a hand-callable
-// fallback path that hashes a fully-qualified type name (matching the
-// Rust convention) and uses a minimal binary serializer good enough for
-// integration tests; the generator overrides this once it loads.
+// W8.5 fix A1: this type is now `public` (was `internal`) so the generator
+// emitted into a *consumer* assembly can call `Register<T>` without needing
+// `[InternalsVisibleTo]`. The previous visibility forced
+// `Network.Send<UserType>` to throw because the consumer-side generator
+// could not register its codec.
 // ---------------------------------------------------------------------------
 
-internal static class NetTypeRegistry
+public static class NetTypeRegistry
 {
     private sealed class Entry
     {
@@ -928,11 +1025,31 @@ internal static class NetTypeRegistry
 
         // Mirror the registration on the Rust side so the inbox materialises
         // and the type id <-> channel binding is recorded.
-        uint sendStatus = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
-        // Idempotent on the Rust side; only fail loudly for non-Conflict.
-        if (sendStatus != 0 && sendStatus != (uint)NetError.Conflict)
+        //
+        // W8.5 fix A1: this path now runs from a generator-emitted module
+        // initializer in *every* consuming assembly — including bare
+        // `dotnet test` hosts where the native `acacia_net` cdylib is not
+        // resolvable. Swallow the loader exceptions so module-initialization
+        // does not break the entire assembly's type system.
+        try
         {
-            NetStatus.ConsumeAndIgnoreLastError();
+            uint sendStatus = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
+            // Idempotent on the Rust side; only fail loudly for non-Conflict.
+            if (sendStatus != 0 && sendStatus != (uint)NetError.Conflict)
+            {
+                NetStatus.ConsumeAndIgnoreLastError();
+            }
+        }
+        catch (DllNotFoundException)
+        {
+            // No native library available (typical for `dotnet test` hosts);
+            // the managed registration still succeeded so OnMessage<T> /
+            // Send<T> can fail-soft with a clear message later.
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // Same as above, but for an aging cdylib that does not yet
+            // export every symbol the engine references.
         }
     }
 

@@ -104,6 +104,17 @@ impl Net {
         let _ = self.runtime.send(NetCommand::Disconnect(conn));
     }
 
+    /// W8.5 fix A5: cancel a pending `connect`. If the handshake has not
+    /// yet completed the in-flight attempt is dropped; if it has, this is
+    /// equivalent to `disconnect`. Reconnect loops that issue a fresh
+    /// `connect` per retry should call `cancel_connect` on the previous
+    /// id first; otherwise the runtime accumulates parallel pending
+    /// dials, all of which eventually succeed and deliver duplicate
+    /// messages (see `samples/editor-livesync/REPORT.md` "API gap #1").
+    pub fn cancel_connect(&self, conn: ConnectionId) {
+        let _ = self.runtime.send(NetCommand::CancelConnect(conn));
+    }
+
     /// Snapshot of currently-known connections.
     pub fn connections(&self) -> Vec<ConnectionId> {
         self.state

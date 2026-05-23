@@ -31,8 +31,8 @@ use crate::prediction::buffer::InputBuffer;
 use crate::prediction::predicted::Predicted;
 use crate::prediction::rollback::PredictedEntity;
 use crate::prediction::systems::{
-    net_predict_system, net_reconcile_system, InputEnvelope, InputProducer, PredictedState,
-    PredictionConfig,
+    net_predict_handle_disconnect, net_predict_system, net_reconcile_system, InputEnvelope,
+    InputProducer, PredictedState, PredictionConfig,
 };
 
 /// Spec-compliant prediction plugin.
@@ -166,6 +166,15 @@ where
         // other Update systems relative to reconciliation.
         app.schedule
             .add_system_to_set(Phase::Update, "net_reconcile", net_reconcile_system::<S>);
+
+        // W8.5 fix A9: EarlyUpdate disconnect handler (runs after
+        // net_drain, which is where NetEvent is emitted). Clears the
+        // InputBuffer and PredictionConfig.server_conn on disconnect so
+        // reconnect starts fresh.
+        app.add_exclusive_system(
+            Phase::EarlyUpdate,
+            net_predict_handle_disconnect::<S::Input>,
+        );
     }
 }
 

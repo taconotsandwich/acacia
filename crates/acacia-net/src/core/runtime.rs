@@ -38,6 +38,10 @@ pub(crate) enum NetCommand {
         eng_id: ConnectionId,
         addr: SocketAddr,
     },
+    /// W8.5 fix A5: cancel a previously-issued `Connect` that has not yet
+    /// produced a transport-level connection. If the connection has
+    /// already established, this is a no-op (use `Disconnect` instead).
+    CancelConnect(ConnectionId),
     Disconnect(ConnectionId),
     Send {
         conn: ConnectionId,
@@ -252,6 +256,16 @@ pub(crate) struct NetDriver<T: Transport> {
     /// pre-bound transport at construction; `Listen` is a no-op past that.
     /// Spec follow-up (W4): support live re-binding.
     listen_addr: Option<SocketAddr>,
+    /// W8.5 fix A5: engine-side connection ids that have been issued by
+    /// `Connect` but not yet established. If `CancelConnect` arrives
+    /// before the transport completes the handshake, the entry is
+    /// removed and the eventual `TransportEvent::Connected` is ignored
+    /// (the transport-level connection is then disconnected).
+    pending_connects: std::collections::HashSet<ConnectionId>,
+    /// Cancelled engine ids whose transport-level connection has not yet
+    /// produced an event. Used to disconnect the resulting transport
+    /// connection when it eventually arrives.
+    cancelled_connects: std::collections::HashSet<ConnectionId>,
 }
 
 impl<T: Transport> NetDriver<T> {
@@ -267,6 +281,8 @@ impl<T: Transport> NetDriver<T> {
             cmd_rx,
             shared,
             listen_addr: None,
+            pending_connects: std::collections::HashSet::new(),
+            cancelled_connects: std::collections::HashSet::new(),
         }
     }
 
@@ -280,18 +296,56 @@ impl<T: Transport> NetDriver<T> {
                     // No-op for the current cut: the transport handed in
                     // at construction is already bound (or is a client).
                 }
-                NetCommand::Connect { eng_id, addr } => match self.transport.connect(addr) {
-                    Ok(tp) => {
-                        self.eng_to_tport.insert(eng_id, tp);
-                        self.tport_to_eng.insert(tp, eng_id);
+                NetCommand::Connect { eng_id, addr } => {
+                    // W8.5 fix A5: drop the connect entirely if cancelled
+                    // before the network thread even got to it.
+                    if self.cancelled_connects.remove(&eng_id) {
+                        continue;
                     }
-                    Err(e) => {
-                        self.push_event(NetEvent::Error {
-                            conn: Some(eng_id),
-                            error: format!("connect: {e}"),
-                        });
+                    self.pending_connects.insert(eng_id);
+                    match self.transport.connect(addr) {
+                        Ok(tp) => {
+                            self.eng_to_tport.insert(eng_id, tp);
+                            self.tport_to_eng.insert(tp, eng_id);
+                        }
+                        Err(e) => {
+                            self.pending_connects.remove(&eng_id);
+                            self.push_event(NetEvent::Error {
+                                conn: Some(eng_id),
+                                error: format!("connect: {e}"),
+                            });
+                        }
                     }
-                },
+                }
+                NetCommand::CancelConnect(eng_id) => {
+                    // W8.5 fix A5: cancel a pending connect.
+                    //
+                    // Case 1: the connect command has not yet been processed
+                    //         by this driver (the command sits in the queue
+                    //         after this CancelConnect).  Mark as cancelled
+                    //         so the Connect arm below sees it and skips.
+                    // Case 2: the connect has been issued but no transport
+                    //         event has fired yet.  Eagerly disconnect the
+                    //         transport mapping if present; otherwise mark
+                    //         as cancelled so the eventual Connected event
+                    //         triggers a disconnect.
+                    // Case 3: the connection is already live.  Same as
+                    //         Disconnect.
+                    let was_pending = self.pending_connects.remove(&eng_id);
+                    if let Some(tp) = self.eng_to_tport.remove(&eng_id) {
+                        self.tport_to_eng.remove(&tp);
+                        self.transport.disconnect(tp);
+                    } else if was_pending {
+                        // Connect issued but no transport mapping yet:
+                        // mark cancellation so the Connected event drops it.
+                        self.cancelled_connects.insert(eng_id);
+                    } else {
+                        // Connect command might still be sitting in the
+                        // queue behind us; mark cancellation so we drop
+                        // it when it pops.
+                        self.cancelled_connects.insert(eng_id);
+                    }
+                }
                 NetCommand::Disconnect(conn) => {
                     if let Some(tp) = self.eng_to_tport.remove(&conn) {
                         self.tport_to_eng.remove(&tp);
@@ -345,6 +399,18 @@ impl<T: Transport> NetDriver<T> {
                             e
                         }
                     };
+                    // W8.5 fix A5: if the connect was cancelled while in
+                    // flight, tear it down immediately. The caller does
+                    // not get a Connected event; the engine-side id is
+                    // not exposed as a "live" connection.
+                    self.pending_connects.remove(&eng);
+                    if self.cancelled_connects.remove(&eng) {
+                        if let Some(tp) = self.eng_to_tport.remove(&eng) {
+                            self.tport_to_eng.remove(&tp);
+                            self.transport.disconnect(tp);
+                        }
+                        continue;
+                    }
                     self.push_event(NetEvent::Connected { conn: eng, addr });
                 }
                 TransportEvent::Disconnected { conn: tp, reason } => {
@@ -580,6 +646,7 @@ impl std::fmt::Debug for NetCommand {
         match self {
             NetCommand::Listen(a) => write!(f, "Listen({a})"),
             NetCommand::Connect { addr, .. } => write!(f, "Connect({addr})"),
+            NetCommand::CancelConnect(c) => write!(f, "CancelConnect({c:?})"),
             NetCommand::Disconnect(c) => write!(f, "Disconnect({c:?})"),
             NetCommand::Send {
                 conn,

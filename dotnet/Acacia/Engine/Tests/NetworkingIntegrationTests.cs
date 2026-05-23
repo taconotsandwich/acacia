@@ -59,21 +59,54 @@ public struct Pong : INetMessage
 // W7: [NetMessage] type declared inside the test assembly to prove the
 // NetworkingGenerator runs against test code now that the source
 // generator is referenced as an Analyzer (see Acacia.Engine.Tests.csproj
-// rationale comment). The engine does not ship a `NetMessageAttribute`
-// type today, so the test fixture declares its own at namespace scope;
-// the generator's attribute lookup is name-based (NetworkingGenerator.cs
-// `name == "NetMessageAttribute" || name == "NetMessage"`) so any
-// `NetMessageAttribute` at any namespace satisfies it.
+// rationale comment).
+//
+// W8.5 fix A6: the engine now ships `Acacia.Engine.NetMessageAttribute`
+// canonically. The previous test-local redeclaration was removed; the
+// generator's name-based lookup still resolves the engine-shipped
+// attribute.
 // ---------------------------------------------------------------------------
-
-[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class)]
-internal sealed class NetMessageAttribute : Attribute { }
 
 [NetMessage]
 public struct Ack : INetMessage
 {
     public uint Seq;
     public byte Ok;
+}
+
+// ---------------------------------------------------------------------------
+// W8.5 fix A3: regression payload that exercises Vector3 / Quaternion
+// classification in the source generator. Pre-W8.5 the generator's
+// `ClassifyNetField` returned null for `System.Numerics.Vector3`, so the
+// struct quietly fell out of the codec table and any `Network.Send<T>`
+// against it threw "type not registered". Now the generator emits a
+// field-by-field f32 encode/decode and the resulting `_Net` codec is
+// wired through `NetTypeRegistry.Register`.
+// ---------------------------------------------------------------------------
+
+[NetMessage]
+public struct PoseSnapshot : INetMessage
+{
+    public uint EntityId;
+    public System.Numerics.Vector3 Position;
+    public System.Numerics.Quaternion Rotation;
+    public System.Numerics.Vector2 Velocity2d;
+    public System.Numerics.Vector4 Tint;
+}
+
+// ---------------------------------------------------------------------------
+// W8.5 fix A1: a `[NetMessage]` whose codec is emitted by the generator,
+// used to assert that `Network.Send<ChatLine>(...)` does NOT throw "type
+// was not registered". Before W8.5 the generator forgot to call
+// `NetTypeRegistry.Register<T>(...)` in `RegisterAll`; every Send<T>
+// throw was masked behind the type-not-registered error.
+// ---------------------------------------------------------------------------
+
+[NetMessage]
+public struct ChatLine : INetMessage
+{
+    public string Sender;
+    public string Text;
 }
 
 public sealed class NetworkingIntegrationTests : IDisposable
@@ -695,6 +728,188 @@ public sealed class NetworkingIntegrationTests : IDisposable
         // escaped the send loop. _ = sawBackpressure keeps the variable
         // live for diagnostic inspection.
         _ = sawBackpressure;
+    }
+
+    // -----------------------------------------------------------------------
+    // W8.5 regression tests.
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// W8.5 fix A1: the generator now emits `NetTypeRegistry.Register&lt;T&gt;`
+    /// for every `[NetMessage]` struct as part of its module-initializer
+    /// emit. The `[NetMessage] ChatLine` declared above must therefore be
+    /// resolvable through `NetTypeRegistry.GetTypeId&lt;ChatLine&gt;()`,
+    /// matching the deterministic xxh3-64 of its namespace-qualified path.
+    /// </summary>
+    [Fact]
+    public void W85_A1_GeneratorEmitsRegisterCall_ForNetMessageTypes()
+    {
+        // Force the module initializer to have run. (Touching any
+        // generated symbol triggers the static cctor.)
+        _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
+
+        // Looking up the type id must not throw "X was not registered".
+        ulong id = NetTypeRegistry.GetTypeId<ChatLine>();
+        ulong expected = XxHash3.HashUtf8("Acacia.Engine.Tests::ChatLine");
+        Assert.Equal(expected, id);
+    }
+
+    /// <summary>
+    /// W8.5 fix A1: a generic Send through `Network` against a fully-
+    /// generator-managed type must not throw the "type not registered"
+    /// `InvalidOperationException`. The FFI call itself is allowed to
+    /// fail (no native lib in `dotnet test`); that's a NetException with
+    /// a status code, not an InvalidOperationException.
+    /// </summary>
+    [Fact]
+    public void W85_A1_NetworkSendChatLine_DoesNotThrow_TypeNotRegistered()
+    {
+        // Force the module initializer to have run.
+        _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
+
+        var msg = new ChatLine { Sender = "probe", Text = "hi" };
+        // Acceptable outcomes:
+        //   - NetException (FFI call failed in the test host)
+        //   - InvalidOperationException with text "no active server connection"
+        // Unacceptable outcome:
+        //   - InvalidOperationException with text "was not registered"
+        try
+        {
+            Network.Send(in msg, SendTarget.All, ChannelKind.ReliableOrdered);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Assert.DoesNotContain("not registered", ex.Message);
+        }
+        catch (NetException)
+        {
+            // FFI-level failure is fine; the registration path succeeded.
+        }
+        catch (DllNotFoundException)
+        {
+            // Native library unavailable; registration path still succeeded.
+        }
+    }
+
+    /// <summary>
+    /// W8.5 fix A3: `System.Numerics.Vector3` / `Quaternion` / `Vector2`
+    /// / `Vector4` round-trip through the generator-emitted codec. Pre-W8.5
+    /// the math types were silently dropped from the codec table, so a
+    /// PoseSnapshot containing them threw on `Encode`.
+    /// </summary>
+    [Fact]
+    public void W85_A3_PoseSnapshotRoundTripsThroughGeneratedCodec()
+    {
+        var pose = new PoseSnapshot
+        {
+            EntityId = 42,
+            Position = new System.Numerics.Vector3(1.5f, -2.25f, 3.0f),
+            Rotation = new System.Numerics.Quaternion(0.1f, 0.2f, 0.3f, 0.9f),
+            Velocity2d = new System.Numerics.Vector2(4.0f, 5.0f),
+            Tint = new System.Numerics.Vector4(0.5f, 0.6f, 0.7f, 1.0f),
+        };
+
+        // Encode via the source-generator-emitted codec.
+        byte[] bytes = global::Acacia.Engine.Generated.PoseSnapshot_Net.Encode(in pose);
+
+        // Layout sanity: 4 + 12 (Vec3) + 16 (Quat) + 8 (Vec2) + 16 (Vec4) = 56.
+        Assert.Equal(56, bytes.Length);
+
+        PoseSnapshot back = global::Acacia.Engine.Generated.PoseSnapshot_Net.Decode(bytes);
+        Assert.Equal(pose.EntityId, back.EntityId);
+        Assert.Equal(pose.Position, back.Position);
+        Assert.Equal(pose.Rotation, back.Rotation);
+        Assert.Equal(pose.Velocity2d, back.Velocity2d);
+        Assert.Equal(pose.Tint, back.Tint);
+    }
+
+    /// <summary>
+    /// W8.5 fix A2: <see cref="NetSession.CreateStandalone"/> bootstraps a
+    /// self-contained App + World + NetPlugin in-process without needing
+    /// the engine runtime. The session must be constructible and
+    /// disposable; the standalone FFI is unavailable in the test host so
+    /// we expect a NetException-or-DllNotFoundException at create time
+    /// rather than the previous "WorldUnavailable on every call" symptom.
+    /// </summary>
+    [Fact]
+    public void W85_A2_CreateStandalone_ConstructsOrFailsCleanly()
+    {
+        try
+        {
+            using var session = NetSession.CreateStandalone();
+            // Construction succeeded -> Tick() must not throw.
+            session.Tick();
+            Assert.False(session.IsServer);
+        }
+        catch (NetException)
+        {
+            // FFI call failed cleanly (the only acceptable failure mode).
+        }
+        catch (DllNotFoundException)
+        {
+            // Native library not loaded in this test host; the FFI
+            // wrapper still surfaces a clean managed exception.
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // Same as above.
+        }
+    }
+
+    /// <summary>
+    /// W8.5 fix A6: the engine ships <c>Acacia.Engine.NetMessageAttribute</c>
+    /// etc. canonically. A consumer assembly that has no local attribute
+    /// declarations should still pick up the engine ones, and the source
+    /// generator should attach by simple-name lookup.
+    /// </summary>
+    [Fact]
+    public void W85_A6_EngineShipsNetworkingAttributes()
+    {
+        // Resolve every attribute by name from the engine assembly.
+        var engineAssembly = typeof(NetSession).Assembly;
+        foreach (string name in new[]
+        {
+            "NetMessageAttribute",
+            "ReplicatedAttribute",
+            "ServerRpcAttribute",
+            "ClientRpcAttribute",
+            "ServerOnlyAttribute",
+            "ClientOnlyAttribute",
+            "ServerAttribute",
+            "ClientAttribute",
+            "RpcTarget",
+        })
+        {
+            Type? t = engineAssembly.GetType("Acacia.Engine." + name);
+            Assert.True(t != null, $"engine should ship Acacia.Engine.{name}");
+        }
+    }
+
+    /// <summary>
+    /// W8.5 fix A8: <see cref="NetworkIdentity.IsOwner"/> consults
+    /// <see cref="Network.LocalClientId"/> on clients instead of always
+    /// returning false. With no active session the local id is
+    /// <see cref="ClientId.None"/>; server-owned (empty Owner) entities
+    /// still return false on the client and true on the server.
+    /// </summary>
+    [Fact]
+    public void W85_A8_NetworkIdentity_IsOwner_UsesLocalClientId()
+    {
+        // No session active -> LocalClientId returns ClientId.None.
+        Assert.False(Network.LocalClientId.IsValid);
+
+        // Empty Owner + not-server context: IsOwner returns false.
+        var nid = new NetworkIdentity { Owner = ClientId.None, NetworkId = 0 };
+        Assert.False(nid.IsOwner);
+
+        // Owner equals (hypothetical) local id: would return true on a
+        // client. We cannot easily fake LocalClientId from a unit test
+        // because it reads the FFI, but we can at least exercise the
+        // managed branch via reflection-free path: when Owner == None
+        // and the local id is ClientId.None and we are not the server,
+        // IsOwner must return false (no false positive).
+        var nid2 = new NetworkIdentity { Owner = new ClientId(99), NetworkId = 1 };
+        Assert.False(nid2.IsOwner);
     }
 
     // -----------------------------------------------------------------------

@@ -40,12 +40,9 @@ public sealed partial class Combat : AcaciaScript
     /// to all clients, and tells the originating client their new ammo
     /// count.
     ///
-    /// NOTE: This overload takes a <c>Vector3</c> directly -- the
-    /// NetworkingGenerator silently drops it because the [ClassifyNetField]
-    /// routine only understands primitives (REPORT.md API gap #3). The
-    /// <c>RequestFireUnpacked</c> sibling carries the same logic with
-    /// <c>(float x, float y, float z)</c> so the generator emits the RPC
-    /// dispatcher and the demo can actually invoke the path.
+    /// W8.5 A3: <c>Vector3</c>-as-RPC-param now works directly; the previous
+    /// "unpacked" sibling is kept solely as a backwards-compatibility tag
+    /// for the dogfood logs.
     /// </summary>
     [ServerRpc]
     public void RequestFire(Vector3 dir)

@@ -70,6 +70,14 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
 
+        private static readonly DiagnosticDescriptor UnsupportedRpcParamRule = new DiagnosticDescriptor(
+            id: "ACACIA104",
+            title: "Unsupported [ServerRpc] / [ClientRpc] parameter type",
+            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the bincode-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported type, an Option<T>, a System.Numerics math type (Vector2/3/4, Quaternion), or a nested [NetMessage] struct.",
+            category: "Acacia.Networking",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             // Collect [NetMessage] / [ServerRpc] / [ClientRpc] struct & class types.
@@ -128,8 +136,25 @@ namespace Acacia.SourceGenerator
                             SideAttributeOnNonScriptRule, v.Location,
                             script.FullyQualifiedName, v.AttributeName));
                     }
+                    // W8.5 A3: unsupported RPC parameter type -> ACACIA104.
+                    foreach (RpcParamViolation v in script.RpcParamViolations)
+                    {
+                        spc.ReportDiagnostic(Diagnostic.Create(
+                            UnsupportedRpcParamRule, v.Location,
+                            v.ParamName, script.FullyQualifiedName, v.MethodName, v.TypeDisplay));
+                    }
                 }
 
+                // W8.5 fix A11: only emit `NetworkRegistration.g.cs` when the
+                // consuming assembly actually declares networking surface. Without
+                // this gate the generator emitted the same `NetworkRegistration`
+                // class into *every* consumer (including ones that already
+                // referenced `Acacia.Engine`), producing CS0436 type-conflict
+                // warnings at every assembly boundary.
+                if (messages.Count == 0 && scripts.Count == 0)
+                {
+                    return;
+                }
                 spc.AddSource(
                     "NetworkRegistration.g.cs",
                     SourceText.From(BuildNetworkRegistration(messages, scripts), Encoding.UTF8));
@@ -228,6 +253,7 @@ namespace Acacia.SourceGenerator
                 }
             }
 
+            bool isStruct = decl is StructDeclarationSyntax;
             return new NetMessageInfo(
                 fullyQualifiedName,
                 codeQualifiedName,
@@ -235,6 +261,7 @@ namespace Acacia.SourceGenerator
                 pathInput,
                 messageTypeId,
                 kind.Value,
+                isStruct,
                 fields,
                 violations,
                 decl.Identifier.GetLocation());
@@ -247,6 +274,13 @@ namespace Acacia.SourceGenerator
             if (simple != null)
             {
                 return new NetFieldInfo(name, simple.Value, null, false, null, code, null);
+            }
+
+            // W8.5 A3: System.Numerics math types -> field-by-field f32 encode.
+            NetFieldKind? mathKind = ClassifyMathStruct(type);
+            if (mathKind != null)
+            {
+                return new NetFieldInfo(name, mathKind.Value, null, false, null, code, null);
             }
 
             if (type.TypeKind == TypeKind.Enum && type is INamedTypeSymbol enumType)
@@ -301,6 +335,29 @@ namespace Acacia.SourceGenerator
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// W8.5 A3: classify a `System.Numerics.Vector2/3/4` or
+        /// `System.Numerics.Quaternion` so [NetMessage] fields and RPC
+        /// parameters can use them. The wire format is N sequential f32s
+        /// (X, then Y, then Z, then W as applicable) matching the Rust
+        /// side's `bincode::serde::encode(&glam::Vec3)`.
+        /// </summary>
+        private static NetFieldKind? ClassifyMathStruct(ITypeSymbol type)
+        {
+            if (type is not INamedTypeSymbol named) return null;
+            // Resolve via fully-qualified name so a `using System.Numerics`
+            // doesn't fool us into matching the wrong type.
+            string fqn = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            return fqn switch
+            {
+                "global::System.Numerics.Vector2" => NetFieldKind.Vector2,
+                "global::System.Numerics.Vector3" => NetFieldKind.Vector3,
+                "global::System.Numerics.Vector4" => NetFieldKind.Vector4,
+                "global::System.Numerics.Quaternion" => NetFieldKind.Quaternion,
+                _ => null,
+            };
         }
 
         private static NetFieldKind? ClassifySimple(ITypeSymbol type)
@@ -388,6 +445,8 @@ namespace Acacia.SourceGenerator
             List<RpcMethodInfo> rpcMethods = new List<RpcMethodInfo>();
             List<SideMethodInfo> sideMethods = new List<SideMethodInfo>();
             List<RpcMethodViolation> rpcReturnViolations = new List<RpcMethodViolation>();
+            // W8.5 A3: ACACIA104 — unsupported RPC parameter type.
+            List<RpcParamViolation> rpcParamViolations = new List<RpcParamViolation>();
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IMethodSymbol method) continue;
@@ -439,6 +498,11 @@ namespace Acacia.SourceGenerator
                     }
 
                     // Build parameter list + per-parameter encode strategy.
+                    // W8.5 A3: previously an unsupported parameter type caused
+                    // the RPC to be silently dropped from the table -- so the
+                    // dispatcher never fired and the developer found out at
+                    // runtime via "RPC just doesn't run". We now collect each
+                    // unsupported parameter and emit ACACIA104 below.
                     List<RpcParameterInfo> parameters = new List<RpcParameterInfo>();
                     bool allOk = true;
                     foreach (IParameterSymbol p in method.Parameters)
@@ -447,7 +511,13 @@ namespace Acacia.SourceGenerator
                         if (cls == null)
                         {
                             allOk = false;
-                            break;
+                            Location ploc = p.Locations.Length > 0
+                                ? p.Locations[0]
+                                : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
+                            rpcParamViolations.Add(new RpcParamViolation(
+                                p.Name, method.Name, DisplayType(p.Type), ploc));
+                            // Continue collecting all bad params so the user sees them all.
+                            continue;
                         }
                         parameters.Add(new RpcParameterInfo(p.Name, DisplayType(p.Type), cls));
                     }
@@ -491,7 +561,9 @@ namespace Acacia.SourceGenerator
                 && rpcMethods.Count == 0
                 && sideMethods.Count == 0
                 && !isServerOnly && !isClientOnly
-                && sideViolations.Count == 0)
+                && sideViolations.Count == 0
+                && rpcParamViolations.Count == 0
+                && rpcReturnViolations.Count == 0)
             {
                 return null;
             }
@@ -516,7 +588,8 @@ namespace Acacia.SourceGenerator
                 rpcMethods,
                 sideMethods,
                 rpcReturnViolations,
-                sideViolations);
+                sideViolations,
+                rpcParamViolations);
         }
 
         private static string? FormatRpcTargetValue(TypedConstant value)
@@ -800,15 +873,66 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             sb.AppendLine("            if (System.Threading.Interlocked.Exchange(ref _registered, 1) != 0)");
             sb.AppendLine("                return;");
+            sb.AppendLine();
+            sb.AppendLine("            // W8.5 fix A1: wire each [NetMessage] type into the managed");
+            sb.AppendLine("            // NetTypeRegistry so Network.Send<T>/OnMessage<T> can resolve the");
+            sb.AppendLine("            // codec. The previous build only registered the (typeId, channel)");
+            sb.AppendLine("            // tuple with the FFI side and never told the managed layer about");
+            sb.AppendLine("            // the encode/decode delegates, so every user-defined Send<T> threw.");
+            foreach (NetMessageInfo m in messages)
+            {
+                if (m.Kind != NetMessageKind.Message)
+                {
+                    // RPC marker structs are wired through Rpc_*_* dispatchers
+                    // instead of NetTypeRegistry.
+                    continue;
+                }
+                if (!m.IsStruct)
+                {
+                    // INetMessage Register<T> has `where T : struct`; we cannot
+                    // register class-based [NetMessage] payloads through it. The
+                    // C# surface accepts `class` for [NetMessage] only as a
+                    // codec target; users must use struct payloads for Send<T>.
+                    continue;
+                }
+                string helperName = m.SimpleName + "_Net";
+                sb.AppendLine($"            global::Acacia.Engine.NetTypeRegistry.Register<{m.CodeQualifiedName}>(");
+                sb.AppendLine($"                global::Acacia.Engine.Generated.{helperName}.MessageTypeId,");
+                sb.AppendLine($"                global::Acacia.Engine.ChannelKind.ReliableOrdered,");
+                sb.AppendLine($"                static (in {m.CodeQualifiedName} value, global::System.Span<byte> destination) =>");
+                sb.AppendLine($"                {{");
+                sb.AppendLine($"                    byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in value);");
+                sb.AppendLine($"                    bytes.AsSpan().CopyTo(destination);");
+                sb.AppendLine($"                    return bytes.Length;");
+                sb.AppendLine($"                }},");
+                sb.AppendLine($"                static (global::System.ReadOnlySpan<byte> payload, out {m.CodeQualifiedName} value) =>");
+                sb.AppendLine($"                {{");
+                sb.AppendLine($"                    value = global::Acacia.Engine.Generated.{helperName}.Decode(payload);");
+                sb.AppendLine($"                    return true;");
+                sb.AppendLine($"                }},");
+                sb.AppendLine($"                encodeBufferHint: 1024);");
+            }
+            sb.AppendLine();
             sb.AppendLine("            // The native side ignores the registration calls until the NetPlugin");
             sb.AppendLine("            // is installed; the calls become a no-op there until then. Either");
             sb.AppendLine("            // outcome (success or net_status::NetMissing) is acceptable at this");
-            sb.AppendLine("            // bootstrap point.");
-            sb.AppendLine("            foreach (MessageEntry m in Messages)");
+            sb.AppendLine("            // bootstrap point. Note: NetTypeRegistry.Register above already calls");
+            sb.AppendLine("            // acacia_net_register_send for each [NetMessage]; this loop ensures");
+            sb.AppendLine("            // the receive side is materialized for RPC marker types too.");
+            sb.AppendLine("            //");
+            sb.AppendLine("            // W8.5 A1: swallow the loader exceptions when the native cdylib");
+            sb.AppendLine("            // is not available (typical for `dotnet test` hosts; the engine");
+            sb.AppendLine("            // runtime loads it).");
+            sb.AppendLine("            try");
             sb.AppendLine("            {");
-            sb.AppendLine("                _ = acacia_net_register_send(m.TypeId, m.DefaultChannel);");
-            sb.AppendLine("                _ = acacia_net_register_recv(m.TypeId, m.DefaultChannel);");
+            sb.AppendLine("                foreach (MessageEntry m in Messages)");
+            sb.AppendLine("                {");
+            sb.AppendLine("                    _ = acacia_net_register_send(m.TypeId, m.DefaultChannel);");
+            sb.AppendLine("                    _ = acacia_net_register_recv(m.TypeId, m.DefaultChannel);");
+            sb.AppendLine("                }");
             sb.AppendLine("            }");
+            sb.AppendLine("            catch (global::System.DllNotFoundException) { }");
+            sb.AppendLine("            catch (global::System.EntryPointNotFoundException) { }");
             sb.AppendLine("        }");
         }
 
@@ -1032,6 +1156,14 @@ namespace Acacia.SourceGenerator
                             .Append(" } else { ").Append(writer).Append(".WriteOptionTag(false); } }");
                         return b.ToString();
                     }
+                case NetFieldKind.Vector2:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); }}";
+                case NetFieldKind.Vector3:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); }}";
+                case NetFieldKind.Vector4:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
+                case NetFieldKind.Quaternion:
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
                 default:
                     return "/* unsupported field kind: " + field.Kind + " */";
             }
@@ -1105,6 +1237,14 @@ namespace Acacia.SourceGenerator
                             .Append(" ").Append(lhs).Append(" = __v; } else { ").Append(lhs).Append(" = null; } }");
                         return b.ToString();
                     }
+                case NetFieldKind.Vector2:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector2(__x, __y); }}";
+                case NetFieldKind.Vector3:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector3(__x, __y, __z); }}";
+                case NetFieldKind.Vector4:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector4(__x, __y, __z, __w); }}";
+                case NetFieldKind.Quaternion:
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Quaternion(__x, __y, __z, __w); }}";
                 default:
                     return "/* unsupported field kind: " + field.Kind + " */";
             }
@@ -1164,6 +1304,10 @@ namespace Acacia.SourceGenerator
         {
             U8, I8, U16, I16, U32, I32, U64, I64, F32, F64, Bool, String,
             Enum, Array, List, OptionValue,
+            // W8.5 A3: System.Numerics math types encoded as N consecutive f32s.
+            // Wire layout matches the Rust side's bincode-1.3 sequential
+            // f32 encoding for `glam::Vec2/3/4 / Quat`.
+            Vector2, Vector3, Vector4, Quaternion,
         }
 
         private enum NetworkSide
@@ -1215,6 +1359,7 @@ namespace Acacia.SourceGenerator
             public string PathName { get; }
             public ulong MessageTypeId { get; }
             public NetMessageKind Kind { get; }
+            public bool IsStruct { get; }
             public List<NetFieldInfo> Fields { get; }
             public List<NetFieldViolation> FieldViolations { get; }
             public Location DeclarationLocation { get; }
@@ -1226,6 +1371,7 @@ namespace Acacia.SourceGenerator
                 string pathName,
                 ulong messageTypeId,
                 NetMessageKind kind,
+                bool isStruct,
                 List<NetFieldInfo> fields,
                 List<NetFieldViolation> fieldViolations,
                 Location declLocation)
@@ -1236,6 +1382,7 @@ namespace Acacia.SourceGenerator
                 PathName = pathName;
                 MessageTypeId = messageTypeId;
                 Kind = kind;
+                IsStruct = isStruct;
                 Fields = fields;
                 FieldViolations = fieldViolations;
                 DeclarationLocation = declLocation;
@@ -1254,6 +1401,7 @@ namespace Acacia.SourceGenerator
             public List<SideMethodInfo> SideMethods { get; }
             public List<RpcMethodViolation> RpcReturnViolations { get; }
             public List<SideAttributeViolation> SideAttributeViolations { get; }
+            public List<RpcParamViolation> RpcParamViolations { get; }
 
             public NetworkScriptInfo(
                 string fullyQualifiedName,
@@ -1265,7 +1413,8 @@ namespace Acacia.SourceGenerator
                 List<RpcMethodInfo> rpcMethods,
                 List<SideMethodInfo> sideMethods,
                 List<RpcMethodViolation> rpcReturnViolations,
-                List<SideAttributeViolation> sideAttributeViolations)
+                List<SideAttributeViolation> sideAttributeViolations,
+                List<RpcParamViolation> rpcParamViolations)
             {
                 FullyQualifiedName = fullyQualifiedName;
                 CodeQualifiedName = codeQualifiedName;
@@ -1277,6 +1426,7 @@ namespace Acacia.SourceGenerator
                 SideMethods = sideMethods;
                 RpcReturnViolations = rpcReturnViolations;
                 SideAttributeViolations = sideAttributeViolations;
+                RpcParamViolations = rpcParamViolations;
             }
         }
 
@@ -1384,6 +1534,24 @@ namespace Acacia.SourceGenerator
             public SideAttributeViolation(string attributeName, Location location)
             {
                 AttributeName = attributeName;
+                Location = location;
+            }
+        }
+
+        // W8.5 A3: an RPC parameter whose type ClassifyNetField could not
+        // resolve. Surfaced as ACACIA104 below.
+        private sealed class RpcParamViolation
+        {
+            public string ParamName { get; }
+            public string MethodName { get; }
+            public string TypeDisplay { get; }
+            public Location Location { get; }
+
+            public RpcParamViolation(string paramName, string methodName, string typeDisplay, Location location)
+            {
+                ParamName = paramName;
+                MethodName = methodName;
+                TypeDisplay = typeDisplay;
                 Location = location;
             }
         }

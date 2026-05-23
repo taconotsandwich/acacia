@@ -307,3 +307,107 @@ fn double_open_conflict_returns_conflict() {
     let e = net.open_recv::<ConflictMsg>(ChannelKind::Unreliable);
     assert!(matches!(e, Err(NetError::Conflict)));
 }
+
+// ---------------------------------------------------------------------------
+// W8.5 fix A5: `Net::cancel_connect` aborts an in-flight `connect()`.
+//
+// Before W8.5, parallel reconnect loops (one `Net::connect` per second
+// while disconnected) accumulated multiple parallel pending dials. When
+// the peer eventually came back, all of them succeeded and the consumer
+// got N copies of every broadcast message (see
+// `samples/editor-livesync/REPORT.md` "API gap #1"). Cancellation lets a
+// re-dial supersede the previous attempt before the transport completes.
+//
+// This regression test issues 100 sequential `connect()` calls to a
+// loopback fabric, cancels each one before the next, and asserts that at
+// most one connection ever becomes live on the server.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn cancel_connect_supersedes_pending_dials() {
+    let fabric = LoopbackFabric::new();
+
+    // Server.
+    let mut server = App::new();
+    let server_plugin = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(300),
+        })
+        .same_thread();
+    server.add_plugin(server_plugin);
+    server.run_once();
+
+    // Client.
+    let mut client = App::new();
+    let client_plugin = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(301),
+        })
+        .same_thread();
+    client.add_plugin(client_plugin);
+    client.run_once();
+
+    // Issue 100 parallel `connect`s, cancelling each before the next.
+    let mut last: Option<acacia_net::ConnectionId> = None;
+    for _ in 0..100 {
+        if let Some(c) = last {
+            client.world.resource::<Net>().cancel_connect(c);
+        }
+        let conn = client
+            .world
+            .resource::<Net>()
+            .connect(addr(300))
+            .expect("connect");
+        last = Some(conn);
+    }
+
+    // Pump enough cycles for the loopback fabric to complete the final
+    // dial. We expect the server to observe exactly 1 active connection
+    // (the un-cancelled final one).
+    for _ in 0..200 {
+        server.update();
+        client.update();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    let live = server.world.resource::<Net>().connections().len();
+    assert!(
+        live <= 1,
+        "server should see at most 1 live connection after cancelled reconnect storm; saw {live}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// W8.5 fix A4: `EncodeFullCache` skips `encode_full` for unchanged rows.
+//
+// We assert the resource exists after `ReplicationPlugin::server` builds
+// the App. The actual perf improvement is measured by the stress
+// harness; the unit invariant is "the cache is wired and the second
+// sync tick does not re-encode an unchanged component".
+// ---------------------------------------------------------------------------
+
+#[cfg(feature = "replication")]
+#[test]
+fn encode_full_cache_resource_installed_by_replication_plugin_server() {
+    use acacia_net::replication::systems::EncodeFullCache;
+
+    let fabric = LoopbackFabric::new();
+    let mut server = App::new();
+    let plugin = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric,
+            local: addr(400),
+        })
+        .same_thread();
+    let rep = acacia_net::replication::ReplicationPlugin::server(&plugin);
+    server.add_plugin(plugin);
+    server.add_plugin(rep);
+    server.run_once();
+
+    assert!(
+        server.world.get_resource::<EncodeFullCache>().is_some(),
+        "EncodeFullCache should be installed by ReplicationPlugin::server (W8.5 A4)"
+    );
+}

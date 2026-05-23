@@ -170,4 +170,37 @@ internal static partial class NativeMethods
         ulong target_conn,
         IntPtr bytes_ptr,
         int bytes_len);
+
+    // -----------------------------------------------------------------------
+    // W8.5 fix A2: standalone bootstrap (samples / harnesses / integration tests).
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Bootstrap a minimal `App` + `World` with `NetPlugin` installed, set
+    /// the thread-local world pointer, and return an opaque handle. Pairs
+    /// with <see cref="acacia_net_standalone_tick"/> and
+    /// <see cref="acacia_net_standalone_destroy"/>.
+    /// </summary>
+    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern uint acacia_net_standalone_create(
+        byte mode,
+        IntPtr addr_ptr,
+        int addr_len,
+        IntPtr out_handle);
+
+    /// <summary>Drive one schedule tick on a standalone session.</summary>
+    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern uint acacia_net_standalone_tick(ulong handle);
+
+    /// <summary>Tear down a standalone session and clear the thread-local world pointer.</summary>
+    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern uint acacia_net_standalone_destroy(ulong handle);
+
+    /// <summary>
+    /// W8.5 fix A8: read the local connection id assigned by the runtime,
+    /// or 0 if the local side has not yet accepted/initiated a connection.
+    /// Used by <c>NetworkIdentity.IsOwner</c> on clients.
+    /// </summary>
+    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern uint acacia_net_local_client_id(IntPtr out_conn);
 }

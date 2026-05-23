@@ -930,3 +930,178 @@ impl Net {
         &self.runtime
     }
 }
+
+// ---------------------------------------------------------------------------
+// W8.5 fix A2: standalone bootstrap
+// ---------------------------------------------------------------------------
+//
+// Until W8.5, every FFI entry-point required the thread-local world pointer
+// to be set by `acacia-runtime`. Tools / samples / integration tests that
+// only want to exercise the networking surface had no way in -- the bare
+// dotnet test host triggered `WorldUnavailable (111)` on every call.
+//
+// `acacia_net_standalone_create` builds a private `App` with `NetPlugin`,
+// stashes it on the heap, sets the thread-local world pointer to its
+// `World`, and returns an opaque handle. `acacia_net_standalone_tick`
+// drives `App::update()`. `acacia_net_standalone_destroy` clears the
+// thread-local pointer and drops the App.
+//
+// The standalone session is intended for harnesses; production games
+// continue to drive the engine runtime which manages the world pointer
+// via its existing path.
+
+use acacia_app::App;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+/// Opaque handle to a standalone `App` + thread-local world-ptr lifetime.
+/// The C# side only sees a `u64`.
+struct StandaloneSession {
+    /// Boxed App so the World pointer we stash in TLS stays stable.
+    app: Box<App>,
+    /// Tracks whether `set_world_ptr` succeeded. Cleared on drop.
+    world_ptr_installed: bool,
+}
+
+/// Bootstrap a standalone networking session. On success returns a handle
+/// via `out_handle` and sets the thread-local world pointer.
+///
+/// `mode`:
+/// - 0 = QUIC client (no listen address). Use `acacia_net_connect` next.
+/// - 1 = QUIC server. `addr_ptr/addr_len` is the listen address.
+///
+/// Calling this from a thread that already has a world pointer installed
+/// returns `net_status::Conflict` and does not allocate.
+///
+/// # Safety
+///
+/// `out_handle` must be a writable `u64`. `addr_ptr/addr_len` must be a
+/// valid UTF-8 socket address when `mode == 1`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_standalone_create(
+    mode: u8,
+    addr_ptr: *const u8,
+    addr_len: i32,
+    out_handle: *mut u64,
+) -> u32 {
+    if out_handle.is_null() {
+        return status_invalid("out_handle is null");
+    }
+    use crate::core::plugin::{NetPlugin, TransportChoice};
+
+    let mut plugin = NetPlugin::new().same_thread();
+    if mode == 1 {
+        let addr = match parse_addr(addr_ptr, addr_len) {
+            Ok(a) => a,
+            Err(c) => return c,
+        };
+        plugin = plugin.transport(TransportChoice::QuicListen(addr));
+    } else if mode == 0 {
+        plugin = plugin.transport(TransportChoice::QuicClient);
+    } else {
+        return status_invalid("invalid mode (expected 0=client, 1=server)");
+    }
+
+    let mut app = Box::new(App::new());
+    app.add_plugin(plugin);
+
+    let world_ptr: *mut acacia_ecs::World = &mut app.world as *mut acacia_ecs::World;
+    let installed = set_world_ptr(world_ptr);
+    if !installed {
+        set_last_error("standalone: thread-local world pointer is already active");
+        return net_status::Conflict;
+    }
+
+    let boxed = Box::new(StandaloneSession {
+        app,
+        world_ptr_installed: true,
+    });
+    let handle = Box::into_raw(boxed) as u64;
+    unsafe {
+        *out_handle = handle;
+    }
+    status_ok()
+}
+
+/// Drive one schedule tick on a standalone session. The session must have
+/// been created with `acacia_net_standalone_create` on the same thread.
+///
+/// # Safety
+///
+/// `handle` must be a value returned by `acacia_net_standalone_create` that
+/// has not yet been destroyed.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
+    if handle == 0 {
+        return status_invalid("handle is zero");
+    }
+    let sess = unsafe { &mut *(handle as *mut StandaloneSession) };
+    // The world pointer is already set; App::update will see Net via
+    // the TLS path the rest of the FFI uses.
+    sess.app.update();
+    status_ok()
+}
+
+/// W8.5 fix A8: read the local "client id" the runtime uses to refer to
+/// this app's network identity.
+///
+/// On a *server*, the local app does not have a peer connection that
+/// refers back to itself; this returns `0`. The C# bridge treats `0` as
+/// "I am the server" and gates `IsOwner` accordingly.
+///
+/// On a *client* that has dialed exactly one peer (the server), this
+/// returns the engine-side `ConnectionId` of that link, which is what
+/// the server uses when it sends a `ClientRpc(target: Owner)` to this
+/// client. The C# bridge compares this against
+/// `NetworkIdentity.Owner.Raw` to decide local ownership.
+///
+/// Clients with multiple outbound connections (rare, e.g. a peer-to-peer
+/// host that also dials a separate match-making server) get the
+/// first-known connection id. The contract is intentionally simple:
+/// the spec's primary use-case is server/client.
+///
+/// # Safety
+///
+/// `out_conn` must be a writable `u64`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
+    if out_conn.is_null() {
+        return status_invalid("out_conn is null");
+    }
+    match with_net(|net| {
+        let conns = net.connections();
+        // First-known connection serves as the local client id on a
+        // client (the upstream link to the server). On a server, the
+        // local app does not appear in its own connection list -- those
+        // are remote peers -- so we return 0.
+        Ok(conns.first().map(|c| c.0).unwrap_or(0))
+    }) {
+        Ok(raw) => {
+            unsafe { *out_conn = raw };
+            status_ok()
+        }
+        Err(c) => c,
+    }
+}
+
+/// Tear down a standalone session, clearing the thread-local world
+/// pointer and dropping the App.
+///
+/// # Safety
+///
+/// `handle` must be a value returned by `acacia_net_standalone_create`
+/// that has not yet been destroyed.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_standalone_destroy(handle: u64) -> u32 {
+    if handle == 0 {
+        return status_ok();
+    }
+    let mut sess: Box<StandaloneSession> =
+        unsafe { Box::from_raw(handle as *mut StandaloneSession) };
+    if sess.world_ptr_installed {
+        let _ = clear_world_ptr();
+        sess.world_ptr_installed = false;
+    }
+    // `sess` is dropped here, deallocating the App + World.
+    drop(sess);
+    status_ok()
+}

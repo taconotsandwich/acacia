@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::{Phase, ResMut, World};
 
 use crate::core::net::Net;
@@ -17,8 +17,66 @@ use crate::core::sender::Sender;
 use crate::replication::acks::ReplicationAcks;
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
-use crate::replication::wire::{DeltaEntry, ReplicationAck, ReplicationMessage};
+use crate::replication::wire::{DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage};
 use crate::NetInbox;
+
+// ---------------------------------------------------------------------------
+// W8.5 fix A4: per-(entity, component) encode_full cache.
+//
+// Pre-W8.5, `net_sync_server` called `encode_full(world, entity)` for every
+// replicated row on every tick, even when the row's per-slot tick had not
+// advanced (i.e. the row was unchanged since the last sync). The W8
+// stress harness measured this as the dominant cost at N=8 K=500
+// (server tick 26.5ms median, 43ms p95 vs 33.3ms budget; see
+// `samples/net-stress/RESULTS.md`).
+//
+// Strategy: cache `encode_full(ptr)` keyed by `(Entity, ComponentTypeId)`.
+// Invalidate when the per-slot tick column reports a newer tick than the
+// cache entry's tick. Reads only allocate when the cached bytes are
+// stale; warm path is one HashMap lookup + an immutable byte-vector
+// clone (Vec<u8> -> Vec<u8> is `memcpy` for typical replication sizes).
+// ---------------------------------------------------------------------------
+
+/// Cache of `encode_full` output keyed by `(Entity, ComponentTypeId)`.
+/// Re-used across ticks; invalidated when the per-slot tick column
+/// reports a newer value than the cached entry's tick.
+#[derive(Default)]
+pub struct EncodeFullCache {
+    by_key: HashMap<(Entity, ComponentTypeId), CacheEntry>,
+}
+
+struct CacheEntry {
+    /// `ReplicationTicks` value at the moment we last encoded.
+    tick: u32,
+    /// `encode_full(ptr)` output for that tick.
+    bytes: Vec<u8>,
+    /// Wire-id this entity's component encoded as. Cached so the delta
+    /// build does not re-look-up the registry. Currently unused by the
+    /// delta build path but retained for the W9 follow-up where the
+    /// delta build switches to a per-entity tree keyed by wire id.
+    #[allow(dead_code)]
+    wire_id: ReplicatedTypeId,
+}
+
+impl EncodeFullCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Number of cached entries. Useful in tests.
+    pub fn len(&self) -> usize {
+        self.by_key.len()
+    }
+
+    /// Drop the cache entry for `(entity, type)`. Called from the
+    /// disconnect handler when an entity is no longer reachable, and
+    /// from the entity-despawn signal.
+    pub fn invalidate(&mut self, key: (Entity, ComponentTypeId)) {
+        self.by_key.remove(&key);
+    }
+}
+
+impl Resource for EncodeFullCache {}
 
 // ---------------------------------------------------------------------------
 // Server-side: NetSync
@@ -183,17 +241,59 @@ pub(crate) fn net_sync_server(world: &mut World) {
             let col = table
                 .get_column(*rust_tid)
                 .expect("component column must exist; checked above");
+
+            // W8.5 fix A4: read the per-row slot ticks once, then only
+            // call `encode_full` for rows whose slot tick is newer than
+            // the cached tick. We borrow `EncodeFullCache` mutably for
+            // the inner loop; the slot_tick read borrows `ReplicationTicks`
+            // immutably first so the borrow scopes do not collide.
+            let slot_ticks: Vec<u32> = {
+                let ticks = world.resource::<ReplicationTicks>();
+                let col_t = ticks.column(*rust_tid, archetype_id);
+                (0..row_count)
+                    .map(|row| col_t.map(|c| c.get(row)).unwrap_or(0))
+                    .collect()
+            };
+
+            // For each row decide: cache hit (slot_tick unchanged) or
+            // miss (encode + cache).
+            let cache_present = world.get_resource::<EncodeFullCache>().is_some();
             for row in 0..row_count {
                 let entity = table.entity_at(row);
-                let ptr = col.get(row);
-                // SAFETY: ptr is valid for the column's layout; encode_full
-                // expects a `*const T`.
-                let bytes = encode_full(ptr);
-                let slot_tick = world
-                    .resource::<ReplicationTicks>()
-                    .column(*rust_tid, archetype_id)
-                    .map(|c| c.get(row))
-                    .unwrap_or(0);
+                let slot_tick = slot_ticks[row];
+
+                let bytes = if cache_present {
+                    let mut hit_bytes: Option<Vec<u8>> = None;
+                    {
+                        let cache = world.resource::<EncodeFullCache>();
+                        if let Some(entry) = cache.by_key.get(&(entity, *rust_tid)) {
+                            if entry.tick == slot_tick {
+                                hit_bytes = Some(entry.bytes.clone());
+                            }
+                        }
+                    }
+                    if let Some(b) = hit_bytes {
+                        b
+                    } else {
+                        let ptr = col.get(row);
+                        // SAFETY: ptr is valid for the column's layout;
+                        // encode_full expects a `*const T`.
+                        let b = encode_full(ptr);
+                        let cache = world.resource_mut::<EncodeFullCache>();
+                        cache.by_key.insert(
+                            (entity, *rust_tid),
+                            CacheEntry {
+                                tick: slot_tick,
+                                bytes: b.clone(),
+                                wire_id: *wire_id,
+                            },
+                        );
+                        b
+                    }
+                } else {
+                    let ptr = col.get(row);
+                    encode_full(ptr)
+                };
                 current_snapshots.insert((entity, *rust_tid), (bytes, slot_tick, *wire_id));
             }
         }

@@ -187,6 +187,37 @@ public static class Network
     public static IDisposable OnMessage<T>(Action<ClientId, T> handler)
         where T : struct, INetMessage
         => SessionManager.Default.OnMessage(handler);
+
+    /// <summary>
+    /// W8.5 fix A8: the connection id the local app's "own client" appears
+    /// under to the runtime. Returns <see cref="ClientId.None"/> on the
+    /// server (the server does not have a peer link to itself) or before
+    /// the first connection completes.
+    /// </summary>
+    /// <remarks>
+    /// Pre-W8.5 the C# side could not answer "is this entity owned by the
+    /// local client?" on clients because the local id was not surfaced
+    /// through the FFI. <see cref="NetworkIdentity.IsOwner"/> now consults
+    /// this value via a cached read.
+    /// </remarks>
+    public static ClientId LocalClientId
+    {
+        get
+        {
+            unsafe
+            {
+                ulong raw = 0;
+                uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
+                if (status != 0)
+                {
+                    // World unavailable / net missing — clean fallback so
+                    // managed-only tests do not throw.
+                    return ClientId.None;
+                }
+                return new ClientId(raw);
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -250,15 +281,25 @@ public sealed class NetworkIdentity : Component
     public bool IsClient => Network.IsClient;
 
     /// <summary>True when the local app owns this entity.</summary>
+    /// <remarks>
+    /// W8.5 fix A8: on a client this now consults
+    /// <see cref="Network.LocalClientId"/> (sourced from
+    /// `acacia_net_local_client_id`). On the server, an entity with no
+    /// owner is owned by the server itself; an entity with a client owner
+    /// returns true only when the local app is acting as that owner
+    /// (which on the server is never, since clients are remote peers).
+    /// </remarks>
     public bool IsOwner
     {
         get
         {
+            // Server: an entity with no owner field is server-owned.
             if (Network.IsServer && !Owner.IsValid) return true;
-            // Owner equality against the local-client id is the source
-            // generator's responsibility once it knows the local id; until
-            // then we cannot positively answer for clients other than via
-            // server-side authority, so defer to the server when ambiguous.
+            // Client: compare owner against the FFI-reported local id.
+            // The FFI returns 0 (ClientId.None) on the server, so this
+            // path only fires meaningfully on clients.
+            ClientId local = Network.LocalClientId;
+            if (local.IsValid && Owner == local) return true;
             return false;
         }
     }
