@@ -27,16 +27,17 @@ public class TimelineIntegrationTests
 
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
         {
-            if (clip is not TimelineCurveClip<Vector3> typed) return;
-            var value = typed.Curve.Sample(localTime);
-            Calls.Add(("Evaluate", value, localTime));
-            Apply(entity, value);
+            // Value-track binders no longer receive Evaluate directly -- the player intercepts
+            // the dispatch and posts to the blend coordinator. Apply is the observable surface.
+            // This method is retained to satisfy ITrackBinder but never fires in practice for
+            // value tracks driven by the player.
         }
 
         public void Apply(EntityRef entity, Vector3 value)
         {
-            // No-op: the dispatch is recorded in Evaluate. Apply exists so the binder satisfies
-            // the typed interface; a real binder would write into a component field here.
+            // The blend coordinator calls Apply once per (entity, TrackTypeId) per Flush with
+            // the weighted-blend output. Tests assert against Calls after invoking LateUpdate
+            // on the player (which triggers Flush).
             Calls.Add(("Apply", value, 0f));
         }
     }
@@ -79,20 +80,25 @@ public class TimelineIntegrationTests
         var posBinder = (RecordingVec3Binder)posTrack.Binder!;
         var actBinder = (RecordingLifecycleBinder)activationTrack.Binder!;
 
-        // Drive at 1-second ticks for five seconds.
+        // Drive at 1-second ticks for five seconds. LateUpdate flushes the blend coordinator
+        // each frame so Apply is called once per tick on the value-track binder.
         player.Play();
-        for (int i = 0; i < 5; i++) player.Tick(1f);
+        for (int i = 0; i < 5; i++)
+        {
+            player.Tick(1f);
+            player.LateUpdate();
+        }
 
-        // Position evaluates at t = 1, 2, 3, 4. The clip range is [0, 5) so at t=5 the clip
-        // is no longer active under FindActiveClips; the player still ticks but EvaluateValueTracks
+        // Position applies at t = 1, 2, 3, 4. The clip range is [0, 5) so at t=5 the clip is no
+        // longer active under FindActiveClips; the player still ticks but EvaluateValueTracks
         // finds no active clip. At t=k the sampled value is (k * 2, 0, 0) because we lerp 0..10
         // across [0, 5].
-        var evaluateCalls = posBinder.Calls.Where(c => c.Kind == "Evaluate").ToList();
-        Assert.Equal(4, evaluateCalls.Count);
-        Assert.Equal(2f, evaluateCalls[0].Value.X, Tol);
-        Assert.Equal(4f, evaluateCalls[1].Value.X, Tol);
-        Assert.Equal(6f, evaluateCalls[2].Value.X, Tol);
-        Assert.Equal(8f, evaluateCalls[3].Value.X, Tol);
+        var applyCalls = posBinder.Calls.Where(c => c.Kind == "Apply").ToList();
+        Assert.Equal(4, applyCalls.Count);
+        Assert.Equal(2f, applyCalls[0].Value.X, Tol);
+        Assert.Equal(4f, applyCalls[1].Value.X, Tol);
+        Assert.Equal(6f, applyCalls[2].Value.X, Tol);
+        Assert.Equal(8f, applyCalls[3].Value.X, Tol);
 
         // Activation: enter on the first tick that crosses 1, exit when 4 is crossed.
         Assert.Contains(actBinder.Calls, c => c.Kind == "Enter");
@@ -119,15 +125,18 @@ public class TimelineIntegrationTests
 
         player.Play();
         player.Tick(1.5f);
+        player.LateUpdate();
         float pausedTime = player.CurrentTime;
-        var pausedValue = binder.Calls.Last(c => c.Kind == "Evaluate").Value;
+        var pausedValue = binder.Calls.Last(c => c.Kind == "Apply").Value;
 
         player.Pause();
         player.Tick(1f);  // engine advances 1s -- player must not budge
+        player.LateUpdate();
 
         Assert.Equal(pausedTime, player.CurrentTime, Tol);
-        // No new Evaluate call was made while paused.
-        Assert.Equal(pausedValue, binder.Calls.Last(c => c.Kind == "Evaluate").Value);
+        // No new Apply call was made while paused: the last applied value is still the
+        // pre-pause value.
+        Assert.Equal(pausedValue, binder.Calls.Last(c => c.Kind == "Apply").Value);
     }
 
     // ---------------------------------------------------------------------
@@ -153,8 +162,9 @@ public class TimelineIntegrationTests
         player.Play();
         player.Seek(2f);  // midpoint of the clip
         player.Tick(0.01f);  // smallest nudge forward so the player actually samples
+        player.LateUpdate();
 
-        var sampled = binder.Calls.Last(c => c.Kind == "Evaluate").Value;
+        var sampled = binder.Calls.Last(c => c.Kind == "Apply").Value;
         // Sampled at t ≈ 2.01: linear curve in [0, 4] maps to ~4.02.
         Assert.Equal(4.02f, sampled.X, 0.05f);
     }

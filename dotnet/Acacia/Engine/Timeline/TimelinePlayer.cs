@@ -16,7 +16,7 @@ namespace Acacia.Engine.Timeline;
 /// Spec: the design notes sections 8.1, 8.2, 8.3, 8.5, 9.1.
 /// </para>
 /// </remarks>
-public class TimelinePlayer : AcaciaScript, IUpdate, IStart
+public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 {
     private readonly HashSet<int> _firedSignals = new();
     private readonly HashSet<long> _firedMethodCallClips = new();
@@ -123,6 +123,13 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
 
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="Tick"/>.</summary>
     public void Update() => Tick(Time.DeltaTime);
+
+    /// <summary>
+    /// Implements <see cref="ILateUpdate"/>. Triggers the blend coordinator's flush so weighted
+    /// blends from every player that updated this frame are applied exactly once. The first
+    /// flush in a frame clears the queue; subsequent calls from other players are no-ops.
+    /// </summary>
+    public void LateUpdate() => TimelineBlendCoordinator.Flush();
 
     /// <summary>
     /// Advance playback by <paramref name="deltaTime"/> seconds. Exposed as an internal seam so
@@ -399,7 +406,48 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
 
             float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
             float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
+
+            // For value-track clips, intercept the dispatch: sample here and post the result to
+            // the blend coordinator. The coordinator computes the weighted blend across all
+            // TimelinePlayers driving the same property and calls Apply once during LateUpdate.
+            // The clip's own blend ramps are folded into the weight so per-clip blend-in/out
+            // still works alongside per-player blending.
+            float clipWeight = TimelineSampler.ClipBlendWeight(active.Primary, timelineTime);
+            float effectiveWeight = clipWeight * _weight;
+
+            if (TryPostBlended(track, active.Primary, primaryLocal, effectiveWeight))
+                continue;
+
+            // Tracks that don't participate in blending (activation, method call, audio, the
+            // animation override) fall through to direct binder dispatch.
             track.Binder.Evaluate(Entity, active.Primary, primaryLocal, primaryNorm);
+        }
+    }
+
+    private bool TryPostBlended(TimelineTrack track, TimelineClip clip, float localTime, float weight)
+    {
+        switch (clip)
+        {
+            case TimelineCurveClip<System.Numerics.Vector3> vec3Clip
+                when track.Binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
+                TimelineBlendCoordinator.PostVec3(
+                    Entity, track.TypeId, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
+                return true;
+
+            case TimelineCurveClip<System.Numerics.Quaternion> quatClip
+                when track.Binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
+                TimelineBlendCoordinator.PostQuaternion(
+                    Entity, track.TypeId, quatClip.Curve.Sample(localTime), weight, quatBinder);
+                return true;
+
+            case TimelineCurveClip<float> floatClip
+                when track.Binder is ITrackBinder<float> floatBinder:
+                TimelineBlendCoordinator.PostFloat(
+                    Entity, track.TypeId, floatClip.Curve.Sample(localTime), weight, floatBinder);
+                return true;
+
+            default:
+                return false;
         }
     }
 }
