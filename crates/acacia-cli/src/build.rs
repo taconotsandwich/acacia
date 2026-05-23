@@ -1389,8 +1389,8 @@ fn prune_non_runtime_script_artifacts(scripts_dir: &Path) -> Result<(), CliError
         // Identify the project's entry assembly by looking for the runtimeconfig
         // that is *not* one of the engine's own stems.
         if name.ends_with(".runtimeconfig.json")
-            && !name.starts_with("Acacia.Engine")
-            && !name.starts_with("Acacia.SourceGenerator")
+            && !name.starts_with("Acacia.Engine.")
+            && !name.starts_with("Acacia.SourceGenerator.")
         {
             let stem = name.trim_end_matches(".runtimeconfig.json").to_string();
             entry_stem = Some(stem);
@@ -1403,7 +1403,11 @@ fn prune_non_runtime_script_artifacts(scripts_dir: &Path) -> Result<(), CliError
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
 
-        let drop = if name.starts_with("Acacia.SourceGenerator") {
+        // Match the analyzer assembly stem with a trailing dot so we only
+        // drop `Acacia.SourceGenerator.dll`/`.pdb`/`.runtimeconfig.json`/
+        // `.runtimeconfig.dev.json`/`.deps.json` and never an unrelated
+        // assembly that happens to share the prefix.
+        let drop = if name.starts_with("Acacia.SourceGenerator.") {
             true
         } else if name.ends_with(".runtimeconfig.json") || name.ends_with(".runtimeconfig.dev.json")
         {
@@ -2073,6 +2077,62 @@ version = "0.1.0"
 
         let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
         assert!(linked_dir.join("libacacia_runtime.a").exists());
+    }
+
+    #[test]
+    fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
+        let dir = tempfile::tempdir().unwrap();
+        let scripts_dir = dir.path();
+
+        // Files the source generator emits as part of its netstandard2.0
+        // build (analyzer payload + a stray runtimeconfig from its
+        // host project) — these must all be pruned.
+        std::fs::write(scripts_dir.join("Acacia.SourceGenerator.dll"), "fake").unwrap();
+        std::fs::write(scripts_dir.join("Acacia.SourceGenerator.pdb"), "fake").unwrap();
+        std::fs::write(scripts_dir.join("Acacia.SourceGenerator.deps.json"), "fake").unwrap();
+        std::fs::write(
+            scripts_dir.join("Acacia.SourceGenerator.runtimeconfig.json"),
+            "fake",
+        )
+        .unwrap();
+        std::fs::write(
+            scripts_dir.join("Acacia.SourceGenerator.runtimeconfig.dev.json"),
+            "fake",
+        )
+        .unwrap();
+
+        // Engine + game-assembly payload — kept.
+        std::fs::write(scripts_dir.join("Acacia.Engine.dll"), "fake").unwrap();
+        std::fs::write(scripts_dir.join("GameAssembly.dll"), "fake").unwrap();
+        std::fs::write(scripts_dir.join("GameAssembly.runtimeconfig.json"), "fake").unwrap();
+        // Unrelated assembly that happens to share the SourceGenerator
+        // prefix without a trailing dot — must NOT be pruned.
+        std::fs::write(
+            scripts_dir.join("Acacia.SourceGeneratorRuntime.dll"),
+            "fake",
+        )
+        .unwrap();
+
+        prune_non_runtime_script_artifacts(scripts_dir).unwrap();
+
+        assert!(!scripts_dir.join("Acacia.SourceGenerator.dll").exists());
+        assert!(!scripts_dir.join("Acacia.SourceGenerator.pdb").exists());
+        assert!(!scripts_dir
+            .join("Acacia.SourceGenerator.deps.json")
+            .exists());
+        assert!(!scripts_dir
+            .join("Acacia.SourceGenerator.runtimeconfig.json")
+            .exists());
+        assert!(!scripts_dir
+            .join("Acacia.SourceGenerator.runtimeconfig.dev.json")
+            .exists());
+
+        assert!(scripts_dir.join("Acacia.Engine.dll").exists());
+        assert!(scripts_dir.join("GameAssembly.dll").exists());
+        assert!(scripts_dir.join("GameAssembly.runtimeconfig.json").exists());
+        assert!(scripts_dir
+            .join("Acacia.SourceGeneratorRuntime.dll")
+            .exists());
     }
 
     #[test]
