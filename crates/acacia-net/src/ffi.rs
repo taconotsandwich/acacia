@@ -343,6 +343,14 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     if path_ptr.is_null() || path_len < 0 || out_id.is_null() {
         return status_invalid("invalid path pointer/length or out_id");
     }
+    // W10 M7: cap the path at a sane upper bound (4096 bytes -- well
+    // above the longest plausible fully-qualified .NET type name) so
+    // an attacker-controlled `path_len` can't force the hasher to
+    // walk multi-gigabyte slices of process memory.
+    const MAX_PATH_LEN: i32 = 4096;
+    if path_len > MAX_PATH_LEN {
+        return status_invalid("path_len exceeds 4096-byte cap");
+    }
     let slice = unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) };
     let s = match std::str::from_utf8(slice) {
         Ok(s) => s,
@@ -1020,9 +1028,29 @@ impl Net {
 use acacia_app::App;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
+/// Magic cookie stamped in the first field of [`StandaloneSession`] so
+/// that `acacia_net_standalone_tick` / `_destroy` can reject
+/// attacker-controlled `u64` handles before any further deref.
+///
+/// Picked to be a recognisable, unlikely-to-occur-at-random constant
+/// (reads as "ACACIA NET" in leetspeak, followed by `5701`). The
+/// value is part of the FFI's internal invariant only; C# callers
+/// never see it.
+const STANDALONE_SESSION_MAGIC: u64 = 0xACAC1A_AE7_5701;
+
 /// Opaque handle to a standalone `App` + thread-local world-ptr lifetime.
 /// The C# side only sees a `u64`.
+///
+/// `magic` is the first field so the cookie check can be performed via
+/// a single aligned `u64` load. W10 M2: `acacia_net_standalone_tick`
+/// and `acacia_net_standalone_destroy` verify this cookie before
+/// touching any other field.
+#[repr(C)]
 struct StandaloneSession {
+    /// Magic cookie. Must equal [`STANDALONE_SESSION_MAGIC`] on every
+    /// observed access. Placed first so the FFI can validate the
+    /// handle without depending on the rest of the struct layout.
+    magic: u64,
     /// Boxed App so the World pointer we stash in TLS stays stable.
     app: Box<App>,
     /// Tracks whether `set_world_ptr` succeeded. Cleared on drop.
@@ -1079,6 +1107,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create(
     }
 
     let boxed = Box::new(StandaloneSession {
+        magic: STANDALONE_SESSION_MAGIC,
         app,
         world_ptr_installed: true,
     });
@@ -1100,6 +1129,14 @@ pub unsafe extern "C" fn acacia_net_standalone_create(
 pub unsafe extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
     if handle == 0 {
         return status_invalid("handle is zero");
+    }
+    // W10 M2: verify the magic cookie at offset 0 BEFORE any further
+    // deref. Reading only the first `u64` keeps the bad-handle case
+    // from touching `Box<App>` or any other field.
+    let magic_ptr = handle as *const u64;
+    let observed = unsafe { std::ptr::read(magic_ptr) };
+    if observed != STANDALONE_SESSION_MAGIC {
+        return status_invalid("standalone: invalid session handle (magic cookie mismatch)");
     }
     let sess = unsafe { &mut *(handle as *mut StandaloneSession) };
     // The world pointer is already set; App::update will see Net via
@@ -1172,8 +1209,20 @@ pub unsafe extern "C" fn acacia_net_standalone_destroy(handle: u64) -> u32 {
     if handle == 0 {
         return status_ok();
     }
+    // W10 M2: verify the magic cookie at offset 0 BEFORE the
+    // `Box::from_raw` reconstruction. Without this an attacker-supplied
+    // `u64` would let `Box`'s drop glue walk arbitrary memory.
+    let magic_ptr = handle as *const u64;
+    let observed = unsafe { std::ptr::read(magic_ptr) };
+    if observed != STANDALONE_SESSION_MAGIC {
+        return status_invalid("standalone: invalid session handle (magic cookie mismatch)");
+    }
     let mut sess: Box<StandaloneSession> =
         unsafe { Box::from_raw(handle as *mut StandaloneSession) };
+    // Stamp the cookie so a stale handle reused after free fails the
+    // check rather than aliasing freshly allocated memory that happens
+    // to carry the cookie.
+    sess.magic = 0;
     if sess.world_ptr_installed {
         let _ = clear_world_ptr();
         sess.world_ptr_installed = false;

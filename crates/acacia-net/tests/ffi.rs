@@ -696,3 +696,40 @@ fn null_out_pointers_return_invalid_argument() {
     assert_eq!(st, StatusCode::InvalidArgument as u32);
     clear_world_ptr();
 }
+
+// ---------------------------------------------------------------------------
+// W10 M2: acacia_net_standalone_tick must reject attacker-controlled handles
+// before any further deref. We pass a small non-zero integer as the handle;
+// it is not a value returned by `_create`, so the magic-cookie check must
+// fail and surface `InvalidArgument`.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn standalone_tick_rejects_invalid_handle() {
+    // Pointing at a small integer address is overwhelmingly likely to
+    // be unmapped; the magic-cookie read itself would segfault before
+    // we even get to the bogus deref. To exercise the cookie check
+    // path safely we point at a real-but-wrong 8-byte region we own,
+    // whose contents (0x3039 == 12345) cannot match the magic.
+    let stash: u64 = 12345;
+    let handle = &stash as *const u64 as u64;
+    let st = unsafe { ffi::acacia_net_standalone_tick(handle) };
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
+}
+
+// ---------------------------------------------------------------------------
+// W10 M7: acacia_net_message_type_id_from_path must cap `path_len` at
+// 4096 bytes; an oversized value must return InvalidArgument without
+// touching the pointed-at buffer.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn type_id_from_path_caps_oversize_path() {
+    let path = b"my_game::Combat::RequestFire";
+    let mut out: u64 = 0;
+    let st = unsafe {
+        ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 1_000_000, &mut out as *mut u64)
+    };
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
+    assert_eq!(out, 0, "out_id must not be written on rejection");
+}
