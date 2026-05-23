@@ -5,6 +5,7 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
+use acacia_render::RenderPipeline;
 use acacia_sprite::{
     AnimatedSpritePlayer, Camera2D, IsometricSort, ParallaxLayer, ParallaxOffset, SortLayers,
     Sprite, SpriteAnimation, SpriteRenderer, YSort,
@@ -64,6 +65,29 @@ fn plugins_2d_registers_all_2d_components() {
         .get_component::<AnimatedSpritePlayer>(entity)
         .is_some());
     assert!(app.world.get_component::<ParallaxOffset>(entity).is_some());
+}
+
+#[test]
+fn plugins_2d_draws_tilemaps_before_sprites() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_plugins(Plugins2D);
+
+    let pipeline = app.world.resource::<RenderPipeline>();
+    let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+    let tilemap = features
+        .iter()
+        .position(|id| *id == "acacia::tilemap")
+        .expect("Plugins2D should register the tilemap render feature");
+    let sprite = features
+        .iter()
+        .position(|id| *id == "acacia::sprite")
+        .expect("Plugins2D should register the sprite render feature");
+
+    assert!(
+        tilemap < sprite,
+        "tilemaps must render before sprites when both target the 2D output; features: {features:?}"
+    );
 }
 
 #[test]

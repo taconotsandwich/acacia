@@ -10,9 +10,6 @@
 //! - `SpritePlugin` — registers 2D transform components, propagation, the
 //!   `Camera2D` projection-sync system, sprite renderer + animator + parallax
 //!   components, animator/parallax systems, and `.node` descriptors.
-//! - `SpriteRenderPlugin` — registers the GPU sprite render feature into the
-//!   active `RenderPipeline` resource. Silent no-op when the render pipeline
-//!   isn't installed (server / headless builds).
 //! - `Physics2DPlugin` — scaffold for now; runtime ships in `2d/physics`.
 //! - `TilemapPlugin` — registers the `Tilemap` component, the
 //!   `Tileset`/`TileData` loaders, the `Tilemap` node descriptor, and the
@@ -20,6 +17,9 @@
 //! - `TilemapRenderPlugin` — registers the GPU tilemap render feature and
 //!   the per-frame prep system. Added after `TilemapPlugin` so the
 //!   `PreRender` system ordering (hydrate → prep) holds.
+//! - `SpriteRenderPlugin` — registers the GPU sprite render feature into the
+//!   active `RenderPipeline` resource. Added after tilemap rendering so
+//!   sprites composite over map layers when both write the same 2D target.
 //!
 //! `Light2DPlugin` is **intentionally excluded**: 2D lighting is an opt-in
 //! plugin that games include only when they need it.
@@ -31,10 +31,10 @@ pub struct Plugins2D;
 impl PluginGroup for Plugins2D {
     fn build(self, app: &mut App) {
         app.add_plugin(acacia_sprite::SpritePlugin);
-        app.add_plugin(acacia_sprite::SpriteRenderPlugin);
         app.add_plugin(acacia_physics2d::Physics2DPlugin);
         app.add_plugin(acacia_tilemap::TilemapPlugin);
         app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+        app.add_plugin(acacia_sprite::SpriteRenderPlugin);
         // Light2DPlugin intentionally NOT included — opt-in per spec.
     }
 }

@@ -310,10 +310,10 @@ fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
                     ));
                 }
                 app.add_plugin(acacia_sprite::SpritePlugin);
-                app.add_plugin(acacia_sprite::SpriteRenderPlugin);
                 app.add_plugin(acacia_physics2d::Physics2DPlugin);
                 app.add_plugin(acacia_tilemap::TilemapPlugin);
                 app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+                app.add_plugin(acacia_sprite::SpriteRenderPlugin);
                 // Mirror the windowing layer's surface size into the sprite
                 // `ScreenSize` resource so `prepare_sprite_view_uniform_system`
                 // computes a non-degenerate ortho projection.
@@ -1120,6 +1120,36 @@ mod tests {
             (proj.axis.y - expected_sin).abs() < 1e-6,
             "axis.y mismatch: {} vs {expected_sin}",
             proj.axis.y
+        );
+    }
+
+    #[test]
+    fn runtime_2d_group_draws_tilemaps_before_sprites() {
+        let config = RuntimeConfig {
+            plugins: vec!["2D".to_string()],
+            ..RuntimeConfig::default()
+        };
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_resource(acacia_render::RenderPipeline::new());
+        apply_runtime_config(&mut app, &config);
+
+        let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+        let features: Vec<&'static str> =
+            pipeline.feature_info().iter().map(|info| info.id).collect();
+        let tilemap = features
+            .iter()
+            .position(|id| *id == "acacia::tilemap")
+            .expect("runtime 2D group should register tilemap rendering");
+        let sprite = features
+            .iter()
+            .position(|id| *id == "acacia::sprite")
+            .expect("runtime 2D group should register sprite rendering");
+
+        assert!(
+            tilemap < sprite,
+            "runtime 2D group must render tilemaps before sprites; features: {features:?}"
         );
     }
 }
