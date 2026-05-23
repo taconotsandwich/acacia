@@ -31,6 +31,11 @@ struct EndpointInbox {
     pending: Vec<TransportEvent<LoopbackConnId>>,
     /// Connections this endpoint has (peer addr per conn id).
     conns: HashMap<LoopbackConnId, SocketAddr>,
+    /// `local_conn_id -> peer_conn_id` map this endpoint *owns*. Populated
+    /// at `do_connect` time on both sides so the accept-side `poll` can
+    /// drain authoritative pair info instead of guessing. See B8 in W4.5
+    /// review.
+    peer_conn_for: HashMap<LoopbackConnId, LoopbackConnId>,
 }
 
 impl EndpointInbox {
@@ -38,6 +43,7 @@ impl EndpointInbox {
         Self {
             pending: Vec::new(),
             conns: HashMap::new(),
+            peer_conn_for: HashMap::new(),
         }
     }
 }
@@ -60,6 +66,7 @@ impl LoopbackFabric {
             fabric: self.clone(),
             local_addr: addr,
             local_conn_to_peer: HashMap::new(),
+            peer_conn_for: HashMap::new(),
         }
     }
 }
@@ -77,6 +84,13 @@ pub struct LoopbackTransport {
     local_addr: SocketAddr,
     /// Connection id -> peer addr (from this endpoint's POV).
     local_conn_to_peer: HashMap<LoopbackConnId, SocketAddr>,
+    /// `local_conn_id -> peer_conn_id` reverse map. Established at
+    /// `do_connect` (initiator side) and on the accept side at `poll` time
+    /// when the connection-pair handshake is mirrored. Replaces the
+    /// "any conn whose stored peer addr matches us" lookup that aliased
+    /// when one local endpoint had multiple concurrent connections to the
+    /// same remote (B8 in W4.5 review).
+    peer_conn_for: HashMap<LoopbackConnId, LoopbackConnId>,
 }
 
 impl LoopbackTransport {
@@ -103,12 +117,17 @@ impl LoopbackTransport {
             inner.next_id
         };
 
-        // Register on both endpoints.
+        // Register on both endpoints. Record the (local_id <-> peer_id)
+        // pair on *both* endpoints' inboxes so the accept-side `poll` can
+        // pick up its authoritative mapping (instead of guessing by addr,
+        // which aliases when one local endpoint has multiple concurrent
+        // connections to the same remote).
         let local = inner
             .inboxes
             .get_mut(&self.local_addr)
             .expect("our endpoint missing");
         local.conns.insert(local_id, peer);
+        local.peer_conn_for.insert(local_id, peer_id);
         local.pending.push(TransportEvent::Connected {
             conn: local_id,
             addr: peer,
@@ -119,12 +138,14 @@ impl LoopbackTransport {
             .get_mut(&peer)
             .expect("peer endpoint just-checked");
         remote.conns.insert(peer_id, self.local_addr);
+        remote.peer_conn_for.insert(peer_id, local_id);
         remote.pending.push(TransportEvent::Connected {
             conn: peer_id,
             addr: self.local_addr,
         });
 
         self.local_conn_to_peer.insert(local_id, peer);
+        self.peer_conn_for.insert(local_id, peer_id);
         Ok(local_id)
     }
 }
@@ -133,11 +154,38 @@ impl Transport for LoopbackTransport {
     type ConnectionId = LoopbackConnId;
 
     fn poll(&mut self, ctx: &mut TransportContext<Self::ConnectionId>) {
-        let mut inner = self.fabric.0.lock().expect("fabric poisoned");
-        if let Some(inbox) = inner.inboxes.get_mut(&self.local_addr) {
-            for ev in inbox.pending.drain(..) {
-                ctx.push(ev);
+        // Drain events and refresh the (conn -> peer addr) map. Without
+        // mirroring Connected events into `local_conn_to_peer`, only the
+        // initiator endpoint can `send`; the accepting side fails with
+        // `UnknownConnection`. This was latent through W3 because no W3
+        // test exercised server -> client sends over loopback.
+        //
+        // Also pull the inbox's `peer_conn_for` snapshot. The initiator
+        // populated *both* endpoints' inboxes at `do_connect`, so the
+        // accept side has its authoritative pair mapping waiting here.
+        let (events, peer_map_snapshot, peer_conn_snapshot) = {
+            let mut inner = self.fabric.0.lock().expect("fabric poisoned");
+            match inner.inboxes.get_mut(&self.local_addr) {
+                Some(inbox) => {
+                    let events: Vec<TransportEvent<LoopbackConnId>> =
+                        inbox.pending.drain(..).collect();
+                    let snapshot: Vec<(LoopbackConnId, SocketAddr)> =
+                        inbox.conns.iter().map(|(c, a)| (*c, *a)).collect();
+                    let peer_conn_snapshot: Vec<(LoopbackConnId, LoopbackConnId)> =
+                        inbox.peer_conn_for.iter().map(|(l, p)| (*l, *p)).collect();
+                    (events, snapshot, peer_conn_snapshot)
+                }
+                None => return,
             }
+        };
+        for (conn, peer) in peer_map_snapshot {
+            self.local_conn_to_peer.entry(conn).or_insert(peer);
+        }
+        for (local, peer) in peer_conn_snapshot {
+            self.peer_conn_for.entry(local).or_insert(peer);
+        }
+        for ev in events {
+            ctx.push(ev);
         }
     }
 
@@ -150,19 +198,20 @@ impl Transport for LoopbackTransport {
         let peer = *self.local_conn_to_peer.get(&conn).ok_or_else(|| {
             TransportError::UnknownConnection(format!("loopback conn {conn} not found"))
         })?;
+        // Authoritative pair mapping. Established at do_connect on both
+        // endpoints; we look up directly so that multiple concurrent
+        // connections between the same address pair (or self-loop) route to
+        // the correct remote conn id.
+        let peer_conn = *self.peer_conn_for.get(&conn).ok_or_else(|| {
+            TransportError::UnknownConnection(format!(
+                "loopback peer-conn mapping missing for {conn}"
+            ))
+        })?;
 
         let mut inner = self.fabric.0.lock().expect("fabric poisoned");
         let remote = inner.inboxes.get_mut(&peer).ok_or_else(|| {
             TransportError::UnknownConnection(format!("peer endpoint {peer} gone"))
         })?;
-        // Find the peer's conn id for the link from us (the connection id
-        // they were given when we connected).
-        let peer_conn = *remote
-            .conns
-            .iter()
-            .find(|(_, addr)| **addr == self.local_addr)
-            .ok_or_else(|| TransportError::UnknownConnection("link half missing".into()))?
-            .0;
         remote.pending.push(TransportEvent::Received {
             conn: peer_conn,
             channel,
@@ -180,23 +229,21 @@ impl Transport for LoopbackTransport {
             Some(p) => p,
             None => return,
         };
+        let peer_conn = self.peer_conn_for.remove(&conn);
         let mut inner = self.fabric.0.lock().expect("fabric poisoned");
         if let Some(local) = inner.inboxes.get_mut(&self.local_addr) {
             local.conns.remove(&conn);
+            local.peer_conn_for.remove(&conn);
             local.pending.push(TransportEvent::Disconnected {
                 conn,
                 reason: DisconnectReason::LocalClose,
             });
         }
         if let Some(remote) = inner.inboxes.get_mut(&peer) {
-            // Notify the peer side by finding the peer conn id matching us.
-            if let Some((peer_conn, _)) = remote
-                .conns
-                .iter()
-                .find(|(_, addr)| **addr == self.local_addr)
-                .map(|(c, a)| (*c, *a))
-            {
+            // Notify the peer side using the authoritative pair mapping.
+            if let Some(peer_conn) = peer_conn {
                 remote.conns.remove(&peer_conn);
+                remote.peer_conn_for.remove(&peer_conn);
                 remote.pending.push(TransportEvent::Disconnected {
                     conn: peer_conn,
                     reason: DisconnectReason::RemoteClose,
@@ -258,5 +305,75 @@ mod tests {
             _ => None,
         });
         assert_eq!(received.unwrap(), Bytes::from_static(b"hi"));
+    }
+
+    /// Regression test for B8 (W4.5): when one local endpoint has two
+    /// concurrent connections to the same remote, `send` must route each
+    /// payload to the correct *paired* remote conn id rather than picking
+    /// nondeterministically by stored peer address.
+    #[test]
+    fn multi_connection_routes_correctly() {
+        let fabric = LoopbackFabric::new();
+        let mut a = fabric.endpoint(addr(20));
+        let mut b = fabric.endpoint(addr(21));
+
+        // Two concurrent connections from a -> b.
+        let id1 = Transport::connect(&mut a, addr(21)).unwrap();
+        let id2 = Transport::connect(&mut a, addr(21)).unwrap();
+        assert_ne!(id1, id2);
+
+        // Drain b's Connected events to observe the two distinct peer conn
+        // ids (in arrival order).
+        let mut events_b = Vec::new();
+        let mut ctx = TransportContext::new(&mut events_b, Duration::from_millis(0));
+        b.poll(&mut ctx);
+        let mut peer_conns: Vec<LoopbackConnId> = events_b
+            .iter()
+            .filter_map(|e| match e {
+                TransportEvent::Connected { conn, .. } => Some(*conn),
+                _ => None,
+            })
+            .collect();
+        peer_conns.sort();
+        assert_eq!(peer_conns.len(), 2);
+
+        // Send distinguishable payloads on each connection.
+        a.send(
+            id1,
+            ChannelKind::ReliableOrdered,
+            Bytes::from_static(b"one"),
+        )
+        .unwrap();
+        a.send(
+            id2,
+            ChannelKind::ReliableOrdered,
+            Bytes::from_static(b"two"),
+        )
+        .unwrap();
+
+        let mut events_b = Vec::new();
+        let mut ctx = TransportContext::new(&mut events_b, Duration::from_millis(0));
+        b.poll(&mut ctx);
+
+        // Each conn id received exactly its own payload.
+        let received: std::collections::HashMap<LoopbackConnId, Bytes> = events_b
+            .iter()
+            .filter_map(|e| match e {
+                TransportEvent::Received { conn, bytes, .. } => Some((*conn, bytes.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(received.len(), 2);
+        // Map a-side ids to b-side ids via the documented invariant: the
+        // initiator gets the "smaller" id and its peer the next one. We
+        // assert that each unique b-side conn got exactly one *distinct*
+        // payload (the routing was deterministic and matched), regardless
+        // of which is which.
+        let mut payloads: Vec<Bytes> = received.values().cloned().collect();
+        payloads.sort();
+        assert_eq!(
+            payloads,
+            vec![Bytes::from_static(b"one"), Bytes::from_static(b"two")]
+        );
     }
 }

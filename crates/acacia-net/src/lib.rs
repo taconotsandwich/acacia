@@ -9,6 +9,29 @@
 //!   W4-W5.
 //!
 //! See the design notes for the locked spec.
+//!
+//! # Plugin add order
+//!
+//! TODO(acacia-ecs): exclusive systems do not currently honor named-set
+//! ordering edges (see `acacia-ecs/src/schedule/executor.rs:178-193`,
+//! `:285-287`, `:300-313`). All real W4 module work runs in exclusive
+//! systems, so `configure_set_order` is a no-op for them today. Until
+//! that ECS limitation is fixed, the **plugin add order is load-bearing**.
+//!
+//! Canonical order:
+//!
+//! ```text
+//! 1. NetPlugin                    // installs net_drain + net_flush
+//! 2. AuthorityPlugin (optional)   // installs net_validate
+//! 3. InterestPlugin  (optional)   // installs net_interest
+//! 4. ReplicationPlugin (optional) // installs net_sync
+//! 5. PredictionPlugin (optional)
+//! ```
+//!
+//! In each `LateUpdate`, exclusive systems then run in this order:
+//! `net_validate -> net_interest -> net_sync -> net_flush`, which is the
+//! ordering the spec requires. The named-set markers register the same
+//! ordering for the day exclusive systems start honoring it.
 
 #![allow(clippy::result_large_err)]
 
@@ -39,6 +62,13 @@ pub use crate::core::net::{ConnectionId, Net, NetEvent};
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
 
+#[cfg(feature = "authority")]
+pub use crate::authority::{
+    AuthorityPlugin, Health, NetworkAuthorityScope, NetworkOwner, NetworkValidator,
+    ValidationBaseline, ValidationCtx, ValidationOutcome, ValidatorRegistry, Velocity,
+    ViolationKind, NET_VALIDATE_SET,
+};
+
 #[cfg(feature = "tap")]
 pub use crate::core::tap::{RawInbound, RawTap};
 
@@ -46,3 +76,72 @@ pub use crate::core::tap::{RawInbound, RawTap};
 // The derive and the trait share a name; this is intentional and mirrors how
 // `serde::Serialize` works.
 pub use acacia_net_derive::NetMessage;
+
+// Same trick for `#[derive(Replicated)]` -- only exported when the
+// `replication` feature is on (so disabling the feature really removes the
+// surface).
+#[cfg(feature = "replication")]
+pub use acacia_net_derive::Replicated;
+
+// ---------------------------------------------------------------------------
+// Plugin composition helper
+// ---------------------------------------------------------------------------
+
+/// Canonical-order plugin group. Adds the four W4 plugins to an `App` in
+/// the order documented at the crate root, side-stepping the
+/// exclusive-systems-bypass-set-ordering limitation in `acacia-ecs`.
+///
+/// Usage:
+///
+/// ```ignore
+/// let net = NetPlugin::new().transport(...).same_thread();
+/// let rep = ReplicationPlugin::server(&net);
+/// rep.replicate::<Health>();
+/// app.add_plugins(acacia_net::AllPlugins {
+///     net,
+///     authority: Some(AuthorityPlugin::new()),
+///     interest: Some(InterestPlugin::new(tracker)),
+///     replication: Some(rep),
+/// });
+/// ```
+///
+/// Prediction is not included because its generic parameters do not fit a
+/// uniform group; add `PredictionPlugin::<S>::new(...)` and
+/// `ServerPredictionPlugin::<I>::new()` directly after this group.
+///
+/// TODO(acacia-ecs): once exclusive systems honor named-set ordering, this
+/// group becomes a convenience rather than a correctness requirement.
+pub struct AllPlugins {
+    pub net: NetPlugin,
+    #[cfg(feature = "authority")]
+    pub authority: Option<crate::authority::AuthorityPlugin>,
+    #[cfg(feature = "interest")]
+    pub interest: Option<crate::interest::InterestPlugin>,
+    #[cfg(feature = "replication")]
+    pub replication: Option<crate::replication::ReplicationPlugin>,
+}
+
+impl acacia_app::PluginGroup for AllPlugins {
+    fn build(self, app: &mut acacia_app::App) {
+        // Core first: net_drain (EarlyUpdate) + net_flush (LateUpdate)
+        // marker sets and the Net resource.
+        app.add_plugin(self.net);
+
+        // Authority before Interest before Replication. This is the
+        // ordering the spec requires: validate -> interest filter -> sync.
+        // Plugin-add order determines exclusive-system insertion order,
+        // which is what `acacia-ecs` honors today (see TODO at crate root).
+        #[cfg(feature = "authority")]
+        if let Some(p) = self.authority {
+            app.add_plugin(p);
+        }
+        #[cfg(feature = "interest")]
+        if let Some(p) = self.interest {
+            app.add_plugin(p);
+        }
+        #[cfg(feature = "replication")]
+        if let Some(p) = self.replication {
+            app.add_plugin(p);
+        }
+    }
+}

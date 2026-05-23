@@ -32,9 +32,15 @@ use quinn::{ClientConfig, Endpoint, ServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use tokio::runtime::Runtime;
 
+use crate::core::auth::{AcceptAll, AuthHandler, AuthResult};
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 use crate::core::transport::{Transport, TransportContext, TransportError, TransportEvent};
+
+/// Per-frame size cap (encoder and reader both enforce). 16 MiB matches the
+/// common ceiling for QUIC stream-message frameworks and bounds the receiver
+/// allocation against a malicious 4-byte length prefix (B7 in W4.5 review).
+pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
 /// Connection identifier in the QUIC world.
 pub type QuicConnId = u64;
@@ -173,6 +179,10 @@ pub struct QuicTransport {
     /// Acceptor task pushes (conn_id, send_cmd_tx) here on every accepted
     /// connection; `poll` drains them into `senders`.
     new_sender_rx: Option<Receiver<(QuicConnId, FlumeSender<SendCmd>)>>,
+    /// Server-side auth handler. Consulted by the acceptor task on every
+    /// incoming connection. `Reject` closes the connection before any
+    /// `Connected` event is emitted.
+    auth_handler: Arc<dyn AuthHandler>,
 }
 
 impl QuicTransport {
@@ -180,6 +190,17 @@ impl QuicTransport {
     /// accepts incoming connections; clients constructed via
     /// [`Self::client`] can connect to it.
     pub fn listen(addr: SocketAddr) -> Result<Self, TransportError> {
+        Self::listen_with_auth(addr, Arc::new(AcceptAll))
+    }
+
+    /// Same as [`Self::listen`] but installs a server-side
+    /// [`AuthHandler`]. The acceptor task consults the handler for every
+    /// incoming connection; `AuthResult::Reject` closes the connection
+    /// before any `Connected` event is surfaced.
+    pub fn listen_with_auth(
+        addr: SocketAddr,
+        auth: Arc<dyn AuthHandler>,
+    ) -> Result<Self, TransportError> {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
         let runtime = Arc::new(
@@ -203,6 +224,7 @@ impl QuicTransport {
             inbound_tx,
             senders: HashMap::new(),
             new_sender_rx: None,
+            auth_handler: auth,
         };
         this.spawn_acceptor();
         Ok(this)
@@ -235,6 +257,9 @@ impl QuicTransport {
             inbound_tx,
             senders: HashMap::new(),
             new_sender_rx: None,
+            // Client never accepts inbound connections, so the auth handler
+            // is unused. `AcceptAll` is a harmless default.
+            auth_handler: Arc::new(AcceptAll),
         })
     }
 
@@ -285,6 +310,7 @@ impl QuicTransport {
     fn spawn_acceptor(&mut self) {
         let endpoint = self.endpoint.clone();
         let inbound_tx = self.inbound_tx.clone();
+        let auth = self.auth_handler.clone();
         let (new_sender_tx, new_sender_rx) =
             flume::unbounded::<(QuicConnId, FlumeSender<SendCmd>)>();
         self.new_sender_rx = Some(new_sender_rx);
@@ -297,11 +323,36 @@ impl QuicTransport {
                 };
                 let inbound_tx = inbound_tx.clone();
                 let new_sender_tx = new_sender_tx.clone();
+                let auth = auth.clone();
                 tokio::spawn(async move {
                     match incoming.await {
                         Ok(conn) => {
-                            let conn_id = next_conn_id();
                             let addr = conn.remote_address();
+                            // W4: consult the registered `AuthHandler`
+                            // before surfacing `TransportEvent::Connected`.
+                            // The wire token format is consumer-defined; for
+                            // now we pass an empty stub. `Reject` closes the
+                            // connection so no Connected event is ever
+                            // emitted.
+                            match auth.authorize(addr, &[]) {
+                                AuthResult::Reject(reason) => {
+                                    tracing::info!(
+                                        target: "acacia_net",
+                                        "auth rejected {}: {}",
+                                        addr,
+                                        reason.0
+                                    );
+                                    conn.close(1u32.into(), reason.0.as_bytes());
+                                    return;
+                                }
+                                AuthResult::Accept(_client_data) => {
+                                    // Accept: fall through. ClientData is
+                                    // currently dropped here; surfacing it
+                                    // through `NetEvent::Connected` is
+                                    // tracked in `core/auth.rs`.
+                                }
+                            }
+                            let conn_id = next_conn_id();
                             let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
                             let _ = new_sender_tx.send((conn_id, cmd_tx));
                             let _ = inbound_tx.send(TransportEvent::Connected {
@@ -475,7 +526,24 @@ async fn drive_connection(
     let close_err = conn.closed().await;
     let reason = match close_err {
         quinn::ConnectionError::LocallyClosed => DisconnectReason::LocalClose,
-        quinn::ConnectionError::ApplicationClosed(_) => DisconnectReason::RemoteClose,
+        quinn::ConnectionError::ApplicationClosed(ref ac) => {
+            // Server's `auth.authorize -> Reject(RejectReason)` path on the
+            // accept side closes with code 1 and the reason bytes as the
+            // close frame payload. We surface that as
+            // `DisconnectReason::AuthRejected(reason)` so the client can
+            // tell the user *why* (e.g. "invalid session token").
+            //
+            // For other application-close codes we keep the original
+            // `RemoteClose` semantic (no message available).
+            let code: u64 = ac.error_code.into_inner();
+            if code == 1 {
+                let reason_str = String::from_utf8(ac.reason.to_vec())
+                    .unwrap_or_else(|_| "<non-utf8 reject reason>".to_string());
+                DisconnectReason::AuthRejected(reason_str)
+            } else {
+                DisconnectReason::RemoteClose
+            }
+        }
         other => DisconnectReason::Lost(format!("{other}")),
     };
     let _ = inbound_tx.send(TransportEvent::Disconnected {
@@ -495,6 +563,10 @@ async fn read_stream(
     out: FlumeSender<TransportEvent<QuicConnId>>,
 ) {
     // Frames inside a stream are length-prefixed: u32 BE length then payload.
+    // We enforce `MAX_FRAME_BYTES` as a per-frame ceiling: an attacker (or
+    // any peer after handshake) framing a header that declares more than the
+    // cap causes us to drop the stream rather than extend `BytesMut` until
+    // OOM (B7 in W4.5 review).
     let mut buf = BytesMut::new();
     loop {
         let mut chunk = vec![0u8; 4096];
@@ -503,6 +575,18 @@ async fn read_stream(
                 buf.extend_from_slice(&chunk[..n]);
                 while buf.len() >= 4 {
                     let len = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
+                    if len > MAX_FRAME_BYTES {
+                        tracing::warn!(
+                            target: "acacia_net",
+                            "quic stream frame {} bytes exceeds MAX_FRAME_BYTES ({}); closing stream",
+                            len,
+                            MAX_FRAME_BYTES
+                        );
+                        // Close the stream with a protocol-violation code so
+                        // the peer surface sees an error rather than a hang.
+                        let _ = recv.stop(2u32.into());
+                        return;
+                    }
                     if buf.len() < 4 + len {
                         break;
                     }

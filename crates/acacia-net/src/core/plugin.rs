@@ -84,14 +84,36 @@ impl<T: NetMessage> SenderHandle<T> {
         }
     }
 
-    /// Resolve to the concrete `Sender<T>`. Panics if called before
-    /// `App::add_plugin(plugin)` runs.
+    /// Resolve to the concrete `Sender<T>`. Panics with a clear "called
+    /// before NetPlugin::build" message if the underlying plugin hasn't
+    /// been added to the `App` yet.
+    ///
+    /// **Order:** the canonical sequence is:
+    /// 1. `let plugin = NetPlugin::new()...;`
+    /// 2. `let handle = plugin.send::<T>(channel);`
+    /// 3. `app.add_plugin(plugin);` (runs `Plugin::build`, populates the slot)
+    /// 4. `let sender = handle.get();`
+    ///
+    /// Use [`Self::try_get`] when you need to handle "plugin not yet built"
+    /// gracefully (e.g. when wiring is conditional on user input).
     pub fn get(&self) -> Sender<T> {
+        self.try_get().unwrap_or_else(|e| {
+            panic!(
+                "SenderHandle::get for {} called before NetPlugin::build: {}",
+                std::any::type_name::<T>(),
+                e
+            )
+        })
+    }
+
+    /// Fallible variant of [`Self::get`]: returns `Err(NetError::NotConnected)`
+    /// if the underlying `NetPlugin` has not yet been added to the `App`.
+    pub fn try_get(&self) -> Result<Sender<T>, NetError> {
         self.inner
             .lock()
             .expect("sender handle poisoned")
             .clone()
-            .expect("SenderHandle::get called before NetPlugin::build")
+            .ok_or(NetError::NotConnected)
     }
 
     /// The channel kind this handle was declared with.
@@ -231,12 +253,12 @@ impl Plugin for NetPlugin {
 }
 
 fn do_build(app: &mut App, state: PluginState) {
-    // Auth handler is registered for completeness; the QUIC transport in
-    // W3 does not consult it (it's wired in W4 with the connect/accept
-    // hook).
-    let _auth = state.auth.unwrap_or_else(|| Arc::new(AcceptAll));
+    // Auth handler. As of W4 the `QuicTransport` accept path consults this
+    // for every incoming connection; `AuthResult::Reject` closes the
+    // connection before any `NetEvent::Connected` is emitted.
+    let auth = state.auth.unwrap_or_else(|| Arc::new(AcceptAll));
 
-    let (handle, pumper) = make_runtime(state.transport, state.same_thread);
+    let (handle, pumper) = make_runtime(state.transport, state.same_thread, auth);
     let net = Net::new(handle.clone());
 
     for installer in state.declarations {
@@ -262,12 +284,14 @@ fn do_build(app: &mut App, state: PluginState) {
 fn make_runtime(
     transport: Option<TransportChoice>,
     same_thread: bool,
+    auth: Arc<dyn AuthHandler>,
 ) -> (NetRuntimeHandle, Pumper) {
     let choice = transport.unwrap_or(TransportChoice::QuicClient);
 
     match choice {
         TransportChoice::QuicListen(addr) => {
-            let t = QuicTransport::listen(addr).expect("QuicTransport::listen failed");
+            let t = QuicTransport::listen_with_auth(addr, auth)
+                .expect("QuicTransport::listen_with_auth failed");
             if same_thread {
                 let (h, p) = runtime::local(t);
                 (h, Pumper::SameThread(p))

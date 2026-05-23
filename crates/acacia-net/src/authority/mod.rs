@@ -1,1 +1,46 @@
-//! reserved for W5
+//! Server-side authority and per-component input validation.
+//!
+//! Implements the `authority/` module described in
+//! the design notes (Authority section ~lines 604–657):
+//!
+//! - [`NetworkOwner`] grants prediction authority to a `ConnectionId`. The
+//!   engine does **not** enforce one-owned-entity-per-connection -- a player
+//!   can simultaneously own player + vehicle + pet (Con 8 mitigation;
+//!   spec ~line 631 / line 614).
+//! - [`NetworkAuthorityScope`] resolves coupled-authority cases such as
+//!   player-drives-vehicle: `Parent` drives the hierarchy transform,
+//!   `Child` inherits and does not predict locally, `Independent` predicts
+//!   on its own input frame.
+//! - [`NetworkValidator`] is a per-component validator trait. New ownable
+//!   entity types require no new validator code; only new component types
+//!   do.
+//! - Default validators ship for [`LocalTransform`](acacia_ecs::LocalTransform)
+//!   (speed-hack detection), [`Velocity`], and [`Health`] (range clamp).
+//! - The validation pipeline runs as the `net_validate` system set inside
+//!   `LateUpdate`, scheduled before `net_sync`. It iterates `NetworkOwner`-
+//!   owned entities, calls each registered validator's `validate(curr,
+//!   prev)` against the previous tick's baseline, and clamps or rejects on
+//!   violation. Violations are logged via `tracing::warn!`.
+//!
+//! Game-level anti-cheat is **out of scope**; default validators catch
+//! obvious violations only. Subtle manipulation is a game concern.
+
+mod baseline;
+mod components;
+mod defaults;
+mod owner;
+mod pipeline;
+mod validator;
+
+pub use baseline::ValidationBaseline;
+pub use components::{Health, Velocity};
+pub use defaults::{
+    register_default_validators, HealthValidator, LocalTransformValidator, VelocityValidator,
+};
+pub use owner::{NetworkAuthorityScope, NetworkOwner};
+pub use pipeline::{
+    net_authority_handle_disconnect, run_validation_once, AuthorityPlugin, NET_VALIDATE_SET,
+};
+pub use validator::{
+    NetworkValidator, ValidationCtx, ValidationOutcome, ValidatorRegistry, ViolationKind,
+};

@@ -456,6 +456,7 @@ dependencies = [
  "bincode",
  "bytes",
  "flume",
+ "glam 0.30.10",
  "lz4_flex",
  "proptest",
  "quinn",

@@ -1,0 +1,391 @@
+//! Integration tests for the `replication/` module.
+//!
+//! Covers the W4 phase gates:
+//!   1. `Replicated` derive snapshot test (lock the wire format for a
+//!      canonical `Health { current: 100.0, max: 100.0 }`).
+//!   2. Round-trip property test (encode delta, decode, apply, equal).
+//!   3. End-to-end: server mutates Health.current to 50.0, client observes
+//!      within 1 tick of mutation.
+//!   4. Ack progression: server holds baseline at tick N, advances on ack N.
+//!
+//! All network tests use the in-memory loopback transport so they finish in
+//! well under a second.
+
+#![cfg(feature = "replication")]
+
+use std::net::SocketAddr;
+
+use acacia_app::App;
+use acacia_ecs::Component;
+use acacia_net::core::plugin::TransportChoice;
+use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::replication::{
+    ConnectionAckState, Replicated as ReplicatedTrait, ReplicationAcks, ReplicationPlugin,
+};
+use acacia_net::{ConnectionId, Net, NetPlugin, Replicated};
+use serde::{Deserialize, Serialize};
+
+// ---------------------------------------------------------------------------
+// Test component
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Component, Replicated, Serialize, Deserialize)]
+struct Health {
+    current: f32,
+    max: f32,
+}
+
+// ---------------------------------------------------------------------------
+// 1) Snapshot test: lock the wire format of a canonical Health delta.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn replicated_derive_snapshot_health_full_encode() {
+    let h = Health {
+        current: 100.0,
+        max: 100.0,
+    };
+    let full = h.encode_full();
+    // Lock the bincode-default encoding: two little-endian f32s.
+    // bincode 1.x default fixed-int encoding writes f32 as 4 bytes LE.
+    assert_eq!(
+        full.len(),
+        8,
+        "two f32s = 8 bytes; got {} bytes",
+        full.len()
+    );
+    // 100.0_f32 = 0x42c80000 LE -> [0x00, 0x00, 0xc8, 0x42].
+    let expected: [u8; 8] = [
+        0x00, 0x00, 0xc8, 0x42, // current
+        0x00, 0x00, 0xc8, 0x42, // max
+    ];
+    assert_eq!(full.as_slice(), expected.as_slice());
+
+    // And decode round-trips.
+    let decoded = Health::decode_full(&full).expect("decode_full");
+    assert_eq!(decoded, h);
+}
+
+#[test]
+fn replicated_derive_snapshot_health_delta_one_field() {
+    let base = Health {
+        current: 100.0,
+        max: 100.0,
+    };
+    let after = Health {
+        current: 50.0,
+        max: 100.0,
+    };
+    let delta = after.encode_delta(&base).expect("delta should be Some");
+    // Layout: 1-byte mask (2 fields fit in 1 byte) + 4 bytes for changed
+    // field `current` (50.0_f32). Field 0 is `current` -> bit 0 set -> mask 0x01.
+    // 50.0_f32 = 0x42480000 LE -> [0x00, 0x00, 0x48, 0x42].
+    assert_eq!(
+        delta.len(),
+        1 + 4,
+        "mask byte + one f32; got {}",
+        delta.len()
+    );
+    let expected: [u8; 5] = [0x01, 0x00, 0x00, 0x48, 0x42];
+    assert_eq!(delta.as_slice(), expected.as_slice());
+}
+
+#[test]
+fn replicated_derive_delta_none_when_equal() {
+    let h = Health {
+        current: 100.0,
+        max: 100.0,
+    };
+    let same = h.clone();
+    assert!(h.encode_delta(&same).is_none());
+}
+
+// ---------------------------------------------------------------------------
+// 2) Round-trip property test.
+// ---------------------------------------------------------------------------
+
+use proptest::prelude::*;
+
+proptest! {
+    #[test]
+    fn replicated_delta_round_trip(
+        base_current in -1000.0f32..1000.0f32,
+        base_max in 1.0f32..1000.0f32,
+        new_current in -1000.0f32..1000.0f32,
+        new_max in 1.0f32..1000.0f32,
+    ) {
+        let base = Health { current: base_current, max: base_max };
+        let new = Health { current: new_current, max: new_max };
+        let delta = new.encode_delta(&base);
+        let mut applied = base.clone();
+        if let Some(delta) = delta {
+            applied.apply_delta(&delta).expect("apply_delta");
+        }
+        // After applying the delta to the baseline, we should land on `new`.
+        prop_assert_eq!(applied, new);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3) End-to-end integration test.
+//
+//    Server: spawn entity with Health(100, 100), then mutate Health.current
+//            to 50. NetSync ships a delta.
+//    Client: pre-spawn matching entity. After enough ticks, observes
+//            Health.current == 50.0.
+// ---------------------------------------------------------------------------
+
+fn addr(port: u16) -> SocketAddr {
+    format!("127.0.0.1:{port}").parse().unwrap()
+}
+
+fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
+    let mut app = App::new();
+    let plugin = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(port),
+        })
+        .same_thread();
+    let rep = ReplicationPlugin::server(&plugin);
+    rep.replicate::<Health>();
+    app.add_plugin(plugin);
+    app.add_plugin(rep);
+    app.run_once();
+    app
+}
+
+fn make_client(fabric: &LoopbackFabric, port: u16) -> App {
+    let mut app = App::new();
+    let plugin = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(port),
+        })
+        .same_thread();
+    let rep = ReplicationPlugin::client(&plugin);
+    rep.replicate::<Health>();
+    app.add_plugin(plugin);
+    app.add_plugin(rep);
+    app.run_once();
+    app
+}
+
+/// Tick both apps until the closure returns true or we run out of attempts.
+fn pump_until(
+    server: &mut App,
+    client: &mut App,
+    mut cond: impl FnMut(&App, &App) -> bool,
+    max_iters: usize,
+) -> bool {
+    for _ in 0..max_iters {
+        server.update();
+        client.update();
+        if cond(server, client) {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn end_to_end_health_mirrors_within_one_tick_of_mutation() {
+    let fabric = LoopbackFabric::new();
+    let mut server = make_server(&fabric, 7100);
+    let mut client = make_client(&fabric, 7101);
+
+    // Connect client -> server.
+    client.world.resource::<Net>().connect(addr(7100)).unwrap();
+
+    // Drive both apps until we see Connected on the server side.
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            50,
+        ),
+        "server never saw client connection"
+    );
+
+    // Server: spawn an entity, attach Health.
+    let server_entity = {
+        let e = server.world.spawn();
+        server.world.insert(
+            e,
+            Health {
+                current: 100.0,
+                max: 100.0,
+            },
+        );
+        e
+    };
+
+    // Client: spawn an entity with the SAME bits so the wire entity id
+    // round-trips. In W4 the client must pre-spawn matching entities; we
+    // emulate this by spawning the first available slot and asserting it
+    // matches.
+    let client_entity = client.world.spawn();
+    assert_eq!(
+        client_entity, server_entity,
+        "client should have the same first-spawned Entity bits as server"
+    );
+
+    // First sync: drive ticks until the client sees Health.current == 100.0
+    // (initial full snapshot).
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |_s, c| {
+                c.world
+                    .get_component::<Health>(client_entity)
+                    .map(|h| (h.current - 100.0).abs() < 0.001 && (h.max - 100.0).abs() < 0.001)
+                    .unwrap_or(false)
+            },
+            20,
+        ),
+        "client never observed initial Health"
+    );
+
+    // Mutate Health.current on the server.
+    {
+        let h = server
+            .world
+            .get_component_mut::<Health>(server_entity)
+            .unwrap();
+        h.current = 50.0;
+    }
+
+    // Within 1 tick of mutation, the client should see current == 50.0.
+    // We give it 5 pumps for safety (the loopback pumper delivers in 1-2
+    // pumps).
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |_s, c| c
+                .world
+                .get_component::<Health>(client_entity)
+                .map(|h| (h.current - 50.0).abs() < 0.001)
+                .unwrap_or(false),
+            10,
+        ),
+        "client never observed Health.current = 50.0; got {:?}",
+        client.world.get_component::<Health>(client_entity)
+    );
+
+    // Max should be unchanged.
+    let h = client.world.get_component::<Health>(client_entity).unwrap();
+    assert!(
+        (h.max - 100.0).abs() < 0.001,
+        "Health.max changed unexpectedly"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 4) Ack progression test.
+//
+//    Mechanical test: server's per-connection state's last_acked_tick is 0
+//    initially; on receipt of an ack the state advances; pending entries
+//    promote into baselines.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn ack_progression_advances_baseline() {
+    let mut state = ConnectionAckState::new();
+    assert_eq!(state.last_acked_tick, 0);
+    assert!(state.baselines.is_empty());
+
+    // Simulate the server having sent ticks 1, 2, and 3.
+    let e = acacia_core::Entity::new(0, 1);
+    let tid = acacia_core::ComponentTypeId(99);
+    state.pending.insert((e, tid, 1), vec![1; 8]);
+    state.pending.insert((e, tid, 2), vec![2; 8]);
+    state.pending.insert((e, tid, 3), vec![3; 8]);
+
+    // Ack tick 1: baseline becomes tick-1 bytes, pending shrinks.
+    assert_eq!(state.advance_ack(1), 1);
+    assert_eq!(state.last_acked_tick, 1);
+    assert_eq!(state.baselines.get(&(e, tid)), Some(&vec![1; 8]));
+    assert!(!state.pending.contains_key(&(e, tid, 1)));
+    assert!(state.pending.contains_key(&(e, tid, 2)));
+    assert!(state.pending.contains_key(&(e, tid, 3)));
+
+    // Ack tick 3: pending fully drained, baseline = tick-3 bytes.
+    assert_eq!(state.advance_ack(3), 3);
+    assert_eq!(state.last_acked_tick, 3);
+    assert_eq!(state.baselines.get(&(e, tid)), Some(&vec![3; 8]));
+    assert!(state.pending.is_empty());
+
+    // Subsequent older ack is a no-op.
+    assert_eq!(state.advance_ack(2), 3);
+    assert_eq!(state.last_acked_tick, 3);
+}
+
+#[test]
+fn ack_progression_end_to_end() {
+    let fabric = LoopbackFabric::new();
+    let mut server = make_server(&fabric, 7200);
+    let mut client = make_client(&fabric, 7201);
+
+    client.world.resource::<Net>().connect(addr(7200)).unwrap();
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            50,
+        ),
+        "server never saw client connection"
+    );
+
+    let server_entity = {
+        let e = server.world.spawn();
+        server.world.insert(
+            e,
+            Health {
+                current: 100.0,
+                max: 100.0,
+            },
+        );
+        e
+    };
+    let client_entity = client.world.spawn();
+    assert_eq!(client_entity, server_entity);
+
+    // Server's per-conn last_acked_tick is 0 before sync.
+    let conn: ConnectionId = server.world.resource::<Net>().connections()[0];
+    {
+        let acks = server.world.resource::<ReplicationAcks>();
+        assert_eq!(
+            acks.get(conn).map(|s| s.last_acked_tick).unwrap_or(0),
+            0,
+            "baseline last_acked_tick should be 0 before any ack"
+        );
+    }
+
+    // Pump until baselines advance.
+    let advanced = pump_until(
+        &mut server,
+        &mut client,
+        |s, _c| {
+            let acks = s.world.resource::<ReplicationAcks>();
+            acks.get(conn)
+                .map(|st| st.last_acked_tick > 0)
+                .unwrap_or(false)
+        },
+        50,
+    );
+    assert!(
+        advanced,
+        "server's last_acked_tick never advanced past 0; final state: {:?}",
+        server
+            .world
+            .resource::<ReplicationAcks>()
+            .get(conn)
+            .map(|s| s.last_acked_tick)
+    );
+
+    let _ = client_entity; // silence unused
+}

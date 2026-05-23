@@ -103,6 +103,21 @@ pub struct NetIncoming<T> {
 /// memory; in practice the channel that feeds it is bounded via
 /// `flume::bounded` and `NetError::Backpressure`.
 ///
+/// # IMPORTANT: shared-Res semantic
+///
+/// `NetInbox<T>` is registered as a single `Res<NetInbox<T>>` resource.
+/// **All `Res<NetInbox<T>>` accessors drain from the same shared queue.**
+/// This is *not* the per-system cursor semantic of `EventReader<E>` — if
+/// two systems each call `inbox.drain()` in the same tick, only one of
+/// them sees the messages (whichever runs first), and the other gets an
+/// empty `Vec`.
+///
+/// Game convention: exactly one system per message type calls `drain`.
+/// If multiple consumers need to observe the same `T`, route through a
+/// fanout: have the single drainer push into per-consumer queues, or use
+/// `peek_one`/`len` helpers for read-only inspection before the
+/// authoritative drain.
+///
 /// `Clone` is intentionally *not* implemented: the inbox is single-consumer
 /// per type. `Sender<T>` is `Clone`; the inbox is not.
 pub struct NetInbox<T> {

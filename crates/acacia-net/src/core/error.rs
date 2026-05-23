@@ -31,6 +31,9 @@ pub enum NetError {
     #[error("auth rejected: {0}")]
     AuthRejected(String),
 
+    #[error("frame too large: {0} bytes exceeds MAX_FRAME_BYTES")]
+    FrameTooLarge(usize),
+
     #[error("not implemented: {0}")]
     NotImplemented(&'static str),
 }

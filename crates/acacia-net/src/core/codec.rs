@@ -29,11 +29,25 @@ const FLAG_COMPRESSED: u8 = 0b0000_0001;
 
 const FRAME_HEADER_LEN: usize = 1 + 1 + 8 + 4;
 
+/// Symmetric encoder-side cap mirroring the receiver's `MAX_FRAME_BYTES`
+/// (see `core/transport/quic.rs`). Bincode-serialised payloads exceeding the
+/// cap return `NetError::FrameTooLarge` rather than being silently shipped
+/// (and dropped at the peer's reader). 16 MiB matches the common QUIC
+/// stream-message ceiling.
+pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+
 /// Encode a typed message into a framed payload ready for the wire.
+///
+/// Returns `NetError::FrameTooLarge` when the post-encode payload would
+/// exceed [`MAX_FRAME_BYTES`].
 pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, NetError> {
     let payload = bincode::serialize(msg).map_err(|e| NetError::Codec(e.to_string()))?;
 
     let (payload_bytes, flags) = compress_if_enabled::<T>(&payload);
+
+    if payload_bytes.len() > MAX_FRAME_BYTES {
+        return Err(NetError::FrameTooLarge(payload_bytes.len()));
+    }
 
     let mut frame = BytesMut::with_capacity(FRAME_HEADER_LEN + payload_bytes.len());
     frame.put_u8(flags);
@@ -188,5 +202,37 @@ mod tests {
         // Truncate mid-payload.
         let mut partial2: Bytes = bytes.slice(..FRAME_HEADER_LEN + 2);
         assert!(try_decode_frame(&mut partial2).unwrap().is_none());
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    struct Bulk {
+        bytes: Vec<u8>,
+    }
+
+    impl crate::core::message::NetMessage for Bulk {
+        const COMPRESS: bool = false;
+        fn type_id() -> MessageTypeId {
+            MessageTypeId::from_path("acacia_net::core::codec::tests", "Bulk", 0)
+        }
+        fn type_name() -> &'static str {
+            "Bulk"
+        }
+    }
+
+    #[test]
+    fn encode_rejects_oversize_payload() {
+        let msg = Bulk {
+            bytes: vec![0u8; MAX_FRAME_BYTES + 1],
+        };
+        let err = encode(ChannelKind::ReliableOrdered, &msg).expect_err("should fail");
+        match err {
+            NetError::FrameTooLarge(n) => {
+                assert!(
+                    n > MAX_FRAME_BYTES,
+                    "FrameTooLarge.size must exceed cap, got {n}"
+                );
+            }
+            other => panic!("expected FrameTooLarge, got {other:?}"),
+        }
     }
 }

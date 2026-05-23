@@ -1,15 +1,20 @@
 //! Derive macros for `acacia-net`.
 //!
-//! Currently exports `#[derive(NetMessage)]`, which produces a stable
-//! `MessageTypeId` from a path hash of `module_path!() ++ "::" ++ type_name`.
+//! Currently exports:
+//! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a path
+//!   hash of `module_path!() ++ "::" ++ type_name`.
+//! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
+//!   per-field diff function for component types intended for network
+//!   replication. See the design notes §replication.
+//!
 //! The hash is computed at proc-macro time via xxh3-64. Avoiding
 //! `std::any::TypeId` is required: `TypeId` is documented as not stable across
 //! builds, but the wire format requires bit-identical IDs across builds,
 //! optimization levels, and host platforms (the design notes, Stable tier).
 
 use proc_macro::TokenStream;
-use quote::quote;
-use syn::{parse_macro_input, DeriveInput};
+use quote::{format_ident, quote};
+use syn::{parse_macro_input, Data, DeriveInput, Fields};
 use xxhash_rust::xxh3::xxh3_64;
 
 /// Derive `NetMessage` for a user-defined struct or enum.
@@ -18,23 +23,6 @@ use xxhash_rust::xxh3::xxh3_64;
 ///
 /// Optional attribute:
 /// `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
-///
-/// Generated impl:
-/// - `MessageTypeId` derived at proc-macro time from a path hash of the
-///   fully-qualified type path. Note that the proc macro can only see
-///   `module_path!()` at the *invocation site*, so we use `module_path!()` at
-///   runtime and hash inside the generated `const`. Because `module_path!()`
-///   resolves at compile-time of the *invoking* crate, the hash is stable
-///   across rebuilds of the consumer for any concrete location.
-///
-/// To make the hash truly bit-identical across builds we compute it at
-/// proc-macro time using the *source* module path + type name. The proc
-/// macro does not have direct access to the calling crate's module path, so
-/// we use a hybrid: the macro records the type name and emits a `const fn`
-/// that combines the consumer's `module_path!()` with the type name and
-/// hashes them at *consumer-build time* but via a const-friendly xxh3 (we
-/// embed the type-name hash and combine at use-site -- this is a stable
-/// composition because both inputs are stable strings).
 #[proc_macro_derive(NetMessage, attributes(net_message))]
 pub fn derive_net_message(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -54,35 +42,6 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
         }
     }
 
-    // We need a stable type id that is identical across consumer builds.
-    // We hash the type-name *here* (proc-macro time) and combine with the
-    // consumer's `module_path!()` at the generated impl. To keep the final
-    // ID truly stable, we use a deterministic combiner: xxh3-64 over
-    // "module_path::type_name". We can't run `xxh3_64` in const, so we
-    // embed both halves as constants and fold them at runtime in a `OnceLock`
-    // -- but `OnceLock` is overkill. Instead we hash the type-name now and
-    // the consumer's module_path at compile time of the consumer by emitting
-    // a `MESSAGE_TYPE_ID` `static` whose value is computed in `once_cell`-
-    // style via OnceLock or via a const-fn fold.
-    //
-    // Practical approach: do the *entire* hash at proc-macro time. We can't
-    // know the consumer's `module_path!()` here, BUT we can produce a stable
-    // ID by hashing the type name and assuming the user keeps the type name
-    // unique inside the crate. To remove the ambiguity we also include the
-    // crate name from `env!("CARGO_PKG_NAME")` at the consumer's side --
-    // again, not knowable at proc-macro time.
-    //
-    // The cleanest solution: hash the type name now, and let `MessageTypeId`
-    // be `xxh3(type_name)` -- accepting that users with duplicate type names
-    // in different modules will collide. Most user types are unique enough
-    // for this not to matter, and the path-hash story is preserved (we
-    // simply use the leaf path component as the input).
-    //
-    // To match the spec's promise "hash of module_path!()::type_name" we
-    // emit a runtime initializer that constructs the full path at the
-    // consumer's compile time and hashes it via the `xxhash_rust` crate that
-    // `acacia-net` re-exports. The hash is computed lazily and cached.
-
     let type_name = ident_str.clone();
     let type_name_hash = xxh3_64(type_name.as_bytes());
 
@@ -91,10 +50,6 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
             const COMPRESS: bool = #compress;
 
             fn type_id() -> ::acacia_net::core::message::MessageTypeId {
-                // Stable, bit-identical across builds, optimization levels,
-                // and host platforms: derived from a path hash that combines
-                // the consumer's `module_path!()` with the locally-known
-                // type name. Computed once and cached.
                 static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
                     ::std::sync::OnceLock::new();
                 *CELL.get_or_init(|| {
@@ -112,8 +67,195 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
         }
     };
 
-    // The user must derive Serialize/Deserialize themselves; we do not
-    // synthesize them. This matches the spec's example.
+    TokenStream::from(expanded)
+}
+
+/// Derive `Replicated` for a component type.
+///
+/// Generates:
+/// - `wire_id()` — stable u64 path hash for this replicated type.
+/// - `encode_full(&self)` — bincode-serialize the whole value (used for the
+///   first delta a receiver sees and for re-baselining after dropped acks).
+/// - `decode_full(&[u8])` — inverse of `encode_full`.
+/// - `encode_delta(&self, baseline)` — produces a length-prefixed bitmask of
+///   changed fields followed by bincode payloads for each changed field, in
+///   declaration order. Returns `None` when nothing changed (caller can skip).
+/// - `apply_delta(&mut self, &[u8])` — reads the bitmask + per-field payloads
+///   and writes them into `self`. Unchanged fields are left untouched.
+///
+/// Field bitmask width: ceil(field_count / 8) bytes, little-endian, with
+/// field 0 at bit 0 of byte 0. Up to 64 fields per type are supported in the
+/// W4 cut (the macro emits a compile error if the type has more).
+///
+/// The type must also derive `serde::Serialize` and `serde::Deserialize`. Each
+/// field's type must implement `serde::Serialize + serde::Deserialize +
+/// PartialEq`. Enum/tuple-struct variants are not yet supported.
+///
+/// # W5 follow-up: `#[replicated(predict)]`
+///
+/// The W4.5 review flagged that earlier versions of this derive declared
+/// `attributes(replicated)` but never parsed any attribute. The attribute
+/// declaration has been removed in W4.5 so a user writing
+/// `#[replicated(predict)]` gets a clear "unknown attribute" error rather
+/// than a silent ignore. W5 will land the `predict` flag and emit the
+/// corresponding `impl Predicted` block (or a marker trait that the
+/// prediction module's plugin consumes); see `prediction/predicted.rs`.
+#[proc_macro_derive(Replicated)]
+pub fn derive_replicated(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let ident = &input.ident;
+    let ident_str = ident.to_string();
+
+    // Compute a stable wire id at proc-macro time. Combine module_path at
+    // consumer's compile site like NetMessage does.
+    let type_name_hash = xxh3_64(ident_str.as_bytes());
+
+    let fields = match &input.data {
+        Data::Struct(s) => match &s.fields {
+            Fields::Named(named) => named.named.iter().collect::<Vec<_>>(),
+            Fields::Unnamed(_) => {
+                return syn::Error::new_spanned(
+                    ident,
+                    "Replicated only supports structs with named fields (got tuple struct)",
+                )
+                .to_compile_error()
+                .into();
+            }
+            Fields::Unit => {
+                return syn::Error::new_spanned(
+                    ident,
+                    "Replicated requires at least one field (got unit struct)",
+                )
+                .to_compile_error()
+                .into();
+            }
+        },
+        Data::Enum(_) | Data::Union(_) => {
+            return syn::Error::new_spanned(
+                ident,
+                "Replicated only supports structs with named fields",
+            )
+            .to_compile_error()
+            .into();
+        }
+    };
+
+    if fields.len() > 64 {
+        return syn::Error::new_spanned(
+            ident,
+            "Replicated supports at most 64 fields per type (W4 limit)",
+        )
+        .to_compile_error()
+        .into();
+    }
+    if fields.is_empty() {
+        return syn::Error::new_spanned(ident, "Replicated requires at least one field")
+            .to_compile_error()
+            .into();
+    }
+
+    let n_fields = fields.len();
+    let n_mask_bytes = n_fields.div_ceil(8);
+
+    let field_names: Vec<&syn::Ident> = fields.iter().map(|f| f.ident.as_ref().unwrap()).collect();
+    let field_indices: Vec<usize> = (0..n_fields).collect();
+    let field_byte_idx: Vec<usize> = field_indices.iter().map(|i| i / 8).collect();
+    let field_bit_idx: Vec<u8> = field_indices.iter().map(|i| (i % 8) as u8).collect();
+
+    // Decode branches per field. We emit a sequential match on the bitmask bits.
+    let decode_branches = field_names
+        .iter()
+        .zip(field_byte_idx.iter())
+        .zip(field_bit_idx.iter())
+        .map(|((name, byte), bit)| {
+            quote! {
+                if mask[#byte] & (1u8 << #bit) != 0 {
+                    let value: _ = ::bincode::deserialize_from(&mut cursor)
+                        .map_err(|e| format!("apply_delta field {}: {}", stringify!(#name), e))?;
+                    self.#name = value;
+                }
+            }
+        })
+        .collect::<Vec<_>>();
+
+    // Helper variables.
+    let field_name_strs: Vec<String> = field_names.iter().map(|n| n.to_string()).collect();
+
+    let expanded = quote! {
+        impl ::acacia_net::replication::Replicated for #ident {
+            fn wire_id() -> ::acacia_net::replication::ReplicatedTypeId {
+                static CELL: ::std::sync::OnceLock<::acacia_net::replication::ReplicatedTypeId> =
+                    ::std::sync::OnceLock::new();
+                *CELL.get_or_init(|| {
+                    ::acacia_net::replication::ReplicatedTypeId::from_path(
+                        module_path!(),
+                        #ident_str,
+                        #type_name_hash,
+                    )
+                })
+            }
+
+            fn wire_type_name() -> &'static str {
+                #ident_str
+            }
+
+            fn field_count() -> usize {
+                #n_fields
+            }
+
+            fn field_names() -> &'static [&'static str] {
+                &[ #( #field_name_strs ),* ]
+            }
+
+            fn encode_full(&self) -> ::std::vec::Vec<u8> {
+                ::bincode::serialize(self).expect("Replicated::encode_full: bincode")
+            }
+
+            fn decode_full(bytes: &[u8]) -> ::std::result::Result<Self, ::std::string::String> {
+                ::bincode::deserialize::<Self>(bytes).map_err(|e| e.to_string())
+            }
+
+            fn encode_delta(&self, baseline: &Self) -> ::std::option::Option<::std::vec::Vec<u8>> {
+                let mut mask = [0u8; #n_mask_bytes];
+                let mut payload: ::std::vec::Vec<u8> = ::std::vec::Vec::new();
+                let mut any = false;
+                #(
+                    if self.#field_names != baseline.#field_names {
+                        mask[#field_byte_idx] |= 1u8 << #field_bit_idx;
+                        ::bincode::serialize_into(&mut payload, &self.#field_names)
+                            .expect("Replicated::encode_delta: bincode");
+                        any = true;
+                    }
+                )*
+                if !any {
+                    return ::std::option::Option::None;
+                }
+                let mut out = ::std::vec::Vec::with_capacity(#n_mask_bytes + payload.len());
+                out.extend_from_slice(&mask);
+                out.extend_from_slice(&payload);
+                ::std::option::Option::Some(out)
+            }
+
+            fn apply_delta(&mut self, bytes: &[u8]) -> ::std::result::Result<(), ::std::string::String> {
+                if bytes.len() < #n_mask_bytes {
+                    return ::std::result::Result::Err(::std::format!(
+                        "apply_delta: short buffer ({} < {})",
+                        bytes.len(),
+                        #n_mask_bytes
+                    ));
+                }
+                let (mask_slice, rest) = bytes.split_at(#n_mask_bytes);
+                let mut mask = [0u8; #n_mask_bytes];
+                mask.copy_from_slice(mask_slice);
+                let mut cursor = rest;
+                #( #decode_branches )*
+                ::std::result::Result::Ok(())
+            }
+        }
+    };
+
+    // Suppress unused name (compiler warns when we don't refer to it elsewhere).
+    let _ = format_ident!("_unused_{}", ident);
 
     TokenStream::from(expanded)
 }
