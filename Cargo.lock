@@ -511,9 +511,11 @@ dependencies = [
 name = "acacia-navigation"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-node",
  "bitflags 2.11.0",
  "flume",
  "glam 0.30.10",
@@ -525,6 +527,7 @@ dependencies = [
  "thiserror 2.0.18",
  "toml",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

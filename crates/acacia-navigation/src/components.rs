@@ -95,6 +95,97 @@ impl Default for NavMeshAgent {
     }
 }
 
+impl NavMeshAgent {
+    /// Set a new destination. Returns `true` if the destination differs from
+    /// the previously requested target (and therefore will be re-pathed on the
+    /// next tick) or there was no prior destination. The actual nearest-
+    /// navmesh-point projection happens in the agent system; this method only
+    /// stores the requested target and resets the cached path.
+    pub fn set_destination(&mut self, target: Vec3) -> bool {
+        let changed = match self.destination {
+            Some(existing) => existing != target,
+            None => true,
+        };
+        if changed {
+            self.destination = Some(target);
+            self.path = NavPath::empty();
+            self.waypoint_index = 0;
+            self.has_reached = false;
+        }
+        changed
+    }
+
+    /// Cancel any active path. The agent will stop on the next tick. Clears
+    /// the cached path, destination, and the `has_reached` flag (so a future
+    /// `set_destination` starts fresh).
+    pub fn reset_path(&mut self) {
+        self.destination = None;
+        self.path = NavPath::empty();
+        self.waypoint_index = 0;
+        self.has_reached = false;
+        self.velocity = Vec3::ZERO;
+    }
+
+    /// Teleport the agent to a new position and clear its current path.
+    /// Authored gameplay code that moves the agent's transform directly
+    /// should call this so the cached path is invalidated.
+    pub fn warp(&mut self, _position: Vec3) {
+        self.path = NavPath::empty();
+        self.waypoint_index = 0;
+        self.destination = None;
+        self.on_off_mesh_link = false;
+        self.velocity = Vec3::ZERO;
+        self.has_reached = false;
+    }
+
+    /// Mark the current off-mesh link traversal complete. Resumes pathing on
+    /// the next agent-system tick.
+    pub fn complete_off_mesh_link(&mut self) {
+        self.on_off_mesh_link = false;
+    }
+
+    /// Current destination, if any.
+    pub fn destination(&self) -> Option<Vec3> {
+        self.destination
+    }
+
+    /// Current computed path. Empty until the agent system resolves a path
+    /// to the active destination.
+    pub fn path(&self) -> &NavPath {
+        &self.path
+    }
+
+    /// Current velocity (output of steering + avoidance).
+    pub fn velocity(&self) -> Vec3 {
+        self.velocity
+    }
+
+    /// Whether the agent has finished traveling to its last destination.
+    pub fn has_reached_destination(&self) -> bool {
+        self.has_reached
+    }
+
+    /// Whether the agent is currently paused at an off-mesh link.
+    pub fn is_on_off_mesh_link(&self) -> bool {
+        self.on_off_mesh_link
+    }
+
+    /// Distance from the next waypoint through the remaining path. Returns
+    /// `0.0` when the agent has no active path.
+    pub fn remaining_distance(&self) -> f32 {
+        let waypoints = self.path.waypoints();
+        if waypoints.is_empty() {
+            return 0.0;
+        }
+        let start = self.waypoint_index.min(waypoints.len().saturating_sub(1));
+        let mut acc = 0.0_f32;
+        for window in waypoints[start..].windows(2) {
+            acc += window[0].distance(window[1]);
+        }
+        acc
+    }
+}
+
 /// Dynamic obstacle that carves into the runtime navmesh. Carving is
 /// debounced by `carve_move_threshold` to avoid per-frame re-triangulation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
@@ -115,5 +206,90 @@ impl Default for NavMeshObstacle {
             carve: true,
             carve_move_threshold: 0.1,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_destination_writes_field() {
+        let mut agent = NavMeshAgent::default();
+        let target = Vec3::new(1.0, 0.0, 2.0);
+        assert!(agent.set_destination(target));
+        assert_eq!(agent.destination(), Some(target));
+        // Setting the same destination twice does not report a change.
+        assert!(!agent.set_destination(target));
+    }
+
+    #[test]
+    fn set_destination_clears_cached_path() {
+        let mut agent = NavMeshAgent::default();
+        agent.path = NavPath::new(vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)], true, 1.0);
+        agent.waypoint_index = 1;
+        agent.has_reached = true;
+        agent.set_destination(Vec3::new(5.0, 0.0, 5.0));
+        assert!(agent.path().is_empty());
+        assert_eq!(agent.waypoint_index, 0);
+        assert!(!agent.has_reached_destination());
+    }
+
+    #[test]
+    fn reset_path_clears_destination() {
+        let mut agent = NavMeshAgent::default();
+        agent.set_destination(Vec3::new(3.0, 0.0, 4.0));
+        agent.reset_path();
+        assert!(agent.destination().is_none());
+        assert!(agent.path().is_empty());
+        assert!(!agent.has_reached_destination());
+        assert_eq!(agent.velocity(), Vec3::ZERO);
+    }
+
+    #[test]
+    fn warp_clears_path_and_destination() {
+        let mut agent = NavMeshAgent::default();
+        agent.set_destination(Vec3::new(10.0, 0.0, 0.0));
+        agent.path = NavPath::new(vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0)], true, 10.0);
+        agent.waypoint_index = 0;
+        agent.on_off_mesh_link = true;
+        agent.velocity = Vec3::new(1.0, 0.0, 0.0);
+        agent.warp(Vec3::new(50.0, 0.0, 50.0));
+        assert!(agent.destination().is_none());
+        assert!(agent.path().is_empty());
+        assert!(!agent.is_on_off_mesh_link());
+        assert_eq!(agent.velocity(), Vec3::ZERO);
+    }
+
+    #[test]
+    fn complete_off_mesh_link_clears_flag() {
+        let mut agent = NavMeshAgent::default();
+        agent.on_off_mesh_link = true;
+        agent.complete_off_mesh_link();
+        assert!(!agent.is_on_off_mesh_link());
+    }
+
+    #[test]
+    fn remaining_distance_sums_remaining_segments() {
+        let mut agent = NavMeshAgent::default();
+        agent.path = NavPath::new(
+            vec![
+                Vec3::new(0.0, 0.0, 0.0),
+                Vec3::new(3.0, 0.0, 0.0),
+                Vec3::new(3.0, 0.0, 4.0),
+            ],
+            true,
+            7.0,
+        );
+        agent.waypoint_index = 0;
+        assert!((agent.remaining_distance() - 7.0).abs() < 1e-5);
+        agent.waypoint_index = 1;
+        assert!((agent.remaining_distance() - 4.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn remaining_distance_empty_path_is_zero() {
+        let agent = NavMeshAgent::default();
+        assert_eq!(agent.remaining_distance(), 0.0);
     }
 }

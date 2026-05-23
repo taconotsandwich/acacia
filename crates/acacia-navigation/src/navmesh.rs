@@ -140,6 +140,13 @@ impl NavMesh {
         self.bvh = bvh;
     }
 
+    /// Append a hand-authored off-mesh link to this mesh. Intended for test
+    /// code that wants to inject a link without rebaking. The baking
+    /// pipeline writes links through [`Self::from_baked`].
+    pub fn push_off_mesh_link(&mut self, link: OffMeshLink) {
+        self.off_mesh_links.push(link);
+    }
+
     /// Assemble a baked navmesh from its constituent buffers. Used by the
     /// baking pipeline to produce its final output. All buffers are taken by
     /// value; bounds are accepted as-is rather than recomputed so the caller

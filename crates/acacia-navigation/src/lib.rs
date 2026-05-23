@@ -13,7 +13,9 @@ pub mod bake;
 pub mod bvh;
 pub mod components;
 pub mod config;
+pub mod events;
 pub mod navmesh;
+pub mod node_descriptors;
 pub mod obstacle;
 pub mod off_mesh_link;
 pub mod path;
@@ -36,11 +38,16 @@ pub use bake::{
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{NavMeshAgent, NavMeshObstacle, NavMeshSurface};
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
+pub use events::OffMeshLinkTraversal;
 pub use navmesh::{NavMesh, NavMeshPolygon};
+pub use node_descriptors::{
+    register_nav_mesh_agent_descriptor, register_nav_mesh_obstacle_descriptor,
+    register_nav_mesh_surface_descriptor, register_off_mesh_link_descriptor,
+};
 pub use obstacle::ObstacleShape;
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath;
-pub use plugin::NavigationPlugin;
+pub use plugin::{NavigationPlugin, NavigationPluginError};
 pub use query::{NavMeshHit, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
 pub use rvo::{RvoAgentParams, RvoSimulation};

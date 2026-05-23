@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use acacia_core::Entity;
 use acacia_ecs::Resource;
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -26,6 +27,14 @@ pub struct NavigationWorld {
     pub(crate) area_definitions: Vec<NavMeshArea>,
     /// Runtime carved navmesh variants (lazily created when obstacles move).
     pub(crate) carved_meshes: HashMap<u32, Arc<NavMesh>>,
+    /// Last-observed world-space position of each `NavMeshObstacle` entity.
+    /// Populated by [`crate::systems::nav_mesh_obstacle_system`] and consumed
+    /// by the obstacle-carving branch.
+    pub(crate) obstacle_last_positions: HashMap<Entity, Vec3>,
+    /// Per-agent-type dirty bit set by the obstacle system when an obstacle
+    /// has moved more than its `carve_move_threshold`. The carving branch
+    /// will clear it after re-baking the carved navmesh variant.
+    pub(crate) navmesh_dirty: HashMap<u32, bool>,
 }
 
 impl NavigationWorld {
@@ -39,7 +48,44 @@ impl NavigationWorld {
             agent_types: vec![AgentType::default()],
             area_definitions: NavMeshArea::built_in().to_vec(),
             carved_meshes: HashMap::new(),
+            obstacle_last_positions: HashMap::new(),
+            navmesh_dirty: HashMap::new(),
         }
+    }
+
+    /// Mark every loaded navmesh variant as needing a re-carve. Used by the
+    /// obstacle system whenever any tracked obstacle has moved more than its
+    /// `carve_move_threshold` since the previous observation. The carving
+    /// branch consumes this flag via [`Self::take_dirty_navmeshes`].
+    pub fn mark_all_navmeshes_dirty(&mut self) {
+        for agent_type_id in self.navmeshes.keys().copied().collect::<Vec<_>>() {
+            self.navmesh_dirty.insert(agent_type_id, true);
+        }
+    }
+
+    /// Whether any loaded navmesh variant is currently flagged for re-carving.
+    pub fn any_navmesh_dirty(&self) -> bool {
+        self.navmesh_dirty.values().any(|d| *d)
+    }
+
+    /// Pull and clear the set of dirty agent type IDs. Intended to be called
+    /// by the obstacle-carving branch after it has rebuilt the carved
+    /// variants. Returns the agent type ids whose dirty flag was set.
+    pub fn take_dirty_navmeshes(&mut self) -> Vec<u32> {
+        let mut dirty = Vec::new();
+        for (k, v) in self.navmesh_dirty.iter_mut() {
+            if *v {
+                dirty.push(*k);
+                *v = false;
+            }
+        }
+        dirty
+    }
+
+    /// Read-only view of the per-entity last-observed obstacle positions
+    /// tracked by [`crate::systems::nav_mesh_obstacle_system`].
+    pub fn obstacle_last_positions(&self) -> &HashMap<Entity, Vec3> {
+        &self.obstacle_last_positions
     }
 
     /// Install a baked navmesh for the given agent type. Replaces any

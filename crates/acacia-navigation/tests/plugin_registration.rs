@@ -8,8 +8,9 @@ use acacia_app::App;
 use acacia_core::ComponentTypeId;
 use acacia_navigation::{
     NavMeshAgent, NavMeshObstacle, NavMeshSurface, NavigationConfig, NavigationPlugin,
-    NavigationWorld, OffMeshLink, RvoSimulation,
+    NavigationWorld, OffMeshLink, OffMeshLinkTraversal, RvoSimulation,
 };
+use acacia_node::{NodeComponentRegistry, NodePlugin};
 
 fn make_app() -> App {
     let mut app = App::new();
@@ -99,4 +100,61 @@ fn world_has_component(app: &App, name: &str) -> bool {
         .component_registry()
         .iter()
         .any(|info| info.name == name)
+}
+
+#[test]
+fn plugin_registers_off_mesh_link_event() {
+    let mut app = make_app();
+    // Sending an unregistered event panics with "not registered"; if the
+    // event is registered the send succeeds and we can read it back after
+    // a swap.
+    app.world.send_event(OffMeshLinkTraversal {
+        entity: acacia_core::Entity::new(1, 1),
+        link_start: glam::Vec3::ZERO,
+        link_end: glam::Vec3::ZERO,
+        tag: String::new(),
+        bidirectional: false,
+    });
+    app.world.swap_events();
+    let read = app.world.read_events::<OffMeshLinkTraversal>();
+    assert!(read.is_some());
+    assert_eq!(read.unwrap().len(), 1);
+}
+
+#[test]
+fn plugin_registers_navigation_node_descriptors() {
+    // NavigationPlugin must register descriptors with the NodeComponentRegistry
+    // when it is available. The order NodePlugin -> NavigationPlugin and the
+    // reverse must both work (the plugin lazily creates the registry).
+    let mut app = App::new();
+    app.add_resource(acacia_app::Time::new());
+    app.add_plugin(NodePlugin);
+    app.add_plugin(NavigationPlugin);
+    let registry = app.world.resource::<NodeComponentRegistry>();
+    for name in [
+        "NavMeshSurface",
+        "NavMeshAgent",
+        "NavMeshObstacle",
+        "OffMeshLink",
+    ] {
+        assert!(
+            registry.get_by_name(name).is_some(),
+            "node component {name} should be registered"
+        );
+    }
+}
+
+#[test]
+fn navigation_plugin_lazily_creates_node_registry() {
+    // Adding NavigationPlugin without NodePlugin must still register
+    // descriptors (NavigationPlugin creates the registry on demand, mirroring
+    // the physics-plugin convention).
+    let mut app = App::new();
+    app.add_resource(acacia_app::Time::new());
+    app.add_plugin(NavigationPlugin);
+    let registry = app
+        .world
+        .get_resource::<NodeComponentRegistry>()
+        .expect("NavigationPlugin should create NodeComponentRegistry lazily");
+    assert!(registry.get_by_name("NavMeshAgent").is_some());
 }
