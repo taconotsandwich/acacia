@@ -94,7 +94,12 @@ public sealed partial class Animator3D : Component3D
         return GetVector3ByName(parameter.Name);
     }
 
-    private void SetFloatByName(string name, float value)
+    /// <summary>
+    /// Set a float parameter by name. Used internally by the Set(AnimationFloat, float) overload
+    /// and by the timeline override binder (which only has parameter names available from the
+    /// authored asset).
+    /// </summary>
+    internal void SetFloatByName(string name, float value)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -165,7 +170,11 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private float GetFloatByName(string name)
+    /// <summary>
+    /// Read a float parameter by name. Used internally by the Get(AnimationFloat) overload and
+    /// by the timeline override binder for snapshot/restore.
+    /// </summary>
+    internal float GetFloatByName(string name)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
