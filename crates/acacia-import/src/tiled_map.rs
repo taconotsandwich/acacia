@@ -314,8 +314,8 @@ fn parse_tmj_embedded_tileset(v: &Value) -> Result<EmbeddedTileset, TiledParseEr
         .to_string();
     let tile_width = req_u32(v, "tilewidth")?;
     let tile_height = req_u32(v, "tileheight")?;
-    let tile_count = req_u32(v, "tilecount")?;
-    let columns = req_u32(v, "columns")?;
+    let mut tile_count = v.get("tilecount").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+    let mut columns = v.get("columns").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
 
     let image_obj = v
         .get("image")
@@ -338,6 +338,14 @@ fn parse_tmj_embedded_tileset(v: &Value) -> Result<EmbeddedTileset, TiledParseEr
         width: img_width,
         height: img_height,
     };
+
+    // Pre-Tiled-1.0 tilesets may omit `tilecount` and `columns`. Derive them
+    // from image dimensions using integer division (partial tiles are ignored,
+    // mirroring Tiled's own behaviour).
+    if tile_count == 0 && tile_width > 0 && tile_height > 0 && img_width > 0 && img_height > 0 {
+        columns = img_width / tile_width;
+        tile_count = columns * (img_height / tile_height);
+    }
 
     let mut tiles = Vec::new();
     if let Some(arr) = v.get("tiles").and_then(|x| x.as_array()) {
@@ -858,6 +866,14 @@ fn parse_tmx_tileset_ref(
 
     let image =
         image_opt.ok_or_else(|| TiledParseError::MissingField("tileset.image".to_string()))?;
+
+    // Pre-Tiled-1.0 tilesets may omit `tilecount` and `columns`. Derive them
+    // from image dimensions using integer division (partial tiles are ignored,
+    // mirroring Tiled's own behaviour).
+    if tile_count == 0 && tile_width > 0 && tile_height > 0 && image.width > 0 && image.height > 0 {
+        columns = image.width / tile_width;
+        tile_count = columns * (image.height / tile_height);
+    }
 
     Ok(TilesetRef::Embedded {
         first_gid,
@@ -2361,6 +2377,32 @@ mod tests {
             layer.data,
             vec![3u32, 1, 0, 2],
             "tile element gids should be collected in order"
+        );
+    }
+
+    // ── Fix 3: derive tile_count/columns from image dimensions ───────────────
+
+    #[test]
+    fn tmx_tileset_derives_tile_count_from_image_when_missing() {
+        // 320x200 image, 16x16 tiles: 20 columns, 12 full rows = 240 tiles.
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<map tiledversion="0.9.0" orientation="orthogonal" renderorder="right-down"
+     width="1" height="1" tilewidth="16" tileheight="16" infinite="0">
+    <tileset firstgid="1" name="Mob" tilewidth="16" tileheight="16">
+        <image source="mob.png" width="320" height="200"/>
+    </tileset>
+    <layer id="1" name="Ground" width="1" height="1">
+        <data encoding="csv">1</data>
+    </layer>
+</map>"#;
+        let map = from_tmx_str(xml).unwrap();
+        let TilesetRef::Embedded { tileset, .. } = &map.tilesets[0] else {
+            panic!("expected embedded tileset");
+        };
+        assert_eq!(tileset.columns, 20, "320 / 16 = 20 columns");
+        assert_eq!(
+            tileset.tile_count, 240,
+            "20 * (200 / 16) = 20 * 12 = 240 tiles"
         );
     }
 }
