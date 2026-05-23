@@ -161,6 +161,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         };
 
+        // Build-time validation. Warnings are surfaced to stderr; errors abort the run
+        // before any C# is emitted so the existing TrackBinders.g.cs and friends never
+        // diverge from a known-bad schema.
+        let diagnostics = acacia_bindgen::timeline_validate::validate(&api);
+        let (errors, warnings) = acacia_bindgen::timeline_validate::partition(&diagnostics);
+        for w in &warnings {
+            eprintln!(
+                "Timeline schema warning{}: {}",
+                w.track_index
+                    .map(|i| format!(" [track #{i}]"))
+                    .unwrap_or_default(),
+                w.message
+            );
+        }
+        if !errors.is_empty() {
+            for e in &errors {
+                eprintln!(
+                    "Timeline schema error{}: {}",
+                    e.track_index
+                        .map(|i| format!(" [track #{i}]"))
+                        .unwrap_or_default(),
+                    e.message
+                );
+            }
+            std::process::exit(1);
+        }
+
         std::fs::create_dir_all(out_dir)?;
         for (rel_path, content) in acacia_bindgen::emit_timeline::emit(&api) {
             let path = out_dir.join(&rel_path);

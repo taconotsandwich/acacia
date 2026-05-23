@@ -8,6 +8,7 @@ pub mod emit_web_bridge;
 pub mod loader;
 pub mod schema;
 pub mod timeline_loader;
+pub mod timeline_validate;
 pub mod type_size;
 pub mod validate;
 
