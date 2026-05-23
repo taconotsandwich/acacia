@@ -171,6 +171,150 @@ value = "HandJoint"
         Assert.Contains("private static readonly InputAction<HandJoint> s_LeftIndexTip = Input.ResolveAction(\"XR/LeftIndexTip\", Actions.ValueTypes.HandJoint);", source);
     }
 
+    [Fact]
+    public void XxHash3_MatchesRustReferenceVectors()
+    {
+        // Reference vectors taken from xxhash-rust's xxh3::xxh3_64.
+        // Locked here to detect drift between the C# generator and the Rust
+        // derive used by acacia-net.
+        Assert.Equal(0x2D06800538D394C2UL, XxHash3.Hash(Array.Empty<byte>()));
+        Assert.Equal(0xE6C632B61E964E1FUL, XxHash3.Hash(Encoding.UTF8.GetBytes("a")));
+        Assert.Equal(0x9555E8555C62DCFDUL, XxHash3.Hash(Encoding.UTF8.GetBytes("hello")));
+        // Locks to the same snapshot that core/message.rs:message_type_id_snapshot_locked_value asserts.
+        Assert.Equal(0x7B449B1AB6E5C385UL, XxHash3.Hash(Encoding.UTF8.GetBytes("acacia_net::core::message::SnapshotProbe")));
+    }
+
+    [Fact]
+    public void NetworkingGenerator_EmitsMessageTypeIdAndCodecs()
+    {
+        const string userCode = """
+            using System.Collections.Generic;
+
+            namespace Acacia.Engine
+            {
+                public abstract class AcaciaScript { }
+                [System.AttributeUsage(System.AttributeTargets.Struct | System.AttributeTargets.Class)]
+                public class NetMessageAttribute : System.Attribute { }
+                [System.AttributeUsage(System.AttributeTargets.Class)]
+                public class ServerOnlyAttribute : System.Attribute { }
+                [System.AttributeUsage(System.AttributeTargets.Field)]
+                public class ReplicatedAttribute : System.Attribute { public ReplicatedAttribute(bool predict = false) {} }
+            }
+
+            namespace MyGame.Combat
+            {
+                [Acacia.Engine.NetMessage]
+                public struct RequestFire
+                {
+                    public uint Sequence;
+                    public float Damage;
+                }
+
+                [Acacia.Engine.NetMessage]
+                public struct ChatMessage
+                {
+                    public string Text;
+                    public List<int> Mentions;
+                }
+            }
+
+            namespace MyGame.Player
+            {
+                public class PlayerState : Acacia.Engine.AcaciaScript
+                {
+                    [Acacia.Engine.Replicated] public float Health;
+                }
+
+                [Acacia.Engine.ServerOnly]
+                public class EnemyAI : Acacia.Engine.AcaciaScript { }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "NetworkingGeneratorTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new NetworkingGenerator());
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
+        string source = generated.SourceText.ToString();
+
+        // MessageTypeId hashes match xxh3-64 of the namespace-qualified path
+        // (validated against the Rust derive's input convention).
+        ulong requestFireHash = XxHash3.HashUtf8("MyGame.Combat::RequestFire");
+        ulong chatMessageHash = XxHash3.HashUtf8("MyGame.Combat::ChatMessage");
+
+        Assert.Contains($"public const ulong MessageTypeId = 0x{requestFireHash:X16}UL;", source);
+        Assert.Contains($"public const ulong MessageTypeId = 0x{chatMessageHash:X16}UL;", source);
+        Assert.Contains("internal static class RequestFire_Net", source);
+        Assert.Contains("internal static class ChatMessage_Net", source);
+        Assert.Contains("public static byte[] Encode(in global::MyGame.Combat.RequestFire message)", source);
+        Assert.Contains("public static global::MyGame.Combat.RequestFire Decode(ReadOnlySpan<byte> bytes)", source);
+        // String encoding uses bincode-compatible WriteString (u64-LE length + UTF-8 bytes).
+        Assert.Contains("w.WriteString(message.Text);", source);
+        // List<int> encoding uses bincode-compatible u64-LE length prefix.
+        Assert.Contains("w.WriteSeqLen(__c);", source);
+        // Replicated-field-bearing script is registered for NetworkIdentity injection.
+        Assert.Contains("NetworkIdentityRequiredScriptIds", source);
+        Assert.Contains("MyGame.Player.PlayerState", source);
+        // [ServerOnly] class is recorded so the runtime can mask callbacks on the wrong side.
+        Assert.Contains("MyGame.Player.EnemyAI", source);
+        Assert.Contains("public static byte ScriptSide(ulong scriptTypeId)", source);
+        // The module initializer wires registration at assembly load.
+        Assert.Contains("[ModuleInitializer]", source);
+        Assert.Contains("NetworkRegistration.RegisterAll()", source);
+    }
+
+    [Fact]
+    public void Bincode_RoundTripPrimitivesMatchesByteSequence()
+    {
+        // The encoder must produce byte-identical output to Rust's
+        // bincode::serialize for the supported simple types. The reader is
+        // the exact inverse.
+        BincodeWriter w = new BincodeWriter(0);
+        w.WriteU32(0x01020304);
+        w.WriteF32(1.0f);
+        w.WriteString("hi");
+        w.WriteBool(true);
+        w.WriteOptionTag(true);
+        w.WriteI32(-1);
+
+        byte[] bytes = w.ToArray();
+        // Expected bytes:
+        //   u32 0x01020304 -> 04 03 02 01 (LE)
+        //   f32 1.0        -> 00 00 80 3F
+        //   string "hi"    -> 02 00 00 00 00 00 00 00 68 69
+        //   bool true      -> 01
+        //   option(some)   -> 01
+        //   i32 -1         -> FF FF FF FF
+        Assert.Equal(new byte[]
+        {
+            0x04, 0x03, 0x02, 0x01,
+            0x00, 0x00, 0x80, 0x3F,
+            0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x68, 0x69,
+            0x01,
+            0x01,
+            0xFF, 0xFF, 0xFF, 0xFF,
+        }, bytes);
+
+        BincodeReader r = new BincodeReader(bytes);
+        Assert.Equal(0x01020304U, r.ReadU32());
+        Assert.Equal(1.0f, r.ReadF32());
+        Assert.Equal("hi", r.ReadString());
+        Assert.True(r.ReadBool());
+        Assert.True(r.ReadOptionTag());
+        Assert.Equal(-1, r.ReadI32());
+        Assert.True(r.IsExhausted);
+    }
+
     private sealed class InMemoryAdditionalText : AdditionalText
     {
         private readonly SourceText _text;
