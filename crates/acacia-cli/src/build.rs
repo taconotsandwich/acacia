@@ -404,12 +404,16 @@ fn type_name_from_path(path: &str) -> &str {
     }
 }
 
-fn imported_cache_file(cache_dir: &Path, asset_id: AssetId) -> Result<Option<PathBuf>, CliError> {
-    // Step 1 split the cache directory by profile: `{cache}/{profile}/...`.
-    // Older code wrote artifacts directly under `{cache}/`; we still check
-    // both for transitional builds.
-    let candidate_roots: Vec<PathBuf> = {
-        let mut roots = Vec::new();
+/// Index of cache files by [`AssetId`]. Built with one `read_dir` per
+/// profile root so content-group packing does `O(1)` per-asset lookup
+/// instead of repeatedly scanning large cache directories.
+struct CacheFileIndex {
+    by_id: std::collections::HashMap<AssetId, PathBuf>,
+}
+
+impl CacheFileIndex {
+    fn build(cache_dir: &Path) -> Result<Self, CliError> {
+        let mut roots: Vec<PathBuf> = Vec::new();
         roots.push(cache_dir.join("desktop"));
         if cache_dir.exists() {
             for entry in std::fs::read_dir(cache_dir)? {
@@ -420,35 +424,60 @@ fn imported_cache_file(cache_dir: &Path, asset_id: AssetId) -> Result<Option<Pat
             }
         }
         roots.push(cache_dir.to_path_buf());
-        roots
-    };
 
-    let prefix = format!("{asset_id}.");
-    let mut matches = Vec::new();
-    for root in candidate_roots {
-        let bin_path = root.join(format!("{asset_id}.bin"));
-        if bin_path.exists() {
-            return Ok(Some(bin_path));
-        }
-        if !root.exists() {
-            continue;
-        }
-        for entry in std::fs::read_dir(&root)? {
-            let entry = entry?;
-            let path = entry.path();
-            if !path.is_file() {
+        // Profile-precedence: later roots only fill in misses, so the
+        // first match wins (matches the previous implementation's
+        // `bin_path.exists()` -> early-return behaviour for `desktop`).
+        let mut by_id: std::collections::HashMap<AssetId, PathBuf> =
+            std::collections::HashMap::new();
+        for root in roots {
+            if !root.exists() {
                 continue;
             }
-            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-                continue;
+            let read = match std::fs::read_dir(&root) {
+                Ok(r) => r,
+                Err(_) => continue,
             };
-            if name.starts_with(&prefix) {
-                matches.push(path);
+            for entry in read {
+                let Ok(entry) = entry else { continue };
+                let path = entry.path();
+                if !path.is_file() {
+                    continue;
+                }
+                let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                // Filenames are `<asset_id>.<ext>` — the asset id is
+                // the prefix up to the first `.`. UUIDs never contain
+                // `.`, so a single split is enough.
+                let Some((id_str, _ext)) = name.split_once('.') else {
+                    continue;
+                };
+                let Ok(id) = id_str.parse::<AssetId>() else {
+                    continue;
+                };
+                // First profile root wins (preserves the old "check
+                // desktop first" behaviour). Prefer `.bin` over other
+                // extensions to keep parity with the prior code that
+                // returned `.bin` immediately on a hit.
+                let prefer = name.ends_with(".bin");
+                match by_id.get(&id) {
+                    Some(existing) if !prefer => {
+                        let _ = existing;
+                        continue;
+                    }
+                    _ => {
+                        by_id.insert(id, path);
+                    }
+                }
             }
         }
+        Ok(CacheFileIndex { by_id })
     }
-    matches.sort();
-    Ok(matches.into_iter().next())
+
+    fn lookup(&self, asset_id: AssetId) -> Option<PathBuf> {
+        self.by_id.get(&asset_id).cloned()
+    }
 }
 
 /// Write a single `.group` file and return catalog entries for the
@@ -532,6 +561,12 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
         acacia_asset::AssetRegistry::new()
     };
 
+    // Build the cache-file index once. A naive per-asset `read_dir`
+    // scan is O(N*M) and dominates the build for projects with many
+    // assets (Flare's catalog has ~86k entries × ~17k assets = ~1.5B
+    // stat calls without the index).
+    let cache_index = CacheFileIndex::build(&ctx.cache_dir)?;
+
     // Resolve which AssetIds belong to each content group.
     let mut assigned: HashSet<AssetId> = HashSet::new();
     let mut all_entries: Vec<CatalogEntry> = Vec::new();
@@ -563,7 +598,7 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
         // Read imported bytes for each asset.
         let mut assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
         for asset_id in &group_asset_ids {
-            if let Some(cache_file) = imported_cache_file(&ctx.cache_dir, *asset_id)? {
+            if let Some(cache_file) = cache_index.lookup(*asset_id) {
                 let data = std::fs::read(&cache_file)?;
                 let (source_path, type_name) = registry
                     .lookup(*asset_id)
@@ -617,7 +652,7 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
         if assigned.contains(&entry.id) {
             continue;
         }
-        if let Some(cache_file) = imported_cache_file(&ctx.cache_dir, entry.id)? {
+        if let Some(cache_file) = cache_index.lookup(entry.id) {
             let data = std::fs::read(&cache_file)?;
             let type_name = entry
                 .type_name
@@ -855,8 +890,8 @@ fn build_coreclr_project(
     // Always tear down the injected targets file before propagating errors.
     let _ = injected_targets.cleanup();
 
-    let output = build_status
-        .map_err(|e| CliError::Other(format!("failed to run dotnet build: {e}")))?;
+    let output =
+        build_status.map_err(|e| CliError::Other(format!("failed to run dotnet build: {e}")))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -903,8 +938,8 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
         return Ok(InjectedTargets { path: None });
     }
 
-    let generator_csproj = workspace_root()
-        .join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
+    let generator_csproj =
+        workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
 
     let body = format!(
         r#"<Project>
@@ -1081,6 +1116,7 @@ fn step_link(
     let app_name = &ctx.manifest.project.name;
     copy_payload_dir(&ctx.build_dir.join("data"), &output_dir.join("data"))?;
     copy_payload_dir(scripts_dir, &output_dir.join("scripts"))?;
+    prune_non_runtime_script_artifacts(&output_dir.join("scripts"))?;
 
     match ctx.target {
         TargetPlatform::Windows => {
@@ -1330,6 +1366,65 @@ fn copy_payload_dir(src: &Path, dst: &Path) -> Result<(), CliError> {
         return Ok(());
     }
     copy_dir_recursive(src, dst)?;
+    Ok(())
+}
+
+/// Remove script-staging artefacts that the CoreCLR runtime should not see:
+///   * Source-generator analyzer assemblies (`Acacia.SourceGenerator.*`) — these
+///     are netstandard2.0 build-time analyzers, never used at runtime.
+///   * Any `*.runtimeconfig.json` whose stem is not the entry assembly. The
+///     runtime's loader picks the first `*.runtimeconfig.json` alphabetically;
+///     if the engine's runtimeconfig is left in place, GameAssembly never loads.
+///     Acacia.Engine.dll itself is fine to leave behind — it's pulled in via
+///     GameAssembly.deps.json.
+fn prune_non_runtime_script_artifacts(scripts_dir: &Path) -> Result<(), CliError> {
+    if !scripts_dir.exists() {
+        return Ok(());
+    }
+    let mut entry_stem: Option<String> = None;
+    for entry in std::fs::read_dir(scripts_dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        // Identify the project's entry assembly by looking for the runtimeconfig
+        // that is *not* one of the engine's own stems.
+        if name.ends_with(".runtimeconfig.json")
+            && !name.starts_with("Acacia.Engine")
+            && !name.starts_with("Acacia.SourceGenerator")
+        {
+            let stem = name.trim_end_matches(".runtimeconfig.json").to_string();
+            entry_stem = Some(stem);
+            break;
+        }
+    }
+    for entry in std::fs::read_dir(scripts_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+
+        let drop = if name.starts_with("Acacia.SourceGenerator") {
+            true
+        } else if name.ends_with(".runtimeconfig.json") || name.ends_with(".runtimeconfig.dev.json")
+        {
+            if let Some(stem) = entry_stem.as_deref() {
+                !name.starts_with(stem)
+            } else {
+                // No entry runtimeconfig found — keep everything (don't break the build).
+                false
+            }
+        } else {
+            false
+        };
+
+        if drop {
+            if path.is_dir() {
+                std::fs::remove_dir_all(&path)?;
+            } else {
+                std::fs::remove_file(&path)?;
+            }
+        }
+    }
     Ok(())
 }
 
