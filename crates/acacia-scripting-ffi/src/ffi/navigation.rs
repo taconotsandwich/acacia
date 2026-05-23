@@ -1,0 +1,1193 @@
+//! FFI bridge for `acacia-navigation`. Mirrors the contract declared in
+//! `crates/acacia-bindgen/api/navigation.toml`. All exported functions are
+//! callable from the C# scripting layer via `[DllImport("acacia_ffi")]`.
+//!
+//! Async pathfind handles are stored in a process-global registry keyed by
+//! a non-zero `u64` id. The registry is guarded by a `Mutex`; the contention
+//! is low because lookups are short-lived (poll, take, destroy).
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use acacia_core::Entity;
+use acacia_navigation::{NavMeshAgent, NavigationWorld, PathHandle};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
+use glam::Vec3;
+
+/// FFI-safe navmesh hit result. Mirrors `acacia_navigation::NavMeshHit` but
+/// uses primitive-only fields so the C# side can `Marshal.PtrToStructure` it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshHit {
+    pub position: FfiVec3,
+    pub normal: FfiVec3,
+    pub distance: f32,
+    pub polygon_index: u32,
+    pub area: u32,
+}
+
+/// Status code returned by acacia_nav_find_path / try_take when the path
+/// buffer is too small to hold the entire path. The returned value is the
+/// number of waypoints actually written; the out_count slot is filled with
+/// the requested total length so the caller can grow and retry.
+const TRUNCATED: i32 = -1;
+const ERROR_INVALID_ARG: i32 = -2;
+const ERROR_NO_WORLD: i32 = -3;
+const ERROR_INVALID_HANDLE: i32 = -4;
+const ERROR_PENDING: i32 = -5;
+
+/// State of an async pathfind handle. We promote the underlying `PathHandle`
+/// into an owned `NavPath` once the result is available, so that repeated
+/// `try_take` calls (e.g. "probe size then copy") return the same path
+/// without re-resolving the channel.
+enum HandleState {
+    Pending(PathHandle),
+    Ready(acacia_navigation::NavPath),
+}
+
+/// Registry of active async pathfind handles. The `destroy` call removes the
+/// entry; calling `try_take` on a destroyed handle returns ERROR_INVALID_HANDLE.
+struct HandleRegistry {
+    next_id: u64,
+    entries: HashMap<u64, HandleState>,
+}
+
+impl HandleRegistry {
+    fn new() -> Self {
+        Self {
+            next_id: 1,
+            entries: HashMap::new(),
+        }
+    }
+
+    fn insert(&mut self, handle: PathHandle) -> u64 {
+        let id = self.next_id;
+        self.next_id = self.next_id.checked_add(1).unwrap_or(1);
+        self.entries.insert(id, HandleState::Pending(handle));
+        id
+    }
+}
+
+fn handle_registry() -> &'static Mutex<HandleRegistry> {
+    static REGISTRY: OnceLock<Mutex<HandleRegistry>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HandleRegistry::new()))
+}
+
+fn lock_registry() -> std::sync::MutexGuard<'static, HandleRegistry> {
+    match handle_registry().lock() {
+        Ok(reg) => reg,
+        Err(poison) => poison.into_inner(),
+    }
+}
+
+fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+fn write_vec3(out: *mut FfiVec3, v: Vec3) {
+    unsafe {
+        *out = FfiVec3 {
+            x: v.x,
+            y: v.y,
+            z: v.z,
+        };
+    }
+}
+
+/// Copy waypoints into the caller buffer and record total counts.
+///
+/// Returns the number of waypoints written (always <= capacity). When the
+/// path is longer than `capacity`, the function returns `TRUNCATED` and
+/// writes the requested total point count into `*out_count`.
+///
+/// # Safety
+///
+/// `out_waypoints` must be writable for `capacity` `FfiVec3` elements (or
+/// null when capacity == 0). The other out-pointers must each be valid or
+/// null (in which case the field is skipped).
+unsafe fn write_path_into_buffer(
+    path: &acacia_navigation::NavPath,
+    out_waypoints: *mut FfiVec3,
+    capacity: u32,
+    out_count: *mut u32,
+    out_is_complete: *mut u8,
+    out_total_length: *mut f32,
+) -> i32 {
+    let waypoints = path.waypoints();
+    let total = waypoints.len() as u32;
+    let writeable = total.min(capacity);
+    if !out_waypoints.is_null() && writeable > 0 {
+        for (i, w) in waypoints.iter().take(writeable as usize).enumerate() {
+            unsafe {
+                *out_waypoints.add(i) = FfiVec3 {
+                    x: w.x,
+                    y: w.y,
+                    z: w.z,
+                };
+            }
+        }
+    }
+    if !out_count.is_null() {
+        unsafe { *out_count = total };
+    }
+    if !out_is_complete.is_null() {
+        unsafe { *out_is_complete = path.is_complete() as u8 };
+    }
+    if !out_total_length.is_null() {
+        unsafe { *out_total_length = path.total_length() };
+    }
+    if total > capacity {
+        TRUNCATED
+    } else {
+        writeable as i32
+    }
+}
+
+/// Synchronously compute a path. Returns the number of waypoints written, or
+/// a negative status code on error (see TRUNCATED, ERROR_*).
+///
+/// # Safety
+///
+/// All out-pointers may be null (skipped) or point to writable memory of the
+/// declared size; `out_waypoints` must remain valid for at least `out_capacity`
+/// `FfiVec3` elements when non-null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_find_path(
+    start: FfiVec3,
+    goal: FfiVec3,
+    agent_type_id: u32,
+    out_waypoints: *mut FfiVec3,
+    out_capacity: u32,
+    out_count: *mut u32,
+    out_is_complete: *mut u8,
+    out_total_length: *mut f32,
+) -> i32 {
+    let path = with_world(|world| match world.get_resource::<NavigationWorld>() {
+        Some(nav) => Some(nav.find_path(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)),
+        None => {
+            set_last_error("NavigationWorld resource not found");
+            None
+        }
+    });
+
+    match path {
+        Some(Some(path)) => unsafe {
+            write_path_into_buffer(
+                &path,
+                out_waypoints,
+                out_capacity,
+                out_count,
+                out_is_complete,
+                out_total_length,
+            )
+        },
+        Some(None) => ERROR_INVALID_ARG,
+        None => {
+            set_last_error("no world pointer set");
+            ERROR_NO_WORLD
+        }
+    }
+}
+
+/// Begin an async pathfind. Returns 0 on error (no NavigationWorld), or a
+/// non-zero opaque handle id on success.
+///
+/// # Safety
+///
+/// Safe to call from any thread that has the world pointer set.
+#[no_mangle]
+pub extern "C" fn acacia_nav_find_path_async(
+    start: FfiVec3,
+    goal: FfiVec3,
+    agent_type_id: u32,
+) -> u64 {
+    let handle = match with_world_mut(|world| {
+        world.get_resource::<NavigationWorld>().map(|nav| {
+            nav.find_path_async(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
+        })
+    }) {
+        Some(Some(handle)) => handle,
+        Some(None) => {
+            set_last_error("NavigationWorld resource not found");
+            return 0;
+        }
+        None => {
+            set_last_error("no world pointer set");
+            return 0;
+        }
+    };
+
+    let mut registry = lock_registry();
+    registry.insert(handle)
+}
+
+/// Whether the async handle has produced a result.
+///
+/// Returns false for invalid handles.
+///
+/// # Safety
+///
+/// Safe to call from any thread.
+#[no_mangle]
+pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    let registry = lock_registry();
+    match registry.entries.get(&handle) {
+        Some(HandleState::Ready(_)) => true,
+        Some(HandleState::Pending(h)) => h.is_complete(),
+        None => false,
+    }
+}
+
+/// Consume the result from an async pathfind handle. Returns the number of
+/// waypoints written, or a negative status code (ERROR_INVALID_HANDLE,
+/// ERROR_PENDING, TRUNCATED).
+///
+/// On success the handle's result is consumed; the handle remains in the
+/// registry (and must be destroyed via [`acacia_nav_path_handle_destroy`]).
+///
+/// # Safety
+///
+/// Out-pointers must be valid or null. `out_waypoints` must be valid for at
+/// least `out_capacity` `FfiVec3` elements when non-null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
+    handle: u64,
+    out_waypoints: *mut FfiVec3,
+    out_capacity: u32,
+    out_count: *mut u32,
+    out_is_complete: *mut u8,
+    out_total_length: *mut f32,
+) -> i32 {
+    if handle == 0 {
+        return ERROR_INVALID_HANDLE;
+    }
+    let mut registry = lock_registry();
+    // Promote a pending handle to ready when the worker thread has produced
+    // a result. The promoted path stays in the registry so subsequent calls
+    // (e.g. "probe size, then copy") see the same data.
+    if let Some(entry) = registry.entries.get_mut(&handle) {
+        if let HandleState::Pending(h) = entry {
+            match h.try_take() {
+                Some(path) => *entry = HandleState::Ready(path),
+                None => return ERROR_PENDING,
+            }
+        }
+    } else {
+        return ERROR_INVALID_HANDLE;
+    }
+
+    match registry.entries.get(&handle) {
+        Some(HandleState::Ready(path)) => unsafe {
+            write_path_into_buffer(
+                path,
+                out_waypoints,
+                out_capacity,
+                out_count,
+                out_is_complete,
+                out_total_length,
+            )
+        },
+        _ => ERROR_INVALID_HANDLE,
+    }
+}
+
+/// Release an async pathfind handle. No-op for handle 0 or unknown ids.
+#[no_mangle]
+pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
+    if handle == 0 {
+        return;
+    }
+    let mut registry = lock_registry();
+    registry.entries.remove(&handle);
+}
+
+/// Find the nearest point on the navmesh within `max_distance` of `world_pos`.
+/// Returns true and fills `out_hit` if a point was found.
+///
+/// # Safety
+///
+/// `out_hit` may be null (in which case `false` is always returned).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_sample_position(
+    world_pos: FfiVec3,
+    max_distance: f32,
+    agent_type_id: u32,
+    out_hit: *mut FfiNavMeshHit,
+) -> bool {
+    if out_hit.is_null() {
+        return false;
+    }
+    let hit = with_world(|world| {
+        world.get_resource::<NavigationWorld>().and_then(|nav| {
+            nav.sample_position(vec3_from_ffi(world_pos), max_distance, agent_type_id)
+        })
+    });
+    match hit {
+        Some(Some(hit)) => {
+            unsafe {
+                *out_hit = FfiNavMeshHit {
+                    position: FfiVec3 {
+                        x: hit.position.x,
+                        y: hit.position.y,
+                        z: hit.position.z,
+                    },
+                    normal: FfiVec3 {
+                        x: hit.normal.x,
+                        y: hit.normal.y,
+                        z: hit.normal.z,
+                    },
+                    distance: hit.distance,
+                    polygon_index: hit.polygon_index,
+                    area: hit.area as u32,
+                };
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Trace a ray across the navmesh surface. Returns true if the ray exited
+/// the mesh (hit an edge); the exit point is written into `out_hit`.
+///
+/// # Safety
+///
+/// `out_hit` may be null (in which case `false` is always returned).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_raycast(
+    start: FfiVec3,
+    end: FfiVec3,
+    agent_type_id: u32,
+    out_hit: *mut FfiNavMeshHit,
+) -> bool {
+    if out_hit.is_null() {
+        return false;
+    }
+    let result = with_world(|world| {
+        world
+            .get_resource::<NavigationWorld>()
+            .and_then(|nav| nav.get_query(agent_type_id))
+            .map(|q| q.raycast(vec3_from_ffi(start), vec3_from_ffi(end)))
+    });
+    match result {
+        Some(Some(result)) => {
+            unsafe {
+                *out_hit = FfiNavMeshHit {
+                    position: FfiVec3 {
+                        x: result.position.x,
+                        y: result.position.y,
+                        z: result.position.z,
+                    },
+                    normal: FfiVec3 {
+                        x: result.normal.x,
+                        y: result.normal.y,
+                        z: result.normal.z,
+                    },
+                    distance: result.distance,
+                    polygon_index: u32::MAX,
+                    area: 0,
+                };
+            }
+            // hit == true means the ray reached the end without leaving;
+            // for the C# API we surface "did the ray leave the navmesh".
+            !result.hit
+        }
+        _ => false,
+    }
+}
+
+/// Whether `goal` is reachable from `start` for the given agent type.
+///
+/// # Safety
+///
+/// Safe to call from any thread that has the world pointer set.
+#[no_mangle]
+pub extern "C" fn acacia_nav_is_reachable(
+    start: FfiVec3,
+    goal: FfiVec3,
+    agent_type_id: u32,
+) -> bool {
+    with_world(|world| {
+        world
+            .get_resource::<NavigationWorld>()
+            .map(|nav| nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id))
+    })
+    .flatten()
+    .unwrap_or(false)
+}
+
+/// Set the traversal cost for an area on the given agent type's query engine.
+#[no_mangle]
+pub extern "C" fn acacia_nav_set_area_cost(
+    agent_type_id: u32,
+    area_index: u32,
+    cost: f32,
+) -> StatusCode {
+    if area_index > u8::MAX as u32 {
+        set_last_error("area index out of range");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world_mut(|world| {
+        world
+            .get_resource_mut::<NavigationWorld>()
+            .and_then(|nav| nav.query_mut(agent_type_id))
+            .map(|q| {
+                q.set_area_cost(area_index as u8, cost);
+                StatusCode::Ok
+            })
+    }) {
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("no navmesh loaded for agent type");
+            StatusCode::ComponentNotFound
+        }
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the traversal cost for an area on the given agent type's query engine.
+/// Returns 0.0 when no navmesh is loaded for the agent type or the area index
+/// is out of range.
+#[no_mangle]
+pub extern "C" fn acacia_nav_get_area_cost(agent_type_id: u32, area_index: u32) -> f32 {
+    if area_index > u8::MAX as u32 {
+        return 0.0;
+    }
+    with_world(|world| {
+        world
+            .get_resource::<NavigationWorld>()
+            .and_then(|nav| nav.get_query(agent_type_id))
+            .map(|q| q.area_cost(area_index as u8))
+    })
+    .flatten()
+    .unwrap_or(0.0)
+}
+
+fn entity_or_default(ffi: FfiEntity) -> Entity {
+    Entity::from(ffi)
+}
+
+/// Set the destination for an entity's NavMeshAgent. Returns true if the
+/// destination changed.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_set_destination(entity: FfiEntity, target: FfiVec3) -> bool {
+    let e = entity_or_default(entity);
+    with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return false;
+        }
+        match world.get_component_mut::<NavMeshAgent>(e) {
+            Some(agent) => agent.set_destination(vec3_from_ffi(target)),
+            None => {
+                set_last_error("entity has no NavMeshAgent");
+                false
+            }
+        }
+    })
+    .unwrap_or(false)
+}
+
+/// Cancel the active path on the entity's NavMeshAgent.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
+    let e = entity_or_default(entity);
+    match with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<NavMeshAgent>(e) {
+            Some(agent) => {
+                agent.reset_path();
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no NavMeshAgent");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Teleport the entity's NavMeshAgent and invalidate its cached path.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
+    let e = entity_or_default(entity);
+    match with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<NavMeshAgent>(e) {
+            Some(agent) => {
+                agent.warp(vec3_from_ffi(position));
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no NavMeshAgent");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Mark the active off-mesh link traversal complete on the entity's
+/// NavMeshAgent.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
+    let e = entity_or_default(entity);
+    match with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<NavMeshAgent>(e) {
+            Some(agent) => {
+                agent.complete_off_mesh_link();
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no NavMeshAgent");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the current velocity of the entity's NavMeshAgent.
+///
+/// # Safety
+///
+/// `out` may be null (in which case `false` is always returned).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent_get_velocity(
+    entity: FfiEntity,
+    out: *mut FfiVec3,
+) -> bool {
+    if out.is_null() {
+        return false;
+    }
+    let e = entity_or_default(entity);
+    let velocity = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| agent.velocity())
+    });
+    match velocity {
+        Some(Some(v)) => {
+            write_vec3(out, v);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Whether the entity's NavMeshAgent currently has a computed path.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> bool {
+    let e = entity_or_default(entity);
+    with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| !agent.path().is_empty())
+    })
+    .flatten()
+    .unwrap_or(false)
+}
+
+/// Whether the entity's NavMeshAgent has an active destination but no path
+/// computed yet.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> bool {
+    let e = entity_or_default(entity);
+    with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| agent.destination().is_some() && agent.path().is_empty())
+    })
+    .flatten()
+    .unwrap_or(false)
+}
+
+/// Whether the entity's NavMeshAgent is currently paused at an off-mesh link.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> bool {
+    let e = entity_or_default(entity);
+    with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| agent.is_on_off_mesh_link())
+    })
+    .flatten()
+    .unwrap_or(false)
+}
+
+/// Whether the entity's NavMeshAgent has reached its destination.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> bool {
+    let e = entity_or_default(entity);
+    with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| agent.has_reached_destination())
+    })
+    .flatten()
+    .unwrap_or(false)
+}
+
+/// Read the destination of the entity's NavMeshAgent. Returns true and fills
+/// `out` if a destination is set.
+///
+/// # Safety
+///
+/// `out` may be null (in which case `false` is always returned).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent_get_destination(
+    entity: FfiEntity,
+    out: *mut FfiVec3,
+) -> bool {
+    if out.is_null() {
+        return false;
+    }
+    let e = entity_or_default(entity);
+    let destination = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .and_then(|agent| agent.destination())
+    });
+    match destination {
+        Some(Some(d)) => {
+            write_vec3(out, d);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Distance from the next waypoint through the remaining path on the entity's
+/// NavMeshAgent. Returns 0.0 for an idle agent.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 {
+    let e = entity_or_default(entity);
+    with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| agent.remaining_distance())
+    })
+    .flatten()
+    .unwrap_or(0.0)
+}
+
+/// Copy the entity's NavMeshAgent path into the caller buffer. See
+/// `acacia_nav_find_path` for the return-code contract.
+///
+/// # Safety
+///
+/// Out-pointers may be null (skipped) or valid. `out_waypoints` must be
+/// valid for at least `out_capacity` `FfiVec3` elements when non-null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent_get_path(
+    entity: FfiEntity,
+    out_waypoints: *mut FfiVec3,
+    out_capacity: u32,
+    out_count: *mut u32,
+    out_is_complete: *mut u8,
+    out_total_length: *mut f32,
+) -> i32 {
+    let e = entity_or_default(entity);
+    let path_owned = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| agent.path().clone())
+    });
+    match path_owned {
+        Some(Some(path)) => unsafe {
+            write_path_into_buffer(
+                &path,
+                out_waypoints,
+                out_capacity,
+                out_count,
+                out_is_complete,
+                out_total_length,
+            )
+        },
+        Some(None) => ERROR_INVALID_ARG,
+        None => ERROR_NO_WORLD,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use acacia_ecs::world::World;
+    use acacia_navigation::area::AREA_WALKABLE;
+    use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
+    use acacia_navigation::{NavBvh, NavigationWorld};
+    use acacia_scripting_core::ffi::entity::acacia_entity_create;
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+    use super::*;
+
+    fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
+        let cols = width + 1;
+        let rows = depth + 1;
+        let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
+        for r in 0..rows {
+            for c in 0..cols {
+                vertices.push(Vec3::new(c as f32, 0.0, r as f32));
+            }
+        }
+        let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
+        let triangle_idx =
+            |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
+
+        let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(width * depth * 2);
+        let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
+        for r in 0..depth {
+            for c in 0..width {
+                let mut t_a_n = [NavMeshPolygon::SENTINEL; 6];
+                if r > 0 {
+                    t_a_n[0] = triangle_idx(c, r - 1, 1);
+                }
+                t_a_n[1] = triangle_idx(c, r, 1);
+                if c > 0 {
+                    t_a_n[2] = triangle_idx(c - 1, r, 1);
+                }
+                polys.push(make_triangle(
+                    [idx(c, r), idx(c + 1, r), idx(c, r + 1)],
+                    [t_a_n[0], t_a_n[1], t_a_n[2]],
+                    AREA_WALKABLE,
+                ));
+                area_ids.push(AREA_WALKABLE);
+
+                let mut t_b_n = [NavMeshPolygon::SENTINEL; 6];
+                if c + 1 < width {
+                    t_b_n[0] = triangle_idx(c + 1, r, 0);
+                }
+                if r + 1 < depth {
+                    t_b_n[1] = triangle_idx(c, r + 1, 0);
+                }
+                t_b_n[2] = triangle_idx(c, r, 0);
+                polys.push(make_triangle(
+                    [idx(c + 1, r), idx(c + 1, r + 1), idx(c, r + 1)],
+                    [t_b_n[0], t_b_n[1], t_b_n[2]],
+                    AREA_WALKABLE,
+                ));
+                area_ids.push(AREA_WALKABLE);
+            }
+        }
+
+        let mut mesh = NavMesh::new(0);
+        let bvh = NavBvh::build(&polys, &vertices);
+        mesh.set_for_test(vertices, polys, area_ids, bvh);
+        mesh
+    }
+
+    fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
+        let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+        vertex_indices[0] = verts[0];
+        vertex_indices[1] = verts[1];
+        vertex_indices[2] = verts[2];
+        let mut ns = [NavMeshPolygon::SENTINEL; 6];
+        ns[0] = neighbors[0];
+        ns[1] = neighbors[1];
+        ns[2] = neighbors[2];
+        NavMeshPolygon {
+            vertex_indices,
+            neighbors: ns,
+            vertex_count: 3,
+            area,
+        }
+    }
+
+    fn setup_world_with_navmesh() -> World {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent>("NavMeshAgent");
+        let mut nav = NavigationWorld::new();
+        nav.load_navmesh(0, flat_grid_navmesh(10, 10));
+        world.insert_resource(nav);
+        world
+    }
+
+    fn ffi_vec3(x: f32, y: f32, z: f32) -> FfiVec3 {
+        FfiVec3 { x, y, z }
+    }
+
+    #[test]
+    fn handle_registry_allocates_nonzero() {
+        let mut reg = HandleRegistry::new();
+        let id = reg.insert(PathHandle::ready_empty());
+        assert_ne!(id, 0);
+        assert!(matches!(
+            reg.entries.get(&id),
+            Some(HandleState::Pending(_))
+        ));
+    }
+
+    #[test]
+    fn handle_registry_destroy_removes_entry() {
+        let mut reg = HandleRegistry::new();
+        let id = reg.insert(PathHandle::ready_empty());
+        assert!(reg.entries.contains_key(&id));
+        reg.entries.remove(&id);
+        assert!(!reg.entries.contains_key(&id));
+    }
+
+    #[test]
+    fn ffi_find_path_writes_waypoints() {
+        let mut world = setup_world_with_navmesh();
+        set_world_ptr(&mut world as *mut World);
+
+        let mut waypoints = [FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        }; 32];
+        let mut count: u32 = 0;
+        let mut is_complete: u8 = 0;
+        let mut total_length: f32 = 0.0;
+        let written = unsafe {
+            acacia_nav_find_path(
+                ffi_vec3(0.5, 0.0, 0.5),
+                ffi_vec3(8.5, 0.0, 8.5),
+                0,
+                waypoints.as_mut_ptr(),
+                waypoints.len() as u32,
+                &mut count as *mut u32,
+                &mut is_complete as *mut u8,
+                &mut total_length as *mut f32,
+            )
+        };
+        assert!(
+            written >= 2,
+            "expected at least two waypoints, got {}",
+            written
+        );
+        assert_eq!(count, written as u32);
+        assert_ne!(is_complete, 0);
+        assert!(total_length > 0.0);
+        for wp in &waypoints[..written as usize] {
+            assert!(wp.y.abs() < 1e-4, "waypoint off plane: {wp:?}");
+        }
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_find_path_with_small_buffer_returns_truncation_code() {
+        let mut world = setup_world_with_navmesh();
+        set_world_ptr(&mut world as *mut World);
+
+        let mut waypoints = [FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        }; 1];
+        let mut count: u32 = 0;
+        let written = unsafe {
+            acacia_nav_find_path(
+                ffi_vec3(0.5, 0.0, 0.5),
+                ffi_vec3(8.5, 0.0, 8.5),
+                0,
+                waypoints.as_mut_ptr(),
+                waypoints.len() as u32,
+                &mut count as *mut u32,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(written, TRUNCATED);
+        assert!(
+            count >= 2,
+            "expected total waypoint count >= 2, got {}",
+            count
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_find_path_no_world_returns_error() {
+        clear_world_ptr();
+        let mut count: u32 = 0;
+        let written = unsafe {
+            acacia_nav_find_path(
+                ffi_vec3(0.0, 0.0, 0.0),
+                ffi_vec3(1.0, 0.0, 1.0),
+                0,
+                std::ptr::null_mut(),
+                0,
+                &mut count as *mut u32,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(written, ERROR_NO_WORLD);
+    }
+
+    #[test]
+    fn ffi_find_path_async_handle_resolves() {
+        let mut world = setup_world_with_navmesh();
+        set_world_ptr(&mut world as *mut World);
+
+        let handle =
+            acacia_nav_find_path_async(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
+        assert_ne!(handle, 0);
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if acacia_nav_path_handle_is_complete(handle) {
+                break;
+            }
+            if Instant::now() >= deadline {
+                acacia_nav_path_handle_destroy(handle);
+                clear_world_ptr();
+                panic!("async handle did not resolve in 5s");
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        let mut waypoints = [FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        }; 32];
+        let mut count: u32 = 0;
+        let mut is_complete: u8 = 0;
+        let mut total_length: f32 = 0.0;
+        let written = unsafe {
+            acacia_nav_path_handle_try_take(
+                handle,
+                waypoints.as_mut_ptr(),
+                waypoints.len() as u32,
+                &mut count as *mut u32,
+                &mut is_complete as *mut u8,
+                &mut total_length as *mut f32,
+            )
+        };
+        assert!(
+            written >= 2,
+            "expected at least two waypoints from async, got {}",
+            written
+        );
+        assert_eq!(count, written as u32);
+        assert_ne!(is_complete, 0);
+        assert!(total_length > 0.0);
+
+        // Subsequent try_take on a completed handle is idempotent: it returns
+        // the same data with TRUNCATED for a zero-capacity probe.
+        let mut probe_count: u32 = 0;
+        let probe = unsafe {
+            acacia_nav_path_handle_try_take(
+                handle,
+                std::ptr::null_mut(),
+                0,
+                &mut probe_count as *mut u32,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        // probe.= TRUNCATED if count > capacity (which it is: count > 0, cap=0)
+        assert_eq!(probe, TRUNCATED);
+        assert_eq!(probe_count as i32, written);
+
+        acacia_nav_path_handle_destroy(handle);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_path_handle_invalid_id_returns_error() {
+        clear_world_ptr();
+        assert!(!acacia_nav_path_handle_is_complete(0));
+        let r = unsafe {
+            acacia_nav_path_handle_try_take(
+                0,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(r, ERROR_INVALID_HANDLE);
+        // Destroy on unknown id is a no-op.
+        acacia_nav_path_handle_destroy(99_999_999);
+    }
+
+    #[test]
+    fn ffi_sample_position_returns_hit() {
+        let mut world = setup_world_with_navmesh();
+        set_world_ptr(&mut world as *mut World);
+
+        let mut hit = FfiNavMeshHit {
+            position: ffi_vec3(0.0, 0.0, 0.0),
+            normal: ffi_vec3(0.0, 0.0, 0.0),
+            distance: 0.0,
+            polygon_index: 0,
+            area: 0,
+        };
+        let ok = unsafe {
+            acacia_nav_sample_position(
+                ffi_vec3(2.0, 0.5, 2.0),
+                2.0,
+                0,
+                &mut hit as *mut FfiNavMeshHit,
+            )
+        };
+        assert!(ok);
+        assert!(hit.position.y.abs() < 1e-3);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_sample_position_null_returns_false() {
+        let mut world = setup_world_with_navmesh();
+        set_world_ptr(&mut world as *mut World);
+
+        let ok = unsafe {
+            acacia_nav_sample_position(ffi_vec3(0.0, 0.0, 0.0), 2.0, 0, std::ptr::null_mut())
+        };
+        assert!(!ok);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_set_get_area_cost_roundtrips() {
+        let mut world = setup_world_with_navmesh();
+        set_world_ptr(&mut world as *mut World);
+
+        let status = acacia_nav_set_area_cost(0, 3, 0.5);
+        assert_eq!(status, StatusCode::Ok);
+        let cost = acacia_nav_get_area_cost(0, 3);
+        assert!((cost - 0.5).abs() < 1e-5, "got cost {cost}");
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_is_reachable_within_navmesh_returns_true() {
+        let mut world = setup_world_with_navmesh();
+        set_world_ptr(&mut world as *mut World);
+
+        let reachable =
+            acacia_nav_is_reachable(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
+        assert!(reachable);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent_set_destination_updates_state() {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent>("NavMeshAgent");
+        let entity = world.spawn();
+        world.add_component(entity, NavMeshAgent::default());
+        set_world_ptr(&mut world as *mut World);
+
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+        let changed = acacia_nav_agent_set_destination(ffi_entity, ffi_vec3(3.0, 0.0, 4.0));
+        assert!(changed);
+        assert!(acacia_nav_agent_path_pending(ffi_entity));
+
+        let mut dest = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let has_dest =
+            unsafe { acacia_nav_agent_get_destination(ffi_entity, &mut dest as *mut FfiVec3) };
+        assert!(has_dest);
+        assert!((dest.x - 3.0).abs() < 1e-5);
+        assert!((dest.z - 4.0).abs() < 1e-5);
+
+        let reset = acacia_nav_agent_reset_path(ffi_entity);
+        assert_eq!(reset, StatusCode::Ok);
+        assert!(!acacia_nav_agent_path_pending(ffi_entity));
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent_warp_clears_destination() {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent>("NavMeshAgent");
+        let entity = world.spawn();
+        world.add_component(entity, NavMeshAgent::default());
+        set_world_ptr(&mut world as *mut World);
+
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+        acacia_nav_agent_set_destination(ffi_entity, ffi_vec3(3.0, 0.0, 4.0));
+        let status = acacia_nav_agent_warp(ffi_entity, ffi_vec3(10.0, 0.0, 10.0));
+        assert_eq!(status, StatusCode::Ok);
+        let mut dest = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let has_dest =
+            unsafe { acacia_nav_agent_get_destination(ffi_entity, &mut dest as *mut FfiVec3) };
+        assert!(!has_dest, "warp should clear destination");
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent_no_component_returns_false_or_error() {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent>("NavMeshAgent");
+        // Spawn an entity but do NOT attach a NavMeshAgent component to it.
+        let entity = world.spawn();
+        set_world_ptr(&mut world as *mut World);
+
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+        let changed = acacia_nav_agent_set_destination(ffi_entity, ffi_vec3(0.0, 0.0, 0.0));
+        assert!(!changed);
+        let status = acacia_nav_agent_reset_path(ffi_entity);
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert!(!acacia_nav_agent_has_path(ffi_entity));
+        assert!(!acacia_nav_agent_has_reached(ffi_entity));
+        assert!(!acacia_nav_agent_is_on_off_mesh_link(ffi_entity));
+
+        // Silence the unused import warning when we don't use acacia_entity_create.
+        let _ = acacia_entity_create;
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_layout_size_align() {
+        // FfiNavMeshHit = 2*Vec3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
+        assert_eq!(std::mem::size_of::<FfiNavMeshHit>(), 36);
+        assert_eq!(std::mem::align_of::<FfiNavMeshHit>(), 4);
+    }
+}

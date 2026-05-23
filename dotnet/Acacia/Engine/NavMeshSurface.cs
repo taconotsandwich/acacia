@@ -1,0 +1,31 @@
+#nullable enable
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Marks a node's geometry as input for navmesh baking. Surface geometry is
+/// collected at bake time and rasterized into the heightfield. Runtime
+/// modification is intentionally limited because navmesh data is precomputed.
+/// </summary>
+public sealed class NavMeshSurface : Component3D
+{
+    internal NavMeshSurface(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
+
+    /// <summary>
+    /// Which agent types this surface contributes to. Empty = all agent types.
+    /// </summary>
+    public int[] AgentTypeIds { get; set; } = Array.Empty<int>();
+
+    /// <summary>
+    /// Area override. -1 = use the default (Walkable). Otherwise the index of
+    /// a defined area in the navmesh area table.
+    /// </summary>
+    public int AreaOverride { get; set; } = -1;
+
+    /// <summary>Whether to include child nodes' geometry.</summary>
+    public bool CollectChildren { get; set; } = true;
+}

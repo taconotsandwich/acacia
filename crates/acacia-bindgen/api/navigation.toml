@@ -1,0 +1,222 @@
+[[types]]
+name = "NavMeshHitFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshHit"
+fields = [
+    { name = "position", type = "Vec3" },
+    { name = "normal", type = "Vec3" },
+    { name = "distance", type = "f32" },
+    { name = "polygon_index", type = "u32" },
+    { name = "area", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_nav_find_path"
+returns = "i32"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count)."
+
+[[functions]]
+name = "acacia_nav_find_path_async"
+returns = "u64"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Begin an asynchronous pathfind. Returns an opaque handle (0 on error)."
+
+[[functions]]
+name = "acacia_nav_path_handle_is_complete"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Whether the asynchronous pathfind handle has completed."
+
+[[functions]]
+name = "acacia_nav_path_handle_try_take"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending."
+
+[[functions]]
+name = "acacia_nav_path_handle_destroy"
+returns = "void"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release an async path handle without consuming its result."
+
+[[functions]]
+name = "acacia_nav_sample_position"
+returns = "bool"
+params = [
+    { name = "world_pos", type = "Vec3" },
+    { name = "max_distance", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHitFfi" },
+]
+doc = "Find the nearest point on the navmesh within max_distance of world_pos."
+
+[[functions]]
+name = "acacia_nav_raycast"
+returns = "bool"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "end", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHitFfi" },
+]
+doc = "Trace a ray across the navmesh surface. Returns true if the ray exited the mesh (hit), writing the exit point into out_hit."
+
+[[functions]]
+name = "acacia_nav_is_reachable"
+returns = "bool"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Whether the goal polygon is reachable from the start polygon for the given agent type."
+
+[[functions]]
+name = "acacia_nav_set_area_cost"
+returns = "StatusCode"
+params = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "area_index", type = "u32" },
+    { name = "cost", type = "f32" },
+]
+doc = "Override the traversal cost for the given navmesh area on the given agent type's query."
+
+[[functions]]
+name = "acacia_nav_get_area_cost"
+returns = "f32"
+params = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "area_index", type = "u32" },
+]
+doc = "Read the current traversal cost for the given navmesh area on the given agent type's query."
+
+[[functions]]
+name = "acacia_nav_agent_set_destination"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "target", type = "Vec3" },
+]
+doc = "Set a new destination on the entity's NavMeshAgent. Returns true if the destination changed."
+
+[[functions]]
+name = "acacia_nav_agent_reset_path"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Cancel the active path on the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_warp"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "position", type = "Vec3" },
+]
+doc = "Teleport the entity's NavMeshAgent and invalidate its cached path."
+
+[[functions]]
+name = "acacia_nav_agent_complete_off_mesh_link"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Mark the active off-mesh link traversal complete on the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_get_velocity"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the current velocity of the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_has_path"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent currently has a computed path."
+
+[[functions]]
+name = "acacia_nav_agent_path_pending"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent has an active destination but no computed path yet."
+
+[[functions]]
+name = "acacia_nav_agent_is_on_off_mesh_link"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent is currently paused at an off-mesh link."
+
+[[functions]]
+name = "acacia_nav_agent_has_reached"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent has reached its destination."
+
+[[functions]]
+name = "acacia_nav_agent_get_destination"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the current destination of the entity's NavMeshAgent. Returns true if a destination is set."
+
+[[functions]]
+name = "acacia_nav_agent_remaining_distance"
+returns = "f32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Distance from the next waypoint through the remaining path on the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_get_path"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Copy the current path of the entity's NavMeshAgent into the caller buffer."

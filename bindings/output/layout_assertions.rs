@@ -244,6 +244,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiParticleSystem, emitting) == 59);
     assert!(std::mem::offset_of!(FfiParticleSystem, looping) == 60);
     assert!(std::mem::offset_of!(FfiParticleSystem, sort_layer) == 61);
+    assert!(std::mem::size_of::<FfiNavMeshHitFfi>() == 36);
+    assert!(std::mem::offset_of!(FfiNavMeshHitFfi, position) == 0);
+    assert!(std::mem::offset_of!(FfiNavMeshHitFfi, normal) == 12);
+    assert!(std::mem::offset_of!(FfiNavMeshHitFfi, distance) == 24);
+    assert!(std::mem::offset_of!(FfiNavMeshHitFfi, polygon_index) == 28);
+    assert!(std::mem::offset_of!(FfiNavMeshHitFfi, area) == 32);
     assert!(std::mem::size_of::<FfiPhysicsQueryFfi>() == 16);
     assert!(std::mem::offset_of!(FfiPhysicsQueryFfi, layer_mask) == 0);
     assert!(std::mem::offset_of!(FfiPhysicsQueryFfi, trigger_mode) == 4);

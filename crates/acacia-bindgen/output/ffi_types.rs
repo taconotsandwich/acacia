@@ -508,6 +508,16 @@ pub struct FfiParticleSystem {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshHitFfi {
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub distance: f32,
+    pub polygon_index: u32,
+    pub area: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiPhysicsQueryFfi {
     pub layer_mask: u32,
     pub trigger_mode: u8,

@@ -62,6 +62,9 @@ internal enum ManagedComponentKind : uint
     Transform2D = 53,
     AudioSource2D = 54,
     AudioListener2D = 55,
+    NavMeshAgent = 56,
+    NavMeshSurface = 57,
+    NavMeshObstacle = 58,
 }
 
 internal enum NativeComponentCategory : uint
@@ -144,6 +147,9 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Transform2D>(ManagedComponentKind.Transform2D);
         RegisterNativeKind<AudioSource2D>(ManagedComponentKind.AudioSource2D);
         RegisterNativeKind<AudioListener2D>(ManagedComponentKind.AudioListener2D);
+        RegisterNativeKind<NavMeshAgent>(ManagedComponentKind.NavMeshAgent);
+        RegisterNativeKind<NavMeshSurface>(ManagedComponentKind.NavMeshSurface);
+        RegisterNativeKind<NavMeshObstacle>(ManagedComponentKind.NavMeshObstacle);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
         RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);
@@ -239,6 +245,9 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Transform2D => new Transform2D(entityRef),
             ManagedComponentKind.AudioSource2D => new AudioSource2D(entityRef),
             ManagedComponentKind.AudioListener2D => new AudioListener2D(entityRef),
+            ManagedComponentKind.NavMeshAgent => new NavMeshAgent(entityRef),
+            ManagedComponentKind.NavMeshSurface => new NavMeshSurface(entityRef),
+            ManagedComponentKind.NavMeshObstacle => new NavMeshObstacle(entityRef),
             _ => null,
         };
     }

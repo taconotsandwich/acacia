@@ -1792,6 +1792,94 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_entity_set_name(Entity entity, IntPtr name_ptr, int name_len);
 
+    /// <summary>Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    /// <summary>Begin an asynchronous pathfind. Returns an opaque handle (0 on error).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_find_path_async(Vec3 start, Vec3 goal, uint agent_type_id);
+
+    /// <summary>Whether the asynchronous pathfind handle has completed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_path_handle_is_complete(ulong handle);
+
+    /// <summary>Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_path_handle_try_take(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    /// <summary>Release an async path handle without consuming its result.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_nav_path_handle_destroy(ulong handle);
+
+    /// <summary>Find the nearest point on the navmesh within max_distance of world_pos.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_sample_position(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
+
+    /// <summary>Trace a ray across the navmesh surface. Returns true if the ray exited the mesh (hit), writing the exit point into out_hit.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_raycast(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit);
+
+    /// <summary>Whether the goal polygon is reachable from the start polygon for the given agent type.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_is_reachable(Vec3 start, Vec3 goal, uint agent_type_id);
+
+    /// <summary>Override the traversal cost for the given navmesh area on the given agent type's query.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_set_area_cost(uint agent_type_id, uint area_index, float cost);
+
+    /// <summary>Read the current traversal cost for the given navmesh area on the given agent type's query.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_nav_get_area_cost(uint agent_type_id, uint area_index);
+
+    /// <summary>Set a new destination on the entity's NavMeshAgent. Returns true if the destination changed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_set_destination(Entity entity, Vec3 target);
+
+    /// <summary>Cancel the active path on the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_reset_path(Entity entity);
+
+    /// <summary>Teleport the entity's NavMeshAgent and invalidate its cached path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_warp(Entity entity, Vec3 position);
+
+    /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_complete_off_mesh_link(Entity entity);
+
+    /// <summary>Read the current velocity of the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Whether the entity's NavMeshAgent currently has a computed path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_has_path(Entity entity);
+
+    /// <summary>Whether the entity's NavMeshAgent has an active destination but no computed path yet.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_path_pending(Entity entity);
+
+    /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_is_on_off_mesh_link(Entity entity);
+
+    /// <summary>Whether the entity's NavMeshAgent has reached its destination.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_has_reached(Entity entity);
+
+    /// <summary>Read the current destination of the entity's NavMeshAgent. Returns true if a destination is set.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_destination(Entity entity, IntPtr @out);
+
+    /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_nav_agent_remaining_distance(Entity entity);
+
+    /// <summary>Copy the current path of the entity's NavMeshAgent into the caller buffer.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
     /// <summary>Create a user-facing Node entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern Entity acacia_node_create();

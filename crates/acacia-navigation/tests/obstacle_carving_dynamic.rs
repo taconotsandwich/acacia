@@ -3,7 +3,7 @@
 //! `NavMeshObstacle` entities affects the carved variant.
 
 use acacia_app::{App, Time};
-use acacia_ecs::{FixedTimestep, GlobalTransform, LocalTransform};
+use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{
@@ -77,12 +77,12 @@ fn make_test_app() -> App {
 
 fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform {
+    let local = LocalTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform {
+    let global = GlobalTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -94,10 +94,10 @@ fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle) -> acacia
 }
 
 fn move_obstacle(app: &mut App, entity: acacia_core::Entity, new_pos: Vec3) {
-    if let Some(local) = app.world.get_component_mut::<LocalTransform>(entity) {
+    if let Some(local) = app.world.get_component_mut::<LocalTransform3D>(entity) {
         local.position = new_pos;
     }
-    if let Some(global) = app.world.get_component_mut::<GlobalTransform>(entity) {
+    if let Some(global) = app.world.get_component_mut::<GlobalTransform3D>(entity) {
         global.position = new_pos;
     }
 }
@@ -110,7 +110,7 @@ fn tick(app: &mut App, ticks: usize) {
             fs.delta_secs = FIXED_DT;
         }
         app.update();
-        app.world.propagate_transforms();
+        app.world.propagate_transforms_3d();
     }
 }
 

@@ -21,6 +21,7 @@ acacia-render = { path = "../acacia-render" }
 acacia-light2d = { path = "../acacia-light2d" }
 acacia-image = { path = "../acacia-image" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-navigation = { path = "../acacia-navigation" }
 acacia-line = { path = "../acacia-line" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-ui = { path = "../acacia-ui" }

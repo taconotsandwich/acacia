@@ -6,7 +6,7 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
-use acacia_ecs::{FixedTimestep, GlobalTransform};
+use acacia_ecs::{FixedTimestep, GlobalTransform3D};
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshAgent;
@@ -29,7 +29,7 @@ const OFF_MESH_LINK_TRIGGER_RADIUS: f32 = 0.5;
 /// into the RVO simulation. The actual avoidance step and transform
 /// integration happen in [`crate::systems::rvo::rvo_system`].
 pub fn nav_mesh_agent_system(
-    mut agents: Query<(Entity, &mut NavMeshAgent, &GlobalTransform)>,
+    mut agents: Query<(Entity, &mut NavMeshAgent, &GlobalTransform3D)>,
     links: Query<&OffMeshLink>,
     nav_world: Res<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,

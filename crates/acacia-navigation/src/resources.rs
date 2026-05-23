@@ -115,6 +115,12 @@ impl NavigationWorld {
         self.queries.get(&agent_type_id)
     }
 
+    /// Mutable accessor for the query engine of the given agent type. Used
+    /// by C# scripts to override per-area traversal costs at runtime.
+    pub fn query_mut(&mut self, agent_type_id: u32) -> Option<&mut NavMeshQuery> {
+        self.queries.get_mut(&agent_type_id)
+    }
+
     /// Re-carve the base navmesh for `agent_type_id` using the supplied
     /// obstacle footprints (CCW polygons on the XZ plane, already expanded
     /// by the relevant agent radius). The resulting carved variant is

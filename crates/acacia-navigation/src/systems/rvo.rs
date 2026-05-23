@@ -5,7 +5,7 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{FixedTimestep, LocalTransform};
+use acacia_ecs::{FixedTimestep, LocalTransform3D};
 use glam::{Quat, Vec3};
 
 use crate::components::NavMeshAgent;
@@ -15,7 +15,7 @@ use crate::rvo::RvoSimulation;
 /// each agent, integrate transforms, and rotate the agent to face its
 /// velocity (clamped by `angular_speed`).
 pub fn rvo_system(
-    mut agents: Query<(Entity, &mut NavMeshAgent, &mut LocalTransform)>,
+    mut agents: Query<(Entity, &mut NavMeshAgent, &mut LocalTransform3D)>,
     mut rvo: ResMut<RvoSimulation>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,

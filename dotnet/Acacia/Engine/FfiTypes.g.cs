@@ -447,6 +447,16 @@ internal struct FfiParticleSystem
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshHit
+{
+    public Vec3 Position;
+    public Vec3 Normal;
+    public float Distance;
+    public uint PolygonIndex;
+    public uint Area;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery
 {
     public uint LayerMask;
