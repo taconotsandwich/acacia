@@ -1,0 +1,344 @@
+namespace Acacia.Engine.Timeline;
+
+/// <summary>
+/// AcaciaScript that drives a <see cref="TimelineAsset"/> on its owning entity. Holds all
+/// per-entity playback state (current time, fired-signal set, fired-method-call set) and
+/// invokes resolved <see cref="ITrackBinder"/>s through <see cref="TimelineSampler"/> each
+/// frame. Sole runtime entry point for timeline evaluation.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The per-frame logic is exposed as an internal <c>Tick(float deltaTime)</c> seam so unit
+/// tests can drive playback with synthetic deltas without standing up the engine. The
+/// engine's IUpdate hook is a thin shell over <c>Tick</c>.
+/// </para>
+/// <para>
+/// Spec: the design notes sections 8.1, 8.2, 8.3, 8.5, 9.1.
+/// </para>
+/// </remarks>
+public class TimelinePlayer : AcaciaScript, IUpdate, IStart
+{
+    private readonly HashSet<int> _firedSignals = new();
+    private readonly HashSet<long> _firedMethodCallClips = new();
+
+    private float _currentTime;
+    private float _previousTime;
+    private float _speed = 1f;
+    private float _weight = 1f;
+    /// <summary>Playback direction for PingPong mode. +1 forward, -1 backward.</summary>
+    private int _direction = 1;
+
+    // -----------------------------------------------------------------
+    // Serialized fields
+    // -----------------------------------------------------------------
+
+    /// <summary>The timeline asset this player drives. Null until assigned by the editor or loader.</summary>
+    public TimelineAsset? Timeline { get; set; }
+
+    /// <summary>If true, calls <see cref="Play"/> automatically when the script first starts.</summary>
+    public bool PlayOnStart { get; set; }
+
+    /// <summary>How playback wraps at the end of the timeline.</summary>
+    public WrapMode WrapMode { get; set; } = WrapMode.Once;
+
+    /// <summary>Global speed multiplier applied to every <see cref="Update"/>'s delta time.</summary>
+    public float Speed
+    {
+        get => _speed;
+        set => _speed = value;
+    }
+
+    /// <summary>Time offset at which playback begins when <see cref="Play"/> is called.</summary>
+    public float InitialTime { get; set; }
+
+    /// <summary>
+    /// Blend weight contributed by this player when multiple players drive the same property.
+    /// Defaults to 1. Sampling consumers may use it to weight outputs.
+    /// </summary>
+    public float Weight
+    {
+        get => _weight;
+        set => _weight = value;
+    }
+
+    // -----------------------------------------------------------------
+    // Read-only playback state
+    // -----------------------------------------------------------------
+
+    /// <summary>Current playback lifecycle state.</summary>
+    public PlaybackState State { get; private set; } = PlaybackState.Stopped;
+
+    /// <summary>Current playback time, in seconds, relative to the timeline's start.</summary>
+    public float CurrentTime => _currentTime;
+
+    /// <summary>Total duration of the assigned timeline; 0 when <see cref="Timeline"/> is null.</summary>
+    public float Duration => Timeline?.Duration ?? 0f;
+
+    // -----------------------------------------------------------------
+    // Events
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Raised when a <see cref="TimelineSignal"/> is crossed during forward playback. Args:
+    /// <c>(signalName, payload)</c>. Not re-fired on backward seek.
+    /// </summary>
+    public event Action<string, string>? OnSignal;
+
+    /// <summary>Raised once when playback completes in <see cref="WrapMode.Once"/>.</summary>
+    public event Action? OnFinished;
+
+    // -----------------------------------------------------------------
+    // Lifecycle
+    // -----------------------------------------------------------------
+
+    /// <summary>Implements <see cref="IStart"/>. Honors <see cref="PlayOnStart"/>.</summary>
+    public void Start()
+    {
+        if (PlayOnStart) Play();
+    }
+
+    /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="Tick"/>.</summary>
+    public void Update() => Tick(Time.DeltaTime);
+
+    /// <summary>
+    /// Advance playback by <paramref name="deltaTime"/> seconds. Exposed as an internal seam so
+    /// tests can drive the player deterministically without an engine loop.
+    /// </summary>
+    internal void Tick(float deltaTime)
+    {
+        if (State != PlaybackState.Playing) return;
+
+        // Spec 8.5: stop cleanly if the owning entity is gone. Only check when an entity is
+        // actually assigned (bits != 0). The base AcaciaScript follows the same pattern for
+        // its Enabled setter; without the guard, unit tests that exercise the playback math
+        // without standing up the engine would hit an FFI entrypoint that does not exist.
+        if (Entity.Inner.Bits != 0 && !IsAlive)
+        {
+            State = PlaybackState.Stopped;
+            return;
+        }
+
+        if (Timeline is null) return;
+
+        float effectiveDelta = deltaTime * _speed * _direction;
+        float newTime = _currentTime + effectiveDelta;
+        bool finished = false;
+        bool wrapped = false;
+
+        switch (WrapMode)
+        {
+            case WrapMode.Once:
+                if (newTime >= Timeline.Duration)
+                {
+                    newTime = Timeline.Duration;
+                    finished = true;
+                }
+                else if (newTime < 0f)
+                {
+                    newTime = 0f;
+                }
+                break;
+
+            case WrapMode.Loop:
+                if (Timeline.Duration > 0f)
+                {
+                    if (newTime >= Timeline.Duration)
+                    {
+                        newTime -= Timeline.Duration * MathF.Floor(newTime / Timeline.Duration);
+                        wrapped = true;
+                    }
+                    else if (newTime < 0f)
+                    {
+                        newTime += Timeline.Duration * (MathF.Floor(-newTime / Timeline.Duration) + 1f);
+                        wrapped = true;
+                    }
+                }
+                break;
+
+            case WrapMode.PingPong:
+                if (Timeline.Duration > 0f)
+                {
+                    if (newTime > Timeline.Duration)
+                    {
+                        newTime = Timeline.Duration - (newTime - Timeline.Duration);
+                        _direction = -1;
+                        wrapped = true;
+                    }
+                    else if (newTime < 0f)
+                    {
+                        newTime = -newTime;
+                        _direction = 1;
+                        wrapped = true;
+                    }
+                }
+                break;
+        }
+
+        // Signal + method-call crossings. Computed from the time interval (previous, current];
+        // signals fire only on forward crossings to preserve seek semantics (spec section 6).
+        ProcessSignalCrossings(_currentTime, newTime);
+        ProcessMethodCallClipCrossings(_currentTime, newTime);
+
+        // Sample value tracks via resolved binders. Binders are wired in a later commit; for
+        // now the loop is here so the structural integration is exercised end-to-end.
+        EvaluateValueTracks(newTime);
+
+        _previousTime = _currentTime;
+        _currentTime = newTime;
+
+        if (wrapped)
+        {
+            // Spec 8.3: clear fired sets on Loop wrap so signals re-fire in the next pass.
+            _firedSignals.Clear();
+            _firedMethodCallClips.Clear();
+        }
+
+        if (finished)
+        {
+            State = PlaybackState.Stopped;
+            OnFinished?.Invoke();
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Playback control
+    // -----------------------------------------------------------------
+
+    /// <summary>Begin playing from <see cref="CurrentTime"/>, or from <see cref="InitialTime"/> if stopped.</summary>
+    public void Play()
+    {
+        if (State == PlaybackState.Stopped)
+        {
+            _currentTime = InitialTime;
+            _previousTime = InitialTime;
+            _direction = 1;
+            _firedSignals.Clear();
+            _firedMethodCallClips.Clear();
+        }
+        State = PlaybackState.Playing;
+    }
+
+    /// <summary>Pause without resetting <see cref="CurrentTime"/>.</summary>
+    public void Pause()
+    {
+        if (State == PlaybackState.Playing) State = PlaybackState.Paused;
+    }
+
+    /// <summary>Stop playback and clear fired sets. Does not move the playback head.</summary>
+    public void Stop()
+    {
+        State = PlaybackState.Stopped;
+        _firedSignals.Clear();
+        _firedMethodCallClips.Clear();
+    }
+
+    /// <summary>
+    /// Move the playback head to <paramref name="time"/>. Stateless sampling guarantees the
+    /// next <see cref="Tick"/> produces output equivalent to having played to that time from
+    /// the start. Signals between the previous and new time are NOT fired by Seek itself --
+    /// they fire on subsequent forward crossings only (spec section 6).
+    /// </summary>
+    public void Seek(float time)
+    {
+        if (Timeline is not null)
+        {
+            if (time < 0f) time = 0f;
+            else if (time > Timeline.Duration) time = Timeline.Duration;
+        }
+        _currentTime = time;
+        _previousTime = time;
+    }
+
+    /// <summary>Convenience for <see cref="Speed"/>.</summary>
+    public void SetSpeed(float speed) => _speed = speed;
+
+    // -----------------------------------------------------------------
+    // Signal subscription helper
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Subscribe to a named signal. Convenience over wiring <see cref="OnSignal"/> with a
+    /// name filter at the call site.
+    /// </summary>
+    public void Subscribe(string signalName, Action<string> callback)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(signalName);
+        ArgumentNullException.ThrowIfNull(callback);
+        OnSignal += (name, payload) =>
+        {
+            if (string.Equals(name, signalName, StringComparison.Ordinal))
+                callback(payload);
+        };
+    }
+
+    // -----------------------------------------------------------------
+    // Internal helpers (testable seams)
+    // -----------------------------------------------------------------
+
+    internal void ProcessSignalCrossings(float prev, float curr)
+    {
+        if (Timeline is null) return;
+        if (curr <= prev) return; // backward / no advance: no signals
+
+        // Lower bound is inclusive so a signal at the same time as the previous tick fires on
+        // the first forward step. The fired-set guards against re-fire on subsequent ticks.
+        // Spec section 6: "Signals at t = 0 fire on the first frame of playback."
+        var signals = Timeline.Signals;
+        for (int i = 0; i < signals.Count; i++)
+        {
+            var s = signals[i];
+            if (s.Time >= prev && s.Time <= curr && _firedSignals.Add(i))
+            {
+                OnSignal?.Invoke(s.Name, s.Payload);
+            }
+        }
+    }
+
+    internal void ProcessMethodCallClipCrossings(float prev, float curr)
+    {
+        if (Timeline is null) return;
+        if (curr <= prev) return;
+
+        for (int trackIndex = 0; trackIndex < Timeline.Tracks.Count; trackIndex++)
+        {
+            var track = Timeline.Tracks[trackIndex];
+            if (track.Muted) continue;
+            // Method-call tracks use zero-duration clips. The actual binder dispatch lands
+            // alongside the binder-emission commit; this loop maintains the fired-set
+            // bookkeeping so seek behavior is correct from the start.
+            var clips = track.Clips;
+            for (int clipIndex = 0; clipIndex < clips.Count; clipIndex++)
+            {
+                var clip = clips[clipIndex];
+                if (clip.Duration > 0f) continue;
+                // Same inclusive-lower / inclusive-upper rule as signals so clips at t=0
+                // fire on the first forward tick. Fired-set guards against re-fire.
+                if (clip.StartTime < prev || clip.StartTime > curr) continue;
+
+                long key = ((long)trackIndex << 32) | (uint)clipIndex;
+                if (_firedMethodCallClips.Add(key))
+                {
+                    track.Binder?.OnClipEnter(Entity);
+                }
+            }
+        }
+    }
+
+    private void EvaluateValueTracks(float timelineTime)
+    {
+        if (Timeline is null) return;
+
+        for (int i = 0; i < Timeline.Tracks.Count; i++)
+        {
+            var track = Timeline.Tracks[i];
+            if (track.Muted || track.Binder is null) continue;
+
+            var active = TimelineSampler.FindActiveClips(track, timelineTime);
+            if (active.Primary is null) continue;
+
+            float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
+            float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
+            track.Binder.Evaluate(Entity, primaryLocal, primaryNorm);
+        }
+    }
+}
