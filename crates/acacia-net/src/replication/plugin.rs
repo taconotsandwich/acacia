@@ -173,8 +173,17 @@ impl Plugin for ReplicationPlugin {
                 app.add_exclusive_system(Phase::EarlyUpdate, systems::net_recv_disconnect);
             }
             ReplicationRole::Client => {
+                // W6 INTEGRATION NOTE: install the per-frame fan-out
+                // resource and the LateUpdate clear system. The apply
+                // system populates it; interpolation / prediction
+                // bridge read it. See `replication/applied.rs`.
+                app.add_resource(crate::replication::applied::ReplicationApplied::new());
                 app.add_exclusive_system(Phase::Update, systems::net_apply_client);
                 app.add_exclusive_system(Phase::LateUpdate, systems::net_send_acks);
+                app.add_exclusive_system(
+                    Phase::LateUpdate,
+                    crate::replication::applied::clear_replication_applied,
+                );
             }
         }
 

@@ -65,12 +65,13 @@ pub struct DeltaEntry {
 
 /// One tick's batch of replication updates. Server -> client.
 ///
-/// TODO(W5): unify with `prediction::ServerSnapshot<S>` into a single
-/// tick-bearing snapshot type that also carries optional
-/// `last_processed_input` for the predicted entity, OR document and ship
-/// the client-side bridge that constructs a `ServerSnapshot<S>` from the
-/// latest `ReplicationMessage` for that entity. See the W4.5 integration
-/// review for the cross-module gap.
+/// W6 INTEGRATION NOTE: this stays a pure replication wire type. The
+/// prediction <-> replication bridge ships separately at
+/// `prediction::bridge` (gated on
+/// `cfg(all(feature = "prediction", feature = "replication"))`). It
+/// reads `ReplicationApplied` (the fan-out of this type's applied
+/// stream) and synthesizes `ServerSnapshot<S>` from it. Option (b) of
+/// the W4.5 integration prompt; see the bridge module for rationale.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplicationMessage {
     /// Server tick this batch corresponds to.

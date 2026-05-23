@@ -22,12 +22,15 @@ use crate::prediction::seq::InputSeq;
 /// has consumed from this client so far; the client uses it to discard
 /// confirmed inputs and to decide whether reconciliation is needed.
 ///
-/// TODO(W5): unify with `replication::ReplicationMessage` into a single
-/// tick-bearing snapshot type with an optional `last_processed_input`
-/// field, or document and ship the client-side bridge system that
-/// constructs a `ServerSnapshot<S>` from the latest `ReplicationMessage`
-/// for the predicted entity. The W4.5 integration review flagged this
-/// duality as a cross-module gap.
+/// W6 INTEGRATION NOTE (ServerSnapshot<S> vs ReplicationMessage): W6
+/// shipped a client-side bridge (Option (b) in the W4.5 integration
+/// prompt) at `prediction::bridge::PredictionReplicationBridge<S>`. The
+/// bridge synthesizes a `ServerSnapshot<S>` from the latest applied
+/// `ReplicationMessage` for the predicted entity, paired with a tiny
+/// server-emitted `PredictionInputAck` carrying `last_processed_input`.
+/// The bridge is opt-in; games can still ship a standalone
+/// `ServerSnapshot<S>` stream via the existing `PredictionPlugin::
+/// register_net` path.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ServerSnapshot<S> {
     pub last_processed_input: InputSeq,

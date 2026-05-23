@@ -14,24 +14,32 @@
 //!
 //! Both run as exclusive systems on `&mut World`.
 //!
-//! ## Inbox semantic
+//! ## Inbox semantic (W6 INTEGRATION NOTE)
 //!
 //! `Res<NetInbox<ReplicationMessage>>` is a single-consumer drain
-//! (see `core/message.rs::NetInbox`). When `InterpolationPlugin` is
-//! installed, it **becomes** the canonical drainer. The replication
-//! module's `net_apply_client` is a no-op if the inbox is empty, so
-//! the two coexist by plugin-add order:
+//! (see `core/message.rs::NetInbox`). Two systems want it: the
+//! replication client's `net_apply_client` and the interpolation
+//! ingest. W6 resolved this collision with explicit fan-out (Option
+//! (b) in the integration prompt; see
+//! `replication/applied.rs::ReplicationApplied` for the rationale):
 //!
-//!   `InterpolationPlugin` -> drains, pushes into per-type buffers.
-//!   `ReplicationPlugin::client` -> sees an empty inbox, no-op.
+//! 1. **When `ReplicationPlugin::client` is installed** it owns the
+//!    inbox and re-publishes every applied message into
+//!    `Res<ReplicationApplied>`. The interpolation ingest reads from
+//!    `ReplicationApplied` (read-only) and does **not** touch the
+//!    inbox. The replication apply pass runs in `Update` *before*
+//!    the interpolation ingest because exclusive systems run in
+//!    plugin-add order and `AllPlugins` adds replication before
+//!    interpolation.
 //!
-//! For a client that wants *both* the snap path and the interpolated
-//! path (e.g. interpolated transform but snap-applied health), add
-//! `ReplicationPlugin::client` before `InterpolationPlugin`. The
-//! replication apply runs first and applies *all* deltas (including
-//! interpolated types' snap value); the interpolation pass then
-//! overwrites the interpolated types with the smoothed value on the
-//! next `Update`.
+//! 2. **When only `InterpolationPlugin` is installed** (no
+//!    replication client; standalone interpolation), the fallback
+//!    branch drains `NetInbox<ReplicationMessage>` directly. This
+//!    preserves the existing W5 ergonomic of "use interpolation
+//!    without owning the wire-typed apply path".
+//!
+//! Test coverage: `tests/integration.rs::replication_plus_interpolation_*`
+//! exercises both paths.
 //!
 //! ## TODO(acacia-ecs)
 //!
@@ -71,23 +79,60 @@ pub fn net_interp_ingest(world: &mut World) {
     if world.get_resource::<InterpolationRegistry>().is_none() {
         return;
     }
-    if world
-        .get_resource::<NetInbox<ReplicationMessage>>()
-        .is_none()
-    {
-        return;
+
+    // W6 INTEGRATION NOTE: prefer the `ReplicationApplied` fan-out when
+    // `ReplicationPlugin::client` is installed (it published this
+    // resource in `Update` before us). Fall back to draining
+    // `NetInbox<ReplicationMessage>` directly when there is no
+    // replication client (standalone interpolation). This is the
+    // dual-consumer resolution shipped by W6 — see
+    // `replication/applied.rs` for the design rationale.
+
+    enum Source {
+        FanOut(Vec<crate::replication::applied::AppliedMessage>),
+        Inbox(Vec<crate::core::message::NetIncoming<ReplicationMessage>>),
     }
 
-    let messages = world.resource::<NetInbox<ReplicationMessage>>().drain();
-    if messages.is_empty() {
+    let source: Source = if let Some(applied) =
+        world.get_resource::<crate::replication::applied::ReplicationApplied>()
+    {
+        // Clone-not-drain: other consumers (prediction bridge,
+        // debug overlays) may read the same fan-out this frame. The
+        // `clear_replication_applied` system clears it in
+        // `LateUpdate`.
+        let cloned: Vec<crate::replication::applied::AppliedMessage> =
+            applied.iter().cloned().collect();
+        if cloned.is_empty() {
+            return;
+        }
+        Source::FanOut(cloned)
+    } else if world
+        .get_resource::<NetInbox<ReplicationMessage>>()
+        .is_some()
+    {
+        let drained = world.resource::<NetInbox<ReplicationMessage>>().drain();
+        if drained.is_empty() {
+            return;
+        }
+        Source::Inbox(drained)
+    } else {
         return;
-    }
+    };
 
     // Update the render clock.
     {
         let rc = world.resource_mut::<RenderClock>();
-        for inc in &messages {
-            rc.observe(inc.message.tick);
+        match &source {
+            Source::FanOut(msgs) => {
+                for m in msgs {
+                    rc.observe(m.message.tick);
+                }
+            }
+            Source::Inbox(msgs) => {
+                for inc in msgs {
+                    rc.observe(inc.message.tick);
+                }
+            }
         }
     }
 
@@ -104,23 +149,37 @@ pub fn net_interp_ingest(world: &mut World) {
             .collect()
     };
 
-    for inc in &messages {
-        let tick = inc.message.tick;
-        for entry in &inc.message.entries {
-            if !entry.full {
-                continue;
+    // Helper to ingest one message regardless of source.
+    let ingest_one =
+        |world: &mut World, tick: u32, entries: &[crate::replication::wire::DeltaEntry]| {
+            for entry in entries {
+                if !entry.full {
+                    continue;
+                }
+                let wire_id = ReplicatedTypeId(entry.type_id);
+                let Some(ingest) = ingest_table.get(&wire_id) else {
+                    continue;
+                };
+                let entity = entity_from_bits(entry.entity);
+                if let Err(e) = ingest(world, entity, tick, &entry.payload) {
+                    tracing::warn!(
+                        target: "acacia_net::interpolation",
+                        "ingest for {:?} (entity={:?}, tick={}): {}",
+                        wire_id, entity, tick, e
+                    );
+                }
             }
-            let wire_id = ReplicatedTypeId(entry.type_id);
-            let Some(ingest) = ingest_table.get(&wire_id) else {
-                continue;
-            };
-            let entity = entity_from_bits(entry.entity);
-            if let Err(e) = ingest(world, entity, tick, &entry.payload) {
-                tracing::warn!(
-                    target: "acacia_net::interpolation",
-                    "ingest for {:?} (entity={:?}, tick={}): {}",
-                    wire_id, entity, tick, e
-                );
+        };
+
+    match source {
+        Source::FanOut(msgs) => {
+            for m in msgs {
+                ingest_one(world, m.message.tick, &m.message.entries);
+            }
+        }
+        Source::Inbox(msgs) => {
+            for inc in msgs {
+                ingest_one(world, inc.message.tick, &inc.message.entries);
             }
         }
     }

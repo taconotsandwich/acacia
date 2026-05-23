@@ -408,6 +408,15 @@ fn component_ptr_for(
 
 /// Apply received `ReplicationMessage`s on the client, advancing the
 /// "highest received tick" counter and queuing an outbound ack.
+///
+/// W6 INTEGRATION NOTE (NetInbox<ReplicationMessage> dual-consumer):
+/// This is the **canonical drainer** of `NetInbox<ReplicationMessage>`
+/// when `ReplicationPlugin::client` is installed. After applying each
+/// message, we re-publish it into [`ReplicationApplied`] so other
+/// subscribers (interpolation, prediction bridge) can observe the
+/// applied stream without re-draining the inbox. See
+/// `replication/applied.rs` for the design rationale (Option (b) from
+/// the W4.5 integration prompt).
 pub(crate) fn net_apply_client(world: &mut World) {
     if world.get_resource::<ReplicationRegistry>().is_none() {
         return;
@@ -425,6 +434,25 @@ pub(crate) fn net_apply_client(world: &mut World) {
 
     if messages.is_empty() {
         return;
+    }
+
+    // W6 INTEGRATION NOTE: stash a clone of each message into the fan-out
+    // resource (`ReplicationApplied`) **before** applying. We push before
+    // apply so downstream consumers see the same set of messages even if
+    // an apply mid-batch fails for a type — they make their own decisions
+    // about what to ingest.
+    if world
+        .get_resource::<crate::replication::applied::ReplicationApplied>()
+        .is_some()
+    {
+        let applied = world.resource_mut::<crate::replication::applied::ReplicationApplied>();
+        for inc in &messages {
+            applied.push(crate::replication::applied::AppliedMessage {
+                from: inc.from,
+                channel: inc.channel,
+                message: inc.message.clone(),
+            });
+        }
     }
 
     // Snapshot the (wire_id -> apply fns) so we don't hold a borrow on the

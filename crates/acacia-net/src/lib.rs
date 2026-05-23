@@ -4,17 +4,50 @@
 //! - `core/` (always on): connections, channels, typed messages, framing, and
 //!   engine integration via `NetPlugin`.
 //! - Game-layer modules behind Cargo features (`replication`, `prediction`,
-//!   `interpolation`, `interest`, `authority`, `rpc`). For W3 these are
-//!   declared as features but the implementations are empty -- they land in
-//!   W4-W5.
+//!   `interpolation`, `interest`, `authority`, `rpc`). All six ship now;
+//!   W6 wired cross-module integration on top of the per-module
+//!   foundations.
 //!
 //! See the design notes for the locked spec.
+//!
+//! # W6 cross-module integration
+//!
+//! Six modules compose together via [`AllPlugins`]. The integration story:
+//!
+//! 1. **Schedule ordering**: plugin-add order determines exclusive-system
+//!    insertion order (the ECS does not yet honor named-set ordering for
+//!    exclusive systems — see TODO below). [`AllPlugins`] adds plugins in
+//!    the canonical order so the spec-required pipeline holds.
+//!
+//! 2. **`NetInbox<ReplicationMessage>` dual-consumer** (Tier-1.1):
+//!    `replication::systems::net_apply_client` is the canonical drainer.
+//!    It populates [`ReplicationApplied`](crate::ReplicationApplied), a
+//!    per-frame fan-out buffer. `interpolation::systems::net_interp_ingest`
+//!    reads from `ReplicationApplied` if present, falling back to draining
+//!    the inbox directly when no replication client is installed. See
+//!    `replication/applied.rs` for the design rationale.
+//!
+//! 3. **Prediction <-> Replication bridge** (Tier-1.2):
+//!    `prediction::bridge::PredictionReplicationBridge<S>` consumes
+//!    `ReplicationApplied` for the predicted entity, pairs it with a
+//!    server-emitted [`PredictionInputAck`](crate::PredictionInputAck)
+//!    carrying `last_processed_input`, and synthesizes
+//!    `ServerSnapshot<S>` into the prediction reconciliation inbox.
+//!    Gated on `cfg(all(feature = "prediction", feature = "replication"))`.
+//!
+//! 4. **Disconnect cascade**: each module installs an `EarlyUpdate`
+//!    `NetEvent::Disconnected` handler:
+//!     - Replication drops `ReplicationAcks::by_conn[conn]`.
+//!     - Interest drops `InterestTracker::client_sets[conn]` and view origins.
+//!     - Authority drops `ValidationBaseline` entries for entities owned by
+//!       the departed connection.
+//!     - Interpolation resets `RenderClock` on any disconnect.
 //!
 //! # Plugin add order
 //!
 //! TODO(acacia-ecs): exclusive systems do not currently honor named-set
 //! ordering edges (see `acacia-ecs/src/schedule/executor.rs:178-193`,
-//! `:285-287`, `:300-313`). All real W4 module work runs in exclusive
+//! `:285-287`, `:300-313`). All real module work runs in exclusive
 //! systems, so `configure_set_order` is a no-op for them today. Until
 //! that ECS limitation is fixed, the **plugin add order is load-bearing**.
 //!
@@ -22,16 +55,21 @@
 //!
 //! ```text
 //! 1. NetPlugin                    // installs net_drain + net_flush
-//! 2. AuthorityPlugin (optional)   // installs net_validate
-//! 3. InterestPlugin  (optional)   // installs net_interest
-//! 4. ReplicationPlugin (optional) // installs net_sync
-//! 5. PredictionPlugin (optional)
+//! 2. AuthorityPlugin    (optional) // installs net_validate
+//! 3. InterestPlugin     (optional) // installs net_interest
+//! 4. ReplicationPlugin  (optional) // installs net_sync / net_apply_client
+//! 5. InterpolationPlugin (optional) // installs net_interp_ingest/apply
+//! 6. RpcPlugin           (optional)
+//! 7. PredictionPlugin<S> (optional, generic — added separately)
+//! 8. PredictionReplicationBridge<S> (optional, generic — after PredictionPlugin)
 //! ```
 //!
 //! In each `LateUpdate`, exclusive systems then run in this order:
 //! `net_validate -> net_interest -> net_sync -> net_flush`, which is the
-//! ordering the spec requires. The named-set markers register the same
-//! ordering for the day exclusive systems start honoring it.
+//! ordering the spec requires. In each `Update`:
+//! `net_apply_client -> net_interp_ingest -> net_interp_apply -> reconcile`.
+//! The named-set markers register the same ordering for the day exclusive
+//! systems start honoring it.
 
 #![allow(clippy::result_large_err)]
 
@@ -103,13 +141,52 @@ pub use crate::interpolation::{
     RenderClock, SnapshotBuffer, SnapshotEntry, NET_INTERP_SET,
 };
 
+// W6: replication-side fan-out resource (resolves the NetInbox dual-consumer
+// collision between replication's apply system and interpolation's ingest
+// system; see `replication/applied.rs`).
+#[cfg(feature = "replication")]
+pub use crate::replication::{AppliedMessage, ReplicationApplied};
+
+// W6: prediction <-> replication bridge.
+#[cfg(all(feature = "prediction", feature = "replication"))]
+pub use crate::prediction::{
+    emit_prediction_input_ack, LatestProcessedInput, PredictionInputAck,
+    PredictionReplicationBridge, ServerPredictionAckPlugin,
+};
+
 // ---------------------------------------------------------------------------
 // Plugin composition helper
 // ---------------------------------------------------------------------------
 
-/// Canonical-order plugin group. Adds the four W4 plugins to an `App` in
+/// Canonical-order plugin group. Adds the six W4-W5 plugins to an `App` in
 /// the order documented at the crate root, side-stepping the
 /// exclusive-systems-bypass-set-ordering limitation in `acacia-ecs`.
+///
+/// W6 INTEGRATION NOTE: this group is the canonical entry point for users
+/// who want all modules wired correctly. Order matters because exclusive
+/// systems run in plugin-add insertion order (see crate root TODO). The
+/// canonical order is:
+///
+/// ```text
+///   1. NetPlugin                  // net_drain (EarlyUpdate), net_flush (LateUpdate)
+///   2. AuthorityPlugin   (opt)    // net_validate (LateUpdate) -- before net_sync
+///   3. InterestPlugin    (opt)    // net_interest (LateUpdate) -- before net_sync
+///   4. ReplicationPlugin (opt)    // net_sync (LateUpdate) on server; net_apply
+///                                 // (Update) on client; ReplicationApplied fan-out
+///   5. InterpolationPlugin (opt)  // net_interp (Update) -- after net_apply, reads
+///                                 // ReplicationApplied
+///   6. RpcPlugin           (opt)  // rpc dispatch (Update) -- after net_drain
+/// ```
+///
+/// Within `LateUpdate`, this yields: `net_validate -> net_interest ->
+/// net_sync -> net_flush` (server) or `net_send_acks -> net_flush`
+/// (client). Within `Update`: `net_apply_client -> net_interp_ingest ->
+/// net_interp_apply -> rpc_dispatch`.
+///
+/// Prediction (and its `PredictionReplicationBridge<S>`) is not included
+/// because its generic parameters do not fit a uniform group; add
+/// `PredictionPlugin::<S>::new(...)` and any bridge plugin directly after
+/// this group.
 ///
 /// Usage:
 ///
@@ -122,15 +199,14 @@ pub use crate::interpolation::{
 ///     authority: Some(AuthorityPlugin::new()),
 ///     interest: Some(InterestPlugin::new(tracker)),
 ///     replication: Some(rep),
+///     interpolation: None,  // server-side example
+///     rpc: Some(RpcPlugin::new()),
 /// });
 /// ```
 ///
-/// Prediction is not included because its generic parameters do not fit a
-/// uniform group; add `PredictionPlugin::<S>::new(...)` and
-/// `ServerPredictionPlugin::<I>::new()` directly after this group.
-///
-/// TODO(acacia-ecs): once exclusive systems honor named-set ordering, this
-/// group becomes a convenience rather than a correctness requirement.
+/// TODO(acacia-ecs): once exclusive systems honor named-set ordering,
+/// this group becomes a convenience rather than a correctness
+/// requirement.
 pub struct AllPlugins {
     pub net: NetPlugin,
     #[cfg(feature = "authority")]
@@ -141,18 +217,21 @@ pub struct AllPlugins {
     pub replication: Option<crate::replication::ReplicationPlugin>,
     #[cfg(feature = "interpolation")]
     pub interpolation: Option<crate::interpolation::InterpolationPlugin>,
+    #[cfg(feature = "rpc")]
+    pub rpc: Option<crate::rpc::RpcPlugin>,
 }
 
 impl acacia_app::PluginGroup for AllPlugins {
     fn build(self, app: &mut acacia_app::App) {
-        // Core first: net_drain (EarlyUpdate) + net_flush (LateUpdate)
-        // marker sets and the Net resource.
+        // 1. Core first: net_drain (EarlyUpdate) + net_flush (LateUpdate)
+        //    marker sets and the Net resource.
         app.add_plugin(self.net);
 
-        // Authority before Interest before Replication. This is the
-        // ordering the spec requires: validate -> interest filter -> sync.
-        // Plugin-add order determines exclusive-system insertion order,
-        // which is what `acacia-ecs` honors today (see TODO at crate root).
+        // 2-4. Authority -> Interest -> Replication. This is the
+        // ordering the spec requires for the LateUpdate pipeline:
+        // validate -> interest filter -> sync. Plugin-add order
+        // determines exclusive-system insertion order, which is what
+        // `acacia-ecs` honors today (see TODO at crate root).
         #[cfg(feature = "authority")]
         if let Some(p) = self.authority {
             app.add_plugin(p);
@@ -165,15 +244,22 @@ impl acacia_app::PluginGroup for AllPlugins {
         if let Some(p) = self.replication {
             app.add_plugin(p);
         }
-        // Interpolation after Replication: the client-side apply path
-        // runs in Update and the interpolation pass also runs in
-        // Update, so adding interpolation after replication keeps the
-        // exclusive-system insertion order (replication apply ->
-        // interpolation ingest/apply) consistent with the canonical
-        // semantic ("replication writes snap-applied components first,
-        // interpolation then smooths the opt-in subset").
+        // 5. Interpolation after Replication: the client-side apply
+        // path runs in Update and the interpolation ingest also runs
+        // in Update. Inserting interpolation after replication keeps
+        // the canonical Update-phase order (replication apply ->
+        // ReplicationApplied fan-out -> interpolation ingest -> apply).
         #[cfg(feature = "interpolation")]
         if let Some(p) = self.interpolation {
+            app.add_plugin(p);
+        }
+        // 6. RPC last in the Update-phase chain: RPC dispatch runs in
+        // Update and uses `Net::send` / `NetInbox<T>` for typed RPC
+        // messages. Putting it after interpolation means that any
+        // RPC that calls into "the smoothed transform" sees the
+        // post-interpolation value.
+        #[cfg(feature = "rpc")]
+        if let Some(p) = self.rpc {
             app.add_plugin(p);
         }
     }

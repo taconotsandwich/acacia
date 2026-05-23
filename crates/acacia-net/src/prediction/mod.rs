@@ -50,6 +50,8 @@
 //!
 //! See [`predicted::Predicted`] for the trait shape.
 
+#[cfg(all(feature = "prediction", feature = "replication"))]
+pub mod bridge;
 pub mod buffer;
 pub mod plugin;
 pub mod predicted;
@@ -58,6 +60,11 @@ pub mod seq;
 pub mod snapshot;
 pub mod systems;
 
+#[cfg(all(feature = "prediction", feature = "replication"))]
+pub use bridge::{
+    emit_prediction_input_ack, net_drain_prediction_input_ack, LatestProcessedInput,
+    PredictionInputAck, PredictionReplicationBridge, ServerPredictionAckPlugin, StateExtractor,
+};
 pub use buffer::{InputBuffer, InputFrame};
 pub use plugin::{PredictionPlugin, ServerPredictionPlugin};
 pub use predicted::Predicted;

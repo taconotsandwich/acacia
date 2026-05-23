@@ -26,6 +26,7 @@
 //!   set inside `LateUpdate`.
 
 pub mod acks;
+pub mod applied;
 pub mod plugin;
 pub mod registry;
 pub mod systems;
@@ -33,6 +34,7 @@ pub mod ticks;
 pub mod wire;
 
 pub use acks::{ClientAckCursor, ConnectionAckState, ReplicationAcks};
+pub use applied::{clear_replication_applied, AppliedMessage, ReplicationApplied};
 pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
 pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};
 pub use ticks::{ReplicationClock, ReplicationTicks, TickColumn};
