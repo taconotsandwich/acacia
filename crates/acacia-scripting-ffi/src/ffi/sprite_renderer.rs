@@ -9,12 +9,10 @@
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_world as with_world, write_world as with_world_mut,
-};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_sprite::sprite_asset::Sprite;
-use acacia_sprite::SpriteRenderer;
+use acacia_sprite::{SpriteRenderer, FLAG_FLIP_X, FLAG_FLIP_Y};
 
 unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     if asset_id_ptr.is_null() {
@@ -126,6 +124,70 @@ pub unsafe extern "C" fn acacia_sprite_renderer_get_sprite(
     }
 }
 
+/// Set the horizontal flip flag on an entity's `SpriteRenderer` component.
+///
+/// `flip` is treated as a boolean (`FfiBool::TRUE` = flipped). The renderer's
+/// world anchor is unchanged — only the sprite UVs swap — so child entities
+/// and physics colliders stay put. Mirrors the C# setter
+/// `SpriteRenderer.FlipX = ...`.
+#[no_mangle]
+pub extern "C" fn acacia_sprite_renderer_set_flip_x(
+    entity: FfiEntity,
+    flip: FfiBool,
+) -> StatusCode {
+    let flip = bool::from(flip);
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
+            return StatusCode::ComponentNotFound;
+        };
+        renderer.flags.set(FLAG_FLIP_X, flip);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Set the vertical flip flag on an entity's `SpriteRenderer` component.
+///
+/// Same semantics as [`acacia_sprite_renderer_set_flip_x`] — mirrors the C#
+/// setter `SpriteRenderer.FlipY = ...`.
+#[no_mangle]
+pub extern "C" fn acacia_sprite_renderer_set_flip_y(
+    entity: FfiEntity,
+    flip: FfiBool,
+) -> StatusCode {
+    let flip = bool::from(flip);
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
+            return StatusCode::ComponentNotFound;
+        };
+        renderer.flags.set(FLAG_FLIP_Y, flip);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,8 +220,7 @@ mod tests {
         assert_eq!(status, StatusCode::Ok);
 
         let mut out = [0u8; 16];
-        let status =
-            unsafe { acacia_sprite_renderer_get_sprite(entity, out.as_mut_ptr()) };
+        let status = unsafe { acacia_sprite_renderer_get_sprite(entity, out.as_mut_ptr()) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, new_bytes);
 
@@ -175,6 +236,83 @@ mod tests {
         let new_id = AssetId::new();
         let new_bytes = *new_id.uuid().as_bytes();
         let status = unsafe { acacia_sprite_renderer_set_sprite(entity, new_bytes.as_ptr()) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_flip_x_toggles_renderer_flag() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
+
+        let status = acacia_sprite_renderer_set_flip_x(entity, FfiBool::TRUE);
+        assert_eq!(status, StatusCode::Ok);
+        with_world_mut(|w| {
+            let r = w
+                .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
+                .expect("renderer present");
+            assert!(r.flip_x());
+            assert!(!r.flip_y());
+        });
+
+        let status = acacia_sprite_renderer_set_flip_x(entity, FfiBool::FALSE);
+        assert_eq!(status, StatusCode::Ok);
+        with_world_mut(|w| {
+            let r = w
+                .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
+                .expect("renderer present");
+            assert!(!r.flip_x());
+        });
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_flip_y_toggles_renderer_flag() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
+
+        let status = acacia_sprite_renderer_set_flip_y(entity, FfiBool::TRUE);
+        assert_eq!(status, StatusCode::Ok);
+        with_world_mut(|w| {
+            let r = w
+                .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
+                .expect("renderer present");
+            assert!(r.flip_y());
+            assert!(!r.flip_x());
+        });
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_flip_x_returns_component_not_found_for_entity_without_renderer() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let status = acacia_sprite_renderer_set_flip_x(entity, FfiBool::TRUE);
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_flip_y_returns_component_not_found_for_entity_without_renderer() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let status = acacia_sprite_renderer_set_flip_y(entity, FfiBool::FALSE);
         assert_eq!(status, StatusCode::ComponentNotFound);
 
         clear_world_ptr();

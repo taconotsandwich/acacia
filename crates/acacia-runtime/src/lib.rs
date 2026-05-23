@@ -185,12 +185,14 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_weight_index);
 
     // 2D sprite renderer + component probe FFI — without these, C#
-    // `SpriteRenderer.Sprite = ...` and `Component.Get<T>()` throw
-    // `EntryPointNotFoundException` because the linker strips the
-    // unreferenced symbols out of the shipped binary. Same class of
-    // fix as the UI/node-group/input retentions above.
+    // `SpriteRenderer.Sprite = ...`, `SpriteRenderer.FlipX/FlipY = ...`,
+    // and `Component.Get<T>()` throw `EntryPointNotFoundException` because
+    // the linker strips the unreferenced symbols out of the shipped binary.
+    // Same class of fix as the UI/node-group/input retentions above.
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_sprite);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_sprite);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_x);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_y);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_exists);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_first);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_count);
