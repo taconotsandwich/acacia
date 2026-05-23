@@ -404,24 +404,31 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             var active = TimelineSampler.FindActiveClips(track, timelineTime);
             if (active.Primary is null) continue;
 
-            float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
-            float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
-
             // For value-track clips, intercept the dispatch: sample here and post the result to
             // the blend coordinator. The coordinator computes the weighted blend across all
             // TimelinePlayers driving the same property and calls Apply once during LateUpdate.
             // The clip's own blend ramps are folded into the weight so per-clip blend-in/out
-            // still works alongside per-player blending.
-            float clipWeight = TimelineSampler.ClipBlendWeight(active.Primary, timelineTime);
-            float effectiveWeight = clipWeight * _weight;
-
-            if (TryPostBlended(track, active.Primary, primaryLocal, effectiveWeight))
-                continue;
+            // still works alongside per-player blending. When two clips on the same track
+            // overlap (spec 5.2), both contribute to the per-(entity, type) pool so the
+            // crossfade math is handled by the coordinator's normalization.
+            bool posted = TryPostClipToBlendPool(track, active.Primary, timelineTime);
+            if (active.Secondary is not null)
+                posted |= TryPostClipToBlendPool(track, active.Secondary, timelineTime);
+            if (posted) continue;
 
             // Tracks that don't participate in blending (activation, method call, audio, the
-            // animation override) fall through to direct binder dispatch.
+            // animation override) fall through to direct binder dispatch on the primary clip.
+            float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
+            float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
             track.Binder.Evaluate(Entity, active.Primary, primaryLocal, primaryNorm);
         }
+    }
+
+    private bool TryPostClipToBlendPool(TimelineTrack track, TimelineClip clip, float timelineTime)
+    {
+        float local = TimelineSampler.ClipLocalTime(clip, timelineTime);
+        float weight = TimelineSampler.ClipBlendWeight(clip, timelineTime) * _weight;
+        return TryPostBlended(track, clip, local, weight);
     }
 
     private bool TryPostBlended(TimelineTrack track, TimelineClip clip, float localTime, float weight)
