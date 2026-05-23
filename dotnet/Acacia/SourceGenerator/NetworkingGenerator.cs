@@ -620,7 +620,11 @@ namespace Acacia.SourceGenerator
         private static void EmitFfiDeclarations(StringBuilder sb)
         {
             sb.AppendLine("        // -------- FFI signatures (mirror acacia-net/FFI_CONTRACT.md) --------");
-            sb.AppendLine("        private const string NetLibName = \"acacia_ffi\";");
+            // W7: net symbols live in `libacacia_net.so` (the cdylib produced by
+            // `acacia-net` when its `ffi` feature is on), not in the runtime
+            // aggregate `acacia_ffi`. The resolver falls back to the main-program
+            // handle so production-runtime hosts still resolve.
+            sb.AppendLine("        private const string NetLibName = \"acacia_net\";");
             sb.AppendLine();
             sb.AppendLine("        [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]");
             sb.AppendLine("        private static extern uint acacia_net_register_send(ulong type_id, byte channel);");

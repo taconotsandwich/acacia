@@ -20,6 +20,10 @@ pub struct BuildContext {
     pub cache_dir: PathBuf,
     pub asset_dir: PathBuf,
     pub package_dirs: Vec<(String, PathBuf)>,
+    /// W7: when true, propagate `--features server` to the cargo
+    /// invocation that builds the Rust runtime. Set by the `--headless`
+    /// CLI flag. See the design notes Build and Deployment.
+    pub headless: bool,
 }
 
 impl BuildContext {
@@ -27,6 +31,15 @@ impl BuildContext {
         project_dir: &Path,
         profile: BuildProfile,
         target: TargetPlatform,
+    ) -> Result<Self, CliError> {
+        Self::new_with_headless(project_dir, profile, target, false)
+    }
+
+    pub fn new_with_headless(
+        project_dir: &Path,
+        profile: BuildProfile,
+        target: TargetPlatform,
+        headless: bool,
     ) -> Result<Self, CliError> {
         let manifest = ProjectManifest::load(project_dir)?;
         let build_dir = project_dir
@@ -45,6 +58,7 @@ impl BuildContext {
             cache_dir,
             asset_dir,
             package_dirs: Vec::new(),
+            headless,
         })
     }
 }
@@ -53,14 +67,16 @@ pub fn cmd_build(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
+    headless: bool,
 ) -> Result<(), CliError> {
-    let mut ctx = BuildContext::new(project_dir, profile, target)?;
+    let mut ctx = BuildContext::new_with_headless(project_dir, profile, target, headless)?;
 
     eprintln!(
-        "building {} for {} ({})",
+        "building {} for {} ({}{})",
         ctx.manifest.project.name,
         ctx.target.as_str(),
         ctx.profile.cargo_profile(),
+        if ctx.headless { ", headless" } else { "" },
     );
 
     step_resolve_packages(&mut ctx)?;
@@ -914,7 +930,11 @@ fn workspace_root() -> PathBuf {
 
 fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let target_triple = ctx.target.rust_target();
-    eprintln!("step 4: compiling Rust runtime for {}...", target_triple);
+    eprintln!(
+        "step 4: compiling Rust runtime for {}{}...",
+        target_triple,
+        if ctx.headless { " (headless)" } else { "" }
+    );
 
     let output_dir = ctx.build_dir.join("runtime");
     std::fs::create_dir_all(&output_dir)?;
@@ -931,6 +951,16 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         .arg(ctx.profile.cargo_profile())
         .arg("--target-dir")
         .arg(&output_dir);
+    // W7: propagate the workspace-level `server` feature through to the
+    // cargo invocation when `--headless` was passed on the CLI. The
+    // feature gate cascades from `acacia-runtime/server` to
+    // `acacia-net/server`, `acacia-window/server`, `acacia-render/server`,
+    // etc., matching the ServerPlugins exclusion list in
+    // the design notes. Client-only paths drop out via
+    // `#[cfg(not(feature = "server"))]`.
+    if ctx.headless {
+        command.arg("--features").arg("server");
+    }
     configure_runtime_build_env(ctx.target, &mut command)?;
 
     let output = command

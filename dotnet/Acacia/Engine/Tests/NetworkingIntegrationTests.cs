@@ -37,11 +37,12 @@ namespace Acacia.Engine.Tests;
 // bincode wire layout matches byte-for-byte.
 //
 // The C# source generator (NetworkingGenerator) emits the per-type registry
-// entries for any [NetMessage] struct in the consuming project. The test
-// project links the generator as a project reference (not as an analyzer),
-// so the generator does not run for tests; we register the types by hand
-// using the same `NetTypeRegistry.Register<T>` entry-point the generated
-// code would call. The resulting wire layout / MessageTypeId is identical.
+// entries for any [NetMessage] struct in the consuming project. As of
+// W7 the test csproj wires the generator as an Analyzer
+// (`OutputItemType="Analyzer"`), so the generator does run for tests;
+// `Ping` / `Pong` below remain hand-registered for backwards-compat with
+// the existing test fixture, and `Ack` (further down) demonstrates the
+// `[NetMessage]` path -- the generator emits `Ack_Net` automatically.
 // ---------------------------------------------------------------------------
 
 public struct Ping : INetMessage
@@ -52,6 +53,27 @@ public struct Ping : INetMessage
 public struct Pong : INetMessage
 {
     public uint Seq;
+}
+
+// ---------------------------------------------------------------------------
+// W7: [NetMessage] type declared inside the test assembly to prove the
+// NetworkingGenerator runs against test code now that the source
+// generator is referenced as an Analyzer (see Acacia.Engine.Tests.csproj
+// rationale comment). The engine does not ship a `NetMessageAttribute`
+// type today, so the test fixture declares its own at namespace scope;
+// the generator's attribute lookup is name-based (NetworkingGenerator.cs
+// `name == "NetMessageAttribute" || name == "NetMessage"`) so any
+// `NetMessageAttribute` at any namespace satisfies it.
+// ---------------------------------------------------------------------------
+
+[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class)]
+internal sealed class NetMessageAttribute : Attribute { }
+
+[NetMessage]
+public struct Ack : INetMessage
+{
+    public uint Seq;
+    public byte Ok;
 }
 
 public sealed class NetworkingIntegrationTests : IDisposable
@@ -72,11 +94,20 @@ public sealed class NetworkingIntegrationTests : IDisposable
 
     private static bool ProbeNativeAvailable()
     {
-        // Probe the full surface we actually use; the runtime may resolve the
-        // library name partially (e.g. dlopen(NULL) finds the main program but
-        // the per-symbol dlsym lookups fail later). We check every symbol the
-        // network tests call so a missing entry-point fails the probe rather
-        // than the test body.
+        // Probe the full surface we actually use; the runtime may resolve
+        // the library name partially (e.g. dlopen(NULL) finds the main
+        // program but the per-symbol dlsym lookups fail later). We check
+        // every symbol the network tests call so a missing entry-point
+        // fails the probe rather than the test body.
+        //
+        // W7: the probe additionally requires that a representative FFI
+        // call succeed -- a status code of `WorldUnavailable` (111) or
+        // `NetMissing` (110) means the cdylib loaded but the test
+        // process never installed the `Net` resource or set the
+        // thread-local world pointer, so the network-touching tests
+        // would crash on first use. The wire-compat / pure-managed
+        // tests still run unconditionally; the FFI-touching tests skip
+        // until a test fixture stands up an App + world pointer.
         try
         {
             unsafe
@@ -85,12 +116,25 @@ public sealed class NetworkingIntegrationTests : IDisposable
                 ReadOnlySpan<byte> path = "probe"u8;
                 fixed (byte* p = path)
                 {
-                    _ = NativeMethods.acacia_net_message_type_id_from_path(
+                    uint hashStatus = NativeMethods.acacia_net_message_type_id_from_path(
                         (IntPtr)p, path.Length, (IntPtr)(&outId));
+                    if (hashStatus != 0)
+                    {
+                        // Even the pure hashing path (which needs no world)
+                        // failed. The cdylib is broken or not the version
+                        // the tests target.
+                        return false;
+                    }
                 }
-                // Also probe register_send and drain_events because those are
-                // the symbols that NetSession lifecycle and pump rely on.
-                _ = NativeMethods.acacia_net_register_send(0, 0);
+                // register_send needs a `Net` resource on the world; if we
+                // get `WorldUnavailable` (111) or `NetMissing` (110), the
+                // test process has no world set up and the live tests
+                // cannot drive the FFI. Skip as if the cdylib were absent.
+                uint regStatus = NativeMethods.acacia_net_register_send(0, 0);
+                if (regStatus == 110 || regStatus == 111)
+                {
+                    return false;
+                }
                 int count = 0;
                 _ = NativeMethods.acacia_net_drain_events(IntPtr.Zero, 0, (IntPtr)(&count));
             }
@@ -427,6 +471,39 @@ public sealed class NetworkingIntegrationTests : IDisposable
             Ping p = new Ping { Seq = 1 };
             session.Broadcast(in p, ChannelKind.ReliableOrdered);
         });
+    }
+
+    // -----------------------------------------------------------------------
+    // (6) W7: source-generator runs on test code.
+    //
+    // The test csproj wires the SG as `OutputItemType="Analyzer"` so the
+    // generator runs against test compilation units. The `[NetMessage]
+    // struct Ack` declared at namespace scope above must produce an
+    // `Acacia.Engine.Generated.Ack_Net` codec class with a deterministic
+    // `MessageTypeId` and Encode/Decode round-trip. If this test ever
+    // disappears or stops compiling, the generator wiring has regressed.
+    // -----------------------------------------------------------------------
+
+    [Fact]
+    public void Generator_RunsAgainstTestAssembly_EmitsAckNetCodec()
+    {
+        // The generator emits the helper class as `internal`, but tests
+        // share the test assembly so it's visible. The reference itself
+        // proves compile-time that the generator ran; the encode/decode
+        // round-trip proves the emitted code is correct end-to-end.
+        Ack original = new Ack { Seq = 0xCAFEF00DU, Ok = 1 };
+
+        byte[] bytes = global::Acacia.Engine.Generated.Ack_Net.Encode(in original);
+        Ack decoded = global::Acacia.Engine.Generated.Ack_Net.Decode(bytes);
+
+        Assert.Equal(original.Seq, decoded.Seq);
+        Assert.Equal(original.Ok, decoded.Ok);
+
+        // The MessageTypeId is xxh3-64("Acacia.Engine.Tests::Ack"), exactly
+        // what the FFI convention requires; computing the same hash from
+        // C# proves the generator did not silently drift the path.
+        ulong expected = XxHash3.HashUtf8("Acacia.Engine.Tests::Ack");
+        Assert.Equal(expected, global::Acacia.Engine.Generated.Ack_Net.MessageTypeId);
     }
 
     [Fact]

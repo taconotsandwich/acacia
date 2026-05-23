@@ -632,6 +632,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
+ "acacia-net",
  "acacia-node",
  "acacia-physics",
  "acacia-render",

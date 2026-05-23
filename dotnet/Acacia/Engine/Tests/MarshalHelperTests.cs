@@ -3,20 +3,28 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
+// W7: top-level AcaciaScript (must be partial because the SG emits
+// field-accessor code into a generated partial). Previously the test
+// nested this inside `MarshalHelperTests` and got away with it because
+// the SG was not being run against the test assembly; the test csproj
+// now references the SG as an Analyzer (matching Acacia.Engine.csproj),
+// which surfaces ACACIA005 (nested AcaciaScript types) and ACACIA004
+// (serialized field on non-partial class). The type is `internal` so
+// the SG-emitted serializer can reference it by qualified name.
+internal partial class MarshalHelperTestBehaviour : AcaciaScript
+{
+    public int Value { get; set; }
+}
+
 public class MarshalHelperTests
 {
-    private class TestBehaviour : AcaciaScript
-    {
-        public int Value { get; set; }
-    }
-
     [Fact]
     public void Alloc_And_GetBehaviour_RoundTrip()
     {
-        var behaviour = new TestBehaviour { Value = 42 };
+        var behaviour = new MarshalHelperTestBehaviour { Value = 42 };
         var handle = MarshalHelper.Alloc(behaviour);
 
-        var retrieved = MarshalHelper.GetBehaviour(handle) as TestBehaviour;
+        var retrieved = MarshalHelper.GetBehaviour(handle) as MarshalHelperTestBehaviour;
         Assert.NotNull(retrieved);
         Assert.Equal(42, retrieved!.Value);
 
