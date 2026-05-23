@@ -145,88 +145,103 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
         if (Timeline is null) return;
 
         float effectiveDelta = deltaTime * _speed * _direction;
-        float newTime = _currentTime + effectiveDelta;
+        float rawNewTime = _currentTime + effectiveDelta;
+        float newTime = rawNewTime;
         bool finished = false;
         bool wrapped = false;
 
         switch (WrapMode)
         {
             case WrapMode.Once:
-                if (newTime >= Timeline.Duration)
+                if (rawNewTime >= Timeline.Duration)
                 {
                     newTime = Timeline.Duration;
                     finished = true;
                 }
-                else if (newTime < 0f)
+                else if (rawNewTime < 0f)
                 {
                     newTime = 0f;
                 }
+                // Crossings processed once on the clamped interval; the fired-set persists for
+                // the rest of the Once session so signals never re-fire after Stop.
+                ProcessAllCrossings(_currentTime, newTime);
                 break;
 
             case WrapMode.Loop:
-                if (Timeline.Duration > 0f)
+                if (Timeline.Duration > 0f && rawNewTime >= Timeline.Duration)
                 {
-                    if (newTime >= Timeline.Duration)
-                    {
-                        newTime -= Timeline.Duration * MathF.Floor(newTime / Timeline.Duration);
-                        wrapped = true;
-                    }
-                    else if (newTime < 0f)
-                    {
-                        newTime += Timeline.Duration * (MathF.Floor(-newTime / Timeline.Duration) + 1f);
-                        wrapped = true;
-                    }
+                    // Process crossings up to the end of this loop first, then clear the fired
+                    // set, then process the wrapped-around portion. This is what makes signals
+                    // near the end of a loop and signals near the start of the next pass both
+                    // fire correctly even when they straddle the wrap boundary in one tick.
+                    ProcessAllCrossings(_currentTime, Timeline.Duration);
+                    _firedSignals.Clear();
+                    _firedMethodCallClips.Clear();
+                    newTime = rawNewTime - Timeline.Duration * MathF.Floor(rawNewTime / Timeline.Duration);
+                    wrapped = true;
+                    ProcessAllCrossings(0f, newTime);
+                }
+                else if (Timeline.Duration > 0f && rawNewTime < 0f)
+                {
+                    // Backward wrap (rare; happens only with negative-direction PingPong runs
+                    // that overshoot, or direct Tick(-x) calls in tests). Process backward then
+                    // wrap; signal semantics make backward crossings no-ops, so the second
+                    // ProcessAllCrossings handles only the new-loop forward portion.
+                    _firedSignals.Clear();
+                    _firedMethodCallClips.Clear();
+                    newTime = rawNewTime + Timeline.Duration * (MathF.Floor(-rawNewTime / Timeline.Duration) + 1f);
+                    wrapped = true;
+                    ProcessAllCrossings(Timeline.Duration, newTime);
+                }
+                else
+                {
+                    ProcessAllCrossings(_currentTime, newTime);
                 }
                 break;
 
             case WrapMode.PingPong:
-                if (Timeline.Duration > 0f)
+                if (Timeline.Duration > 0f && rawNewTime > Timeline.Duration)
                 {
-                    if (newTime > Timeline.Duration)
-                    {
-                        newTime = Timeline.Duration - (newTime - Timeline.Duration);
-                        _direction = -1;
-                        wrapped = true;
-                    }
-                    else if (newTime < 0f)
-                    {
-                        newTime = -newTime;
-                        _direction = 1;
-                        wrapped = true;
-                    }
+                    // Process the forward portion (up to Duration), reverse, then play the
+                    // bounce back.
+                    ProcessAllCrossings(_currentTime, Timeline.Duration);
+                    newTime = Timeline.Duration - (rawNewTime - Timeline.Duration);
+                    _direction = -1;
+                    wrapped = true;
+                    // The bounced portion is travelled in reverse; crossings only fire on
+                    // forward motion, so this is intentionally not processed.
+                }
+                else if (Timeline.Duration > 0f && rawNewTime < 0f)
+                {
+                    newTime = -rawNewTime;
+                    _direction = 1;
+                    wrapped = true;
+                    ProcessAllCrossings(0f, newTime);
+                }
+                else
+                {
+                    ProcessAllCrossings(_currentTime, newTime);
                 }
                 break;
         }
 
-        // Signal + method-call crossings. Computed from the time interval (previous, current];
-        // signals fire only on forward crossings to preserve seek semantics (spec section 6).
-        ProcessSignalCrossings(_currentTime, newTime);
-        ProcessMethodCallClipCrossings(_currentTime, newTime);
-
-        // Fire OnClipEnter / OnClipExit on every clip whose start or end was crossed in
-        // (_currentTime, newTime]. Binders that need to react to clip lifecycle (activation
-        // toggles, animation overrides snapshotting state) hook into these callbacks.
-        ProcessClipLifecycleCrossings(_currentTime, newTime);
-
-        // Sample value tracks via resolved binders. Binders are wired in a later commit; for
-        // now the loop is here so the structural integration is exercised end-to-end.
         EvaluateValueTracks(newTime);
 
         _previousTime = _currentTime;
         _currentTime = newTime;
-
-        if (wrapped)
-        {
-            // Spec 8.3: clear fired sets on Loop wrap so signals re-fire in the next pass.
-            _firedSignals.Clear();
-            _firedMethodCallClips.Clear();
-        }
 
         if (finished)
         {
             State = PlaybackState.Stopped;
             OnFinished?.Invoke();
         }
+    }
+
+    private void ProcessAllCrossings(float prev, float curr)
+    {
+        ProcessSignalCrossings(prev, curr);
+        ProcessMethodCallClipCrossings(prev, curr);
+        ProcessClipLifecycleCrossings(prev, curr);
     }
 
     // -----------------------------------------------------------------
