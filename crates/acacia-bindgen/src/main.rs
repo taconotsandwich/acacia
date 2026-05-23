@@ -18,6 +18,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let audio_bus_class =
         get_arg(&args, "--audio-bus-class").unwrap_or_else(|| "ProjectAudioBuses".to_string());
 
+    let timeline_input = get_arg(&args, "--timeline-input").map(PathBuf::from);
+    let timeline_out = get_arg(&args, "--timeline-out").map(PathBuf::from);
+
     let requires_api_model = rust_out.is_some() || csharp_out.is_some() || header_out.is_some();
     let model = if requires_api_model {
         match acacia_bindgen::loader::ApiModel::load_dir(&api_dir) {
@@ -139,6 +142,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "--audio-bus-config requires --audio-bus-csharp-out, --csharp-out, or --audio-bus-next-id",
             )
             .into());
+        }
+    }
+
+    if let Some(input_path) = &timeline_input {
+        let out_dir = timeline_out.as_ref().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "--timeline-input requires --timeline-out",
+            )
+        })?;
+
+        let api = match acacia_bindgen::timeline_loader::load(input_path) {
+            Ok(a) => a,
+            Err(e) => {
+                eprintln!("Timeline load error: {}", e);
+                std::process::exit(1);
+            }
+        };
+
+        std::fs::create_dir_all(out_dir)?;
+        for (rel_path, content) in acacia_bindgen::emit_timeline::emit(&api) {
+            let path = out_dir.join(&rel_path);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&path, content)?;
+            eprintln!("Wrote {}", path.display());
         }
     }
 

@@ -1,0 +1,66 @@
+# Timeline track-type definitions consumed by acacia-bindgen to emit typed
+# track binders, the TrackTypeIds enum, and the build-time validator into
+# dotnet/Acacia/Engine/Timeline/Generated/.
+#
+# Schema lives in crates/acacia-bindgen/src/timeline_loader.rs.
+# Spec: the design notes section 7.
+#
+# Stored under api/timeline/ rather than api/ so the existing standard-API
+# loader (which flat-scans api/*.toml) does not attempt to deserialize this
+# file under its own schema.
+
+[timeline]
+namespace = "Acacia.Engine.Timeline"
+
+# -- Transform tracks -------------------------------------------------------
+
+[[track_types]]
+name = "TransformPosition"
+target_component = "LocalTransform"
+target_property = "translation"
+value_type = "Vec3"
+binder = "TransformPositionBinder"
+
+[[track_types]]
+name = "TransformRotation"
+target_component = "LocalTransform"
+target_property = "rotation"
+value_type = "Quat"
+binder = "TransformRotationBinder"
+
+[[track_types]]
+name = "TransformScale"
+target_component = "LocalTransform"
+target_property = "scale"
+value_type = "Vec3"
+binder = "TransformScaleBinder"
+
+# -- Activation -------------------------------------------------------------
+
+[[track_types]]
+name = "Activation"
+builtin = true
+binder = "ActivationBinder"
+
+# -- Method call ------------------------------------------------------------
+
+[[track_types]]
+name = "MethodCall"
+builtin = true
+binder = "MethodCallBinder"
+
+# -- Animation override -----------------------------------------------------
+
+[[track_types]]
+name = "AnimationOverride"
+target_component = "AnimationGraph"
+value_type = "f32"
+binder = "AnimationOverrideBinder"
+
+# -- Audio ------------------------------------------------------------------
+
+[[track_types]]
+name = "Audio"
+target_component = "AudioComponent"
+builtin = true
+binder = "AudioTrackBinder"
