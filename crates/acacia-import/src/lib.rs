@@ -47,7 +47,6 @@ pub use tiled_map::{
     TiledObject, TiledParseError, TilesetImage, TilesetRef,
 };
 pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_VERSION};
-pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_VERSION};
 pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_VERSION};
 pub use tileset_settings::{
     merge_with_defaults, slice_grid, to_stored_tileset, GridParams, SimpleCollision, SlicedTile,
@@ -55,4 +54,5 @@ pub use tileset_settings::{
     TilesetImportSettings, TilesetSettingsError, TilesetSliceSettings, TilesetTextureSettings,
     TilesetWrap,
 };
+pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_VERSION};
 pub use watcher::{AssetWatcher, WatchEvent};

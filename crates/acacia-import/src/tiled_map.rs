@@ -11,6 +11,7 @@ use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::io::Read as IoRead;
 
 // ─── Public AST types ────────────────────────────────────────────────────────
@@ -725,6 +726,11 @@ fn parse_tmx_map_element(
             _ => {}
         }
     }
+
+    // Pre-Tiled-1.0 maps omit the `id` attribute on layer elements; the parsers
+    // default to 0 in that case. Assign unique ids from the next available slot
+    // so that subasset keys (e.g. `tiledata/{id}`) never collide.
+    assign_missing_layer_ids(&mut layers);
 
     Ok(TiledMap {
         version,
@@ -1478,6 +1484,35 @@ fn parse_tmx_property_attrs(
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 
+/// Assign unique ids to any layer whose id is 0 (meaning the `id` attribute
+/// was absent — pre-Tiled-1.0 behaviour). The assigned ids are chosen to not
+/// collide with any explicit id already present in the list.
+fn assign_missing_layer_ids(layers: &mut Vec<Layer>) {
+    let explicit_ids: HashSet<u32> = layers
+        .iter()
+        .map(|l| match l {
+            Layer::Tile(tl) => tl.id,
+            Layer::Object(ol) => ol.id,
+        })
+        .filter(|&id| id != 0)
+        .collect();
+
+    let mut next_id: u32 = 1;
+    for layer in layers.iter_mut() {
+        let layer_id = match layer {
+            Layer::Tile(tl) => &mut tl.id,
+            Layer::Object(ol) => &mut ol.id,
+        };
+        if *layer_id == 0 {
+            while explicit_ids.contains(&next_id) {
+                next_id += 1;
+            }
+            *layer_id = next_id;
+            next_id += 1;
+        }
+    }
+}
+
 fn decode_base64_tile_data(
     data: &str,
     encoding: &str,
@@ -2172,5 +2207,41 @@ mod tests {
             panic!("expected tile layer");
         };
         assert_eq!(layer.data[0], 0x8000_0001);
+    }
+
+    // ── Fix 1: layer id fallback ─────────────────────────────────────────────
+
+    #[test]
+    fn tmx_layers_without_id_get_unique_fallback_ids() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<map tiledversion="0.9.0" orientation="orthogonal" renderorder="right-down"
+     width="2" height="2" tilewidth="16" tileheight="16" infinite="0">
+    <layer name="Alpha" width="2" height="2">
+        <data encoding="csv">1,0,0,1</data>
+    </layer>
+    <layer name="Beta" width="2" height="2">
+        <data encoding="csv">0,1,1,0</data>
+    </layer>
+    <layer name="Gamma" width="2" height="2">
+        <data encoding="csv">1,1,0,0</data>
+    </layer>
+</map>"#;
+        let map = from_tmx_str(xml).unwrap();
+        assert_eq!(map.layers.len(), 3);
+        let ids: Vec<u32> = map
+            .layers
+            .iter()
+            .map(|l| match l {
+                Layer::Tile(tl) => tl.id,
+                Layer::Object(ol) => ol.id,
+            })
+            .collect();
+        let unique: std::collections::HashSet<u32> = ids.iter().copied().collect();
+        assert_eq!(
+            unique.len(),
+            3,
+            "all three layers should have distinct ids, got: {ids:?}"
+        );
+        assert!(ids.iter().all(|&id| id != 0), "no id should remain 0");
     }
 }
