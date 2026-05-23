@@ -71,6 +71,13 @@ fn emit_track_binders(api: &TimelineApi, namespace: &str) -> String {
     out.push_str(&format!("namespace {namespace};\n\n"));
 
     for track in &api.track_types {
+        if hand_written_binder(&track.name) {
+            // The class is implemented by a hand-written file (it has no per-track
+            // variability and benefits from full C# tooling). Only the registration
+            // call is emitted -- skip class emission to avoid two definitions of
+            // the same type in the same namespace.
+            continue;
+        }
         out.push_str(&emit_binder_class(track));
         out.push('\n');
     }
@@ -78,6 +85,12 @@ fn emit_track_binders(api: &TimelineApi, namespace: &str) -> String {
     out.push_str(&emit_register_entry(api));
 
     out
+}
+
+/// Track names whose binder class is implemented by a hand-written file. The generator
+/// still emits a Register call referencing the class; it just does not emit the class body.
+fn hand_written_binder(track_name: &str) -> bool {
+    matches!(track_name, "MethodCall" | "Audio" | "AnimationOverride")
 }
 
 /// Emit one binder class for `track`. Transform tracks get full Apply/Evaluate bodies; the
