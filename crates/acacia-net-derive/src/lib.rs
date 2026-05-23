@@ -259,3 +259,108 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 
     TokenStream::from(expanded)
 }
+
+// ---------------------------------------------------------------------------
+// ServerRpc / ClientRpc derives.
+// ---------------------------------------------------------------------------
+
+/// Derive `ServerRpc` for a user-defined struct or enum.
+///
+/// A `ServerRpc` is a typed event sent **from a client to the server**. The
+/// derive emits:
+/// - `impl NetMessage for T` (identical to `#[derive(NetMessage)]`).
+/// - `impl ::acacia_net::rpc::ServerRpcMarker for T` (zero-method tag).
+///
+/// The marker trait is used by `RpcPlugin::register_server_rpc::<T>()` so
+/// the API can refuse non-RPC types at compile time; the wire format is the
+/// plain `NetMessage` layout.
+///
+/// The user must still derive `serde::Serialize + serde::Deserialize`.
+///
+/// Optional attributes (forwarded to `NetMessage`):
+/// `#[server_rpc(compress)]` opts into per-message LZ4 (compress feature).
+///
+/// Channel kind defaults to `ReliableOrdered` (spec: reliable for
+/// state-changing RPCs). A future `#[server_rpc(channel = "Unreliable")]`
+/// knob is a W5+ TODO.
+#[proc_macro_derive(ServerRpc, attributes(server_rpc))]
+pub fn derive_server_rpc(input: TokenStream) -> TokenStream {
+    derive_rpc(input, RpcKind::Server)
+}
+
+/// Derive `ClientRpc` for a user-defined struct or enum.
+///
+/// A `ClientRpc` is a typed event sent **from the server to client(s)** via
+/// an `RpcTarget`. The derive emits:
+/// - `impl NetMessage for T`.
+/// - `impl ::acacia_net::rpc::ClientRpcMarker for T`.
+///
+/// Same attribute knobs as [`ServerRpc`].
+#[proc_macro_derive(ClientRpc, attributes(client_rpc))]
+pub fn derive_client_rpc(input: TokenStream) -> TokenStream {
+    derive_rpc(input, RpcKind::Client)
+}
+
+#[derive(Clone, Copy)]
+enum RpcKind {
+    Server,
+    Client,
+}
+
+fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let ident = &input.ident;
+    let ident_str = ident.to_string();
+
+    let attr_name = match kind {
+        RpcKind::Server => "server_rpc",
+        RpcKind::Client => "client_rpc",
+    };
+
+    // Parse `#[server_rpc(compress)]` / `#[client_rpc(compress)]`.
+    let mut compress = false;
+    for attr in &input.attrs {
+        if attr.path().is_ident(attr_name) {
+            let _ = attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("compress") {
+                    compress = true;
+                }
+                Ok(())
+            });
+        }
+    }
+
+    let type_name = ident_str.clone();
+    let type_name_hash = xxh3_64(type_name.as_bytes());
+
+    let marker_path = match kind {
+        RpcKind::Server => quote! { ::acacia_net::rpc::ServerRpcMarker },
+        RpcKind::Client => quote! { ::acacia_net::rpc::ClientRpcMarker },
+    };
+
+    let expanded = quote! {
+        impl ::acacia_net::core::message::NetMessage for #ident {
+            const COMPRESS: bool = #compress;
+
+            fn type_id() -> ::acacia_net::core::message::MessageTypeId {
+                static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
+                    ::std::sync::OnceLock::new();
+                *CELL.get_or_init(|| {
+                    ::acacia_net::core::message::MessageTypeId::from_path(
+                        module_path!(),
+                        #type_name,
+                        #type_name_hash,
+                    )
+                })
+            }
+
+            fn type_name() -> &'static str {
+                #type_name
+            }
+        }
+
+        impl #marker_path for #ident {}
+    };
+
+    TokenStream::from(expanded)
+}

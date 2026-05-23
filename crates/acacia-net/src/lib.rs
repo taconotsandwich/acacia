@@ -83,6 +83,20 @@ pub use acacia_net_derive::NetMessage;
 #[cfg(feature = "replication")]
 pub use acacia_net_derive::Replicated;
 
+// RPC derives + surface, gated on the `rpc` feature.
+#[cfg(feature = "rpc")]
+pub use acacia_net_derive::{ClientRpc, ServerRpc};
+
+#[cfg(feature = "rpc")]
+pub use crate::rpc::{
+    broadcast_rpc, client_rpc_sender_for, register_client_rpc, register_server_rpc, send_rpc,
+    ClientRpcMarker, ClientRpcSender, RpcDispatchError, RpcPlugin, RpcRole, RpcTarget,
+    ServerRpcMarker,
+};
+
+#[cfg(all(feature = "rpc", feature = "authority"))]
+pub use crate::rpc::{enforce_owner, validate_server_rpc, ServerRpcDropReason};
+
 // ---------------------------------------------------------------------------
 // Plugin composition helper
 // ---------------------------------------------------------------------------
