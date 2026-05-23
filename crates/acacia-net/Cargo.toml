@@ -9,7 +9,9 @@ edition = "2021"
 default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc"]
 replication = []
 prediction = []
-interpolation = []
+# Interpolation depends on the replication wire types (`ReplicationMessage`,
+# `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
+interpolation = ["replication"]
 interest = []
 authority = []
 rpc = []

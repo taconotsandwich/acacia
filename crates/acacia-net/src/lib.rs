@@ -97,6 +97,12 @@ pub use crate::rpc::{
 #[cfg(all(feature = "rpc", feature = "authority"))]
 pub use crate::rpc::{enforce_owner, validate_server_rpc, ServerRpcDropReason};
 
+#[cfg(feature = "interpolation")]
+pub use crate::interpolation::{
+    Interpolate, Interpolated, InterpolationConfig, InterpolationPlugin, InterpolationRegistry,
+    RenderClock, SnapshotBuffer, SnapshotEntry, NET_INTERP_SET,
+};
+
 // ---------------------------------------------------------------------------
 // Plugin composition helper
 // ---------------------------------------------------------------------------
@@ -133,6 +139,8 @@ pub struct AllPlugins {
     pub interest: Option<crate::interest::InterestPlugin>,
     #[cfg(feature = "replication")]
     pub replication: Option<crate::replication::ReplicationPlugin>,
+    #[cfg(feature = "interpolation")]
+    pub interpolation: Option<crate::interpolation::InterpolationPlugin>,
 }
 
 impl acacia_app::PluginGroup for AllPlugins {
@@ -155,6 +163,17 @@ impl acacia_app::PluginGroup for AllPlugins {
         }
         #[cfg(feature = "replication")]
         if let Some(p) = self.replication {
+            app.add_plugin(p);
+        }
+        // Interpolation after Replication: the client-side apply path
+        // runs in Update and the interpolation pass also runs in
+        // Update, so adding interpolation after replication keeps the
+        // exclusive-system insertion order (replication apply ->
+        // interpolation ingest/apply) consistent with the canonical
+        // semantic ("replication writes snap-applied components first,
+        // interpolation then smooths the opt-in subset").
+        #[cfg(feature = "interpolation")]
+        if let Some(p) = self.interpolation {
             app.add_plugin(p);
         }
     }
