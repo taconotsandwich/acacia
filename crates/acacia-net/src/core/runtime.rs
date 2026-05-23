@@ -56,6 +56,12 @@ pub(crate) enum NetCommand {
 type DecoderFn =
     Arc<dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) + Send + Sync + 'static>;
 
+/// Raw-bytes inbox shared queue. Used by the C ABI to surface inbound
+/// frames to C# without ever monomorphising over the message type on the
+/// Rust side. See `crates/acacia-net/FFI_CONTRACT.md`.
+pub(crate) type RawInboxQueue =
+    Arc<Mutex<std::collections::VecDeque<(ConnectionId, ChannelKind, Vec<u8>)>>>;
+
 /// Handle the engine thread holds. Cheap to clone.
 #[derive(Clone)]
 pub(crate) struct NetRuntimeHandle {
@@ -66,6 +72,12 @@ pub(crate) struct RuntimeShared {
     cmd_tx: FlumeSender<NetCommand>,
     pub(crate) decoders: Mutex<HashMap<MessageTypeId, DecoderFn>>,
     inboxes: Mutex<HashMap<MessageTypeId, ErasedInboxHandle>>,
+    /// Parallel per-`MessageTypeId` raw-bytes inboxes. Populated by the C
+    /// ABI when a C# message type is registered. The driver pushes the
+    /// frame payload into the matching raw queue *in addition* to (or
+    /// instead of, depending on which is registered) the typed decoder.
+    /// Decoupling avoids forcing Rust-side monomorphisation for C# types.
+    pub(crate) raw_inboxes: Mutex<HashMap<MessageTypeId, RawInboxQueue>>,
     pub(crate) event_buffer: Mutex<Vec<NetEvent>>,
     /// Atomic engine-side connection-id allocator. Shared with the driver
     /// so `Net::connect` can return a `ConnectionId` synchronously.
@@ -164,6 +176,49 @@ impl NetRuntimeHandle {
             .lock()
             .expect("inbox map poisoned")
             .insert(T::type_id(), ErasedInboxHandle { _marker: () });
+    }
+
+    /// Get a clone of the raw inbox handle for `type_id`, or `None` if
+    /// no raw inbox is registered for that wire id. Only used by the
+    /// `ffi` feature today.
+    #[cfg(feature = "ffi")]
+    pub(crate) fn raw_inbox_handle(&self, type_id: MessageTypeId) -> Option<RawInboxQueue> {
+        self.inner
+            .raw_inboxes
+            .lock()
+            .expect("raw inbox map poisoned")
+            .get(&type_id)
+            .cloned()
+    }
+
+    /// Attach a raw-bytes inbox keyed by `MessageTypeId`. The C ABI uses
+    /// this in place of `attach_inbox::<T>` so messages from C# never need
+    /// a Rust-side `T` for decoding.
+    pub(crate) fn attach_raw_inbox(&self, type_id: MessageTypeId, queue: RawInboxQueue) {
+        self.inner
+            .raw_inboxes
+            .lock()
+            .expect("raw inbox map poisoned")
+            .insert(type_id, queue);
+    }
+
+    /// Returns true if a typed *or* raw inbox is currently registered for
+    /// `type_id`. Used by the C ABI for an "already registered" check.
+    pub(crate) fn has_inbox(&self, type_id: MessageTypeId) -> bool {
+        if self
+            .inner
+            .raw_inboxes
+            .lock()
+            .expect("raw inbox map poisoned")
+            .contains_key(&type_id)
+        {
+            return true;
+        }
+        self.inner
+            .inboxes
+            .lock()
+            .expect("inbox map poisoned")
+            .contains_key(&type_id)
     }
 
     #[cfg(feature = "tap")]
@@ -340,6 +395,25 @@ impl<T: Transport> NetDriver<T> {
                         }
                     }
 
+                    // Raw inbox first: if the C ABI registered a raw
+                    // inbox for this type, push the payload there. The C#
+                    // side decodes it. We *also* run the typed decoder
+                    // when one is present so a Rust system observing the
+                    // same type continues to work (rare in practice;
+                    // useful for tests that probe both surfaces).
+                    let raw_inbox = self
+                        .shared
+                        .raw_inboxes
+                        .lock()
+                        .expect("raw inbox map poisoned")
+                        .get(&frame.header.type_id)
+                        .cloned();
+                    let raw_routed = raw_inbox.is_some();
+                    if let Some(queue) = raw_inbox {
+                        let mut q = queue.lock().expect("raw inbox queue poisoned");
+                        q.push_back((from, channel, frame.payload.to_vec()));
+                    }
+
                     let decoder = self
                         .shared
                         .decoders
@@ -350,6 +424,9 @@ impl<T: Transport> NetDriver<T> {
                     match decoder {
                         Some(decoder) => {
                             decoder(from, channel, &frame.header, &frame.payload);
+                        }
+                        None if raw_routed => {
+                            // Handled by the raw inbox above; no warning.
                         }
                         None => {
                             tracing::warn!(
@@ -434,6 +511,7 @@ pub(crate) fn spawn<T: Transport + Send + 'static>(
         cmd_tx,
         decoders: Mutex::new(HashMap::new()),
         inboxes: Mutex::new(HashMap::new()),
+        raw_inboxes: Mutex::new(HashMap::new()),
         event_buffer: Mutex::new(Vec::new()),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),
         #[cfg(feature = "tap")]
@@ -477,6 +555,7 @@ pub(crate) fn local<T: Transport + Send + 'static>(
         cmd_tx,
         decoders: Mutex::new(HashMap::new()),
         inboxes: Mutex::new(HashMap::new()),
+        raw_inboxes: Mutex::new(HashMap::new()),
         event_buffer: Mutex::new(Vec::new()),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),
         #[cfg(feature = "tap")]

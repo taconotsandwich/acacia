@@ -75,6 +75,11 @@
 
 pub mod core;
 
+// C ABI for the C# bridge. Off by default; see
+// `crates/acacia-net/FFI_CONTRACT.md` for the contract C# agents consume.
+#[cfg(feature = "ffi")]
+pub mod ffi;
+
 // W4-W5 game-layer modules. The Cargo features exist; the directories ship as
 // placeholder `mod.rs` files so the spec layout is realised on disk.
 #[cfg(feature = "authority")]

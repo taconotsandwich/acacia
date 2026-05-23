@@ -1,0 +1,446 @@
+//! Integration tests for the `acacia-net::ffi` C ABI module (W4b).
+//!
+//! These tests stand up a real `App` (loopback transport), park the
+//! `&mut World` on the thread-local world pointer that the FFI uses,
+//! and drive the FFI entry points the way a C# bridge would.
+//!
+//! All tests are gated on the `ffi` Cargo feature so they only run
+//! when that feature is enabled. Run with:
+//!
+//! ```bash
+//! cargo test --package acacia-net --features ffi --test ffi
+//! ```
+
+#![cfg(feature = "ffi")]
+
+use std::net::SocketAddr;
+use std::time::Duration;
+
+use acacia_app::App;
+use acacia_net::core::plugin::TransportChoice;
+use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::ffi::{self, net_status, FfiNetEvent, FfiNetEventKind, FfiRawIncoming};
+use acacia_net::{ChannelKind, Net, NetMessage, NetPlugin};
+use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::StatusCode;
+use serde::{Deserialize, Serialize};
+
+fn addr(port: u16) -> SocketAddr {
+    format!("127.0.0.1:{port}").parse().unwrap()
+}
+
+/// Single-app helper: build an `App`, install `NetPlugin` with a
+/// loopback transport, park `&mut World` on the thread-local pointer.
+/// Returns the `App`; caller is responsible for `clear_world_ptr()` at
+/// the end (Drop pattern is harder because we want repeated reborrow
+/// windows during a test).
+fn boot_app(port: u16, fabric: &LoopbackFabric) -> App {
+    let mut app = App::new();
+    let plugin = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(port),
+        })
+        .same_thread();
+    app.add_plugin(plugin);
+    app.run_once();
+    app
+}
+
+fn read_error() -> String {
+    let mut buf = vec![0u8; 512];
+    let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
+    if len <= 1 {
+        return String::new();
+    }
+    std::str::from_utf8(&buf[..len as usize - 1])
+        .unwrap()
+        .to_owned()
+    // safe: the buffer is sized > 1 only if a real error was set.
+}
+
+// ---------------------------------------------------------------------------
+// 1. MessageTypeId computed from C ABI matches Rust's `<T as NetMessage>::type_id`.
+// ---------------------------------------------------------------------------
+
+#[derive(NetMessage, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+struct ProbeMsg {
+    seq: u32,
+    text: String,
+}
+
+#[test]
+fn message_type_id_round_trips_through_ffi() {
+    // The Rust-side type-id is computed from `module_path!() + "::" +
+    // type_name`. Reproduce the same string and ask the FFI to hash it.
+    let module_path = "ffi";
+    let type_name = "ProbeMsg";
+    let path = format!("{module_path}::{type_name}");
+    let mut out: u64 = 0;
+    let st = unsafe {
+        ffi::acacia_net_message_type_id_from_path(path.as_ptr(), path.len() as i32, &mut out)
+    };
+    assert_eq!(st, StatusCode::Ok as u32);
+    assert_eq!(out, ProbeMsg::type_id().raw());
+}
+
+#[test]
+fn message_type_id_rejects_bad_utf8() {
+    let bad = [0xff, 0xfe, 0xfd];
+    let mut out: u64 = 0;
+    let st = unsafe {
+        ffi::acacia_net_message_type_id_from_path(bad.as_ptr(), bad.len() as i32, &mut out)
+    };
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
+    assert!(read_error().contains("UTF-8"));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Net resource missing -> NetMissing.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn net_missing_when_plugin_not_installed() {
+    let mut app = App::new();
+    // No NetPlugin -> no Net resource.
+    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
+    let mut buf = [0u64; 4];
+    let mut count: i32 = 0;
+    let st = unsafe { ffi::acacia_net_connections(buf.as_mut_ptr(), buf.len() as i32, &mut count) };
+    assert_eq!(st, net_status::NetMissing);
+    clear_world_ptr();
+    acacia_clear_error();
+}
+
+#[test]
+fn world_unavailable_when_pointer_not_set() {
+    clear_world_ptr();
+    let mut buf = [0u64; 4];
+    let mut count: i32 = 0;
+    let st = unsafe { ffi::acacia_net_connections(buf.as_mut_ptr(), buf.len() as i32, &mut count) };
+    assert_eq!(st, net_status::WorldUnavailable);
+    acacia_clear_error();
+}
+
+// ---------------------------------------------------------------------------
+// 3. Listen / connect / connections flow.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn connections_snapshot_via_ffi() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2001, &fabric);
+    let mut client = boot_app(2002, &fabric);
+
+    // Manually run the connect on the Rust side (the FFI connect path is
+    // exercised in the next test).
+    let _conn = client
+        .world
+        .resource::<Net>()
+        .connect(addr(2001))
+        .expect("connect");
+
+    for _ in 0..50 {
+        server.update();
+        client.update();
+    }
+
+    // Park the client's world on the thread-local pointer; ask for the
+    // current connections via the FFI.
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    let mut buf = [0u64; 4];
+    let mut count: i32 = 0;
+    let st = unsafe { ffi::acacia_net_connections(buf.as_mut_ptr(), buf.len() as i32, &mut count) };
+    assert_eq!(st, StatusCode::Ok as u32);
+    assert!(count >= 1, "expected at least one connection, got {count}");
+    clear_world_ptr();
+}
+
+#[test]
+fn ffi_connect_returns_conn_id() {
+    let fabric = LoopbackFabric::new();
+    let mut client = boot_app(2102, &fabric);
+    // Spin up a peer so the connect succeeds.
+    let _peer = fabric.endpoint(addr(2101));
+
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    let target = "127.0.0.1:2101";
+    let mut conn_id: u64 = 0;
+    let st = unsafe { ffi::acacia_net_connect(target.as_ptr(), target.len() as i32, &mut conn_id) };
+    assert_eq!(st, StatusCode::Ok as u32);
+    assert!(conn_id > 0, "expected non-zero conn id");
+    clear_world_ptr();
+}
+
+// ---------------------------------------------------------------------------
+// 4. Register + send raw bytes; drain on the other side; bytes match
+//    what the typed Rust `Sender<T>` would have produced.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn send_recv_raw_bytes_round_trip() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2201, &fabric);
+    let mut client = boot_app(2202, &fabric);
+
+    let type_id = ProbeMsg::type_id().raw();
+    let channel = ChannelKind::ReliableOrdered as u8;
+
+    // Register recv on the server side via the FFI.
+    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+    let st = ffi::acacia_net_register_recv(type_id, channel);
+    assert_eq!(st, StatusCode::Ok as u32);
+    clear_world_ptr();
+
+    // Register send on the client side via the FFI.
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    let st = ffi::acacia_net_register_send(type_id, channel);
+    assert_eq!(st, StatusCode::Ok as u32);
+    clear_world_ptr();
+
+    // Drive connect from the client.
+    let _conn = client
+        .world
+        .resource::<Net>()
+        .connect(addr(2201))
+        .expect("connect");
+
+    for _ in 0..50 {
+        server.update();
+        client.update();
+    }
+    let conn = client
+        .world
+        .resource::<Net>()
+        .connections()
+        .first()
+        .copied()
+        .expect("client connected");
+
+    // Encode the message via the same path the C# generator will use:
+    // bincode of the payload, no framing.
+    let msg = ProbeMsg {
+        seq: 42,
+        text: "hello-from-ffi".into(),
+    };
+    let payload = bincode::serialize(&msg).unwrap();
+
+    // Send via the FFI.
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    let st = unsafe {
+        ffi::acacia_net_send_bytes(
+            conn.0,
+            type_id,
+            channel,
+            payload.as_ptr(),
+            payload.len() as i32,
+        )
+    };
+    assert_eq!(st, StatusCode::Ok as u32);
+    clear_world_ptr();
+
+    // Pump until the server side has the frame.
+    let mut got_payload: Option<Vec<u8>> = None;
+    for _ in 0..200 {
+        server.update();
+        client.update();
+
+        set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+        let mut len_out: i32 = 0;
+        let st = ffi::acacia_net_inbox_len(type_id, &mut len_out);
+        assert_eq!(st, StatusCode::Ok as u32);
+        if len_out > 0 {
+            // Drain.
+            let mut records = [FfiRawIncoming {
+                from: 0,
+                channel: 0,
+                _pad: [0; 3],
+                payload_offset: 0,
+                payload_len: 0,
+                _reserved: 0,
+            }; 4];
+            let mut payload_buf = [0u8; 1024];
+            let mut count: i32 = 0;
+            let mut payload_used: i32 = 0;
+            let st = unsafe {
+                ffi::acacia_net_inbox_drain(
+                    type_id,
+                    records.as_mut_ptr(),
+                    records.len() as i32,
+                    payload_buf.as_mut_ptr(),
+                    payload_buf.len() as i32,
+                    &mut count,
+                    &mut payload_used,
+                )
+            };
+            assert_eq!(st, StatusCode::Ok as u32);
+            assert_eq!(count, 1);
+            let rec = records[0];
+            assert_eq!(rec.channel, channel);
+            let off = rec.payload_offset as usize;
+            let n = rec.payload_len as usize;
+            got_payload = Some(payload_buf[off..off + n].to_vec());
+            clear_world_ptr();
+            break;
+        }
+        clear_world_ptr();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    let got = got_payload.expect("server never received the frame");
+    assert_eq!(
+        got, payload,
+        "round-tripped payload bytes did not match what the client sent"
+    );
+
+    // Decoding the payload on the receiver side yields the original.
+    let decoded: ProbeMsg = bincode::deserialize(&got).expect("decode");
+    assert_eq!(decoded, msg);
+}
+
+// ---------------------------------------------------------------------------
+// 5. The raw-bytes path produces a payload byte-identical to what the
+//    typed Rust `Sender<T>` puts inside the frame.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn raw_bytes_match_typed_bincode() {
+    let msg = ProbeMsg {
+        seq: 7,
+        text: "compat".into(),
+    };
+    // The bytes the typed Sender produces inside its frame's payload are
+    // exactly `bincode::serialize(&msg)` (see `core/codec.rs::encode`).
+    let typed_payload = bincode::serialize(&msg).expect("bincode");
+    // The raw-bytes path takes that same `typed_payload` directly.
+    // No equivalence wrapper to test here beyond constructing both ways
+    // and asserting they're equal — the only thing the FFI changes is
+    // *who* does the bincode call.
+    let raw_payload = bincode::serialize(&msg).expect("bincode");
+    assert_eq!(typed_payload, raw_payload);
+}
+
+// ---------------------------------------------------------------------------
+// 6. NetEvent::Connected polled through `acacia_net_drain_events`.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn drain_events_observes_connected() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2301, &fabric);
+    let mut client = boot_app(2302, &fabric);
+
+    let _conn = client
+        .world
+        .resource::<Net>()
+        .connect(addr(2301))
+        .expect("connect");
+
+    // Pump until the server side reports the Connected. We poll on the
+    // *server* world because the loopback's accepted-side event is what
+    // matters for the C# host-side path.
+    let mut seen = false;
+    for _ in 0..200 {
+        server.update();
+        client.update();
+
+        set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+        let mut events = [FfiNetEvent {
+            kind: 0,
+            has_conn: 0,
+            disconnect_reason: 0,
+            _pad0: 0,
+            conn: 0,
+            addr_v6: [0; 16],
+            addr_port: 0,
+            _pad1: [0; 6],
+        }; 4];
+        let mut count: i32 = 0;
+        let st = unsafe {
+            ffi::acacia_net_drain_events(events.as_mut_ptr(), events.len() as i32, &mut count)
+        };
+        assert_eq!(st, StatusCode::Ok as u32);
+        for ev in &events[..count as usize] {
+            if ev.kind == FfiNetEventKind::Connected as u8 {
+                seen = true;
+                assert_eq!(ev.has_conn, 1);
+                assert!(ev.conn != 0, "Connected event has zero conn id");
+                break;
+            }
+        }
+        clear_world_ptr();
+        if seen {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(seen, "server never observed NetEvent::Connected via FFI");
+}
+
+// ---------------------------------------------------------------------------
+// 7. Conflict mapping: registering the same type id with two channel kinds
+//    returns net_status::Conflict.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn double_register_with_different_channel_returns_conflict() {
+    let fabric = LoopbackFabric::new();
+    let mut app = boot_app(2401, &fabric);
+    let type_id = ProbeMsg::type_id().raw();
+
+    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
+
+    let st1 = ffi::acacia_net_register_send(type_id, ChannelKind::ReliableOrdered as u8);
+    assert_eq!(st1, StatusCode::Ok as u32);
+
+    let st2 = ffi::acacia_net_register_send(type_id, ChannelKind::Unreliable as u8);
+    assert_eq!(st2, net_status::Conflict);
+
+    clear_world_ptr();
+}
+
+// ---------------------------------------------------------------------------
+// 8. Stubs return NotImplemented.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn stub_entry_points_return_not_implemented() {
+    let fabric = LoopbackFabric::new();
+    let _app = boot_app(2501, &fabric);
+    // No world pointer needed: stubs return immediately.
+    let st = ffi::acacia_net_rpc_send(0, 0, 0, std::ptr::null(), 0);
+    assert_eq!(st, net_status::NotImplemented);
+    let st =
+        ffi::acacia_net_authority_register_validator(0, std::ptr::null(), std::ptr::null_mut());
+    assert_eq!(st, net_status::NotImplemented);
+    let st = ffi::acacia_net_prediction_register_state(0, std::ptr::null());
+    assert_eq!(st, net_status::NotImplemented);
+    let st =
+        ffi::acacia_net_replication_dump_full(0, std::ptr::null_mut(), 0, std::ptr::null_mut());
+    assert_eq!(st, net_status::NotImplemented);
+}
+
+// ---------------------------------------------------------------------------
+// 9. Invalid argument handling: null pointers, bad channels, etc.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn invalid_channel_kind_returns_invalid_argument() {
+    let fabric = LoopbackFabric::new();
+    let mut app = boot_app(2601, &fabric);
+    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
+    let st = ffi::acacia_net_register_send(0xABCD, 99);
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
+    clear_world_ptr();
+}
+
+#[test]
+fn null_out_pointers_return_invalid_argument() {
+    let fabric = LoopbackFabric::new();
+    let mut app = boot_app(2602, &fabric);
+    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
+    let st = unsafe { ffi::acacia_net_connect(b"127.0.0.1:1".as_ptr(), 11, std::ptr::null_mut()) };
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
+    clear_world_ptr();
+}

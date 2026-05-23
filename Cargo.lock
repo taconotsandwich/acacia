@@ -453,6 +453,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-net-derive",
+ "acacia-scripting-core",
  "bincode",
  "bytes",
  "flume",

@@ -21,11 +21,18 @@ tap = []
 raw-udp = []
 compress = ["dep:lz4_flex"]
 
+# C ABI for the C# bridge (W4b). Pulls in `acacia-scripting-core` for the
+# shared `StatusCode` + thread-local error buffer + world-pointer
+# discipline so the network FFI plays the same way as every other engine
+# FFI. Off by default; C# host builds turn it on.
+ffi = ["dep:acacia-scripting-core"]
+
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
+acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 
 # Workspace deps that are already pinned in the root Cargo.toml.
 bincode = { workspace = true }
@@ -46,6 +53,9 @@ xxhash-rust = { workspace = true }
 proptest = { workspace = true }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }
+# For tests/ffi.rs only; needed to drive the FFI surface with the
+# shared error buffer + world pointer the engine FFI uses.
+acacia-scripting-core = { path = "../acacia-scripting-core" }
 
 [[example]]
 name = "smoke"

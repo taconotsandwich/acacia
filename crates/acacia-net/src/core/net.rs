@@ -7,17 +7,19 @@
 //! flume queue.
 
 use std::any::TypeId;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use acacia_core::Resource;
 use acacia_ecs::event::Event;
+use bytes::{BufMut, Bytes, BytesMut};
 
 use crate::core::channel::ChannelKind;
+use crate::core::codec::MAX_FRAME_BYTES;
 use crate::core::error::{DisconnectReason, NetError};
 use crate::core::message::{MessageTypeId, NetMessage};
-use crate::core::runtime::{NetCommand, NetRuntimeHandle};
+use crate::core::runtime::{NetCommand, NetRuntimeHandle, RawInboxQueue};
 use crate::core::sender::Sender;
 
 /// Opaque, copyable handle for a remote endpoint. The wire identifier is
@@ -58,6 +60,11 @@ pub(crate) struct NetState {
     /// `by_type_id` for type-erased lookups.
     by_rust_type: HashMap<TypeId, Registration>,
     by_wire_type: HashMap<MessageTypeId, TypeId>,
+    /// Channel kind a `MessageTypeId` is bound to. This is the single
+    /// source of truth for "does (wire_id, channel) conflict?" — it is
+    /// populated by *both* typed (`Net::register`) and raw
+    /// (`Net::register_raw_*`) registration paths.
+    by_wire_channel: HashMap<MessageTypeId, ChannelKind>,
     /// All currently-known connections.
     connections: Vec<ConnectionId>,
 }
@@ -143,6 +150,13 @@ impl Net {
         want_recv: bool,
     ) -> Result<(), NetError> {
         let mut st = self.state.lock().expect("net state poisoned");
+        // Cross-namespace conflict: another registration (typed or raw)
+        // already pinned this wire id to a different channel.
+        if let Some(existing) = st.by_wire_channel.get(&wire_id) {
+            if *existing != kind {
+                return Err(NetError::Conflict);
+            }
+        }
         match st.by_rust_type.get_mut(&rust_id) {
             Some(existing) => {
                 if existing.kind != kind {
@@ -167,7 +181,101 @@ impl Net {
                 st.by_wire_type.insert(wire_id, rust_id);
             }
         }
+        st.by_wire_channel.insert(wire_id, kind);
         Ok(())
+    }
+
+    /// Raw-namespace counterpart of [`Net::register`]. Used by the C ABI
+    /// for C# types that have no Rust `T`. Only the `by_wire_channel`
+    /// map is touched; `by_rust_type` is reserved for typed
+    /// registrations.
+    pub(crate) fn register_raw_wire(
+        &self,
+        wire_id: MessageTypeId,
+        kind: ChannelKind,
+    ) -> Result<(), NetError> {
+        let mut st = self.state.lock().expect("net state poisoned");
+        if let Some(existing) = st.by_wire_channel.get(&wire_id) {
+            if *existing != kind {
+                return Err(NetError::Conflict);
+            }
+        }
+        st.by_wire_channel.insert(wire_id, kind);
+        Ok(())
+    }
+
+    /// Send a pre-encoded payload addressed to `type_id`/`channel`.
+    ///
+    /// The C ABI uses this so C# code can ship bincode bytes its source
+    /// generator produced without any Rust-side `T`. The caller must have
+    /// previously called [`Net::register_raw_send`] (or
+    /// [`Net::register_raw_recv`]) with the same `(type_id, channel)`
+    /// pair so the channel-kind conflict detector and Rust-side wire
+    /// registrations stay coherent.
+    ///
+    /// Frame layout matches [`crate::core::codec`] exactly so a peer
+    /// using the typed `Sender<T>` decodes interchangeably with one using
+    /// `send_raw`.
+    pub fn send_raw(
+        &self,
+        conn: ConnectionId,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+        payload: &[u8],
+    ) -> Result<(), NetError> {
+        let bytes = encode_raw_frame(type_id, channel, payload)?;
+        self.runtime.send(NetCommand::Send {
+            conn,
+            channel,
+            bytes,
+        })
+    }
+
+    /// Broadcast variant of [`Net::send_raw`].
+    pub fn broadcast_raw(
+        &self,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+        payload: &[u8],
+    ) -> Result<(), NetError> {
+        let bytes = encode_raw_frame(type_id, channel, payload)?;
+        self.runtime.send(NetCommand::Broadcast { channel, bytes })
+    }
+
+    /// Register a raw-bytes outbound message keyed by `MessageTypeId`.
+    /// The C ABI calls this when a C# `[NetMessage]` is registered for
+    /// sending. Updates the channel-conflict map on the `Net` resource
+    /// so a subsequent typed `open_sender::<T>` with the same id + a
+    /// different channel kind fails with `NetError::Conflict`.
+    pub fn register_raw_send(
+        &self,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+    ) -> Result<(), NetError> {
+        self.register_raw_wire(type_id, channel)
+    }
+
+    /// Register a raw-bytes inbound inbox keyed by `MessageTypeId`.
+    /// Returns a shared queue handle the C ABI can drain on each tick.
+    ///
+    /// The queue stores `(from, channel, payload_bytes)` triples in
+    /// receive order. Drain semantics match [`crate::NetInbox`]: a single
+    /// consumer per type.
+    pub fn register_raw_recv(
+        &self,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+    ) -> Result<RawInboxQueue, NetError> {
+        self.register_raw_wire(type_id, channel)?;
+        let queue: RawInboxQueue = Arc::new(Mutex::new(VecDeque::new()));
+        self.runtime.attach_raw_inbox(type_id, queue.clone());
+        Ok(queue)
+    }
+
+    /// True if any inbox (typed or raw) is currently registered for
+    /// `type_id`. Used by the C ABI to short-circuit double-registration.
+    pub fn has_raw_inbox(&self, type_id: MessageTypeId) -> bool {
+        self.runtime.has_inbox(type_id)
     }
 
     pub(crate) fn record_connection(&self, conn: ConnectionId) {
@@ -181,4 +289,25 @@ impl Net {
         let mut st = self.state.lock().expect("net state poisoned");
         st.connections.retain(|c| *c != conn);
     }
+}
+
+/// Encode a raw payload into the wire frame layout documented in
+/// `core/codec.rs`. Mirrors `codec::encode::<T>` but takes pre-serialised
+/// bytes so the C ABI never sees `T`.
+fn encode_raw_frame(
+    type_id: MessageTypeId,
+    channel: ChannelKind,
+    payload: &[u8],
+) -> Result<Bytes, NetError> {
+    if payload.len() > MAX_FRAME_BYTES {
+        return Err(NetError::FrameTooLarge(payload.len()));
+    }
+    // Layout: flags(1) | chan(1) | type_id(8) | payload_len(4) | payload
+    let mut frame = BytesMut::with_capacity(14 + payload.len());
+    frame.put_u8(0); // flags: raw bytes are never compressed in this path
+    frame.put_u8(channel.as_u8());
+    frame.put_u64(type_id.raw());
+    frame.put_u32(payload.len() as u32);
+    frame.extend_from_slice(payload);
+    Ok(frame.freeze())
 }
