@@ -308,6 +308,7 @@ public static class ScriptBridge
         Events.Swap();
         InputCallbackDispatcher.DrainAndDispatch();
         SchemeChangedDispatcher.DrainAndDispatch();
+        NetPump.Tick();
         ContinuationScheduler.Tick();
     }
 
