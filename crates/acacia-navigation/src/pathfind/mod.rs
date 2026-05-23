@@ -1,8 +1,5 @@
 //! Pathfinding pipeline: A* on the polygon adjacency graph, then funnel
-//! smoothing (SSFA) into world-space waypoints. Foundation stubs; filled in
-//! by the pathfind fan-out branch.
-
-#![allow(dead_code)] // foundation stubs wired up by the pathfind branch
+//! smoothing (SSFA) into world-space waypoints.
 
 pub(crate) mod astar;
 pub(crate) mod funnel;
@@ -22,15 +19,19 @@ pub(crate) struct Corridor {
     pub cost: f32,
 }
 
-/// Run A* over the polygon graph, then smooth the corridor into waypoints.
-///
-/// Foundation stub: returns [`NavPath::empty`]. The pathfind branch will wire
-/// up [`astar::find_corridor`] and [`funnel::smooth_corridor`].
+/// Run A* over the polygon graph between two known polygons, then smooth the
+/// corridor into waypoints.
 pub(crate) fn find_path(
-    _navmesh: &NavMesh,
-    _area_costs: &[f32; crate::area::MAX_AREAS],
-    _start: Vec3,
-    _goal: Vec3,
+    navmesh: &NavMesh,
+    area_costs: &[f32; crate::area::MAX_AREAS],
+    start_poly: u32,
+    start: Vec3,
+    goal_poly: u32,
+    goal: Vec3,
 ) -> NavPath {
-    NavPath::empty()
+    let corridor = astar::find_corridor(navmesh, area_costs, start_poly, start, goal_poly, goal);
+    if corridor.polygons.is_empty() {
+        return NavPath::empty();
+    }
+    funnel::smooth_corridor(navmesh, &corridor, start, goal)
 }

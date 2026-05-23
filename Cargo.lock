@@ -515,6 +515,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "bitflags 2.11.0",
+ "flume",
  "glam 0.30.10",
  "hashbrown 0.15.5",
  "insta",

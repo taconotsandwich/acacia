@@ -120,4 +120,36 @@ impl NavMesh {
     pub fn bounds(&self) -> (Vec3, Vec3) {
         self.bounds
     }
+
+    /// Replace the mesh's geometry with hand-authored data and a freshly
+    /// built spatial index. Intended for test and tooling code that wants to
+    /// stand up a navmesh without going through the full Recast pipeline.
+    /// Computes bounds from the supplied vertices.
+    pub fn set_for_test(
+        &mut self,
+        vertices: Vec<Vec3>,
+        polygons: Vec<NavMeshPolygon>,
+        area_ids: Vec<u8>,
+        bvh: crate::bvh::NavBvh,
+    ) {
+        let (min, max) = compute_bounds(&vertices);
+        self.bounds = (min, max);
+        self.vertices = vertices;
+        self.polygons = polygons;
+        self.area_ids = area_ids;
+        self.bvh = bvh;
+    }
+}
+
+fn compute_bounds(vertices: &[Vec3]) -> (Vec3, Vec3) {
+    if vertices.is_empty() {
+        return (Vec3::ZERO, Vec3::ZERO);
+    }
+    let mut min = vertices[0];
+    let mut max = vertices[0];
+    for v in &vertices[1..] {
+        min = min.min(*v);
+        max = max.max(*v);
+    }
+    (min, max)
 }

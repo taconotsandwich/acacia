@@ -9,9 +9,10 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use crate::agent_type::AgentType;
-use crate::area::NavMeshArea;
+use crate::area::{NavMeshArea, MAX_AREAS};
 use crate::navmesh::NavMesh;
 use crate::path::NavPath;
+use crate::pathfind;
 use crate::query::{NavMeshHit, NavMeshQuery};
 use crate::rvo::RvoSimulation;
 
@@ -63,8 +64,7 @@ impl NavigationWorld {
         self.queries.get(&agent_type_id)
     }
 
-    /// Synchronous pathfinding. Foundation routes through the query engine,
-    /// which returns [`NavPath::empty`] until the pathfind branch lands.
+    /// Synchronous pathfinding through the query engine.
     pub fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath {
         match self.get_query(agent_type_id) {
             Some(query) => query.find_path(start, goal),
@@ -72,10 +72,23 @@ impl NavigationWorld {
         }
     }
 
-    /// Asynchronous pathfinding. Foundation stub: returns a handle that is
-    /// immediately complete and yields an empty path on `try_take`.
-    pub fn find_path_async(&self, _start: Vec3, _goal: Vec3, _agent_type_id: u32) -> PathHandle {
-        PathHandle::ready_empty()
+    /// Asynchronous pathfinding. Clones the navmesh `Arc` and area-cost table
+    /// onto a background thread and returns a [`PathHandle`] backed by a
+    /// `flume::bounded(1)` channel. Returns an immediately-resolved empty
+    /// handle when no navmesh is loaded for the requested agent type.
+    pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> PathHandle {
+        let query = match self.get_query(agent_type_id) {
+            Some(q) => q,
+            None => return PathHandle::ready(NavPath::empty()),
+        };
+        let navmesh = query.navmesh().clone();
+        let area_costs = query.area_costs_snapshot();
+        let (tx, rx) = flume::bounded::<NavPath>(1);
+        std::thread::spawn(move || {
+            let path = compute_path(&navmesh, &area_costs, start, goal);
+            let _ = tx.send(path);
+        });
+        PathHandle::from_receiver(rx)
     }
 
     /// Find the nearest point on the navmesh to `pos` for the given agent type.
@@ -128,42 +141,71 @@ impl Default for NavigationWorld {
 
 impl Resource for NavigationWorld {}
 
+/// Standalone path computation used by [`NavigationWorld::find_path_async`].
+/// Mirrors the body of [`NavMeshQuery::find_path`] but operates on the
+/// cloned navmesh `Arc` so the background thread does not need to borrow the
+/// query.
+fn compute_path(
+    navmesh: &Arc<NavMesh>,
+    area_costs: &[f32; MAX_AREAS],
+    start: Vec3,
+    goal: Vec3,
+) -> NavPath {
+    let query = NavMeshQuery::new(navmesh.clone());
+    let extents = crate::query::default_extents();
+    let (start_poly, start_proj) = match query.find_nearest_poly(start, extents) {
+        Some(hit) => hit,
+        None => return NavPath::empty(),
+    };
+    let (goal_poly, goal_proj) = match query.find_nearest_poly(goal, extents) {
+        Some(hit) => hit,
+        None => return NavPath::empty(),
+    };
+    pathfind::find_path(
+        navmesh, area_costs, start_poly, start_proj, goal_poly, goal_proj,
+    )
+}
+
 /// Handle returned by [`NavigationWorld::find_path_async`]. Polled for
-/// completion and consumed via [`Self::try_take`].
-///
-/// Foundation provides only the immediately-resolved empty variant; the
-/// pathfind branch implements the background thread oneshot.
+/// completion and consumed via [`Self::try_take`]. Internally backed by a
+/// `flume::bounded(1)` receiver populated by the worker thread.
 pub struct PathHandle {
     state: PathHandleState,
 }
 
-#[allow(dead_code)] // Pending variant constructed by the pathfind branch
 enum PathHandleState {
     Ready(Option<NavPath>),
-    Pending,
+    Pending(flume::Receiver<NavPath>),
 }
 
 impl PathHandle {
-    /// Construct a handle whose result is already available (an empty path).
+    /// Construct a handle whose result is already available.
+    pub fn ready(path: NavPath) -> Self {
+        Self {
+            state: PathHandleState::Ready(Some(path)),
+        }
+    }
+
+    /// Construct an immediately-resolved handle holding an empty path.
     pub fn ready_empty() -> Self {
+        Self::ready(NavPath::empty())
+    }
+
+    /// Construct a handle backed by a worker channel.
+    pub(crate) fn from_receiver(rx: flume::Receiver<NavPath>) -> Self {
         Self {
-            state: PathHandleState::Ready(Some(NavPath::empty())),
+            state: PathHandleState::Pending(rx),
         }
     }
 
-    /// Construct a handle that is still pending. Reserved for the pathfind
-    /// branch, which will replace the inner representation with a oneshot
-    /// receiver.
-    #[allow(dead_code)] // constructed by the pathfind branch
-    pub(crate) fn pending() -> Self {
-        Self {
-            state: PathHandleState::Pending,
-        }
-    }
-
-    /// Whether the result is ready to be taken.
+    /// Whether the result is ready to be taken. Polls the underlying channel
+    /// non-blockingly and promotes a received value into the cached slot.
     pub fn is_complete(&self) -> bool {
-        matches!(self.state, PathHandleState::Ready(Some(_)))
+        match &self.state {
+            PathHandleState::Ready(Some(_)) => true,
+            PathHandleState::Ready(None) => false,
+            PathHandleState::Pending(rx) => !rx.is_empty() || rx.is_disconnected(),
+        }
     }
 
     /// Take the result if it is ready. Returns `None` when the handle is
@@ -171,7 +213,29 @@ impl PathHandle {
     pub fn try_take(&mut self) -> Option<NavPath> {
         match &mut self.state {
             PathHandleState::Ready(slot) => slot.take(),
-            PathHandleState::Pending => None,
+            PathHandleState::Pending(rx) => match rx.try_recv() {
+                Ok(path) => {
+                    self.state = PathHandleState::Ready(None);
+                    Some(path)
+                }
+                Err(flume::TryRecvError::Empty) => None,
+                Err(flume::TryRecvError::Disconnected) => {
+                    // Worker died without producing a result: surface an empty
+                    // path so callers do not stall forever.
+                    self.state = PathHandleState::Ready(None);
+                    Some(NavPath::empty())
+                }
+            },
+        }
+    }
+
+    /// Block until the result is available, then consume it. Intended for
+    /// test / fallback use; production callers should poll via
+    /// [`Self::try_take`].
+    pub fn wait(mut self) -> NavPath {
+        match std::mem::replace(&mut self.state, PathHandleState::Ready(None)) {
+            PathHandleState::Ready(slot) => slot.unwrap_or_else(NavPath::empty),
+            PathHandleState::Pending(rx) => rx.recv().unwrap_or_else(|_| NavPath::empty()),
         }
     }
 }

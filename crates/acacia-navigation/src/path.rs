@@ -4,6 +4,13 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+/// Goal-match epsilon used when determining whether a path's final waypoint
+/// actually reaches the requested goal. Chosen larger than the float
+/// round-off accumulated by funnel smoothing on a typical level (~tens of
+/// meters of total path length) but tight enough that genuine partial paths
+/// are detected.
+const GOAL_MATCH_EPS: f32 = 1e-3;
+
 /// An ordered list of waypoints describing a navmesh path. Immutable after
 /// construction.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
@@ -27,10 +34,28 @@ impl NavPath {
         }
     }
 
-    /// Construct a path from raw components. Used internally by the
-    /// pathfinder. The caller is responsible for ensuring `total_length`
+    /// Construct a path from an ordered list of waypoints and the requested
+    /// goal. Computes `total_length` from segment lengths and sets
+    /// `is_complete` when the final waypoint matches `requested_goal` within a
+    /// small epsilon (`1e-3` world units).
+    pub(crate) fn from_waypoints(waypoints: Vec<Vec3>, requested_goal: Vec3) -> Self {
+        if waypoints.is_empty() {
+            return Self::empty();
+        }
+        let total_length = compute_length(&waypoints);
+        let last = *waypoints.last().expect("waypoints is non-empty");
+        let is_complete = last.distance_squared(requested_goal) <= GOAL_MATCH_EPS * GOAL_MATCH_EPS;
+        Self {
+            waypoints,
+            is_complete,
+            total_length,
+        }
+    }
+
+    /// Construct a path from raw components. Used by tests and the pathfind
+    /// pipeline. The caller is responsible for ensuring `total_length`
     /// matches the sum of segment lengths.
-    #[allow(dead_code)] // constructed by the pathfind branch
+    #[allow(dead_code)]
     pub(crate) fn new(waypoints: Vec<Vec3>, is_complete: bool, total_length: f32) -> Self {
         Self {
             waypoints,
@@ -60,6 +85,14 @@ impl NavPath {
     }
 }
 
+fn compute_length(waypoints: &[Vec3]) -> f32 {
+    let mut acc = 0.0_f32;
+    for window in waypoints.windows(2) {
+        acc += window[0].distance(window[1]);
+    }
+    acc
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +118,31 @@ mod tests {
     #[test]
     fn empty_path_is_not_complete() {
         let path = NavPath::empty();
+        assert!(!path.is_complete());
+    }
+
+    #[test]
+    fn from_waypoints_computes_total_length() {
+        let pts = vec![
+            Vec3::ZERO,
+            Vec3::new(3.0, 0.0, 0.0),
+            Vec3::new(3.0, 0.0, 4.0),
+        ];
+        let path = NavPath::from_waypoints(pts.clone(), pts[2]);
+        assert!((path.total_length() - 7.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn from_waypoints_is_complete_when_last_matches_goal() {
+        let pts = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)];
+        let path = NavPath::from_waypoints(pts.clone(), Vec3::new(1.0, 0.0, 0.0));
+        assert!(path.is_complete());
+    }
+
+    #[test]
+    fn from_waypoints_is_incomplete_when_last_misses_goal() {
+        let pts = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)];
+        let path = NavPath::from_waypoints(pts, Vec3::new(5.0, 0.0, 5.0));
         assert!(!path.is_complete());
     }
 }
