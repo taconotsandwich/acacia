@@ -123,6 +123,13 @@ csharp_bases = ["Renderer"]
 rust_probe = "world.get_component::<acacia_render::MeshRenderer>(entity).is_some()"
 
 [[managed_components]]
+id = 32
+name = "SpriteRenderer"
+csharp_type = "SpriteRenderer"
+csharp_bases = ["Renderer"]
+rust_probe = "world.get_component::<acacia_sprite::SpriteRenderer>(entity).is_some()"
+
+[[managed_components]]
 id = 27
 name = "MeshFilter"
 csharp_type = "MeshFilter"

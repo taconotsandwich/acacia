@@ -5,6 +5,9 @@ public sealed class SpriteRenderer : Renderer
 {
     internal SpriteRenderer(EntityRef entity) : base(entity) { }
 
+    /// <summary>Wrap an entity's native SpriteRenderer for direct FFI access.</summary>
+    public static SpriteRenderer Of(EntityRef entity) => new(entity);
+
     /// <summary>Horizontal flip.</summary>
     public bool FlipX { get; set; }
 

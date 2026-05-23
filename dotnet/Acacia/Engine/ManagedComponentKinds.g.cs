@@ -38,6 +38,7 @@ internal enum ManagedComponentKind : uint
     SkinnedMeshRenderer = 29,
     BillboardRenderer = 30,
     ParticleSystem = 31,
+    SpriteRenderer = 32,
 }
 
 internal enum NativeComponentCategory : uint
@@ -92,6 +93,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<SkinnedMeshRenderer>(ManagedComponentKind.SkinnedMeshRenderer);
         RegisterNativeKind<BillboardRenderer>(ManagedComponentKind.BillboardRenderer);
         RegisterNativeKind<ParticleSystem>(ManagedComponentKind.ParticleSystem);
+        RegisterNativeKind<SpriteRenderer>(ManagedComponentKind.SpriteRenderer);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
         RegisterNativeCategory<Collider>(NativeComponentCategory.Collider);
         RegisterNativeCategory<Joint>(NativeComponentCategory.Joint);
@@ -159,6 +161,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.SkinnedMeshRenderer => new SkinnedMeshRenderer(entityRef),
             ManagedComponentKind.BillboardRenderer => new BillboardRenderer(entityRef),
             ManagedComponentKind.ParticleSystem => new ParticleSystem(entityRef),
+            ManagedComponentKind.SpriteRenderer => new SpriteRenderer(entityRef),
             _ => null,
         };
     }

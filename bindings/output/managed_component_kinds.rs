@@ -6,10 +6,10 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31),
+        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32),
         1 => matches!(kind, 3 | 4 | 5 | 6 | 7 | 8 | 9),
         2 => matches!(kind, 21 | 22 | 23 | 24 | 25 | 26),
-        3 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 31),
+        3 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 31 | 32),
         _ => false,
     }
 }
@@ -48,6 +48,7 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         29 => Some(world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()),
         30 => Some(world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()),
         31 => Some(world.get_component::<acacia_render::ParticleSystem>(entity).is_some()),
+        32 => Some(world.get_component::<acacia_sprite::SpriteRenderer>(entity).is_some()),
         _ => None,
     }
 }
@@ -88,6 +89,7 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()) { return Some(29); }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()) { return Some(30); }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_render::ParticleSystem>(entity).is_some()) { return Some(31); }
+    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_sprite::SpriteRenderer>(entity).is_some()) { return Some(32); }
     None
 }
 
@@ -128,6 +130,7 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_render::ParticleSystem>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_sprite::SpriteRenderer>(entity).is_some()) { count += 1; }
     Some(count)
 }
 
@@ -168,6 +171,7 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()) { if current == index { return Some(29); } current += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()) { if current == index { return Some(30); } current += 1; }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_render::ParticleSystem>(entity).is_some()) { if current == index { return Some(31); } current += 1; }
+    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_sprite::SpriteRenderer>(entity).is_some()) { if current == index { return Some(32); } current += 1; }
     let _ = current;
     None
 }
