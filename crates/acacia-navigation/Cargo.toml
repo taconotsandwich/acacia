@@ -1,0 +1,21 @@
+[package]
+name = "acacia-navigation"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+glam.workspace = true
+hashbrown.workspace = true
+smallvec = { workspace = true, features = ["serde"] }
+serde.workspace = true
+bitflags.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+proptest.workspace = true

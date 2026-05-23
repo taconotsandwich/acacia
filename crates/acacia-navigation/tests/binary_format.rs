@@ -1,0 +1,172 @@
+//! Round-trip and rejection tests for the ANAV binary format. NavMesh fields
+//! are `pub(crate)` (immutable from external code), so the
+//! `roundtrip_navmesh_with_polygons` test constructs a non-empty NavMesh by
+//! hand-rolling an ANAV blob whose layout matches the writer in
+//! `serialize.rs`, then verifying decode -> encode is bit-identical.
+
+use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation::serialize::{
+    read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, VERSION,
+};
+use glam::Vec3;
+
+fn empty_navmesh() -> NavMesh {
+    NavMesh::new(0)
+}
+
+#[test]
+fn roundtrip_empty_navmesh() {
+    let original = empty_navmesh();
+    let bytes = write_navmesh(&original);
+    let decoded = read_navmesh(&bytes).expect("empty navmesh should round-trip");
+    assert_eq!(original, decoded);
+}
+
+#[test]
+fn roundtrip_navmesh_with_polygons() {
+    // Hand-craft a non-empty navmesh by going through the serializer once.
+    // First decode an empty navmesh, then write a hand-crafted ANAV blob and
+    // verify the decoded result.
+    let blob = build_sample_blob();
+    let decoded = read_navmesh(&blob).expect("sample blob should decode");
+    let reencoded = write_navmesh(&decoded);
+    assert_eq!(
+        blob, reencoded,
+        "decoded -> encoded must produce the same bytes"
+    );
+    let decoded_again = read_navmesh(&reencoded).expect("re-encoded blob should decode");
+    assert_eq!(decoded, decoded_again);
+
+    // Sanity-check decoded contents.
+    assert_eq!(decoded.agent_type_id(), 3);
+    assert_eq!(decoded.vertices().len(), 4);
+    assert_eq!(decoded.polygons().len(), 2);
+    assert_eq!(decoded.off_mesh_links().len(), 1);
+    assert_eq!(decoded.area_ids().len(), 2);
+    assert_eq!(decoded.bvh().nodes.len(), 1);
+}
+
+#[test]
+fn rejects_bad_magic() {
+    let original = empty_navmesh();
+    let mut bytes = write_navmesh(&original);
+    bytes[0] = b'X';
+    let err = read_navmesh(&bytes).unwrap_err();
+    assert_eq!(err, NavMeshDeserializeError::BadMagic);
+}
+
+#[test]
+fn rejects_wrong_version() {
+    let original = empty_navmesh();
+    let mut bytes = write_navmesh(&original);
+    // Version field is at offset 4 (after the 4-byte magic).
+    let bad_version: u32 = 99;
+    bytes[4..8].copy_from_slice(&bad_version.to_le_bytes());
+    let err = read_navmesh(&bytes).unwrap_err();
+    assert_eq!(err, NavMeshDeserializeError::UnsupportedVersion(99));
+}
+
+#[test]
+fn rejects_truncated_header() {
+    let original = empty_navmesh();
+    let bytes = write_navmesh(&original);
+    let truncated = &bytes[..bytes.len().min(16)];
+    let err = read_navmesh(truncated).unwrap_err();
+    assert_eq!(err, NavMeshDeserializeError::TruncatedHeader);
+}
+
+/// Manually build an ANAV blob containing 4 vertices, 2 polygons, 1 off-mesh
+/// link, 2 area ids, and 1 BVH node. Matches the on-wire layout in
+/// `serialize.rs`.
+fn build_sample_blob() -> Vec<u8> {
+    let mut buf: Vec<u8> = Vec::new();
+
+    // Header.
+    buf.extend_from_slice(&MAGIC);
+    buf.extend_from_slice(&VERSION.to_le_bytes());
+    buf.extend_from_slice(&3u32.to_le_bytes()); // agent_type_id
+    buf.extend_from_slice(&4u32.to_le_bytes()); // num_vertices
+    buf.extend_from_slice(&2u32.to_le_bytes()); // num_polygons
+    buf.extend_from_slice(&0u32.to_le_bytes()); // num_detail_verts
+    buf.extend_from_slice(&1u32.to_le_bytes()); // num_off_mesh_links
+    write_vec3(&mut buf, Vec3::new(-1.0, 0.0, -1.0)); // bounds_min
+    write_vec3(&mut buf, Vec3::new(1.0, 0.5, 1.0)); // bounds_max
+
+    // 4 vertices.
+    write_vec3(&mut buf, Vec3::new(-1.0, 0.0, -1.0));
+    write_vec3(&mut buf, Vec3::new(1.0, 0.0, -1.0));
+    write_vec3(&mut buf, Vec3::new(1.0, 0.0, 1.0));
+    write_vec3(&mut buf, Vec3::new(-1.0, 0.0, 1.0));
+
+    // 2 polygons (triangles).
+    write_polygon(
+        &mut buf,
+        &triangle_poly([0, 1, 2], [1, u32::MAX, u32::MAX], 0),
+    );
+    write_polygon(
+        &mut buf,
+        &triangle_poly([0, 2, 3], [0, u32::MAX, u32::MAX], 0),
+    );
+
+    // 0 detail vertices.
+    // detail_tri_count
+    buf.extend_from_slice(&0u32.to_le_bytes());
+
+    // 1 off-mesh link.
+    write_vec3(&mut buf, Vec3::new(0.0, 0.0, 0.0));
+    write_vec3(&mut buf, Vec3::new(1.0, 0.0, 1.0));
+    buf.push(1); // bidirectional
+    buf.push(2); // area
+    buf.extend_from_slice(&0.75f32.to_le_bytes()); // width
+    let tag = b"jump";
+    buf.extend_from_slice(&(tag.len() as u32).to_le_bytes());
+    buf.extend_from_slice(tag);
+
+    // 2 area_ids.
+    buf.extend_from_slice(&2u32.to_le_bytes());
+    buf.push(0);
+    buf.push(0);
+
+    // 1 BVH node.
+    buf.extend_from_slice(&1u32.to_le_bytes());
+    write_vec3(&mut buf, Vec3::new(-1.0, 0.0, -1.0));
+    write_vec3(&mut buf, Vec3::new(1.0, 0.5, 1.0));
+    buf.extend_from_slice(&0i32.to_le_bytes());
+
+    buf
+}
+
+fn write_vec3(buf: &mut Vec<u8>, v: Vec3) {
+    buf.extend_from_slice(&v.x.to_le_bytes());
+    buf.extend_from_slice(&v.y.to_le_bytes());
+    buf.extend_from_slice(&v.z.to_le_bytes());
+}
+
+fn triangle_poly(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolygon {
+    let mut vertex_indices = [u32::MAX; 6];
+    vertex_indices[0] = verts[0];
+    vertex_indices[1] = verts[1];
+    vertex_indices[2] = verts[2];
+    let mut ns = [u32::MAX; 6];
+    ns[0] = neighbors[0];
+    ns[1] = neighbors[1];
+    ns[2] = neighbors[2];
+    NavMeshPolygon {
+        vertex_indices,
+        neighbors: ns,
+        vertex_count: 3,
+        area,
+    }
+}
+
+fn write_polygon(buf: &mut Vec<u8>, poly: &NavMeshPolygon) {
+    for v in poly.vertex_indices {
+        buf.extend_from_slice(&v.to_le_bytes());
+    }
+    for n in poly.neighbors {
+        buf.extend_from_slice(&n.to_le_bytes());
+    }
+    buf.push(poly.vertex_count);
+    buf.push(poly.area);
+    buf.extend_from_slice(&[0u8, 0u8]);
+}

@@ -1,0 +1,48 @@
+//! Navmesh-based navigation: offline baking, runtime A* + funnel pathfinding,
+//! steering, RVO local avoidance, off-mesh links, and dynamic obstacle
+//! carving. See the design notes for the design rationale.
+//!
+//! This crate is organized so the foundation defines the full public API
+//! surface (types, signatures, the `NavigationPlugin`) while leaving most
+//! method bodies as stubs that return sensible defaults. Fan-out feature
+//! branches fill in the real implementations against this contract.
+
+pub mod agent_type;
+pub mod area;
+pub mod bake;
+pub mod bvh;
+pub mod components;
+pub mod config;
+pub mod navmesh;
+pub mod obstacle;
+pub mod off_mesh_link;
+pub mod path;
+pub mod pathfind;
+pub mod plugin;
+pub mod query;
+pub mod resources;
+pub mod rvo;
+pub mod serialize;
+pub mod systems;
+
+pub use agent_type::AgentType;
+pub use area::{
+    NavMeshArea, AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE,
+    COST_WALKABLE, MAX_AREAS,
+};
+pub use bake::{
+    BakeError, BakeHandle, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+};
+pub use bvh::{NavBvh, NavBvhNode};
+pub use components::{NavMeshAgent, NavMeshObstacle, NavMeshSurface};
+pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
+pub use navmesh::{NavMesh, NavMeshPolygon};
+pub use obstacle::ObstacleShape;
+pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
+pub use path::NavPath;
+pub use plugin::NavigationPlugin;
+pub use query::{NavMeshHit, NavMeshQuery, NavMeshRaycastResult};
+pub use resources::{NavigationWorld, PathHandle};
+pub use rvo::{RvoAgentParams, RvoSimulation};
+pub use serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, VERSION};
+pub use systems::{nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
