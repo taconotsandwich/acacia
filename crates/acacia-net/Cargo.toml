@@ -1,0 +1,49 @@
+[package]
+name = "acacia-net"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+# Game-layer modules (W4-W5). Declared here but the directories contain
+# placeholder `mod.rs` files; the real implementations land in W4-W5.
+default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc"]
+replication = []
+prediction = []
+interpolation = []
+interest = []
+authority = []
+rpc = []
+
+# Core-level optional features.
+tap = []
+raw-udp = []
+compress = ["dep:lz4_flex"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-core = { path = "../acacia-core" }
+acacia-net-derive = { path = "../acacia-net-derive" }
+
+# Workspace deps that are already pinned in the root Cargo.toml.
+bincode = { workspace = true }
+bytes = { workspace = true }
+flume = { workspace = true }
+lz4_flex = { workspace = true, optional = true }
+quinn = { workspace = true }
+rcgen = { workspace = true }
+rustls = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+xxhash-rust = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+serde = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[[example]]
+name = "smoke"
+path = "examples/smoke.rs"

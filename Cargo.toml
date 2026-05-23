@@ -49,6 +49,8 @@ members = [
     "crates/acacia-animation",
     "crates/acacia-cloth",
     "crates/acacia-api-desc",
+    "crates/acacia-net",
+    "crates/acacia-net-derive",
 ]
 
 [workspace.package]
@@ -114,6 +116,10 @@ ureq = "3"
 wiremock = "0.6"
 half = "2"
 bitpacking = "0.9"
+quinn = "0.11"
+rcgen = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+bytes = "1"
 
 [profile.dev]
 debug = 1

@@ -1,0 +1,521 @@
+//! Network thread runtime.
+//!
+//! Owns the `Transport`. The engine thread drives I/O through
+//! `NetRuntimeHandle` (typed commands + a bounded flume queue); the network
+//! thread drains the command queue and pushes back decoded frames + life-
+//! cycle events for the `NetDrainer` to consume in `EarlyUpdate`.
+//!
+//! For test simplicity, the runtime runs on the *engine* thread when
+//! `transport.poll` is called. Production `QuicTransport` already owns a
+//! dedicated tokio runtime; the synchronous `poll` here just drains its
+//! flume channels. That keeps this module transport-agnostic.
+
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use bytes::Bytes;
+use flume::{Receiver, Sender as FlumeSender};
+
+use crate::core::channel::ChannelKind;
+use crate::core::codec::{self, FrameHeader};
+use crate::core::error::NetError;
+use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
+use crate::core::net::{ConnectionId, NetEvent};
+use crate::core::transport::{Transport, TransportContext, TransportError, TransportEvent};
+
+#[cfg(feature = "tap")]
+use crate::core::tap::RawInbound;
+
+/// One-shot commands the engine thread issues to the network thread.
+pub(crate) enum NetCommand {
+    Listen(SocketAddr),
+    /// Connect to `addr`. The engine pre-allocated `eng_id`; the driver
+    /// maps it to the transport-side connection id when the underlying
+    /// `Transport::connect` completes.
+    Connect {
+        eng_id: ConnectionId,
+        addr: SocketAddr,
+    },
+    Disconnect(ConnectionId),
+    Send {
+        conn: ConnectionId,
+        channel: ChannelKind,
+        bytes: Bytes,
+    },
+    Broadcast {
+        channel: ChannelKind,
+        bytes: Bytes,
+    },
+}
+
+/// Type-erased decoder: pops a `NetIncoming<T>` into the appropriate
+/// `NetInbox<T>` shared queue. Registered per-`T` when the engine calls
+/// `Net::open_recv` (or via the plugin builder).
+type DecoderFn =
+    Arc<dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) + Send + Sync + 'static>;
+
+/// Handle the engine thread holds. Cheap to clone.
+#[derive(Clone)]
+pub(crate) struct NetRuntimeHandle {
+    inner: Arc<RuntimeShared>,
+}
+
+pub(crate) struct RuntimeShared {
+    cmd_tx: FlumeSender<NetCommand>,
+    pub(crate) decoders: Mutex<HashMap<MessageTypeId, DecoderFn>>,
+    inboxes: Mutex<HashMap<MessageTypeId, ErasedInboxHandle>>,
+    pub(crate) event_buffer: Mutex<Vec<NetEvent>>,
+    /// Atomic engine-side connection-id allocator. Shared with the driver
+    /// so `Net::connect` can return a `ConnectionId` synchronously.
+    pub(crate) next_engine_id: std::sync::atomic::AtomicU64,
+    #[cfg(feature = "tap")]
+    pub(crate) tap: Mutex<Option<Arc<Mutex<std::collections::VecDeque<RawInbound>>>>>,
+}
+
+/// Type-erased handle to a `NetInbox<T>` (we hand decoders an erased
+/// closure that already knows the concrete `T`).
+struct ErasedInboxHandle {
+    _marker: (),
+}
+
+impl NetRuntimeHandle {
+    pub(crate) fn send(&self, cmd: NetCommand) -> Result<(), NetError> {
+        match self.inner.cmd_tx.try_send(cmd) {
+            Ok(()) => Ok(()),
+            Err(flume::TrySendError::Full(_)) => Err(NetError::Backpressure),
+            Err(flume::TrySendError::Disconnected(_)) => {
+                Err(NetError::Transport("network thread is gone".into()))
+            }
+        }
+    }
+
+    pub(crate) fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
+        // Allocate engine-side id synchronously so the caller has a
+        // handle right away. The handshake completes on the network
+        // thread; the connection becomes "real" when the corresponding
+        // `NetEvent::Connected` fires (or `NetEvent::Disconnected` on
+        // failure).
+        let raw = self
+            .inner
+            .next_engine_id
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let eng_id = ConnectionId(raw);
+        self.send(NetCommand::Connect { eng_id, addr })?;
+        Ok(eng_id)
+    }
+
+    pub(crate) fn register_decoder<T: NetMessage>(&self) -> Result<(), NetError> {
+        let inbox_handle = {
+            let inboxes = self.inner.inboxes.lock().expect("inbox map poisoned");
+            inboxes.get(&T::type_id()).map(|_| ())
+        };
+
+        if inbox_handle.is_none() {
+            // The inbox itself is installed by the plugin builder into the
+            // `World`; here we just need to make sure a decoder exists so
+            // that frames addressed to T get routed. The actual storage is
+            // in NetInbox<T>'s shared queue, which the plugin builder will
+            // also stash in the runtime via `attach_inbox`.
+        }
+        Ok(())
+    }
+
+    /// Attach a real per-`T` inbox shared queue so the runtime can push
+    /// decoded `NetIncoming<T>` into it. Called by the plugin builder.
+    pub(crate) fn attach_inbox<T: NetMessage>(
+        &self,
+        queue: Arc<Mutex<std::collections::VecDeque<NetIncoming<T>>>>,
+    ) {
+        let decoder: DecoderFn = {
+            let queue = queue.clone();
+            Arc::new(
+                move |from: ConnectionId,
+                      channel: ChannelKind,
+                      header: &FrameHeader,
+                      payload: &[u8]| {
+                    match codec::decode_payload::<T>(header, payload) {
+                        Ok(message) => {
+                            let mut q = queue.lock().expect("inbox queue poisoned");
+                            q.push_back(NetIncoming {
+                                from,
+                                channel,
+                                message,
+                            });
+                        }
+                        Err(e) => {
+                            tracing::warn!(
+                                target: "acacia_net",
+                                "decode failed for type 0x{:016x}: {}",
+                                header.type_id.raw(),
+                                e
+                            );
+                        }
+                    }
+                },
+            )
+        };
+        let mut map = self.inner.decoders.lock().expect("decoder map poisoned");
+        map.insert(T::type_id(), decoder);
+        // Mark inbox present (sentinel).
+        self.inner
+            .inboxes
+            .lock()
+            .expect("inbox map poisoned")
+            .insert(T::type_id(), ErasedInboxHandle { _marker: () });
+    }
+
+    #[cfg(feature = "tap")]
+    pub(crate) fn attach_tap(&self, queue: Arc<Mutex<std::collections::VecDeque<RawInbound>>>) {
+        *self.inner.tap.lock().expect("tap mutex poisoned") = Some(queue);
+    }
+
+    pub(crate) fn drain_events(&self) -> Vec<NetEvent> {
+        std::mem::take(
+            &mut *self
+                .inner
+                .event_buffer
+                .lock()
+                .expect("event buffer poisoned"),
+        )
+    }
+}
+
+/// Driver loop: owns the transport. Runs on the network thread. Each
+/// `pump` call drains the command queue, polls the transport, and feeds
+/// decoded payloads into the appropriate inbox queues.
+pub(crate) struct NetDriver<T: Transport> {
+    transport: T,
+    /// Map engine-side `ConnectionId` <-> transport-side `T::ConnectionId`.
+    eng_to_tport: HashMap<ConnectionId, T::ConnectionId>,
+    tport_to_eng: HashMap<T::ConnectionId, ConnectionId>,
+    cmd_rx: Receiver<NetCommand>,
+    shared: Arc<RuntimeShared>,
+    /// Pending listen address. Once set, the transport is recreated to
+    /// listen on the requested address. For the W3 cut, we accept a
+    /// pre-bound transport at construction; `Listen` is a no-op past that.
+    /// Spec follow-up (W4): support live re-binding.
+    listen_addr: Option<SocketAddr>,
+}
+
+impl<T: Transport> NetDriver<T> {
+    pub(crate) fn new(
+        transport: T,
+        cmd_rx: Receiver<NetCommand>,
+        shared: Arc<RuntimeShared>,
+    ) -> Self {
+        Self {
+            transport,
+            eng_to_tport: HashMap::new(),
+            tport_to_eng: HashMap::new(),
+            cmd_rx,
+            shared,
+            listen_addr: None,
+        }
+    }
+
+    /// One pump tick. Returns `false` when the driver should exit.
+    pub(crate) fn pump(&mut self) -> bool {
+        // 1) Apply queued commands.
+        while let Ok(cmd) = self.cmd_rx.try_recv() {
+            match cmd {
+                NetCommand::Listen(addr) => {
+                    self.listen_addr = Some(addr);
+                    // No-op for the current cut: the transport handed in
+                    // at construction is already bound (or is a client).
+                }
+                NetCommand::Connect { eng_id, addr } => match self.transport.connect(addr) {
+                    Ok(tp) => {
+                        self.eng_to_tport.insert(eng_id, tp);
+                        self.tport_to_eng.insert(tp, eng_id);
+                    }
+                    Err(e) => {
+                        self.push_event(NetEvent::Error {
+                            conn: Some(eng_id),
+                            error: format!("connect: {e}"),
+                        });
+                    }
+                },
+                NetCommand::Disconnect(conn) => {
+                    if let Some(tp) = self.eng_to_tport.remove(&conn) {
+                        self.tport_to_eng.remove(&tp);
+                        self.transport.disconnect(tp);
+                    }
+                }
+                NetCommand::Send {
+                    conn,
+                    channel,
+                    bytes,
+                } => {
+                    if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
+                        if let Err(e) = self.transport.send(tp, channel, bytes) {
+                            self.report_error(Some(conn), e);
+                        }
+                    } else {
+                        self.report_error(
+                            Some(conn),
+                            TransportError::UnknownConnection(format!("{conn:?}")),
+                        );
+                    }
+                }
+                NetCommand::Broadcast { channel, bytes } => {
+                    for (eng, tp) in self.eng_to_tport.iter() {
+                        if let Err(e) = self.transport.send(*tp, channel, bytes.clone()) {
+                            self.report_error(Some(*eng), e);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2) Poll the transport.
+        let mut events = Vec::new();
+        let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
+        self.transport.poll(&mut ctx);
+
+        // 3) Dispatch events.
+        for ev in events {
+            match ev {
+                TransportEvent::Connected { conn: tp, addr } => {
+                    // If this transport id already maps to an engine id
+                    // (we initiated the connect), reuse it; otherwise
+                    // allocate a fresh one (we accepted).
+                    let eng = match self.tport_to_eng.get(&tp).copied() {
+                        Some(e) => e,
+                        None => {
+                            let e = self.alloc_engine_id();
+                            self.eng_to_tport.insert(e, tp);
+                            self.tport_to_eng.insert(tp, e);
+                            e
+                        }
+                    };
+                    self.push_event(NetEvent::Connected { conn: eng, addr });
+                }
+                TransportEvent::Disconnected { conn: tp, reason } => {
+                    if let Some(eng) = self.tport_to_eng.remove(&tp) {
+                        self.eng_to_tport.remove(&eng);
+                        self.push_event(NetEvent::Disconnected { conn: eng, reason });
+                    }
+                }
+                TransportEvent::Received {
+                    conn: tp,
+                    channel,
+                    bytes,
+                } => {
+                    let eng = match self.tport_to_eng.get(&tp).copied() {
+                        Some(e) => e,
+                        None => continue,
+                    };
+                    self.handle_inbound(eng, channel, bytes);
+                }
+            }
+        }
+
+        true
+    }
+
+    fn handle_inbound(&mut self, from: ConnectionId, channel: ChannelKind, bytes: Bytes) {
+        // The bytes may contain one or more length-prefixed frames; the
+        // transport already de-framed at the QUIC stream level, but the
+        // codec frames sit on top. Decode all frames we can.
+        let mut buf = bytes;
+        loop {
+            match codec::try_decode_frame(&mut buf) {
+                Ok(Some(frame)) => {
+                    // Tap (always logs the raw frame regardless of typed
+                    // registration).
+                    #[cfg(feature = "tap")]
+                    {
+                        if let Some(tap) =
+                            self.shared.tap.lock().expect("tap mutex poisoned").as_ref()
+                        {
+                            let raw = RawInbound {
+                                from,
+                                type_id: frame.header.type_id,
+                                channel,
+                                bytes: frame.payload.clone(),
+                            };
+                            tap.lock().expect("tap queue poisoned").push_back(raw);
+                        }
+                    }
+
+                    let decoder = self
+                        .shared
+                        .decoders
+                        .lock()
+                        .expect("decoder map poisoned")
+                        .get(&frame.header.type_id)
+                        .cloned();
+                    match decoder {
+                        Some(decoder) => {
+                            decoder(from, channel, &frame.header, &frame.payload);
+                        }
+                        None => {
+                            tracing::warn!(
+                                target: "acacia_net",
+                                "unknown MessageTypeId 0x{:016x} from {:?}, dropping",
+                                frame.header.type_id.raw(),
+                                from
+                            );
+                        }
+                    }
+                }
+                Ok(None) => {
+                    // Partial frame -- the QUIC layer should have given us
+                    // a whole frame per Received event (stream reader
+                    // de-frames length-prefixed). If we see partial here
+                    // it's a transport bug. Drop the remainder loudly.
+                    if !buf.is_empty() {
+                        tracing::warn!(
+                            target: "acacia_net",
+                            "leftover {} bytes in frame from {:?} -- transport gave partial frame",
+                            buf.len(),
+                            from
+                        );
+                    }
+                    break;
+                }
+                Err(e) => {
+                    tracing::warn!(
+                        target: "acacia_net",
+                        "frame decode error from {:?}: {}",
+                        from,
+                        e
+                    );
+                    break;
+                }
+            }
+            if buf.is_empty() {
+                break;
+            }
+        }
+    }
+
+    fn alloc_engine_id(&self) -> ConnectionId {
+        let id = self
+            .shared
+            .next_engine_id
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        ConnectionId(id)
+    }
+
+    fn push_event(&self, ev: NetEvent) {
+        self.shared
+            .event_buffer
+            .lock()
+            .expect("event buffer poisoned")
+            .push(ev);
+    }
+
+    fn report_error(&self, conn: Option<ConnectionId>, err: TransportError) {
+        self.push_event(NetEvent::Error {
+            conn,
+            error: format!("{err}"),
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Construction
+// ---------------------------------------------------------------------------
+
+/// Spawn the network thread with the given transport. Returns the engine-
+/// thread handle.
+pub(crate) fn spawn<T: Transport + Send + 'static>(
+    transport: T,
+) -> (NetRuntimeHandle, std::thread::JoinHandle<()>) {
+    // Bounded: engine -> network thread. The bound size is high enough
+    // for normal traffic; when it overflows (engine overproducing, network
+    // thread blocked), the caller sees `NetError::Backpressure` per the
+    // Stable-tier invariant (5h §Sending).
+    let (cmd_tx, cmd_rx) = flume::bounded::<NetCommand>(4096);
+    let shared = Arc::new(RuntimeShared {
+        cmd_tx,
+        decoders: Mutex::new(HashMap::new()),
+        inboxes: Mutex::new(HashMap::new()),
+        event_buffer: Mutex::new(Vec::new()),
+        next_engine_id: std::sync::atomic::AtomicU64::new(1),
+        #[cfg(feature = "tap")]
+        tap: Mutex::new(None),
+    });
+    let handle = NetRuntimeHandle {
+        inner: shared.clone(),
+    };
+
+    let driver_shared = shared.clone();
+    let join = std::thread::Builder::new()
+        .name("acacia-net".into())
+        .spawn(move || {
+            let mut driver = NetDriver::new(transport, cmd_rx, driver_shared);
+            // Pump until the command queue is closed (engine dropped).
+            loop {
+                if !driver.pump() {
+                    break;
+                }
+                // Sleep briefly so we don't burn CPU on an idle network.
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        })
+        .expect("spawn network thread");
+
+    (handle, join)
+}
+
+/// Variant that runs the driver on the *engine* thread (single-threaded
+/// pump). Used by `examples/smoke.rs` for clean shutdown without busy-
+/// looping a real OS thread. Returns a closure the caller pumps each tick.
+pub(crate) fn local<T: Transport + Send + 'static>(
+    transport: T,
+) -> (NetRuntimeHandle, Box<dyn FnMut() + Send>) {
+    // Bounded: engine -> network thread. The bound size is high enough
+    // for normal traffic; when it overflows (engine overproducing, network
+    // thread blocked), the caller sees `NetError::Backpressure` per the
+    // Stable-tier invariant (5h §Sending).
+    let (cmd_tx, cmd_rx) = flume::bounded::<NetCommand>(4096);
+    let shared = Arc::new(RuntimeShared {
+        cmd_tx,
+        decoders: Mutex::new(HashMap::new()),
+        inboxes: Mutex::new(HashMap::new()),
+        event_buffer: Mutex::new(Vec::new()),
+        next_engine_id: std::sync::atomic::AtomicU64::new(1),
+        #[cfg(feature = "tap")]
+        tap: Mutex::new(None),
+    });
+    let handle = NetRuntimeHandle {
+        inner: shared.clone(),
+    };
+    let mut driver = NetDriver::new(transport, cmd_rx, shared);
+    let pumper: Box<dyn FnMut() + Send> = Box::new(move || {
+        driver.pump();
+    });
+    (handle, pumper)
+}
+
+/// Internal type used by the driver's address book; exported because
+/// `NetCommand` references it.
+type _NetCommandType = NetCommand;
+
+impl std::fmt::Debug for NetCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NetCommand::Listen(a) => write!(f, "Listen({a})"),
+            NetCommand::Connect { addr, .. } => write!(f, "Connect({addr})"),
+            NetCommand::Disconnect(c) => write!(f, "Disconnect({c:?})"),
+            NetCommand::Send {
+                conn,
+                channel,
+                bytes,
+            } => {
+                write!(
+                    f,
+                    "Send(conn={conn:?}, ch={channel:?}, {} bytes)",
+                    bytes.len()
+                )
+            }
+            NetCommand::Broadcast { channel, bytes } => {
+                write!(f, "Broadcast(ch={channel:?}, {} bytes)", bytes.len())
+            }
+        }
+    }
+}
