@@ -13,15 +13,22 @@
 
 #![cfg(feature = "authority")]
 
+#[cfg(feature = "insecure-skip-verify")]
 use std::net::SocketAddr;
+#[cfg(feature = "insecure-skip-verify")]
 use std::sync::Arc;
+#[cfg(feature = "insecure-skip-verify")]
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "insecure-skip-verify")]
 use acacia_app::App;
 use acacia_ecs::{LocalTransform, World};
+#[cfg(feature = "insecure-skip-verify")]
 use acacia_net::{
-    core::plugin::TransportChoice, AuthHandler, AuthResult, ConnectionId, Health, Net, NetEvent,
-    NetPlugin, NetworkOwner, RejectReason, ValidationBaseline, ValidatorRegistry, Velocity,
+    core::plugin::TransportChoice, AuthHandler, AuthResult, Net, NetEvent, NetPlugin, RejectReason,
+};
+use acacia_net::{
+    ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity,
 };
 use glam::Vec3;
 
@@ -201,17 +208,22 @@ fn velocity_over_cap_is_clamped() {
 // ---------------------------------------------------------------------------
 
 /// Always-reject auth handler used in the reject test.
+#[cfg(feature = "insecure-skip-verify")]
 struct AlwaysReject;
+#[cfg(feature = "insecure-skip-verify")]
 impl AuthHandler for AlwaysReject {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> AuthResult {
         AuthResult::Reject(RejectReason::new("test policy: deny all"))
     }
 }
 
+#[cfg(feature = "insecure-skip-verify")]
 fn addr(port: u16) -> SocketAddr {
     format!("127.0.0.1:{port}").parse().unwrap()
 }
 
+// W9 S-C1: uses `QuicClientInsecure`; gate behind feature.
+#[cfg(feature = "insecure-skip-verify")]
 #[test]
 fn auth_reject_closes_connection_before_connected_event() {
     // Server: real QUIC, AlwaysReject auth handler.
@@ -224,10 +236,11 @@ fn auth_reject_closes_connection_before_connected_event() {
     server.add_plugin(server_plugin);
     server.run_once();
 
-    // Client: real QUIC, no auth.
+    // Client: real QUIC, no auth. W9 S-C1: the server presents a
+    // generated self-signed cert; use the insecure client variant.
     let mut client = App::new();
     let client_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClient)
+        .transport(TransportChoice::QuicClientInsecure)
         .same_thread();
     client.add_plugin(client_plugin);
     client.run_once();

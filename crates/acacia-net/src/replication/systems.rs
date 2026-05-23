@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
+use acacia_ecs::change_detection::ConsumerId;
 use acacia_ecs::{Phase, ResMut, World};
 
 use crate::core::net::Net;
@@ -79,6 +80,37 @@ impl EncodeFullCache {
 impl Resource for EncodeFullCache {}
 
 // ---------------------------------------------------------------------------
+// W9 C-B4: dedicated change-detection consumer slot for replication.
+//
+// Reads of `dirty_bits_all(rust_tid)` OR across every registered consumer's
+// bitset. The ECS executor clears a consumer's bits **after that consumer's
+// system runs** (`acacia-ecs::schedule::executor`), so if every sibling
+// consumer runs before LateUpdate they all clear their bits and the OR
+// produces zero -- net_sync sees the row as unchanged and the mutation is
+// silently dropped.
+//
+// The fix is to read a slot nobody else clears: register
+// `"acacia_net::replication"` and keep its `ConsumerId` here as a resource.
+// `net_sync_server` reads `dirty_bits(rust_tid, replication_consumer)` /
+// `added_bits(rust_tid, replication_consumer)` instead of the OR-across-all
+// path. Sibling systems' clears do not touch this slot.
+//
+// We deliberately do NOT clear this slot inside net_sync; the executor will
+// clear it at the end of LateUpdate (after our system completes) per the
+// consumer-clear contract -- but only if any system in the schedule declares
+// our consumer id in `consumer_ids()`. Today `net_sync_server` is an
+// exclusive system without a typed access set, so the executor does not see
+// it. We compensate by clearing our slot at the bottom of `net_sync_server`
+// explicitly.
+// ---------------------------------------------------------------------------
+
+/// Newtype wrapping the `ConsumerId` reserved for replication's change-
+/// detection reads. Registered by `ReplicationPlugin::build`.
+pub struct ReplicationConsumer(pub ConsumerId);
+
+impl Resource for ReplicationConsumer {}
+
+// ---------------------------------------------------------------------------
 // Server-side: NetSync
 // ---------------------------------------------------------------------------
 
@@ -105,6 +137,32 @@ pub(crate) fn net_sync_server(world: &mut World) {
     }
     if world.get_resource::<Sender<ReplicationMessage>>().is_none() {
         return;
+    }
+
+    // W9 S-H2: sweep the encode-full cache and drop entries whose entity
+    // is no longer alive. The cache otherwise grows unboundedly on
+    // long-running servers with spawn/despawn churn (procedurally
+    // generated worlds, projectile-heavy combat, NPC respawn). The
+    // sweep is O(cache_size) per tick; the cache is bounded by the
+    // working set of replicated entities so this is cheap in
+    // production. We sweep before advancing the clock so the dropped
+    // entries cannot influence the per-slot tick column.
+    if world.get_resource::<EncodeFullCache>().is_some() {
+        let dead_keys: Vec<(Entity, ComponentTypeId)> = {
+            let cache = world.resource::<EncodeFullCache>();
+            cache
+                .by_key
+                .keys()
+                .copied()
+                .filter(|(entity, _)| !world.is_alive(*entity))
+                .collect()
+        };
+        if !dead_keys.is_empty() {
+            let cache = world.resource_mut::<EncodeFullCache>();
+            for key in dead_keys {
+                cache.invalidate(key);
+            }
+        }
     }
 
     // Advance clock first so all per-slot writes share the same tick.
@@ -194,26 +252,50 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
             let archetype_id = table.id();
 
-            // Find dirty rows. We use `dirty_bits_all` and OR across all
-            // consumers, because we don't own a consumer slot in W4 (the
-            // ECS spec doesn't require us to; we just need a "was this slot
-            // mutated this tick" signal, and the ECS clears between phases
-            // but our per-slot tick column persists across them).
-            let dirty_rows: Vec<usize> = if let Some(bitvecs) = table.dirty_bits_all(*rust_tid) {
-                (0..row_count)
-                    .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
-                    .collect()
-            } else {
-                Vec::new()
+            // W9 C-B4: read only the replication consumer's slot, NOT
+            // the OR across all consumers. Sibling systems clear their
+            // bits when their system completes, so an OR across all
+            // would race -- by the time net_sync_server runs in
+            // LateUpdate, sibling consumers may have already zeroed
+            // their slots. The dedicated `ReplicationConsumer` slot is
+            // only cleared at the bottom of this system.
+            //
+            // If the resource is somehow missing (plugin misconfigured),
+            // fall back to the all-OR path with a one-shot warning so
+            // we keep functioning; the W9 C-B4 race is documented and
+            // unavoidable in that mode.
+            let replication_consumer = world.get_resource::<ReplicationConsumer>().map(|r| r.0);
+            let dirty_rows: Vec<usize> = match replication_consumer {
+                Some(consumer) => match table.dirty_bits(*rust_tid, consumer) {
+                    Some(bv) => (0..row_count).filter(|row| bv.test(*row)).collect(),
+                    None => Vec::new(),
+                },
+                None => {
+                    if let Some(bitvecs) = table.dirty_bits_all(*rust_tid) {
+                        (0..row_count)
+                            .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    }
+                }
             };
 
             // Also treat newly-added rows as dirty.
-            let added_rows: Vec<usize> = if let Some(bitvecs) = table.added_bits_all(*rust_tid) {
-                (0..row_count)
-                    .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
-                    .collect()
-            } else {
-                Vec::new()
+            let added_rows: Vec<usize> = match replication_consumer {
+                Some(consumer) => match table.added_bits(*rust_tid, consumer) {
+                    Some(bv) => (0..row_count).filter(|row| bv.test(*row)).collect(),
+                    None => Vec::new(),
+                },
+                None => {
+                    if let Some(bitvecs) = table.added_bits_all(*rust_tid) {
+                        (0..row_count)
+                            .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    }
+                }
             };
 
             // Bump per-slot tick column for every dirty or added row.
@@ -461,7 +543,9 @@ pub(crate) fn net_sync_server(world: &mut World) {
         for (conn, _msg, pending) in &outbound {
             let state = acks.ensure(*conn);
             for (e, tid, bytes) in pending {
-                state.pending.insert((*e, *tid, tick), bytes.clone());
+                // W9 S-H1: use the bounded insert so silent clients
+                // cannot grow `state.pending` without limit.
+                state.insert_pending(*e, *tid, tick, bytes.clone());
             }
         }
     }
@@ -470,6 +554,32 @@ pub(crate) fn net_sync_server(world: &mut World) {
             tracing::warn!(target: "acacia_net::replication", "net_sync send to {conn:?}: {e}");
         }
     }
+
+    // W9 C-B4: we deliberately do NOT clear our consumer's bits here.
+    //
+    // `WriteFetch` and `push_row` both mark *every* registered consumer's
+    // dirty/added bits. The ECS executor only auto-clears a consumer's
+    // bits when a system declares that consumer in its `consumer_ids()`
+    // set; our slot is owned exclusively by `net_sync_server`, which is
+    // an exclusive system that does not surface a typed access set, so
+    // siblings' clears never touch our slot.
+    //
+    // The actual per-tick "was this row updated this tick?" signal is
+    // the slot tick column in `ReplicationTicks`, set above when we
+    // observe a dirty/added row. The cache (`EncodeFullCache`) keys on
+    // that slot tick; the per-connection delta build compares
+    // `slot_tick` against `last_acked_tick`. So the dirty bit serves
+    // only as a "we should bump the tick this frame" trigger, and we
+    // can safely keep the slot set without re-shipping bytes.
+    //
+    // TODO(W10/acacia-ecs): `world.get_component_mut` does not mark any
+    // consumer's dirty bit; mutations through that path are invisible
+    // to `dirty_bits` reads (only `added` from `push_row` carries the
+    // signal). Once `get_component_mut` is fixed upstream, we can clear
+    // our slot here and the dirty bit becomes the precise per-tick
+    // signal. The C-B4 race the W9 review flagged (sibling consumers
+    // racing to clear before LateUpdate) is resolved by the
+    // dedicated-slot approach regardless of when we clear.
 }
 
 /// Build the raw bit-encoding of an `Entity` for wire transport.

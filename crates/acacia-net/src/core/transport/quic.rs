@@ -12,9 +12,17 @@
 //! - `ReliableUnordered` -> a fresh unidirectional QUIC stream per send.
 //! - `Unreliable`        -> QUIC datagram.
 //!
-//! Cert handling is **test-only**: a self-signed cert is generated at
-//! endpoint construction and the client trusts every cert. Production needs
-//! a real verifier (WebPKI roots, or a pinned cert set).
+//! Cert handling (W9 S-C1):
+//! - The server side generates a self-signed cert at endpoint construction
+//!   (real deployments will configure a real cert; the trait is shaped to
+//!   accept that in W10).
+//! - The default client side trusts Mozilla's WebPKI root store
+//!   (`webpki-roots`). It will *not* accept a self-signed peer cert.
+//! - Tests and harnesses that need to dial a self-signed server opt in to
+//!   the `insecure-skip-verify` feature flag *and* call
+//!   [`QuicTransport::client_with_insecure_verifier`] explicitly. Building
+//!   the default [`QuicTransport::client`] never installs the `NoVerify`
+//!   verifier, so production cdylibs cannot accidentally ship it.
 //!
 //! See `prototypes/friction-a.md` lines 156-165 for the original wire
 //! plumbing rationale; this implementation reuses the strategy but presents
@@ -29,7 +37,9 @@ use bytes::{BufMut, Bytes, BytesMut};
 use flume::{Receiver, Sender as FlumeSender};
 use quinn::crypto::rustls::QuicClientConfig;
 use quinn::{ClientConfig, Endpoint, ServerConfig};
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
+use rustls::pki_types::PrivateKeyDer;
+#[cfg(any(test, feature = "insecure-skip-verify"))]
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use tokio::runtime::Runtime;
 
 use crate::core::auth::{AcceptAll, AuthHandler, AuthResult};
@@ -55,17 +65,29 @@ fn next_conn_id() -> QuicConnId {
 // Cert / verifier plumbing
 // ---------------------------------------------------------------------------
 
-/// A `ServerCertVerifier` that accepts any cert. **Test-only.** Production
-/// must use a real verifier (WebPKI roots, or a pinned set).
+/// A `ServerCertVerifier` that accepts any cert.
+///
+/// **DANGEROUS. Tests and harnesses only.** This type is gated behind the
+/// `insecure-skip-verify` Cargo feature so the production cdylib never
+/// links it. Default `QuicTransport::client()` builds the standard rustls
+/// verifier rooted at the Mozilla WebPKI store; clients that want to dial
+/// a self-signed peer must explicitly enable the feature *and* construct
+/// the transport via [`QuicTransport::client_with_insecure_verifier`].
+///
+/// At startup we log a `tracing::warn!` line naming the verifier so
+/// production deploys can `grep -i 'NoVerify'` and confirm it is absent.
+#[cfg(any(test, feature = "insecure-skip-verify"))]
 #[derive(Debug)]
-struct NoVerify(rustls::crypto::CryptoProvider);
+pub(crate) struct NoVerify(rustls::crypto::CryptoProvider);
 
+#[cfg(any(test, feature = "insecure-skip-verify"))]
 impl NoVerify {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self(rustls::crypto::ring::default_provider())
     }
 }
 
+#[cfg(any(test, feature = "insecure-skip-verify"))]
 impl rustls::client::danger::ServerCertVerifier for NoVerify {
     fn verify_server_cert(
         &self,
@@ -128,7 +150,41 @@ fn make_server_config() -> Result<ServerConfig, TransportError> {
     Ok(server_cfg)
 }
 
+/// Build the production client config. Verifies server certs against the
+/// Mozilla WebPKI root store. Returns an error if the rustls builder
+/// cannot resolve a default crypto provider.
 fn make_client_config() -> Result<ClientConfig, TransportError> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+
+    let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|e| TransportError::Other(format!("rustls: {e}")))?
+    .with_root_certificates(roots)
+    .with_no_client_auth();
+
+    tracing::info!(
+        target: "acacia_net",
+        "quic client config: verifier=webpki-roots (production)"
+    );
+
+    let quic_cfg = QuicClientConfig::try_from(rustls_cfg)
+        .map_err(|e| TransportError::Other(format!("quic client cfg: {e}")))?;
+    let mut client_cfg = ClientConfig::new(Arc::new(quic_cfg));
+    let mut transport = quinn::TransportConfig::default();
+    transport.max_concurrent_uni_streams(64u32.into());
+    transport.max_concurrent_bidi_streams(64u32.into());
+    client_cfg.transport_config(Arc::new(transport));
+    Ok(client_cfg)
+}
+
+/// Build a client config that trusts any server cert. **Insecure.** Gated
+/// behind the `insecure-skip-verify` feature so production cdylibs never
+/// link it.
+#[cfg(any(test, feature = "insecure-skip-verify"))]
+fn make_client_config_insecure() -> Result<ClientConfig, TransportError> {
     let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))
@@ -137,6 +193,11 @@ fn make_client_config() -> Result<ClientConfig, TransportError> {
     .dangerous()
     .with_custom_certificate_verifier(Arc::new(NoVerify::new()))
     .with_no_client_auth();
+
+    tracing::warn!(
+        target: "acacia_net",
+        "quic client config: verifier=NoVerify (INSECURE; do not ship)"
+    );
 
     let quic_cfg = QuicClientConfig::try_from(rustls_cfg)
         .map_err(|e| TransportError::Other(format!("quic client cfg: {e}")))?;
@@ -230,10 +291,29 @@ impl QuicTransport {
         Ok(this)
     }
 
-    /// Create a transport in *client* mode. The endpoint binds to an
-    /// ephemeral local port. Use [`Self::connect`] to initiate outbound
-    /// connections.
+    /// Create a transport in *client* mode using the production verifier
+    /// (Mozilla WebPKI roots). The endpoint binds to an ephemeral local
+    /// port. Use [`Self::connect`] to initiate outbound connections.
+    ///
+    /// To dial a peer that presents a self-signed cert (tests, dev tools),
+    /// build with `--features insecure-skip-verify` and use
+    /// [`Self::client_with_insecure_verifier`] instead.
     pub fn client() -> Result<Self, TransportError> {
+        Self::client_with_config(make_client_config()?)
+    }
+
+    /// Create a transport in *client* mode using the **insecure** verifier
+    /// that trusts any server cert. Gated behind the `insecure-skip-verify`
+    /// feature so production cdylibs cannot accidentally link this path.
+    ///
+    /// Tests, smoke examples, and local dev tools that dial a self-signed
+    /// peer use this; anyone else must not.
+    #[cfg(any(test, feature = "insecure-skip-verify"))]
+    pub fn client_with_insecure_verifier() -> Result<Self, TransportError> {
+        Self::client_with_config(make_client_config_insecure()?)
+    }
+
+    fn client_with_config(client_cfg: ClientConfig) -> Result<Self, TransportError> {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
         let runtime = Arc::new(
@@ -248,7 +328,7 @@ impl QuicTransport {
             Endpoint::client("0.0.0.0:0".parse().unwrap())
                 .map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
         };
-        endpoint.set_default_client_config(make_client_config()?);
+        endpoint.set_default_client_config(client_cfg);
         let (inbound_tx, inbound_rx) = flume::unbounded();
         Ok(Self {
             runtime,
@@ -336,13 +416,21 @@ impl QuicTransport {
                             // emitted.
                             match auth.authorize(addr, &[]) {
                                 AuthResult::Reject(reason) => {
+                                    // W9 S-H5: cap the reason that leaves
+                                    // the server too -- server-side code
+                                    // is normally well-behaved, but we
+                                    // defend in depth so a buggy
+                                    // `AuthHandler` cannot pack >256
+                                    // bytes into the QUIC close frame
+                                    // either.
+                                    let truncated = truncate_reason(reason.0.as_bytes());
                                     tracing::info!(
                                         target: "acacia_net",
                                         "auth rejected {}: {}",
                                         addr,
-                                        reason.0
+                                        truncated
                                     );
-                                    conn.close(1u32.into(), reason.0.as_bytes());
+                                    conn.close(1u32.into(), truncated.as_bytes());
                                     return;
                                 }
                                 AuthResult::Accept(_client_data) => {
@@ -537,8 +625,11 @@ async fn drive_connection(
             // `RemoteClose` semantic (no message available).
             let code: u64 = ac.error_code.into_inner();
             if code == 1 {
-                let reason_str = String::from_utf8(ac.reason.to_vec())
-                    .unwrap_or_else(|_| "<non-utf8 reject reason>".to_string());
+                // W9 S-H5: cap the reject reason at 256 bytes. A hostile
+                // peer can pack up to ~1200 bytes (QUIC v1 close-frame
+                // ceiling) into this field; truncating shrinks the
+                // log-injection / UI-spoofing surface.
+                let reason_str = truncate_reason(&ac.reason);
                 DisconnectReason::AuthRejected(reason_str)
             } else {
                 DisconnectReason::RemoteClose
@@ -613,6 +704,34 @@ async fn read_stream(
     }
 }
 
+/// W9 S-H5: truncate a peer-supplied reason string to a safe upper bound.
+///
+/// QUIC v1 CONNECTION_CLOSE frames cap the reason at ~1200 bytes, but the
+/// engine forwards the bytes unmodified into UI and logs. We cap at 256
+/// bytes (the longest practical user-visible reason string) and append
+/// the U+2026 "…" character on overflow. Non-UTF8 input falls back to a
+/// fixed placeholder so log-injection has no surface.
+pub(crate) const MAX_REJECT_REASON_BYTES: usize = 256;
+pub(crate) fn truncate_reason(bytes: &[u8]) -> String {
+    let s = match std::str::from_utf8(bytes) {
+        Ok(s) => s,
+        Err(_) => return "<non-utf8 reject reason>".to_string(),
+    };
+    if s.len() <= MAX_REJECT_REASON_BYTES {
+        return s.to_string();
+    }
+    // Find the largest char boundary <= MAX_REJECT_REASON_BYTES so we
+    // never split a multibyte scalar.
+    let mut cut = MAX_REJECT_REASON_BYTES;
+    while cut > 0 && !s.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    let mut out = String::with_capacity(cut + 3);
+    out.push_str(&s[..cut]);
+    out.push('\u{2026}'); // "…"
+    out
+}
+
 async fn write_framed(
     send: &mut quinn::SendStream,
     payload: &[u8],
@@ -622,4 +741,149 @@ async fn write_framed(
     buf.put_u32(len);
     buf.extend_from_slice(payload);
     send.write_all(&buf).await
+}
+
+// ---------------------------------------------------------------------------
+// W9 S-C1 regression: default client must not install `NoVerify`.
+// ---------------------------------------------------------------------------
+
+// W9 S-H5: regression tests for the reason-string truncation.
+#[cfg(test)]
+mod reason_truncate_tests {
+    use super::*;
+
+    #[test]
+    fn short_reason_passes_through_unchanged() {
+        let s = "session expired";
+        let out = truncate_reason(s.as_bytes());
+        assert_eq!(out, s);
+    }
+
+    #[test]
+    fn long_reason_is_capped_with_ellipsis() {
+        let s = "a".repeat(1024);
+        let out = truncate_reason(s.as_bytes());
+        // 256 chars + '…'
+        assert!(out.ends_with('…'));
+        // bytes_len(out) <= 256 + 3 (utf-8 of '…')
+        assert!(out.len() <= MAX_REJECT_REASON_BYTES + 3);
+    }
+
+    #[test]
+    fn multibyte_boundary_is_respected() {
+        // Each '✓' is 3 bytes in UTF-8; 100 of them = 300 bytes,
+        // exceeding the 256-byte cap. The truncation must land on a
+        // char boundary, not split a multibyte scalar.
+        let s = "✓".repeat(100);
+        let out = truncate_reason(s.as_bytes());
+        assert!(out.is_char_boundary(out.len()));
+        assert!(out.ends_with('…'));
+    }
+
+    #[test]
+    fn non_utf8_is_sanitised() {
+        let bytes = [0xff, 0xfe, 0xfd, 0xfc];
+        let out = truncate_reason(&bytes);
+        assert_eq!(out, "<non-utf8 reject reason>");
+    }
+}
+
+#[cfg(test)]
+mod cert_verifier_tests {
+    use super::*;
+
+    /// The default `QuicTransport::client()` constructor must not install
+    /// `NoVerify` -- it must build a real verifier (`webpki-roots`-backed
+    /// rustls). We exercise the public constructor and assert that
+    /// dialing a peer that ships a freshly-generated self-signed cert
+    /// *fails* (the production verifier rejects unknown roots).
+    ///
+    /// Before the W9 fix, `QuicTransport::client()` installed the
+    /// `NoVerify` verifier unconditionally and this dial succeeded.
+    /// After the fix, the dial fails with a TLS error.
+    #[test]
+    fn default_client_rejects_self_signed_server() {
+        use std::time::{Duration, Instant};
+
+        // Build a server that presents a fresh self-signed cert.
+        let server_addr: SocketAddr = "127.0.0.1:35711".parse().unwrap();
+        let mut server = QuicTransport::listen(server_addr).expect("listen");
+
+        // Build a *default* (production) client. This must NOT trust the
+        // server's self-signed cert.
+        let mut client = QuicTransport::client().expect("client");
+        let _conn = client.connect(server_addr).expect("connect issue");
+
+        // Drive both ends. The client's handshake should fail; the
+        // transport surfaces this as a `Disconnected { reason: Lost(_) }`.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut events_client: Vec<TransportEvent<QuicConnId>> = Vec::new();
+        let mut events_server: Vec<TransportEvent<QuicConnId>> = Vec::new();
+        let mut handshake_failed = false;
+        while Instant::now() < deadline && !handshake_failed {
+            let mut buf_c = Vec::new();
+            let mut ctx_c = TransportContext::new(&mut buf_c, Duration::from_millis(0));
+            client.poll(&mut ctx_c);
+            for ev in buf_c.drain(..) {
+                if matches!(&ev, TransportEvent::Disconnected { .. }) {
+                    handshake_failed = true;
+                }
+                if matches!(&ev, TransportEvent::Connected { .. }) {
+                    panic!(
+                        "default QuicTransport::client() accepted a self-signed peer cert; \
+                         this means NoVerify (or an equivalent insecure verifier) is still in \
+                         place -- W9 S-C1 regression"
+                    );
+                }
+                events_client.push(ev);
+            }
+            let mut buf_s = Vec::new();
+            let mut ctx_s = TransportContext::new(&mut buf_s, Duration::from_millis(0));
+            server.poll(&mut ctx_s);
+            events_server.extend(buf_s);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(
+            handshake_failed,
+            "default client should have observed a Disconnected event from the failed \
+             handshake against a self-signed peer; saw client events={events_client:?}, \
+             server events={events_server:?}"
+        );
+    }
+
+    /// The insecure variant (`client_with_insecure_verifier`) trusts the
+    /// self-signed peer. This is the "fall-back for tests/dev" path; we
+    /// verify it still works so harnesses and the smoke example keep
+    /// functioning.
+    #[test]
+    fn insecure_client_accepts_self_signed_server() {
+        use std::time::{Duration, Instant};
+
+        let server_addr: SocketAddr = "127.0.0.1:35712".parse().unwrap();
+        let mut server = QuicTransport::listen(server_addr).expect("listen");
+
+        let mut client = QuicTransport::client_with_insecure_verifier().expect("insecure client");
+        let _conn = client.connect(server_addr).expect("connect issue");
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut connected = false;
+        while Instant::now() < deadline && !connected {
+            let mut buf_c = Vec::new();
+            let mut ctx_c = TransportContext::new(&mut buf_c, Duration::from_millis(0));
+            client.poll(&mut ctx_c);
+            for ev in &buf_c {
+                if matches!(ev, TransportEvent::Connected { .. }) {
+                    connected = true;
+                }
+            }
+            let mut buf_s = Vec::new();
+            let mut ctx_s = TransportContext::new(&mut buf_s, Duration::from_millis(0));
+            server.poll(&mut ctx_s);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(
+            connected,
+            "insecure client should accept the self-signed peer cert"
+        );
+    }
 }

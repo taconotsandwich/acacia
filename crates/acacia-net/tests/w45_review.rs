@@ -378,14 +378,19 @@ fn replication_gates_through_interest_tracker() {
 // 4) AuthRejected reason surfaces on the client.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "insecure-skip-verify")]
 struct RejectWithReason(&'static str);
 
+#[cfg(feature = "insecure-skip-verify")]
 impl acacia_net::AuthHandler for RejectWithReason {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> acacia_net::AuthResult {
         acacia_net::AuthResult::Reject(acacia_net::RejectReason::new(self.0))
     }
 }
 
+// W9 S-C1: the client uses `QuicClientInsecure` so this test only
+// compiles + runs with `--features insecure-skip-verify`.
+#[cfg(feature = "insecure-skip-verify")]
 #[test]
 fn auth_reject_reason_surfaces_on_client_disconnect() {
     use std::time::{Duration, Instant};
@@ -405,8 +410,10 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
     server.run_once();
 
     let mut client = App::new();
+    // W9 S-C1: server uses a generated self-signed cert; opt in to the
+    // insecure verifier for this test only.
     let client_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClient)
+        .transport(TransportChoice::QuicClientInsecure)
         .same_thread();
     client.add_plugin(client_plugin);
     client.run_once();

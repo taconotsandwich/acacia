@@ -44,7 +44,15 @@ pub enum TransportChoice {
     /// Real QUIC, listening on the given address.
     QuicListen(std::net::SocketAddr),
     /// Real QUIC client (no listen address). Use `Net::connect` to dial.
+    /// Verifies server certs against Mozilla's WebPKI root store.
     QuicClient,
+    /// **Insecure** QUIC client that trusts any server cert. Tests,
+    /// harnesses, and dev tools only. Gated behind the
+    /// `insecure-skip-verify` feature so production cdylibs cannot link
+    /// it. See `QuicTransport::client_with_insecure_verifier` for the
+    /// full discussion (W9 S-C1).
+    #[cfg(any(test, feature = "insecure-skip-verify"))]
+    QuicClientInsecure,
     /// Loopback transport on a shared fabric. Tests / dogfood only.
     Loopback {
         fabric: LoopbackFabric,
@@ -302,6 +310,18 @@ fn make_runtime(
         }
         TransportChoice::QuicClient => {
             let t = QuicTransport::client().expect("QuicTransport::client failed");
+            if same_thread {
+                let (h, p) = runtime::local(t);
+                (h, Pumper::SameThread(p))
+            } else {
+                let (h, join) = runtime::spawn(t);
+                (h, Pumper::Background(join))
+            }
+        }
+        #[cfg(any(test, feature = "insecure-skip-verify"))]
+        TransportChoice::QuicClientInsecure => {
+            let t = QuicTransport::client_with_insecure_verifier()
+                .expect("QuicTransport::client_with_insecure_verifier failed");
             if same_thread {
                 let (h, p) = runtime::local(t);
                 (h, Pumper::SameThread(p))

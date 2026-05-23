@@ -37,6 +37,20 @@ fn cmp_tick(a: u32, b: u32) -> Ordering {
     }
 }
 
+/// W9 S-H1: cap the per-connection `pending` deque to bound memory growth
+/// against a client that never acks. At 60Hz with K=500 entities and one
+/// component at ~256 bytes baseline, an unbounded pending map would grow
+/// ~7.5MB/sec per silent connection (see W9 Security review H2).
+///
+/// 256 entries gives us roughly four ticks of headroom at K=64
+/// replicated rows per tick; beyond that we drop the oldest entries
+/// (ordered by tick, falling back to insertion order when ties exist),
+/// which forces the next ack to fall back to a full snapshot for the
+/// dropped (entity, component). That's a graceful degradation: silent
+/// clients pay re-ship costs proportional to their misbehaviour
+/// without OOMing the server.
+const MAX_PENDING_PER_CONN: usize = 256;
+
 /// State the server tracks per connected client.
 #[derive(Default)]
 pub struct ConnectionAckState {
@@ -53,12 +67,67 @@ pub struct ConnectionAckState {
     ///
     /// Storing the unacked bytes lets us avoid re-encoding on retransmit and
     /// gives us a precise "what did we last send" for the next delta.
+    ///
+    /// **W9 S-H1**: capped at [`MAX_PENDING_PER_CONN`] entries to bound
+    /// memory growth against clients that never ack. See
+    /// [`Self::insert_pending`].
     pub pending: HashMap<(Entity, ComponentTypeId, u32), Vec<u8>>,
 }
 
 impl ConnectionAckState {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// W9 S-H1: insert into `pending` while enforcing the
+    /// [`MAX_PENDING_PER_CONN`] cap. When full, drops the oldest entry
+    /// (smallest tick wins per the wraparound comparator). Dropped
+    /// entries lose their unacked baseline; the next sync for the same
+    /// (entity, component) will re-encode against the *currently
+    /// promoted* baseline (or fall back to a full snapshot if no
+    /// promoted baseline exists).
+    ///
+    /// Returns `true` when the new entry was inserted, `false` when it
+    /// was dropped immediately (because the cap was already full of
+    /// strictly newer entries -- vanishingly rare in practice).
+    pub fn insert_pending(
+        &mut self,
+        entity: Entity,
+        component: ComponentTypeId,
+        tick: u32,
+        bytes: Vec<u8>,
+    ) -> bool {
+        if self.pending.len() >= MAX_PENDING_PER_CONN {
+            // Find the oldest entry (smallest tick under wraparound
+            // semantics).
+            let oldest = self
+                .pending
+                .keys()
+                .copied()
+                .min_by(|a, b| cmp_tick(a.2, b.2));
+            if let Some(key) = oldest {
+                // If the incoming entry is strictly older than the
+                // oldest, drop it instead.
+                if matches!(cmp_tick(tick, key.2), Ordering::Less) {
+                    tracing::warn!(
+                        target: "acacia_net::replication",
+                        "W9 S-H1: incoming pending entry tick={tick} older than the oldest \
+                         retained ({}); dropping incoming",
+                        key.2
+                    );
+                    return false;
+                }
+                self.pending.remove(&key);
+                tracing::warn!(
+                    target: "acacia_net::replication",
+                    "W9 S-H1: pending cap reached ({MAX_PENDING_PER_CONN}); dropped oldest \
+                     entry (tick={})",
+                    key.2
+                );
+            }
+        }
+        self.pending.insert((entity, component, tick), bytes);
+        true
     }
 
     /// Promote any pending entries whose tick is <= `ack_tick` into the
@@ -211,6 +280,29 @@ mod tests {
         // is before 1, so 1's bytes are the baseline.
         assert_eq!(state.baselines.get(&(e, cid)), Some(&vec![0xbb; 4]));
         assert!(state.pending.is_empty());
+    }
+
+    // W9 S-H1: pending insertion respects the MAX_PENDING_PER_CONN cap
+    // and drops the oldest entry on overflow.
+    #[test]
+    fn insert_pending_caps_at_max_per_conn() {
+        let mut state = ConnectionAckState::new();
+        let e = Entity::new(0, 1);
+        let cid = ComponentTypeId(42);
+        // Fill the cap.
+        for t in 1..=MAX_PENDING_PER_CONN as u32 {
+            let inserted = state.insert_pending(e, cid, t, vec![t as u8]);
+            assert!(inserted, "tick={t} should have been inserted");
+        }
+        assert_eq!(state.pending.len(), MAX_PENDING_PER_CONN);
+        // One more push: oldest (tick=1) is evicted, new entry retained.
+        let inserted = state.insert_pending(e, cid, MAX_PENDING_PER_CONN as u32 + 1, vec![0xff]);
+        assert!(inserted);
+        assert_eq!(state.pending.len(), MAX_PENDING_PER_CONN);
+        assert!(!state.pending.contains_key(&(e, cid, 1)));
+        assert!(state
+            .pending
+            .contains_key(&(e, cid, MAX_PENDING_PER_CONN as u32 + 1)));
     }
 
     #[test]

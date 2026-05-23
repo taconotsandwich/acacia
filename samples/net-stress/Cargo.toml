@@ -16,7 +16,7 @@ path = "src/main.rs"
 acacia-app = { path = "../../crates/acacia-app" }
 acacia-ecs = { path = "../../crates/acacia-ecs" }
 acacia-core = { path = "../../crates/acacia-core" }
-acacia-net = { path = "../../crates/acacia-net" }
+acacia-net = { path = "../../crates/acacia-net", features = ["insecure-skip-verify"] }
 
 bincode = "1"
 serde = { version = "1", features = ["derive"] }

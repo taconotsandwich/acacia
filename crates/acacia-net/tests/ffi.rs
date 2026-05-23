@@ -408,9 +408,9 @@ fn double_register_with_different_channel_returns_conflict() {
 fn stub_entry_points_return_not_implemented() {
     let fabric = LoopbackFabric::new();
     let _app = boot_app(2501, &fabric);
-    // No world pointer needed: stubs return immediately.
-    let st = ffi::acacia_net_rpc_send(0, 0, 0, std::ptr::null(), 0);
-    assert_eq!(st, net_status::NotImplemented);
+    // W9 C-B1: `acacia_net_rpc_send` is no longer a stub; Single/All
+    // dispatch is wired. Owner/Others remain unimplemented (the FFI has
+    // no entity context). The other stubs are still pending W4c+.
     let st =
         ffi::acacia_net_authority_register_validator(0, std::ptr::null(), std::ptr::null_mut());
     assert_eq!(st, net_status::NotImplemented);
@@ -421,9 +421,261 @@ fn stub_entry_points_return_not_implemented() {
     assert_eq!(st, net_status::NotImplemented);
 }
 
+// W9 C-B1: `acacia_net_rpc_send` (Single) round-trips a payload through
+// the existing raw-bytes channel.
+#[test]
+fn rpc_send_single_round_trip() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2511, &fabric);
+    let mut client = boot_app(2512, &fabric);
+
+    let type_id = ProbeMsg::type_id().raw();
+    let channel = ChannelKind::ReliableOrdered as u8;
+
+    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+    assert_eq!(
+        ffi::acacia_net_register_recv(type_id, channel),
+        StatusCode::Ok as u32
+    );
+    clear_world_ptr();
+
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    assert_eq!(
+        ffi::acacia_net_register_send(type_id, channel),
+        StatusCode::Ok as u32
+    );
+    clear_world_ptr();
+
+    let _conn = client
+        .world
+        .resource::<Net>()
+        .connect(addr(2511))
+        .expect("connect");
+
+    for _ in 0..50 {
+        server.update();
+        client.update();
+    }
+    let conn = client
+        .world
+        .resource::<Net>()
+        .connections()
+        .first()
+        .copied()
+        .expect("client connected");
+
+    let msg = ProbeMsg {
+        seq: 1234,
+        text: "rpc-via-ffi".into(),
+    };
+    let payload = bincode::serialize(&msg).unwrap();
+
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    // target_kind = 0 (Single)
+    let st = unsafe {
+        ffi::acacia_net_rpc_send(type_id, 0, conn.0, payload.as_ptr(), payload.len() as i32)
+    };
+    assert_eq!(
+        st,
+        StatusCode::Ok as u32,
+        "rpc_send returned non-Ok status {st}; err='{}'",
+        read_error()
+    );
+    clear_world_ptr();
+
+    // Drain on the server side and assert the payload arrived.
+    let mut got_payload: Option<Vec<u8>> = None;
+    for _ in 0..200 {
+        server.update();
+        client.update();
+
+        set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+        let mut len_out: i32 = 0;
+        let st = ffi::acacia_net_inbox_len(type_id, &mut len_out);
+        assert_eq!(st, StatusCode::Ok as u32);
+        if len_out > 0 {
+            let mut records = [FfiRawIncoming {
+                from: 0,
+                channel: 0,
+                _pad: [0; 3],
+                payload_offset: 0,
+                payload_len: 0,
+                _reserved: 0,
+            }; 4];
+            let mut payload_buf = [0u8; 1024];
+            let mut count: i32 = 0;
+            let mut payload_used: i32 = 0;
+            let st = unsafe {
+                ffi::acacia_net_inbox_drain(
+                    type_id,
+                    records.as_mut_ptr(),
+                    records.len() as i32,
+                    payload_buf.as_mut_ptr(),
+                    payload_buf.len() as i32,
+                    &mut count,
+                    &mut payload_used,
+                )
+            };
+            assert_eq!(st, StatusCode::Ok as u32);
+            assert_eq!(count, 1);
+            let rec = records[0];
+            let off = rec.payload_offset as usize;
+            let n = rec.payload_len as usize;
+            got_payload = Some(payload_buf[off..off + n].to_vec());
+            clear_world_ptr();
+            break;
+        }
+        clear_world_ptr();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let got = got_payload.expect("server never received the RPC payload");
+    assert_eq!(got, payload);
+}
+
+// W9 C-B1: `acacia_net_rpc_send` rejects Owner/Others with NotImplemented
+// (entity context isn't available in the FFI; the C# generator must
+// pre-resolve to Single).
+#[test]
+fn rpc_send_owner_and_others_return_not_implemented() {
+    let fabric = LoopbackFabric::new();
+    let _app = boot_app(2521, &fabric);
+    let st = unsafe {
+        ffi::acacia_net_rpc_send(0, 2 /* Owner */, 0, std::ptr::null(), 0)
+    };
+    assert_eq!(st, net_status::NotImplemented);
+    let st = unsafe {
+        ffi::acacia_net_rpc_send(0, 3 /* Others */, 0, std::ptr::null(), 0)
+    };
+    assert_eq!(st, net_status::NotImplemented);
+    let st = unsafe {
+        ffi::acacia_net_rpc_send(0, 99 /* invalid */, 0, std::ptr::null(), 0)
+    };
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
+}
+
 // ---------------------------------------------------------------------------
-// 9. Invalid argument handling: null pointers, bad channels, etc.
+// W9 C-B2: local_client_id returns 0 on server and a non-zero id on client.
 // ---------------------------------------------------------------------------
+
+#[test]
+fn local_client_id_server_returns_zero_sentinel() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2701, &fabric);
+
+    // Call listen so `Net::is_server()` flips to true.
+    server
+        .world
+        .resource::<Net>()
+        .listen(addr(2701))
+        .expect("listen");
+
+    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+    let mut id: u64 = 9999;
+    let st = unsafe { ffi::acacia_net_local_client_id(&mut id) };
+    assert_eq!(st, StatusCode::Ok as u32);
+    assert_eq!(
+        id, 0,
+        "server-side local_client_id must return the 0 sentinel; got {id}"
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn local_client_id_client_returns_outbound_conn() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2711, &fabric);
+    let mut client = boot_app(2712, &fabric);
+
+    // Server side listen so the upstream link can be observed.
+    server
+        .world
+        .resource::<Net>()
+        .listen(addr(2711))
+        .expect("listen");
+
+    // Pre-conn: client has no outbound; FFI should return 0.
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    let mut id_pre: u64 = 0;
+    let st = unsafe { ffi::acacia_net_local_client_id(&mut id_pre) };
+    assert_eq!(st, StatusCode::Ok as u32);
+    assert_eq!(id_pre, 0, "client with no outbound link should report 0");
+    clear_world_ptr();
+
+    // Dial.
+    let _conn = client
+        .world
+        .resource::<Net>()
+        .connect(addr(2711))
+        .expect("connect");
+
+    // Pump until the link is up on the client side.
+    for _ in 0..200 {
+        server.update();
+        client.update();
+        if !client.world.resource::<Net>().connections().is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
+    let mut id_post: u64 = 0;
+    let st = unsafe { ffi::acacia_net_local_client_id(&mut id_post) };
+    assert_eq!(st, StatusCode::Ok as u32);
+    assert!(
+        id_post != 0,
+        "client with an outbound link should report a non-zero conn id; got {id_post}"
+    );
+    clear_world_ptr();
+}
+
+// ---------------------------------------------------------------------------
+// W9 C-B3: 10 concurrent `connect(addr)` calls return the same ConnectionId.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn connect_same_addr_returns_same_conn_id() {
+    let fabric = LoopbackFabric::new();
+    let _peer = fabric.endpoint(addr(2801));
+    let mut client = boot_app(2802, &fabric);
+
+    // First connect issues a dial.
+    let first = client
+        .world
+        .resource::<Net>()
+        .connect(addr(2801))
+        .expect("first connect");
+
+    // 9 more sequential connects to the same address while the first is
+    // in flight must all dedup to the same id.
+    for i in 1..10 {
+        let id = client
+            .world
+            .resource::<Net>()
+            .connect(addr(2801))
+            .expect("repeat connect");
+        assert_eq!(
+            id, first,
+            "connect attempt #{i} must dedup to the initial id; got {id:?} vs first {first:?}"
+        );
+    }
+
+    // After the dial completes (Connected event), the pending_dial entry
+    // is cleared and a fresh connect to the same address dials again.
+    for _ in 0..200 {
+        client.update();
+        if !client.world.resource::<Net>().connections().is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    // The connection is now live. A repeat connect is allowed to either
+    // (a) dedup-by-conn (existing entry is gone, so a fresh dial is fine)
+    // or (b) dedup-by-pending if a new pending entry was just installed.
+    // Either way the spec is "in-flight dial is deduped"; once the dial
+    // completes, the policy becomes the caller's problem.
+    let _ = client.world.resource::<Net>().connect(addr(2801));
+}
 
 #[test]
 fn invalid_channel_kind_returns_invalid_argument() {

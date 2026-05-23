@@ -721,8 +721,10 @@ fn run_client(cli: &Cli) -> Result<(), String> {
     let client_index = cli.client_index;
 
     let mut app = App::new();
+    // W9 S-C1: net-stress dials a peer with a self-signed cert; opt in to
+    // the insecure verifier explicitly.
     let plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClient)
+        .transport(TransportChoice::QuicClientInsecure)
         .same_thread();
 
     let rep = ReplicationPlugin::client(&plugin);

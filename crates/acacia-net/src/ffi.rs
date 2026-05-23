@@ -853,20 +853,87 @@ fn parse_addr(addr_ptr: *const u8, addr_len: i32) -> Result<SocketAddr, u32> {
 // closures that don't bridge cleanly. W4c will fill them in once the C#
 // source generator knows what shape it wants on the Rust side.
 
-/// **STUB.** Forward an RPC to the routing target.
+/// Forward an RPC payload to one or more peers.
 ///
-/// Source generator wiring (W4c). Today this returns
-/// `net_status::NotImplemented`.
+/// `target_kind` encodes the `RpcTarget` discriminant emitted by the C#
+/// source generator:
+/// - `0` (Single): send to `target_conn` only.
+/// - `1` (All): broadcast to every connected peer.
+/// - `2` (Owner): not resolvable from FFI today; the source generator
+///   must pre-resolve `Owner` to a `ClientId` and pass `target_kind = 0`
+///   (`Single`). Returns `NotImplemented` if invoked.
+/// - `3` (Others): same as `Owner`; not resolvable from FFI today.
+///   The C# generator must call with `target_kind = 1` and a managed-side
+///   filter, or resolve to a `Single` per recipient.
+///
+/// Channel kind is always `ReliableOrdered` for RPCs (consistent with
+/// the W6 spec: RPCs are reliable + ordered relative to other RPCs on
+/// the same wire id). If the caller needs a different kind they should
+/// use `acacia_net_send_bytes` directly.
+///
+/// W9 C-B1: prior to W9 this returned `NotImplemented` unconditionally.
+///
+/// # Safety
+///
+/// `bytes_ptr` must point to a readable buffer of length `bytes_len`
+/// (or be null if `bytes_len == 0`).
 #[no_mangle]
-pub extern "C" fn acacia_net_rpc_send(
-    _type_id: u64,
-    _target_kind: u8,
-    _target_conn: u64,
-    _bytes_ptr: *const u8,
-    _bytes_len: i32,
+pub unsafe extern "C" fn acacia_net_rpc_send(
+    type_id: u64,
+    target_kind: u8,
+    target_conn: u64,
+    bytes_ptr: *const u8,
+    bytes_len: i32,
 ) -> u32 {
-    set_last_error("acacia_net_rpc_send: pending W4c source generator wiring");
-    net_status::NotImplemented
+    if bytes_len < 0 {
+        return status_invalid("bytes_len is negative");
+    }
+    let payload: &[u8] = if bytes_len == 0 {
+        &[]
+    } else if bytes_ptr.is_null() {
+        return status_invalid("bytes_ptr is null but bytes_len > 0");
+    } else {
+        unsafe { std::slice::from_raw_parts(bytes_ptr, bytes_len as usize) }
+    };
+    // RPCs always use ReliableOrdered. The C# generator that calls this
+    // assumes RPCs preserve issue order; see `RpcTarget` in
+    // `dotnet/Acacia/Engine/NetworkingAttributes.cs` and the wire
+    // expectations documented in W6.
+    let channel = ChannelKind::ReliableOrdered;
+    let type_id = MessageTypeId(type_id);
+
+    match target_kind {
+        0 /* Single */ => {
+            match with_net(|net| {
+                net.send_raw(ConnectionId(target_conn), type_id, channel, payload)
+                    .map_err(map_net_error)
+            }) {
+                Ok(()) => status_ok(),
+                Err(c) => c,
+            }
+        }
+        1 /* All */ => {
+            match with_net(|net| {
+                net.broadcast_raw(type_id, channel, payload)
+                    .map_err(map_net_error)
+            }) {
+                Ok(()) => status_ok(),
+                Err(c) => c,
+            }
+        }
+        2 /* Owner */ | 3 /* Others */ => {
+            // The FFI does not know which entity this RPC is associated
+            // with; resolving the owner requires an Entity context the
+            // source generator must pre-resolve. Document and surface
+            // `NotImplemented` so the C# bridge reports a clean status.
+            set_last_error(
+                "acacia_net_rpc_send: Owner/Others target requires the source generator to \
+                 pre-resolve to a Single ClientId; the FFI has no entity context",
+            );
+            net_status::NotImplemented
+        }
+        _ => status_invalid("invalid target_kind (expected 0=Single, 1=All, 2=Owner, 3=Others)"),
+    }
 }
 
 /// **STUB.** Register a C# validator for a component type id.
@@ -1041,23 +1108,30 @@ pub unsafe extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
     status_ok()
 }
 
-/// W8.5 fix A8: read the local "client id" the runtime uses to refer to
-/// this app's network identity.
+/// W8.5 fix A8 / W9 C-B2: read the local "client id" the runtime uses
+/// to refer to this app's network identity.
 ///
-/// On a *server*, the local app does not have a peer connection that
-/// refers back to itself; this returns `0`. The C# bridge treats `0` as
-/// "I am the server" and gates `IsOwner` accordingly.
+/// Semantics:
+/// - On a **server** (i.e. `Net::listen` has been called on this app),
+///   the local app does not have a peer connection that refers back to
+///   itself; this returns `0` (`ClientId::None` on the C# side). The C#
+///   bridge treats `0` as "I am the server" and gates
+///   `NetworkIdentity.IsOwner` accordingly.
+/// - On a **client** with at least one outbound connection, this
+///   returns the engine-side `ConnectionId` of the first such link.
+///   That id is what the server uses when it sends
+///   `ClientRpc(target: Owner)` to this client; the C# bridge compares
+///   it against `NetworkIdentity.Owner.Raw`.
+/// - On a client that has not yet established any connection, this
+///   returns `0`. Callers expecting a real id should retry after
+///   observing `NetEvent::Connected`.
 ///
-/// On a *client* that has dialed exactly one peer (the server), this
-/// returns the engine-side `ConnectionId` of that link, which is what
-/// the server uses when it sends a `ClientRpc(target: Owner)` to this
-/// client. The C# bridge compares this against
-/// `NetworkIdentity.Owner.Raw` to decide local ownership.
-///
-/// Clients with multiple outbound connections (rare, e.g. a peer-to-peer
-/// host that also dials a separate match-making server) get the
-/// first-known connection id. The contract is intentionally simple:
-/// the spec's primary use-case is server/client.
+/// Prior to W9 the implementation returned the first remote client's
+/// id on a server (the server's connection list contains *remote*
+/// peers), causing `IsOwner` to spuriously match the first connected
+/// client. W9 C-B2 carries an explicit `is_server` flag on the `Net`
+/// resource (set when `listen` succeeds) and short-circuits to `0` for
+/// that case.
 ///
 /// # Safety
 ///
@@ -1068,11 +1142,14 @@ pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
         return status_invalid("out_conn is null");
     }
     match with_net(|net| {
+        if net.is_server() {
+            // Server: no peer link to ourselves; the sentinel is 0
+            // (ClientId::None on the C# side).
+            return Ok(0u64);
+        }
+        // Client: the first known outbound connection is the upstream
+        // server link. `0` means "not yet connected".
         let conns = net.connections();
-        // First-known connection serves as the local client id on a
-        // client (the upstream link to the server). On a server, the
-        // local app does not appear in its own connection list -- those
-        // are remote peers -- so we return 0.
         Ok(conns.first().map(|c| c.0).unwrap_or(0))
     }) {
         Ok(raw) => {

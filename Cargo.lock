@@ -468,6 +468,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "webpki-roots",
  "xxhash-rust",
 ]
 

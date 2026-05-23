@@ -67,6 +67,16 @@ pub(crate) struct NetState {
     by_wire_channel: HashMap<MessageTypeId, ChannelKind>,
     /// All currently-known connections.
     connections: Vec<ConnectionId>,
+    /// W9 C-B2: set to `true` once `Net::listen` has been called. The
+    /// FFI's `acacia_net_local_client_id` uses this to return the
+    /// "I am the server" sentinel (`ClientId::None == 0`) rather than
+    /// the first remote client's id.
+    is_server: bool,
+    /// W9 C-B3: per-address dedup map. A repeat `connect(addr)` while a
+    /// previous dial is still in flight returns the same `ConnectionId`
+    /// (instead of issuing a parallel dial). Cleared when the
+    /// connection transitions to `Connected` or terminally fails.
+    pending_dials: HashMap<SocketAddr, ConnectionId>,
 }
 
 /// Engine-facing handle for the network.
@@ -89,14 +99,39 @@ impl Net {
     /// as `NetEvent::Error` (failed) or implicitly via subsequent
     /// `Connected` events.
     pub fn listen(&self, addr: SocketAddr) -> Result<(), NetError> {
+        // W9 C-B2: mark this app as the server side so the FFI's
+        // `local_client_id` knows to return `ClientId::None` rather than
+        // the first remote connection's id.
+        {
+            let mut st = self.state.lock().expect("net state poisoned");
+            st.is_server = true;
+        }
         self.runtime.send(NetCommand::Listen(addr))
     }
 
     /// Initiate a connection to `addr`. Returns a `ConnectionId` immediately
     /// (the actual handshake completes asynchronously and surfaces as
     /// `NetEvent::Connected`).
+    ///
+    /// **Idempotency (W9 C-B3):** if a previous `connect(addr)` issued
+    /// the same `addr` has not yet resolved (no `Connected` /
+    /// `Disconnected` / `Error` event observed for the connection), this
+    /// returns the previously-issued `ConnectionId`. This prevents
+    /// reconnect loops from accumulating parallel dials.
     pub fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
-        self.runtime.connect(addr)
+        // W9 C-B3: check the pending-dial map first.
+        {
+            let st = self.state.lock().expect("net state poisoned");
+            if let Some(existing) = st.pending_dials.get(&addr) {
+                return Ok(*existing);
+            }
+        }
+        let conn = self.runtime.connect(addr)?;
+        {
+            let mut st = self.state.lock().expect("net state poisoned");
+            st.pending_dials.insert(addr, conn);
+        }
+        Ok(conn)
     }
 
     /// Close a connection. `NetEvent::Disconnected` follows.
@@ -106,12 +141,17 @@ impl Net {
 
     /// W8.5 fix A5: cancel a pending `connect`. If the handshake has not
     /// yet completed the in-flight attempt is dropped; if it has, this is
-    /// equivalent to `disconnect`. Reconnect loops that issue a fresh
-    /// `connect` per retry should call `cancel_connect` on the previous
-    /// id first; otherwise the runtime accumulates parallel pending
-    /// dials, all of which eventually succeed and deliver duplicate
-    /// messages (see `samples/editor-livesync/REPORT.md` "API gap #1").
+    /// equivalent to `disconnect`.
+    ///
+    /// W9 C-B3: `connect(addr)` is now idempotent — repeated calls return
+    /// the same `ConnectionId` while a dial is in flight. Reconnect
+    /// loops therefore no longer accumulate parallel dials; explicit
+    /// `cancel_connect` is only needed to abandon a dial without
+    /// transitioning through the connected state.
     pub fn cancel_connect(&self, conn: ConnectionId) {
+        // Drop the dedup-map entry first so a subsequent `connect(addr)`
+        // issues a fresh dial rather than returning the cancelled id.
+        self.clear_pending_dial_for(conn);
         let _ = self.runtime.send(NetCommand::CancelConnect(conn));
     }
 
@@ -294,11 +334,30 @@ impl Net {
         if !st.connections.contains(&conn) {
             st.connections.push(conn);
         }
+        // W9 C-B3: clear matching pending_dials entry (find by conn id).
+        st.pending_dials.retain(|_, c| *c != conn);
     }
 
     pub(crate) fn forget_connection(&self, conn: ConnectionId) {
         let mut st = self.state.lock().expect("net state poisoned");
         st.connections.retain(|c| *c != conn);
+        // W9 C-B3: clear matching pending_dials entry too.
+        st.pending_dials.retain(|_, c| *c != conn);
+    }
+
+    /// W9 C-B2: true after `listen()` has been called. The FFI's
+    /// `local_client_id` queries this to decide whether to return
+    /// `ClientId::None` (server) or the local client's connection id.
+    pub fn is_server(&self) -> bool {
+        self.state.lock().expect("net state poisoned").is_server
+    }
+
+    /// W9 C-B3: clear the pending-dial entry for `conn`. Called by the
+    /// `cancel_connect` path so a subsequent `connect(same_addr)` issues a
+    /// fresh dial rather than returning the cancelled id.
+    pub(crate) fn clear_pending_dial_for(&self, conn: ConnectionId) {
+        let mut st = self.state.lock().expect("net state poisoned");
+        st.pending_dials.retain(|_, c| *c != conn);
     }
 }
 

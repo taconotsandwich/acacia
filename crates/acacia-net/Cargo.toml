@@ -44,6 +44,13 @@ ffi = ["dep:acacia-scripting-core"]
 # here today; we declare it so the workspace propagation works.
 server = []
 
+# W9 S-C1: opt-in "trust any TLS cert" verifier. OFF by default. The
+# default `QuicTransport::client()` uses the platform cert store (via
+# `rustls-platform-verifier`); only tests and harnesses that explicitly
+# need to dial a self-signed peer should enable this. Production builds
+# must never set it. See `FFI_CONTRACT.md` for the contract.
+insecure-skip-verify = []
+
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -60,6 +67,11 @@ lz4_flex = { workspace = true, optional = true }
 quinn = { workspace = true }
 rcgen = { workspace = true }
 rustls = { workspace = true }
+# W9 S-C1: default TLS verifier uses Mozilla's WebPKI root store. This is
+# the no-config production fallback; users can override with their own
+# `rustls::ClientConfig` via `QuicConfig::with_custom_client_config` (or,
+# in tests, opt in to the `insecure-skip-verify` feature).
+webpki-roots = "1"
 serde = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
@@ -77,3 +89,6 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 [[example]]
 name = "smoke"
 path = "examples/smoke.rs"
+# W9 S-C1: the smoke example uses a self-signed test cert; opt in to the
+# insecure verifier explicitly so production binaries never link it.
+required-features = ["insecure-skip-verify"]

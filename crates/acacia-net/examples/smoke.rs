@@ -56,8 +56,12 @@ fn server_app(addr: SocketAddr) -> App {
 
 fn client_app(server: SocketAddr) -> (App, acacia_net::Sender<Ping>) {
     let mut app = App::new();
+    // W9 S-C1: the smoke server uses a generated self-signed cert; use the
+    // insecure verifier path explicitly (gated behind the
+    // `insecure-skip-verify` feature) rather than the default WebPKI roots
+    // verifier.
     let plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClient)
+        .transport(TransportChoice::QuicClientInsecure)
         .same_thread();
     let ping_tx_handle = plugin.send::<Ping>(ChannelKind::ReliableOrdered);
     plugin.recv::<Pong>(ChannelKind::ReliableOrdered);

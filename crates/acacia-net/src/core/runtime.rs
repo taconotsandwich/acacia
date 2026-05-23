@@ -265,8 +265,20 @@ pub(crate) struct NetDriver<T: Transport> {
     /// Cancelled engine ids whose transport-level connection has not yet
     /// produced an event. Used to disconnect the resulting transport
     /// connection when it eventually arrives.
-    cancelled_connects: std::collections::HashSet<ConnectionId>,
+    ///
+    /// W9 S-H4: entries are TTL-evicted after [`CANCELLED_CONNECT_TTL`]
+    /// to bound memory growth if `cancel_connect` is called for ids the
+    /// driver never observed (a buggy or hostile caller looping the FFI
+    /// can otherwise grow this set without limit). Each entry carries
+    /// its insertion `Instant`; the next `pump` drops expired entries.
+    cancelled_connects: HashMap<ConnectionId, std::time::Instant>,
 }
+
+/// W9 S-H4: TTL for `cancelled_connects` entries. 60 seconds is long
+/// enough that a slow QUIC handshake (the legitimate use-case) will
+/// complete and prune the entry naturally; spurious cancels do not
+/// accumulate.
+const CANCELLED_CONNECT_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl<T: Transport> NetDriver<T> {
     pub(crate) fn new(
@@ -282,12 +294,19 @@ impl<T: Transport> NetDriver<T> {
             shared,
             listen_addr: None,
             pending_connects: std::collections::HashSet::new(),
-            cancelled_connects: std::collections::HashSet::new(),
+            cancelled_connects: HashMap::new(),
         }
     }
 
     /// One pump tick. Returns `false` when the driver should exit.
     pub(crate) fn pump(&mut self) -> bool {
+        // W9 S-H4: TTL-evict stale cancellation markers so a buggy
+        // caller looping `cancel_connect(random_id)` cannot grow the
+        // set without bound.
+        let now = std::time::Instant::now();
+        self.cancelled_connects
+            .retain(|_, inserted_at| now.duration_since(*inserted_at) < CANCELLED_CONNECT_TTL);
+
         // 1) Apply queued commands.
         while let Ok(cmd) = self.cmd_rx.try_recv() {
             match cmd {
@@ -299,7 +318,7 @@ impl<T: Transport> NetDriver<T> {
                 NetCommand::Connect { eng_id, addr } => {
                     // W8.5 fix A5: drop the connect entirely if cancelled
                     // before the network thread even got to it.
-                    if self.cancelled_connects.remove(&eng_id) {
+                    if self.cancelled_connects.remove(&eng_id).is_some() {
                         continue;
                     }
                     self.pending_connects.insert(eng_id);
@@ -338,12 +357,14 @@ impl<T: Transport> NetDriver<T> {
                     } else if was_pending {
                         // Connect issued but no transport mapping yet:
                         // mark cancellation so the Connected event drops it.
-                        self.cancelled_connects.insert(eng_id);
+                        self.cancelled_connects
+                            .insert(eng_id, std::time::Instant::now());
                     } else {
                         // Connect command might still be sitting in the
                         // queue behind us; mark cancellation so we drop
                         // it when it pops.
-                        self.cancelled_connects.insert(eng_id);
+                        self.cancelled_connects
+                            .insert(eng_id, std::time::Instant::now());
                     }
                 }
                 NetCommand::Disconnect(conn) => {
@@ -404,7 +425,7 @@ impl<T: Transport> NetDriver<T> {
                     // not get a Connected event; the engine-side id is
                     // not exposed as a "live" connection.
                     self.pending_connects.remove(&eng);
-                    if self.cancelled_connects.remove(&eng) {
+                    if self.cancelled_connects.remove(&eng).is_some() {
                         if let Some(tp) = self.eng_to_tport.remove(&eng) {
                             self.tport_to_eng.remove(&tp);
                             self.transport.disconnect(tp);

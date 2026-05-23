@@ -25,7 +25,7 @@ path = "src/bin/game.rs"
 # Core-only acacia-net. The whole point of the dogfood: prove that the
 # six game-layer modules (replication, prediction, interpolation, interest,
 # authority, rpc) are NOT required to ship a real editor <-> game channel.
-acacia-net = { path = "../../crates/acacia-net", default-features = false }
+acacia-net = { path = "../../crates/acacia-net", default-features = false, features = ["insecure-skip-verify"] }
 acacia-app = { path = "../../crates/acacia-app" }
 acacia-ecs = { path = "../../crates/acacia-ecs" }
 

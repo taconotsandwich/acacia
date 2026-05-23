@@ -127,8 +127,11 @@ fn main() {
     println!("game: dialing {server}");
 
     let mut app = App::new();
+    // W9 S-C1: editor-livesync dials a peer that ships a self-signed cert
+    // (the editor binary). Use the insecure verifier path explicitly; the
+    // sample's Cargo.toml opts in to the `insecure-skip-verify` feature.
     let plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClient)
+        .transport(TransportChoice::QuicClientInsecure)
         .same_thread();
 
     // Declare four inbound message types.
@@ -142,7 +145,7 @@ fn main() {
 
     // Initial connect attempt. Failures here surface as NetEvent::Error
     // /  Disconnected once we start ticking.
-    initiate_connect(&mut app, server);
+    let mut initial_dial = initiate_connect(&mut app, server);
 
     // SIGINT -> graceful shutdown. We're a single-binary demo so a flag
     // is enough; no signal handling crate needed.
@@ -151,6 +154,13 @@ fn main() {
 
     let mut world = GameWorld::default();
     let mut connected_to: Option<ConnectionId> = None;
+    // W9 C-B3: track the last-issued dial so we can cancel it before
+    // re-dialling on retry. Even though `Net::connect` is now idempotent
+    // (returns the same id while a dial is in flight), once a connection
+    // becomes terminal (Disconnected/Error) the dedup entry is cleared
+    // and a fresh `connect` issues a new dial. Explicitly cancelling on
+    // retry is the engine-recommended pattern.
+    let mut last_dial: Option<ConnectionId> = initial_dial.take();
     let mut last_summary = Instant::now();
     let mut last_reconnect_attempt = Instant::now();
 
@@ -172,6 +182,9 @@ fn main() {
                             reason
                         );
                         connected_to = None;
+                        // W9 C-B3: drop the dial-id we were tracking so
+                        // the reconnect path issues a fresh `connect`.
+                        last_dial = None;
                         last_reconnect_attempt = Instant::now();
                     }
                     NetEvent::Error { conn, error } => {
@@ -195,14 +208,21 @@ fn main() {
         }
 
         // 4. Reconnect logic. If we lost the connection, try once per
-        //    second to reconnect. This proves the core's connect API is
-        //    callable post-disconnect (rather than the runtime / Net
-        //    handle being one-shot).
+        //    second to reconnect.
+        //
+        //    W9 C-B3: cancel the previous dial before re-issuing. Even
+        //    though `Net::connect` dedups by `addr` while in flight, the
+        //    explicit `cancel_connect` makes intent clear and is required
+        //    once the previous attempt has terminated but the user wants
+        //    to abandon any partially-completed handshake.
         if connected_to.is_none()
             && last_reconnect_attempt.elapsed() >= RECONNECT_DELAY
         {
+            if let Some(prev) = last_dial.take() {
+                app.world.resource::<Net>().cancel_connect(prev);
+            }
             println!("game: attempting reconnect to {server}");
-            initiate_connect(&mut app, server);
+            last_dial = initiate_connect(&mut app, server);
             last_reconnect_attempt = Instant::now();
         }
 
@@ -215,14 +235,16 @@ fn main() {
     println!("game: shutting down -- final state: {}", world.summary());
 }
 
-fn initiate_connect(app: &mut App, addr: SocketAddr) {
+fn initiate_connect(app: &mut App, addr: SocketAddr) -> Option<ConnectionId> {
     let net = app.world.resource::<Net>();
     match net.connect(addr) {
         Ok(conn) => {
             println!("game: dialed {addr} as {conn:?} (handshake pending)");
+            Some(conn)
         }
         Err(e) => {
             eprintln!("game: connect failed: {e}");
+            None
         }
     }
 }

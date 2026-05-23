@@ -389,3 +389,67 @@ fn ack_progression_end_to_end() {
 
     let _ = client_entity; // silence unused
 }
+
+// ---------------------------------------------------------------------------
+// W9 S-H2: `EncodeFullCache` invalidates entries when their entity is no
+// longer alive. The cache otherwise leaks ~256 bytes per (entity, type)
+// per despawn -- see W9_SECURITY.md H4.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn encode_full_cache_invalidates_on_entity_despawn() {
+    use acacia_net::replication::systems::EncodeFullCache;
+    let fabric = LoopbackFabric::new();
+    let mut server = make_server(&fabric, 7100);
+    let mut client = make_client(&fabric, 7101);
+
+    client.world.resource::<Net>().connect(addr(7100)).unwrap();
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            50,
+        ),
+        "server never observed client connection"
+    );
+
+    // Spawn an entity on both sides with the replicated component.
+    let server_entity = server.world.spawn();
+    server.world.insert(
+        server_entity,
+        Health {
+            current: 50.0,
+            max: 100.0,
+        },
+    );
+    let client_entity = client.world.spawn();
+    assert_eq!(client_entity, server_entity, "Entity bits mismatch");
+
+    // Drive enough ticks for the server to encode and cache the
+    // entity's full bytes.
+    for _ in 0..20 {
+        server.update();
+        client.update();
+    }
+    let cache_size_before = server.world.resource::<EncodeFullCache>().len();
+    assert!(
+        cache_size_before > 0,
+        "expected cache to contain the entity's encoded bytes"
+    );
+
+    // Despawn the entity on the server. The cache entry is now stale.
+    server.world.despawn(server_entity);
+
+    // Drive a few more ticks. The sweep at the top of net_sync_server
+    // should drop the cache entry.
+    for _ in 0..5 {
+        server.update();
+        client.update();
+    }
+    let cache_size_after = server.world.resource::<EncodeFullCache>().len();
+    assert!(
+        cache_size_after < cache_size_before,
+        "EncodeFullCache should shrink after despawn; before={cache_size_before}, after={cache_size_after}"
+    );
+}

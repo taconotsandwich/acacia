@@ -79,6 +79,13 @@ impl Plugin for InterestPlugin {
         // (see replication/systems.rs::net_sync_server).
         app.add_exclusive_system(Phase::LateUpdate, net_interest_update);
 
+        // W9 S-H3: drain the spawn/despawn queues at the end of
+        // LateUpdate. The queues otherwise grow without bound on
+        // long-running servers with high entity churn. See
+        // [`net_interest_drain_queues`] for the consumer-handshake.
+        app.add_resource(InterestQueueConsumer::default());
+        app.add_exclusive_system(Phase::LateUpdate, net_interest_drain_queues);
+
         // Disconnect handler: clean up per-connection state (relevancy sets
         // + view origins) for any client that has disconnected since the
         // last frame. Without this, `client_sets[conn]` would leak entries
@@ -137,6 +144,61 @@ pub fn net_interest_update(world: &mut acacia_ecs::World) {
     let world_ref: &acacia_ecs::World = &*world;
     unsafe { (*tracker_ptr).update(world_ref) }
 }
+
+/// W9 S-H3: drain the spawn / despawn queues at the end of the interest
+/// update phase. Per the W6 design the replication module is the
+/// consumer of these queues; today replication gates entities via the
+/// `client_set` snapshot on each tick (`replication/systems.rs:396-415`),
+/// so the spawn/despawn queues are an additional fan-out signal that
+/// nobody actually consumes.
+///
+/// Without this system the queues grow at the entity-transition rate
+/// forever (worst case: ~entity_count entries per tick on a server
+/// with high churn). Until W10 wires a real consumer, we drain into
+/// `/dev/null` and log a debug-level count so the rate is visible in
+/// trace logs.
+///
+/// If a sibling consumer registers itself (by setting the resource
+/// `InterestQueueConsumer::Active`), this system becomes a no-op and
+/// the consumer is responsible for draining.
+pub fn net_interest_drain_queues(world: &mut acacia_ecs::World) {
+    // If a sibling registers as active consumer, defer to it.
+    if matches!(
+        world.get_resource::<InterestQueueConsumer>(),
+        Some(InterestQueueConsumer::Active),
+    ) {
+        return;
+    }
+    if let Some(tracker) = world.get_resource_mut::<InterestTracker>() {
+        let spawned = tracker.drain_spawns();
+        let despawned = tracker.drain_despawns();
+        if !spawned.is_empty() || !despawned.is_empty() {
+            tracing::debug!(
+                target: "acacia_net::interest",
+                "W9 S-H3: drained {} spawn / {} despawn interest events (no consumer registered)",
+                spawned.len(),
+                despawned.len()
+            );
+        }
+    }
+}
+
+/// W9 S-H3: handshake resource for the interest queue drain.
+/// Replication (or any future consumer) sets this to `Active` after
+/// installing its own drain pump; the default `net_interest_drain_queues`
+/// then becomes a no-op so the consumer sees every event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum InterestQueueConsumer {
+    /// No consumer is installed; `net_interest_drain_queues` is the
+    /// default drain.
+    #[default]
+    None,
+    /// A sibling has installed its own drain. The default drain is a
+    /// no-op.
+    Active,
+}
+
+impl acacia_core::Resource for InterestQueueConsumer {}
 
 /// Drain `NetEvent` and call `InterestTracker::remove_client` for every
 /// disconnect since the last frame. Installed in `EarlyUpdate`.
