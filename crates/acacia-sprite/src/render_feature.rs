@@ -118,13 +118,41 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     // `atlas` field can stay `NotLoaded` even after the server has finished
     // loading. Resolve through the server's canonical handle table so
     // collect sees the loaded asset.
-    let resolve_atlas = |atlas_handle: &acacia_loader::Handle<crate::sprite_asset::TextureAtlas>|
+    let resolve_atlas = |atlas_handle: &acacia_loader::Handle<
+        crate::sprite_asset::TextureAtlas,
+    >|
      -> Option<std::sync::Arc<crate::sprite_asset::TextureAtlas>> {
         if let Some(atlas) = atlas_handle.get() {
             return Some(atlas);
         }
         let server = asset_server?;
-        let canonical = server.get_handle::<crate::sprite_asset::TextureAtlas>(atlas_handle.id())?;
+        let canonical = server
+            .get_handle::<crate::sprite_asset::TextureAtlas>(atlas_handle.id())
+            .or_else(|| {
+                server
+                    .has_catalog_entry(atlas_handle.id())
+                    .then(|| server.load::<crate::sprite_asset::TextureAtlas>(atlas_handle.id()))
+            })?;
+        canonical.get()
+    };
+
+    // Same fallback for the sprite handle itself. Scene-authored handles can
+    // be raw `Handle::new(id)` values when the AssetServer was not present
+    // during deserialization. Resolve through the server's canonical table or
+    // start a catalog load so the handle can complete on a later frame.
+    let resolve_sprite = |sprite_handle: &acacia_loader::Handle<crate::sprite_asset::Sprite>|
+     -> Option<std::sync::Arc<crate::sprite_asset::Sprite>> {
+        if let Some(sprite) = sprite_handle.get() {
+            return Some(sprite);
+        }
+        let server = asset_server?;
+        let canonical = server
+            .get_handle::<crate::sprite_asset::Sprite>(sprite_handle.id())
+            .or_else(|| {
+                server
+                    .has_catalog_entry(sprite_handle.id())
+                    .then(|| server.load::<crate::sprite_asset::Sprite>(sprite_handle.id()))
+            })?;
         canonical.get()
     };
 
@@ -217,7 +245,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             } else {
                 renderer.sprite.clone()
             };
-            let Some(sprite) = sprite_handle.get() else {
+            let Some(sprite) = resolve_sprite(&sprite_handle) else {
                 continue;
             };
             let Some(atlas) = resolve_atlas(&sprite.atlas) else {
@@ -312,8 +340,9 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         // Re-resolve sprite + atlas (we already validated they're loaded).
         // Use the collect-time effective sprite so animator overrides land in
         // the instance instead of the renderer's authored sprite.
-        let resolved = c.effective_sprite.get();
-        let Some(sprite) = resolved else { continue };
+        let Some(sprite) = resolve_sprite(&c.effective_sprite) else {
+            continue;
+        };
         let Some(atlas) = resolve_atlas(&sprite.atlas) else {
             continue;
         };
@@ -346,9 +375,9 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         // Fall back to the side-table cache populated by
         // `upload_sprite_atlas_textures_system` so runtime-loaded atlases
         // resolve through the asset → Image → GPU bridge.
-        let atlas_texture = atlas.gpu_texture.or_else(|| {
-            atlas_textures.and_then(|cache| cache.get(sprite.atlas.id()))
-        });
+        let atlas_texture = atlas
+            .gpu_texture
+            .or_else(|| atlas_textures.and_then(|cache| cache.get(sprite.atlas.id())));
         sprites_with_entity.push((
             c.entity,
             CollectedSprite {
