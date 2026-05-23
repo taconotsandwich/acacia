@@ -4,6 +4,7 @@
 #nullable enable
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Acacia.Engine.Timeline;
 
@@ -163,11 +164,14 @@ public sealed class AudioTrackBinder : ITrackBinder
 
 /// <summary>
 /// Registration entry point for every generated built-in <see cref="ITrackBinder"/>.
-/// Call from engine bootstrap once at startup. Calling it multiple times is harmless
-/// (the registry replaces factories by id).
+/// Decorated with <c>[ModuleInitializer]</c> so registration runs automatically when
+/// the engine assembly first loads -- no user bootstrap call needed. Calling
+/// <see cref="Register"/> again later is harmless (the registry replaces factories
+/// by id).
 /// </summary>
 internal static class GeneratedTrackBinders
 {
+    [ModuleInitializer]
     internal static void Register()
     {
         TimelineRegistry.Register<TransformPositionBinder>(BuiltinTrackTypeId.TransformPosition.AsHandle());

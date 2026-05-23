@@ -66,7 +66,8 @@ fn emit_track_type_ids(api: &TimelineApi, namespace: &str) -> String {
 
 fn emit_track_binders(api: &TimelineApi, namespace: &str) -> String {
     let mut out = String::from(GENERATED_HEADER);
-    out.push_str("using System.Numerics;\n\n");
+    out.push_str("using System.Numerics;\n");
+    out.push_str("using System.Runtime.CompilerServices;\n\n");
     out.push_str(&format!("namespace {namespace};\n\n"));
 
     for track in &api.track_types {
@@ -259,11 +260,14 @@ fn emit_register_entry(api: &TimelineApi) -> String {
     out.push_str(
         "/// <summary>\n\
          /// Registration entry point for every generated built-in <see cref=\"ITrackBinder\"/>.\n\
-         /// Call from engine bootstrap once at startup. Calling it multiple times is harmless\n\
-         /// (the registry replaces factories by id).\n\
+         /// Decorated with <c>[ModuleInitializer]</c> so registration runs automatically when\n\
+         /// the engine assembly first loads -- no user bootstrap call needed. Calling\n\
+         /// <see cref=\"Register\"/> again later is harmless (the registry replaces factories\n\
+         /// by id).\n\
          /// </summary>\n\
          internal static class GeneratedTrackBinders\n\
          {\n\
+         \x20   [ModuleInitializer]\n\
          \x20   internal static void Register()\n\
          \x20   {\n",
     );
@@ -434,6 +438,9 @@ mod tests {
         let api = sample_api();
         let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
         assert!(binders.contains("GeneratedTrackBinders"));
+        // Auto-registration via [ModuleInitializer] -- runs when the engine assembly loads.
+        assert!(binders.contains("[ModuleInitializer]"));
+        assert!(binders.contains("using System.Runtime.CompilerServices;"));
         assert!(binders.contains(
             "TimelineRegistry.Register<TransformPositionBinder>(BuiltinTrackTypeId.TransformPosition.AsHandle())"
         ));

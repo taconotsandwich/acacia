@@ -148,7 +148,6 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
         float rawNewTime = _currentTime + effectiveDelta;
         float newTime = rawNewTime;
         bool finished = false;
-        bool wrapped = false;
 
         switch (WrapMode)
         {
@@ -178,19 +177,17 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
                     _firedSignals.Clear();
                     _firedMethodCallClips.Clear();
                     newTime = rawNewTime - Timeline.Duration * MathF.Floor(rawNewTime / Timeline.Duration);
-                    wrapped = true;
                     ProcessAllCrossings(0f, newTime);
                 }
                 else if (Timeline.Duration > 0f && rawNewTime < 0f)
                 {
                     // Backward wrap (rare; happens only with negative-direction PingPong runs
-                    // that overshoot, or direct Tick(-x) calls in tests). Process backward then
-                    // wrap; signal semantics make backward crossings no-ops, so the second
-                    // ProcessAllCrossings handles only the new-loop forward portion.
+                    // that overshoot, or direct Tick(-x) calls in tests). Signal semantics make
+                    // backward crossings no-ops, so the second ProcessAllCrossings handles only
+                    // the new-loop forward portion.
                     _firedSignals.Clear();
                     _firedMethodCallClips.Clear();
                     newTime = rawNewTime + Timeline.Duration * (MathF.Floor(-rawNewTime / Timeline.Duration) + 1f);
-                    wrapped = true;
                     ProcessAllCrossings(Timeline.Duration, newTime);
                 }
                 else
@@ -203,19 +200,16 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
                 if (Timeline.Duration > 0f && rawNewTime > Timeline.Duration)
                 {
                     // Process the forward portion (up to Duration), reverse, then play the
-                    // bounce back.
+                    // bounce back. The bounced portion is travelled in reverse; crossings only
+                    // fire on forward motion, so it is intentionally not processed.
                     ProcessAllCrossings(_currentTime, Timeline.Duration);
                     newTime = Timeline.Duration - (rawNewTime - Timeline.Duration);
                     _direction = -1;
-                    wrapped = true;
-                    // The bounced portion is travelled in reverse; crossings only fire on
-                    // forward motion, so this is intentionally not processed.
                 }
                 else if (Timeline.Duration > 0f && rawNewTime < 0f)
                 {
                     newTime = -rawNewTime;
                     _direction = 1;
-                    wrapped = true;
                     ProcessAllCrossings(0f, newTime);
                 }
                 else
