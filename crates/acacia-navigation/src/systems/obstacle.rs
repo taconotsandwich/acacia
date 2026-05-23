@@ -1,9 +1,14 @@
-//! Dynamic obstacle observation system. Per spec §5 it runs in
+//! Dynamic obstacle observation + carving system. Per spec §5 it runs in
 //! `Phase::FixedUpdate` in set `"NavObstacleCarve"`, before the agent and
-//! RVO systems. This branch lays the foundation for full carving: it
-//! tracks per-entity movement, refreshes the RVO obstacle list, and sets
-//! a dirty flag on [`NavigationWorld`] for the obstacle-carving fan-out
-//! branch to consume.
+//! RVO systems. Each tick:
+//!
+//! 1. Refresh the RVO static-obstacle list from every present obstacle.
+//! 2. Mark the navmesh dirty when an obstacle has moved more than its
+//!    `carve_move_threshold` since the previous tick.
+//! 3. For each dirty agent type, re-carve the base navmesh against the
+//!    full set of present `carve: true` obstacles and install the result
+//!    as the carved variant. If no carving obstacles exist for that agent
+//!    type, drop the carved variant entirely.
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
@@ -11,35 +16,41 @@ use acacia_ecs::GlobalTransform;
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshObstacle;
-use crate::obstacle::ObstacleShape;
+use crate::obstacle::{obstacle_footprint, ObstacleShape};
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
 
 /// Observe `NavMeshObstacle` movement: refresh the RVO static-obstacle list,
-/// and mark navmeshes dirty when an obstacle has moved more than its
-/// `carve_move_threshold` since the previous tick.
+/// flag the navmesh dirty when an obstacle has moved beyond its
+/// `carve_move_threshold`, and re-carve every dirty agent-type variant
+/// against the current obstacle set.
 pub fn nav_mesh_obstacle_system(
     obstacles: Query<(Entity, &NavMeshObstacle, &GlobalTransform)>,
     mut nav_world: ResMut<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
 ) {
-    // Rebuild the RVO static obstacle list every tick. This is cheap when
-    // the obstacle set is small; carving in a later branch can amortize
-    // the cost by only updating moved obstacles.
+    // Rebuild the RVO static obstacle list every tick. Cheap when the
+    // obstacle set is small; carving below is rate-limited by the dirty
+    // flag so its cost is independent of the RVO refresh.
     rvo.clear_static_obstacles();
 
     let mut seen: Vec<Entity> = Vec::new();
     let mut any_moved = false;
+    // Collected per-entity obstacle records (carving-relevant only).
+    let mut present_carving: Vec<(NavMeshObstacle, Vec3, glam::Quat)> = Vec::new();
 
     for (entity, obstacle, transform) in obstacles.iter() {
         seen.push(entity);
 
         // Push obstacle footprint segments into RVO. Box obstacles become
         // four XZ-axis-aligned wall segments; cylinders become a square
-        // bounding box (a fast approximation -- a real "carving" branch
-        // will refine this).
+        // bounding box. Carving below uses a more accurate convex polygon.
         for segment in footprint_segments(transform.position, &obstacle.shape) {
             rvo.add_static_obstacle(segment.0, segment.1);
+        }
+
+        if obstacle.carve {
+            present_carving.push((obstacle.clone(), transform.position, transform.rotation));
         }
 
         // Check movement since the previous tick. The very first tick
@@ -68,6 +79,10 @@ pub fn nav_mesh_obstacle_system(
                     );
                 }
             }
+        } else if obstacle.carve {
+            // First time we see this obstacle: a freshly-spawned obstacle
+            // must dirty the mesh so it actually carves out walkable space.
+            any_moved = true;
         }
     }
 
@@ -89,6 +104,46 @@ pub fn nav_mesh_obstacle_system(
 
     if any_moved {
         nav_world.mark_all_navmeshes_dirty();
+    }
+
+    // Drain the dirty set and re-carve each affected agent type. We snapshot
+    // the agent types first so we can borrow the radius lookup without
+    // contending with the recarve mutable borrow.
+    let dirty = nav_world.take_dirty_navmeshes();
+    if dirty.is_empty() {
+        return;
+    }
+    let radius_lookup: Vec<(u32, f32)> = nav_world
+        .agent_types()
+        .iter()
+        .map(|a| (a.id, a.radius))
+        .collect();
+
+    for agent_type_id in dirty {
+        let agent_radius = radius_lookup
+            .iter()
+            .find(|(id, _)| *id == agent_type_id)
+            .map(|(_, r)| *r)
+            .unwrap_or(0.5);
+
+        // Collect every carving obstacle's footprint, expanded by this
+        // agent type's radius. Box obstacles produce one rounded
+        // rectangle; cylinders produce a 16-gon. Each shape becomes one or
+        // more convex polygons -- box/cylinder both return exactly one.
+        let mut footprints: Vec<Vec<Vec2>> = Vec::with_capacity(present_carving.len());
+        for (obstacle, pos, rot) in &present_carving {
+            for poly in obstacle_footprint(&obstacle.shape, *pos, *rot, agent_radius) {
+                if poly.len() >= 3 {
+                    footprints.push(poly);
+                }
+            }
+        }
+
+        if footprints.is_empty() {
+            nav_world.clear_carved(agent_type_id);
+        } else {
+            nav_world.recarve(agent_type_id, &footprints);
+        }
     }
 }
 

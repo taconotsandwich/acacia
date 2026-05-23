@@ -15,6 +15,7 @@
 //! obstacle's expanded footprint are marked non-walkable before the region
 //! pass runs). Off-mesh links pass through unchanged.
 
+pub(crate) mod carve;
 pub(crate) mod contour;
 pub(crate) mod detail;
 pub(crate) mod mesh;

@@ -6,11 +6,12 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use hashbrown::HashMap;
 
 use crate::agent_type::AgentType;
 use crate::area::{NavMeshArea, MAX_AREAS};
+use crate::bake::carve::carve_navmesh;
 use crate::navmesh::NavMesh;
 use crate::path::NavPath;
 use crate::pathfind;
@@ -89,12 +90,14 @@ impl NavigationWorld {
     }
 
     /// Install a baked navmesh for the given agent type. Replaces any
-    /// previous navmesh for that type and constructs a fresh query engine.
+    /// previous navmesh for that type, drops any carved variant, and
+    /// constructs a fresh query engine.
     pub fn load_navmesh(&mut self, agent_type_id: u32, navmesh: NavMesh) {
         let arc = Arc::new(navmesh);
         self.queries
             .insert(agent_type_id, NavMeshQuery::new(arc.clone()));
         self.navmeshes.insert(agent_type_id, arc);
+        self.carved_meshes.remove(&agent_type_id);
     }
 
     /// Remove a navmesh and its query engine for the given agent type.
@@ -105,9 +108,54 @@ impl NavigationWorld {
     }
 
     /// Borrow the query engine for the given agent type, if a navmesh has
-    /// been loaded.
+    /// been loaded. When a carved variant exists for the agent type, the
+    /// query is backed by the carved mesh; otherwise it is backed by the
+    /// base mesh.
     pub fn get_query(&self, agent_type_id: u32) -> Option<&NavMeshQuery> {
         self.queries.get(&agent_type_id)
+    }
+
+    /// Re-carve the base navmesh for `agent_type_id` using the supplied
+    /// obstacle footprints (CCW polygons on the XZ plane, already expanded
+    /// by the relevant agent radius). The resulting carved variant is
+    /// stored in `carved_meshes` and used to back [`Self::get_query`].
+    ///
+    /// Calling with an empty `obstacles` slice is equivalent to
+    /// [`Self::clear_carved`] -- the carved variant is dropped and the base
+    /// mesh is restored.
+    pub fn recarve(&mut self, agent_type_id: u32, obstacles: &[Vec<Vec2>]) {
+        if obstacles.is_empty() {
+            self.clear_carved(agent_type_id);
+            return;
+        }
+        let base = match self.navmeshes.get(&agent_type_id).cloned() {
+            Some(arc) => arc,
+            None => return,
+        };
+        let carved = carve_navmesh(&base, obstacles, 6);
+        let arc = Arc::new(carved);
+        self.queries
+            .insert(agent_type_id, NavMeshQuery::new(arc.clone()));
+        self.carved_meshes.insert(agent_type_id, arc);
+    }
+
+    /// Drop the carved variant for `agent_type_id` and rebuild the query
+    /// engine against the base navmesh. No-op when no carved variant
+    /// exists.
+    pub fn clear_carved(&mut self, agent_type_id: u32) {
+        if self.carved_meshes.remove(&agent_type_id).is_none() {
+            return;
+        }
+        if let Some(base) = self.navmeshes.get(&agent_type_id).cloned() {
+            self.queries.insert(agent_type_id, NavMeshQuery::new(base));
+        } else {
+            self.queries.remove(&agent_type_id);
+        }
+    }
+
+    /// Whether `agent_type_id` currently has a carved variant installed.
+    pub fn is_carved(&self, agent_type_id: u32) -> bool {
+        self.carved_meshes.contains_key(&agent_type_id)
     }
 
     /// Synchronous pathfinding through the query engine.
