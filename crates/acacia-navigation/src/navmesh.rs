@@ -139,6 +139,36 @@ impl NavMesh {
         self.area_ids = area_ids;
         self.bvh = bvh;
     }
+
+    /// Assemble a baked navmesh from its constituent buffers. Used by the
+    /// baking pipeline to produce its final output. All buffers are taken by
+    /// value; bounds are accepted as-is rather than recomputed so the caller
+    /// can supply the bake bounds (which may exceed the polygon AABB by a
+    /// padding margin).
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_baked(
+        agent_type_id: u32,
+        vertices: Vec<Vec3>,
+        polygons: Vec<NavMeshPolygon>,
+        area_ids: Vec<u8>,
+        detail_vertices: Vec<Vec3>,
+        detail_triangles: Vec<[u8; 4]>,
+        off_mesh_links: Vec<crate::off_mesh_link::OffMeshLink>,
+        bvh: crate::bvh::NavBvh,
+        bounds: (Vec3, Vec3),
+    ) -> Self {
+        Self {
+            vertices,
+            polygons,
+            detail_vertices,
+            detail_triangles,
+            off_mesh_links,
+            area_ids,
+            bvh,
+            agent_type_id,
+            bounds,
+        }
+    }
 }
 
 fn compute_bounds(vertices: &[Vec3]) -> (Vec3, Vec3) {

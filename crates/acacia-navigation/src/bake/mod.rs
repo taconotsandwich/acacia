@@ -1,7 +1,19 @@
-//! Offline navmesh baking pipeline (voxelize -> regions -> contours -> mesh
-//! -> detail). Foundation provides only the public API surface and stub
-//! implementations; the baking fan-out branch fills in the Recast-style
-//! algorithm.
+//! Offline navmesh baking pipeline. Follows the Recast algorithm (Mononen
+//! 2009) reimplemented in safe Rust:
+//!
+//! 1. [`voxelize`] - rasterize input triangles into a solid-span heightfield
+//!    and collapse to a [`voxelize::CompactHeightfield`] under slope /
+//!    clearance / step-height filters.
+//! 2. [`region`] - distance field + watershed (or monotone) partition into
+//!    contiguous walkable regions.
+//! 3. [`contour`] - trace + Douglas-Peucker simplify each region's boundary.
+//! 4. [`mesh`] - ear-clip triangulate, merge into convex polygons, build
+//!    adjacency.
+//! 5. [`detail`] - per-polygon detail mesh via heightfield sampling.
+//!
+//! Build-time obstacle carving is folded into stage 1 (spans inside the
+//! obstacle's expanded footprint are marked non-walkable before the region
+//! pass runs). Off-mesh links pass through unchanged.
 
 pub(crate) mod contour;
 pub(crate) mod detail;
@@ -13,6 +25,7 @@ use glam::{Quat, Vec3};
 use thiserror::Error;
 
 use crate::agent_type::AgentType;
+use crate::bvh::NavBvh;
 use crate::navmesh::NavMesh;
 use crate::obstacle::ObstacleShape;
 use crate::off_mesh_link::OffMeshLink;
@@ -99,16 +112,18 @@ pub enum BakeError {
 
 /// Handle returned by [`NavMeshBuilder::bake_async`]. Polled for completion.
 ///
-/// Foundation provides an immediately-ready stub; the baking branch will
-/// replace the inner representation with a JoinHandle.
+/// Internally a `flume::bounded(1)` receiver populated by the worker thread.
+/// A cached "ready" slot is used when the caller has already taken the
+/// result.
 pub struct BakeHandle {
     state: BakeHandleState,
 }
 
-#[allow(dead_code)] // Pending variant constructed by the baking branch
 enum BakeHandleState {
+    /// Result already available (synchronous fast path or post-take).
     Ready(Option<Result<NavMesh, BakeError>>),
-    Pending,
+    /// Background worker pending; channel resolves to the final result.
+    Pending(flume::Receiver<Result<NavMesh, BakeError>>),
 }
 
 impl BakeHandle {
@@ -119,18 +134,20 @@ impl BakeHandle {
         }
     }
 
-    /// Construct a handle whose result is still pending. Reserved for the
-    /// baking branch.
-    #[allow(dead_code)] // constructed by the baking branch
-    pub(crate) fn pending() -> Self {
+    /// Construct a handle backed by a worker receiver.
+    pub(crate) fn from_receiver(rx: flume::Receiver<Result<NavMesh, BakeError>>) -> Self {
         Self {
-            state: BakeHandleState::Pending,
+            state: BakeHandleState::Pending(rx),
         }
     }
 
     /// Whether the result is ready to be taken.
     pub fn is_complete(&self) -> bool {
-        matches!(self.state, BakeHandleState::Ready(Some(_)))
+        match &self.state {
+            BakeHandleState::Ready(Some(_)) => true,
+            BakeHandleState::Ready(None) => false,
+            BakeHandleState::Pending(rx) => !rx.is_empty() || rx.is_disconnected(),
+        }
     }
 
     /// Take the result if it is ready. Returns `None` while the handle is
@@ -138,7 +155,35 @@ impl BakeHandle {
     pub fn try_take(&mut self) -> Option<Result<NavMesh, BakeError>> {
         match &mut self.state {
             BakeHandleState::Ready(slot) => slot.take(),
-            BakeHandleState::Pending => None,
+            BakeHandleState::Pending(rx) => match rx.try_recv() {
+                Ok(result) => {
+                    self.state = BakeHandleState::Ready(None);
+                    Some(result)
+                }
+                Err(flume::TryRecvError::Empty) => None,
+                Err(flume::TryRecvError::Disconnected) => {
+                    self.state = BakeHandleState::Ready(None);
+                    Some(Err(BakeError::InternalError(
+                        "bake worker thread terminated without producing a result".into(),
+                    )))
+                }
+            },
+        }
+    }
+
+    /// Block until the result is available, then consume it.
+    pub fn wait(mut self) -> Result<NavMesh, BakeError> {
+        match std::mem::replace(&mut self.state, BakeHandleState::Ready(None)) {
+            BakeHandleState::Ready(slot) => slot.unwrap_or_else(|| {
+                Err(BakeError::InternalError(
+                    "bake handle consumed before completion".into(),
+                ))
+            }),
+            BakeHandleState::Pending(rx) => rx.recv().unwrap_or_else(|_| {
+                Err(BakeError::InternalError(
+                    "bake worker channel disconnected".into(),
+                ))
+            }),
         }
     }
 }
@@ -174,27 +219,90 @@ impl NavMeshBuilder {
 
     /// Synchronous bake. Blocks the calling thread.
     ///
-    /// Foundation stub: returns [`BakeError::NoGeometry`] if no surfaces were
-    /// added, otherwise [`BakeError::InternalError`]. The baking branch
-    /// implements the real pipeline.
+    /// Runs the five-stage Recast pipeline (voxelize -> regions -> contours
+    /// -> polygons -> detail), then builds the [`NavBvh`] spatial index and
+    /// returns a [`NavMesh`] ready for queries.
     pub fn bake(
         &self,
-        _agent_type: &AgentType,
-        _settings: &NavMeshBakeSettings,
+        agent_type: &AgentType,
+        settings: &NavMeshBakeSettings,
     ) -> Result<NavMesh, BakeError> {
         if self.surfaces.is_empty() {
             return Err(BakeError::NoGeometry);
         }
-        Err(BakeError::InternalError(
-            "baking unimplemented in foundation branch".into(),
-        ))
+
+        // Stage 0: bounds resolution.
+        let (bmin, bmax) = match settings.bounds {
+            Some((mn, mx)) => (mn, mx),
+            None => match voxelize::compute_bounds(&self.surfaces) {
+                Some(b) => b,
+                None => return Err(BakeError::NoGeometry),
+            },
+        };
+        if !bmin.is_finite() || !bmax.is_finite() {
+            return Err(BakeError::DegenerateInput(
+                "bake bounds are non-finite".into(),
+            ));
+        }
+
+        // Stage 1: voxelize + compact heightfield + obstacle carving.
+        let (heightfield, mut compact) = voxelize::voxelize(
+            &self.surfaces,
+            &self.obstacles,
+            agent_type,
+            settings,
+            bmin,
+            bmax,
+        );
+
+        // Stage 2: region building (watershed or monotone).
+        let _region_count = region::build_regions(&mut compact, settings);
+
+        // Stage 3: contour tracing + simplification.
+        let contours = contour::trace_contours(&compact, settings);
+
+        // Stage 4: polygon meshing.
+        let poly_mesh = mesh::build_polygon_mesh(&contours, &compact, settings);
+
+        // Stage 5: detail mesh sampling.
+        let detail_mesh = detail::build_detail_mesh(&poly_mesh, &heightfield, settings);
+
+        // Assemble final NavMesh.
+        let bvh = NavBvh::build(&poly_mesh.polygons, &poly_mesh.vertices);
+        let navmesh = NavMesh::from_baked(
+            agent_type.id,
+            poly_mesh.vertices,
+            poly_mesh.polygons,
+            poly_mesh.area_ids,
+            detail_mesh.detail_vertices,
+            detail_mesh.detail_triangles,
+            self.off_mesh_links.clone(),
+            bvh,
+            (bmin, bmax),
+        );
+
+        Ok(navmesh)
     }
 
     /// Async bake on a background thread.
     ///
-    /// Foundation stub: runs the synchronous stub immediately and returns a
-    /// ready handle.
+    /// Clones the builder onto a `std::thread::spawn` worker and returns a
+    /// [`BakeHandle`] backed by a `flume::bounded(1)` channel. Polling cost
+    /// is one channel `try_recv` per call.
     pub fn bake_async(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings) -> BakeHandle {
-        BakeHandle::ready(self.bake(agent_type, settings))
+        // Fast path: empty input is rejected synchronously so callers can
+        // observe NoGeometry without spinning up a thread.
+        if self.surfaces.is_empty() {
+            return BakeHandle::ready(Err(BakeError::NoGeometry));
+        }
+        let builder = self.clone();
+        let agent = agent_type.clone();
+        let settings = settings.clone();
+        let (tx, rx) = flume::bounded::<Result<NavMesh, BakeError>>(1);
+        std::thread::spawn(move || {
+            let result = builder.bake(&agent, &settings);
+            let _ = tx.send(result);
+        });
+        BakeHandle::from_receiver(rx)
     }
 }
