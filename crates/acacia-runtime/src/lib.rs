@@ -1,5 +1,8 @@
 use acacia_app::{App, MinimalPlugins};
 
+#[cfg(target_arch = "wasm32")]
+pub mod web;
+
 pub fn init_logging() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(

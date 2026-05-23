@@ -231,16 +231,26 @@ impl LocalProvider {
             )));
         }
 
-        let root = std::fs::canonicalize(&self.root)?;
-        let path = std::fs::canonicalize(root.join(group_file))?;
-        if !path.starts_with(&root) {
-            return Err(AssetError::Provider(format!(
-                "group path {} escapes provider root {}",
-                group.file,
-                root.display()
-            )));
+        // `std::fs::canonicalize` does not function on wasm32-unknown-unknown.
+        // The wasm runtime never uses `LocalProvider` directly (it relies on
+        // `MemoryProvider`), but the type still needs to compile.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let root = std::fs::canonicalize(&self.root)?;
+            let path = std::fs::canonicalize(root.join(group_file))?;
+            if !path.starts_with(&root) {
+                return Err(AssetError::Provider(format!(
+                    "group path {} escapes provider root {}",
+                    group.file,
+                    root.display()
+                )));
+            }
+            Ok(path)
         }
-        Ok(path)
+        #[cfg(target_arch = "wasm32")]
+        {
+            Ok(self.root.join(group_file))
+        }
     }
 }
 
@@ -250,18 +260,83 @@ impl AssetProvider for LocalProvider {
     }
 
     fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
-        let path = self.group_path(group)?;
-        let data = std::fs::read(&path)?;
-        extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = self.group_path(group)?;
+            let data = std::fs::read(&path)?;
+            extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = (group, entry);
+            Err(AssetError::Provider(
+                "LocalProvider is not supported on wasm32; use MemoryProvider".to_string(),
+            ))
+        }
     }
 }
 
 // ---------------------------------------------------------------------------
-// AsyncAssetProvider trait
+// WebFetchProvider (wasm32)
+// ---------------------------------------------------------------------------
+
+/// Group-file provider backed by an in-memory bundle keyed by the catalog's
+/// `group.file` path. The wasm runtime populates this from JS-side `fetch`
+/// calls before starting the engine; `start_load` then resolves entries by
+/// extracting them from the cached group blob, the same way `LocalProvider`
+/// would on native.
+pub struct WebFetchProvider {
+    groups: HashMap<String, Vec<u8>>,
+}
+
+impl WebFetchProvider {
+    pub fn new() -> WebFetchProvider {
+        WebFetchProvider {
+            groups: HashMap::new(),
+        }
+    }
+
+    pub fn insert_group(&mut self, file: impl Into<String>, bytes: Vec<u8>) {
+        self.groups.insert(file.into(), bytes);
+    }
+
+    pub fn group_count(&self) -> usize {
+        self.groups.len()
+    }
+}
+
+impl Default for WebFetchProvider {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AssetProvider for WebFetchProvider {
+    fn can_serve(&self, group: &GroupDescriptor) -> bool {
+        self.groups.contains_key(&group.file)
+    }
+
+    fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
+        let bytes = self.groups.get(&group.file).ok_or_else(|| {
+            AssetError::NotFound(format!(
+                "WebFetchProvider has no entry for group file {}",
+                group.file
+            ))
+        })?;
+        extract_group_entry_bytes(group, entry, bytes, &group.file)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AsyncAssetProvider trait (native only)
 // ---------------------------------------------------------------------------
 
 /// Async counterpart to `AssetProvider`. Implementations can perform
 /// non-blocking I/O (e.g., network fetches).
+///
+/// Not provided on wasm32 because the engine does its async fetches in JS
+/// (the runtime is started after JS has populated a `MemoryProvider`).
+#[cfg(not(target_arch = "wasm32"))]
 #[allow(async_fn_in_trait)]
 pub trait AsyncAssetProvider: Send + Sync + 'static {
     /// Whether this provider can serve assets from the given group.
@@ -280,7 +355,7 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 }
 
 // ---------------------------------------------------------------------------
-// HttpProvider
+// HttpProvider (native only)
 // ---------------------------------------------------------------------------
 
 /// Fetches assets from a remote HTTP(S) server.
@@ -290,12 +365,14 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 ///
 /// Stores a `reqwest::Client` (async) and `ureq::Agent` (sync) for connection
 /// pooling across requests.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct HttpProvider {
     base_url: String,
     async_client: reqwest::Client,
     sync_agent: ureq::Agent,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl HttpProvider {
     /// Create a new HttpProvider with the given base URL.
     ///
@@ -323,6 +400,7 @@ impl HttpProvider {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl AssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -342,6 +420,7 @@ impl AssetProvider for HttpProvider {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -387,6 +466,7 @@ impl AsyncAssetProvider for HttpProvider {
 }
 
 /// Async wrapper around `LocalProvider` for consistency.
+#[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for LocalProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true

@@ -134,6 +134,10 @@ pub fn wasm_dispatcher() -> crate::dispatch::ScriptDispatcher {
         on_awake: Some(managed_on_awake),
         on_enable: Some(managed_on_enable),
         on_disable: Some(managed_on_disable),
+        on_collision: None,
+        on_trigger: None,
+        on_sync_from_ecs: None,
+        on_sync_to_ecs: None,
     }
 }
 

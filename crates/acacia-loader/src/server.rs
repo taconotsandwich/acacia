@@ -119,6 +119,10 @@ pub struct AssetServer {
     handles: DashMap<AssetId, UntypedHandle>,
     load_records: DashMap<AssetId, AssetLoadRecord>,
     fallbacks: DashMap<TypeId, UntypedHandle>,
+    /// Native uses a multi-threaded tokio runtime for async loads. Wasm32 has
+    /// no thread pool and falls back to synchronous loads driven by the
+    /// browser-side fetch pipeline; the field is omitted on wasm.
+    #[cfg(not(target_arch = "wasm32"))]
     runtime: tokio::runtime::Runtime,
     event_tx: flume::Sender<AssetEvent>,
     event_rx: flume::Receiver<AssetEvent>,
@@ -143,6 +147,7 @@ impl Resource for AssetServer {}
 
 impl AssetServer {
     pub fn new() -> AssetServer {
+        #[cfg(not(target_arch = "wasm32"))]
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("acacia-asset")
@@ -160,6 +165,7 @@ impl AssetServer {
             handles: DashMap::new(),
             load_records: DashMap::new(),
             fallbacks: DashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             runtime,
             event_tx,
             event_rx,
@@ -811,60 +817,50 @@ impl AssetServer {
         let ctx_extension = catalog_entry_extension(&entry);
         let fetch_entry = entry.clone();
 
-        self.runtime.spawn(async move {
-            let result =
-                tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
-                    .await;
+        // Inner load step shared by the async (native) and synchronous (wasm32)
+        // paths. Decoded bytes go through the same handle + event plumbing.
+        let dispatch_loaded =
+            move |bytes_result: Result<Vec<u8>, AssetError>| match bytes_result {
+                Ok(bytes) => {
+                    let mut ctx = LoadContext::new(id);
+                    ctx.extension = ctx_extension;
+                    match loader.load_erased(&bytes, &mut ctx) {
+                        Ok(boxed) => {
+                            let mut dependencies = catalog_dependencies;
+                            dependencies.extend(ctx.dependencies);
+                            normalize_asset_ids(&mut dependencies);
 
-            let bytes = match result {
-                Ok(Ok(bytes)) => bytes,
-                Ok(Err(err)) => {
-                    let err = Arc::new(err);
-                    handle_clone.set_failed(Arc::clone(&err));
-                    let _ = tx.send(AssetEvent::Failed { id, error: err });
-                    return;
-                }
-                Err(join_err) => {
-                    let err =
-                        Arc::new(AssetError::Provider(format!("task join error: {join_err}")));
-                    handle_clone.set_failed(Arc::clone(&err));
-                    let _ = tx.send(AssetEvent::Failed { id, error: err });
-                    return;
-                }
-            };
-
-            let mut ctx = LoadContext::new(id);
-            ctx.extension = ctx_extension;
-            match loader.load_erased(&bytes, &mut ctx) {
-                Ok(boxed) => {
-                    let mut dependencies = catalog_dependencies;
-                    dependencies.extend(ctx.dependencies);
-                    normalize_asset_ids(&mut dependencies);
-
-                    if dependencies.is_empty() {
-                        if let Ok(asset) = boxed.downcast::<T>() {
-                            handle_clone.set_loaded(*asset);
-                            let _ = tx.send(AssetEvent::Loaded {
-                                id,
-                                type_id: AssetTypeId::of::<T>(),
-                            });
-                        } else {
-                            let err = Arc::new(AssetError::Deserialize(
-                                "type mismatch after loading".to_string(),
-                            ));
+                            if dependencies.is_empty() {
+                                if let Ok(asset) = boxed.downcast::<T>() {
+                                    handle_clone.set_loaded(*asset);
+                                    let _ = tx.send(AssetEvent::Loaded {
+                                        id,
+                                        type_id: AssetTypeId::of::<T>(),
+                                    });
+                                } else {
+                                    let err = Arc::new(AssetError::Deserialize(
+                                        "type mismatch after loading".to_string(),
+                                    ));
+                                    handle_clone.set_failed(Arc::clone(&err));
+                                    let _ = tx.send(AssetEvent::Failed { id, error: err });
+                                }
+                            } else {
+                                let untyped = UntypedHandle::from_typed(&handle_clone);
+                                let _ = ptx.send(PendingLoad {
+                                    parent_id: id,
+                                    parent_handle: untyped,
+                                    decoded_data: boxed,
+                                    dep_ids: dependencies,
+                                    asset_type_id: AssetTypeId::of::<T>(),
+                                    completion: PendingCompletion::Load,
+                                });
+                            }
+                        }
+                        Err(err) => {
+                            let err = Arc::new(err);
                             handle_clone.set_failed(Arc::clone(&err));
                             let _ = tx.send(AssetEvent::Failed { id, error: err });
                         }
-                    } else {
-                        let untyped = UntypedHandle::from_typed(&handle_clone);
-                        let _ = ptx.send(PendingLoad {
-                            parent_id: id,
-                            parent_handle: untyped,
-                            decoded_data: boxed,
-                            dep_ids: dependencies,
-                            asset_type_id: AssetTypeId::of::<T>(),
-                            completion: PendingCompletion::Load,
-                        });
                     }
                 }
                 Err(err) => {
@@ -872,8 +868,31 @@ impl AssetServer {
                     handle_clone.set_failed(Arc::clone(&err));
                     let _ = tx.send(AssetEvent::Failed { id, error: err });
                 }
-            }
-        });
+            };
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.runtime.spawn(async move {
+                let result =
+                    tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
+                        .await;
+                let bytes_result = match result {
+                    Ok(inner) => inner,
+                    Err(join_err) => Err(AssetError::Provider(format!(
+                        "task join error: {join_err}"
+                    ))),
+                };
+                dispatch_loaded(bytes_result);
+            });
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            // Wasm32 has no thread pool; do the fetch on the calling thread.
+            // Providers like `MemoryProvider` resolve synchronously without
+            // blocking, which is what the web runtime relies on.
+            let bytes_result = provider.fetch(&group_desc, &fetch_entry);
+            dispatch_loaded(bytes_result);
+        }
     }
 
     fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {

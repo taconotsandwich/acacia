@@ -24,40 +24,23 @@ impl Resource for GpuDevice {}
 
 impl GpuDevice {
     pub fn new(compatible_surface: Option<&wgpu::Surface<'_>>) -> Result<Self, GpuError> {
+        // Native uses PRIMARY backends; web uses BROWSER_WEBGPU + GL to cover
+        // both WebGPU and WebGL2 fallbacks. WebGL is required for older
+        // headless browsers (Chrome headless in particular lacks WebGPU by
+        // default on most CI surfaces today).
+        #[cfg(not(target_arch = "wasm32"))]
+        let backends = wgpu::Backends::PRIMARY;
+        #[cfg(target_arch = "wasm32")]
+        let backends = wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL;
+
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
+            backends,
             ..Default::default()
         });
 
         // Reject software renderers (e.g. lavapipe, SwiftShader) which are
         // extremely slow and burn CPU. Prefer discrete/integrated hardware.
-        let adapter = {
-            let hint_adapter =
-                pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                    power_preference: wgpu::PowerPreference::HighPerformance,
-                    compatible_surface,
-                    force_fallback_adapter: false,
-                }));
-
-            match hint_adapter {
-                Some(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => a,
-                _ => {
-                    // Hint picked a CPU adapter or found nothing. Enumerate
-                    // all adapters and pick the best hardware one.
-                    let mut all: Vec<_> = instance.enumerate_adapters(wgpu::Backends::PRIMARY);
-                    all.sort_by_key(|a| match a.get_info().device_type {
-                        wgpu::DeviceType::DiscreteGpu => 0,
-                        wgpu::DeviceType::IntegratedGpu => 1,
-                        wgpu::DeviceType::VirtualGpu => 2,
-                        wgpu::DeviceType::Other => 3,
-                        wgpu::DeviceType::Cpu => 4,
-                    });
-                    all.into_iter()
-                        .find(|a| a.get_info().device_type != wgpu::DeviceType::Cpu)
-                        .ok_or(GpuError::NoAdapter)?
-                }
-            }
-        };
+        let adapter = Self::select_adapter(&instance, compatible_surface)?;
 
         let info = adapter.get_info();
         tracing::info!(
@@ -96,6 +79,36 @@ impl GpuDevice {
             device_lost,
             error_scope_lock: Mutex::new(()),
         })
+    }
+
+    /// Construct a `GpuDevice` from previously-acquired wgpu parts. The web
+    /// runtime uses this because adapter selection on wasm32 must happen
+    /// asynchronously after the canvas exists, so `GpuDevice::new`'s
+    /// `pollster::block_on` path cannot be used. Caller-supplied parts must
+    /// have been issued together by a single `wgpu::Instance`.
+    pub fn from_parts(
+        instance: wgpu::Instance,
+        adapter: wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+    ) -> Self {
+        let device_lost = Arc::new(AtomicBool::new(false));
+        let device_lost_clone = device_lost.clone();
+        device.set_device_lost_callback(move |_reason, _msg| {
+            device_lost_clone.store(true, Ordering::Release);
+        });
+        let limits = device.limits();
+        let features = device.features();
+        Self {
+            limits,
+            features,
+            instance,
+            adapter,
+            device,
+            queue,
+            device_lost,
+            error_scope_lock: Mutex::new(()),
+        }
     }
 
     pub fn device(&self) -> &wgpu::Device {
@@ -153,6 +166,55 @@ impl GpuDevice {
     /// Lock that serializes `push_error_scope`/`pop_error_scope` pairs.
     pub fn error_scope_lock(&self) -> std::sync::MutexGuard<'_, ()> {
         self.error_scope_lock.lock().unwrap()
+    }
+
+    /// Native: enumerate adapters, prefer discrete > integrated > other,
+    /// reject software fallback. Wasm32: take whatever the browser provides.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn select_adapter(
+        instance: &wgpu::Instance,
+        compatible_surface: Option<&wgpu::Surface<'_>>,
+    ) -> Result<wgpu::Adapter, GpuError> {
+        let hint_adapter =
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface,
+                force_fallback_adapter: false,
+            }));
+
+        match hint_adapter {
+            Some(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
+            _ => {
+                let mut all: Vec<wgpu::Adapter> =
+                    instance.enumerate_adapters(wgpu::Backends::PRIMARY);
+                all.sort_by_key(|a| match a.get_info().device_type {
+                    wgpu::DeviceType::DiscreteGpu => 0,
+                    wgpu::DeviceType::IntegratedGpu => 1,
+                    wgpu::DeviceType::VirtualGpu => 2,
+                    wgpu::DeviceType::Other => 3,
+                    wgpu::DeviceType::Cpu => 4,
+                });
+                all.into_iter()
+                    .find(|a| a.get_info().device_type != wgpu::DeviceType::Cpu)
+                    .ok_or(GpuError::NoAdapter)
+            }
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn select_adapter(
+        instance: &wgpu::Instance,
+        compatible_surface: Option<&wgpu::Surface<'_>>,
+    ) -> Result<wgpu::Adapter, GpuError> {
+        // `enumerate_adapters` is not available on wasm. The browser exposes
+        // exactly one adapter selection — WebGPU's `navigator.gpu.requestAdapter`
+        // or a WebGL2 context. `request_adapter` is the only API.
+        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface,
+            force_fallback_adapter: false,
+        }))
+        .ok_or(GpuError::NoAdapter)
     }
 
     /// Returns the minimum set of features always required by the engine.

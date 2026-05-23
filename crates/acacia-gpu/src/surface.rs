@@ -38,6 +38,19 @@ impl<'window> Surface<'window> {
         Self::from_raw(gpu, raw, width, height)
     }
 
+    /// Wrap an externally-created `wgpu::Surface` that was already produced
+    /// by the same `wgpu::Instance` the supplied `gpu` owns. The web boot
+    /// path uses this so the canvas surface created before the device is
+    /// reused as-is.
+    pub fn from_existing(
+        gpu: &GpuDevice,
+        raw: wgpu::Surface<'window>,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, GpuError> {
+        Self::from_raw(gpu, raw, width, height)
+    }
+
     fn from_raw(
         gpu: &GpuDevice,
         raw: wgpu::Surface<'window>,
