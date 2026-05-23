@@ -1,0 +1,64 @@
+using System.Collections.Concurrent;
+
+namespace Acacia.Engine.Timeline;
+
+/// <summary>
+/// Process-wide registry mapping <see cref="TrackTypeId"/>s to <see cref="ITrackBinder"/>
+/// factories. The generated <c>GeneratedTrackBinders.Register</c> entry point populates the
+/// built-in track types at startup; plugins and user code register custom track types via
+/// <see cref="Register{TBinder}"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The registry stores factories rather than singleton instances so each <see cref="TimelinePlayer"/>
+/// gets its own binder instance -- binders carry per-track state (e.g. method-call fired sets,
+/// audio voice handles, animation override snapshots) that must not be shared across players.
+/// </para>
+/// <para>
+/// Spec: the design notes section 4.6 and 12.
+/// </para>
+/// </remarks>
+public static class TimelineRegistry
+{
+    private static readonly ConcurrentDictionary<uint, Func<ITrackBinder>> _factories = new();
+
+    /// <summary>Register a binder factory by <see cref="TrackTypeId"/>.</summary>
+    public static void Register(TrackTypeId id, Func<ITrackBinder> factory)
+    {
+        if (id.IsUnbound)
+            throw new ArgumentException("Cannot register a binder for the unbound track type id.", nameof(id));
+        ArgumentNullException.ThrowIfNull(factory);
+        _factories[id.Value] = factory;
+    }
+
+    /// <summary>
+    /// Convenience overload for binder types with a parameterless constructor; equivalent to
+    /// <c>Register(id, () =&gt; new TBinder())</c>.
+    /// </summary>
+    public static void Register<TBinder>(TrackTypeId id) where TBinder : ITrackBinder, new()
+    {
+        Register(id, static () => new TBinder());
+    }
+
+    /// <summary>Try to construct a fresh binder for the given track type id.</summary>
+    public static bool TryCreate(TrackTypeId id, out ITrackBinder? binder)
+    {
+        if (id.IsUnbound || !_factories.TryGetValue(id.Value, out var factory))
+        {
+            binder = null;
+            return false;
+        }
+        binder = factory();
+        return true;
+    }
+
+    /// <summary>True when a binder has been registered for the given track type id.</summary>
+    public static bool IsRegistered(TrackTypeId id) =>
+        !id.IsUnbound && _factories.ContainsKey(id.Value);
+
+    /// <summary>
+    /// Remove every registration. Intended for test isolation; calling this in production
+    /// strands every active <see cref="TimelinePlayer"/> whose tracks reference unregistered ids.
+    /// </summary>
+    public static void Reset() => _factories.Clear();
+}

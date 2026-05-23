@@ -3,20 +3,179 @@
 // Regenerate with: acacia-bindgen --timeline-input <path> --timeline-out <dir>
 #nullable enable
 
+using System.Numerics;
+
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
+/// Drives <c>Transform.LocalPosition</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class TransformPositionBinder : ITrackBinder<Vector3>
+{
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<Vector3> typed) return;
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, Vector3 value)
+    {
+        if (entity.Inner.Bits == 0) return;
+        new Node(entity.Inner).Transform.LocalPosition = value;
+    }
+}
+
+/// <summary>
+/// Drives <c>Transform.LocalRotation</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;Quaternion&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
+{
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<Quaternion> typed) return;
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, Quaternion value)
+    {
+        if (entity.Inner.Bits == 0) return;
+        new Node(entity.Inner).Transform.LocalRotation = value;
+    }
+}
+
+/// <summary>
+/// Drives <c>Transform.LocalScale</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class TransformScaleBinder : ITrackBinder<Vector3>
+{
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<Vector3> typed) return;
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, Vector3 value)
+    {
+        if (entity.Inner.Bits == 0) return;
+        new Node(entity.Inner).Transform.LocalScale = value;
+    }
+}
+
+/// <summary>
+/// Toggles <c>Node.Enabled</c> at clip boundaries. Respects
+/// <see cref="TimelineActivationClip.ActiveWhenInClip"/> so a clip can represent
+/// either an "enabled window" (default) or a "disabled window".
+/// </summary>
+public sealed class ActivationBinder : ITrackBinder
+{
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        // Activation state is applied via OnClipEnter / OnClipExit; per-frame Evaluate is a no-op.
+    }
+
+    public void OnClipEnter(EntityRef entity, TimelineClip clip)
+    {
+        if (entity.Inner.Bits == 0) return;
+        bool activate = (clip as TimelineActivationClip)?.ActiveWhenInClip ?? true;
+        new Node(entity.Inner).Enabled = activate;
+    }
+
+    public void OnClipExit(EntityRef entity, TimelineClip clip)
+    {
+        if (entity.Inner.Bits == 0) return;
+        bool activate = (clip as TimelineActivationClip)?.ActiveWhenInClip ?? true;
+        new Node(entity.Inner).Enabled = !activate;
+    }
+}
+
+/// <summary>
+/// Fires a void method on a component when its instantaneous clip is crossed. Reads
+/// the component type name and method name from <see cref="TimelineMethodCallClip"/>
+/// and dispatches via reflection. Currently a structural stub; the engine reflection
+/// surface that resolves component types from string names lands in a follow-up
+/// commit alongside the validator's method-existence check.
+/// </summary>
+public sealed class MethodCallBinder : ITrackBinder
+{
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
+    public void OnClipEnter(EntityRef entity, TimelineClip clip)
+    {
+        // TODO(timeline): resolve clip.ComponentTypeName via ComponentRegistry,
+        // look up clip.MethodName via reflection, invoke. Tracked alongside the
+        // validator commit so build-time method existence checks land together.
+        _ = entity;
+        _ = clip;
+    }
+}
+
+/// <summary>
+/// Overrides an <see cref="AnimationGraph"/> parameter for the duration of a clip.
+/// Snapshots the current parameter value on enter and restores it on exit so the
+/// underlying graph's own parameter resumes once the timeline releases control.
+/// Currently a structural stub; the snapshot/restore wiring through the existing
+/// <c>Animator</c> FFI lands alongside the binder dispatch implementation.
+/// </summary>
+public sealed class AnimationOverrideBinder : ITrackBinder<float>
+{
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<float> typed) return;
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, float value)
+    {
+        // TODO(timeline): forward to Animator.SetFloat with snapshot/restore semantics.
+        _ = entity;
+        _ = value;
+    }
+}
+
+/// <summary>
+/// Triggers audio playback via <see cref="AudioComponent"/>. Sets the sound and
+/// plays at clip enter; stops at clip exit. Volume / pitch curves on the typed audio
+/// clip subclass are sampled by <c>Evaluate</c>. Currently a structural stub; the
+/// AudioComponent surface (SetSound, Play, StopAll) is already in place but the
+/// typed audio clip carrying the AssetRef is wired alongside the integration tests.
+/// </summary>
+public sealed class AudioTrackBinder : ITrackBinder
+{
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
+    public void OnClipEnter(EntityRef entity, TimelineClip clip)
+    {
+        // TODO(timeline): AudioComponent.SetSound(clip.Asset); AudioComponent.Play();
+        _ = entity;
+        _ = clip;
+    }
+
+    public void OnClipExit(EntityRef entity, TimelineClip clip)
+    {
+        // TODO(timeline): AudioComponent.StopAll();
+        _ = entity;
+        _ = clip;
+    }
+}
+
+/// <summary>
 /// Registration entry point for every generated built-in <see cref="ITrackBinder"/>.
-/// The body is filled in by a later commit; this stub exists so call sites can take a
-/// hard dependency on <c>GeneratedTrackBinders.Register</c> without waiting for the
-/// individual binder bodies.
+/// Call from engine bootstrap once at startup. Calling it multiple times is harmless
+/// (the registry replaces factories by id).
 /// </summary>
 internal static class GeneratedTrackBinders
 {
-    /// <summary>7 track type definitions, registered when present.</summary>
     internal static void Register()
     {
-        // Generated binder registrations land in the binder-emission commit. Intentional no-op
-        // for now so the scaffolding is wired end-to-end.
+        TimelineRegistry.Register<TransformPositionBinder>(BuiltinTrackTypeId.TransformPosition.AsHandle());
+        TimelineRegistry.Register<TransformRotationBinder>(BuiltinTrackTypeId.TransformRotation.AsHandle());
+        TimelineRegistry.Register<TransformScaleBinder>(BuiltinTrackTypeId.TransformScale.AsHandle());
+        TimelineRegistry.Register<ActivationBinder>(BuiltinTrackTypeId.Activation.AsHandle());
+        TimelineRegistry.Register<MethodCallBinder>(BuiltinTrackTypeId.MethodCall.AsHandle());
+        TimelineRegistry.Register<AnimationOverrideBinder>(BuiltinTrackTypeId.AnimationOverride.AsHandle());
+        TimelineRegistry.Register<AudioTrackBinder>(BuiltinTrackTypeId.Audio.AsHandle());
     }
 }

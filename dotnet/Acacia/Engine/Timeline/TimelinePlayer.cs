@@ -32,8 +32,32 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
     // Serialized fields
     // -----------------------------------------------------------------
 
-    /// <summary>The timeline asset this player drives. Null until assigned by the editor or loader.</summary>
-    public TimelineAsset? Timeline { get; set; }
+    private TimelineAsset? _timeline;
+
+    /// <summary>
+    /// The timeline asset this player drives. Setting this property triggers binder resolution:
+    /// for every track whose binder is still null and whose <see cref="TrackTypeId"/> is registered
+    /// in <see cref="TimelineRegistry"/>, a fresh binder instance is constructed and attached.
+    /// </summary>
+    public TimelineAsset? Timeline
+    {
+        get => _timeline;
+        set
+        {
+            _timeline = value;
+            if (value is not null) ResolveBinders(value);
+        }
+    }
+
+    private static void ResolveBinders(TimelineAsset asset)
+    {
+        foreach (var track in asset.Tracks)
+        {
+            if (track.Binder is not null) continue;
+            if (TimelineRegistry.TryCreate(track.TypeId, out var binder) && binder is not null)
+                track.Binder = binder;
+        }
+    }
 
     /// <summary>If true, calls <see cref="Play"/> automatically when the script first starts.</summary>
     public bool PlayOnStart { get; set; }
@@ -179,6 +203,11 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
         ProcessSignalCrossings(_currentTime, newTime);
         ProcessMethodCallClipCrossings(_currentTime, newTime);
 
+        // Fire OnClipEnter / OnClipExit on every clip whose start or end was crossed in
+        // (_currentTime, newTime]. Binders that need to react to clip lifecycle (activation
+        // toggles, animation overrides snapshotting state) hook into these callbacks.
+        ProcessClipLifecycleCrossings(_currentTime, newTime);
+
         // Sample value tracks via resolved binders. Binders are wired in a later commit; for
         // now the loop is here so the structural integration is exercised end-to-end.
         EvaluateValueTracks(newTime);
@@ -318,8 +347,31 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
                 long key = ((long)trackIndex << 32) | (uint)clipIndex;
                 if (_firedMethodCallClips.Add(key))
                 {
-                    track.Binder?.OnClipEnter(Entity);
+                    track.Binder?.OnClipEnter(Entity, clip);
                 }
+            }
+        }
+    }
+
+    internal void ProcessClipLifecycleCrossings(float prev, float curr)
+    {
+        if (Timeline is null) return;
+        if (curr <= prev) return;
+
+        foreach (var track in Timeline.Tracks)
+        {
+            if (track.Muted || track.Binder is null) continue;
+            foreach (var clip in track.Clips)
+            {
+                // Skip zero-duration clips here: their enter/exit collapses to a single
+                // event handled by ProcessMethodCallClipCrossings.
+                if (clip.Duration <= 0f) continue;
+
+                if (clip.StartTime > prev && clip.StartTime <= curr)
+                    track.Binder.OnClipEnter(Entity, clip);
+
+                if (clip.EndTime > prev && clip.EndTime <= curr)
+                    track.Binder.OnClipExit(Entity, clip);
             }
         }
     }
@@ -338,7 +390,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart
 
             float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
             float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
-            track.Binder.Evaluate(Entity, primaryLocal, primaryNorm);
+            track.Binder.Evaluate(Entity, active.Primary, primaryLocal, primaryNorm);
         }
     }
 }

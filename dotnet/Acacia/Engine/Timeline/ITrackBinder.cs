@@ -12,38 +12,37 @@ namespace Acacia.Engine.Timeline;
 public interface ITrackBinder
 {
     /// <summary>
-    /// Called once per frame when the track has an active clip.
+    /// Called once per frame when the track has an active clip. The clip is passed so
+    /// typed binders can cast to their concrete subtype (e.g. <see cref="TimelineCurveClip{T}"/>)
+    /// and sample their own payload without the player having to know the value type.
     /// </summary>
     /// <param name="entity">The entity owning the <c>TimelinePlayer</c>'s resolved target.</param>
-    /// <param name="localTime">Time in seconds relative to the active clip's start.</param>
+    /// <param name="clip">The currently active clip.</param>
+    /// <param name="localTime">Time in seconds relative to the active clip's start, scaled by speed.</param>
     /// <param name="normalizedTime">
     /// <paramref name="localTime"/> divided by the clip's duration, clamped to <c>[0, 1]</c>.
     /// </param>
-    void Evaluate(EntityRef entity, float localTime, float normalizedTime);
+    void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime);
 
     /// <summary>
-    /// Called on the first frame the playback head enters a clip
-    /// (<c>t &gt;= clip.StartTime</c>).
+    /// Called on the first frame the playback head enters <paramref name="clip"/>.
     /// </summary>
-    void OnClipEnter(EntityRef entity) { }
+    void OnClipEnter(EntityRef entity, TimelineClip clip) { }
 
     /// <summary>
-    /// Called on the first frame the playback head exits a clip
-    /// (<c>t &gt;= clip.StartTime + clip.Duration</c>).
+    /// Called on the first frame the playback head exits <paramref name="clip"/>.
     /// </summary>
-    void OnClipExit(EntityRef entity) { }
+    void OnClipExit(EntityRef entity, TimelineClip clip) { }
 }
 
 /// <summary>
-/// Typed binder for value tracks. Sampling produces a <typeparamref name="T"/> which the
-/// concrete binder writes to a component field.
+/// Typed binder for value tracks. The concrete binder is generated; the convention is that
+/// <c>Evaluate</c> samples the clip's curve and forwards to <see cref="Apply"/> with
+/// the resolved value, so component-property writers only have to implement <c>Apply</c>.
 /// </summary>
 /// <typeparam name="T">Value type of the sampled curve.</typeparam>
 public interface ITrackBinder<T> : ITrackBinder
 {
-    /// <summary>
-    /// Apply a sampled value to the target component field. Called by the sampler once the
-    /// blend weight for the clip has been resolved.
-    /// </summary>
+    /// <summary>Apply a sampled value to the target component field.</summary>
     void Apply(EntityRef entity, T value);
 }
