@@ -518,6 +518,18 @@ pub struct FfiNavMeshHitFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshStatsFfi {
+    pub estimated_bytes: u64,
+    pub vertex_count: u32,
+    pub polygon_count: u32,
+    pub off_mesh_link_count: u32,
+    pub _padding: u32,
+    pub bounds_min: Vec3,
+    pub bounds_max: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiPhysicsQueryFfi {
     pub layer_mask: u32,
     pub trigger_mode: u8,

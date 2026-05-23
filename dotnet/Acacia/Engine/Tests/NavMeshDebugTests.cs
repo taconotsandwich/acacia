@@ -1,0 +1,91 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// C# binding-side tests for the navigation debug API. The runtime
+/// behaviour (resource mutation, stats production) is covered by Rust
+/// integration tests; these tests check that the managed wrappers
+/// compile, marshal correctly, and respect documented defaults when the
+/// native runtime is not loaded.
+/// </summary>
+public class NavMeshDebugTests
+{
+    [Fact]
+    public void NavDebugFlags_IsFlagsEnum()
+    {
+        var combined = NavDebugFlags.WalkablePolygons | NavDebugFlags.AgentPaths;
+        Assert.True(combined.HasFlag(NavDebugFlags.WalkablePolygons));
+        Assert.True(combined.HasFlag(NavDebugFlags.AgentPaths));
+        Assert.False(combined.HasFlag(NavDebugFlags.OffMeshLinks));
+    }
+
+    [Fact]
+    public void NavDebugFlags_Bits_Match_Rust_Layout()
+    {
+        // Spot-check that the bit positions agree with the Rust bitfield.
+        Assert.Equal(1u << 0, (uint)NavDebugFlags.WalkablePolygons);
+        Assert.Equal(1u << 1, (uint)NavDebugFlags.PolygonEdges);
+        Assert.Equal(1u << 3, (uint)NavDebugFlags.OffMeshLinks);
+        Assert.Equal(1u << 4, (uint)NavDebugFlags.AgentPaths);
+        Assert.Equal(1u << 10, (uint)NavDebugFlags.NavmeshWireframe);
+    }
+
+    [Fact]
+    public void NavMeshStats_Constructor_Roundtrip()
+    {
+        var stats = new NavMeshStats(
+            estimatedBytes: 1024,
+            vertexCount: 10,
+            polygonCount: 4,
+            offMeshLinkCount: 1,
+            boundsMin: new Vector3(-5, 0, -5),
+            boundsMax: new Vector3(5, 1, 5));
+        Assert.Equal(1024ul, stats.EstimatedBytes);
+        Assert.Equal(10u, stats.VertexCount);
+        Assert.Equal(4u, stats.PolygonCount);
+        Assert.Equal(1u, stats.OffMeshLinkCount);
+        Assert.Equal(new Vector3(-5, 0, -5), stats.BoundsMin);
+        Assert.Equal(new Vector3(5, 1, 5), stats.BoundsMax);
+    }
+
+    [Fact]
+    public void FfiNavMeshStats_Layout_Is_48_Bytes()
+    {
+        Assert.Equal(48, Marshal.SizeOf<FfiNavMeshStats>());
+    }
+
+    [Fact]
+    public void FfiNavMeshStats_EstimatedBytes_Offset_Is_0()
+    {
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats>("EstimatedBytes").ToInt32());
+    }
+
+    [Fact]
+    public void FfiNavMeshStats_VertexCount_Offset_Is_8()
+    {
+        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats>("VertexCount").ToInt32());
+    }
+
+    [Fact]
+    public void NavMeshDebug_Surface_Exposes_Public_API()
+    {
+        // Reflect over the API surface to lock the public shape without
+        // invoking any native calls.
+        var t = typeof(NavMeshDebug);
+        Assert.NotNull(t.GetProperty("Enabled"));
+        Assert.NotNull(t.GetProperty("Flags"));
+        Assert.NotNull(t.GetProperty("OverlayAlpha"));
+        Assert.NotNull(t.GetProperty("LoadedAgentTypes"));
+        Assert.NotNull(t.GetMethod("GetStats"));
+    }
+
+    // NOTE: tests that invoke the native runtime live in the Rust
+    // `acacia-scripting-ffi::ffi::navigation_debug::tests` module. The
+    // managed-side tests above lock the C# API shape; runtime behaviour
+    // (resource mutation, stats production) is exercised by the Rust
+    // crate.
+}

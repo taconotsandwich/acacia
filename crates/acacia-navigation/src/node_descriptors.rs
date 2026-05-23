@@ -37,6 +37,11 @@ pub fn register_nav_mesh_surface_descriptor(registry: &mut NodeComponentRegistry
 }
 
 pub fn register_nav_mesh_agent_descriptor(registry: &mut NodeComponentRegistry) {
+    // Inspector ranges follow Unity's default NavMeshAgent inspector. The
+    // editor (when wired up) reads these via the `FieldAttribute { name:
+    // "Range", arguments: {min, max} }` shape used by the rest of the
+    // codebase; see `acacia_node::schema::FieldAttribute::Range` for the
+    // canonical name.
     registry.register_with_default_component_descriptor::<NavMeshAgent>(
         "NavMeshAgent",
         navigation_descriptor(
@@ -44,23 +49,39 @@ pub fn register_nav_mesh_agent_descriptor(registry: &mut NodeComponentRegistry) 
             "Nav Mesh Agent",
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
-                field("speed", "Speed", desc::FieldType::F32),
-                field("angular_speed", "Angular Speed", desc::FieldType::F32),
-                field("acceleration", "Acceleration", desc::FieldType::F32),
-                field(
+                field_with_range("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
+                field_with_range(
+                    "angular_speed",
+                    "Angular Speed",
+                    desc::FieldType::F32,
+                    0.0,
+                    720.0,
+                ),
+                field_with_range(
+                    "acceleration",
+                    "Acceleration",
+                    desc::FieldType::F32,
+                    0.0,
+                    30.0,
+                ),
+                field_with_range(
                     "stopping_distance",
                     "Stopping Distance",
                     desc::FieldType::F32,
+                    0.0,
+                    2.0,
                 ),
                 field(
                     "avoidance_enabled",
                     "Avoidance Enabled",
                     desc::FieldType::Bool,
                 ),
-                field(
+                field_with_range(
                     "avoidance_priority",
                     "Avoidance Priority",
                     desc::FieldType::U32,
+                    0.0,
+                    99.0,
                 ),
                 field("auto_braking", "Auto Braking", desc::FieldType::Bool),
             ],
@@ -85,10 +106,12 @@ pub fn register_nav_mesh_obstacle_descriptor(registry: &mut NodeComponentRegistr
                     },
                 ),
                 field("carve", "Carve", desc::FieldType::Bool),
-                field(
+                field_with_range(
                     "carve_move_threshold",
                     "Carve Move Threshold",
                     desc::FieldType::F32,
+                    0.0,
+                    5.0,
                 ),
             ],
         ),
@@ -106,7 +129,7 @@ pub fn register_off_mesh_link_descriptor(registry: &mut NodeComponentRegistry) {
                 field("end", "End", desc::FieldType::Vec3),
                 field("bidirectional", "Bidirectional", desc::FieldType::Bool),
                 field("area", "Area", desc::FieldType::U32),
-                field("width", "Width", desc::FieldType::F32),
+                field_with_range("width", "Width", desc::FieldType::F32, 0.0, 5.0),
                 field("tag", "Tag", desc::FieldType::String),
             ],
         ),
@@ -135,4 +158,22 @@ fn field(
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
     desc::FieldDescriptor::new(name, display_name, ty)
+}
+
+/// Field descriptor with an inspector slider range. Emits a `Range`
+/// attribute in the shape used by the rest of the codebase
+/// (`acacia_node::schema::FieldAttribute::Range::to_descriptor_attribute`).
+fn field_with_range(
+    name: &'static str,
+    display_name: &'static str,
+    ty: desc::FieldType,
+    min: f64,
+    max: f64,
+) -> desc::FieldDescriptor {
+    let mut descriptor = desc::FieldDescriptor::new(name, display_name, ty);
+    descriptor.attributes.push(desc::FieldAttribute {
+        name: "Range".to_string(),
+        arguments: serde_json::json!({ "min": min, "max": max }),
+    });
+    descriptor
 }

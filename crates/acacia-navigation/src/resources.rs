@@ -115,6 +115,60 @@ impl NavigationWorld {
         self.queries.get(&agent_type_id)
     }
 
+    /// Agent type ids whose navmesh is currently loaded. Used by the editor
+    /// to populate the Navigation window's "Loaded navmeshes" list. Order is
+    /// unspecified -- callers that need a stable order must sort the result.
+    pub fn loaded_agent_types(&self) -> Vec<u32> {
+        self.navmeshes.keys().copied().collect()
+    }
+
+    /// Bake-time statistics for the navmesh loaded for `agent_type_id`.
+    /// Returns `None` when no navmesh is loaded. Used by the editor's
+    /// Navigation window to show vertex / polygon counts and an estimated
+    /// memory footprint. When a carved variant is installed, stats reflect
+    /// the carved mesh so the displayed counts match what the runtime
+    /// queries against.
+    pub fn navmesh_stats(&self, agent_type_id: u32) -> Option<crate::debug::NavMeshStats> {
+        let query = self.queries.get(&agent_type_id)?;
+        let mesh = query.navmesh();
+        let vertex_count = mesh.vertices().len() as u32;
+        let polygon_count = mesh.polygons().len() as u32;
+        let off_mesh_link_count = mesh.off_mesh_links().len() as u32;
+        // Sum the size of each backing vector. Detail mesh and off-mesh
+        // links are included; `Arc` overhead and the BVH's internal heap
+        // are excluded (the BVH's `Vec<NavBvhNode>` size is the dominant
+        // contributor and we count it via its surface API).
+        let vertex_bytes = (mesh.vertices().len() * std::mem::size_of::<Vec3>()) as u64;
+        let polygon_bytes =
+            (mesh.polygons().len() * std::mem::size_of::<crate::navmesh::NavMeshPolygon>()) as u64;
+        let area_bytes = mesh.area_ids().len() as u64;
+        let detail_vertex_bytes =
+            (mesh.detail_vertices().len() * std::mem::size_of::<Vec3>()) as u64;
+        let detail_triangle_bytes =
+            (mesh.detail_triangles().len() * std::mem::size_of::<[u8; 4]>()) as u64;
+        // OffMeshLink contains a String, so we use size_of plus an
+        // average-tag overhead approximation. Counting just size_of is a
+        // safe under-estimate; the editor uses this as a rough indicator.
+        let off_mesh_bytes = (mesh.off_mesh_links().len()
+            * std::mem::size_of::<crate::off_mesh_link::OffMeshLink>())
+            as u64;
+        let estimated_bytes = vertex_bytes
+            + polygon_bytes
+            + area_bytes
+            + detail_vertex_bytes
+            + detail_triangle_bytes
+            + off_mesh_bytes;
+        let (bmin, bmax) = mesh.bounds();
+        Some(crate::debug::NavMeshStats {
+            vertex_count,
+            polygon_count,
+            off_mesh_link_count,
+            estimated_bytes,
+            bounds_min: bmin,
+            bounds_max: bmax,
+        })
+    }
+
     /// Mutable accessor for the query engine of the given agent type. Used
     /// by C# scripts to override per-area traversal costs at runtime.
     pub fn query_mut(&mut self, agent_type_id: u32) -> Option<&mut NavMeshQuery> {

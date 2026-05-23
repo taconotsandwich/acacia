@@ -457,6 +457,18 @@ internal struct FfiNavMeshHit
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshStats
+{
+    public ulong EstimatedBytes;
+    public uint VertexCount;
+    public uint PolygonCount;
+    public uint OffMeshLinkCount;
+    public uint Padding;
+    public Vec3 BoundsMin;
+    public Vec3 BoundsMax;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery
 {
     public uint LayerMask;

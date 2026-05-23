@@ -19,8 +19,11 @@ pub(crate) mod carve;
 pub(crate) mod contour;
 pub(crate) mod detail;
 pub(crate) mod mesh;
+pub mod progress;
 pub(crate) mod region;
 pub(crate) mod voxelize;
+
+pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
 use glam::{Quat, Vec3};
 use thiserror::Error;
@@ -190,11 +193,28 @@ impl BakeHandle {
 }
 
 /// Collects scene geometry and bake settings, produces a [`NavMesh`].
-#[derive(Clone, Debug, Default)]
+///
+/// The optional [`Self::with_progress_callback`] hook is invoked once at
+/// the start of each pipeline stage and once with [`BakeStage::Complete`]
+/// when the bake finishes successfully. Wrapped in `Arc` so the builder
+/// remains `Clone` (the async path clones it onto a worker thread).
+#[derive(Clone, Default)]
 pub struct NavMeshBuilder {
     pub(crate) surfaces: Vec<BakeSurface>,
     pub(crate) obstacles: Vec<BakeObstacle>,
     pub(crate) off_mesh_links: Vec<OffMeshLink>,
+    pub(crate) progress: Option<std::sync::Arc<BakeProgressCallback>>,
+}
+
+impl std::fmt::Debug for NavMeshBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NavMeshBuilder")
+            .field("surfaces", &self.surfaces)
+            .field("obstacles", &self.obstacles)
+            .field("off_mesh_links", &self.off_mesh_links)
+            .field("progress", &self.progress.as_ref().map(|_| "..."))
+            .finish()
+    }
 }
 
 impl NavMeshBuilder {
@@ -216,6 +236,27 @@ impl NavMeshBuilder {
     /// Add an off-mesh link to the bake input.
     pub fn add_off_mesh_link(&mut self, link: OffMeshLink) {
         self.off_mesh_links.push(link);
+    }
+
+    /// Install a progress callback invoked at the start of each of the
+    /// five bake pipeline stages, plus once with [`BakeStage::Complete`]
+    /// when the bake finishes successfully. The callback must be
+    /// `Send + Sync` so it can travel onto the worker thread used by
+    /// [`Self::bake_async`].
+    ///
+    /// The editor typically constructs the callback as a `flume` sender
+    /// that pushes [`BakeProgress`] values into a channel and polls the
+    /// receiver each frame to update its bake progress bar.
+    pub fn with_progress_callback(mut self, callback: BakeProgressCallback) -> Self {
+        self.progress = Some(std::sync::Arc::new(callback));
+        self
+    }
+
+    /// Internal helper: invoke the progress callback if one is installed.
+    fn report_progress(&self, stage: BakeStage) {
+        if let Some(cb) = &self.progress {
+            cb(BakeProgress::for_stage(stage));
+        }
     }
 
     /// Synchronous bake. Blocks the calling thread.
@@ -247,6 +288,7 @@ impl NavMeshBuilder {
         }
 
         // Stage 1: voxelize + compact heightfield + obstacle carving.
+        self.report_progress(BakeStage::Voxelize);
         let (heightfield, mut compact) = voxelize::voxelize(
             &self.surfaces,
             &self.obstacles,
@@ -257,15 +299,19 @@ impl NavMeshBuilder {
         );
 
         // Stage 2: region building (watershed or monotone).
+        self.report_progress(BakeStage::BuildRegions);
         let _region_count = region::build_regions(&mut compact, settings);
 
         // Stage 3: contour tracing + simplification.
+        self.report_progress(BakeStage::TraceContours);
         let contours = contour::trace_contours(&compact, settings);
 
         // Stage 4: polygon meshing.
+        self.report_progress(BakeStage::PolygonMesh);
         let poly_mesh = mesh::build_polygon_mesh(&contours, &compact, settings);
 
         // Stage 5: detail mesh sampling.
+        self.report_progress(BakeStage::DetailMesh);
         let detail_mesh = detail::build_detail_mesh(&poly_mesh, &heightfield, settings);
 
         // Assemble final NavMesh.
@@ -281,6 +327,9 @@ impl NavMeshBuilder {
             bvh,
             (bmin, bmax),
         );
+
+        // Report completion last so the editor knows the result is ready.
+        self.report_progress(BakeStage::Complete);
 
         Ok(navmesh)
     }

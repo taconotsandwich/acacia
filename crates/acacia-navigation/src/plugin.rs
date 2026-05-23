@@ -12,6 +12,7 @@ use acacia_node::NodeComponentRegistry;
 
 use crate::components::{NavMeshAgent, NavMeshObstacle, NavMeshSurface};
 use crate::config::NavigationConfig;
+use crate::debug::{NavDebugConfig, NavDebugDrawBuffer};
 use crate::events::OffMeshLinkTraversal;
 use crate::node_descriptors::{
     register_nav_mesh_agent_descriptor, register_nav_mesh_obstacle_descriptor,
@@ -20,7 +21,7 @@ use crate::node_descriptors::{
 use crate::off_mesh_link::OffMeshLink;
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
-use crate::systems::{nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
+use crate::systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
 
 /// Errors reported by [`NavigationPlugin`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,6 +90,10 @@ impl Plugin for NavigationPlugin {
         // Resources.
         app.add_resource(NavigationWorld::new());
         app.add_resource(RvoSimulation::new());
+        // Debug-draw scaffolding consumed by the (future) editor overlay.
+        // Mirrors the physics-plugin convention.
+        app.add_resource(NavDebugConfig::default());
+        app.add_resource(NavDebugDrawBuffer::new());
 
         // Project settings.
         app.register_settings::<NavigationConfig>();
@@ -113,5 +118,11 @@ impl Plugin for NavigationPlugin {
             .configure_set_order(Phase::FixedUpdate, "NavObstacleCarve", "NavAgentUpdate");
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "NavAgentUpdate", "NavRvoStep");
+
+        // Debug-draw system runs in PreRender after the FixedUpdate
+        // navigation work has produced fresh paths and velocities. Matches
+        // the placement of `physics_debug_draw` in the physics plugin.
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "NavDebugDraw", nav_debug_draw);
     }
 }

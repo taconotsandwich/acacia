@@ -13,6 +13,7 @@ pub mod bake;
 pub mod bvh;
 pub mod components;
 pub mod config;
+pub mod debug;
 pub mod events;
 pub mod navmesh;
 pub mod node_descriptors;
@@ -33,11 +34,16 @@ pub use area::{
     COST_WALKABLE, MAX_AREAS,
 };
 pub use bake::{
-    BakeError, BakeHandle, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    BakeError, BakeHandle, BakeObstacle, BakeProgress, BakeProgressCallback, BakeStage,
+    BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{NavMeshAgent, NavMeshObstacle, NavMeshSurface};
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
+pub use debug::{
+    DebugArc, DebugLine, DebugPoint, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
+    NavMeshStats,
+};
 pub use events::OffMeshLinkTraversal;
 pub use navmesh::{NavMesh, NavMeshPolygon};
 pub use node_descriptors::{
@@ -52,4 +58,4 @@ pub use query::{NavMeshHit, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
 pub use rvo::{RvoAgentParams, RvoSimulation};
 pub use serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, VERSION};
-pub use systems::{nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
+pub use systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};

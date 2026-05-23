@@ -1880,6 +1880,34 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
+    /// <summary>Enable or disable navigation debug visualization.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_debug_set_enabled(byte enabled);
+
+    /// <summary>Set which navigation debug visualization layers are drawn (bitmask).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_debug_set_flags(uint flags);
+
+    /// <summary>Read which navigation debug visualization layers are currently active.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern uint acacia_nav_debug_get_flags();
+
+    /// <summary>Set the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_debug_set_overlay_alpha(float alpha);
+
+    /// <summary>Read the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_nav_debug_get_overlay_alpha();
+
+    /// <summary>Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity);
+
+    /// <summary>Read the bake statistics for the navmesh loaded for `agent_type_id`. Returns 1 on success, 0 when no navmesh is loaded.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_debug_get_stats(uint agent_type_id, IntPtr out_stats);
+
     /// <summary>Create a user-facing Node entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern Entity acacia_node_create();

@@ -4,9 +4,11 @@
 //! and obstacle carving.
 
 pub mod agent;
+pub mod debug;
 pub mod obstacle;
 pub mod rvo;
 
 pub use agent::nav_mesh_agent_system;
+pub use debug::nav_debug_draw;
 pub use obstacle::nav_mesh_obstacle_system;
 pub use rvo::rvo_system;

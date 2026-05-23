@@ -250,6 +250,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiNavMeshHitFfi, distance) == 24);
     assert!(std::mem::offset_of!(FfiNavMeshHitFfi, polygon_index) == 28);
     assert!(std::mem::offset_of!(FfiNavMeshHitFfi, area) == 32);
+    assert!(std::mem::size_of::<FfiNavMeshStatsFfi>() == 48);
+    assert!(std::mem::offset_of!(FfiNavMeshStatsFfi, estimated_bytes) == 0);
+    assert!(std::mem::offset_of!(FfiNavMeshStatsFfi, vertex_count) == 8);
+    assert!(std::mem::offset_of!(FfiNavMeshStatsFfi, polygon_count) == 12);
+    assert!(std::mem::offset_of!(FfiNavMeshStatsFfi, off_mesh_link_count) == 16);
+    assert!(std::mem::offset_of!(FfiNavMeshStatsFfi, _padding) == 20);
+    assert!(std::mem::offset_of!(FfiNavMeshStatsFfi, bounds_min) == 24);
+    assert!(std::mem::offset_of!(FfiNavMeshStatsFfi, bounds_max) == 36);
     assert!(std::mem::size_of::<FfiPhysicsQueryFfi>() == 16);
     assert!(std::mem::offset_of!(FfiPhysicsQueryFfi, layer_mask) == 0);
     assert!(std::mem::offset_of!(FfiPhysicsQueryFfi, trigger_mode) == 4);
