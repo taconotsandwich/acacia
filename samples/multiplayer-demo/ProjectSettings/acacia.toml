@@ -1,0 +1,36 @@
+# W8 multiplayer-demo project settings.
+#
+# The [networking] section is consumed (in the eventual runtime) to
+# configure the NetPlugin on App boot. The spec (the design notes) lists
+# the keys the runtime will look for; the current `acacia-net` core
+# already supports them through `NetPlugin::new()` builder calls. The
+# headless demo does not read this file -- it constructs Network calls
+# directly -- but the file ships to mirror the sample convention used
+# by samples/audio-core/ProjectSettings/audio_mixer.toml.
+
+[networking]
+# Default port the server listens on, and the client dials.
+port = 7777
+
+# Idle disconnect after no traffic for this many seconds. Matches the
+# acacia-net default; tunable per-game.
+idle_timeout_seconds = 15
+
+# Maximum number of in-flight outbound frames per connection before
+# the FFI returns Backpressure. Matches acacia-net's default.
+outbound_queue_capacity = 256
+
+# Default channels the engine should open at boot. The demo sends only
+# on ReliableOrdered; ReliableUnordered and Unreliable are listed here
+# so the runtime registers their inboxes at startup (preventing a
+# first-send latency spike on the unused channels).
+default_channels = ["ReliableOrdered", "ReliableUnordered", "Unreliable"]
+
+# Authentication handler. The demo uses AcceptAll (no auth) to match
+# the spec's "skip auth or use the AcceptAll handler" guidance for
+# samples.
+auth_handler = "AcceptAll"
+
+# Replication tick rate. The replication system batches diffs per-tick;
+# 20 Hz is a sane default for a coop / small-pvp game.
+replication_hz = 20
