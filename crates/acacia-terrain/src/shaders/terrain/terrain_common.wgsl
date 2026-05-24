@@ -32,6 +32,16 @@
 //                                         (i % res, i / res) is the high-order
 //                                         bit when set. Fragment-only — vertex
 //                                         displacement does not consume this.)
+//   Group 2 binding 9 : precomputed normal map (texture_2d_array<f32>; per-tile
+//                                         world-space normals — one slot per
+//                                         resident tile, same array-layer
+//                                         indexing as the heightmap. Sampled
+//                                         only by the vertex stage when
+//                                         `frame.use_precomputed_normals == 1u`
+//                                         and passed as a flat varying to the
+//                                         fragment, which then skips the
+//                                         central-difference gradient. Spec
+//                                         §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`.)
 //
 // The exact group/binding numbers are mirrored in `pipeline.rs` so a
 // drift in either file causes the shader_parse test to fail.
@@ -95,6 +105,20 @@ struct TerrainFrameUniform {
     // Default 0.1. The outermost ring (RingPushConstants.is_outermost
     // == 1u) skips the blend.
     lod_transition_width: f32,
+    // `TERRAIN_PRECOMPUTED_NORMALS` variant flag (0 = off, 1 = on).
+    // When on, the vertex shader samples the per-tile normal map at
+    // group 2 binding 9 and passes the world-space normal as a flat
+    // varying; the fragment shader then uses that normal instead of
+    // the central-difference gradient. Spec §5 "Normal Computation"
+    // / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
+    use_precomputed_normals: u32,
+    // Padding to round the struct to 80 bytes (multiple of 16) for
+    // std140 / WGSL uniform-buffer alignment. The flag above pushed
+    // the struct past the previous 64-byte boundary; the next std140
+    // cell is 80. Mirrors `_frame_pad_2: [u32; 3]` in Rust.
+    _frame_pad_2_a: u32,
+    _frame_pad_2_b: u32,
+    _frame_pad_2_c: u32,
 };
 
 // Sentinel value in the slot map for "no tile loaded here". The

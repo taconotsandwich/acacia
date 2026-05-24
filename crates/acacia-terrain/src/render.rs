@@ -284,6 +284,19 @@ fn draw_terrain_passes(
             // resolution. The outermost ring (flagged in
             // `RingUniform.is_outermost`) skips the blend.
             lod_transition_width: 0.1,
+            // `TERRAIN_PRECOMPUTED_NORMALS` (spec §5 / §11). Off by
+            // default — the fragment shader runs its existing
+            // central-difference gradient. When the upload-side
+            // sub-commit (2b) lands and the tile blob carries a
+            // `TNRM` chunk, the inspector / runtime can flip this
+            // to 1 to use the per-vertex sampled normal instead.
+            // In the current shader-only sub-commit (2a) the
+            // normal-map binding (group 2 binding 9) is satisfied
+            // by the heightmap view as a placeholder, so flipping
+            // the flag now would feed the heightmap texel into the
+            // normal decode and produce nonsense.
+            use_precomputed_normals: 0,
+            _frame_pad_2: [0, 0, 0],
         };
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
@@ -471,6 +484,19 @@ fn draw_terrain_passes(
                 wgpu::BindGroupEntry {
                     binding: 8,
                     resource: hole_mask_buf.as_entire_binding(),
+                },
+                // Binding 9: precomputed normal map (spec §5 / §11
+                // `TERRAIN_PRECOMPUTED_NORMALS`). The shader-only
+                // sub-commit (2a) binds the heightmap view as a
+                // placeholder so the BGL declaration is satisfied
+                // without needing a dedicated normal texture yet.
+                // `frame.use_precomputed_normals` defaults to 0, so
+                // the placeholder is never sampled. Sub-commit 2b
+                // replaces the placeholder with a per-terrain normal
+                // map texture populated from the tile blob.
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: wgpu::BindingResource::TextureView(&heightmap_view),
                 },
             ],
         });

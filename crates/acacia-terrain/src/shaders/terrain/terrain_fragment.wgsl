@@ -332,12 +332,31 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     if (fragment_is_hole(world_xz)) {
         discard;
     }
-    // World-space surface normal from the heightmap central-difference
-    // gradient (spec §5). Falls back to `+Y` for fragments outside
-    // the loaded terrain footprint, matching `sample_normal_world_xz`
-    // on the CPU side.
+    // World-space surface normal.
+    //
+    // Two sources, gated by `frame.use_precomputed_normals`
+    // (spec §5 "Normal Computation" / §11 `TERRAIN_PRECOMPUTED_NORMALS`):
+    //
+    //   1. Precomputed: the vertex stage sampled the per-tile
+    //      normal map and passed the world-space normal through
+    //      `in.precomputed_normal` (flat-interpolated, so the
+    //      whole triangle gets the provoking vertex's normal). Use
+    //      this when the flag is on — gives smoother shading than
+    //      the gradient can recover, at the cost of one extra
+    //      texture sample per vertex on the upload side.
+    //
+    //   2. Central-difference gradient: the existing
+    //      `compute_world_normal` per-fragment finite-difference
+    //      over the heightmap, mirroring
+    //      `crate::query::sample_normal_central_difference`. Used
+    //      when the flag is off or the fragment falls outside the
+    //      loaded terrain footprint (`fragment_tile_loaded` short-
+    //      circuits the all-OOB case to `+Y`, matching
+    //      `sample_normal_world_xz` on the CPU side).
     var world_normal: vec3<f32>;
-    if (fragment_tile_loaded(world_xz)) {
+    if (frame.use_precomputed_normals == 1u) {
+        world_normal = in.precomputed_normal;
+    } else if (fragment_tile_loaded(world_xz)) {
         // `textureDimensions` on `texture_2d_array<f32>` returns the
         // per-array-layer (width, height); heightmaps are square, so
         // the X dimension is the per-edge vertex count.

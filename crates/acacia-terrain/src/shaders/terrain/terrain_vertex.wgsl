@@ -41,6 +41,15 @@ struct VertexOutput {
     // reads this through `apply_lod_overlay` to tint the final
     // albedo per ring (spec §11 `TERRAIN_DEBUG_LOD`).
     @location(3) @interpolate(flat) lod_level: f32,
+    // World-space normal sampled from the precomputed normal map at
+    // group 2 binding 9 when `frame.use_precomputed_normals == 1u`.
+    // Flat interpolation per spec §11 — the fragment uses the
+    // provoking vertex's normal for the whole triangle, matching
+    // authored per-vertex normals exactly without re-blending across
+    // the triangle interior. When the flag is off, the vertex stage
+    // emits `vec3<f32>(0.0, 1.0, 0.0)` and the fragment ignores this
+    // varying in favour of its central-difference gradient.
+    @location(4) @interpolate(flat) precomputed_normal: vec3<f32>,
 };
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
@@ -49,6 +58,14 @@ struct VertexOutput {
 @group(2) @binding(0) var heightmap_tex: texture_2d_array<f32>;
 @group(2) @binding(1) var heightmap_samp: sampler;
 @group(2) @binding(7) var<storage, read> tile_slot_map: array<u32>;
+// Precomputed normal map — per-tile world-space normals encoded in
+// RGB (decoded `(rgb * 2.0 - 1.0)`). One array layer per resident
+// tile slot, indexed by the same `tile_slot_map` as the heightmap.
+// Sampled only when `frame.use_precomputed_normals == 1u`; in the
+// shader-only sub-commit (2a) the render pass binds the heightmap
+// view here as a placeholder, so the precomputed-normals path is
+// not yet usable end-to-end. Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
+@group(2) @binding(9) var terrain_normal_tex: texture_2d_array<f32>;
 
 // `TileLookup` / `lookup_tile` are defined in `terrain_common.wgsl`
 // (referenced here and in `terrain_fragment.wgsl` — both stages do
@@ -217,12 +234,37 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     let primary_lookup = lookup_tile(world_xz);
     let uv = primary_lookup.tile_uv;
 
+    // Precomputed-normal sample (spec §11 `TERRAIN_PRECOMPUTED_NORMALS`).
+    //
+    // When the runtime flag is set, sample the per-tile normal map at
+    // this vertex's tile-UV and decode the RGB texel back into a
+    // world-space normal `(rgb * 2.0 - 1.0)`. The fragment uses this
+    // varying directly instead of running the central-difference
+    // gradient — gives smoother per-vertex normals than the gradient
+    // can recover, at the cost of one extra texture sample per vertex.
+    // When the flag is off, emit `+Y` as a placeholder; the fragment
+    // ignores the varying and falls back to its per-fragment central
+    // difference. Unloaded slots also fall back to `+Y` so a partial
+    // load frame does not leak a stale sampled normal from slot 0.
+    var precomputed_normal: vec3<f32> = vec3<f32>(0.0, 1.0, 0.0);
+    if (frame.use_precomputed_normals == 1u) {
+        let normal_slot = lookup_tile_slot(world_xz);
+        if (normal_slot != SLOT_MAP_UNLOADED) {
+            let normal_uv = primary_lookup.tile_uv;
+            let encoded = textureSampleLevel(
+                terrain_normal_tex, heightmap_samp, normal_uv, i32(normal_slot), 0.0,
+            ).rgb;
+            precomputed_normal = normalize(encoded * 2.0 - vec3<f32>(1.0));
+        }
+    }
+
     let world_position = vec3<f32>(world_xz.x, height, world_xz.y);
     var out: VertexOutput;
     out.world_position = world_position;
     out.heightmap_uv = uv;
     out.splatmap_uv = uv;
     out.lod_level = f32(ring.lod_level);
+    out.precomputed_normal = precomputed_normal;
     out.clip_position = view.view_projection * vec4<f32>(world_position, 1.0);
     return out;
 }

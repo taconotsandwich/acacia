@@ -109,6 +109,22 @@ pub struct TerrainFrameUniform {
     /// outermost ring (flagged in `RingUniform.is_outermost`) skips
     /// the blend because there is no coarser ring to mix toward.
     pub lod_transition_width: f32,
+    /// `TERRAIN_PRECOMPUTED_NORMALS` variant flag (0 = off, 1 = on).
+    /// When on, the vertex shader samples the per-tile precomputed
+    /// normal map at the same UV as the heightmap and passes the
+    /// world-space normal to the fragment as a flat varying; the
+    /// fragment shader then skips the central-difference gradient
+    /// and uses the precomputed normal instead. Off → the
+    /// fragment falls back to its existing per-fragment central
+    /// difference. Spec §5 "Normal Computation" / §11
+    /// (`TERRAIN_PRECOMPUTED_NORMALS`).
+    pub use_precomputed_normals: u32,
+    /// Explicit padding to round the struct up to 80 bytes
+    /// (multiple of 16) for std140 / WGSL uniform-buffer alignment
+    /// compliance. The new `use_precomputed_normals` flag pushed
+    /// the struct past the previous 64-byte boundary; the next
+    /// std140 cell is 80.
+    pub _frame_pad_2: [u32; 3],
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw
@@ -322,6 +338,19 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 ///   stage falls back to `frame.height_min` for hole vertices via
 ///   the existing collider sentinel, which keeps geometry stable
 ///   even when the discard path is skipped.
+/// - Binding 9 (precomputed normal map array) is sampled by the
+///   vertex stage when `frame.use_precomputed_normals == 1u`. Same
+///   per-tile array-layer layout as the heightmap (one slot per
+///   resident tile, indexed by `tile_slot_map`). The vertex stage
+///   reads the world-space normal at the vertex's tile-UV and
+///   passes it as a flat varying to the fragment, which uses it
+///   instead of running the central-difference gradient. Vertex-only
+///   visibility — the fragment reads the varying, not the texture
+///   directly. Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`. In the
+///   current shader-only sub-commit the render pass binds the
+///   heightmap view as a placeholder for binding 9; the upload-side
+///   sub-commit (2b) replaces the placeholder with the per-tile
+///   normal texture decoded from the tile blob's `TNRM` chunk.
 pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
     let array_texture_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,
@@ -341,6 +370,7 @@ pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
     };
 
     let vs_fs = ShaderStages::VERTEX | ShaderStages::FRAGMENT;
+    let vs = ShaderStages::VERTEX;
     let fs = ShaderStages::FRAGMENT;
 
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
@@ -373,6 +403,7 @@ pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
                 },
                 count: None,
             },
+            array_texture_entry(9, vs),
         ],
     })
 }
@@ -564,10 +595,11 @@ mod tests {
         // origin (8) + 4 scalars (16) + 2 u32 (8) + grid_size (8)
         // + hole_mask_words_per_slot (4) + triplanar trio
         // (enable + threshold + sharpness = 12) +
-        // debug_lod_overlay (4) + lod_transition_width (4) = 64
-        // bytes. Multiple of 16 keeps the uniform-buffer
-        // std140-compliant on every backend.
-        assert_eq!(size_of::<TerrainFrameUniform>(), 64);
+        // debug_lod_overlay (4) + lod_transition_width (4) +
+        // use_precomputed_normals (4) + pad (12) = 80 bytes.
+        // Multiple of 16 keeps the uniform-buffer std140-compliant
+        // on every backend.
+        assert_eq!(size_of::<TerrainFrameUniform>(), 80);
     }
 
     #[test]
