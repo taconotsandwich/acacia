@@ -432,6 +432,106 @@ params = [
 doc = "Release the iterator slab entry identified by `handle`. Returns true when an entry was removed."
 
 # ---------------------------------------------------------------------------
+# NavMeshBuilder FFI. Lets C# callers stage non-trivial bake input
+# (multiple surfaces, obstacles, area modifiers, off-mesh links) before
+# driving bake_tiled. Builder handles are tracked in their own registry;
+# bake_tiled returns an iterator handle compatible with the
+# acacia_nav_bake_tiled_* helpers above.
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_nav_builder_create"
+returns = "u64"
+params = []
+doc = "Allocate a fresh empty NavMeshBuilder and return its non-zero handle."
+
+[[functions]]
+name = "acacia_nav_builder_destroy"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release the builder identified by `handle`. Returns true when an entry was removed."
+
+[[functions]]
+name = "acacia_nav_builder_clear"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Clear the builder's staged input without destroying the handle. Returns false for invalid handles."
+
+[[functions]]
+name = "acacia_nav_builder_add_surface"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "vertices", type = "*const Vec3" },
+    { name = "vertex_count", type = "u32" },
+    { name = "indices", type = "*const u32" },
+    { name = "index_count", type = "u32" },
+    { name = "area_id", type = "u8" },
+]
+doc = "Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area."
+
+[[functions]]
+name = "acacia_nav_builder_add_obstacle_box"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "center", type = "Vec3" },
+    { name = "half_extents", type = "Vec3" },
+    { name = "rotation_y", type = "f32" },
+]
+doc = "Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians)."
+
+[[functions]]
+name = "acacia_nav_builder_add_obstacle_capsule"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "base", type = "Vec3" },
+    { name = "height", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+doc = "Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius."
+
+[[functions]]
+name = "acacia_nav_builder_add_area_modifier"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "min", type = "Vec3" },
+    { name = "max", type = "Vec3" },
+    { name = "area_id", type = "u8" },
+]
+doc = "Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake."
+
+[[functions]]
+name = "acacia_nav_builder_add_off_mesh_link"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "start", type = "Vec3" },
+    { name = "end", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "bidirectional", type = "bool" },
+    { name = "area_id", type = "u8" },
+]
+doc = "Append an off-mesh link to the builder. `radius` is the link's traversal half-width."
+
+[[functions]]
+name = "acacia_nav_builder_bake_tiled"
+returns = "u64"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "settings", type = "NavMeshBakeSettingsFfi" },
+    { name = "tile_size", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error."
+
+# ---------------------------------------------------------------------------
 # Async tile streaming (LRU + distance-based prefetch).
 # ---------------------------------------------------------------------------
 

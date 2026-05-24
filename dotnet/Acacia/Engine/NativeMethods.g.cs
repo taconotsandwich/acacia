@@ -1944,6 +1944,42 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_bake_tiled_destroy(ulong handle);
 
+    /// <summary>Allocate a fresh empty NavMeshBuilder and return its non-zero handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_builder_create();
+
+    /// <summary>Release the builder identified by `handle`. Returns true when an entry was removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_destroy(ulong handle);
+
+    /// <summary>Clear the builder's staged input without destroying the handle. Returns false for invalid handles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_clear(ulong handle);
+
+    /// <summary>Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_surface(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id);
+
+    /// <summary>Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_obstacle_box(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y);
+
+    /// <summary>Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_obstacle_capsule(ulong handle, Vec3 @base, float height, float radius);
+
+    /// <summary>Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_area_modifier(ulong handle, Vec3 min, Vec3 max, byte area_id);
+
+    /// <summary>Append an off-mesh link to the builder. `radius` is the link's traversal half-width.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id);
+
+    /// <summary>Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_builder_bake_tiled(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+
     /// <summary>Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle`. The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_tiled_nav_set_streaming_policy(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles);

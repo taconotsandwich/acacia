@@ -1023,12 +1023,31 @@ fn insert_bake_tiled_output(output: TiledBakeOutput) -> u64 {
     id
 }
 
+/// Sibling of [`insert_bake_tiled_output`] reachable from
+/// [`crate::ffi::navigation_builder`]. The two callers funnel through the
+/// same registry so the existing `_count` / `_get_tile` / `_copy_bytes` /
+/// `_destroy` exports work uniformly regardless of whether the iterator
+/// handle came from the flat bake export or the builder bake export.
+pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput) -> u64 {
+    insert_bake_tiled_output(output)
+}
+
 /// Bake a tile-aware navmesh from caller-supplied surface geometry. Returns
 /// a non-zero iterator handle on success; 0 on error (last-error is set).
 ///
 /// The bake uses the default `AgentType` with id `agent_type_id` overridden,
 /// matching the existing `acacia_nav_*` convention that callers identify
 /// agent types by id rather than authoring full type records.
+///
+/// # Deprecated path
+///
+/// This flat export accepts only a single surface and no obstacle /
+/// area-modifier / off-mesh-link input. New callers should stage their
+/// bake input via [`crate::ffi::navigation_builder::acacia_nav_builder_create`]
+/// and friends, then drive the bake through
+/// [`crate::ffi::navigation_builder::acacia_nav_builder_bake_tiled`]. This
+/// flat export is retained for backward compatibility with existing C#
+/// callers and will continue to work for simple single-surface bakes.
 ///
 /// # Safety
 ///

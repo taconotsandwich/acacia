@@ -82,7 +82,18 @@ public class NavMeshBakeTiledTests
     [Fact]
     public void NavMesh_ExposesBakeTiledMethod()
     {
-        var method = typeof(NavMesh).GetMethod("BakeTiled");
+        // Disambiguate the flat (Vector3[], uint[]) overload from the newer
+        // builder overload added alongside this file's BakeTiled_Builder tests.
+        var method = typeof(NavMesh).GetMethod(
+            "BakeTiled",
+            new[]
+            {
+                typeof(Vector3[]),
+                typeof(uint[]),
+                typeof(FfiNavMeshBakeSettings),
+                typeof(float),
+                typeof(uint),
+            });
         Assert.NotNull(method);
         Assert.True(method!.IsStatic);
         Assert.Equal(typeof(TiledNavMesh), method.ReturnType);
@@ -127,5 +138,52 @@ public class NavMeshBakeTiledTests
         Assert.True(path.IsComplete);
         Assert.NotEmpty(path.Waypoints);
         Assert.True(path.TotalLength > size * 0.9f);
+    }
+
+    /// <summary>
+    /// Builder route through <see cref="NavMesh.BakeTiled(NavMeshBuilder, FfiNavMeshBakeSettings, float, uint)"/>
+    /// must produce a mesh equivalent to the flat (Vector3[], uint[]) route
+    /// when the staged input is a single bare surface. The two paths share
+    /// the same registry on the FFI side, so the resulting mesh shape and
+    /// path-length must agree.
+    /// </summary>
+    [Fact]
+    public void BakeTiled_Builder_MatchesFlatBakeForSingleSurface()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        const float size = 64f;
+        var verts = new[]
+        {
+            new Vector3(0f, 0f, 0f),
+            new Vector3(size, 0f, 0f),
+            new Vector3(size, 0f, size),
+            new Vector3(0f, 0f, size),
+        };
+        var inds = new uint[] { 0, 2, 1, 0, 3, 2 };
+        var settings = NavMesh.DefaultBakeSettings;
+        settings.CellSize = 1.0f;
+        settings.MinRegionArea = 4;
+        settings.MergeRegionArea = 8;
+
+        using var flatMesh = NavMesh.BakeTiled(verts, inds, settings, 32f);
+        using var builder = new NavMeshBuilder();
+        builder.AddSurface(verts.AsSpan(), inds.AsSpan());
+        using var builderMesh = NavMesh.BakeTiled(builder, settings, 32f);
+
+        bool flatOk = flatMesh.TryFindPath(
+            new Vector3(2f, 0f, 2f),
+            new Vector3(60f, 0f, 60f),
+            out NavPath flatPath);
+        bool builderOk = builderMesh.TryFindPath(
+            new Vector3(2f, 0f, 2f),
+            new Vector3(60f, 0f, 60f),
+            out NavPath builderPath);
+        Assert.True(flatOk);
+        Assert.True(builderOk);
+        // Both paths must reach the destination with comparable lengths
+        // (allow a small relative tolerance for funnel smoothing variance).
+        Assert.True(Math.Abs(flatPath.TotalLength - builderPath.TotalLength)
+                    / Math.Max(flatPath.TotalLength, 1e-3f) < 0.05f);
     }
 }
