@@ -77,7 +77,7 @@ pub use clipmap::{
 };
 pub use components::{StreamingConfig, Terrain, TerrainTile, TexelRect, TileState};
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
-pub use debug::TerrainDebugSettings;
+pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
 pub use gpu_storage::{
     allocate_terrain_gpu_storage_system, SlotError, TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION,
     MIN_TILE_CAPACITY,

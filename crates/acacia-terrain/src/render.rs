@@ -48,7 +48,8 @@ use wgpu::TextureFormat;
 
 use crate::clipmap::compute_clipmap_state;
 use crate::components::Terrain;
-use crate::debug::TerrainDebugSettings;
+use crate::data::TerrainData;
+use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::pipeline::{LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform};
 use crate::render_resources::TerrainRenderResources;
@@ -238,6 +239,16 @@ fn draw_terrain_passes(
     let view_bg = view_bind_group_override.unwrap_or(&resources.view_bind_group);
     pass.set_bind_group(0, view_bg, &[]);
 
+    // Resolve the runtime render toggles once per pass. Missing
+    // resource → spec-default values (everything off, threshold 0.5,
+    // sharpness 4.0); the `TerrainRenderPlugin` installs the default
+    // resource at startup so the `Option` only resolves to `None` in
+    // headless tests that skip the render plugin.
+    let render_settings = world
+        .get_resource::<TerrainRenderSettings>()
+        .copied()
+        .unwrap_or_default();
+
     for terrain_entity in terrains {
         let Some(terrain) = world.get_component::<Terrain>(terrain_entity) else {
             continue;
@@ -272,57 +283,13 @@ fn draw_terrain_passes(
             continue;
         }
 
-        // Build per-frame uniform. The triplanar fields default to
-        // the spec-recommended values (off, threshold 0.5, sharpness
-        // 4.0) so the GBuffer fragment shader uses the existing
-        // planar XZ sample for every fragment — runtime triplanar
-        // toggling lands once the editor inspector / debug Resource
-        // gains a triplanar tunable (follow-up to spec §5 / §11).
-        let frame = TerrainFrameUniform {
-            origin: terrain.world_origin_xz.to_array(),
-            tile_world_size: terrain.tile_world_size,
-            base_resolution: terrain.clipmap_base_resolution as f32,
-            height_min: terrain_data.height_range.0,
-            height_max: terrain_data.height_range.1,
-            num_layers: terrain_data.layers.len().min(16) as u32,
-            heightmap_format: match terrain_data.heightmap_format {
-                crate::data::HeightmapFormat::R16Unorm => 0,
-                crate::data::HeightmapFormat::R32Float => 1,
-            },
-            grid_size: terrain.grid_size.to_array(),
-            hole_mask_words_per_slot: storage.hole_mask_words_per_slot(),
-            enable_triplanar: 0,
-            triplanar_threshold: 0.5,
-            triplanar_sharpness: 4.0,
-            // Inline LOD-color overlay: spec §11 `TERRAIN_DEBUG_LOD`.
-            // Off by default; the dedicated replacement-mode debug
-            // pipeline (gated by `TerrainDebugSettings::lod_overlay`)
-            // covers the existing visualisation use-case. The inline
-            // variant is a follow-up wiring target once the editor
-            // inspector adds a second debug toggle.
-            debug_lod_overlay: 0,
-            // Spec §5 default: 10% of the ring's edge length is the
-            // blend band where the vertex shader morphs this ring's
-            // height samples into the next-coarser ring's sample
-            // resolution. The outermost ring (flagged in
-            // `RingUniform.is_outermost`) skips the blend.
-            lod_transition_width: 0.1,
-            // `TERRAIN_PRECOMPUTED_NORMALS` (spec §5 / §11).
-            // Auto-on when the upload system has populated at least
-            // one tile slot of `terrain_normal` with a baked normal
-            // map (i.e. the asset carried a `TNRM` chunk). When no
-            // tile has normals the flag stays `0` and the fragment
-            // shader keeps using its per-fragment central-difference
-            // gradient — a mixed terrain (some `TNRM`-bearing tiles,
-            // some legacy) still flips the flag, in which case
-            // legacy slots return their zero-init Rgba8 texel
-            // decoded as `(-1, -1, -1)`. Authoring workflows that
-            // care about that mix should re-import the legacy tiles
-            // to bake normals; otherwise the terrain stays on the
-            // gradient path until every tile has data.
-            use_precomputed_normals: if storage.has_any_normal_map() { 1 } else { 0 },
-            _frame_pad_2: [0, 0, 0],
-        };
+        // Build per-frame uniform. Triplanar + inline DEBUG_LOD
+        // toggles are pulled from `TerrainRenderSettings` (resolved
+        // above once per pass); spec §5 / §11 defaults map to
+        // "everything off, threshold 0.5, sharpness 4.0" so the
+        // GBuffer fragment shader keeps the planar XZ sample path
+        // unless the resource flips a flag on.
+        let frame = build_frame_uniform(terrain, &terrain_data, storage, render_settings);
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
             size: std::mem::size_of::<TerrainFrameUniform>() as u64,
@@ -568,6 +535,69 @@ fn draw_terrain_passes(
             pass.set_bind_group(1, &frame_ring_bg, &[dyn_offset]);
             pass.draw_indexed(0..grid_mesh.index_count, 0, 0..1);
         }
+    }
+}
+
+/// Construct the per-terrain `TerrainFrameUniform` from the runtime
+/// inputs. Pulled out of the draw loop so the resource → uniform
+/// mapping is testable without a GPU adapter: the production path
+/// passes the world-resolved values; tests pass synthetic settings
+/// and assert the bit-flag mapping (`bool` → `0`/`1`).
+///
+/// Spec §5 / §11 fields (`enable_triplanar`, `triplanar_threshold`,
+/// `triplanar_sharpness`, `debug_lod_overlay`) come from
+/// [`TerrainRenderSettings`]; everything else (origin, height range,
+/// hole-mask layout, `use_precomputed_normals`) is derived from the
+/// terrain itself.
+fn build_frame_uniform(
+    terrain: &Terrain,
+    terrain_data: &TerrainData,
+    storage: &TerrainGpuStorage,
+    render_settings: TerrainRenderSettings,
+) -> TerrainFrameUniform {
+    TerrainFrameUniform {
+        origin: terrain.world_origin_xz.to_array(),
+        tile_world_size: terrain.tile_world_size,
+        base_resolution: terrain.clipmap_base_resolution as f32,
+        height_min: terrain_data.height_range.0,
+        height_max: terrain_data.height_range.1,
+        num_layers: terrain_data.layers.len().min(16) as u32,
+        heightmap_format: match terrain_data.heightmap_format {
+            crate::data::HeightmapFormat::R16Unorm => 0,
+            crate::data::HeightmapFormat::R32Float => 1,
+        },
+        grid_size: terrain.grid_size.to_array(),
+        hole_mask_words_per_slot: storage.hole_mask_words_per_slot(),
+        enable_triplanar: u32::from(render_settings.enable_triplanar),
+        triplanar_threshold: render_settings.triplanar_threshold,
+        triplanar_sharpness: render_settings.triplanar_sharpness,
+        // Inline LOD-color overlay: spec §11 `TERRAIN_DEBUG_LOD`.
+        // Distinct from `TerrainDebugSettings::lod_overlay`, which
+        // gates the dedicated replacement-mode debug pipeline. This
+        // flag mixes the LOD tint into the GBuffer fragment output
+        // without replacing the underlying shading.
+        debug_lod_overlay: u32::from(render_settings.debug_lod_overlay),
+        // Spec §5 default: 10% of the ring's edge length is the
+        // blend band where the vertex shader morphs this ring's
+        // height samples into the next-coarser ring's sample
+        // resolution. The outermost ring (flagged in
+        // `RingUniform.is_outermost`) skips the blend.
+        lod_transition_width: 0.1,
+        // `TERRAIN_PRECOMPUTED_NORMALS` (spec §5 / §11). Auto-on
+        // when the upload system has populated at least one tile
+        // slot of `terrain_normal` with a baked normal map (i.e.
+        // the asset carried a `TNRM` chunk). When no tile has
+        // normals the flag stays `0` and the fragment shader keeps
+        // using its per-fragment central-difference gradient — a
+        // mixed terrain (some `TNRM`-bearing tiles, some legacy)
+        // still flips the flag, in which case legacy slots return
+        // their zero-init Rgba8 texel decoded as `(-1, -1, -1)`.
+        // Authoring workflows that care about that mix should
+        // re-import the legacy tiles to bake normals; otherwise
+        // the terrain stays on the gradient path until every tile
+        // has data.
+        use_precomputed_normals: u32::from(storage.has_any_normal_map()),
+        _frame_pad_2: [0, 0, 0],
     }
 }
 
@@ -1035,5 +1065,90 @@ mod tests {
         // wgpu's validation is the assertion: the function panics
         // on layout mismatch.
         let _ = build_cascade_view_bind_group(&gpu, &resources, glam::Mat4::IDENTITY);
+    }
+
+    // ----------------------------------------------------------------
+    // `TerrainRenderSettings` → `TerrainFrameUniform` mapping.
+    // ----------------------------------------------------------------
+
+    use crate::components::StreamingConfig;
+    use crate::data::{HeightmapFormat, TerrainData};
+    use crate::gpu_storage::TerrainGpuStorage;
+    use acacia_core::AssetId;
+    use acacia_loader::Handle;
+    use glam::UVec2;
+
+    /// Build a minimal `Terrain` with a loaded `TerrainData` handle so
+    /// `build_frame_uniform` has everything it needs without touching
+    /// the GPU. Shared between the resource-mapping tests.
+    fn synthetic_terrain() -> Terrain {
+        let terrain_data = TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (-10.0, 250.0),
+            heightmap_resolution: 65,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            splatmap_resolution: 65,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let handle = Handle::<TerrainData>::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(terrain_data);
+        Terrain {
+            terrain_data: handle,
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            world_origin_xz: glam::Vec2::ZERO,
+            streaming_config: StreamingConfig::default(),
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+        }
+    }
+
+    #[test]
+    fn frame_uniform_reflects_default_render_settings() {
+        // Spec §5 / §11 defaults: triplanar off, threshold 0.5,
+        // sharpness 4.0, inline DEBUG_LOD overlay off. These are the
+        // values `TerrainRenderPlugin` installs at startup, so a
+        // fully default world must emit a frame uniform that keeps
+        // the GBuffer shader on the production planar path.
+        let terrain = synthetic_terrain();
+        let terrain_data = terrain.terrain_data.get().expect("data loaded");
+        let storage = TerrainGpuStorage::new();
+        let settings = TerrainRenderSettings::default();
+        let frame = build_frame_uniform(&terrain, &terrain_data, &storage, settings);
+        assert_eq!(frame.enable_triplanar, 0);
+        assert_eq!(frame.triplanar_threshold, 0.5);
+        assert_eq!(frame.triplanar_sharpness, 4.0);
+        assert_eq!(frame.debug_lod_overlay, 0);
+    }
+
+    #[test]
+    fn terrain_render_settings_propagates_to_frame_uniform() {
+        // Flipping the resource flags on must surface as `1u` in the
+        // matching `TerrainFrameUniform` slots — the bool → u32
+        // mapping is the load-bearing contract for the GBuffer
+        // shader's `if frame.enable_triplanar != 0u { ... }` guards.
+        let terrain = synthetic_terrain();
+        let terrain_data = terrain.terrain_data.get().expect("data loaded");
+        let storage = TerrainGpuStorage::new();
+        let settings = TerrainRenderSettings {
+            enable_triplanar: true,
+            triplanar_threshold: 0.25,
+            triplanar_sharpness: 6.0,
+            debug_lod_overlay: true,
+        };
+        let frame = build_frame_uniform(&terrain, &terrain_data, &storage, settings);
+        assert_eq!(frame.enable_triplanar, 1);
+        assert_eq!(frame.triplanar_threshold, 0.25);
+        assert_eq!(frame.triplanar_sharpness, 6.0);
+        assert_eq!(frame.debug_lod_overlay, 1);
     }
 }

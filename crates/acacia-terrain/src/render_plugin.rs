@@ -19,12 +19,17 @@
 //! `TerrainDebugSettings` is inserted as a `Resource` defaulted to
 //! `lod_overlay = false` so the debug feature never executes unless
 //! the editor explicitly toggles it on.
+//!
+//! `TerrainRenderSettings` is inserted alongside, defaulted to
+//! production-safe values (triplanar off, DEBUG_LOD overlay off,
+//! spec thresholds). Scripts / the editor toggle the shader variants
+//! by overwriting this resource at runtime.
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_render::RenderPipeline;
 
-use crate::debug::TerrainDebugSettings;
+use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::allocate_terrain_gpu_storage_system;
 use crate::layer_upload::upload_terrain_layer_textures_system;
 use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
@@ -51,6 +56,14 @@ impl Plugin for TerrainRenderPlugin {
         }
         if app.world.get_resource::<TerrainDebugSettings>().is_none() {
             app.add_resource(TerrainDebugSettings::default());
+        }
+        // `TerrainRenderSettings` carries the runtime knobs for the
+        // triplanar + inline DEBUG_LOD shader variants (spec §5 / §11).
+        // Defaulted to production-safe values (everything off,
+        // spec-default thresholds). Scripts / the editor overwrite
+        // this resource at runtime to flip the shader paths on.
+        if app.world.get_resource::<TerrainRenderSettings>().is_none() {
+            app.add_resource(TerrainRenderSettings::default());
         }
         // Lazy GPU pipeline init (EarlyUpdate). Safe no-ops without
         // `GpuDevice` / `RenderTargetSettings`.
@@ -141,5 +154,42 @@ mod tests {
         app.add_plugin(TerrainRenderPlugin);
         let settings = app.world.get_resource::<TerrainDebugSettings>().unwrap();
         assert!(!settings.lod_overlay);
+    }
+
+    #[test]
+    fn plugin_installs_default_render_settings() {
+        // Spec §5 / §11 defaults: triplanar off, threshold 0.5,
+        // sharpness 4.0, DEBUG_LOD overlay off. `TerrainRenderPlugin`
+        // is the install site so the runtime always sees a resource;
+        // the draw loop's `unwrap_or_default()` is the belt-and-braces
+        // fallback for tests that skip the render plugin.
+        let mut app = App::new();
+        app.add_plugin(TerrainRenderPlugin);
+        let settings = app.world.get_resource::<TerrainRenderSettings>().unwrap();
+        assert!(!settings.enable_triplanar);
+        assert_eq!(settings.triplanar_threshold, 0.5);
+        assert_eq!(settings.triplanar_sharpness, 4.0);
+        assert!(!settings.debug_lod_overlay);
+    }
+
+    #[test]
+    fn plugin_preserves_existing_render_settings() {
+        // A downstream embedder may insert custom values *before*
+        // adding the plugin; the plugin must not stomp them with
+        // defaults. Mirrors the `lod_overlay = true` preservation
+        // test for `TerrainDebugSettings`.
+        let mut app = App::new();
+        app.add_resource(TerrainRenderSettings {
+            enable_triplanar: true,
+            triplanar_threshold: 0.33,
+            triplanar_sharpness: 7.0,
+            debug_lod_overlay: true,
+        });
+        app.add_plugin(TerrainRenderPlugin);
+        let settings = app.world.get_resource::<TerrainRenderSettings>().unwrap();
+        assert!(settings.enable_triplanar);
+        assert_eq!(settings.triplanar_threshold, 0.33);
+        assert_eq!(settings.triplanar_sharpness, 7.0);
+        assert!(settings.debug_lod_overlay);
     }
 }
