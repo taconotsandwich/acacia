@@ -60,7 +60,7 @@ use acacia_terrain::authoring::{
 use acacia_terrain::{
     is_hole_at_world_xz, raycast_terrain, sample_normal_world_xz, sample_splat_world_xz,
     sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TexelRect, TileSampleData,
-    TileSplatSample, TileState, HOLE_SENTINEL_HEIGHT,
+    TileSplatSample, TileState, HOLE_SENTINEL_HEIGHT, MAX_LAYERS,
 };
 use glam::{UVec2, Vec3};
 
@@ -744,16 +744,18 @@ pub extern "C" fn acacia_terrain_editor_flatten(
 
 /// Paint a single material layer's splatmap weight inside the brush
 /// footprint. `layer_index` is the 0-based index into the parent
-/// terrain's layer list (max 15 for the 4-splatmap RGBA layout).
+/// terrain's layer list and must be in `[0, MAX_LAYERS)` — the
+/// terrain backing store is 4 splatmap chunks x 4 RGBA channels, so
+/// indices `>= 16` can never resolve to a real splat channel.
 /// `strength` is the per-step gain in `[0, 1]`. Matches
 /// `Paint(Vector2 worldPos, float brushRadius, int layerIndex, float
 /// strength, float falloff)`.
 ///
 /// Returns `InvalidArgument` when `layer_index` is negative or
-/// exceeds the splatmap channel capacity. The underlying tool
-/// silently no-ops when the requested splatmap chunk doesn't exist
-/// on the tile (e.g. tiles with fewer chunks than the layer index
-/// implies), so the return value is still `Ok` in that case.
+/// `>= MAX_LAYERS`. Previously this path accepted any `u8` value and
+/// the underlying tool silently no-op'd when the requested splatmap
+/// chunk didn't exist, leaving C# callers unable to distinguish a
+/// successful paint from a wasted call against a non-existent layer.
 #[no_mangle]
 pub extern "C" fn acacia_terrain_editor_paint(
     entity: FfiEntity,
@@ -777,8 +779,10 @@ pub extern "C" fn acacia_terrain_editor_paint(
         set_last_error("non-finite or out-of-range editor parameter");
         return StatusCode::InvalidArgument;
     }
-    if !(0..=255).contains(&layer_index) {
-        set_last_error("layer_index out of range [0, 255]");
+    if layer_index < 0 || (layer_index as usize) >= MAX_LAYERS {
+        set_last_error(&format!(
+            "layer_index out of range [0, {MAX_LAYERS}); got {layer_index}"
+        ));
         return StatusCode::InvalidArgument;
     }
     let layer = layer_index as u8;
@@ -1122,6 +1126,10 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(4),
             detail_density: Vec::new(),
+            // `normal_map` is the precomputed-normals chunk added in
+            // commit 48bc0a3d; left empty here so the test exercises
+            // the fragment-shader fallback path.
+            normal_map: Vec::new(),
         }
     }
 
@@ -1618,6 +1626,9 @@ mod tests {
             }],
             hole_mask: HoleMask::new(17),
             detail_density: Vec::new(),
+            // Precomputed-normals chunk left empty so the fragment
+            // shader falls back to the central-difference gradient.
+            normal_map: Vec::new(),
         }
     }
 
@@ -1860,5 +1871,58 @@ mod tests {
         assert_eq!(status, StatusCode::InvalidArgument);
         let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, -1.0, 50.0, 0.0);
         assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    /// `layer_index` past `MAX_LAYERS` must be rejected up front: the
+    /// terrain backing store is 4 splatmap chunks x 4 RGBA channels,
+    /// so indices 16+ can never resolve to a real splat channel. Pre-
+    /// fix this returned `Ok` because the underlying `PaintTool`
+    /// silently no-op'd, masking the bug from C# callers.
+    #[test]
+    fn paint_rejects_layer_index_past_max() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let (terrain_entity, _) = spawn_editor_terrain(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        // MAX_LAYERS = 16; index 17 is unambiguously past the cap.
+        let status = acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, 17, 1.0, 0.0);
+        assert_eq!(status, StatusCode::InvalidArgument);
+        // The boundary case (index == MAX_LAYERS) is also rejected.
+        let status = acacia_terrain_editor_paint(
+            entity,
+            32.0,
+            32.0,
+            32.0,
+            MAX_LAYERS as i32,
+            1.0,
+            0.0,
+        );
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    /// The largest valid `layer_index` (`MAX_LAYERS - 1`) must pass
+    /// validation. The PaintTool itself silently no-ops here because
+    /// the fixture only has one splatmap chunk (covers layers 0..3),
+    /// but the FFI return value should still be `Ok` — the caller is
+    /// asking for a real channel index, just not one this tile
+    /// happens to back.
+    #[test]
+    fn paint_accepts_layer_index_15() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let (terrain_entity, _) = spawn_editor_terrain(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let status = acacia_terrain_editor_paint(
+            entity,
+            32.0,
+            32.0,
+            32.0,
+            (MAX_LAYERS - 1) as i32,
+            1.0,
+            0.0,
+        );
+        assert_eq!(status, StatusCode::Ok);
     }
 }

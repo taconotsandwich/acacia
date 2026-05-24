@@ -139,7 +139,11 @@ public static class TerrainEditor
 
     /// <summary>
     /// Paint a splatmap layer at a position. <paramref name="layerIndex"/>
-    /// must be in <c>[0, terrain.LayerCount)</c>.
+    /// must be in <c>[0, min(terrain.LayerCount, Terrain.MaxLayers))</c>.
+    /// Indices at or above <see cref="Terrain.MaxLayers"/> can never
+    /// resolve to a real splat channel (4 splatmap chunks x 4 RGBA
+    /// channels = 16 slots), so rejecting them up front prevents the
+    /// FFI from silently no-op'ing on a non-existent layer.
     /// </summary>
     public static void Paint(
         Terrain terrain,
@@ -156,6 +160,12 @@ public static class TerrainEditor
         if (layerIndex < 0)
             throw new ArgumentOutOfRangeException(
                 nameof(layerIndex), "layerIndex must be non-negative");
+        if (layerIndex >= Terrain.MaxLayers)
+            throw new ArgumentOutOfRangeException(
+                nameof(layerIndex),
+                $"layerIndex {layerIndex} exceeds Terrain.MaxLayers "
+                + $"({Terrain.MaxLayers}); the splatmap backing store "
+                + "has only 16 channels (4 chunks x 4 RGBA).");
         if (terrain.LayerCount > 0 && layerIndex >= terrain.LayerCount)
             throw new ArgumentOutOfRangeException(
                 nameof(layerIndex),

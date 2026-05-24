@@ -30,6 +30,17 @@ namespace Acacia.Engine.Terrain;
 /// </summary>
 public sealed class Terrain
 {
+    /// <summary>
+    /// Maximum number of material layers a terrain can carry. Matches
+    /// the Rust <c>acacia_terrain::MAX_LAYERS</c> constant — the
+    /// backing store is 4 splatmap chunks x 4 RGBA channels, so a
+    /// layer index of 16 or higher can never resolve to a real splat
+    /// channel. <see cref="TerrainEditor.Paint"/> rejects out-of-range
+    /// indices up front so a multi-layer paint loop cannot silently
+    /// no-op against a non-existent layer.
+    /// </summary>
+    public const int MaxLayers = 16;
+
     private TerrainData? _terrainData;
     private StreamingConfig _streamingConfig = StreamingConfig.Default;
     private int _clipmapLevels = 6;

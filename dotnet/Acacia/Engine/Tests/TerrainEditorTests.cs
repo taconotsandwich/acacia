@@ -115,6 +115,50 @@ public class TerrainEditorTests
                 NewBareTerrain(), Vector3.Zero, -1, 1.0f, 0.5f, 0.5f));
     }
 
+    /// <summary>
+    /// Indices at or above <see cref="Terrain.Terrain.MaxLayers"/>
+    /// can never resolve to a real splat channel. The C# guard throws
+    /// before the FFI call so a multi-layer paint loop fails loudly
+    /// instead of silently no-op'ing.
+    /// </summary>
+    [Fact]
+    public void Paint_ThrowsForLayerIndexPastMax()
+    {
+        if (!TerrainFfiAvailable) return;
+        // Hard-fail on the boundary (== MaxLayers) and a clearly
+        // out-of-range value (MaxLayers + 1) — neither index has a
+        // backing splat channel.
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => TerrainEditor.Paint(
+                NewBareTerrain(), Vector3.Zero,
+                Terrain.Terrain.MaxLayers, 1.0f, 0.5f, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => TerrainEditor.Paint(
+                NewBareTerrain(), Vector3.Zero,
+                Terrain.Terrain.MaxLayers + 1, 1.0f, 0.5f, 0.5f));
+    }
+
+    /// <summary>
+    /// The largest valid index (<c>MaxLayers - 1</c>) must pass the
+    /// C# bounds check. The downstream FFI call still surfaces as
+    /// <see cref="InvalidOperationException"/> here because the bare
+    /// terrain has a dangling entity — the point of this test is to
+    /// prove the bounds guard does not reject a legal index.
+    /// </summary>
+    [Fact]
+    public void Paint_AcceptsMaxLayerIndex()
+    {
+        if (!TerrainFfiAvailable) return;
+        // ArgumentOutOfRangeException would mean the bounds check
+        // wrongly rejected a legal index. InvalidOperationException
+        // is the expected outcome here (entity is dead -> FFI returns
+        // EntityDead -> ThrowIfFfiFailed converts to IOE).
+        Assert.Throws<InvalidOperationException>(
+            () => TerrainEditor.Paint(
+                NewBareTerrain(), Vector3.Zero,
+                Terrain.Terrain.MaxLayers - 1, 1.0f, 0.5f, 0.5f));
+    }
+
     [Fact]
     public void Paint_ThrowsOnNonFiniteFalloff()
     {
