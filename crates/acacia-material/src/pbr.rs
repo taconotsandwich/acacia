@@ -649,6 +649,10 @@ impl PbrMaterial {
             include_str!("../../../shaders/common/vertex.wgsl"),
         );
         provider.insert(
+            "shaders/common/instance.wgsl",
+            include_str!("../../../shaders/common/instance.wgsl"),
+        );
+        provider.insert(
             "shaders/pbr/brdf.wgsl",
             include_str!("../../../shaders/pbr/brdf.wgsl"),
         );
@@ -702,6 +706,7 @@ pub struct PbrPipelineRes {
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
+    pub instance_bg_layout: BindGroupLayoutHandle,
     pub empty_bg: wgpu::BindGroup,
 }
 
@@ -714,6 +719,7 @@ impl PbrPipelineRes {
         camera_bg_layout: BindGroupLayoutHandle,
         light_bg_layout: BindGroupLayoutHandle,
         model_bg_layout: BindGroupLayoutHandle,
+        instance_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Self {
         let hdr_format = target_settings.hdr_format;
@@ -733,6 +739,7 @@ impl PbrPipelineRes {
         let light_layout = bind_groups.get_layout(light_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+        let instance_layout = bind_groups.get_layout(instance_bg_layout).unwrap();
 
         let empty_layout =
             gpu.device()
@@ -756,6 +763,7 @@ impl PbrPipelineRes {
                         &empty_layout,
                         model_layout,
                         material_layout,
+                        instance_layout,
                     ],
                     immediate_size: 0,
                 });
@@ -768,6 +776,7 @@ impl PbrPipelineRes {
                         light_layout,
                         model_layout,
                         material_layout,
+                        instance_layout,
                     ],
                     immediate_size: 0,
                 });
@@ -908,6 +917,7 @@ impl PbrPipelineRes {
             light_bg_layout,
             model_bg_layout,
             material_bg_layout,
+            instance_bg_layout,
             empty_bg,
         }
     }

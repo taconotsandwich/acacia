@@ -77,6 +77,11 @@ fn matcap_uv(normal: vec3<f32>) -> vec2<f32> {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    // Crossfade factor is delivered via the instance storage buffer
+    // (commit 2.3). The consumer (LOD_CROSSFADE dither discard) lands in
+    // commit 2.5; the local binding keeps the field observable today.
+    let _crossfade_factor: f32 = in.crossfade_factor;
+
     let uv = in.uv * material.tiling + material.offset;
 
     var base = material.base_color;

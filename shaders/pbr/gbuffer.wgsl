@@ -212,10 +212,14 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
 fn fs_main(in: VertexOutput) -> GBufferOutput {
     var out: GBufferOutput;
 
+    // Crossfade factor is delivered via the instance storage buffer
+    // (commit 2.3). The actual `discard` consumer is wired in commit 2.5;
+    // for now the binding is observed but not used. WGSL has no `#[allow(
+    // unused)]` so we cast through a local that the compiler is free to
+    // strip when LOD_CROSSFADE is not enabled.
+    let _crossfade_factor: f32 = in.crossfade_factor;
 #ifdef LOD_CROSSFADE
-    // crossfade_factor is passed via instance data or a push constant.
-    // The actual delivery mechanism is owned by GPU-driven rendering.
-    // if lod_dither_discard(in.position.xy, crossfade_factor) { discard; }
+    // if lod_dither_discard(in.position.xy, _crossfade_factor) { discard; }
 #endif
 
     let surface = sample_pbr_surface(in);
@@ -242,6 +246,7 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
 
 @fragment
 fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let _crossfade_factor: f32 = in.crossfade_factor;
     let surface = sample_pbr_surface(in);
     alpha_discard(surface);
 

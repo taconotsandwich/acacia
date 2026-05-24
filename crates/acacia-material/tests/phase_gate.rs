@@ -975,11 +975,15 @@ fn gpu_full_pipeline_renders_nonblack() {
     // 3. Bind group layouts and pipeline resources
     let model_bg_layout = acacia_material::create_model_bind_group_layout(gpu, &mut bind_groups);
     let target_settings = acacia_render::RenderTargetSettings::default();
+    let instance_gpu_buffer =
+        acacia_material::InstanceGpuBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    let instance_bg_layout = instance_gpu_buffer.bind_group_layout;
     let unlit_pipeline_res = UnlitPipelineRes::new(
         gpu,
         &mut bind_groups,
         camera_ub.layout,
         model_bg_layout,
+        instance_bg_layout,
         &target_settings,
     );
     let fullscreen_pipeline_res = FullscreenPipelineRes::new(gpu);
@@ -1127,6 +1131,7 @@ fn gpu_full_pipeline_renders_nonblack() {
     world.insert_resource(unlit_pipeline_res);
     world.insert_resource(fullscreen_pipeline_res);
     world.insert_resource(draw_lists);
+    world.insert_resource(instance_gpu_buffer);
 
     // 9. Create output texture (Rgba8UnormSrgb, 64x64)
     let width = 64u32;

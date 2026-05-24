@@ -428,6 +428,10 @@ impl StylizedMaterial {
             "shaders/common/vertex.wgsl",
             include_str!("../../../shaders/common/vertex.wgsl"),
         );
+        provider.insert(
+            "shaders/common/instance.wgsl",
+            include_str!("../../../shaders/common/instance.wgsl"),
+        );
         let root_source = include_str!("../../../shaders/stylized/forward.wgsl");
         let defines = BTreeSet::new();
         let output = preprocess(
@@ -469,6 +473,7 @@ pub struct StylizedPipelineRes {
     pub cutoff_pipeline: wgpu::RenderPipeline,
     pub blend_pipeline: wgpu::RenderPipeline,
     pub material_bg_layout: BindGroupLayoutHandle,
+    pub instance_bg_layout: BindGroupLayoutHandle,
     pub empty_bg: wgpu::BindGroup,
 }
 
@@ -480,6 +485,7 @@ impl StylizedPipelineRes {
         bind_groups: &mut BindGroupStore,
         camera_bg_layout: BindGroupLayoutHandle,
         model_bg_layout: BindGroupLayoutHandle,
+        instance_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Self {
         let material_bg_layout = StylizedMaterial::bind_group_layout(gpu, bind_groups);
@@ -494,6 +500,7 @@ impl StylizedPipelineRes {
         let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+        let instance_layout = bind_groups.get_layout(instance_bg_layout).unwrap();
         let empty_bg_layout =
             gpu.device()
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -515,6 +522,7 @@ impl StylizedPipelineRes {
                         &empty_bg_layout,
                         model_layout,
                         material_layout,
+                        instance_layout,
                     ],
                     immediate_size: 0,
                 });
@@ -601,6 +609,7 @@ impl StylizedPipelineRes {
                 false,
             ),
             material_bg_layout,
+            instance_bg_layout,
             empty_bg,
         }
     }

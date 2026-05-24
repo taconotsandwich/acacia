@@ -7,6 +7,7 @@ use acacia_render::RenderTargetSettings;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{create_model_bind_group_layout, DrawLists};
+use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer;
 use crate::lit::{LitMaterial, LitPipelineRes};
 use crate::pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrPipelineRes};
@@ -27,12 +28,14 @@ pub struct GpuPipelineInit {
     pub fullscreen_pipeline: FullscreenPipelineRes,
     pub draw_lists: DrawLists,
     pub light_buffer: LightBuffer,
+    pub instance_gpu_buffer: InstanceGpuBuffer,
     pub pbr_pipeline: PbrPipelineRes,
     pub stylized_pipeline: StylizedPipelineRes,
     pub deferred_lighting_pipeline: DeferredLightingPipelineRes,
     pub shadow_depth_pipeline: ShadowDepthPipelineRes,
     // Layout handles (for the editor's render cache)
     pub model_bg_layout: BindGroupLayoutHandle,
+    pub instance_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
     pub lit_material_bg_layout: BindGroupLayoutHandle,
     pub default_material_bg: BindGroupHandle,
@@ -61,11 +64,14 @@ pub fn init_gpu_pipeline_resources(
 ) -> GpuPipelineInit {
     let camera_ub = CameraUniformBuffer::new(gpu, buffers, bind_groups);
     let model_bg_layout = create_model_bind_group_layout(gpu, bind_groups);
+    let instance_gpu_buffer = InstanceGpuBuffer::new(gpu, buffers, bind_groups);
+    let instance_bg_layout = instance_gpu_buffer.bind_group_layout;
     let unlit_pipeline = UnlitPipelineRes::new(
         gpu,
         bind_groups,
         camera_ub.layout,
         model_bg_layout,
+        instance_bg_layout,
         target_settings,
     );
     let fullscreen_pipeline = FullscreenPipelineRes::new(gpu);
@@ -121,6 +127,7 @@ pub fn init_gpu_pipeline_resources(
         camera_ub.layout,
         light_buffer.bind_group_layout,
         model_bg_layout,
+        instance_bg_layout,
         target_settings,
     );
     let (_, default_lit_material_bg) = default_lit_mat.create_bind_group(
@@ -139,6 +146,7 @@ pub fn init_gpu_pipeline_resources(
         camera_ub.layout,
         light_buffer.bind_group_layout,
         model_bg_layout,
+        instance_bg_layout,
         target_settings,
     );
     let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(
@@ -171,6 +179,7 @@ pub fn init_gpu_pipeline_resources(
         bind_groups,
         camera_ub.layout,
         model_bg_layout,
+        instance_bg_layout,
         target_settings,
     );
     let stylized_material_bg_layout = stylized_pipeline.material_bg_layout;
@@ -193,11 +202,13 @@ pub fn init_gpu_pipeline_resources(
         fullscreen_pipeline,
         draw_lists: DrawLists::new(),
         light_buffer,
+        instance_gpu_buffer,
         pbr_pipeline,
         stylized_pipeline,
         deferred_lighting_pipeline,
         shadow_depth_pipeline,
         model_bg_layout,
+        instance_bg_layout,
         material_bg_layout,
         lit_material_bg_layout,
         default_material_bg,

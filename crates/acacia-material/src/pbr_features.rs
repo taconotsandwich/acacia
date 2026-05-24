@@ -6,6 +6,7 @@ use acacia_render::RenderTargetSettings;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DrawLists;
+use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer;
 use crate::material::MaterialPassMask;
 use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};
@@ -64,6 +65,10 @@ impl RenderFeature for GBufferFeature {
                     tracing::warn!("gbuffer: DrawLists missing");
                     return;
                 };
+                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
+                    tracing::warn!("gbuffer: InstanceGpuBuffer missing");
+                    return;
+                };
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -77,6 +82,10 @@ impl RenderFeature for GBufferFeature {
                     tracing::warn!("gbuffer: camera bind group lookup failed");
                     return;
                 };
+                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
+                    tracing::warn!("gbuffer: instance bind group lookup failed");
+                    return;
+                };
 
                 if draw_lists.gbuffer.is_empty() {
                     return;
@@ -86,6 +95,7 @@ impl RenderFeature for GBufferFeature {
                 pass.set_pipeline(&pipeline_res.opaque_pipeline);
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+                pass.set_bind_group(4, instance_bg, &[]);
 
                 for cmd in &draw_lists.gbuffer {
                     if !cmd.material_passes.contains(MaterialPassMask::GBUFFER) {

@@ -278,6 +278,10 @@ impl UnlitMaterial {
             "shaders/common/vertex.wgsl",
             include_str!("../../../shaders/common/vertex.wgsl"),
         );
+        provider.insert(
+            "shaders/common/instance.wgsl",
+            include_str!("../../../shaders/common/instance.wgsl"),
+        );
         let root_source = include_str!("../../../shaders/unlit/unlit.wgsl");
         let defines = BTreeSet::new();
         let output = preprocess("shaders/unlit/unlit.wgsl", root_source, &defines, &provider)
@@ -333,6 +337,7 @@ pub struct UnlitPipelineRes {
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
+    pub instance_bg_layout: BindGroupLayoutHandle,
     pub empty_bg: wgpu::BindGroup,
 }
 
@@ -344,6 +349,7 @@ impl UnlitPipelineRes {
         bind_groups: &mut BindGroupStore,
         camera_bg_layout: BindGroupLayoutHandle,
         model_bg_layout: BindGroupLayoutHandle,
+        instance_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Self {
         let hdr_format = target_settings.hdr_format;
@@ -362,6 +368,7 @@ impl UnlitPipelineRes {
         let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+        let instance_layout = bind_groups.get_layout(instance_bg_layout).unwrap();
 
         let empty_layout =
             gpu.device()
@@ -385,6 +392,7 @@ impl UnlitPipelineRes {
                         &empty_layout,
                         model_layout,
                         material_layout,
+                        instance_layout,
                     ],
                     immediate_size: 0,
                 });
@@ -474,6 +482,7 @@ impl UnlitPipelineRes {
             camera_bg_layout,
             model_bg_layout,
             material_bg_layout,
+            instance_bg_layout,
             empty_bg,
         }
     }

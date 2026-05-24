@@ -7,6 +7,7 @@ use wgpu::util::DeviceExt;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DrawLists;
+use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer;
 use crate::lit::LitPipelineRes;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind};
@@ -138,6 +139,14 @@ impl RenderFeature for OpaqueUnlitFeature {
                         })
                         .ok()
                 });
+                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
+                    tracing::warn!("unlit_forward: InstanceGpuBuffer missing");
+                    return;
+                };
+                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
+                    tracing::warn!("unlit_forward: instance bind group lookup failed");
+                    return;
+                };
 
                 // Sub-pass 1: opaque + cutoff (front-to-back)
                 let mut current_pipeline: Option<&wgpu::RenderPipeline> = None;
@@ -145,6 +154,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                     let pass = ctx.wgpu_pass();
                     pass.set_bind_group(0, camera_bg, &[]);
                     pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+                    pass.set_bind_group(4, instance_bg, &[]);
 
                     for cmd in &draw_lists.unlit {
                         if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
@@ -199,8 +209,9 @@ impl RenderFeature for OpaqueUnlitFeature {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
+                        pass.set_bind_group(4, instance_bg, &[]);
                         if let Some(bg) = forward_plus_bg.as_ref() {
-                            pass.set_bind_group(4, bg, &[]);
+                            pass.set_bind_group(5, bg, &[]);
                         }
                         let use_forward_plus = forward_plus_bg.is_some();
                         for cmd in &draw_lists.lit {
@@ -259,6 +270,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, &stylized_pipeline.empty_bg, &[]);
+                        pass.set_bind_group(4, instance_bg, &[]);
                         for cmd in &draw_lists.stylized {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
@@ -431,6 +443,14 @@ impl RenderFeature for TransparentFeature {
                         })
                         .ok()
                 });
+                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
+                    tracing::warn!("transparent: InstanceGpuBuffer missing");
+                    return;
+                };
+                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
+                    tracing::warn!("transparent: instance bind group lookup failed");
+                    return;
+                };
 
                 let pass = ctx.wgpu_pass();
                 let use_forward_plus = forward_plus_bg.is_some();
@@ -446,6 +466,7 @@ impl RenderFeature for TransparentFeature {
                                 pass.set_pipeline(unlit_pipeline.pipeline_for(AlphaMode::Blend));
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, &unlit_pipeline.empty_bg, &[]);
+                                pass.set_bind_group(4, instance_bg, &[]);
                                 current_pipeline = Some(MaterialPipelineKind::Unlit);
                             }
                         }
@@ -461,8 +482,9 @@ impl RenderFeature for TransparentFeature {
                                 );
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, light_bg, &[]);
+                                pass.set_bind_group(4, instance_bg, &[]);
                                 if let Some(bg) = forward_plus_bg.as_ref() {
-                                    pass.set_bind_group(4, bg, &[]);
+                                    pass.set_bind_group(5, bg, &[]);
                                 }
                                 current_pipeline = Some(MaterialPipelineKind::Lit);
                             }
@@ -476,6 +498,7 @@ impl RenderFeature for TransparentFeature {
                                 pass.set_pipeline(&pbr_pipeline.transparent_pipeline);
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, light_bg, &[]);
+                                pass.set_bind_group(4, instance_bg, &[]);
                                 current_pipeline = Some(MaterialPipelineKind::Pbr);
                             }
                         }
@@ -487,6 +510,7 @@ impl RenderFeature for TransparentFeature {
                                 pass.set_pipeline(stylized_pipeline.pipeline_for(AlphaMode::Blend));
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, &stylized_pipeline.empty_bg, &[]);
+                                pass.set_bind_group(4, instance_bg, &[]);
                                 current_pipeline = Some(MaterialPipelineKind::Stylized);
                             }
                         }

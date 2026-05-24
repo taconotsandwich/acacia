@@ -300,6 +300,10 @@ impl LitMaterial {
             include_str!("../../../shaders/common/vertex.wgsl"),
         );
         provider.insert(
+            "shaders/common/instance.wgsl",
+            include_str!("../../../shaders/common/instance.wgsl"),
+        );
+        provider.insert(
             "shaders/light/types.wgsl",
             include_str!("../../../shaders/light/types.wgsl"),
         );
@@ -323,6 +327,7 @@ pub struct LitPipelineRes {
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
+    pub instance_bg_layout: BindGroupLayoutHandle,
 }
 
 impl Resource for LitPipelineRes {}
@@ -334,6 +339,7 @@ impl LitPipelineRes {
         camera_bg_layout: BindGroupLayoutHandle,
         light_bg_layout: BindGroupLayoutHandle,
         model_bg_layout: BindGroupLayoutHandle,
+        instance_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Self {
         let hdr_format = target_settings.hdr_format;
@@ -363,6 +369,7 @@ impl LitPipelineRes {
         let light_layout = bind_groups.get_layout(light_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
+        let instance_layout = bind_groups.get_layout(instance_bg_layout).unwrap();
         let forward_plus_bg_layout =
             gpu.device()
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -374,6 +381,9 @@ impl LitPipelineRes {
                     ],
                 });
 
+        // The instance buffer lives at @group(4); forward-plus storage layouts
+        // are at @group(5) in the WGSL so they don't collide with the shared
+        // instance buffer binding used by every PBR/Lit/Stylized/Unlit shader.
         let pipeline_layout =
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -383,6 +393,7 @@ impl LitPipelineRes {
                         light_layout,
                         model_layout,
                         material_layout,
+                        instance_layout,
                     ],
                     immediate_size: 0,
                 });
@@ -395,6 +406,7 @@ impl LitPipelineRes {
                         light_layout,
                         model_layout,
                         material_layout,
+                        instance_layout,
                         &forward_plus_bg_layout,
                     ],
                     immediate_size: 0,
@@ -520,6 +532,7 @@ impl LitPipelineRes {
             light_bg_layout,
             model_bg_layout,
             material_bg_layout,
+            instance_bg_layout,
         }
     }
 

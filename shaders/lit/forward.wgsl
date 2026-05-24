@@ -41,11 +41,11 @@ struct ForwardPlusCluster {
     _pad1: u32,
 };
 
-@group(4) @binding(0)
+@group(5) @binding(0)
 var<storage, read> forward_plus_params: ForwardPlusParams;
-@group(4) @binding(1)
+@group(5) @binding(1)
 var<storage, read> forward_plus_clusters: array<ForwardPlusCluster>;
-@group(4) @binding(2)
+@group(5) @binding(2)
 var<storage, read> forward_plus_light_indices: array<u32>;
 
 fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
@@ -177,6 +177,11 @@ fn blinn_phong_spot(
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    // Crossfade factor is delivered via the instance storage buffer
+    // (commit 2.3). The consumer (LOD_CROSSFADE dither discard) lands in
+    // commit 2.5; the local binding keeps the field observable today.
+    let _crossfade_factor: f32 = in.crossfade_factor;
+
     var base = material.base_color;
     if (material.has_texture != 0u) {
         let uv = in.uv * material.tiling + material.offset;

@@ -12,6 +12,7 @@ use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
 };
 use crate::features::{CompositeFeature, OpaqueUnlitFeature, TonemapFeature};
+use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
 use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
@@ -88,6 +89,15 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
+        // GPU upload of the InstanceBuffer happens here. The CPU buffer is
+        // populated by `extract_instance_buffer_system` (registered by
+        // RenderGraphPlugin) earlier in PreRender; this system mirrors it to
+        // the GPU `InstanceGpuBuffer` so render passes can bind it at group 4.
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "PrepareInstanceBuffer",
+            prepare_instance_buffer,
+        );
 
         // Register the exclusive render pipeline system in the Render phase
         app.schedule
@@ -113,6 +123,14 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareShadows");
+        // ExtractInstanceBuffer runs in RenderGraphPlugin's PreRender wave;
+        // PrepareInstanceBuffer must observe its CPU-side output before any
+        // render pass executes.
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "ExtractInstanceBuffer",
+            "PrepareInstanceBuffer",
+        );
     }
 }
 
@@ -186,6 +204,7 @@ impl UnlitPlugin {
         world.insert_resource(init.fullscreen_pipeline);
         world.insert_resource(init.draw_lists);
         world.insert_resource(init.light_buffer);
+        world.insert_resource(init.instance_gpu_buffer);
         world.insert_resource(init.pbr_pipeline);
         world.insert_resource(init.stylized_pipeline);
         world.insert_resource(init.deferred_lighting_pipeline);
