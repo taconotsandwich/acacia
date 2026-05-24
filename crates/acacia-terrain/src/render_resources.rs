@@ -14,12 +14,15 @@
 //! lookups, same `add_exclusive_system(Phase::EarlyUpdate, ...)`
 //! registration.
 
+use std::collections::HashMap;
+
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
 use wgpu::{Device, Sampler, SamplerDescriptor, ShaderModule, TextureFormat};
 
+use crate::grid_mesh::ClipmapGridMesh;
 use crate::pipeline::{
     compile_debug_shader, compile_gbuffer_shader, compile_shadow_shader, create_debug_pipeline,
     create_gbuffer_pipeline, create_shadow_pipeline, frame_ring_bind_group_layout,
@@ -50,6 +53,13 @@ pub struct TerrainRenderResources {
     /// the live `FrameTarget::format` so the overlay composites
     /// directly into the swapchain.
     pub debug_color_format: TextureFormat,
+    /// Cache of shared clipmap grid index buffers, keyed by
+    /// `base_resolution`. Built lazily by [`Self::grid_mesh_for`] on
+    /// the first draw of any ring at a given resolution. Lives here
+    /// (rather than as a separate Resource) so the cache shares the
+    /// pipeline-cache's lazy-init / invalidate-on-format-drift
+    /// lifecycle and never outlives the pipelines that consume it.
+    pub grid_meshes: HashMap<u32, ClipmapGridMesh>,
 }
 
 impl Resource for TerrainRenderResources {}
@@ -135,6 +145,7 @@ impl TerrainRenderResources {
             linear_sampler,
             gbuffer_targets,
             debug_color_format,
+            grid_meshes: HashMap::new(),
         }
     }
 
@@ -150,6 +161,27 @@ impl TerrainRenderResources {
     ) -> bool {
         self.debug_color_format == debug_color_format
             && self.gbuffer_targets.depth_format == settings.depth_format
+    }
+
+    /// Get (or lazily build) the shared clipmap grid index buffer for
+    /// `base_resolution`. Building a fresh mesh is cheap (CPU-side
+    /// index list + one `create_buffer_init` call) and only happens
+    /// the first time a terrain with that resolution renders.
+    ///
+    /// Returns an immutable reference so callers can `set_index_buffer`
+    /// without prolonging the mutable borrow into the draw loop.
+    pub fn grid_mesh_for(
+        &mut self,
+        device: &wgpu::Device,
+        base_resolution: u32,
+    ) -> &ClipmapGridMesh {
+        let resolution = base_resolution.clamp(
+            crate::grid_mesh::MIN_BASE_RESOLUTION,
+            crate::grid_mesh::MAX_BASE_RESOLUTION,
+        );
+        self.grid_meshes
+            .entry(resolution)
+            .or_insert_with(|| ClipmapGridMesh::build(device, resolution))
     }
 }
 
@@ -248,6 +280,44 @@ mod tests {
         assert_eq!(
             resources.gbuffer_targets.depth_format,
             settings.depth_format
+        );
+        // Fresh cache starts empty.
+        assert!(resources.grid_meshes.is_empty());
+    }
+
+    #[test]
+    fn grid_mesh_for_caches_by_resolution() {
+        let device = try_device();
+        let Some(device) = device else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let settings = RenderTargetSettings::default();
+        let mut resources =
+            TerrainRenderResources::from_device(&device, &settings, TextureFormat::Rgba8UnormSrgb);
+
+        let count_a = resources.grid_mesh_for(&device, 64).index_count;
+        assert_eq!(count_a, 63 * 63 * 6);
+        assert_eq!(resources.grid_meshes.len(), 1);
+
+        // Same resolution -> cached, no new entry.
+        let count_b = resources.grid_mesh_for(&device, 64).index_count;
+        assert_eq!(count_b, count_a);
+        assert_eq!(resources.grid_meshes.len(), 1);
+
+        // Different resolution -> new cache entry.
+        let count_c = resources.grid_mesh_for(&device, 32).index_count;
+        assert_eq!(count_c, 31 * 31 * 6);
+        assert_eq!(resources.grid_meshes.len(), 2);
+
+        // Out-of-range gets clamped to the same key as the bound
+        // value, so the cache must not grow past the clamped bucket.
+        let _ = resources.grid_mesh_for(&device, 0);
+        let _ = resources.grid_mesh_for(&device, 1);
+        assert_eq!(
+            resources.grid_meshes.len(),
+            3,
+            "0 and 1 both clamp to MIN_BASE_RESOLUTION, so only one new bucket"
         );
     }
 

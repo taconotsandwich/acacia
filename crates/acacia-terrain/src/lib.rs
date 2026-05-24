@@ -50,6 +50,7 @@ pub mod components;
 pub mod data;
 pub mod debug;
 pub mod gpu_storage;
+pub mod grid_mesh;
 pub mod hole_mask;
 pub mod layer;
 pub mod loader;
@@ -77,6 +78,7 @@ pub use gpu_storage::{
     allocate_terrain_gpu_storage_system, SlotError, TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION,
     MIN_TILE_CAPACITY,
 };
+pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 pub use loader::TerrainDataLoader;
