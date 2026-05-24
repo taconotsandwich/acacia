@@ -49,6 +49,13 @@ impl std::fmt::Display for NavigationPluginError {
 
 impl std::error::Error for NavigationPluginError {}
 
+/// Schedule marker type used to gate one-shot plugin registration. Calling
+/// `app.add_plugin(NavigationPlugin)` a second time finds the marker already
+/// present and short-circuits, preventing duplicate system / event /
+/// component / settings entries (which would otherwise run the agent system
+/// twice per tick and silently double agent motion).
+struct NavigationSystemsRegistered;
+
 /// Engine plugin that installs the navigation runtime.
 pub struct NavigationPlugin;
 
@@ -77,6 +84,16 @@ impl NavigationPlugin {
 
 impl Plugin for NavigationPlugin {
     fn build(&self, app: &mut App) {
+        // Guard against duplicate plugin installation. Without this an
+        // `app.add_plugin(NavigationPlugin)` called twice would push every
+        // navigation system into its set a second time and the FixedUpdate
+        // tick would run the agent + RVO + obstacle systems twice, silently
+        // doubling agent motion. Other plugins in the codebase (audio) use
+        // the same marker pattern.
+        if !app.schedule.insert_marker::<NavigationSystemsRegistered>() {
+            return;
+        }
+
         // ECS components.
         app.world
             .register_component::<NavMeshSurface>("NavMeshSurface");
