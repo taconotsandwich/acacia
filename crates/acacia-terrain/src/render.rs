@@ -278,7 +278,12 @@ fn draw_terrain_passes(
             // variant is a follow-up wiring target once the editor
             // inspector adds a second debug toggle.
             debug_lod_overlay: 0,
-            _frame_pad: 0,
+            // Spec §5 default: 10% of the ring's edge length is the
+            // blend band where the vertex shader morphs this ring's
+            // height samples into the next-coarser ring's sample
+            // resolution. The outermost ring (flagged in
+            // `RingUniform.is_outermost`) skips the blend.
+            lod_transition_width: 0.1,
         };
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
@@ -294,6 +299,11 @@ fn draw_terrain_passes(
         let ring_count = state.rings.len() as u32;
         let ring_buffer_size = (ring_count * ring_aligned) as u64;
         let mut ring_bytes = vec![0u8; ring_buffer_size as usize];
+        // `last_index` flags the outermost (coarsest) ring so the
+        // vertex shader's LOD transition blend can short-circuit:
+        // there is no next-coarser ring at that level to mix toward.
+        // Spec §5 "LOD Transition Blending".
+        let last_ring_index = state.rings.len().saturating_sub(1);
         for (i, ring) in state.rings.iter().enumerate() {
             let offset = i * ring_aligned as usize;
             let ring_uniform = RingUniform {
@@ -303,7 +313,8 @@ fn draw_terrain_passes(
                 heightmap_uv_offset: ring.heightmap_uv_offset.to_array(),
                 heightmap_uv_scale: ring.heightmap_uv_scale.to_array(),
                 base_resolution: terrain.clipmap_base_resolution,
-                _padding: [0, 0, 0],
+                is_outermost: if i == last_ring_index { 1 } else { 0 },
+                _padding: [0, 0],
             };
             let bytes = bytemuck::bytes_of(&ring_uniform);
             ring_bytes[offset..offset + bytes.len()].copy_from_slice(bytes);

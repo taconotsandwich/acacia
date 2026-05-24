@@ -9,11 +9,11 @@
 // 2. Snaps to the ring's texel grid (already done in the CPU-side
 //    instance data; we just multiply by cell_scale).
 // 3. Samples the heightmap to displace Y.
-// 4. Outputs clip position + interpolators for the fragment stage.
-//
-// LOD transition blending (trim strips + height-blend within the
-// transition band) is deferred to slice 10 — for slice 5a the vertex
-// shader produces a continuous mesh without the seam-smoothing pass.
+// 4. Inside a thin transition band near the ring's outer boundary,
+//    blends the height sample toward the next-coarser ring's
+//    resolution (spec §5 "LOD Transition Blending") so vertices do
+//    not pop discontinuously as the camera moves between LOD levels.
+// 5. Outputs clip position + interpolators for the fragment stage.
 
 struct RingPushConstants {
     world_offset: vec2<f32>,
@@ -22,6 +22,11 @@ struct RingPushConstants {
     heightmap_uv_offset: vec2<f32>,
     heightmap_uv_scale: vec2<f32>,
     base_resolution: u32,
+    // 1u when this is the outermost (coarsest) clipmap ring — the
+    // LOD transition blend skips for it because there is no
+    // next-coarser ring to mix toward. 0u otherwise. Spec §5 "LOD
+    // Transition Blending".
+    is_outermost: u32,
 };
 
 struct VertexOutput {
@@ -85,6 +90,34 @@ fn sample_height_multitile(world_xz: vec2<f32>) -> f32 {
     return sample_height(lookup.tile_uv, slot, heightmap_tex, heightmap_samp, frame);
 }
 
+// Bilinear height sample on the coarser ring's vertex grid (spacing
+// = 2 * current ring spacing). The coarser ring only has vertices at
+// integer multiples of `coarser_spacing`; this function reconstructs
+// what its triangle interpolator would emit at `world_xz` by snapping
+// to the enclosing coarser-grid cell, sampling height at all four
+// corners via `sample_height_multitile`, and bilinearly interpolating
+// by the fractional position within the cell. The bilinear pass is
+// the "single bilinear blend" called out in spec §5 "LOD Transition
+// Blending" — without it the coarser sample would stair-step in
+// coarser_spacing increments instead of producing a smooth height
+// the smoothstep blend can lerp into.
+fn sample_height_coarser_blend(world_xz: vec2<f32>, coarser_spacing: f32) -> f32 {
+    let scaled = world_xz / coarser_spacing;
+    let base = floor(scaled);
+    let frac = scaled - base;
+    let p00 = base * coarser_spacing;
+    let p10 = p00 + vec2<f32>(coarser_spacing, 0.0);
+    let p01 = p00 + vec2<f32>(0.0, coarser_spacing);
+    let p11 = p00 + vec2<f32>(coarser_spacing, coarser_spacing);
+    let h00 = sample_height_multitile(p00);
+    let h10 = sample_height_multitile(p10);
+    let h01 = sample_height_multitile(p01);
+    let h11 = sample_height_multitile(p11);
+    let h0 = mix(h00, h10, frac.x);
+    let h1 = mix(h01, h11, frac.x);
+    return mix(h0, h1, frac.y);
+}
+
 @vertex
 fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     let res = ring.base_resolution;
@@ -131,6 +164,50 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
         let h_lo = sample_height_multitile(vec2<f32>(world_xz.x - step_world, world_xz.y));
         let h_hi = sample_height_multitile(vec2<f32>(world_xz.x + step_world, world_xz.y));
         height = (h_lo + h_hi) * 0.5;
+    }
+
+    // LOD transition blend (spec §5 "LOD Transition Blending").
+    //
+    // Without this pass, vertices near a ring's outer boundary "pop"
+    // in Y as the camera moves: the current ring samples at its own
+    // texel density, the next-coarser ring samples at half that
+    // density, and the two surfaces meet abruptly at the boundary.
+    // The fix blends the height in a thin band near the outer
+    // boundary so this ring's surface morphs smoothly into the
+    // coarser ring's surface across the band.
+    //
+    // Math:
+    //   ring_extent  = base_resolution * cell_scale     (full edge)
+    //   ring_outer   = ring_extent * 0.5                (half-extent
+    //                                                    from camera-
+    //                                                    centred ring)
+    //   dist         = max(|dx|, |dz|)                  (Chebyshev /
+    //                                                    L-inf distance:
+    //                                                    matches the
+    //                                                    square ring
+    //                                                    boundary)
+    //   band_inner   = ring_outer * (1 - transition_width)
+    //   blend_factor = smoothstep(band_inner, ring_outer, dist)
+    //                                                   (0 inside,
+    //                                                    1 at boundary)
+    //   coarser_h    = sample_height_coarser_blend(world_xz,
+    //                                              2 * cell_scale)
+    //   height       = mix(height, coarser_h, blend_factor)
+    //
+    // The outermost ring has no coarser ring to mix toward, so the
+    // CPU sets `ring.is_outermost = 1u` and the blend is skipped.
+    if (ring.is_outermost == 0u) {
+        let ring_extent = f32(ring.base_resolution) * ring.cell_scale;
+        let ring_outer = ring_extent * 0.5;
+        let delta = world_xz - view.camera_world.xz;
+        let dist = max(abs(delta.x), abs(delta.y));
+        let band_inner = ring_outer * (1.0 - frame.lod_transition_width);
+        let blend_factor = smoothstep(band_inner, ring_outer, dist);
+        if (blend_factor > 0.0) {
+            let coarser_spacing = ring.cell_scale * 2.0;
+            let coarser_h = sample_height_coarser_blend(world_xz, coarser_spacing);
+            height = mix(height, coarser_h, blend_factor);
+        }
     }
 
     // UV passed to the fragment shader is the within-tile UV at

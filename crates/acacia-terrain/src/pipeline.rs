@@ -99,10 +99,16 @@ pub struct TerrainFrameUniform {
     /// terrain entirely with the ring colour and is gated by
     /// [`crate::debug::TerrainDebugSettings::lod_overlay`].
     pub debug_lod_overlay: u32,
-    /// Explicit padding to round the struct up to 64 bytes
-    /// (multiple of 16) for std140 / WGSL uniform-buffer
-    /// alignment compliance.
-    pub _frame_pad: u32,
+    /// Width of the LOD transition band as a fraction of the
+    /// current ring's full edge length. The vertex shader blends
+    /// the height sample between this ring's resolution and the
+    /// next-coarser ring's resolution across this band so vertices
+    /// near the ring boundary do not pop discontinuously as the
+    /// camera moves between LOD levels. Spec §5 "LOD Transition
+    /// Blending". Default 0.1 (10% of the ring edge). The
+    /// outermost ring (flagged in `RingUniform.is_outermost`) skips
+    /// the blend because there is no coarser ring to mix toward.
+    pub lod_transition_width: f32,
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw
@@ -117,7 +123,14 @@ pub struct RingUniform {
     pub heightmap_uv_offset: [f32; 2],
     pub heightmap_uv_scale: [f32; 2],
     pub base_resolution: u32,
-    pub _padding: [u32; 3],
+    /// Non-zero when this is the outermost (coarsest) ring in the
+    /// clipmap. The vertex shader's LOD transition blend has no
+    /// next-coarser ring to mix toward at the outermost level, so
+    /// it skips the blend and uses the straight height sample. Set
+    /// by the render system when packing per-ring uniforms (see
+    /// `render.rs` — `is_outermost = (ring_index == last_index)`).
+    pub is_outermost: u32,
+    pub _padding: [u32; 2],
 }
 
 /// Mirrors the WGSL `ViewUniform`. Re-used across crates (sprite,
@@ -551,9 +564,9 @@ mod tests {
         // origin (8) + 4 scalars (16) + 2 u32 (8) + grid_size (8)
         // + hole_mask_words_per_slot (4) + triplanar trio
         // (enable + threshold + sharpness = 12) +
-        // debug_lod_overlay (4) + pad (4) = 64 bytes. Multiple of
-        // 16 keeps the uniform-buffer std140-compliant on every
-        // backend.
+        // debug_lod_overlay (4) + lod_transition_width (4) = 64
+        // bytes. Multiple of 16 keeps the uniform-buffer
+        // std140-compliant on every backend.
         assert_eq!(size_of::<TerrainFrameUniform>(), 64);
     }
 

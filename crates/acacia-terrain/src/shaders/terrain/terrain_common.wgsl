@@ -86,7 +86,15 @@ struct TerrainFrameUniform {
     // the dedicated `terrain_debug.wgsl` pipeline, which replaces
     // the terrain entirely with the ring colour.
     debug_lod_overlay: u32,
-    _frame_pad: u32,
+    // Width of the LOD transition band as a fraction of the current
+    // ring's full edge length. The vertex shader blends the height
+    // sample between this ring's resolution and the next-coarser
+    // ring's resolution across this band so vertices near the ring
+    // boundary do not pop discontinuously as the camera moves
+    // between LOD levels. Spec §5 "LOD Transition Blending".
+    // Default 0.1. The outermost ring (RingPushConstants.is_outermost
+    // == 1u) skips the blend.
+    lod_transition_width: f32,
 };
 
 // Sentinel value in the slot map for "no tile loaded here". The
