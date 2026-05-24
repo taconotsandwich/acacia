@@ -137,21 +137,28 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     return out;
 }
 
-fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = vec3<f32>(0.04045);
-    let linear_lo = c / 12.92;
-    let linear_hi = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
-    return select(linear_hi, linear_lo, c <= cutoff);
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let cutoff = vec3<f32>(0.0031308);
+    let srgb_lo = c * 12.92;
+    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(srgb_hi, srgb_lo, c <= cutoff);
 }
+
+override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (in.is_empty > 0.5) {
         discard;
     }
-    // Atlas textures are uploaded as `Rgba8Unorm` but the pixel data is sRGB
-    // (matches the sprite path). Decode here so the final sRGB store-time
-    // encode reproduces the authored colours.
+    // Atlas textures are uploaded as sRGB textures. Store-time sRGB conversion
+    // happens automatically only on sRGB render targets; browser canvas targets
+    // can be non-sRGB, so those pipelines encode explicitly here.
     let sampled = textureSample(atlas_texture, atlas_sampler, in.uv);
-    return vec4<f32>(srgb_to_linear(sampled.rgb), sampled.a);
+    let encoded = select(
+        sampled.rgb,
+        linear_to_srgb(sampled.rgb),
+        TARGET_NEEDS_SRGB_ENCODE > 0.5,
+    );
+    return vec4<f32>(encoded, sampled.a);
 }

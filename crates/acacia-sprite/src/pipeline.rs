@@ -7,6 +7,8 @@
 //! the pipeline can be built without filesystem access (works in headless
 //! tests and downstream consumers without a shader directory).
 
+use std::collections::HashMap;
+
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
@@ -312,6 +314,7 @@ pub fn create_sprite_pipeline(
     } else {
         &unlit_targets
     };
+    let fragment_constants = target_color_constants(desc.color_format);
 
     device.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some(label),
@@ -326,7 +329,10 @@ pub fn create_sprite_pipeline(
             module: shader,
             entry_point: Some("fs_main"),
             targets,
-            compilation_options: PipelineCompilationOptions::default(),
+            compilation_options: PipelineCompilationOptions {
+                constants: &fragment_constants,
+                ..Default::default()
+            },
         }),
         primitive: PrimitiveState {
             topology: PrimitiveTopology::TriangleList,
@@ -341,4 +347,11 @@ pub fn create_sprite_pipeline(
         multiview: None,
         cache: None,
     })
+}
+
+fn target_color_constants(color_format: TextureFormat) -> HashMap<String, f64> {
+    HashMap::from([(
+        "TARGET_NEEDS_SRGB_ENCODE".to_string(),
+        if color_format.is_srgb() { 0.0 } else { 1.0 },
+    )])
 }

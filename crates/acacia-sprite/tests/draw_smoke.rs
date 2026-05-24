@@ -56,7 +56,10 @@ const TARGET_H: u32 = 32;
 
 // -- Shared helpers ----------------------------------------------------------
 
-fn make_target(device: &wgpu::Device) -> (wgpu::Texture, wgpu::TextureView) {
+fn make_target_with_format(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+) -> (wgpu::Texture, wgpu::TextureView) {
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("sprite_smoke_target"),
         size: wgpu::Extent3d {
@@ -67,12 +70,16 @@ fn make_target(device: &wgpu::Device) -> (wgpu::Texture, wgpu::TextureView) {
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
     (target, view)
+}
+
+fn make_target(device: &wgpu::Device) -> (wgpu::Texture, wgpu::TextureView) {
+    make_target_with_format(device, wgpu::TextureFormat::Rgba8UnormSrgb)
 }
 
 fn make_atlas(
@@ -231,6 +238,110 @@ fn pixel_at(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
     ]
 }
 
+fn render_single_sprite_center_pixel(
+    gpu: &GpuDevice,
+    color_format: wgpu::TextureFormat,
+    atlas_color: [u8; 4],
+) -> [u8; 4] {
+    let device = gpu.device();
+    let queue = gpu.queue();
+
+    let shader = compile_sprite_shader(device);
+    let view_bgl = acacia_sprite::view_bind_group_layout(device);
+    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
+    let pipeline = create_sprite_pipeline(
+        device,
+        &shader,
+        &view_bgl,
+        &atlas_bgl,
+        None,
+        SpritePipelineDescriptor {
+            color_format,
+            sample_count: 1,
+            alpha_mode: AlphaMode::Premultiplied,
+            lit: false,
+        },
+    );
+
+    let (target, target_view) = make_target_with_format(device, color_format);
+    let (atlas_view, sampler) = make_atlas(device, queue, "single_sprite_atlas", atlas_color);
+
+    let quad_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("single_sprite_quad_vb"),
+        contents: cast_slice(&UNIT_QUAD_VERTICES),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    let quad_ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("single_sprite_quad_ib"),
+        contents: cast_slice(&UNIT_QUAD_INDICES),
+        usage: wgpu::BufferUsages::INDEX,
+    });
+    let instance = make_instance(0.0, 0.0, 0.8);
+    let instance_vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("single_sprite_instance_vb"),
+        contents: cast_slice(&[instance]),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    let view_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("single_sprite_view_uniform"),
+        contents: cast_slice(&[identity_view_uniform()]),
+        usage: wgpu::BufferUsages::UNIFORM,
+    });
+    let view_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("single_sprite_view_bg"),
+        layout: &view_bgl,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: view_buf.as_entire_binding(),
+        }],
+    });
+    let atlas_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("single_sprite_atlas_bg"),
+        layout: &atlas_bgl,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&atlas_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+        ],
+    });
+
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("single_sprite_encoder"),
+    });
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("single_sprite_pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &target_view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        });
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &view_bg, &[]);
+        pass.set_bind_group(1, &atlas_bg, &[]);
+        pass.set_vertex_buffer(0, quad_vb.slice(..));
+        pass.set_vertex_buffer(1, instance_vb.slice(..));
+        pass.set_index_buffer(quad_ib.slice(..), wgpu::IndexFormat::Uint16);
+        pass.draw_indexed(0..UNIT_QUAD_INDICES.len() as u32, 0, 0..1);
+    }
+    gpu.submit(encoder.finish());
+
+    let pixels = readback_pixels(gpu, &target);
+    pixel_at(&pixels, TARGET_W / 2, TARGET_H / 2)
+}
+
 // -- Tests -------------------------------------------------------------------
 
 #[test]
@@ -374,6 +485,22 @@ fn single_sprite_renders_centre_pixel_non_black() {
         corner,
         [0, 0, 0, 255],
         "top-left corner must be the clear colour"
+    );
+}
+
+#[test]
+fn single_sprite_preserves_midtones_on_non_srgb_target() {
+    let Some(gpu) = try_init_gpu() else { return };
+
+    let center =
+        render_single_sprite_center_pixel(gpu, wgpu::TextureFormat::Rgba8Unorm, [128, 64, 32, 255]);
+
+    assert!(
+        (center[0] as i16 - 128).abs() <= 3
+            && (center[1] as i16 - 64).abs() <= 3
+            && (center[2] as i16 - 32).abs() <= 3
+            && center[3] > 250,
+        "centre pixel = {center:?}; expected preserved sRGB midtones"
     );
 }
 

@@ -1197,6 +1197,11 @@ fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliErro
         }
         TargetPlatform::Web => {
             crate::bundle::bundle_webgpu(&output_dir, app_name, linked_dir)?;
+            let web_overlay = ctx.project_dir.join("web");
+            if web_overlay.exists() {
+                crate::bundle::copy_web_overlay(&web_overlay, &output_dir)?;
+                eprintln!("  copied web overlay from {}", web_overlay.display());
+            }
             eprintln!("  bundled WebGPU package to {}", output_dir.display());
         }
         TargetPlatform::Android => {
@@ -2312,6 +2317,43 @@ version = "0.1.0"
         assert!(bundle_dir.join("app.wasm").exists());
         assert!(bundle_dir.join("loader.js").exists());
         assert!(bundle_dir.join("index.html").exists());
+    }
+
+    #[test]
+    fn step6_bundle_web_applies_project_overlay() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+        std::fs::create_dir_all(project_dir.join("web/assets")).unwrap();
+        std::fs::write(project_dir.join("web/index.html"), "custom index").unwrap();
+        std::fs::write(project_dir.join("web/assets/shell.css"), "body{}").unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Web).unwrap();
+        let linked_dir = ctx.build_dir.join("linked");
+        std::fs::create_dir_all(&linked_dir).unwrap();
+        std::fs::write(linked_dir.join("app.wasm"), "fake").unwrap();
+
+        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(bundle_dir.join("index.html")).unwrap(),
+            "custom index"
+        );
+        assert_eq!(
+            std::fs::read_to_string(bundle_dir.join("assets/shell.css")).unwrap(),
+            "body{}"
+        );
+        assert!(bundle_dir.join("loader.js").exists());
     }
 
     #[test]

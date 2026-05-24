@@ -43,6 +43,15 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     return select(linear_hi, linear_lo, c <= cutoff);
 }
 
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let cutoff = vec3<f32>(0.0031308);
+    let srgb_lo = c * 12.92;
+    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(srgb_hi, srgb_lo, c <= cutoff);
+}
+
+override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
+
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     // Apply pivot: shift the quad so the pivot maps to the local origin, then
@@ -90,12 +99,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
     let uv = clamp(in.uv, in.region_min + half_texel, in.region_max - half_texel);
 
-    // Atlas textures are uploaded as `Rgba8Unorm` (the runtime texture format
-    // map in `acacia-gpu` doesn't differentiate sRGB vs linear today), but
-    // the underlying pixel data is sRGB-encoded image content. Decode here so
-    // the colour math and final sRGB store-time encode cancel out correctly.
-    let sampled_srgb = textureSample(atlas_texture, atlas_sampler, uv);
-    let sampled = vec4<f32>(srgb_to_linear(sampled_srgb.rgb), sampled_srgb.a);
+    // Atlas textures are uploaded as sRGB textures, so textureSample returns
+    // linear color. sRGB render targets encode on store; non-sRGB targets need
+    // the encode here to preserve authored 2D pixel colors in browser canvases.
+    let sampled = textureSample(atlas_texture, atlas_sampler, uv);
 
     // Tint is sRGB-encoded — decode to linear and multiply.
     let tint_linear = vec4<f32>(srgb_to_linear(in.tint.rgb), in.tint.a);
@@ -111,5 +118,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // so we always emit straight RGB + alpha and let the chosen blend state
     // do the right thing. Premultiplied atlases use a `(One, OneMinusSrcAlpha)`
     // blend with sampled.rgb already premultiplied at import time.
-    return vec4<f32>(sampled.rgb * tint_linear.rgb, sampled.a * tint_linear.a);
+    let color = sampled.rgb * tint_linear.rgb;
+    let encoded = select(color, linear_to_srgb(color), TARGET_NEEDS_SRGB_ENCODE > 0.5);
+    return vec4<f32>(encoded, sampled.a * tint_linear.a);
 }

@@ -188,6 +188,13 @@ pub fn bundle_webgpu(
     Ok(())
 }
 
+/// Copy project-authored static web files into a generated web bundle.
+/// Existing files are overwritten, so projects can replace `index.html`
+/// while still reusing the generated wasm-bindgen glue and `loader.js`.
+pub fn copy_web_overlay(src_dir: &Path, output_dir: &Path) -> Result<(), std::io::Error> {
+    copy_dir_recursive(src_dir, output_dir)
+}
+
 fn run_wasm_bindgen(wasm_path: &Path, output_dir: &Path) -> Result<(), WebBundleError> {
     let status = Command::new("wasm-bindgen")
         .arg("--target")

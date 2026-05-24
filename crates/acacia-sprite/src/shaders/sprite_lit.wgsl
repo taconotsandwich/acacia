@@ -68,6 +68,15 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     return select(linear_hi, linear_lo, c <= cutoff);
 }
 
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let cutoff = vec3<f32>(0.0031308);
+    let srgb_lo = c * 12.92;
+    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(srgb_hi, srgb_lo, c <= cutoff);
+}
+
+override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
+
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     let pivoted = in.corner - in.pivot;
@@ -129,7 +138,9 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     // attachment stores the floats directly (no encoding); the downstream
     // `light2d` pass samples and uses them without an unpack step.
     var out: FragmentOutput;
-    out.color = vec4<f32>(sampled.rgb * tint_linear.rgb, sampled.a * tint_linear.a);
+    let color = sampled.rgb * tint_linear.rgb;
+    let encoded = select(color, linear_to_srgb(color), TARGET_NEEDS_SRGB_ENCODE > 0.5);
+    out.color = vec4<f32>(encoded, sampled.a * tint_linear.a);
     out.normal = vec4<f32>(tangent_space_normal, 1.0);
     return out;
 }
