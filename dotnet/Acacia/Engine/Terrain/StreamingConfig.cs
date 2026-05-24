@@ -1,0 +1,56 @@
+// C# wrapper for the Rust `acacia_terrain::StreamingConfig`.
+//
+// Spec the design notes §12 "C# API" and §6 "Streaming". This is a
+// plain-old-data record carrying the load/unload distances and GPU
+// memory budget the streaming system reads each frame. Mirrors the
+// Rust struct field-for-field so a future FFI bindgen pass can
+// generate the round-trip glue without touching the public surface.
+//
+// `StreamingConfig` is consumed by `Terrain.StreamingConfig` (see
+// `Terrain.cs`). The runtime uses the Rust-side struct directly;
+// this type exists to give scripts and the editor a CLR-native
+// shape to read and write.
+#nullable enable
+
+namespace Acacia.Engine.Terrain;
+
+/// <summary>
+/// Streaming configuration for a single <see cref="Terrain"/>.
+/// Distances are in world-space metres; the memory budget is in
+/// megabytes.
+/// </summary>
+public sealed record StreamingConfig
+{
+    /// <summary>
+    /// Distance inside which an <c>Unloaded</c> tile begins loading.
+    /// Defaults to <c>1000.0</c> per spec §6 "Streaming Configuration".
+    /// </summary>
+    public float LoadDistance { get; init; } = 1_000.0f;
+
+    /// <summary>
+    /// Extra distance past <see cref="LoadDistance"/> a tile must
+    /// travel before transitioning back to <c>Unloaded</c>. Drives
+    /// the spec's hysteresis guarantee that prevents oscillation
+    /// when the camera sits on the boundary. Defaults to
+    /// <c>128.0</c>.
+    /// </summary>
+    public float HysteresisMargin { get; init; } = 128.0f;
+
+    /// <summary>
+    /// Soft GPU memory budget in megabytes. The streaming system
+    /// evicts the most-distant <c>Active</c> tiles when total tile
+    /// residency would exceed this limit. Setting to <c>0</c>
+    /// disables the eviction path. Defaults to <c>512</c>.
+    /// </summary>
+    public uint MemoryBudgetMb { get; init; } = 512;
+
+    /// <summary>
+    /// Distance at which a loaded tile transitions back to
+    /// <c>Unloaded</c>. Always
+    /// <c>LoadDistance + HysteresisMargin</c>.
+    /// </summary>
+    public float UnloadDistance => LoadDistance + HysteresisMargin;
+
+    /// <summary>The spec defaults (1 km / 128 m / 512 MB).</summary>
+    public static StreamingConfig Default => new();
+}
