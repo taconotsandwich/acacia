@@ -24,4 +24,6 @@ toml.workspace = true
 acacia-mesh = { path = "../acacia-mesh" }
 naga = { version = "24", features = ["wgsl-in"] }
 half.workspace = true
+insta.workspace = true
+serde_json.workspace = true
 

@@ -1,0 +1,13 @@
+---
+source: crates/acacia-material/tests/snapshot_lod_dither.rs
+expression: "&serde_json::json!({\n    \"grid_size\": [16, 16], \"factor\": factor, \"discarded_count\": discarded,\n    \"mask_row_major_hex\": hex,\n})"
+---
+{
+  "discarded_count": 127,
+  "factor": 0.5,
+  "grid_size": [
+    16,
+    16
+  ],
+  "mask_row_major_hex": "aad5a55254aa6ab5ad56552a4aa5ab54d56a5aadaa55954a56a9aad5a55254aa"
+}
