@@ -282,11 +282,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         "Streaming",
         desc::FieldType::Table {
             fields: vec![
-                desc::FieldDescriptor::new(
-                    "LoadDistance",
-                    "Load Distance",
-                    desc::FieldType::F32,
-                ),
+                desc::FieldDescriptor::new("LoadDistance", "Load Distance", desc::FieldType::F32),
                 desc::FieldDescriptor::new(
                     "HysteresisMargin",
                     "Hysteresis Margin",
@@ -302,11 +298,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
                     "Max Concurrent Loads",
                     desc::FieldType::U32,
                 ),
-                desc::FieldDescriptor::new(
-                    "MipStreaming",
-                    "Mip Streaming",
-                    desc::FieldType::Bool,
-                ),
+                desc::FieldDescriptor::new("MipStreaming", "Mip Streaming", desc::FieldType::Bool),
             ],
         },
     ));
@@ -366,7 +358,10 @@ fn int_field(
         .as_integer()
         .ok_or_else(|| field_error(name, "must be an integer"))?;
     if !(min..=max).contains(&value) {
-        return Err(field_error(name, format!("must be between {min} and {max}")));
+        return Err(field_error(
+            name,
+            format!("must be between {min} and {max}"),
+        ));
     }
     Ok(value)
 }
@@ -411,11 +406,7 @@ fn parse_streaming_table(
         .ok_or_else(|| field_error("Streaming", "must be a TOML table"))?;
     Ok(StreamingConfig {
         load_distance: float_field(streaming, "LoadDistance", defaults.load_distance)?,
-        hysteresis_margin: float_field(
-            streaming,
-            "HysteresisMargin",
-            defaults.hysteresis_margin,
-        )?,
+        hysteresis_margin: float_field(streaming, "HysteresisMargin", defaults.hysteresis_margin)?,
         memory_budget_mb: int_field(
             streaming,
             "MemoryBudgetMb",
@@ -431,6 +422,7 @@ fn parse_streaming_table(
             u32::MAX as i64,
         )? as u32,
         mip_streaming: bool_field(streaming, "MipStreaming", defaults.mip_streaming)?,
+        auto_save: bool_field(streaming, "AutoSave", defaults.auto_save)?,
     })
 }
 
@@ -467,6 +459,7 @@ mod tests {
                 memory_budget_mb: 1024,
                 max_concurrent_loads: 8,
                 mip_streaming: false,
+                auto_save: true,
             },
             clipmap_levels: 5,
             clipmap_base_resolution: 128,

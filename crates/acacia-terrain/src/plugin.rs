@@ -50,6 +50,7 @@ use acacia_physics::{Collider, ColliderProps, Layers};
 use acacia_render::camera::{Camera, CameraRenderType};
 use glam::Vec3;
 
+use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain, TerrainTile};
 use crate::loader::TerrainDataLoader;
 use crate::node_descriptor::register_terrain_descriptor;
@@ -93,7 +94,8 @@ impl Plugin for TerrainPlugin {
         // when its state becomes `Active` (per spec §7 `[physics]`).
         // Registering here keeps tests + plugin-less embeddings
         // working when `PhysicsPlugin` is absent.
-        app.world.register_component::<ColliderProps>("ColliderProps");
+        app.world
+            .register_component::<ColliderProps>("ColliderProps");
         app.world.register_component::<Layers>("Layers");
 
         // Node-file descriptor registration. Silently no-op when the
@@ -134,6 +136,13 @@ impl Plugin for TerrainPlugin {
         app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
         app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_active_camera);
         app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
+        // Persist authoring edits to disk on stroke end. Reads the
+        // same `pending_collider_rebuild` latch as
+        // `sync_terrain_colliders_system` — the two are independent
+        // (disjoint writes), so ordering is irrelevant. Gated by
+        // `StreamingConfig::auto_save` (default off) so production
+        // play-mode never touches disk; the editor flips the flag.
+        app.add_exclusive_system(Phase::EarlyUpdate, persist_tile_edits_system);
     }
 }
 
@@ -243,6 +252,7 @@ mod tests {
                     memory_budget_mb: 512,
                     max_concurrent_loads: 0,
                     mip_streaming: true,
+                    auto_save: false,
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,

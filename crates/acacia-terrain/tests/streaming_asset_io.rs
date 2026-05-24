@@ -26,9 +26,7 @@ use std::time::{Duration, Instant};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
-use acacia_loader::{
-    AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState,
-};
+use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState};
 use acacia_terrain::tile_loader::encode_tile;
 use acacia_terrain::{
     terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
@@ -169,6 +167,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
                 memory_budget_mb: 0,
                 max_concurrent_loads: 0,
                 mip_streaming: true,
+                auto_save: false,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
@@ -288,6 +287,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
                 memory_budget_mb: 0,
                 max_concurrent_loads: 0,
                 mip_streaming: true,
+                auto_save: false,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,

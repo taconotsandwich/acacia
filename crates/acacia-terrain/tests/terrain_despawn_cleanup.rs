@@ -15,9 +15,9 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics::{Collider, ColliderProps, Layers};
 use acacia_terrain::{
-    despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system,
-    terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain,
-    TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile, TerrainTileData, TileState,
+    despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system, terrain_streaming_system,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainCollider, TerrainData,
+    TerrainGpuStorage, TerrainTile, TerrainTileData, TileState,
 };
 use glam::{UVec2, Vec2, Vec3};
 
@@ -81,6 +81,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
                 // Loading on the first streaming tick.
                 max_concurrent_loads: 0,
                 mip_streaming: true,
+                auto_save: false,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
@@ -189,7 +190,9 @@ fn despawning_terrain_drops_tile_colliders() {
         "active tile should carry a Collider after the sync",
     );
     assert!(
-        world.get_component::<TerrainCollider>(tile_entity).is_some(),
+        world
+            .get_component::<TerrainCollider>(tile_entity)
+            .is_some(),
         "active tile should carry a TerrainCollider marker after the sync",
     );
 
@@ -205,7 +208,9 @@ fn despawning_terrain_drops_tile_colliders() {
         "Collider must not survive on a dead entity",
     );
     assert!(
-        world.get_component::<TerrainCollider>(tile_entity).is_none(),
+        world
+            .get_component::<TerrainCollider>(tile_entity)
+            .is_none(),
         "TerrainCollider marker must not survive on a dead entity",
     );
 }
@@ -298,12 +303,10 @@ fn cleanup_only_targets_orphans_of_the_dead_terrain() {
     let mut world = World::new();
     register_components(&mut world);
     let alive_terrain = spawn_terrain(&mut world, Vec2::new(0.0, 0.0), UVec2::new(1, 1));
-    let dying_terrain =
-        spawn_terrain(&mut world, Vec2::new(1_000.0, 0.0), UVec2::new(1, 1));
+    let dying_terrain = spawn_terrain(&mut world, Vec2::new(1_000.0, 0.0), UVec2::new(1, 1));
 
     let alive_tiles = force_all_active(&mut world, alive_terrain, Vec3::new(32.0, 0.0, 32.0));
-    let dying_tiles =
-        force_all_active(&mut world, dying_terrain, Vec3::new(1_032.0, 0.0, 32.0));
+    let dying_tiles = force_all_active(&mut world, dying_terrain, Vec3::new(1_032.0, 0.0, 32.0));
     assert_eq!(alive_tiles.len(), 1);
     assert_eq!(dying_tiles.len(), 1);
 

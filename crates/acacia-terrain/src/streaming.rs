@@ -239,13 +239,7 @@ pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
         // hand-off above. The dereference is bounded to the inner
         // function's scope and never escapes into a stored reference.
         let asset_server: Option<&AssetServer> = asset_server_ptr.map(|p| unsafe { &*p });
-        apply_transitions_for_terrain(
-            world,
-            terrain_entity,
-            &terrain,
-            camera_world,
-            asset_server,
-        );
+        apply_transitions_for_terrain(world, terrain_entity, &terrain, camera_world, asset_server);
         enforce_memory_budget(world, terrain_entity, &terrain, camera_world);
     }
 }
@@ -304,8 +298,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
                 None => true, // No parent at all — tile has nothing to belong to.
                 Some(parent) => {
                     // Dead parent or live-but-no-longer-a-Terrain parent.
-                    !world.is_alive(parent)
-                        || world.get_component::<Terrain>(parent).is_none()
+                    !world.is_alive(parent) || world.get_component::<Terrain>(parent).is_none()
                 }
             };
             if is_orphan {
@@ -558,7 +551,13 @@ fn apply_transitions_for_terrain(
     }
 
     for (entity, _current_state, _distance, transition) in pending {
-        apply_transition(world, entity, transition, &terrain.terrain_data, asset_server);
+        apply_transition(
+            world,
+            entity,
+            transition,
+            &terrain.terrain_data,
+            asset_server,
+        );
     }
 
     // Refresh every tile's `target_mip` from the camera distance so
@@ -654,9 +653,7 @@ fn begin_tile_load(
     // miss falls through to the synthetic handle used by tests.
     let server = asset_server;
     let parent = parent_handle.get();
-    let asset_key = parent
-        .as_ref()
-        .and_then(|p| p.tile_asset_key(coord));
+    let asset_key = parent.as_ref().and_then(|p| p.tile_asset_key(coord));
 
     if let (Some(server), Some(key)) = (server, asset_key) {
         match server.load_key::<TerrainTileData>(&key) {
@@ -740,6 +737,7 @@ mod tests {
             // about distance/state are not silently throttled.
             max_concurrent_loads: defaults.max_concurrent_loads,
             mip_streaming: defaults.mip_streaming,
+            auto_save: defaults.auto_save,
         }
     }
 
@@ -1075,6 +1073,7 @@ mod tests {
                 // the system multiple times to get there.
                 max_concurrent_loads: 0,
                 mip_streaming: true,
+                auto_save: false,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
@@ -1321,6 +1320,7 @@ mod tests {
             memory_budget_mb: 0,
             max_concurrent_loads: 2,
             mip_streaming: true,
+            auto_save: false,
         };
         let terrain_entity = world.spawn();
         // Tile world size of 100m: tiles centred at x = 50, 150, 250,
@@ -1370,6 +1370,7 @@ mod tests {
             memory_budget_mb: 0,
             max_concurrent_loads: 1,
             mip_streaming: true,
+            auto_save: false,
         };
         let terrain_entity = world.spawn();
         // 4x1 grid; camera planted at the far end so (3,0) is closest.
@@ -1407,6 +1408,7 @@ mod tests {
             memory_budget_mb: 0,
             max_concurrent_loads: 0,
             mip_streaming: true,
+            auto_save: false,
         };
         let terrain_entity = world.spawn();
         world.add_component(terrain_entity, terrain_with(UVec2::new(3, 1), 100.0, cfg));
@@ -1441,6 +1443,7 @@ mod tests {
             memory_budget_mb: 0,
             max_concurrent_loads: 1,
             mip_streaming: true,
+            auto_save: false,
         };
         let terrain_entity = world.spawn();
         world.add_component(terrain_entity, terrain_with(UVec2::new(2, 1), 100.0, cfg));
@@ -1477,7 +1480,10 @@ mod tests {
         terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
         let still_loading_or_done = children.iter().filter(|e| {
             let s = world.get_component::<TerrainTile>(**e).unwrap().state;
-            matches!(s, TileState::Loading | TileState::Loaded | TileState::Active)
+            matches!(
+                s,
+                TileState::Loading | TileState::Loaded | TileState::Active
+            )
         });
         assert_eq!(
             still_loading_or_done.count(),
@@ -1512,6 +1518,7 @@ mod tests {
             memory_budget_mb: 0,
             max_concurrent_loads: 0,
             mip_streaming: true,
+            auto_save: false,
         };
         let terrain_entity = world.spawn();
         // 4x1 grid, 100m tiles -> centres at x = 50, 150, 250, 350.
@@ -1540,8 +1547,14 @@ mod tests {
             .find(|e| world.get_component::<TerrainTile>(**e).unwrap().coord == UVec2::new(3, 0))
             .copied()
             .unwrap();
-        let close_mip = world.get_component::<TerrainTile>(close_tile).unwrap().target_mip;
-        let far_mip = world.get_component::<TerrainTile>(far_tile).unwrap().target_mip;
+        let close_mip = world
+            .get_component::<TerrainTile>(close_tile)
+            .unwrap()
+            .target_mip;
+        let far_mip = world
+            .get_component::<TerrainTile>(far_tile)
+            .unwrap()
+            .target_mip;
         // Close tile (centre at 50, 50, distance ~70) sits well inside
         // load_distance/2, so its target is 0.
         assert_eq!(close_mip, 0, "close tile must target mip 0");
@@ -1557,7 +1570,10 @@ mod tests {
         // past load_distance/2 — every tile must target mip >= 1.
         terrain_streaming_system(&mut world, Vec3::new(-2_000.0, 0.0, 0.0));
         for child in &children {
-            let mip = world.get_component::<TerrainTile>(*child).unwrap().target_mip;
+            let mip = world
+                .get_component::<TerrainTile>(*child)
+                .unwrap()
+                .target_mip;
             assert!(
                 mip >= 1,
                 "tile past load_distance/2 must target mip >= 1, got {mip}",
@@ -1577,6 +1593,7 @@ mod tests {
             memory_budget_mb: 0,
             max_concurrent_loads: 0,
             mip_streaming: true,
+            auto_save: false,
         };
         let terrain_entity = world.spawn();
         world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
@@ -1589,19 +1606,28 @@ mod tests {
 
         // Far: distance > load_distance -> target mip 2.
         terrain_streaming_system(&mut world, Vec3::new(-2_000.0, 0.0, 0.0));
-        let far_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
+        let far_mip = world
+            .get_component::<TerrainTile>(tile_entity)
+            .unwrap()
+            .target_mip;
         assert_eq!(far_mip, 2, "tile past load_distance must target mip 2");
 
         // Mid: distance in (load_distance/2, load_distance] -> mip 1.
         // tile (0,0).centre = (50, 50). camera at (-600, 0, 0):
         // dist ~650 -> in band (500, 1000] -> mip 1.
         terrain_streaming_system(&mut world, Vec3::new(-600.0, 0.0, 0.0));
-        let mid_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
+        let mid_mip = world
+            .get_component::<TerrainTile>(tile_entity)
+            .unwrap()
+            .target_mip;
         assert_eq!(mid_mip, 1, "mid-distance tile must target mip 1");
 
         // Close: distance <= load_distance/2 -> mip 0.
         terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
-        let close_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
+        let close_mip = world
+            .get_component::<TerrainTile>(tile_entity)
+            .unwrap()
+            .target_mip;
         assert_eq!(close_mip, 0, "close tile must target mip 0 (full res)");
     }
 
@@ -1617,6 +1643,7 @@ mod tests {
             memory_budget_mb: 0,
             max_concurrent_loads: 0,
             mip_streaming: false,
+            auto_save: false,
         };
         let terrain_entity = world.spawn();
         world.add_component(terrain_entity, terrain_with(UVec2::new(3, 3), 100.0, cfg));
@@ -1628,7 +1655,10 @@ mod tests {
             .map(|c| c.0.iter().copied().collect())
             .unwrap();
         for child in &children {
-            let mip = world.get_component::<TerrainTile>(*child).unwrap().target_mip;
+            let mip = world
+                .get_component::<TerrainTile>(*child)
+                .unwrap()
+                .target_mip;
             assert_eq!(
                 mip, 0,
                 "mip_streaming=false must keep every tile at mip 0 even when far away",

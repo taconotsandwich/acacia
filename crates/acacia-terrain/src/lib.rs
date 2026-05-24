@@ -70,6 +70,7 @@ pub mod upload;
 pub mod upload_system;
 pub mod view_buffer;
 
+pub use authoring::{persist_path, persist_tile_edits_system};
 pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
 pub use clipmap::{
     compute_clipmap_state, ring_vertex_positions, snap_to_grid, ClipmapRingInstance, ClipmapState,

@@ -77,6 +77,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
                 // promotes every tile to Active in a single tick.
                 max_concurrent_loads: 0,
                 mip_streaming: true,
+                auto_save: false,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,

@@ -115,6 +115,33 @@ pub struct StreamingConfig {
     /// [`default_mip_streaming`] (`true`).
     #[serde(default = "default_mip_streaming")]
     pub mip_streaming: bool,
+    /// Persist authoring edits to disk on stroke end.
+    ///
+    /// Spec the design notes §8 line ~838 ("modified tile data is
+    /// written to disk"). When `true`, the
+    /// [`crate::authoring::persistence::persist_tile_edits_system`]
+    /// re-encodes a tile via
+    /// [`crate::tile_loader::encode_tile`] and writes the bytes to
+    /// the path implied by the parent terrain's
+    /// [`crate::data::TerrainData::tile_path_prefix`] whenever a
+    /// stroke ends on that tile. The save is fire-and-forget on a
+    /// detached background thread — failures are logged but do not
+    /// crash the editor.
+    ///
+    /// Default `false` (production / play-mode): edits stay in
+    /// memory until the editor explicitly saves them. Editor builds
+    /// (Tauri host) flip this to `true` so the brush tools feel
+    /// like a normal paint app where mouse-up = persisted.
+    ///
+    /// `#[serde(default)]` keeps older TOML configs deserialising
+    /// — they fall through to `default_auto_save` (`false`).
+    ///
+    /// Persistence is also OPT-IN at the data level: a terrain
+    /// without a `tile_path_prefix` (synthetic / programmatic
+    /// terrain not backed by disk) is always skipped, regardless
+    /// of this flag.
+    #[serde(default = "default_auto_save")]
+    pub auto_save: bool,
 }
 
 /// Default for `StreamingConfig::max_concurrent_loads` (spec §6: 4).
@@ -130,17 +157,27 @@ fn default_mip_streaming() -> bool {
     true
 }
 
+/// Default for `StreamingConfig::auto_save` (spec §8: opt-in). Free
+/// function so `#[serde(default = "...")]` can reference it. The
+/// editor sets this to `true` after constructing the config; the
+/// production runtime keeps the `false` default so play-mode brush
+/// strokes never leak to disk.
+fn default_auto_save() -> bool {
+    false
+}
+
 impl Default for StreamingConfig {
     fn default() -> Self {
         // Spec "Streaming Configuration" defaults: 1 km load radius,
         // 128 m hysteresis margin, 512 MB GPU residency budget,
-        // 4 concurrent loads, mip streaming enabled.
+        // 4 concurrent loads, mip streaming enabled, auto-save off.
         Self {
             load_distance: 1_000.0,
             hysteresis_margin: 128.0,
             memory_budget_mb: 512,
             max_concurrent_loads: default_max_concurrent_loads(),
             mip_streaming: default_mip_streaming(),
+            auto_save: default_auto_save(),
         }
     }
 }
