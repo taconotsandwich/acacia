@@ -81,6 +81,10 @@ pub struct TerrainData {
     pub layers: Vec<TerrainLayer>,
     /// Wire format used for the heightmap blob.
     pub heightmap_format: HeightmapFormat,
+    /// Vertices per tile edge for the Rapier heightfield collider.
+    /// `0` means "auto" — the physics layer resolves it to
+    /// `heightmap_resolution / 2` per spec §7 ("Physics Integration").
+    pub collision_resolution: u32,
 }
 
 impl TerrainData {
@@ -114,6 +118,7 @@ impl TerrainData {
     ///     splatmap_resolution: 513,
     ///     layers: Vec::new(),
     ///     heightmap_format: HeightmapFormat::R16Unorm,
+    ///     collision_resolution: 0,
     /// };
     /// // Tile (2, 1) centre sits at (512 + 128, 256 + 128) world metres.
     /// assert_eq!(data.tile_centre_xz(UVec2::new(2, 1)), (640.0, 384.0));
@@ -184,6 +189,7 @@ mod tests {
             splatmap_resolution: 513,
             layers: Vec::new(),
             heightmap_format: format,
+            collision_resolution: 0,
         }
     }
 

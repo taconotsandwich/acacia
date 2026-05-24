@@ -65,6 +65,13 @@ pub struct StoredTerrainHeader {
     pub heightmap_format: HeightmapFormat,
     /// Vertices per tile edge for the splatmap.
     pub splatmap_resolution: u32,
+    /// Vertices per tile edge for the Rapier heightfield collider.
+    /// `0` (the default) means "auto" — the physics layer resolves
+    /// it to `heightmap_resolution / 2` per spec §7. Older terrain
+    /// TOMLs that predate this field deserialise without touching it
+    /// thanks to `#[serde(default)]`.
+    #[serde(default)]
+    pub collision_resolution: u32,
 }
 
 /// Contents of one `[[layers]]` entry.

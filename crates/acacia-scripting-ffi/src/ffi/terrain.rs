@@ -647,6 +647,7 @@ mod tests {
             heightmap_format: HeightmapFormat::R16Unorm,
             splatmap_resolution: 4,
             layers: Vec::new(),
+            collision_resolution: 0,
         }
     }
 
@@ -687,6 +688,7 @@ mod tests {
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,
+                collision_resolution: 0,
             },
         );
         terrain_entity
@@ -860,6 +862,7 @@ mod tests {
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,
+                collision_resolution: 0,
             },
         );
         spawn_active_tile(&mut world, terrain_entity);

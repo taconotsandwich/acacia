@@ -227,6 +227,7 @@ mod tests {
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,
+                collision_resolution: 0,
             },
         );
     }

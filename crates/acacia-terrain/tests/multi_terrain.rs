@@ -48,6 +48,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         heightmap_format: HeightmapFormat::R16Unorm,
         splatmap_resolution: 65,
         layers: Vec::new(),
+        collision_resolution: 0,
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
@@ -70,6 +71,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
+            collision_resolution: 0,
         },
     );
     entity

@@ -351,6 +351,7 @@ mod tests {
             heightmap_format: HeightmapFormat::R16Unorm,
             splatmap_resolution: resolution,
             layers: (0..layer_count).map(stub_layer).collect(),
+            collision_resolution: 0,
         }
     }
 

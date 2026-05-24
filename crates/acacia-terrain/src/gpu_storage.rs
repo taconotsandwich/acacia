@@ -544,6 +544,7 @@ mod tests {
             heightmap_format: HeightmapFormat::R16Unorm,
             splatmap_resolution: 17,
             layers: Vec::new(),
+            collision_resolution: 0,
         };
         let handle = Handle::<TerrainData>::new(AssetId::new());
         handle.set_loading();
@@ -556,6 +557,7 @@ mod tests {
             streaming_config: crate::components::StreamingConfig::default(),
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
+            collision_resolution: 0,
         }
     }
 

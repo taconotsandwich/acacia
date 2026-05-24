@@ -41,6 +41,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
         heightmap_format: HeightmapFormat::R16Unorm,
         splatmap_resolution: resolution,
         layers: Vec::new(),
+        collision_resolution: 0,
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
@@ -60,6 +61,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
         },
         clipmap_levels: 6,
         clipmap_base_resolution: 64,
+        collision_resolution: 0,
     }
 }
 

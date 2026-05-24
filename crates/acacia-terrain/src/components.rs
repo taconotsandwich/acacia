@@ -56,6 +56,18 @@ pub struct Terrain {
     /// Vertices per ring edge for the shared clipmap grid mesh
     /// (spec default: 64).
     pub clipmap_base_resolution: u32,
+    /// Vertices per tile edge for the Rapier heightfield collider.
+    ///
+    /// Spec §7 ("Physics Integration") calls for a separately-sized
+    /// physics heightfield (typically `heightmap_resolution / 2`) so
+    /// the collider stays cheap to query and store without changing
+    /// the visible mesh fidelity. A value of `0` (the default) means
+    /// "auto" — [`crate::physics::create_terrain_collider`] resolves
+    /// it to `heightmap_resolution / 2` (with `heightmap_resolution`
+    /// itself as the floor when halving would underflow). A value
+    /// greater than the source `heightmap_resolution` is clamped down
+    /// to it so the collider never oversamples.
+    pub collision_resolution: u32,
 }
 
 /// Inputs to the [`crate::TileState`] machine driven by the streaming

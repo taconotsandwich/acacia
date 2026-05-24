@@ -43,6 +43,40 @@ use crate::components::{Terrain, TerrainTile, TileState};
 use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
 use crate::query::sample_height_nearest;
 
+/// Resolve the per-terrain `collision_resolution` setting against the
+/// tile's source heightmap resolution. Per spec §7 ("Physics
+/// Integration"), the collider runs on a separately-sized grid so it
+/// stays cheap to query and store; the visible mesh resolution is a
+/// separate concern. The "typically `heightmap_resolution / 2`" default
+/// lives here.
+///
+/// Rules (all clamped, never panic):
+/// - `requested == 0` -> `heightmap_resolution / 2` (with `1` as the
+///   floor when halving a tiny resolution would underflow). This is
+///   the "auto" path every existing call site uses by default.
+/// - `requested > source_resolution` -> clamp DOWN to
+///   `source_resolution`. We never oversample the heightfield past the
+///   data the tile actually carries.
+/// - any other positive value passes through unchanged. The caller is
+///   responsible for picking a sensible value (the C# wrapper enforces
+///   the power-of-2 / `[8, heightmap_resolution]` envelope before the
+///   value reaches the Rust side).
+pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u32 {
+    if source_resolution == 0 {
+        // Defensive: every legal `TerrainTileData` carries a `HoleMask`
+        // bounded to `1..=MAX_RESOLUTION`, so this branch is unreachable
+        // in practice. Returning `0` here would propagate into the
+        // `Collider::heightfield` allocation; returning `1` keeps the
+        // shape non-degenerate.
+        return 1;
+    }
+    if requested == 0 {
+        // Spec default: half the heightmap resolution.
+        return (source_resolution / 2).max(1);
+    }
+    requested.min(source_resolution)
+}
+
 /// Sentinel height value substituted for hole vertices. Rapier treats
 /// any vertex at this value as non-collidable, matching the spec's
 /// §7 "Collision Resolution" guidance ("hole vertices are set to a
@@ -69,6 +103,22 @@ pub struct TerrainCollider;
 /// Hole vertices are substituted with [`HOLE_SENTINEL_HEIGHT`] per
 /// spec §7 so they remove themselves from collision tests.
 ///
+/// `collision_resolution` controls the **physics-side** grid
+/// resolution, decoupled from the visible mesh:
+///
+/// - `0` (the default) -> "auto" -> `source_heightmap_resolution / 2`,
+///   per spec §7 ("typically `heightmap_resolution / 2`"). Keeps the
+///   collider cheap to query without sacrificing visual detail.
+/// - any positive value is clamped to the source heightmap resolution
+///   so the collider never oversamples.
+///
+/// The downsample uses strided sampling — `stride =
+/// source_resolution / phys_resolution`, then `heights[(i, j)] =
+/// src[(i * stride, j * stride)]`. Deterministic, preserves sharp
+/// features (cliffs, ridges) that a box-average filter would soften,
+/// and matches the spec's implicit choice when it phrases the default
+/// as "every other vertex".
+///
 /// The tile's resolution is guaranteed `>= 1` because every legal
 /// `TerrainTileData` carries a `HoleMask` constructed via
 /// `HoleMask::new` / `try_new` / `from_packed`, all of which bound
@@ -80,18 +130,29 @@ pub fn create_terrain_collider(
     tile_world_size: f32,
     height_range: (f32, f32),
     format: HeightmapFormat,
+    collision_resolution: u32,
 ) -> Collider {
-    let heights = decode_height_grid(tile, format, height_range);
+    let heights = decode_height_grid(tile, format, height_range, collision_resolution);
     // Rapier scales the heightfield by `scale.x / (cols - 1)` on X and
     // `scale.z / (rows - 1)` on Z; supplying `tile_world_size` for
     // both axes gives the spec's "tile_world_size metres per tile
-    // edge" mapping with Y in raw world units (scale.y = 1.0).
+    // edge" mapping with Y in raw world units (scale.y = 1.0). The
+    // scale is INDEPENDENT of `collision_resolution` — a coarser grid
+    // still covers the same `tile_world_size x tile_world_size` patch
+    // of world, just with fewer vertices, so Rapier's per-cell math
+    // widens to match.
     Collider::heightfield(heights, Vec3::new(tile_world_size, 1.0, tile_world_size))
 }
 
 /// Decode the tile's heightmap blob into a row-major `Vec<Vec<f32>>`
 /// the `Collider::Heightfield` shape expects. Hole vertices become
 /// [`HOLE_SENTINEL_HEIGHT`].
+///
+/// When `collision_resolution` resolves to a value smaller than the
+/// source heightmap resolution, the grid is downsampled via strided
+/// sampling (every Nth vertex) — see `create_terrain_collider`'s
+/// doc-comment for the rationale. The `(0, 0)` corner is always
+/// retained so adjacent tiles still meet at their shared edge.
 ///
 /// Defensive against short / malformed payloads: any out-of-range
 /// read falls back to the height-range minimum (or sentinel for
@@ -100,24 +161,34 @@ fn decode_height_grid(
     tile: &TerrainTileData,
     format: HeightmapFormat,
     height_range: (f32, f32),
+    collision_resolution: u32,
 ) -> Vec<Vec<f32>> {
-    let resolution = tile.hole_mask.resolution();
-    let res = resolution as usize;
-    let mut rows = Vec::with_capacity(res);
-    for y in 0..resolution {
-        let mut row = Vec::with_capacity(res);
-        for x in 0..resolution {
-            let is_hole = tile.hole_mask.is_hole(x, y).unwrap_or(false);
+    let source_resolution = tile.hole_mask.resolution();
+    let phys_resolution = resolve_collision_resolution(collision_resolution, source_resolution);
+    // Integer stride into the source grid. `source / phys` is
+    // guaranteed `>= 1` by `resolve_collision_resolution` clamping
+    // `phys <= source`. The final sample at index `phys - 1` lands at
+    // source index `(phys - 1) * stride`, which is always `< source`
+    // for `phys <= source` — so we never run off the end.
+    let stride = (source_resolution / phys_resolution).max(1) as usize;
+    let phys_res = phys_resolution as usize;
+    let mut rows = Vec::with_capacity(phys_res);
+    for i in 0..phys_resolution {
+        let mut row = Vec::with_capacity(phys_res);
+        let src_y = (i as usize * stride) as u32;
+        for j in 0..phys_resolution {
+            let src_x = (j as usize * stride) as u32;
+            let is_hole = tile.hole_mask.is_hole(src_x, src_y).unwrap_or(false);
             if is_hole {
                 row.push(HOLE_SENTINEL_HEIGHT);
             } else {
                 row.push(sample_height_nearest(
                     &tile.heightmap,
                     format,
-                    resolution,
+                    source_resolution,
                     height_range,
-                    x,
-                    y,
+                    src_x,
+                    src_y,
                 ));
             }
         }
@@ -204,7 +275,19 @@ fn build_collider_for_tile(
     let tile_data = tile.tile_data.as_ref().and_then(|h| h.get())?;
     let world_origin = terrain.world_origin_xz;
     let tile_world_size = terrain.tile_world_size;
-    let collider = create_terrain_collider_from_arcs(&tile_data, &terrain_data);
+    // Per-terrain `collision_resolution` takes precedence over the
+    // asset's value: the Rust-side `Terrain` field is what C# scripts
+    // and the scene loader write through; the `TerrainData` value is
+    // the on-disk default that the loader records. Falling back to
+    // the asset's value (when the component still holds the
+    // default-zero "auto") keeps `terrain.toml`-driven overrides
+    // working without forcing every spawn site to copy them in.
+    let collision_resolution = if terrain.collision_resolution != 0 {
+        terrain.collision_resolution
+    } else {
+        terrain_data.collision_resolution
+    };
+    let collider = create_terrain_collider_from_arcs(&tile_data, &terrain_data, collision_resolution);
     // Position the tile entity at its world-space `(0, 0)` corner
     // plus the parent terrain's `world_origin_xz`. Rapier's
     // `HeightField` is sized to one tile, so this LocalTransform
@@ -216,12 +299,14 @@ fn build_collider_for_tile(
 fn create_terrain_collider_from_arcs(
     tile_data: &TerrainTileData,
     terrain_data: &TerrainData,
+    collision_resolution: u32,
 ) -> Collider {
     create_terrain_collider(
         tile_data,
         terrain_data.tile_world_size,
         terrain_data.height_range,
         terrain_data.heightmap_format,
+        collision_resolution,
     )
 }
 
@@ -310,8 +395,12 @@ mod tests {
     #[test]
     fn flat_tile_produces_flat_heightfield() {
         let tile = build_tile(5, HeightmapFormat::R16Unorm);
+        // Pass `5` (== source resolution) so the existing assertions
+        // about `heights.len() == 5` still hold; the
+        // collision-resolution downsample is covered by its own
+        // dedicated tests below.
         let collider =
-            create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm);
+            create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 5);
         match collider {
             Collider::Heightfield { heights, scale } => {
                 assert_eq!(heights.len(), 5);
@@ -331,7 +420,7 @@ mod tests {
     fn ramp_tile_produces_increasing_x_heights() {
         let tile = ramp_tile_r16(5);
         let collider =
-            create_terrain_collider(&tile, 100.0, (0.0, 100.0), HeightmapFormat::R16Unorm);
+            create_terrain_collider(&tile, 100.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 5);
         let Collider::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
@@ -353,7 +442,7 @@ mod tests {
         let mut tile = build_tile(4, HeightmapFormat::R16Unorm);
         tile.hole_mask.set_hole(2, 1, true).unwrap();
         let collider =
-            create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm);
+            create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 4);
         let Collider::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
@@ -375,7 +464,7 @@ mod tests {
             }
         }
         let collider =
-            create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm);
+            create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 8);
         let Collider::Heightfield { heights, scale } = collider else {
             panic!("expected Heightfield");
         };
@@ -407,6 +496,7 @@ mod tests {
             100.0,
             (0.0, 100.0), // ignored for R32F
             HeightmapFormat::R32Float,
+            resolution,
         );
         let Collider::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
@@ -431,7 +521,7 @@ mod tests {
             detail_density: Vec::new(),
         };
         let collider =
-            create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm);
+            create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm, 1);
         let Collider::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
@@ -460,5 +550,128 @@ mod tests {
     fn terrain_collider_marker_is_zero_sized_and_eq() {
         assert_eq!(std::mem::size_of::<TerrainCollider>(), 0);
         assert_eq!(TerrainCollider, TerrainCollider);
+    }
+
+    // ---------------------------------------------------------------
+    // collision_resolution downsample (spec §7 "Physics Integration")
+    // ---------------------------------------------------------------
+    //
+    // The four tests below pin the four behaviours the spec calls out
+    // for the per-terrain `collision_resolution` field: `0` -> auto
+    // half-res, explicit value passes through, oversized clamps down
+    // to the source, and the world extent is independent of the grid
+    // resolution. `Collider::Heightfield::heights` in this codebase
+    // stores VERTICES (not cells); a source resolution of 64 with
+    // stride 2 produces a 32-vertex coarse grid. See the
+    // `flat_tile_produces_flat_heightfield` test above for the same
+    // convention.
+    //
+    // The `tile_world_size` argument to `create_terrain_collider` is
+    // a per-tile world extent in metres; it is independent of the
+    // collider grid resolution by design (Rapier's per-cell math
+    // adapts to whatever row/col count we hand it).
+
+    /// `collision_resolution = 0` resolves to `source / 2` per the
+    /// spec default.
+    #[test]
+    fn collision_resolution_zero_uses_half_heightmap_res() {
+        let tile = build_tile(64, HeightmapFormat::R16Unorm);
+        let collider =
+            create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 0);
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        // 64 / 2 = 32 vertices per side.
+        assert_eq!(heights.len(), 32);
+        assert_eq!(heights[0].len(), 32);
+    }
+
+    /// An explicit `collision_resolution` value passes through (no
+    /// auto, no rounding) provided it is `<= source_resolution`.
+    #[test]
+    fn collision_resolution_uses_explicit_value() {
+        let tile = build_tile(64, HeightmapFormat::R16Unorm);
+        let collider =
+            create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        assert_eq!(heights.len(), 16);
+        assert_eq!(heights[0].len(), 16);
+    }
+
+    /// A `collision_resolution` value greater than the source
+    /// heightmap resolution is clamped DOWN to the source — we never
+    /// oversample data that the tile does not actually carry.
+    #[test]
+    fn collision_resolution_clamped_to_heightmap_res() {
+        let tile = build_tile(64, HeightmapFormat::R16Unorm);
+        let collider =
+            create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 1024);
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        // Falls back to the source resolution (64), not the requested
+        // 1024. Otherwise the collider would index off the end of the
+        // heightmap blob and either underflow or panic.
+        assert_eq!(heights.len(), 64);
+        assert_eq!(heights[0].len(), 64);
+    }
+
+    /// Downsampling the grid does NOT change the world extent of the
+    /// collider — the scale stays at `tile_world_size` regardless of
+    /// `collision_resolution`. Rapier's per-cell math compensates.
+    #[test]
+    fn collision_resolution_preserves_world_extent() {
+        let tile = build_tile(64, HeightmapFormat::R16Unorm);
+        let collider =
+            create_terrain_collider(&tile, 64.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
+        let Collider::Heightfield { heights, scale } = collider else {
+            panic!("expected Heightfield");
+        };
+        // Grid is coarser…
+        assert_eq!(heights.len(), 16);
+        // …but the tile still covers 64m on each side.
+        assert_eq!(scale, Vec3::new(64.0, 1.0, 64.0));
+    }
+
+    /// `resolve_collision_resolution` is the single source of truth
+    /// for the auto/clamp logic. Verify each branch directly so a
+    /// refactor of `decode_height_grid` cannot drift away from it.
+    #[test]
+    fn resolve_collision_resolution_covers_every_branch() {
+        // Auto (zero) — half the source, floored at 1.
+        assert_eq!(resolve_collision_resolution(0, 64), 32);
+        assert_eq!(resolve_collision_resolution(0, 1), 1); // floor
+        assert_eq!(resolve_collision_resolution(0, 2), 1);
+        // Explicit, in-range — passes through.
+        assert_eq!(resolve_collision_resolution(16, 64), 16);
+        assert_eq!(resolve_collision_resolution(33, 64), 33);
+        assert_eq!(resolve_collision_resolution(64, 64), 64);
+        // Explicit, oversized — clamped down to source.
+        assert_eq!(resolve_collision_resolution(1024, 64), 64);
+        assert_eq!(resolve_collision_resolution(65, 64), 64);
+        // Defensive: zero source resolution returns the non-degenerate
+        // floor instead of producing an empty heightfield.
+        assert_eq!(resolve_collision_resolution(0, 0), 1);
+        assert_eq!(resolve_collision_resolution(8, 0), 1);
+    }
+
+    /// Strided sampling preserves the (0, 0) corner so adjacent tiles
+    /// still meet at their shared edge. A ramp in X has its lowest
+    /// value at column 0 — that vertex must survive the downsample.
+    #[test]
+    fn collision_resolution_downsample_keeps_origin_vertex() {
+        let tile = ramp_tile_r16(64);
+        let collider =
+            create_terrain_collider(&tile, 256.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 16);
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        // ramp_tile_r16 sets v[(x, _)] = x / (resolution - 1) * u16::MAX
+        // so the (0, _) column is 0 -> height ~ 0.0.
+        for row in &heights {
+            assert!(row[0].abs() < 1e-3, "origin column should still be ~0");
+        }
     }
 }

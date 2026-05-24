@@ -34,6 +34,7 @@ public sealed class Terrain
     private StreamingConfig _streamingConfig = StreamingConfig.Default;
     private int _clipmapLevels = 6;
     private int _clipmapBaseResolution = 64;
+    private int _collisionResolution;
 
     /// <summary>
     /// The ECS entity this Terrain component is attached to. Set by
@@ -95,6 +96,76 @@ public sealed class Terrain
     {
         get => _clipmapBaseResolution;
         set => _clipmapBaseResolution = Math.Max(1, value);
+    }
+
+    /// <summary>
+    /// Vertices per tile edge for the Rapier heightfield collider.
+    /// Spec §7 ("Physics Integration") calls for a separately-sized
+    /// physics heightfield (typically <see cref="HeightmapResolution"/> / 2)
+    /// so the collider stays cheap to query and store without
+    /// changing the visible mesh fidelity.
+    ///
+    /// Accepted values:
+    /// <list type="bullet">
+    ///   <item><description><c>0</c> (the default) -> "auto": the
+    ///     Rust physics layer resolves it to
+    ///     <see cref="HeightmapResolution"/> / 2 at collider-build
+    ///     time.</description></item>
+    ///   <item><description>A power-of-2 in
+    ///     <c>[8, HeightmapResolution]</c>.</description></item>
+    /// </list>
+    ///
+    /// Out-of-envelope values are clamped silently (mirroring
+    /// <see cref="ClipmapBaseResolution"/>) so a misconfigured script
+    /// never panics the engine:
+    /// <list type="bullet">
+    ///   <item><description>negative -> <c>0</c> (auto)</description></item>
+    ///   <item><description><c>1..7</c> -> <c>8</c> (floor)</description></item>
+    ///   <item><description>non-power-of-2 -> next-lower power of 2
+    ///     in the envelope</description></item>
+    ///   <item><description>over <see cref="HeightmapResolution"/>
+    ///     (when known) -> <see cref="HeightmapResolution"/></description></item>
+    /// </list>
+    /// </summary>
+    public int CollisionResolution
+    {
+        get => _collisionResolution;
+        set => _collisionResolution = ClampCollisionResolution(value);
+    }
+
+    private int ClampCollisionResolution(int requested)
+    {
+        if (requested <= 0)
+        {
+            // Negative or zero -> "auto" sentinel. The Rust side
+            // resolves this to `HeightmapResolution / 2`.
+            return 0;
+        }
+        // Floor to the spec's minimum useful collider resolution.
+        const int Min = 8;
+        if (requested < Min)
+        {
+            return Min;
+        }
+        // Round DOWN to the nearest power of 2. A non-power-of-2
+        // value would still build a heightfield on the Rust side,
+        // but the spec is explicit about the power-of-2 envelope so
+        // we normalise here at the API boundary.
+        int pow2 = 1;
+        while (pow2 * 2 <= requested)
+        {
+            pow2 *= 2;
+        }
+        // Cap at the heightmap resolution (when known) so the
+        // collider never oversamples the source data. We only have
+        // the cached value once `TerrainData` is loaded; before
+        // then, defer the clamp to the Rust side.
+        int heightmapRes = HeightmapResolution;
+        if (heightmapRes > 0 && pow2 > heightmapRes)
+        {
+            return heightmapRes;
+        }
+        return pow2;
     }
 
     /// <summary>

@@ -173,6 +173,7 @@ mod tests {
             heightmap_format: HeightmapFormat::R16Unorm,
             splatmap_resolution: resolution,
             layers: Vec::new(),
+            collision_resolution: 0,
         }
     }
 

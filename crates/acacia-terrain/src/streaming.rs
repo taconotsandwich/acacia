@@ -598,6 +598,7 @@ mod tests {
             streaming_config: config,
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
+            collision_resolution: 0,
         }
     }
 
@@ -893,6 +894,7 @@ mod tests {
             heightmap_format: HeightmapFormat::R16Unorm,
             splatmap_resolution: heightmap_resolution,
             layers: (0..layer_count).map(stub_layer).collect(),
+            collision_resolution: 0,
         };
         let id = AssetId::new();
         let handle = Handle::<TerrainData>::new(id);
@@ -915,6 +917,7 @@ mod tests {
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
+            collision_resolution: 0,
         }
     }
 

@@ -102,6 +102,7 @@ impl AssetLoader for TerrainDataLoader {
             splatmap_resolution: header.splatmap_resolution,
             layers,
             heightmap_format: header.heightmap_format,
+            collision_resolution: header.collision_resolution,
         })
     }
 
@@ -147,6 +148,18 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
                 "{label} must be in 1..={MAX_RESOLUTION}, got {res}",
             )));
         }
+    }
+    // `collision_resolution = 0` means "auto" — the physics layer
+    // resolves it at collider-build time. Any positive value must
+    // stay within the same `1..=MAX_RESOLUTION` envelope as the
+    // heightmap (the physics layer further clamps it down to the
+    // source heightmap resolution at runtime so the collider never
+    // oversamples).
+    if header.collision_resolution > MAX_RESOLUTION {
+        return Err(fail(format!(
+            "collision_resolution must be 0 (auto) or in 1..={MAX_RESOLUTION}, got {}",
+            header.collision_resolution
+        )));
     }
     let (min_h, max_h) = (header.height_range[0], header.height_range[1]);
     if !(min_h.is_finite() && max_h.is_finite()) {
@@ -235,6 +248,7 @@ mod tests {
             heightmap_resolution: 513,
             heightmap_format: HeightmapFormat::R16Unorm,
             splatmap_resolution: 513,
+            collision_resolution: 0,
         }
     }
 

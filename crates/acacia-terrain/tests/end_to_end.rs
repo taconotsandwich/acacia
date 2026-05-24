@@ -26,6 +26,7 @@ fn header_fixture() -> StoredTerrainHeader {
         heightmap_resolution: 513,
         heightmap_format: HeightmapFormat::R16Unorm,
         splatmap_resolution: 513,
+        collision_resolution: 0,
     }
 }
 
