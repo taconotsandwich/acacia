@@ -39,24 +39,28 @@ struct VertexOutput {
 @group(2) @binding(1) var heightmap_samp: sampler;
 @group(2) @binding(7) var<storage, read> tile_slot_map: array<u32>;
 
-// Translate a world-space XZ position to (tile_coord, within-tile UV)
-// using the terrain's origin + tile_world_size. Returns a degenerate
-// (i32(-1), -1) coord for positions outside the grid so the caller
-// can short-circuit to the fallback height.
-struct TileLookup {
-    tile_coord: vec2<i32>,
-    tile_uv: vec2<f32>,
-};
+// `TileLookup` / `lookup_tile` are defined in `terrain_common.wgsl`
+// (referenced here and in `terrain_fragment.wgsl` — both stages do
+// per-position tile lookups, so the definition lives in one place).
 
-fn lookup_tile(world_xz: vec2<f32>) -> TileLookup {
-    let terrain_local = world_xz - frame.origin;
-    let tile_size = frame.tile_world_size;
-    let scaled = terrain_local / tile_size;
-    let tile_f = floor(scaled);
-    var out: TileLookup;
-    out.tile_coord = vec2<i32>(tile_f);
-    out.tile_uv = scaled - tile_f;
-    return out;
+// Look up the heightmap array-layer slot for the tile containing
+// `world_xz`. Returns `SLOT_MAP_UNLOADED` for out-of-grid coordinates
+// and for tiles whose slot map entry is unloaded. Callers should
+// branch on the unloaded sentinel before issuing any texture sample
+// that depends on the slot. Declared here (not in
+// `terrain_common.wgsl`) because it references the `tile_slot_map`
+// binding — only this shader file and the fragment shader bind it,
+// so the shadow / debug shaders stay slot-map-free.
+fn lookup_tile_slot(world_xz: vec2<f32>) -> u32 {
+    let lookup = lookup_tile(world_xz);
+    let gw = i32(frame.grid_size.x);
+    let gh = i32(frame.grid_size.y);
+    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
+        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
+        return SLOT_MAP_UNLOADED;
+    }
+    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
+    return tile_slot_map[map_index];
 }
 
 // Multi-tile heightmap sample: translates world XZ to the right
@@ -64,20 +68,14 @@ fn lookup_tile(world_xz: vec2<f32>) -> TileLookup {
 // heightmap array at (slot, uv). Returns frame.height_min for
 // out-of-bounds queries and for tiles not yet loaded (so the
 // vertex stays at the bottom of the height range instead of
-// reading a stale slot 0).
+// reading a stale slot 0). The fragment shader also calls this
+// via the central-difference normal helper.
 fn sample_height_multitile(world_xz: vec2<f32>) -> f32 {
-    let lookup = lookup_tile(world_xz);
-    let gw = i32(frame.grid_size.x);
-    let gh = i32(frame.grid_size.y);
-    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
-        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
-        return frame.height_min;
-    }
-    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
-    let slot = tile_slot_map[map_index];
+    let slot = lookup_tile_slot(world_xz);
     if (slot == SLOT_MAP_UNLOADED) {
         return frame.height_min;
     }
+    let lookup = lookup_tile(world_xz);
     return sample_height(lookup.tile_uv, slot, heightmap_tex, heightmap_samp, frame);
 }
 

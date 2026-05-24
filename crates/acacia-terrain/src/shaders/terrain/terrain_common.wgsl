@@ -134,6 +134,52 @@ fn snap_to_grid_2(v: vec2<f32>, cell_scale: f32) -> vec2<f32> {
     return floor(v / vec2<f32>(cell_scale, cell_scale)) * cell_scale;
 }
 
+// Number of splatmap chunks reserved per tile slot. Mirrors
+// `crate::upload::SPLATMAP_CHUNKS_PER_TILE`. The splatmap texture
+// array allocates `tile_capacity * SPLATMAP_CHUNKS_PER_SLOT` layers;
+// chunk `c` of tile slot `s` lives at array layer
+// `s * SPLATMAP_CHUNKS_PER_SLOT + c` (see
+// `crate::upload::splatmap_layer_index`). The fragment shader uses
+// this constant to translate `(slot, chunk) -> array layer`.
+const SPLATMAP_CHUNKS_PER_SLOT: u32 = 4u;
+
+// Compute the splatmap array-layer index for `(tile_slot, chunk)`.
+// Mirrors the Rust helper `crate::upload::splatmap_layer_index` so a
+// drift between CPU and GPU indexing fails the splatmap regression
+// tests immediately.
+fn splatmap_array_layer(slot: u32, chunk: u32) -> u32 {
+    return slot * SPLATMAP_CHUNKS_PER_SLOT + chunk;
+}
+
+// Translate a world-space XZ position to (tile_coord, within-tile UV)
+// using the terrain's origin + tile_world_size. Returns a degenerate
+// (negative) coord for positions outside the grid so the caller can
+// short-circuit to the fallback height.
+//
+// Shared across stages: the vertex shader calls this to choose the
+// heightmap array slot for displacement, and the fragment shader
+// calls it for per-pixel splatmap / hole / normal sampling. Lives in
+// `terrain_common.wgsl` so both `terrain_vertex.wgsl` and
+// `terrain_fragment.wgsl` see the same definition without
+// duplicating the helper. Only references `frame` (declared by every
+// entry-point file), so the shadow / debug shaders that don't bind
+// the slot map still compile cleanly.
+struct TileLookup {
+    tile_coord: vec2<i32>,
+    tile_uv: vec2<f32>,
+};
+
+fn lookup_tile(world_xz: vec2<f32>) -> TileLookup {
+    let terrain_local = world_xz - frame.origin;
+    let tile_size = frame.tile_world_size;
+    let scaled = terrain_local / tile_size;
+    let tile_f = floor(scaled);
+    var out: TileLookup;
+    out.tile_coord = vec2<i32>(tile_f);
+    out.tile_uv = scaled - tile_f;
+    return out;
+}
+
 // NOTE: the hole-mask read helper is intentionally NOT a function.
 // WGSL function arguments cannot take `ptr<storage, ..., read>` (naga
 // rejects this with InvalidArgumentPointerSpace). The fragment shader

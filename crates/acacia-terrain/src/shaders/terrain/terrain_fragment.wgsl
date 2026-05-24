@@ -125,15 +125,7 @@ fn height_blend(
 // normal contract identical to `query::sample_normal_world_xz`'s
 // "OOB / unloaded -> Vec3::Y" branch.
 fn fragment_tile_loaded(world_xz: vec2<f32>) -> bool {
-    let lookup = lookup_tile(world_xz);
-    let gw = i32(frame.grid_size.x);
-    let gh = i32(frame.grid_size.y);
-    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
-        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
-        return false;
-    }
-    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
-    return tile_slot_map[map_index] != SLOT_MAP_UNLOADED;
+    return lookup_tile_slot(world_xz) != SLOT_MAP_UNLOADED;
 }
 
 // Read a single bit from the packed hole-mask buffer.
@@ -168,15 +160,7 @@ fn fragment_vertex_is_hole(tile_slot: u32, vx: u32, vy: u32, resolution: u32) ->
 // fragments outside the loaded terrain footprint so the caller
 // renders the existing OOB fallback rather than discarding.
 fn fragment_is_hole(world_xz: vec2<f32>) -> bool {
-    let lookup = lookup_tile(world_xz);
-    let gw = i32(frame.grid_size.x);
-    let gh = i32(frame.grid_size.y);
-    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
-        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
-        return false;
-    }
-    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
-    let slot = tile_slot_map[map_index];
+    let slot = lookup_tile_slot(world_xz);
     if (slot == SLOT_MAP_UNLOADED) {
         return false;
     }
@@ -192,6 +176,7 @@ fn fragment_is_hole(world_xz: vec2<f32>) -> bool {
     if (resolution < 2u) {
         return false;
     }
+    let lookup = lookup_tile(world_xz);
     let cells = f32(resolution - 1u);
     let vx_f = floor(lookup.tile_uv.x * cells);
     let vy_f = floor(lookup.tile_uv.y * cells);
@@ -284,6 +269,20 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     // would waste bandwidth and contribute garbage to the blend.
     let num_chunks = (frame.num_layers + 3u) / 4u;
 
+    // Per-fragment tile slot resolution. The splatmap texture array
+    // packs chunks for every tile slot end-to-end: chunk `c` of slot
+    // `s` lives at array layer `splatmap_array_layer(s, c)` =
+    // `s * SPLATMAP_CHUNKS_PER_SLOT + c` (mirrors
+    // `crate::upload::splatmap_layer_index`). A multi-tile terrain
+    // therefore needs the per-fragment slot lookup so the splatmap
+    // sample lands on the right tile — sampling layer `c` directly
+    // (the slice-5 single-tile shortcut) only worked because every
+    // fragment hit slot 0. Out-of-grid / unloaded fragments fall
+    // through to the previously-zeroed `weights[]` array, which
+    // `height_blend` collapses to an all-zero result (rendered as
+    // opaque black, matching the spec's "no layer painted" branch).
+    let splat_slot = lookup_tile_slot(world_xz);
+
     // Gather raw splatmap weights and per-layer height biases into
     // local arrays so `height_blend` can run once over the whole set.
     // The flat-blend path (now removed) folded both passes into one
@@ -297,29 +296,29 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         heights[i] = 0.0;
     }
 
-    // NOTE: this samples splatmap array layers 0..num_chunks, which
-    // implicitly targets tile slot 0 (since chunks for tile slot N
-    // live at array layers N*4 .. N*4+3; see `splatmap_layer_index`).
-    // The per-fragment multi-tile lookup that translates world XZ to
-    // the correct tile slot is a separate deferred gap — when it
-    // lands, the array-layer index becomes
-    // `slot * SPLATMAP_CHUNKS_PER_TILE + chunk`. The loop body here
-    // doesn't change; only the index expression does.
-    for (var chunk: u32 = 0u; chunk < num_chunks; chunk = chunk + 1u) {
-        // One splatmap chunk = one RGBA8 texel = weights for 4 layers,
-        // ordered (r, g, b, a) -> (chunk*4+0, +1, +2, +3).
-        let chunk_weights = textureSample(splatmap_tex, splatmap_samp, in.splatmap_uv, i32(chunk));
-        for (var channel: u32 = 0u; channel < 4u; channel = channel + 1u) {
-            let layer = chunk * 4u + channel;
-            // The final chunk may have fewer than 4 valid layers
-            // (e.g. num_layers == 5 -> chunk 1 only uses channel 0).
-            // Anything past num_layers is unused channel storage and
-            // must not contribute to the blend.
-            if (layer >= frame.num_layers) {
-                break;
+    if (splat_slot != SLOT_MAP_UNLOADED) {
+        for (var chunk: u32 = 0u; chunk < num_chunks; chunk = chunk + 1u) {
+            // One splatmap chunk = one RGBA8 texel = weights for 4 layers,
+            // ordered (r, g, b, a) -> (chunk*4+0, +1, +2, +3). The
+            // per-fragment tile slot picks the right base array layer
+            // — without this multiplication every fragment would
+            // sample slot 0's chunks regardless of which tile it
+            // actually overlaps (the slice-5 single-tile bug the
+            // vertex shader already fixed for height displacement).
+            let array_layer = splatmap_array_layer(splat_slot, chunk);
+            let chunk_weights = textureSample(splatmap_tex, splatmap_samp, in.splatmap_uv, i32(array_layer));
+            for (var channel: u32 = 0u; channel < 4u; channel = channel + 1u) {
+                let layer = chunk * 4u + channel;
+                // The final chunk may have fewer than 4 valid layers
+                // (e.g. num_layers == 5 -> chunk 1 only uses channel 0).
+                // Anything past num_layers is unused channel storage and
+                // must not contribute to the blend.
+                if (layer >= frame.num_layers) {
+                    break;
+                }
+                weights[layer] = chunk_weights[channel];
+                heights[layer] = layer_params_array.params[layer].height_scale;
             }
-            weights[layer] = chunk_weights[channel];
-            heights[layer] = layer_params_array.params[layer].height_scale;
         }
     }
 
@@ -342,9 +341,13 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         if (w <= 0.0) {
             continue;
         }
-        // layer_albedo's array layer index matches the material
-        // layer index — one albedo texture per layer. Tiling via
-        // a per-layer LayerParams entry lands in slice 5b.
+        // `layer_albedo`'s array layer index matches the material
+        // layer index — one albedo texture per material layer,
+        // shared across every tile slot. Unlike the splatmap (which
+        // packs per-tile chunks and needs `splatmap_array_layer`),
+        // the per-layer albedo array is indexed only by the
+        // material layer. Tiling via a per-layer LayerParams entry
+        // lands in slice 5b.
         let albedo = textureSample(layer_albedo, layer_samp, in.splatmap_uv, i32(layer)).rgb;
         blended_albedo = blended_albedo + albedo * w;
     }
