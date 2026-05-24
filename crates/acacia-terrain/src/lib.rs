@@ -79,8 +79,8 @@ pub use query::{
 };
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 pub use streaming::{
-    camera_tile_xz_distance, evaluate_tile_transition, spawn_tiles_for_terrain,
-    terrain_streaming_system, TileTransition,
+    camera_tile_xz_distance, estimated_tile_memory_bytes, evaluate_tile_transition,
+    spawn_tiles_for_terrain, terrain_streaming_system, TileTransition,
 };
 pub use tile_loader::{TerrainTileDataLoader, TileBlobError};
 

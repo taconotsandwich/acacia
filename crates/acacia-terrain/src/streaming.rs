@@ -38,7 +38,7 @@ use acacia_loader::{Handle, HandleState};
 use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
-use crate::data::{TerrainData, TerrainTileData};
+use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
 
 /// A single state transition computed by [`evaluate_tile_transition`].
 /// The streaming system applies these in two passes: first decide every
@@ -160,6 +160,14 @@ fn existing_tile_coords(world: &World, terrain_entity: Entity) -> Vec<UVec2> {
 ///
 /// `camera_world_xz` is the camera's XZ-plane position in world
 /// coordinates. The y component is ignored per spec sec 6.
+///
+/// After applying load/unload transitions, runs the memory-budget
+/// evictor: if the total estimated GPU memory across all `Active`
+/// tiles exceeds the terrain's `streaming_config.memory_budget_mb`,
+/// the most-distant `Active` tiles are demoted to `Loaded` until the
+/// total fits. This satisfies spec §15 Phase Gate "GPU memory budget
+/// exceeded": the system never panics or overshoots the limit, even
+/// when the camera is parked next to a high-resolution grid.
 pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
     let terrain_entities = collect_terrain_entities(world);
     for terrain_entity in terrain_entities {
@@ -168,6 +176,107 @@ pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
             continue;
         };
         apply_transitions_for_terrain(world, terrain_entity, &terrain, camera_world);
+        enforce_memory_budget(world, terrain_entity, &terrain, camera_world);
+    }
+}
+
+/// Conservative per-tile GPU memory estimate. Mirrors the spec's
+/// "Data Size Per Tile" table (sec 3): heightmap + splatmap +
+/// detail-density map. Layer textures are shared across all tiles in
+/// a terrain and are accounted for separately when the streaming
+/// system needs the full picture; the per-tile estimator only counts
+/// what scales with the tile count.
+///
+/// Returned as `u64` so a 16-tile grid at 1025 vertices per edge with
+/// 4 splatmaps cannot overflow a `u32` accumulator
+/// (1025² × (2 + 4·4 + 1) ≈ 20 MiB per tile × 1024 tiles = 20 GiB).
+pub fn estimated_tile_memory_bytes(
+    resolution: u32,
+    heightmap_format: HeightmapFormat,
+    splatmap_count: usize,
+) -> u64 {
+    let texels = (resolution as u64).saturating_mul(resolution as u64);
+    let heightmap = texels.saturating_mul(heightmap_format.bytes_per_texel() as u64);
+    let splatmaps = texels
+        .saturating_mul(4)
+        .saturating_mul(splatmap_count as u64);
+    let detail = texels; // R8.
+    heightmap.saturating_add(splatmaps).saturating_add(detail)
+}
+
+fn enforce_memory_budget(
+    world: &mut World,
+    terrain_entity: Entity,
+    terrain: &Terrain,
+    camera_world: Vec3,
+) {
+    use acacia_ecs::hierarchy::Children;
+
+    let budget_bytes = (terrain.streaming_config.memory_budget_mb as u64) * 1024 * 1024;
+    if budget_bytes == 0 {
+        // 0 means "no budget configured"; skip eviction entirely so a
+        // misconfigured terrain still renders.
+        return;
+    }
+
+    let children: Vec<Entity> = match world.get_component::<Children>(terrain_entity) {
+        Some(c) => c.0.iter().copied().collect(),
+        None => return,
+    };
+
+    // Per-tile residency estimate. Without a loaded `TerrainTileData`
+    // we can't read the exact splatmap count, so we use a conservative
+    // estimate derived from the parent `TerrainData` once it's
+    // available; otherwise we fall back to a 1-splatmap default
+    // (matches the spec's "Splatmap Format" Tier 1).
+    let (heightmap_resolution, heightmap_format, splatmap_count) = match terrain.terrain_data.get()
+    {
+        Some(data) => (
+            data.heightmap_resolution,
+            data.heightmap_format,
+            data.layers.len().max(1).div_ceil(4),
+        ),
+        None => return,
+    };
+    let per_tile =
+        estimated_tile_memory_bytes(heightmap_resolution, heightmap_format, splatmap_count);
+    if per_tile == 0 {
+        return;
+    }
+
+    // Collect all Active tiles with their distance from the camera.
+    let mut active: Vec<(Entity, f32)> = Vec::new();
+    for child in &children {
+        let Some(tile) = world.get_component::<TerrainTile>(*child) else {
+            continue;
+        };
+        if tile.state != TileState::Active {
+            continue;
+        }
+        let centre = tile_centre_xz(tile.coord, terrain.tile_world_size);
+        let distance = camera_tile_xz_distance(camera_world, centre);
+        active.push((*child, distance));
+    }
+
+    let total = per_tile.saturating_mul(active.len() as u64);
+    if total <= budget_bytes {
+        return;
+    }
+
+    // Evict the most-distant tiles until we're under budget. Sorting
+    // by descending distance puts the eviction candidates first.
+    active.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let max_active = (budget_bytes / per_tile) as usize;
+    let to_evict = active.len().saturating_sub(max_active);
+    for (entity, _) in active.into_iter().take(to_evict) {
+        // Active -> Loaded keeps the asset in CPU memory; the next
+        // tick can re-promote when the camera moves closer.
+        if let Some(mut tile) = world.get_component::<TerrainTile>(entity).cloned() {
+            if tile.state.can_transition_to(TileState::Loaded) {
+                tile.state = TileState::Loaded;
+                world.add_component(entity, tile);
+            }
+        }
     }
 }
 
@@ -567,6 +676,261 @@ mod tests {
             hole_mask: crate::hole_mask::HoleMask::new(8),
             detail_density: Vec::new(),
         }
+    }
+
+    // -----------------------------------------------------------------
+    // Memory-budget eviction (spec §15 failure-mode)
+    // -----------------------------------------------------------------
+
+    fn terrain_with_loaded_data(
+        grid: UVec2,
+        tile_world_size: f32,
+        budget_mb: u32,
+        heightmap_resolution: u32,
+        layer_count: usize,
+    ) -> Terrain {
+        let data = TerrainData {
+            grid_size: grid,
+            tile_world_size,
+            height_range: (0.0, 10.0),
+            heightmap_resolution,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            splatmap_resolution: heightmap_resolution,
+            layers: (0..layer_count).map(stub_layer).collect(),
+        };
+        let id = AssetId::new();
+        let handle = Handle::<TerrainData>::new(id);
+        // set_loaded requires Loading -> Loaded; transition explicitly.
+        handle.set_loading();
+        handle.set_loaded(data);
+        Terrain {
+            terrain_data: handle,
+            grid_size: grid,
+            tile_world_size,
+            streaming_config: StreamingConfig {
+                load_distance: 100_000.0,
+                hysteresis_margin: 10_000.0,
+                memory_budget_mb: budget_mb,
+            },
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+        }
+    }
+
+    fn stub_layer(index: usize) -> crate::layer::TerrainLayer {
+        use acacia_image::Image;
+        crate::layer::TerrainLayer::new(
+            format!("Stub{index}"),
+            Handle::<Image>::new(AssetId::new()),
+            glam::Vec2::new(8.0, 8.0),
+        )
+    }
+
+    fn force_all_active(world: &mut World, terrain_entity: Entity) {
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+        for child in children {
+            let mut tile = world.get_component::<TerrainTile>(child).cloned().unwrap();
+            tile.state = TileState::Active;
+            let handle = Handle::<TerrainTileData>::new(AssetId::new());
+            // set_loaded requires Loading -> Loaded.
+            handle.set_loading();
+            handle.set_loaded(stub_tile_data(tile.coord));
+            tile.tile_data = Some(handle);
+            world.add_component(child, tile);
+        }
+    }
+
+    /// Phase Gate failure-mode (spec §15 line 1893): `memory_budget_mb
+    /// = 1` and a 4x4 grid of 513x513 tiles must not panic or exceed
+    /// the budget. With ~1.5 MB per tile (heightmap + splatmap +
+    /// detail), only 0 tiles fit a 1 MB budget — the system should
+    /// demote them all to `Loaded`.
+    #[test]
+    fn memory_budget_evicts_active_tiles_until_under_limit() {
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        let terrain = terrain_with_loaded_data(UVec2::new(4, 4), 256.0, 1, 513, 1);
+        world.add_component(terrain_entity, terrain);
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        // Force every tile straight to Active to bypass the load
+        // pipeline; the evictor is what we're testing here.
+        force_all_active(&mut world, terrain_entity);
+
+        // Run streaming with the camera at the grid centre. The
+        // evictor should drop every tile back to Loaded since 1 MB
+        // < per-tile cost.
+        terrain_streaming_system(&mut world, Vec3::new(512.0, 0.0, 512.0));
+
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+        let active_after: Vec<_> = children
+            .iter()
+            .filter(|c| world.get_component::<TerrainTile>(**c).unwrap().state == TileState::Active)
+            .collect();
+        let per_tile = estimated_tile_memory_bytes(513, HeightmapFormat::R16Unorm, 1);
+        let total = per_tile * active_after.len() as u64;
+        let budget = 1024 * 1024u64;
+        assert!(
+            total <= budget,
+            "total {} bytes exceeds budget {} bytes (per_tile={}, active={})",
+            total,
+            budget,
+            per_tile,
+            active_after.len(),
+        );
+    }
+
+    #[test]
+    fn memory_budget_keeps_closest_tiles_active() {
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        // Budget that fits exactly 4 tiles at 65x65: per tile ~ 30 KB,
+        // budget 1 MB lets ~30 tiles through. Reduce so the limit
+        // bites at a few tiles.
+        let terrain = terrain_with_loaded_data(UVec2::new(4, 4), 256.0, 1, 257, 1);
+        world.add_component(terrain_entity, terrain);
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        force_all_active(&mut world, terrain_entity);
+
+        // Camera at tile (0, 0) centre. The far corner is tile (3, 3)
+        // which must be the first eviction candidate.
+        terrain_streaming_system(&mut world, Vec3::new(128.0, 0.0, 128.0));
+
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+        // Find the closest tile (0, 0) and farthest tile (3, 3).
+        let mut closest: Option<Entity> = None;
+        let mut farthest: Option<Entity> = None;
+        for child in &children {
+            let tile = world.get_component::<TerrainTile>(*child).unwrap();
+            if tile.coord == UVec2::new(0, 0) {
+                closest = Some(*child);
+            }
+            if tile.coord == UVec2::new(3, 3) {
+                farthest = Some(*child);
+            }
+        }
+        let closest = closest.unwrap();
+        let farthest = farthest.unwrap();
+        let per_tile = estimated_tile_memory_bytes(257, HeightmapFormat::R16Unorm, 1);
+        let budget = 1024 * 1024u64;
+        let max_active = (budget / per_tile) as usize;
+        if max_active < 16 {
+            // Eviction had to kick in — the farthest tile should be
+            // evicted before the closest.
+            let closest_state = world.get_component::<TerrainTile>(closest).unwrap().state;
+            let farthest_state = world.get_component::<TerrainTile>(farthest).unwrap().state;
+            assert_eq!(
+                closest_state,
+                TileState::Active,
+                "closest tile (0, 0) should remain Active under memory pressure"
+            );
+            // The farthest tile is at the back of the distance-sorted
+            // queue, so it should be among the first evictees.
+            if max_active < 15 {
+                assert_eq!(
+                    farthest_state,
+                    TileState::Loaded,
+                    "farthest tile (3, 3) should be evicted first"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn memory_budget_of_zero_disables_eviction() {
+        // memory_budget_mb = 0 means "unlimited" / "no eviction" —
+        // a misconfigured terrain still streams.
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        let mut terrain = terrain_with_loaded_data(UVec2::new(2, 2), 256.0, 0, 513, 1);
+        terrain.streaming_config.memory_budget_mb = 0;
+        world.add_component(terrain_entity, terrain);
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        force_all_active(&mut world, terrain_entity);
+
+        terrain_streaming_system(&mut world, Vec3::new(256.0, 0.0, 256.0));
+
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+        for child in &children {
+            let tile = world.get_component::<TerrainTile>(*child).unwrap();
+            assert_eq!(
+                tile.state,
+                TileState::Active,
+                "no eviction should run with budget=0"
+            );
+        }
+    }
+
+    #[test]
+    fn estimated_tile_memory_matches_spec_table() {
+        // Spec §3 "Data Size Per Tile":
+        // 513x513 R16 heightmap = 526,338 bytes
+        // 513x513 RGBA8 splatmap = 1,052,676 bytes
+        // 513x513 R8 detail = 263,169 bytes
+        // total: ~1,842,183 bytes
+        let total = estimated_tile_memory_bytes(513, HeightmapFormat::R16Unorm, 1);
+        assert_eq!(total, 526_338 + 1_052_676 + 263_169);
+    }
+
+    #[test]
+    fn estimated_tile_memory_handles_zero_splatmaps() {
+        // No splatmaps at all (zero-layer terrain edge case): the
+        // estimate must not multiply by 0 and report 0 — heightmap +
+        // detail still cost memory.
+        let total = estimated_tile_memory_bytes(65, HeightmapFormat::R16Unorm, 0);
+        let expected = 65u64 * 65 * 2 + 65 * 65; // heightmap + detail
+        assert_eq!(total, expected);
+    }
+
+    // -----------------------------------------------------------------
+    // Load-cancellation handle-leak (spec §15 failure-mode line 1889)
+    // -----------------------------------------------------------------
+
+    /// Spec §15 Phase Gate "Load cancellation": transition a tile to
+    /// `Loading`, then move the camera beyond `unload_distance`.
+    /// Assert the tile returns to `Unloaded` and the
+    /// `Handle<TerrainTileData>` is dropped (`tile.tile_data` is
+    /// `None`).
+    #[test]
+    fn loading_to_unloaded_drops_handle() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = config_at(100.0, 20.0);
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
+
+        // Tick 1: camera at tile centre -> Loading.
+        terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
+        let tile_entity = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0[0])
+            .unwrap();
+        let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert_eq!(tile.state, TileState::Loading);
+        assert!(tile.tile_data.is_some(), "Loading tile must hold a handle");
+
+        // Tick 2: camera far past unload_distance -> Unloaded, handle dropped.
+        terrain_streaming_system(&mut world, Vec3::new(10_000.0, 0.0, 10_000.0));
+        let tile_after = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert_eq!(tile_after.state, TileState::Unloaded);
+        assert!(
+            tile_after.tile_data.is_none(),
+            "Unloaded tile must drop its handle (handle leak per spec §15)"
+        );
     }
 
     /// Tiny linear-congruential PRNG so the random-walk test stays
