@@ -37,6 +37,49 @@ struct VertexOutput {
 @group(1) @binding(1) var<uniform> ring: RingPushConstants;
 @group(2) @binding(0) var heightmap_tex: texture_2d_array<f32>;
 @group(2) @binding(1) var heightmap_samp: sampler;
+@group(2) @binding(7) var<storage, read> tile_slot_map: array<u32>;
+
+// Translate a world-space XZ position to (tile_coord, within-tile UV)
+// using the terrain's origin + tile_world_size. Returns a degenerate
+// (i32(-1), -1) coord for positions outside the grid so the caller
+// can short-circuit to the fallback height.
+struct TileLookup {
+    tile_coord: vec2<i32>,
+    tile_uv: vec2<f32>,
+};
+
+fn lookup_tile(world_xz: vec2<f32>) -> TileLookup {
+    let terrain_local = world_xz - frame.origin;
+    let tile_size = frame.tile_world_size;
+    let scaled = terrain_local / tile_size;
+    let tile_f = floor(scaled);
+    var out: TileLookup;
+    out.tile_coord = vec2<i32>(tile_f);
+    out.tile_uv = scaled - tile_f;
+    return out;
+}
+
+// Multi-tile heightmap sample: translates world XZ to the right
+// tile + UV, looks up the slot in the slot map, and samples the
+// heightmap array at (slot, uv). Returns frame.height_min for
+// out-of-bounds queries and for tiles not yet loaded (so the
+// vertex stays at the bottom of the height range instead of
+// reading a stale slot 0).
+fn sample_height_multitile(world_xz: vec2<f32>) -> f32 {
+    let lookup = lookup_tile(world_xz);
+    let gw = i32(frame.grid_size.x);
+    let gh = i32(frame.grid_size.y);
+    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
+        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
+        return frame.height_min;
+    }
+    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
+    let slot = tile_slot_map[map_index];
+    if (slot == SLOT_MAP_UNLOADED) {
+        return frame.height_min;
+    }
+    return sample_height(lookup.tile_uv, slot, heightmap_tex, heightmap_samp, frame);
+}
 
 @vertex
 fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
@@ -50,9 +93,13 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     let local_xz = vec2<f32>(f32(gx), f32(gy)) * ring.cell_scale;
     let world_xz = ring.world_offset + local_xz;
 
-    // Heightmap UV: project this vertex's world position into the
-    // ring's heightmap-array slot.
-    let uv = ring.heightmap_uv_offset + (local_xz / (ring.cell_scale * f32(res))) * ring.heightmap_uv_scale;
+    // Multi-tile heightmap lookup. Each vertex independently
+    // resolves to whichever tile of the terrain grid it sits over,
+    // samples that tile's slot in the heightmap array, and uses
+    // the within-tile UV for the sample. This is the fix for the
+    // "every vertex samples slot 0" bug from the single-tile
+    // shader.
+    var height = sample_height_multitile(world_xz);
 
     // T-junction stitching for LOD boundaries. Adjacent rings have
     // cell sizes differing by 2x, so this ring's outer-edge vertices
@@ -65,34 +112,29 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     // The fix: for vertices on the outer edge (any of the four
     // boundary rows / columns), if the grid coord along the edge is
     // odd, snap the height to the average of the two enclosing
-    // even-indexed vertices. This collapses each pair of inner-ring
-    // outer-edge vertices onto the next-coarser ring's vertex
-    // positions, eliminating the gap.
-    //
-    // Interior vertices (the common case for `(res - 2)^2` of the
-    // mesh) take the straight sample path.
-    var height = sample_height(uv, ring.lod_level, heightmap_tex, heightmap_samp, frame);
+    // even-indexed vertices. Interior vertices (the common case
+    // for `(res - 2)^2` of the mesh) take the straight sample path.
     let on_left = gx == 0u;
     let on_right = gx == res - 1u;
     let on_bottom = gy == 0u;
     let on_top = gy == res - 1u;
+    let step_world = ring.cell_scale;
     if (on_left || on_right) && (gy % 2u == 1u) {
-        // Vertical edge, odd y -> average of (gx, y-1) and (gx, y+1).
-        let texel_step = ring.heightmap_uv_scale.y / f32(res - 1u);
-        let uv_lo = vec2<f32>(uv.x, uv.y - texel_step);
-        let uv_hi = vec2<f32>(uv.x, uv.y + texel_step);
-        let h_lo = sample_height(uv_lo, ring.lod_level, heightmap_tex, heightmap_samp, frame);
-        let h_hi = sample_height(uv_hi, ring.lod_level, heightmap_tex, heightmap_samp, frame);
+        let h_lo = sample_height_multitile(vec2<f32>(world_xz.x, world_xz.y - step_world));
+        let h_hi = sample_height_multitile(vec2<f32>(world_xz.x, world_xz.y + step_world));
         height = (h_lo + h_hi) * 0.5;
     } else if (on_bottom || on_top) && (gx % 2u == 1u) {
-        // Horizontal edge, odd x -> average of (x-1, gy) and (x+1, gy).
-        let texel_step = ring.heightmap_uv_scale.x / f32(res - 1u);
-        let uv_lo = vec2<f32>(uv.x - texel_step, uv.y);
-        let uv_hi = vec2<f32>(uv.x + texel_step, uv.y);
-        let h_lo = sample_height(uv_lo, ring.lod_level, heightmap_tex, heightmap_samp, frame);
-        let h_hi = sample_height(uv_hi, ring.lod_level, heightmap_tex, heightmap_samp, frame);
+        let h_lo = sample_height_multitile(vec2<f32>(world_xz.x - step_world, world_xz.y));
+        let h_hi = sample_height_multitile(vec2<f32>(world_xz.x + step_world, world_xz.y));
         height = (h_lo + h_hi) * 0.5;
     }
+
+    // UV passed to the fragment shader is the within-tile UV at
+    // this vertex (matches the heightmap sample's UV space). The
+    // fragment shader will redo the multi-tile lookup for splatmap
+    // and layer textures.
+    let primary_lookup = lookup_tile(world_xz);
+    let uv = primary_lookup.tile_uv;
 
     let world_position = vec3<f32>(world_xz.x, height, world_xz.y);
     var out: VertexOutput;

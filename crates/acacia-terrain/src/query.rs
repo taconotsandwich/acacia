@@ -530,6 +530,7 @@ pub struct TerrainRaycastHit {
 ///
 /// Spec §12 "C# API" / `Terrain.Raycast(origin, direction,
 /// maxDistance, out hitPoint, out hitNormal)`.
+#[allow(clippy::too_many_arguments)]
 pub fn raycast_terrain<'a, F>(
     grid_size: UVec2,
     tile_world_size: f32,
@@ -614,7 +615,7 @@ where
                     tile_world_size,
                     height_range,
                     (hit_pos.x, hit_pos.z),
-                    |coord| tile_lookup(coord),
+                    &tile_lookup,
                 );
                 return Some(TerrainRaycastHit {
                     position: Vec3::new(hit_pos.x, terrain_y, hit_pos.z),
@@ -649,7 +650,7 @@ where
         tile_world_size,
         height_range,
         (pos.x, pos.z),
-        |coord| tile_lookup(coord),
+        tile_lookup,
     )
 }
 

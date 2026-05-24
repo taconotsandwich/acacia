@@ -19,7 +19,10 @@
 //   Group 2 binding 4 : layer albedo texture array
 //   Group 2 binding 5 : layer normal texture array
 //   Group 2 binding 6 : layer albedo / normal sampler
-//   Group 2 binding 7 : hole mask buffer (array<u32>, packed bits)
+//   Group 2 binding 7 : tile slot map (array<u32>, length = grid_w * grid_h,
+//                                      each entry is the heightmap array-layer
+//                                      slot for tile (idx % grid_w, idx / grid_w),
+//                                      or SLOT_MAP_UNLOADED for unloaded tiles)
 //
 // The exact group/binding numbers are mirrored in `pipeline.rs` so a
 // drift in either file causes the shader_parse test to fail.
@@ -42,7 +45,17 @@ struct TerrainFrameUniform {
     num_layers: u32,
     // heightmap format: 0 = R16Unorm, 1 = R32Float.
     heightmap_format: u32,
+    // Tile grid dimensions [width, height]. The vertex shader
+    // bounds-checks `tile_coord = floor((world_xz - origin) /
+    // tile_world_size)` against this before indexing the slot map.
+    grid_size: vec2<u32>,
+    _grid_pad: vec2<u32>,
 };
+
+// Sentinel value in the slot map for "no tile loaded here". The
+// vertex shader falls back to height_min (a degenerate flat
+// surface at the bottom of the height range) when it reads this.
+const SLOT_MAP_UNLOADED: u32 = 0xFFFFFFFFu;
 
 struct RingInstance {
     // XZ corner of the ring (snapped to its own texel grid). The vertex

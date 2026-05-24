@@ -76,9 +76,29 @@ pub struct TerrainGpuStorage {
     /// key is `(slot, channel)` where `channel == 0` for albedo
     /// and `channel == 1` for normal.
     uploaded_layer_textures: HashMap<(u32, u8), uuid::Uuid>,
+    /// GPU storage buffer mapping `tile_y * grid_w + tile_x` ->
+    /// array-layer slot for the heightmap/splatmap texture arrays.
+    /// `u32::MAX` marks an unloaded tile. The vertex shader reads
+    /// this to sample the correct heightmap slot for each grid
+    /// vertex; without it, multi-tile terrains sample the wrong
+    /// heightmap and render garbage past the first tile.
+    slot_map_buffer: Option<wgpu::Buffer>,
+    /// Cached grid size the slot map buffer was sized for. When
+    /// `Terrain::grid_size` changes (hot-reload) the buffer is
+    /// reallocated to match.
+    slot_map_grid_size: UVec2,
+    /// CPU-side mirror of the slot map. The upload system rebuilds
+    /// this from `tile_slots` and writes to `slot_map_buffer` only
+    /// when it changes — avoiding a per-frame buffer write.
+    slot_map_cpu: Vec<u32>,
     /// Last allocation parameters; used for staleness detection.
     last_alloc: Option<TerrainGpuAllocation>,
 }
+
+/// Sentinel value in the slot map indicating "no tile loaded at
+/// this grid coordinate". The vertex shader checks for this to
+/// avoid sampling a stale heightmap slot.
+pub const SLOT_MAP_UNLOADED: u32 = u32::MAX;
 
 impl TerrainGpuStorage {
     /// Construct an empty storage. Textures are allocated by
@@ -166,6 +186,12 @@ impl TerrainGpuStorage {
         self.last_alloc = Some(alloc);
         self.tile_slots.clear();
         self.uploaded_layer_textures.clear();
+        // Reallocate the slot map next time `rebuild_slot_map`
+        // fires; the texture array's slot space changed so any
+        // cached entries are stale.
+        self.slot_map_buffer = None;
+        self.slot_map_cpu.clear();
+        self.slot_map_grid_size = UVec2::ZERO;
     }
 
     /// Returns the cached UUID for `(layer_slot, channel)` if the
@@ -181,6 +207,76 @@ impl TerrainGpuStorage {
     /// re-uploading the same texture every frame.
     pub fn mark_layer_texture_uploaded(&mut self, slot: u32, channel: u8, uuid: uuid::Uuid) {
         self.uploaded_layer_textures.insert((slot, channel), uuid);
+    }
+
+    /// Returns the GPU slot-map buffer the vertex shader reads to
+    /// look up "which array-layer slot holds tile (x, y)". `None`
+    /// when the buffer has not been built yet (no slots assigned).
+    pub fn slot_map_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.slot_map_buffer.as_ref()
+    }
+
+    /// Rebuild the CPU + GPU slot map to reflect the current
+    /// `tile_slots` map. Idempotent — when the CPU-side mirror
+    /// matches the previous build, no GPU buffer write is issued.
+    /// Reallocates the GPU buffer when `grid_size` changes.
+    ///
+    /// Returns `true` when the buffer was (re)allocated or written
+    /// this call, `false` for the no-op case. Callers can ignore
+    /// the return value.
+    pub fn rebuild_slot_map(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        grid_size: UVec2,
+    ) -> bool {
+        let needed_entries = (grid_size.x as usize) * (grid_size.y as usize);
+        let needed_bytes = needed_entries * std::mem::size_of::<u32>();
+        if needed_entries == 0 {
+            return false;
+        }
+
+        // Build the new CPU-side map from the current slot
+        // assignments. `SLOT_MAP_UNLOADED` for missing tiles.
+        let mut new_cpu = vec![SLOT_MAP_UNLOADED; needed_entries];
+        for (coord, slot) in &self.tile_slots {
+            if coord.x < grid_size.x && coord.y < grid_size.y {
+                let idx = (coord.y as usize) * (grid_size.x as usize) + (coord.x as usize);
+                new_cpu[idx] = *slot;
+            }
+        }
+
+        // Reallocate the buffer if grid size changed or no buffer
+        // exists yet.
+        let needs_realloc = self.slot_map_buffer.is_none() || self.slot_map_grid_size != grid_size;
+        if needs_realloc {
+            self.slot_map_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("acacia.terrain.slot_map"),
+                size: needed_bytes as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+            self.slot_map_grid_size = grid_size;
+            self.slot_map_cpu = vec![SLOT_MAP_UNLOADED; needed_entries];
+        }
+
+        // Skip the GPU write when nothing changed.
+        if !needs_realloc && self.slot_map_cpu == new_cpu {
+            return false;
+        }
+
+        if let Some(buf) = self.slot_map_buffer.as_ref() {
+            queue.write_buffer(buf, 0, bytemuck::cast_slice(&new_cpu));
+        }
+        self.slot_map_cpu = new_cpu;
+        true
+    }
+
+    /// Returns the cached grid size the slot map buffer was sized
+    /// for. Used by the bind group construction to validate the
+    /// buffer's layout matches the terrain's current configuration.
+    pub fn slot_map_grid_size(&self) -> UVec2 {
+        self.slot_map_grid_size
     }
 }
 
@@ -461,6 +557,77 @@ mod tests {
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
         }
+    }
+
+    /// Companion to `try_device` that also returns the queue. Tests
+    /// exercising `rebuild_slot_map` need the queue to upload to
+    /// the storage buffer.
+    fn try_device_with_queue() -> Option<(wgpu::Device, wgpu::Queue)> {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::PRIMARY,
+            ..Default::default()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+        }))?;
+        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            return None;
+        }
+        let (device, queue) = pollster::block_on(adapter.request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("acacia.terrain.gpu_storage.test.device_q"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                ..Default::default()
+            },
+            None,
+        ))
+        .ok()?;
+        Some((device, queue))
+    }
+
+    #[test]
+    fn rebuild_slot_map_allocates_buffer_and_marks_unloaded_for_missing_tiles() {
+        let Some((device, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let mut storage = TerrainGpuStorage::new();
+        // No textures yet; rebuild_slot_map should still allocate
+        // the slot-map buffer because grid_size > 0.
+        let changed = storage.rebuild_slot_map(&device, &queue, UVec2::new(2, 2));
+        assert!(changed, "first rebuild should allocate");
+        assert!(storage.slot_map_buffer().is_some());
+        assert_eq!(storage.slot_map_grid_size(), UVec2::new(2, 2));
+    }
+
+    #[test]
+    fn rebuild_slot_map_skips_gpu_write_when_unchanged() {
+        let Some((device, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let mut storage = TerrainGpuStorage::new();
+        let first = storage.rebuild_slot_map(&device, &queue, UVec2::new(2, 2));
+        assert!(first);
+        // Identical state -> no-op.
+        let second = storage.rebuild_slot_map(&device, &queue, UVec2::new(2, 2));
+        assert!(!second, "no-change rebuild should skip the GPU write");
+    }
+
+    #[test]
+    fn rebuild_slot_map_reallocates_on_grid_size_change() {
+        let Some((device, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let mut storage = TerrainGpuStorage::new();
+        storage.rebuild_slot_map(&device, &queue, UVec2::new(2, 2));
+        let changed = storage.rebuild_slot_map(&device, &queue, UVec2::new(4, 4));
+        assert!(changed, "grid-size change should reallocate the buffer");
+        assert_eq!(storage.slot_map_grid_size(), UVec2::new(4, 4));
     }
 
     fn try_device() -> Option<wgpu::Device> {

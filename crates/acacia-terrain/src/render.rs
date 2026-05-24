@@ -261,6 +261,8 @@ fn draw_terrain_passes(
                 crate::data::HeightmapFormat::R16Unorm => 0,
                 crate::data::HeightmapFormat::R32Float => 1,
             },
+            grid_size: terrain.grid_size.to_array(),
+            _grid_pad: [0, 0],
         };
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
@@ -351,6 +353,16 @@ fn draw_terrain_passes(
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
                 ..Default::default()
             });
+        // The slot map buffer must exist (rebuilt by the upload
+        // system after slot writes). If it's missing, skip this
+        // terrain — the BGL binding 7 has no fallback.
+        let Some(slot_map_buf) = storage.slot_map_buffer() else {
+            tracing::trace!(
+                "terrain render: slot map buffer not ready for terrain {terrain_entity:?}; \
+                 skipping",
+            );
+            continue;
+        };
         let texture_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("acacia.terrain.texture_bg"),
             layout: &resources.texture_bgl,
@@ -382,6 +394,10 @@ fn draw_terrain_passes(
                 wgpu::BindGroupEntry {
                     binding: 6,
                     resource: wgpu::BindingResource::Sampler(&resources.linear_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: slot_map_buf.as_entire_binding(),
                 },
             ],
         });

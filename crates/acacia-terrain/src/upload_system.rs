@@ -346,6 +346,43 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             world.add_component(job.tile_entity, tile);
         }
     }
+
+    // Rebuild the per-terrain slot map GPU buffer so the vertex
+    // shader's `tile_slot_map[]` lookup reflects this tick's slot
+    // assignments. `rebuild_slot_map` is idempotent: it only
+    // issues a GPU buffer write when the CPU-side mirror actually
+    // changed, so a frame with no slot changes pays only the
+    // hashmap walk.
+    let device = world
+        .get_resource::<GpuDevice>()
+        .map(|gpu| gpu.device().clone());
+    let queue = world
+        .get_resource::<GpuDevice>()
+        .map(|gpu| gpu.queue().clone());
+    if let (Some(device), Some(queue)) = (device, queue) {
+        let terrain_entities: Vec<acacia_core::Entity> = collect_terrains_with_storage(world);
+        for terrain_entity in terrain_entities {
+            let grid_size = match world.get_component::<Terrain>(terrain_entity) {
+                Some(t) => t.grid_size,
+                None => continue,
+            };
+            if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+                storage.rebuild_slot_map(&device, &queue, grid_size);
+            }
+        }
+    }
+}
+
+fn collect_terrains_with_storage(world: &World) -> Vec<acacia_core::Entity> {
+    let terrain_tid = ComponentTypeId::of::<Terrain>();
+    let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
+    let mut out = Vec::new();
+    for table in world.archetypes().tables_iter() {
+        if table.has_component(terrain_tid) && table.has_component(storage_tid) {
+            out.extend(table.entities().iter().copied());
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------

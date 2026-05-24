@@ -60,6 +60,15 @@ pub struct TerrainFrameUniform {
     pub num_layers: u32,
     /// 0 = R16Unorm, 1 = R32Float
     pub heightmap_format: u32,
+    /// Tile grid size `[width, height]` in tile counts. The vertex
+    /// shader uses this to bounds-check `tile_coord = floor((world -
+    /// origin) / tile_world_size)` against the slot map before
+    /// indexing it.
+    pub grid_size: [u32; 2],
+    /// Explicit padding to round the struct up to 48 bytes
+    /// (multiple of 16) for std140 / WGSL uniform-buffer
+    /// alignment compliance.
+    pub _grid_pad: [u32; 2],
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw
@@ -166,8 +175,9 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 
 /// Group 2: heightmap (binding 0) + sampler (1) + splatmap (2) +
 /// sampler (3) + layer albedo array (4) + layer normal array (5) +
-/// layer sampler (6). The shadow pipeline only reads bindings 0 + 1
-/// but binds the same layout for cross-pipeline compatibility.
+/// layer sampler (6) + tile slot map storage buffer (7). The shadow
+/// pipeline only reads bindings 0, 1, 7 but binds the same layout
+/// for cross-pipeline compatibility.
 ///
 /// Visibility is split per stage based on what the WGSL actually
 /// samples (verified against `terrain_vertex.wgsl` and
@@ -181,6 +191,11 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 ///   accidentally adds a vertex-side sample on these bindings fails
 ///   at pipeline-creation time instead of silently working with
 ///   relaxed permissions.
+/// - Binding 7 (tile slot map) is the vertex-stage lookup table
+///   the shader uses to translate `(tile_x, tile_y) -> array layer
+///   slot in heightmap_tex`. Without it, multi-tile terrains
+///   sample the same heightmap slot for every vertex, producing
+///   garbage past the first tile.
 pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
     let array_texture_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,
@@ -212,6 +227,16 @@ pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
             array_texture_entry(4, fs),
             array_texture_entry(5, fs),
             sampler_entry(6, fs),
+            BindGroupLayoutEntry {
+                binding: 7,
+                visibility: ShaderStages::VERTEX,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
         ],
     })
 }
@@ -400,11 +425,10 @@ mod tests {
 
     #[test]
     fn terrain_frame_uniform_size_matches_wgsl_layout() {
-        // 7 scalar fields = 7 * 4 = 28; rounded up to multiple of 16 by
-        // wgpu uniform alignment = no, scalars don't need alignment past
-        // their own. The shader struct declares the same fields in the
-        // same order. The byte size is the natural sum.
-        assert_eq!(size_of::<TerrainFrameUniform>(), 32);
+        // origin (8) + 4 scalars (16) + 2 u32 (8) + grid_size (8)
+        // + _grid_pad (8) = 48 bytes. Multiple of 16 keeps the
+        // uniform-buffer std140-compliant on every backend.
+        assert_eq!(size_of::<TerrainFrameUniform>(), 48);
     }
 
     #[test]
