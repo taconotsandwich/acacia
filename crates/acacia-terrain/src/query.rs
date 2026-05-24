@@ -294,6 +294,205 @@ pub struct TileSampleData<'a> {
     pub resolution: u32,
 }
 
+/// Terrain-level normal sampling. Returns the surface normal at a
+/// world-space `(x, z)` position. Mirrors
+/// [`sample_terrain_height_world_xz`]: takes a `tile_lookup` closure
+/// that returns the tile's heightmap + format + resolution, looks up
+/// the texel nearest to the queried position, and calls
+/// [`sample_normal_central_difference`] for the gradient.
+///
+/// Returns [`glam::Vec3::Y`] (the spec's "flat ground" fallback)
+/// for any query that falls outside the terrain footprint, lands on
+/// a tile that has not been streamed in, or otherwise hits an
+/// invalid-input branch — matching the C# `Terrain.SampleNormal`
+/// contract that surfaces a usable up vector even at the boundary.
+pub fn sample_normal_world_xz<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    height_range: (f32, f32),
+    world_xz: (f32, f32),
+    tile_lookup: F,
+) -> Vec3
+where
+    F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
+{
+    if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
+        return Vec3::Y;
+    }
+    if grid_size.x == 0 || grid_size.y == 0 {
+        return Vec3::Y;
+    }
+    let (x, z) = world_xz;
+    if !x.is_finite() || !z.is_finite() || x < 0.0 || z < 0.0 {
+        return Vec3::Y;
+    }
+    let tile_x = (x / tile_world_size).floor() as i64;
+    let tile_y = (z / tile_world_size).floor() as i64;
+    if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
+        return Vec3::Y;
+    }
+    let coord = UVec2::new(tile_x as u32, tile_y as u32);
+    let Some(tile) = tile_lookup(coord) else {
+        return Vec3::Y;
+    };
+    if tile.resolution == 0 {
+        return Vec3::Y;
+    }
+    let local_x = x - (coord.x as f32) * tile_world_size;
+    let local_z = z - (coord.y as f32) * tile_world_size;
+    let u = (local_x / tile_world_size).clamp(0.0, 1.0);
+    let v = (local_z / tile_world_size).clamp(0.0, 1.0);
+    let max_index = (tile.resolution - 1) as f32;
+    let tx = (u * max_index).round() as u32;
+    let ty = (v * max_index).round() as u32;
+    sample_normal_central_difference(
+        tile.heightmap,
+        tile.format,
+        tile.resolution,
+        height_range,
+        tile_world_size,
+        tx.min(tile.resolution - 1),
+        ty.min(tile.resolution - 1),
+    )
+}
+
+/// Terrain-level hole probe. Returns:
+/// - `Some(true)` if the vertex nearest the world XZ position is
+///   flagged as a hole in its tile's [`HoleMask`].
+/// - `Some(false)` if the position lands on solid terrain.
+/// - `None` if the query is outside the terrain footprint, the
+///   tile is not loaded, or any invalid-input branch fires.
+///
+/// Unlike [`sample_height_with_holes`], this query does not collapse
+/// "near a hole" into "is a hole" — it only checks the *nearest*
+/// vertex. Use it for the C# `Terrain.IsHole` contract where a
+/// gameplay script needs an unambiguous hole/solid/OOB tri-state
+/// instead of `sample_height_world_xz`'s sentinel.
+pub fn is_hole_at_world_xz<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    world_xz: (f32, f32),
+    tile_lookup: F,
+) -> Option<bool>
+where
+    F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
+{
+    if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
+        return None;
+    }
+    if grid_size.x == 0 || grid_size.y == 0 {
+        return None;
+    }
+    let (x, z) = world_xz;
+    if !x.is_finite() || !z.is_finite() || x < 0.0 || z < 0.0 {
+        return None;
+    }
+    let tile_x = (x / tile_world_size).floor() as i64;
+    let tile_y = (z / tile_world_size).floor() as i64;
+    if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
+        return None;
+    }
+    let coord = UVec2::new(tile_x as u32, tile_y as u32);
+    let tile = tile_lookup(coord)?;
+    let mask = tile.hole_mask?;
+    if mask.resolution() != tile.resolution || tile.resolution == 0 {
+        return None;
+    }
+    let local_x = x - (coord.x as f32) * tile_world_size;
+    let local_z = z - (coord.y as f32) * tile_world_size;
+    let u = (local_x / tile_world_size).clamp(0.0, 1.0);
+    let v = (local_z / tile_world_size).clamp(0.0, 1.0);
+    let max_index = (tile.resolution - 1) as f32;
+    let tx = (u * max_index).round() as u32;
+    let ty = (v * max_index).round() as u32;
+    mask.is_hole(tx.min(tile.resolution - 1), ty.min(tile.resolution - 1))
+        .ok()
+}
+
+/// Terrain-level splatmap probe. Returns the per-layer weights at a
+/// world XZ position, in the same `[0, 1]` range the splatmap is
+/// authored in. The output is `[f32; MAX_LAYERS]` (16 entries)
+/// padded with zeros for layers past the tile's actual splatmap
+/// chunk count.
+///
+/// `tile_splatmap_lookup` returns a slice of splatmap chunk bytes
+/// (one chunk = 4 layer weights packed RGBA) plus the splatmap
+/// resolution; callers (typically the FFI) collect this from
+/// [`crate::TerrainTileData::splatmaps`]. Returns
+/// `[0.0; MAX_LAYERS]` for any OOB / unloaded / invalid input.
+pub fn sample_splat_world_xz<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    world_xz: (f32, f32),
+    tile_splatmap_lookup: F,
+) -> [f32; 16]
+where
+    F: FnOnce(UVec2) -> Option<TileSplatSample<'a>>,
+{
+    let zero = [0.0_f32; 16];
+    if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
+        return zero;
+    }
+    if grid_size.x == 0 || grid_size.y == 0 {
+        return zero;
+    }
+    let (x, z) = world_xz;
+    if !x.is_finite() || !z.is_finite() || x < 0.0 || z < 0.0 {
+        return zero;
+    }
+    let tile_x = (x / tile_world_size).floor() as i64;
+    let tile_y = (z / tile_world_size).floor() as i64;
+    if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
+        return zero;
+    }
+    let coord = UVec2::new(tile_x as u32, tile_y as u32);
+    let Some(splat) = tile_splatmap_lookup(coord) else {
+        return zero;
+    };
+    let resolution = splat.resolution;
+    if resolution == 0 || splat.chunks.is_empty() {
+        return zero;
+    }
+    let local_x = x - (coord.x as f32) * tile_world_size;
+    let local_z = z - (coord.y as f32) * tile_world_size;
+    let u = (local_x / tile_world_size).clamp(0.0, 1.0);
+    let v = (local_z / tile_world_size).clamp(0.0, 1.0);
+    let max_index = (resolution - 1) as f32;
+    let tx = (u * max_index).round() as u32;
+    let ty = (v * max_index).round() as u32;
+    let texel_index = (ty as usize) * (resolution as usize) + (tx as usize);
+    let byte_offset = texel_index * 4;
+    let mut out = zero;
+    for (chunk_idx, chunk) in splat.chunks.iter().enumerate().take(4) {
+        if byte_offset + 4 > chunk.len() {
+            // Defensive: malformed splatmap; treat the chunk as
+            // all zeros rather than indexing past its end.
+            continue;
+        }
+        let base = chunk_idx * 4;
+        for channel in 0..4 {
+            out[base + channel] = (chunk[byte_offset + channel] as f32) / 255.0;
+        }
+    }
+    out
+}
+
+/// Per-tile splatmap view passed back from the `tile_splatmap_lookup`
+/// closure in [`sample_splat_world_xz`]. The chunks borrow directly
+/// from [`crate::data::TerrainTileData::splatmaps`] (a
+/// `Vec<Vec<u8>>`), so callers can pass `&tile.splatmaps[..]`
+/// without copying.
+#[derive(Debug, Clone, Copy)]
+pub struct TileSplatSample<'a> {
+    /// Splatmap chunks. Each `Vec<u8>` is one RGBA8 chunk packing
+    /// four layer weights per texel in row-major order. Up to 4
+    /// chunks per tile = 16 layers total.
+    pub chunks: &'a [Vec<u8>],
+    /// Splatmap resolution (matches the parent
+    /// [`crate::data::TerrainData::splatmap_resolution`]).
+    pub resolution: u32,
+}
+
 /// Compute a surface normal at vertex `(x, y)` from the heightmap's
 /// central-difference gradient. Edge vertices use a one-sided
 /// difference. `tile_world_size` is the tile's full extent in metres
@@ -941,5 +1140,152 @@ mod tests {
             }
         }
         insta::assert_debug_snapshot!("normal_central_difference_sinusoidal_9x9", normals);
+    }
+
+    // -----------------------------------------------------------------
+    // World-XZ normal / splat / hole probe tests
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn sample_normal_world_xz_flat_tile_returns_up() {
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0x8000);
+        let mask = HoleMask::new(resolution);
+        let n = sample_normal_world_xz(UVec2::new(1, 1), 10.0, (0.0, 10.0), (5.0, 5.0), |_coord| {
+            Some(TileSampleData {
+                heightmap: &heightmap,
+                format: HeightmapFormat::R16Unorm,
+                hole_mask: Some(&mask),
+                resolution,
+            })
+        });
+        // Flat surface -> normal points straight up.
+        assert!((n - Vec3::Y).length() < 1e-3, "got {n:?}");
+    }
+
+    #[test]
+    fn sample_normal_world_xz_out_of_bounds_falls_back_to_up() {
+        let n = sample_normal_world_xz(UVec2::new(1, 1), 10.0, (0.0, 10.0), (999.0, 0.0), |_| None);
+        assert_eq!(n, Vec3::Y);
+    }
+
+    #[test]
+    fn is_hole_at_world_xz_solid_returns_false() {
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0);
+        let mask = HoleMask::new(resolution);
+        let result = is_hole_at_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| {
+            Some(TileSampleData {
+                heightmap: &heightmap,
+                format: HeightmapFormat::R16Unorm,
+                hole_mask: Some(&mask),
+                resolution,
+            })
+        });
+        assert_eq!(result, Some(false));
+    }
+
+    #[test]
+    fn is_hole_at_world_xz_punched_returns_true() {
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0);
+        let mut mask = HoleMask::new(resolution);
+        // Punch the centre texel (2, 2).
+        mask.set_hole(2, 2, true).unwrap();
+        // World position that maps to texel (2, 2): u = 2/3 ~ 0.667,
+        // local_x = 0.667 * 10 = 6.67. (round(0.667 * 3) = 2)
+        let result = is_hole_at_world_xz(UVec2::new(1, 1), 10.0, (6.67, 6.67), |_| {
+            Some(TileSampleData {
+                heightmap: &heightmap,
+                format: HeightmapFormat::R16Unorm,
+                hole_mask: Some(&mask),
+                resolution,
+            })
+        });
+        assert_eq!(result, Some(true));
+    }
+
+    #[test]
+    fn is_hole_at_world_xz_out_of_bounds_returns_none() {
+        let result = is_hole_at_world_xz(UVec2::new(1, 1), 10.0, (999.0, 0.0), |_| None);
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn is_hole_at_world_xz_missing_tile_returns_none() {
+        let result = is_hole_at_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| None);
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn sample_splat_world_xz_reads_rgba_channels() {
+        // 4x4 splatmap, every texel = (40, 80, 120, 160) which
+        // normalises to (~0.157, ~0.314, ~0.470, ~0.627).
+        let resolution: u32 = 4;
+        let chunks: Vec<Vec<u8>> = vec![{
+            let mut bytes = Vec::with_capacity(4 * 4 * 4);
+            for _ in 0..(resolution * resolution) {
+                bytes.extend_from_slice(&[40, 80, 120, 160]);
+            }
+            bytes
+        }];
+        let weights = sample_splat_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| {
+            Some(TileSplatSample {
+                chunks: &chunks,
+                resolution,
+            })
+        });
+        assert!((weights[0] - 40.0 / 255.0).abs() < 1e-3);
+        assert!((weights[1] - 80.0 / 255.0).abs() < 1e-3);
+        assert!((weights[2] - 120.0 / 255.0).abs() < 1e-3);
+        assert!((weights[3] - 160.0 / 255.0).abs() < 1e-3);
+        // Channels 4..16 stay zero (no chunk 1+).
+        for w in weights.iter().skip(4) {
+            assert_eq!(*w, 0.0);
+        }
+    }
+
+    #[test]
+    fn sample_splat_world_xz_handles_multiple_chunks() {
+        // 4x4 splatmap, two chunks. Chunk 0 -> all (50, 0, 0, 0);
+        // chunk 1 -> all (0, 0, 0, 200). Expect channel 0 = 50/255,
+        // channels 1..6 = 0, channel 7 = 200/255, rest = 0.
+        let resolution: u32 = 4;
+        let chunks: Vec<Vec<u8>> = vec![
+            {
+                let mut b = Vec::new();
+                for _ in 0..16 {
+                    b.extend_from_slice(&[50, 0, 0, 0]);
+                }
+                b
+            },
+            {
+                let mut b = Vec::new();
+                for _ in 0..16 {
+                    b.extend_from_slice(&[0, 0, 0, 200]);
+                }
+                b
+            },
+        ];
+        let weights = sample_splat_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| {
+            Some(TileSplatSample {
+                chunks: &chunks,
+                resolution,
+            })
+        });
+        assert!((weights[0] - 50.0 / 255.0).abs() < 1e-3);
+        for w in weights.iter().skip(1).take(6) {
+            assert_eq!(*w, 0.0);
+        }
+        assert!((weights[7] - 200.0 / 255.0).abs() < 1e-3);
+        for w in weights.iter().skip(8) {
+            assert_eq!(*w, 0.0);
+        }
+    }
+
+    #[test]
+    fn sample_splat_world_xz_out_of_bounds_returns_all_zeros() {
+        let weights = sample_splat_world_xz(UVec2::new(1, 1), 10.0, (999.0, 0.0), |_| None);
+        assert_eq!(weights, [0.0_f32; 16]);
     }
 }
