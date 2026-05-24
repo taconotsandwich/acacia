@@ -283,6 +283,79 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     );
 }
 
+/// Regression test for the cross-tile pathfinding bug where the obstacle
+/// sits on the (0,0)/(1,1) seam at (32,32) and the agent must route
+/// diagonally from (2,2) to (60,60). The carve removes a polygon on every
+/// tile's seam corner; the path must still find a corridor through tile
+/// (1,0) or (0,1).
+#[test]
+fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
+    let mut builder = NavMeshBuilder::new();
+    builder.add_surface(flat_surface(64.0));
+    builder.add_obstacle(BakeObstacle {
+        shape: ObstacleShape::Box {
+            half_extents: Vec3::new(2.0, 2.0, 2.0),
+        },
+        transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),
+    });
+    let agent = AgentType::default();
+    let settings = default_bake_settings();
+
+    let output = builder
+        .bake_tiled(32.0, &agent, &settings)
+        .expect("bake_tiled should succeed");
+    let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
+    for bytes in output.tiles.values() {
+        tiled
+            .load_tile_from_bytes(bytes)
+            .expect("tile must load into TiledNavMesh");
+    }
+    let query = TiledNavMeshQuery::new(tiled);
+
+    let start = Vec3::new(2.0, 0.0, 2.0);
+    let goal = Vec3::new(60.0, 0.0, 60.0);
+    let path = query.find_path(start, goal);
+    assert!(
+        !path.waypoints().is_empty(),
+        "expected non-empty path across tile seam"
+    );
+    assert!(
+        path.is_complete(),
+        "expected complete path across tile seam"
+    );
+}
+
+/// Single-mesh control for the same diagonal scenario. Locks in the
+/// underlying bake-time fix at the layer where the bug actually lives.
+#[test]
+fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
+    let mut builder = NavMeshBuilder::new();
+    builder.add_surface(flat_surface(64.0));
+    builder.add_obstacle(BakeObstacle {
+        shape: ObstacleShape::Box {
+            half_extents: Vec3::new(2.0, 2.0, 2.0),
+        },
+        transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),
+    });
+    let agent = AgentType::default();
+    let settings = default_bake_settings();
+
+    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
+    let query = NavMeshQuery::new(Arc::new(mesh));
+
+    let start = Vec3::new(2.0, 0.0, 2.0);
+    let goal = Vec3::new(60.0, 0.0, 60.0);
+    let path = query.find_path(start, goal);
+    assert!(
+        !path.waypoints().is_empty(),
+        "expected non-empty single-mesh path"
+    );
+    assert!(
+        path.is_complete(),
+        "expected complete single-mesh path"
+    );
+}
+
 #[test]
 fn bake_tiled_invalid_tile_size_returns_error() {
     let builder = build_builder_with_flat_surface(64.0);

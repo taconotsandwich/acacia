@@ -525,13 +525,22 @@ fn filter_regions(
     let min_area = settings.min_region_area;
     let merge_area = settings.merge_region_area.max(min_area);
 
-    // Pass 1: discard regions strictly smaller than min_area.
+    // Start with every non-empty region alive. Watershed flooding routinely
+    // leaves single-cell "ridge" regions where adjacent flood fronts could
+    // not agree on ownership; previously these were unconditionally dropped
+    // by an early `counts[i] >= min_area` filter, which carves a strip of
+    // unwalkable cells right down the watershed ridge between two large
+    // regions and severs cross-ridge connectivity in the polygon mesh. Let
+    // the merge loop below consume them into a real neighbor instead;
+    // anything that survives without a neighbor is truly isolated and
+    // dropped at the bottom of this routine.
     let mut alive: Vec<bool> = (0..=raw_region_count as usize)
-        .map(|i| i != 0 && counts[i] >= min_area)
+        .map(|i| i != 0 && counts[i] > 0)
         .collect();
 
     // Pass 2: merge regions whose count is < merge_area into their largest
-    // alive neighbor.
+    // alive neighbor. This now also folds in the tiny ridge regions that
+    // were previously discarded in Pass 1.
     let mut remap: Vec<u16> = (0..=raw_region_count).collect();
     loop {
         let mut changed = false;
@@ -577,6 +586,20 @@ fn filter_regions(
         if !changed {
             break;
         }
+    }
+
+    // Final drop: regions that are still alive but failed to reach min_area
+    // and have no alive neighbor to absorb them are isolated islands. Drop
+    // them so the polygon-mesh stage does not emit micro-regions that fall
+    // below the navigation minimum.
+    for i in 1..=raw_region_count as usize {
+        if !alive[i] {
+            continue;
+        }
+        if counts[i] >= min_area {
+            continue;
+        }
+        alive[i] = false;
     }
 
     // Pass 3: compact alive region ids into a dense range starting at 1, and

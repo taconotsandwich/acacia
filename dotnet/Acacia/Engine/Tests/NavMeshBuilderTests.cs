@@ -139,15 +139,10 @@ public class NavMeshBuilderTests
         using var mesh = NavMesh.BakeTiled(builder, settings, 32f);
         Assert.NotNull(mesh);
 
-        // The bake succeeds and produces a usable tiled mesh. Within-tile
-        // pathing on the far side of the obstacle is exercised here; the
-        // obstacle sits on the tile (0,0) / (1,1) seam and there is a known
-        // limitation in pathfinding from a polygon that abuts the carved
-        // boundary -- tracked separately. Asserting bake success here keeps
-        // the round-trip surface covered without depending on the carving
-        // edge case.
+        // Path must route diagonally around the obstacle, crossing tile (1,0)
+        // or (0,1).
         bool ok = mesh.TryFindPath(
-            new Vector3(40f, 0f, 40f),
+            new Vector3(2f, 0f, 2f),
             new Vector3(60f, 0f, 60f),
             out NavPath path);
         Assert.True(ok);
