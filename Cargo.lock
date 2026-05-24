@@ -489,6 +489,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
+ "acacia-light",
  "acacia-loader",
  "acacia-mesh",
  "acacia-post",

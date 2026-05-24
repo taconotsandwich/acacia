@@ -1,6 +1,8 @@
 use acacia_ecs::World;
+use acacia_light::{IblBrdfLut, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render::skybox::Skybox;
 use acacia_render::RenderTargetSettings;
 use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, WgpuPassDispatcher};
 
@@ -11,6 +13,17 @@ use crate::light_buffer::LightBuffer;
 use crate::material::MaterialPassMask;
 use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};
 use crate::shadow_feature::ShadowDepthPipelineRes;
+
+/// GPU-side uniform for IBL parameters. Mirrors the WGSL `IblParams`
+/// struct declared in `shaders/pbr/lighting.wgsl` under `HAS_IBL`.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct IblParamsGpu {
+    mip_max: f32,
+    intensity: f32,
+    _pad0: f32,
+    _pad1: f32,
+}
 
 /// Deferred geometry pass writing albedo, normals, and metallic/roughness to
 /// the gbuffer for later lighting.
@@ -590,10 +603,71 @@ impl RenderFeature for DeferredLightingFeature {
                             }),
                     )
                 });
-                let pipeline = if shadow_bg.is_some() {
-                    &pipeline_res.shadow_pipeline
-                } else {
-                    &pipeline_res.pipeline
+
+                // Build the IBL bind group when both the prefiltered env
+                // cube and the BRDF LUT are present. Either resource
+                // missing falls back to the non-IBL pipeline (flat 0.03
+                // ambient), so partial-setup worlds still render.
+                let ibl_bg = world.get_resource::<IblPrefilteredEnv>().and_then(|env| {
+                    let brdf = world.get_resource::<IblBrdfLut>()?;
+                    let intensity = world
+                        .get_resource::<Skybox>()
+                        .map(|s| s.intensity)
+                        .unwrap_or(1.0);
+                    let params = IblParamsGpu {
+                        mip_max: (PREFILTER_MIP_COUNT - 1) as f32,
+                        intensity,
+                        _pad0: 0.0,
+                        _pad1: 0.0,
+                    };
+                    let params_buf =
+                        res.gpu.device().create_buffer(&wgpu::BufferDescriptor {
+                            label: Some("ibl_params"),
+                            size: std::mem::size_of::<IblParamsGpu>() as u64,
+                            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                            mapped_at_creation: false,
+                        });
+                    res.gpu
+                        .queue()
+                        .write_buffer(&params_buf, 0, bytemuck::bytes_of(&params));
+
+                    Some(
+                        res.gpu
+                            .device()
+                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                                label: Some("ibl_bg"),
+                                layout: &pipeline_res.ibl_bg_layout,
+                                entries: &[
+                                    wgpu::BindGroupEntry {
+                                        binding: 0,
+                                        resource: wgpu::BindingResource::TextureView(&env.view),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 1,
+                                        resource: wgpu::BindingResource::Sampler(&env.sampler),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 2,
+                                        resource: wgpu::BindingResource::TextureView(&brdf.view),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 3,
+                                        resource: wgpu::BindingResource::Sampler(&brdf.sampler),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 4,
+                                        resource: params_buf.as_entire_binding(),
+                                    },
+                                ],
+                            }),
+                    )
+                });
+
+                let pipeline = match (shadow_bg.is_some(), ibl_bg.is_some()) {
+                    (true, true) => &pipeline_res.shadow_ibl_pipeline,
+                    (true, false) => &pipeline_res.shadow_pipeline,
+                    (false, true) => &pipeline_res.ibl_pipeline,
+                    (false, false) => &pipeline_res.pipeline,
                 };
 
                 let pass = ctx.wgpu_pass();
@@ -603,6 +677,15 @@ impl RenderFeature for DeferredLightingFeature {
                 pass.set_bind_group(2, light_bg, &[]);
                 if let Some(shadow_bg) = shadow_bg.as_ref() {
                     pass.set_bind_group(3, shadow_bg, &[]);
+                } else if ibl_bg.is_some() {
+                    // Fill the empty slot reserved by the IBL pipeline
+                    // layout so wgpu's bind-group-coverage check passes.
+                    pass.set_bind_group(3, &pipeline_res.empty_bg, &[]);
+                }
+                if let Some(ibl_bg) = ibl_bg.as_ref() {
+                    pass.set_bind_group(4, &pipeline_res.empty_bg, &[]);
+                    pass.set_bind_group(5, &pipeline_res.empty_bg, &[]);
+                    pass.set_bind_group(6, ibl_bg, &[]);
                 }
 
                 pass.draw(0..3, 0..1);
