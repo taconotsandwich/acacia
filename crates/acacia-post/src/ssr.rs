@@ -225,6 +225,10 @@ struct SsrParamsGpu {
     proj: [f32; 16],
     inv_proj: [f32; 16],
     inv_view: [f32; 16],
+    // GBuffer normals are written in world space (see shaders/pbr/gbuffer.wgsl);
+    // the SSR shader needs the view matrix to transform them into the
+    // view-space frame used by the screen-space ray march.
+    view: [f32; 16],
     viewport_size: [f32; 2],
     max_steps: u32,
     thickness: f32,
@@ -233,7 +237,7 @@ struct SsrParamsGpu {
     _padding: [f32; 2],
 }
 
-fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4) {
+fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4, Mat4) {
     let mut selected: Option<(i32, Mat4, Mat4)> = None;
     world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled {
@@ -255,7 +259,7 @@ fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4) {
     let (proj, view) = selected
         .map(|(_, p, v)| (p, v))
         .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
-    (proj, proj.inverse(), view.inverse())
+    (proj, proj.inverse(), view.inverse(), view)
 }
 
 /// Build a neutral-grey 1x1x6 cubemap. Used as the env-map fallback when no
@@ -463,7 +467,7 @@ impl RenderFeature for SsrFeature {
 
                 let device = res.gpu.device();
                 let queue = res.gpu.queue();
-                let (proj, inv_proj, inv_view) = active_camera_view_projection(world);
+                let (proj, inv_proj, inv_view, view) = active_camera_view_projection(world);
 
                 // Resolve the env-map cubemap. Prefer the scene's `Skybox`
                 // cubemap (the canonical env-map source in this engine).
@@ -511,12 +515,13 @@ impl RenderFeature for SsrFeature {
 
                 // Uniform buffer for SSR parameters.
                 // WGSL uniform layout rounds struct size to 16-byte alignment:
-                // mat4x4 * 3 (192) + vec2 (8) + u32 (4) + f32 * 3 (12)
-                // + padding vec2 (8) = 224 bytes.
+                // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32 * 3 (12)
+                // + padding vec2 (8) = 288 bytes.
                 let params = SsrParamsGpu {
                     proj: proj.to_cols_array(),
                     inv_proj: inv_proj.to_cols_array(),
                     inv_view: inv_view.to_cols_array(),
+                    view: view.to_cols_array(),
                     viewport_size: [vp_width as f32, vp_height as f32],
                     max_steps,
                     thickness,
@@ -703,9 +708,9 @@ mod tests {
 
     #[test]
     fn ssr_params_gpu_layout_matches_shader() {
-        // 3x mat4x4 (192) + vec2 (8) + u32 (4) + f32*3 (12) + padding vec2 (8)
-        // = 224 bytes, 16-byte aligned for std140 / WGSL uniform layout.
-        assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 224);
+        // 4x mat4x4 (256) + vec2 (8) + u32 (4) + f32*3 (12) + padding vec2 (8)
+        // = 288 bytes, 16-byte aligned for std140 / WGSL uniform layout.
+        assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 288);
         assert_eq!(std::mem::size_of::<SsrParamsGpu>() % 16, 0);
     }
 

@@ -4,6 +4,7 @@ struct SsrParams {
     proj: mat4x4<f32>,
     inv_proj: mat4x4<f32>,
     inv_view: mat4x4<f32>,
+    view: mat4x4<f32>,
     viewport_size: vec2<f32>,
     max_steps: u32,
     thickness: f32,
@@ -73,7 +74,12 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     let view_pos = reconstruct_view_pos(uv, depth);
-    let normal = normalize(textureLoad(normal_tex, coord, 0).xyz);
+    // GBuffer stores world-space normals (see shaders/pbr/gbuffer.wgsl),
+    // so transform into view-space for the screen-space ray march below.
+    // params.view is a rigid (rotation+translation) matrix, so the .xyz of
+    // (view * vec4(n, 0)) is the correctly rotated normal without scale.
+    let world_normal = normalize(textureLoad(normal_tex, coord, 0).xyz);
+    let normal = normalize((params.view * vec4<f32>(world_normal, 0.0)).xyz);
 
     // Reflect view direction.
     let view_dir = normalize(view_pos);
