@@ -6,7 +6,7 @@
 
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::serialize::{
-    read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, VERSION,
+    read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
 };
 use glam::Vec3;
 
@@ -56,14 +56,22 @@ fn rejects_bad_magic() {
 }
 
 #[test]
-fn rejects_wrong_version() {
+fn rejects_unsupported_version() {
     let original = empty_navmesh();
     let mut bytes = write_navmesh(&original);
-    // Version field is at offset 4 (after the 4-byte magic).
-    let bad_version: u32 = 99;
-    bytes[4..8].copy_from_slice(&bad_version.to_le_bytes());
+    bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
     let err = read_navmesh(&bytes).unwrap_err();
-    assert_eq!(err, NavMeshDeserializeError::UnsupportedVersion(99));
+    assert_eq!(err, NavMeshDeserializeError::UnsupportedVersion(u32::MAX));
+}
+
+#[test]
+fn rejects_trailing_body_bytes() {
+    let mut bytes = write_navmesh(&empty_navmesh());
+    bytes.push(0);
+    assert!(matches!(
+        read_navmesh(&bytes),
+        Err(NavMeshDeserializeError::MalformedBody(_))
+    ));
 }
 
 #[test]
@@ -83,7 +91,7 @@ fn build_sample_blob() -> Vec<u8> {
 
     // Header.
     buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&VERSION.to_le_bytes());
+    buf.extend_from_slice(&NAVIGATION_MESH_V1.to_le_bytes());
     buf.extend_from_slice(&3u32.to_le_bytes()); // agent_type_id
     buf.extend_from_slice(&4u32.to_le_bytes()); // num_vertices
     buf.extend_from_slice(&2u32.to_le_bytes()); // num_polygons
@@ -132,6 +140,20 @@ fn build_sample_blob() -> Vec<u8> {
     write_vec3(&mut buf, Vec3::new(-1.0, 0.0, -1.0));
     write_vec3(&mut buf, Vec3::new(1.0, 0.5, 1.0));
     buf.extend_from_slice(&0i32.to_le_bytes());
+
+    // Cluster section.
+    //
+    // The two triangles share an edge so the BFS clustering pass groups them
+    // into a single cluster with no portals. We write the exact bytes the
+    // writer will re-emit so the decode -> encode round-trip is bit-exact.
+    buf.extend_from_slice(&1u32.to_le_bytes()); // cluster_count
+    buf.extend_from_slice(&2u32.to_le_bytes()); // cluster_ids_len
+    buf.extend_from_slice(&0u16.to_le_bytes()); // poly 0 -> cluster 0
+    buf.extend_from_slice(&0u16.to_le_bytes()); // poly 1 -> cluster 0
+    buf.extend_from_slice(&2u32.to_le_bytes()); // cluster_portal_offsets_len
+    buf.extend_from_slice(&0u32.to_le_bytes()); // offset[0]
+    buf.extend_from_slice(&0u32.to_le_bytes()); // offset[1]
+    buf.extend_from_slice(&0u32.to_le_bytes()); // cluster_portal_count
 
     buf
 }

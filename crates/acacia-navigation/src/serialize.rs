@@ -32,20 +32,35 @@
 //!   area_ids           [u8; area_ids_len]
 //!   bvh_node_count     u32
 //!   bvh_nodes          [BvhNodeRecord; bvh_node_count]   (28 bytes each)
+//!
+//! Cluster suffix:
+//!   cluster_count      u32
+//!   cluster_ids_len    u32
+//!   cluster_ids        [u16; cluster_ids_len]
+//!   cluster_portal_offsets_len u32
+//!   cluster_portal_offsets     [u32; cluster_portal_offsets_len]
+//!   cluster_portal_count       u32
+//!   cluster_portals            [ClusterPortalRecord; cluster_portal_count]
+//!     from_cluster     u16  (2)
+//!     to_cluster       u16  (2)
+//!     from_polygon     u32  (4)
+//!     to_polygon       u32  (4)
+//!     midpoint         [f32; 3]  (12)
 //! ```
 
 use glam::Vec3;
 use thiserror::Error;
 
 use crate::bvh::{NavBvh, NavBvhNode};
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{ClusterPortal, NavMesh, NavMeshPolygon};
 use crate::off_mesh_link::OffMeshLink;
 
 /// File magic identifying an ANAV blob.
 pub const MAGIC: [u8; 4] = *b"ANAV";
 
-/// Current supported file format version.
-pub const VERSION: u32 = 1;
+/// The sole supported ANAV format version. It includes the complete cluster
+/// index required by hierarchical pathfinding.
+pub const NAVIGATION_MESH_V1: u32 = 1;
 
 /// Size in bytes of the fixed header (magic + version + 5x u32 + 2x Vec3).
 const HEADER_SIZE: usize = 4 + 4 + 4 + 4 + 4 + 4 + 4 + 12 + 12;
@@ -70,7 +85,7 @@ pub enum NavMeshDeserializeError {
     #[error("invalid navmesh magic bytes")]
     BadMagic,
     /// Version field is not supported.
-    #[error("unsupported navmesh version: {0}")]
+    #[error("unsupported navmesh version: {0}; expected v1")]
     UnsupportedVersion(u32),
     /// The blob is shorter than the fixed header.
     #[error("truncated navmesh header")]
@@ -91,6 +106,7 @@ pub fn write_navmesh(navmesh: &NavMesh) -> Vec<u8> {
     write_off_mesh_links(&mut buf, navmesh.off_mesh_links());
     write_area_ids(&mut buf, navmesh.area_ids());
     write_bvh(&mut buf, navmesh.bvh());
+    write_clusters(&mut buf, navmesh);
     buf
 }
 
@@ -106,7 +122,7 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh, NavMeshDeserializeError> {
         return Err(NavMeshDeserializeError::BadMagic);
     }
     let version = cursor.read_u32()?;
-    if version != VERSION {
+    if version != NAVIGATION_MESH_V1 {
         return Err(NavMeshDeserializeError::UnsupportedVersion(version));
     }
     let agent_type_id = cursor.read_u32()?;
@@ -157,6 +173,11 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh, NavMeshDeserializeError> {
     }
     let bvh = NavBvh { nodes: bvh_nodes };
 
+    let (cluster_ids, cluster_portal_offsets, cluster_portals, cluster_count) =
+        read_clusters(&mut cursor)?;
+
+    cursor.finish()?;
+
     Ok(NavMesh {
         vertices,
         polygons,
@@ -167,6 +188,10 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh, NavMeshDeserializeError> {
         bvh,
         agent_type_id,
         bounds: (bounds_min, bounds_max),
+        cluster_ids,
+        cluster_portals,
+        cluster_portal_offsets,
+        cluster_count,
     })
 }
 
@@ -174,7 +199,7 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh, NavMeshDeserializeError> {
 
 fn write_header(buf: &mut Vec<u8>, navmesh: &NavMesh) {
     buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&VERSION.to_le_bytes());
+    buf.extend_from_slice(&NAVIGATION_MESH_V1.to_le_bytes());
     buf.extend_from_slice(&navmesh.agent_type_id().to_le_bytes());
     buf.extend_from_slice(&(navmesh.vertices().len() as u32).to_le_bytes());
     buf.extend_from_slice(&(navmesh.polygons().len() as u32).to_le_bytes());
@@ -239,6 +264,26 @@ fn write_bvh(buf: &mut Vec<u8>, bvh: &NavBvh) {
     }
 }
 
+fn write_clusters(buf: &mut Vec<u8>, navmesh: &NavMesh) {
+    buf.extend_from_slice(&navmesh.cluster_count.to_le_bytes());
+    buf.extend_from_slice(&(navmesh.cluster_ids.len() as u32).to_le_bytes());
+    for &c in &navmesh.cluster_ids {
+        buf.extend_from_slice(&c.to_le_bytes());
+    }
+    buf.extend_from_slice(&(navmesh.cluster_portal_offsets.len() as u32).to_le_bytes());
+    for &o in &navmesh.cluster_portal_offsets {
+        buf.extend_from_slice(&o.to_le_bytes());
+    }
+    buf.extend_from_slice(&(navmesh.cluster_portals.len() as u32).to_le_bytes());
+    for portal in &navmesh.cluster_portals {
+        buf.extend_from_slice(&portal.from_cluster.to_le_bytes());
+        buf.extend_from_slice(&portal.to_cluster.to_le_bytes());
+        buf.extend_from_slice(&portal.from_polygon.to_le_bytes());
+        buf.extend_from_slice(&portal.to_polygon.to_le_bytes());
+        write_vec3(buf, portal.midpoint);
+    }
+}
+
 fn write_vec3(buf: &mut Vec<u8>, v: Vec3) {
     buf.extend_from_slice(&v.x.to_le_bytes());
     buf.extend_from_slice(&v.y.to_le_bytes());
@@ -271,9 +316,24 @@ impl<'a> Cursor<'a> {
         Ok(slice)
     }
 
+    fn finish(&self) -> Result<(), NavMeshDeserializeError> {
+        if self.pos != self.bytes.len() {
+            return Err(NavMeshDeserializeError::MalformedBody(format!(
+                "{} trailing bytes after navmesh body",
+                self.bytes.len() - self.pos
+            )));
+        }
+        Ok(())
+    }
+
     fn read_u32(&mut self) -> Result<u32, NavMeshDeserializeError> {
         let bytes = self.read_bytes(4)?;
         Ok(u32::from_le_bytes(bytes.try_into().unwrap()))
+    }
+
+    fn read_u16(&mut self) -> Result<u16, NavMeshDeserializeError> {
+        let bytes = self.read_bytes(2)?;
+        Ok(u16::from_le_bytes(bytes.try_into().unwrap()))
     }
 
     fn read_i32(&mut self) -> Result<i32, NavMeshDeserializeError> {
@@ -345,6 +405,40 @@ fn read_bvh_node(cursor: &mut Cursor<'_>) -> Result<NavBvhNode, NavMeshDeseriali
         aabb_max,
         child_or_leaf,
     })
+}
+
+#[allow(clippy::type_complexity)]
+fn read_clusters(
+    cursor: &mut Cursor<'_>,
+) -> Result<(Vec<u16>, Vec<u32>, Vec<ClusterPortal>, u32), NavMeshDeserializeError> {
+    let cluster_count = cursor.read_u32()?;
+    let cluster_ids_len = cursor.read_u32()? as usize;
+    let mut cluster_ids = Vec::with_capacity(cluster_ids_len);
+    for _ in 0..cluster_ids_len {
+        cluster_ids.push(cursor.read_u16()?);
+    }
+    let offsets_len = cursor.read_u32()? as usize;
+    let mut offsets = Vec::with_capacity(offsets_len);
+    for _ in 0..offsets_len {
+        offsets.push(cursor.read_u32()?);
+    }
+    let portal_count = cursor.read_u32()? as usize;
+    let mut portals = Vec::with_capacity(portal_count);
+    for _ in 0..portal_count {
+        let from_cluster = cursor.read_u16()?;
+        let to_cluster = cursor.read_u16()?;
+        let from_polygon = cursor.read_u32()?;
+        let to_polygon = cursor.read_u32()?;
+        let midpoint = cursor.read_vec3()?;
+        portals.push(ClusterPortal {
+            from_cluster,
+            to_cluster,
+            from_polygon,
+            to_polygon,
+            midpoint,
+        });
+    }
+    Ok((cluster_ids, offsets, portals, cluster_count))
 }
 
 #[cfg(test)]

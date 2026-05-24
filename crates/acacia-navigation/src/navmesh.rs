@@ -39,6 +39,36 @@ impl Default for NavMeshPolygon {
     }
 }
 
+/// Identifier for a hierarchical pathfinding cluster. Clusters are dense and
+/// 0-indexed. `NavMeshPolygon::CLUSTER_NONE` (`u16::MAX`) marks polygons that
+/// were not assigned a cluster (rare; the bake pass assigns every reachable
+/// polygon).
+pub type ClusterId = u16;
+
+/// A directed portal between two adjacent clusters. Each shared polygon edge
+/// produces a pair of portals (one in each direction). Hierarchical A* uses
+/// these portals as the abstract graph nodes when paths cross cluster
+/// boundaries.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ClusterPortal {
+    /// Cluster on the originating side of the portal.
+    pub from_cluster: ClusterId,
+    /// Cluster on the destination side of the portal.
+    pub to_cluster: ClusterId,
+    /// Polygon in `from_cluster` adjacent to the portal.
+    pub from_polygon: u32,
+    /// Polygon in `to_cluster` adjacent to the portal.
+    pub to_polygon: u32,
+    /// World-space midpoint of the shared edge. Used as the portal's anchor
+    /// for the abstract A* heuristic and as the funnel handoff point.
+    pub midpoint: Vec3,
+}
+
+impl ClusterPortal {
+    /// Sentinel marking a missing cluster id.
+    pub const CLUSTER_NONE: ClusterId = u16::MAX;
+}
+
 /// The baked navmesh. Immutable after construction; shared via [`std::sync::Arc`]
 /// for thread-safe queries.
 ///
@@ -55,6 +85,20 @@ pub struct NavMesh {
     pub(crate) bvh: NavBvh,
     pub(crate) agent_type_id: u32,
     pub(crate) bounds: (Vec3, Vec3),
+    /// Cluster id per polygon (parallel to `polygons`). `ClusterPortal::CLUSTER_NONE`
+    /// means the polygon was not assigned a cluster (only possible if the
+    /// clustering pass was skipped, e.g. on hand-authored test meshes).
+    pub(crate) cluster_ids: Vec<ClusterId>,
+    /// Portal records sorted by `from_cluster`. Lookup uses [`Self::cluster_portal_offsets`]
+    /// to find the range belonging to a cluster.
+    pub(crate) cluster_portals: Vec<ClusterPortal>,
+    /// CSR offsets into `cluster_portals`: portals for cluster `c` live in
+    /// `cluster_portals[cluster_portal_offsets[c]..cluster_portal_offsets[c+1]]`.
+    /// Length is `cluster_count + 1`.
+    pub(crate) cluster_portal_offsets: Vec<u32>,
+    /// Number of distinct clusters. Polygons are tagged with ids in `0..cluster_count`
+    /// (or `CLUSTER_NONE`).
+    pub(crate) cluster_count: u32,
 }
 
 impl NavMesh {
@@ -72,6 +116,10 @@ impl NavMesh {
             bvh: NavBvh::new(),
             agent_type_id,
             bounds: (Vec3::ZERO, Vec3::ZERO),
+            cluster_ids: Vec::new(),
+            cluster_portals: Vec::new(),
+            cluster_portal_offsets: vec![0],
+            cluster_count: 0,
         }
     }
 
@@ -121,10 +169,55 @@ impl NavMesh {
         self.bounds
     }
 
+    /// Cluster id per polygon (parallel to [`Self::polygons`]). Empty if this
+    /// navmesh predates the hierarchical pathfinder bake pass.
+    pub fn cluster_ids(&self) -> &[ClusterId] {
+        &self.cluster_ids
+    }
+
+    /// All cluster portals on this navmesh, sorted by `from_cluster`.
+    pub fn cluster_portals(&self) -> &[ClusterPortal] {
+        &self.cluster_portals
+    }
+
+    /// Number of distinct clusters in this navmesh.
+    pub fn cluster_count(&self) -> u32 {
+        self.cluster_count
+    }
+
+    /// Cluster id of the polygon at `poly_index`. Returns
+    /// `ClusterPortal::CLUSTER_NONE` for unassigned polygons or out-of-bounds
+    /// indices.
+    pub fn polygon_cluster(&self, poly_index: u32) -> ClusterId {
+        self.cluster_ids
+            .get(poly_index as usize)
+            .copied()
+            .unwrap_or(ClusterPortal::CLUSTER_NONE)
+    }
+
+    /// Slice of portals whose `from_cluster` matches `cluster`. Empty when the
+    /// cluster has no outgoing portals or the navmesh has no cluster index.
+    pub fn portals_from(&self, cluster: ClusterId) -> &[ClusterPortal] {
+        let idx = cluster as usize;
+        if idx + 1 >= self.cluster_portal_offsets.len() {
+            return &[];
+        }
+        let start = self.cluster_portal_offsets[idx] as usize;
+        let end = self.cluster_portal_offsets[idx + 1] as usize;
+        if end > self.cluster_portals.len() || start > end {
+            return &[];
+        }
+        &self.cluster_portals[start..end]
+    }
+
     /// Replace the mesh's geometry with hand-authored data and a freshly
     /// built spatial index. Intended for test and tooling code that wants to
     /// stand up a navmesh without going through the full Recast pipeline.
     /// Computes bounds from the supplied vertices.
+    ///
+    /// Hierarchical pathfinding metadata (cluster ids and portals) is rebuilt
+    /// from the polygon adjacency graph so test meshes get the same
+    /// fast-path behavior as baked meshes.
     pub fn set_for_test(
         &mut self,
         vertices: Vec<Vec3>,
@@ -138,6 +231,7 @@ impl NavMesh {
         self.polygons = polygons;
         self.area_ids = area_ids;
         self.bvh = bvh;
+        crate::cluster::rebuild_clusters_and_portals(self);
     }
 
     /// Append a hand-authored off-mesh link to this mesh. Intended for test
@@ -164,7 +258,7 @@ impl NavMesh {
         bvh: crate::bvh::NavBvh,
         bounds: (Vec3, Vec3),
     ) -> Self {
-        Self {
+        let mut mesh = Self {
             vertices,
             polygons,
             detail_vertices,
@@ -174,7 +268,13 @@ impl NavMesh {
             bvh,
             agent_type_id,
             bounds,
-        }
+            cluster_ids: Vec::new(),
+            cluster_portals: Vec::new(),
+            cluster_portal_offsets: vec![0],
+            cluster_count: 0,
+        };
+        crate::cluster::rebuild_clusters_and_portals(&mut mesh);
+        mesh
     }
 }
 

@@ -11,6 +11,7 @@ pub mod agent_type;
 pub mod area;
 pub mod bake;
 pub mod bvh;
+pub(crate) mod cluster;
 pub mod components;
 pub mod config;
 pub mod debug;
@@ -47,7 +48,7 @@ pub use debug::{
     NavMeshStats,
 };
 pub use events::OffMeshLinkTraversal;
-pub use navmesh::{NavMesh, NavMeshPolygon};
+pub use navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
 pub use node_descriptors::{
     register_nav_mesh_agent_descriptor, register_nav_mesh_area_modifier_descriptor,
     register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_descriptor,
@@ -56,6 +57,7 @@ pub use node_descriptors::{
 pub use obstacle::{ObstacleShape, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath;
+pub use pathfind::{hpa_counters, reset_hpa_counters, HpaCounters};
 pub use plugin::{NavigationPlugin, NavigationPluginError};
 pub use query::{NavMeshHit, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
