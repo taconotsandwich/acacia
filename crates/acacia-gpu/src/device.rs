@@ -272,7 +272,7 @@ impl GpuDevice {
         let adapter_max_bind_groups = adapter_limits.max_bind_groups;
         let adapter_max_multiview = adapter_limits.max_multiview_view_count;
         let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter_limits);
-        limits.max_bind_groups = limits.max_bind_groups.max(6).min(adapter_max_bind_groups);
+        limits.max_bind_groups = limits.max_bind_groups.max(7).min(adapter_max_bind_groups);
         // `downlevel_defaults` leaves the multiview view-count limit at 0, which
         // would reject any multiview pass even when the MULTIVIEW feature is
         // enabled. Raise it to the adapter's advertised maximum so array-target
