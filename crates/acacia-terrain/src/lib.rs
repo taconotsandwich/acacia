@@ -106,8 +106,8 @@ pub use render_resources::{
 };
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 pub use streaming::{
-    camera_tile_xz_distance, estimated_tile_memory_bytes, evaluate_tile_transition,
-    spawn_tiles_for_terrain, terrain_streaming_system, TileTransition,
+    camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes,
+    evaluate_tile_transition, spawn_tiles_for_terrain, terrain_streaming_system, TileTransition,
 };
 pub use tile_loader::{
     decompress_tile_if_wrapped, wrap_lz4, TerrainTileDataLoader, TileBlobError,

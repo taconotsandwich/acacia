@@ -52,7 +52,7 @@ use glam::Vec3;
 use crate::components::{Terrain, TerrainTile};
 use crate::loader::TerrainDataLoader;
 use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
-use crate::streaming::terrain_streaming_system;
+use crate::streaming::{despawn_orphaned_terrain_tiles_system, terrain_streaming_system};
 use crate::tile_loader::TerrainTileDataLoader;
 
 /// Engine plugin registering the terrain runtime's components, asset
@@ -109,6 +109,11 @@ impl Plugin for TerrainPlugin {
         // residency state. Insertion order within a phase is preserved
         // by the schedule, so the collider sync observes the
         // streaming-system's transitions on the same frame.
+        //
+        // Cleanup is scheduled first so the streaming system does not
+        // observe (or spawn over) orphan tiles produced by a despawn
+        // in the previous frame.
+        app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
         app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_active_camera);
         app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
     }

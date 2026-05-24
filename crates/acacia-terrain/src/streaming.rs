@@ -32,9 +32,15 @@
 //! Tile entity lifecycle: the system spawns one [`TerrainTile`] child
 //! per `(coord.x, coord.y)` in the parent terrain's `grid_size` the
 //! first time it runs against a terrain that has no children yet
-//! ([`spawn_tiles_for_terrain`]). Despawn is currently *not* performed
-//! when the parent terrain is removed — that lands with the cleanup
-//! slice once the broader engine wiring is in place.
+//! ([`spawn_tiles_for_terrain`]). When the parent [`Terrain`] entity
+//! is despawned (or its `Terrain` component removed),
+//! [`despawn_orphaned_terrain_tiles_system`] sweeps up the now-
+//! orphaned `TerrainTile` children: it releases any GPU slot the tile
+//! held in the parent's [`crate::gpu_storage::TerrainGpuStorage`]
+//! (when the parent entity itself is still alive) and despawns the
+//! tile entity. Despawning the entity drops its [`crate::physics::TerrainCollider`]
+//! marker plus [`acacia_physics::Collider`] so the physics-side
+//! cleanup system removes the Rapier handle on the same frame.
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
@@ -43,6 +49,7 @@ use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
 use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+use crate::gpu_storage::TerrainGpuStorage;
 
 /// A single state transition computed by [`evaluate_tile_transition`].
 /// The streaming system applies these in two passes: first decide every
@@ -181,6 +188,98 @@ pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
         };
         apply_transitions_for_terrain(world, terrain_entity, &terrain, camera_world);
         enforce_memory_budget(world, terrain_entity, &terrain, camera_world);
+    }
+}
+
+/// Despawn [`TerrainTile`] entities whose parent terrain no longer
+/// exists.
+///
+/// Detection is diff-based against the live archetype state — no
+/// `RemovedComponents`-style event queue exists in `acacia-ecs`, so
+/// the system scans every `TerrainTile` entity and inspects its
+/// [`acacia_ecs::hierarchy::Parent`]:
+///
+/// - If the parent entity is **dead** (`!world.is_alive(parent)`),
+///   the tile is orphaned because the parent was despawned in the
+///   gap since the last streaming tick.
+/// - If the parent is alive but no longer carries a [`Terrain`]
+///   component (e.g. the embedder called
+///   [`World::remove_component`]), the tile is likewise orphaned.
+/// - If the tile has no [`acacia_ecs::hierarchy::Parent`] at all
+///   (manual misuse), the tile is also despawned to avoid stale
+///   `TerrainTile` rows in the archetype.
+///
+/// For orphaned tiles whose parent is still alive and carries a
+/// [`TerrainGpuStorage`], the slot reserved by
+/// [`TerrainGpuStorage::assign_slot`] is released so the texture-
+/// array layer can be reused by a subsequent terrain (or by the
+/// allocation system after a hot-reload). When the parent is dead
+/// the storage went with it, so no release is needed — the slot
+/// map's lifetime is bounded by the parent entity.
+///
+/// Despawning the tile drops its [`crate::physics::TerrainCollider`]
+/// marker and any [`acacia_physics::Collider`] in the same step;
+/// `acacia-physics`'s own cleanup system removes the Rapier handle
+/// on the same frame by observing the missing `Rigidbody`/`Collider`.
+///
+/// Scheduled in `Phase::EarlyUpdate` ahead of
+/// [`terrain_streaming_system`] by [`crate::TerrainPlugin`].
+pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
+    // Two-pass: first collect (tile_entity, parent_option) so we do
+    // not mutate the world while iterating its archetypes; then
+    // release slots + despawn.
+    let mut orphans: Vec<(Entity, UVec2, Option<Entity>)> = Vec::new();
+    let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(tile_tid) {
+            continue;
+        }
+        for tile_entity in table.entities() {
+            let Some(tile) = world.get_component::<TerrainTile>(*tile_entity) else {
+                continue;
+            };
+            let parent_opt = world
+                .get_component::<acacia_ecs::hierarchy::Parent>(*tile_entity)
+                .map(|p| p.0);
+            let is_orphan = match parent_opt {
+                None => true, // No parent at all — tile has nothing to belong to.
+                Some(parent) => {
+                    // Dead parent or live-but-no-longer-a-Terrain parent.
+                    !world.is_alive(parent)
+                        || world.get_component::<Terrain>(parent).is_none()
+                }
+            };
+            if is_orphan {
+                // Only forward the parent entity when it is still
+                // alive (we will need it to release the slot). A
+                // dead parent's storage is gone, so we skip the
+                // release pass for it.
+                let live_parent = parent_opt.filter(|p| world.is_alive(*p));
+                orphans.push((*tile_entity, tile.coord, live_parent));
+            }
+        }
+    }
+
+    for (tile_entity, coord, live_parent) in orphans {
+        // Release the GPU slot on the parent's storage before the
+        // tile vanishes. No-op when the parent has no storage or
+        // the tile never received a slot.
+        if let Some(parent_entity) = live_parent {
+            if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(parent_entity) {
+                storage.release_slot(coord);
+            }
+            // Detach from the parent so the parent's `Children`
+            // list does not retain a reference to the about-to-be-
+            // despawned tile. `despawn` alone does not update the
+            // parent side of the hierarchy edge — see
+            // `acacia_ecs::hierarchy::remove_parent`.
+            world.remove_parent(tile_entity);
+        }
+        // Despawn the tile entity. This drops every component
+        // (TerrainTile, TerrainCollider, Collider, LocalTransform,
+        // ...). When the parent was dead, its `Children` row was
+        // dropped with it, so no extra hierarchy cleanup is needed.
+        world.despawn(tile_entity);
     }
 }
 
