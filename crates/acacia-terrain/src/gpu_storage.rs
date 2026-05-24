@@ -69,6 +69,13 @@ pub struct TerrainGpuStorage {
     /// Both `heightmap` and `splatmap` share the same slot index
     /// for a given tile.
     tile_slots: HashMap<UVec2, u32>,
+    /// Per-layer-slot bookkeeping for the layer texture upload
+    /// system. Records `(layer_slot_index, asset_uuid)` for each
+    /// uploaded slot so a hot-reload that swaps the underlying
+    /// texture handle invalidates the cache and re-uploads. The
+    /// key is `(slot, channel)` where `channel == 0` for albedo
+    /// and `channel == 1` for normal.
+    uploaded_layer_textures: HashMap<(u32, u8), uuid::Uuid>,
     /// Last allocation parameters; used for staleness detection.
     last_alloc: Option<TerrainGpuAllocation>,
 }
@@ -158,6 +165,22 @@ impl TerrainGpuStorage {
         self.textures = Some(textures);
         self.last_alloc = Some(alloc);
         self.tile_slots.clear();
+        self.uploaded_layer_textures.clear();
+    }
+
+    /// Returns the cached UUID for `(layer_slot, channel)` if the
+    /// layer-upload system has already uploaded a texture into that
+    /// slot, or `None` otherwise. `channel == 0` is albedo, `1` is
+    /// normal.
+    pub fn uploaded_layer_texture(&self, slot: u32, channel: u8) -> Option<uuid::Uuid> {
+        self.uploaded_layer_textures.get(&(slot, channel)).copied()
+    }
+
+    /// Record that the layer-upload system has written `uuid` into
+    /// `(layer_slot, channel)`. Used by the upload system to avoid
+    /// re-uploading the same texture every frame.
+    pub fn mark_layer_texture_uploaded(&mut self, slot: u32, channel: u8, uuid: uuid::Uuid) {
+        self.uploaded_layer_textures.insert((slot, channel), uuid);
     }
 }
 

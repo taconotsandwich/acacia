@@ -26,6 +26,7 @@ use acacia_render::RenderPipeline;
 
 use crate::debug::TerrainDebugSettings;
 use crate::gpu_storage::allocate_terrain_gpu_storage_system;
+use crate::layer_upload::upload_terrain_layer_textures_system;
 use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
 use crate::render_resources::register_lazy_init_system;
 use crate::upload_system::upload_active_tiles_system;
@@ -63,6 +64,11 @@ impl Plugin for TerrainRenderPlugin {
         // Scheduler runs exclusive systems in registration order
         // within a phase so allocation completes first.
         app.add_exclusive_system(Phase::PreRender, upload_active_tiles_system);
+        // Layer texture upload (PreRender, after allocation). One
+        // upload per (layer, channel) on first frame; cached
+        // thereafter via the per-slot UUID bookkeeping on
+        // `TerrainGpuStorage`.
+        app.add_exclusive_system(Phase::PreRender, upload_terrain_layer_textures_system);
         // View uniform write (PreRender, last). Reads the active
         // camera's transform + projection, writes to
         // `TerrainRenderResources.view_buffer`. Must run after the

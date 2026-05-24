@@ -53,6 +53,7 @@ pub mod gpu_storage;
 pub mod grid_mesh;
 pub mod hole_mask;
 pub mod layer;
+pub mod layer_upload;
 pub mod loader;
 pub mod physics;
 pub mod pipeline;
@@ -82,6 +83,7 @@ pub use gpu_storage::{
 pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
+pub use layer_upload::upload_terrain_layer_textures_system;
 pub use loader::TerrainDataLoader;
 pub use physics::{
     create_terrain_collider, sync_terrain_colliders_system, tile_collider_origin, TerrainCollider,
