@@ -37,14 +37,22 @@
 //! resource discovery, closure construction) — pixel-exact output is
 //! a manual-inspection item.
 
+use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
+use acacia_gpu::GpuDevice;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
+use glam::Vec2;
 use wgpu::TextureFormat;
 
+use crate::clipmap::compute_clipmap_state;
+use crate::components::Terrain;
 use crate::debug::TerrainDebugSettings;
+use crate::gpu_storage::TerrainGpuStorage;
+use crate::pipeline::{RingUniform, TerrainFrameUniform};
 use crate::render_resources::TerrainRenderResources;
+use crate::view_buffer::active_camera_world_position;
 
 /// Render-target attachment names used by the terrain features.
 /// Centralised here so a rename never drifts between the
@@ -123,23 +131,289 @@ impl RenderFeature for TerrainGBufferFeature {
             } else {
                 b.write_depth(resources::DEPTH, depth_format);
             }
-            b.set_execute_with_world(|_ctx, world, _res| {
-                let Some(_resources) = world.get_resource::<TerrainRenderResources>() else {
-                    // Render resources not yet built — first frame
-                    // before `prepare_terrain_render_resources_system`
-                    // ran, or no `GpuDevice` registered. The pass
-                    // attaches its targets but issues no draws.
+            b.set_execute_with_world(|ctx, world, _res| {
+                let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                // Per-terrain draw iteration lands with the
-                // tile-GPU-texture system (separate slice). For now
-                // the pass is a no-op that proves the wiring is
-                // intact; spec §15 verification boundary line
-                // 1915-1918 calls out that pixel-exact output is
-                // not deterministically testable anyway.
+                let Some(gpu) = world.get_resource::<GpuDevice>() else {
+                    return;
+                };
+                draw_terrain_passes(
+                    ctx.wgpu_pass(),
+                    world,
+                    resources,
+                    gpu,
+                    TerrainPassKind::GBuffer,
+                );
             });
         });
     }
+}
+
+// ---------------------------------------------------------------------------
+// Shared draw loop
+// ---------------------------------------------------------------------------
+
+/// Distinguishes which terrain pipeline the shared draw helper
+/// binds. The GBuffer / Shadow / Debug features all iterate the
+/// same `(Terrain, TerrainGpuStorage)` pairs and use the same
+/// frame + ring uniform layouts; only the pipeline + render-pass
+/// attachment set differs. `Shadow` and `Debug` are wired up in
+/// the follow-up commit alongside their respective execute closures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+enum TerrainPassKind {
+    GBuffer,
+    Shadow,
+    Debug,
+}
+
+/// Walks every visible `Terrain` and issues `draw_indexed` per ring
+/// against the per-terrain GPU textures. Shared between the three
+/// render features so the per-tile loop lands in exactly one place.
+///
+/// Read-only on the world; allocates per-terrain frame + ring
+/// uniform buffers and bind groups each frame. The allocations are
+/// dropped at the end of the closure (wgpu's reference-counted
+/// resource model keeps them alive until the encoded commands are
+/// submitted), so the per-frame churn is acceptable.
+fn draw_terrain_passes(
+    pass: &mut wgpu::RenderPass<'_>,
+    world: &World,
+    resources: &TerrainRenderResources,
+    gpu: &GpuDevice,
+    kind: TerrainPassKind,
+) {
+    // Collect terrain entities up-front so we never iterate
+    // archetypes while holding refs into them.
+    let terrain_tid = ComponentTypeId::of::<Terrain>();
+    let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
+    let mut terrains: Vec<Entity> = Vec::new();
+    for table in world.archetypes().tables_iter() {
+        if table.has_component(terrain_tid) && table.has_component(storage_tid) {
+            terrains.extend(table.entities().iter().copied());
+        }
+    }
+    if terrains.is_empty() {
+        return;
+    }
+
+    let device = gpu.device();
+    let queue = gpu.queue();
+    let ring_aligned = align_dynamic_offset(
+        std::mem::size_of::<RingUniform>() as u32,
+        device.limits().min_uniform_buffer_offset_alignment,
+    );
+    let camera_xz = camera_xz(world);
+
+    let pipeline = match kind {
+        TerrainPassKind::GBuffer => &resources.gbuffer_pipeline,
+        TerrainPassKind::Shadow => &resources.shadow_pipeline,
+        TerrainPassKind::Debug => &resources.debug_pipeline,
+    };
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, &resources.view_bind_group, &[]);
+
+    for terrain_entity in terrains {
+        let Some(terrain) = world.get_component::<Terrain>(terrain_entity) else {
+            continue;
+        };
+        let Some(storage) = world.get_component::<TerrainGpuStorage>(terrain_entity) else {
+            continue;
+        };
+        let Some(textures) = storage.textures() else {
+            continue;
+        };
+        let Some(terrain_data) = terrain.terrain_data.get() else {
+            continue;
+        };
+        let Some(grid_mesh) = resources.grid_meshes.get(&terrain.clipmap_base_resolution) else {
+            // No grid mesh cached for this resolution — prepare
+            // system should have populated it. Skip rather than
+            // crashing.
+            tracing::trace!(
+                "terrain render: no grid mesh cached for resolution {}; skipping",
+                terrain.clipmap_base_resolution,
+            );
+            continue;
+        };
+
+        let state = compute_clipmap_state(
+            camera_xz,
+            terrain.clipmap_levels,
+            terrain.clipmap_base_resolution,
+            terrain.tile_world_size / terrain.clipmap_base_resolution as f32,
+        );
+        if state.rings.is_empty() {
+            continue;
+        }
+
+        // Build per-frame uniform.
+        let frame = TerrainFrameUniform {
+            origin: [0.0, 0.0],
+            tile_world_size: terrain.tile_world_size,
+            base_resolution: terrain.clipmap_base_resolution as f32,
+            height_min: terrain_data.height_range.0,
+            height_max: terrain_data.height_range.1,
+            num_layers: terrain_data.layers.len().min(16) as u32,
+            heightmap_format: match terrain_data.heightmap_format {
+                crate::data::HeightmapFormat::R16Unorm => 0,
+                crate::data::HeightmapFormat::R32Float => 1,
+            },
+        };
+        let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.terrain.frame_uniform"),
+            size: std::mem::size_of::<TerrainFrameUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&frame_buffer, 0, bytemuck::bytes_of(&frame));
+
+        // Build per-ring uniforms, packed with dynamic-offset
+        // alignment so a single bind group + dynamic offset can
+        // select any ring.
+        let ring_count = state.rings.len() as u32;
+        let ring_buffer_size = (ring_count * ring_aligned) as u64;
+        let mut ring_bytes = vec![0u8; ring_buffer_size as usize];
+        for (i, ring) in state.rings.iter().enumerate() {
+            let offset = i * ring_aligned as usize;
+            let ring_uniform = RingUniform {
+                world_offset: ring.world_offset.to_array(),
+                cell_scale: ring.cell_scale,
+                lod_level: ring.lod_level,
+                heightmap_uv_offset: ring.heightmap_uv_offset.to_array(),
+                heightmap_uv_scale: ring.heightmap_uv_scale.to_array(),
+                base_resolution: terrain.clipmap_base_resolution,
+                _padding: [0, 0, 0],
+            };
+            let bytes = bytemuck::bytes_of(&ring_uniform);
+            ring_bytes[offset..offset + bytes.len()].copy_from_slice(bytes);
+        }
+        let ring_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.terrain.ring_uniform"),
+            size: ring_buffer_size,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&ring_buffer, 0, &ring_bytes);
+
+        // group 1: frame uniform (binding 0, fixed) + ring uniform
+        // (binding 1, dynamic offset).
+        let frame_ring_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.terrain.frame_ring_bg"),
+            layout: &resources.frame_ring_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: frame_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &ring_buffer,
+                        offset: 0,
+                        // Only one ring is visible at a time via the
+                        // dynamic offset; size matches one ring.
+                        size: std::num::NonZeroU64::new(std::mem::size_of::<RingUniform>() as u64),
+                    }),
+                },
+            ],
+        });
+
+        // group 2: texture arrays (heightmap, splatmap, layer
+        // albedo/normal) + samplers. Identical layout for every
+        // pass — the shadow pipeline only reads bindings 0+1 but
+        // binds the rest for layout compatibility.
+        let heightmap_view = textures
+            .heightmap
+            .create_view(&wgpu::TextureViewDescriptor {
+                label: Some("acacia.terrain.heightmap.view"),
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+        let splatmap_view = textures.splatmap.create_view(&wgpu::TextureViewDescriptor {
+            label: Some("acacia.terrain.splatmap.view"),
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let layer_albedo_view = textures
+            .layer_albedo
+            .create_view(&wgpu::TextureViewDescriptor {
+                label: Some("acacia.terrain.layer_albedo.view"),
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+        let layer_normal_view = textures
+            .layer_normal
+            .create_view(&wgpu::TextureViewDescriptor {
+                label: Some("acacia.terrain.layer_normal.view"),
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+        let texture_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.terrain.texture_bg"),
+            layout: &resources.texture_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&heightmap_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&resources.linear_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&splatmap_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&resources.linear_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&layer_albedo_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&layer_normal_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::Sampler(&resources.linear_sampler),
+                },
+            ],
+        });
+
+        pass.set_bind_group(2, &texture_bg, &[]);
+        pass.set_index_buffer(grid_mesh.index_buffer.slice(..), grid_mesh.index_format);
+
+        for ring_idx in 0..ring_count {
+            let dyn_offset = ring_idx * ring_aligned;
+            pass.set_bind_group(1, &frame_ring_bg, &[dyn_offset]);
+            pass.draw_indexed(0..grid_mesh.index_count, 0, 0..1);
+        }
+    }
+}
+
+/// Round `size` up to the nearest multiple of `alignment`.
+///
+/// wgpu requires that the dynamic offset passed to
+/// `set_bind_group` be a multiple of the device's
+/// `min_uniform_buffer_offset_alignment` (commonly 256 on desktop,
+/// 16 on some integrated profiles). Padding each `RingUniform` slot
+/// to that alignment lets a single underlying buffer hold every
+/// ring's data with `ring_index * ring_aligned` as the offset.
+fn align_dynamic_offset(size: u32, alignment: u32) -> u32 {
+    if alignment <= 1 {
+        return size;
+    }
+    size.div_ceil(alignment) * alignment
+}
+
+fn camera_xz(world: &World) -> Vec2 {
+    let pos = active_camera_world_position(world);
+    Vec2::new(pos.x, pos.z)
 }
 
 /// Terrain contribution to the shared shadow atlas.
@@ -329,5 +603,31 @@ mod tests {
         assert!(TerrainGBufferFeature.is_active());
         assert!(TerrainShadowFeature.is_active());
         assert!(TerrainDebugLodFeature.is_active());
+    }
+
+    #[test]
+    fn align_dynamic_offset_passes_through_unaligned_zero() {
+        // `alignment <= 1` -> short-circuit to size.
+        assert_eq!(align_dynamic_offset(13, 0), 13);
+        assert_eq!(align_dynamic_offset(13, 1), 13);
+    }
+
+    #[test]
+    fn align_dynamic_offset_rounds_up_to_multiple() {
+        // `sizeof(RingUniform)` is 48 bytes; 256-aligned -> 256.
+        assert_eq!(align_dynamic_offset(48, 256), 256);
+        // 257 rounds up to 512.
+        assert_eq!(align_dynamic_offset(257, 256), 512);
+        // Exactly aligned passes through.
+        assert_eq!(align_dynamic_offset(512, 256), 512);
+        // 16-aligned (integrated GPU) case.
+        assert_eq!(align_dynamic_offset(48, 16), 48);
+        assert_eq!(align_dynamic_offset(49, 16), 64);
+    }
+
+    #[test]
+    fn align_dynamic_offset_handles_zero_size() {
+        assert_eq!(align_dynamic_offset(0, 256), 0);
+        assert_eq!(align_dynamic_offset(0, 16), 0);
     }
 }

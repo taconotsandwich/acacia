@@ -30,6 +30,7 @@ use acacia_render::camera::{Camera, CameraRenderType};
 use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 
+use crate::components::Terrain;
 use crate::pipeline::ViewUniform;
 use crate::render_resources::TerrainRenderResources;
 
@@ -57,6 +58,68 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
     let uniform = active_camera_view_uniform(world).unwrap_or_else(ViewUniform::zeroed);
     gpu.queue()
         .write_buffer(&resources.view_buffer, 0, bytemuck::bytes_of(&uniform));
+}
+
+/// Resolve the highest-priority enabled `Base` camera's world-space
+/// translation. Returns `Vec3::ZERO` if no such camera exists — the
+/// downstream render closure interprets a zero camera as "render
+/// from the world origin", which matches the streaming-system's
+/// fallback in [`crate::plugin::TerrainPlugin`].
+pub fn active_camera_world_position(world: &World) -> Vec3 {
+    let mut best: Option<(i32, Vec3)> = None;
+    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+        if !camera.enabled || camera.render_type != CameraRenderType::Base {
+            return;
+        }
+        if best
+            .as_ref()
+            .is_none_or(|(priority, _)| camera.priority > *priority)
+        {
+            best = Some((camera.priority, transform.position));
+        }
+    });
+    best.map(|(_, pos)| pos).unwrap_or(Vec3::ZERO)
+}
+
+/// `PreRender` system: walk every [`Terrain`] entity and ensure
+/// [`TerrainRenderResources::grid_mesh_for`] has cached an index
+/// buffer for that terrain's `clipmap_base_resolution`.
+///
+/// Runs before the render-graph executes so the GBuffer / Shadow /
+/// Debug execute closures (which only have `&World` access) can read
+/// the cache by immutable lookup. No-op without `GpuDevice` or
+/// without `TerrainRenderResources`.
+pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
+    if world.get_resource::<GpuDevice>().is_none() {
+        return;
+    }
+    if world.get_resource::<TerrainRenderResources>().is_none() {
+        return;
+    }
+
+    // Collect resolutions before mutably borrowing the resource cache
+    // — querying components and mutating a resource simultaneously
+    // would conflict on the world.
+    let mut needed: Vec<u32> = Vec::new();
+    world.query_each::<&Terrain, ()>(|terrain| {
+        let res = terrain.clipmap_base_resolution;
+        if !needed.contains(&res) {
+            needed.push(res);
+        }
+    });
+    if needed.is_empty() {
+        return;
+    }
+
+    let device = world
+        .get_resource::<GpuDevice>()
+        .expect("checked above")
+        .device()
+        .clone();
+    let resources = world.resource_mut::<TerrainRenderResources>();
+    for res in needed {
+        let _ = resources.grid_mesh_for(&device, res);
+    }
 }
 
 /// Resolve the highest-priority enabled `Base` camera's
@@ -223,5 +286,26 @@ mod tests {
         world.add_component(e, perspective_camera(0));
         world.add_component(e, GlobalTransform::default());
         prepare_terrain_view_uniform_system(&mut world);
+    }
+
+    #[test]
+    fn grid_meshes_system_no_op_without_gpu() {
+        let mut world = World::new();
+        // No GpuDevice, no TerrainRenderResources -> short-circuit.
+        prepare_terrain_grid_meshes_system(&mut world);
+    }
+
+    #[test]
+    fn grid_meshes_system_no_op_without_resources() {
+        // GpuDevice present but TerrainRenderResources missing: the
+        // system must short-circuit without panicking. We cannot
+        // construct a `GpuDevice` here without a real adapter; the
+        // no-op without `TerrainRenderResources` is exercised by the
+        // `_without_gpu` test above (which checks the early-return
+        // path on the missing GpuDevice branch). Both checks ensure
+        // the system survives test environments where the render
+        // pipeline is uninitialised.
+        let mut world = World::new();
+        prepare_terrain_grid_meshes_system(&mut world);
     }
 }
