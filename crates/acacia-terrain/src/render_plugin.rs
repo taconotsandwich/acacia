@@ -29,6 +29,7 @@ use crate::gpu_storage::allocate_terrain_gpu_storage_system;
 use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
 use crate::render_resources::register_lazy_init_system;
 use crate::upload_system::upload_active_tiles_system;
+use crate::view_buffer::prepare_terrain_view_uniform_system;
 
 /// Plugin that installs terrain rendering into the engine. Split
 /// from `TerrainPlugin` so headless builds (servers, CI without GPU)
@@ -62,6 +63,11 @@ impl Plugin for TerrainRenderPlugin {
         // Scheduler runs exclusive systems in registration order
         // within a phase so allocation completes first.
         app.add_exclusive_system(Phase::PreRender, upload_active_tiles_system);
+        // View uniform write (PreRender, last). Reads the active
+        // camera's transform + projection, writes to
+        // `TerrainRenderResources.view_buffer`. Must run after the
+        // lazy-init system (EarlyUpdate) has built the buffer.
+        app.add_exclusive_system(Phase::PreRender, prepare_terrain_view_uniform_system);
     }
 }
 

@@ -26,7 +26,7 @@ use crate::grid_mesh::ClipmapGridMesh;
 use crate::pipeline::{
     compile_debug_shader, compile_gbuffer_shader, compile_shadow_shader, create_debug_pipeline,
     create_gbuffer_pipeline, create_shadow_pipeline, frame_ring_bind_group_layout,
-    terrain_texture_bind_group_layout, view_bind_group_layout, GBufferTargets,
+    terrain_texture_bind_group_layout, view_bind_group_layout, GBufferTargets, ViewUniform,
 };
 
 /// GPU resources shared across every terrain draw this frame.
@@ -60,6 +60,14 @@ pub struct TerrainRenderResources {
     /// pipeline-cache's lazy-init / invalidate-on-format-drift
     /// lifecycle and never outlives the pipelines that consume it.
     pub grid_meshes: HashMap<u32, ClipmapGridMesh>,
+    /// Per-frame view uniform buffer (group 0). Written each frame
+    /// by `prepare_terrain_view_uniform_system` with the active
+    /// camera's `ViewUniform { view_projection, camera_world }`.
+    pub view_buffer: wgpu::Buffer,
+    /// Pre-built bind group binding `view_buffer` at group 0. Reused
+    /// every frame; the contents change via `queue.write_buffer` so
+    /// the bind group itself never needs to rebuild.
+    pub view_bind_group: wgpu::BindGroup,
 }
 
 impl Resource for TerrainRenderResources {}
@@ -132,6 +140,20 @@ impl TerrainRenderResources {
             mipmap_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let view_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.terrain.view_uniform"),
+            size: std::mem::size_of::<ViewUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let view_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.terrain.view_bg"),
+            layout: &view_bgl,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: view_buffer.as_entire_binding(),
+            }],
+        });
         Self {
             gbuffer_shader,
             shadow_shader,
@@ -146,6 +168,8 @@ impl TerrainRenderResources {
             gbuffer_targets,
             debug_color_format,
             grid_meshes: HashMap::new(),
+            view_buffer,
+            view_bind_group,
         }
     }
 

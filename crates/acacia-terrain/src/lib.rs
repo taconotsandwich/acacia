@@ -66,6 +66,7 @@ pub mod streaming;
 pub mod tile_loader;
 pub mod upload;
 pub mod upload_system;
+pub mod view_buffer;
 
 pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
 pub use clipmap::{
@@ -106,6 +107,7 @@ pub use streaming::{
 };
 pub use tile_loader::{TerrainTileDataLoader, TileBlobError};
 pub use upload_system::upload_active_tiles_system;
+pub use view_buffer::prepare_terrain_view_uniform_system;
 
 // ---------------------------------------------------------------------------
 // WGSL shader sources.
