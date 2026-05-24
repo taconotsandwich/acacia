@@ -95,25 +95,37 @@ public static class TimelineTomlLoader
         float startTime = ReadFloat(clipEntry, "start", required: true);
         float duration = ReadFloat(clipEntry, "duration", required: false, defaultValue: 0f);
 
-        TimelineClip clip = trackTypeName switch
+        // Custom track type? Defer to the extension registry so plugins can ship their own
+        // typed clip subclass without touching this switch. A registered builder also wins
+        // over the built-in switch, which lets editor extensions experiment with alternative
+        // clip shapes for a known track type.
+        TimelineClip clip;
+        if (TimelineClipBuilderRegistry.TryGet(trackTypeName, out var custom) && custom is not null)
         {
-            "TransformPosition" or "TransformScale" =>
-                BuildCurveClipVec3(startTime, duration, clipEntry),
-            "TransformRotation" =>
-                BuildCurveClipQuat(startTime, duration, clipEntry),
-            "AnimationOverride" =>
-                BuildCurveClipFloat(startTime, duration, clipEntry),
-            "Activation" => new TimelineActivationClip(startTime, duration)
+            clip = custom(startTime, duration, trackEntry, clipEntry);
+        }
+        else
+        {
+            clip = trackTypeName switch
             {
-                ActiveWhenInClip = ReadBool(clipEntry, "active_when_in_clip", required: false, defaultValue: true)
-                                   || ReadBool(trackEntry, "active_when_in_clip", required: false, defaultValue: true),
-            },
-            "MethodCall" => new TimelineMethodCallClip(
-                startTime,
-                componentTypeName: ReadString(trackEntry, "component", required: true)!,
-                methodName: ReadString(trackEntry, "method", required: true)!),
-            _ => new TimelineClip(startTime, duration),
-        };
+                "TransformPosition" or "TransformScale" =>
+                    BuildCurveClipVec3(startTime, duration, clipEntry),
+                "TransformRotation" =>
+                    BuildCurveClipQuat(startTime, duration, clipEntry),
+                "AnimationOverride" =>
+                    BuildCurveClipFloat(startTime, duration, clipEntry),
+                "Activation" => new TimelineActivationClip(startTime, duration)
+                {
+                    ActiveWhenInClip = ReadBool(clipEntry, "active_when_in_clip", required: false, defaultValue: true)
+                                       || ReadBool(trackEntry, "active_when_in_clip", required: false, defaultValue: true),
+                },
+                "MethodCall" => new TimelineMethodCallClip(
+                    startTime,
+                    componentTypeName: ReadString(trackEntry, "component", required: true)!,
+                    methodName: ReadString(trackEntry, "method", required: true)!),
+                _ => new TimelineClip(startTime, duration),
+            };
+        }
 
         ApplyClipTimingOptions(clip, clipEntry);
         return clip;

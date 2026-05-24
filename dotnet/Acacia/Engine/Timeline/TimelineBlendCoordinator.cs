@@ -93,11 +93,11 @@ public static class TimelineBlendCoordinator
 
     private static readonly Dictionary<BlendKey, IBlendAccumulator> Pending = new();
 
-    /// <summary>Post a Vec3 value from a value-track sample.</summary>
-    /// <param name="propertyPath">
-    /// Stable identifier of the target property (from <see cref="ITrackBinder.PropertyPath"/>).
-    /// Posts sharing a <c>(entity, propertyPath)</c> pair combine into one weighted blend.
-    /// </param>
+    /// <summary>
+    /// Post a Vec3 value from a value-track sample. <paramref name="propertyPath"/> is the
+    /// stable identifier of the target property (from <see cref="ITrackBinder.PropertyPath"/>);
+    /// posts sharing a <c>(entity, propertyPath)</c> pair combine into one weighted blend.
+    /// </summary>
     public static void PostVec3(
         EntityRef entity, string propertyPath, Vector3 value, float weight, ITrackBinder<Vector3> binder)
     {
