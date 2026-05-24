@@ -12,9 +12,9 @@ use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{decode_tile, encode_tile, THGT_MAGIC};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, RawHoleMask, StoredTerrainData, StoredTerrainHeader,
-    StoredTerrainLayer, TerrainDataLoader, TerrainTileData, TerrainTileDataLoader, TileBlobError,
-    MAX_RESOLUTION,
+    HeightmapFormat, HoleMask, RawHoleMask, StoredPhysicsSection, StoredTerrainData,
+    StoredTerrainHeader, StoredTerrainLayer, TerrainDataLoader, TerrainTileData,
+    TerrainTileDataLoader, TileBlobError, MAX_RESOLUTION,
 };
 use glam::UVec2;
 
@@ -90,6 +90,7 @@ fn toml_loader_round_trips_multi_layer_terrain() {
     let stored = StoredTerrainData {
         terrain: header_fixture(),
         layers,
+        physics: StoredPhysicsSection::default(),
     };
     let bytes = toml::to_string(&stored).expect("serialize").into_bytes();
     let mut ctx = LoadContext::new(AssetId::new());

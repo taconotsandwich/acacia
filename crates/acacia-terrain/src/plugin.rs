@@ -45,7 +45,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::{GlobalTransform, Phase, World};
 use acacia_loader::AssetServer;
-use acacia_physics::Collider;
+use acacia_physics::{Collider, ColliderProps, Layers};
 use acacia_render::camera::{Camera, CameraRenderType};
 use glam::Vec3;
 
@@ -85,6 +85,14 @@ impl Plugin for TerrainPlugin {
         app.world
             .register_component::<TerrainCollider>("TerrainCollider");
         app.world.register_component::<Collider>("Collider");
+        // `ColliderProps` and `Layers` are owned by `PhysicsPlugin`
+        // but `register_component` is idempotent, and the terrain
+        // collider sync system writes both onto each tile entity
+        // when its state becomes `Active` (per spec §7 `[physics]`).
+        // Registering here keeps tests + plugin-less embeddings
+        // working when `PhysicsPlugin` is absent.
+        app.world.register_component::<ColliderProps>("ColliderProps");
+        app.world.register_component::<Layers>("Layers");
 
         // Register asset loaders. The shared `AssetServer` is created
         // by `AssetLoaderPlugin`; if a downstream embedder forgets to

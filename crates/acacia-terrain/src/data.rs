@@ -85,6 +85,37 @@ pub struct TerrainData {
     /// `0` means "auto" — the physics layer resolves it to
     /// `heightmap_resolution / 2` per spec §7 ("Physics Integration").
     pub collision_resolution: u32,
+    /// Per-terrain friction coefficient written onto the
+    /// [`acacia_physics::ColliderProps`] component when the
+    /// streaming/physics sync system inserts the collider. Spec §7
+    /// `[physics]` block; default `1.0` (higher than the generic
+    /// physics-material default `0.5` because terrain surfaces grip
+    /// more than the typical loose object).
+    pub friction: f32,
+    /// Per-terrain restitution (bounciness) coefficient. Spec §7
+    /// `[physics]` block; default `0.0` (terrain is a sink; balls
+    /// should not visibly bounce off a flat ground without
+    /// explicit author opt-in).
+    pub restitution: f32,
+    /// Membership bitmask written onto the [`acacia_physics::Layers`]
+    /// component when the collider is inserted. Each bit `i` flags
+    /// terrain as a member of collision layer `i`; the
+    /// project-wide [`acacia_physics::CollisionMatrix`] then
+    /// determines which other layers can interact with terrain.
+    /// Default `0xFFFFFFFF` (member of every layer — the spec's
+    /// "everything collides" fallback used until a project sets
+    /// up a `[physics.matrix]` block in `acacia.toml`).
+    pub collision_groups_membership: u32,
+    /// Filter bitmask companion to
+    /// [`collision_groups_membership`]. Conceptually the set of
+    /// layers terrain WILL collide with; persisted on the asset so
+    /// tooling can round-trip the spec's `[physics]` table even when
+    /// the runtime ultimately routes the filter through the
+    /// project-wide [`acacia_physics::CollisionMatrix`]. Default
+    /// `0xFFFFFFFF`.
+    ///
+    /// [`collision_groups_membership`]: TerrainData::collision_groups_membership
+    pub collision_groups_filter: u32,
 }
 
 impl TerrainData {
@@ -119,6 +150,10 @@ impl TerrainData {
     ///     layers: Vec::new(),
     ///     heightmap_format: HeightmapFormat::R16Unorm,
     ///     collision_resolution: 0,
+    ///     friction: 1.0,
+    ///     restitution: 0.0,
+    ///     collision_groups_membership: u32::MAX,
+    ///     collision_groups_filter: u32::MAX,
     /// };
     /// // Tile (2, 1) centre sits at (512 + 128, 256 + 128) world metres.
     /// assert_eq!(data.tile_centre_xz(UVec2::new(2, 1)), (640.0, 384.0));
@@ -190,6 +225,10 @@ mod tests {
             layers: Vec::new(),
             heightmap_format: format,
             collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
         }
     }
 

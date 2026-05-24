@@ -35,6 +35,10 @@ public sealed class Terrain
     private int _clipmapLevels = 6;
     private int _clipmapBaseResolution = 64;
     private int _collisionResolution;
+    private float _friction = 1.0f;
+    private float _restitution;
+    private uint _collisionGroupMembership = 0xFFFFFFFFu;
+    private uint _collisionGroupFilter = 0xFFFFFFFFu;
 
     /// <summary>
     /// The ECS entity this Terrain component is attached to. Set by
@@ -131,6 +135,85 @@ public sealed class Terrain
     {
         get => _collisionResolution;
         set => _collisionResolution = ClampCollisionResolution(value);
+    }
+
+    /// <summary>
+    /// Friction coefficient applied to the terrain's Rapier collider.
+    /// Spec §7 <c>[physics]</c> block; default <c>1.0</c> (higher than
+    /// the generic <c>PhysicsMaterial</c> default <c>0.5</c> because
+    /// terrain surfaces grip more than the typical loose object).
+    /// </summary>
+    ///
+    /// <remarks>
+    /// READ-ONLY from C# scripts: the authoritative value lives on the
+    /// <see cref="TerrainData"/> asset and is wired through to the
+    /// Rust-side collider at tile-activation time. The setter is
+    /// <c>internal</c> so the scene loader / engine plumbing can
+    /// populate the mirror; scripts that mutate this field at runtime
+    /// would diverge from the underlying asset.
+    ///
+    /// Values written through the internal setter are clamped to
+    /// <c>[0.0, 10.0]</c>; Rapier accepts arbitrary non-negative
+    /// floats but a value above ~10.0 effectively pins the collider
+    /// and almost certainly indicates an authoring mistake.
+    /// </remarks>
+    public float Friction
+    {
+        get => _friction;
+        internal set => _friction = Math.Clamp(value, 0.0f, 10.0f);
+    }
+
+    /// <summary>
+    /// Restitution (bounciness) coefficient applied to the terrain's
+    /// Rapier collider. Spec §7 <c>[physics]</c> block; default
+    /// <c>0.0</c> (terrain absorbs all bounce energy by default).
+    /// </summary>
+    ///
+    /// <remarks>
+    /// READ-ONLY from C# scripts; see <see cref="Friction"/> for the
+    /// rationale. Values are clamped to <c>[0.0, 1.0]</c>.
+    /// </remarks>
+    public float Restitution
+    {
+        get => _restitution;
+        internal set => _restitution = Math.Clamp(value, 0.0f, 1.0f);
+    }
+
+    /// <summary>
+    /// Collision-group membership bitmask written onto the terrain's
+    /// Rapier collider. Each bit <c>i</c> flags terrain as a member
+    /// of collision layer <c>i</c>; the project-wide collision matrix
+    /// (configured in <c>acacia.toml</c>) determines which other
+    /// layers actually interact with terrain.
+    /// </summary>
+    ///
+    /// <remarks>
+    /// READ-ONLY from C# scripts (see <see cref="Friction"/>).
+    /// Default <c>0xFFFFFFFF</c> (member of every layer).
+    /// </remarks>
+    public uint CollisionGroupMembership
+    {
+        get => _collisionGroupMembership;
+        internal set => _collisionGroupMembership = value;
+    }
+
+    /// <summary>
+    /// Collision-group filter bitmask companion to
+    /// <see cref="CollisionGroupMembership"/>. Stored on the asset
+    /// for round-tripping <c>terrain.toml</c>'s
+    /// <c>[physics] collision_groups_filter</c> field; the actual
+    /// per-collider filtering at runtime is the responsibility of
+    /// the project-wide collision matrix.
+    /// </summary>
+    ///
+    /// <remarks>
+    /// READ-ONLY from C# scripts (see <see cref="Friction"/>).
+    /// Default <c>0xFFFFFFFF</c> (collides with every layer).
+    /// </remarks>
+    public uint CollisionGroupFilter
+    {
+        get => _collisionGroupFilter;
+        internal set => _collisionGroupFilter = value;
     }
 
     private int ClampCollisionResolution(int requested)

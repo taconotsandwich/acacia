@@ -24,8 +24,11 @@
 //! - [`sync_terrain_colliders_system`]: ECS system. For every
 //!   `TerrainTile` whose state is `Active`, ensures it carries a
 //!   [`acacia_physics::Collider::Heightfield`] + [`TerrainCollider`]
-//!   marker. For tiles whose state transitions away from `Active`,
-//!   removes both.
+//!   marker, plus a [`acacia_physics::ColliderProps`] (carrying the
+//!   per-terrain friction + restitution) and a
+//!   [`acacia_physics::Layers`] (carrying the per-terrain
+//!   collision-group membership). For tiles whose state transitions
+//!   away from `Active`, removes all four.
 //!
 //! Phase Gate failure-mode "Rapier collider for hole-only tile"
 //! (spec §15 line 1909) is exercised by the
@@ -35,7 +38,7 @@ use acacia_core::Entity;
 use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::world::World;
 use acacia_ecs::Component;
-use acacia_physics::Collider;
+use acacia_physics::{Collider, ColliderProps, Layers, PhysicsMaterial};
 use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -144,6 +147,37 @@ pub fn create_terrain_collider(
     Collider::heightfield(heights, Vec3::new(tile_world_size, 1.0, tile_world_size))
 }
 
+/// Build the [`ColliderProps`] + [`Layers`] components the
+/// physics-sync system reads when it inserts a tile collider into
+/// Rapier. Spec §7 `[physics]` block: the per-terrain `friction`,
+/// `restitution`, and `collision_groups_membership` values land on
+/// these components so the existing
+/// [`acacia_physics::systems::physics_sync`] path picks them up via
+/// the same `build_rapier_collider` pipeline used by every other
+/// collider in the engine.
+///
+/// `TerrainData::collision_groups_filter` is intentionally NOT
+/// forwarded to a per-collider override here — the existing
+/// physics filter pipeline is project-wide
+/// [`acacia_physics::CollisionMatrix`]; the per-terrain `filter`
+/// field is preserved on [`TerrainData`] for asset round-tripping
+/// (and for the C# mirror) but the project-wide matrix is what
+/// actually filters at runtime. Wiring a per-collider filter
+/// override would require extending `Layers`, which is out of scope
+/// for this slice.
+pub fn create_terrain_physics_props(data: &TerrainData) -> (ColliderProps, Layers) {
+    let props = ColliderProps {
+        material: PhysicsMaterial {
+            friction: data.friction,
+            restitution: data.restitution,
+            ..PhysicsMaterial::default()
+        },
+        ..ColliderProps::default()
+    };
+    let layers = Layers::from_bits(data.collision_groups_membership);
+    (props, layers)
+}
+
 /// Decode the tile's heightmap blob into a row-major `Vec<Vec<f32>>`
 /// the `Collider::Heightfield` shape expects. Hole vertices become
 /// [`HOLE_SENTINEL_HEIGHT`].
@@ -226,7 +260,15 @@ enum ColliderActionKind {
     /// world location. Without the transform every tile collider
     /// would sit at world origin — fine for a 1-tile terrain, broken
     /// for anything else.
-    Insert(Collider, Vec3),
+    ///
+    /// The [`ColliderProps`] + [`Layers`] are populated from the
+    /// parent terrain's [`TerrainData::friction`],
+    /// [`TerrainData::restitution`], and
+    /// [`TerrainData::collision_groups_membership`] — the
+    /// `physics_sync` system reads them when it inserts the Rapier
+    /// collider so the per-terrain physics material lands on the
+    /// actual collision shape.
+    Insert(Collider, Vec3, ColliderProps, Layers),
     Remove,
 }
 
@@ -244,10 +286,12 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
             let has_marker = world.get_component::<TerrainCollider>(*entity).is_some();
             let should_have_collider = tile.state == TileState::Active;
             if should_have_collider && !has_marker {
-                if let Some((collider, origin)) = build_collider_for_tile(world, *entity, tile) {
+                if let Some((collider, origin, props, layers)) =
+                    build_collider_for_tile(world, *entity, tile)
+                {
                     work.push(ColliderAction {
                         entity: *entity,
-                        kind: ColliderActionKind::Insert(collider, origin),
+                        kind: ColliderActionKind::Insert(collider, origin, props, layers),
                     });
                 }
             } else if !should_have_collider && has_marker {
@@ -265,7 +309,7 @@ fn build_collider_for_tile(
     world: &World,
     tile_entity: Entity,
     tile: &TerrainTile,
-) -> Option<(Collider, Vec3)> {
+) -> Option<(Collider, Vec3, ColliderProps, Layers)> {
     // Walk up to the parent Terrain to get tile_world_size + format.
     let parent_entity = world
         .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
@@ -288,12 +332,13 @@ fn build_collider_for_tile(
         terrain_data.collision_resolution
     };
     let collider = create_terrain_collider_from_arcs(&tile_data, &terrain_data, collision_resolution);
+    let (props, layers) = create_terrain_physics_props(&terrain_data);
     // Position the tile entity at its world-space `(0, 0)` corner
     // plus the parent terrain's `world_origin_xz`. Rapier's
     // `HeightField` is sized to one tile, so this LocalTransform
     // is what places it correctly in the physics world.
     let origin = tile_collider_origin(tile.coord, tile_world_size, world_origin);
-    Some((collider, origin))
+    Some((collider, origin, props, layers))
 }
 
 fn create_terrain_collider_from_arcs(
@@ -312,8 +357,10 @@ fn create_terrain_collider_from_arcs(
 
 fn apply_collider_action(world: &mut World, action: ColliderAction) {
     match action.kind {
-        ColliderActionKind::Insert(collider, origin) => {
+        ColliderActionKind::Insert(collider, origin, props, layers) => {
             world.add_component(action.entity, collider);
+            world.add_component(action.entity, props);
+            world.add_component(action.entity, layers);
             world.add_component(
                 action.entity,
                 LocalTransform {
@@ -326,6 +373,8 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
         }
         ColliderActionKind::Remove => {
             let _ = world.remove_component::<Collider>(action.entity);
+            let _ = world.remove_component::<ColliderProps>(action.entity);
+            let _ = world.remove_component::<Layers>(action.entity);
             let _ = world.remove_component::<TerrainCollider>(action.entity);
             // LocalTransform stays — it's a generic position
             // component the scene system may have wired elsewhere.
@@ -673,5 +722,118 @@ mod tests {
         for row in &heights {
             assert!(row[0].abs() < 1e-3, "origin column should still be ~0");
         }
+    }
+
+    // -----------------------------------------------------------------
+    // Physics material wiring (spec §7 `[physics]` block)
+    // -----------------------------------------------------------------
+    //
+    // `create_terrain_physics_props` is the bridge between the
+    // `TerrainData` asset and the [`ColliderProps`] + [`Layers`]
+    // components the `physics_sync` system reads. The tests below
+    // pin: (1) the default values match the spec defaults
+    // (`friction = 1.0`, `restitution = 0.0`, groups = `0xFFFFFFFF`),
+    // and (2) custom values on the asset propagate through to the
+    // components untouched.
+
+    fn terrain_data_fixture() -> TerrainData {
+        TerrainData {
+            grid_size: UVec2::new(4, 4),
+            tile_world_size: 256.0,
+            height_range: (-50.0, 500.0),
+            heightmap_resolution: 513,
+            splatmap_resolution: 513,
+            layers: Vec::new(),
+            heightmap_format: HeightmapFormat::R16Unorm,
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+        }
+    }
+
+    #[test]
+    fn friction_default_is_one() {
+        let data = terrain_data_fixture();
+        let (props, _) = create_terrain_physics_props(&data);
+        assert!(
+            (props.material.friction - 1.0).abs() < f32::EPSILON,
+            "default friction should be 1.0, got {}",
+            props.material.friction,
+        );
+    }
+
+    #[test]
+    fn friction_propagates_from_asset() {
+        let mut data = terrain_data_fixture();
+        data.friction = 0.3;
+        let (props, _) = create_terrain_physics_props(&data);
+        assert!(
+            (props.material.friction - 0.3).abs() < f32::EPSILON,
+            "expected friction 0.3, got {}",
+            props.material.friction,
+        );
+    }
+
+    #[test]
+    fn restitution_default_is_zero() {
+        let data = terrain_data_fixture();
+        let (props, _) = create_terrain_physics_props(&data);
+        assert!(
+            props.material.restitution.abs() < f32::EPSILON,
+            "default restitution should be 0.0, got {}",
+            props.material.restitution,
+        );
+    }
+
+    #[test]
+    fn restitution_propagates_from_asset() {
+        let mut data = terrain_data_fixture();
+        data.restitution = 0.7;
+        let (props, _) = create_terrain_physics_props(&data);
+        assert!(
+            (props.material.restitution - 0.7).abs() < f32::EPSILON,
+            "expected restitution 0.7, got {}",
+            props.material.restitution,
+        );
+    }
+
+    #[test]
+    fn collision_groups_default_is_all() {
+        let data = terrain_data_fixture();
+        let (_, layers) = create_terrain_physics_props(&data);
+        assert_eq!(layers.bits, u32::MAX);
+        // Filter is preserved on the asset for round-tripping even
+        // though the runtime currently routes filtering through the
+        // project-wide CollisionMatrix.
+        assert_eq!(data.collision_groups_filter, u32::MAX);
+    }
+
+    #[test]
+    fn collision_groups_membership_propagates() {
+        let mut data = terrain_data_fixture();
+        data.collision_groups_membership = 0b1010;
+        let (_, layers) = create_terrain_physics_props(&data);
+        assert_eq!(layers.bits, 0b1010);
+    }
+
+    /// The per-terrain `filter` value is stored on `TerrainData`
+    /// (so the spec's `[physics] collision_groups_filter = ...` value
+    /// round-trips) but is not wired through to a per-collider
+    /// `InteractionGroups` override in this slice — the project-wide
+    /// `CollisionMatrix` is the spec-mandated mechanism for the
+    /// filter side. This test asserts the value is preserved on the
+    /// asset, not on the components.
+    #[test]
+    fn collision_groups_filter_round_trips_on_asset() {
+        let mut data = terrain_data_fixture();
+        data.collision_groups_filter = 0b0101;
+        let (_, layers) = create_terrain_physics_props(&data);
+        // Membership component carries only the membership bitmask.
+        assert_eq!(layers.bits, u32::MAX);
+        // Filter is preserved on the data side for tooling /
+        // round-trip purposes.
+        assert_eq!(data.collision_groups_filter, 0b0101);
     }
 }

@@ -26,7 +26,7 @@ use glam::{UVec2, Vec2};
 
 use crate::data::TerrainData;
 use crate::layer::TerrainLayer;
-use crate::stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
+use crate::stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 use crate::tile_loader::MAX_RESOLUTION;
 use crate::MAX_GRID_AXIS;
 
@@ -83,11 +83,13 @@ impl AssetLoader for TerrainDataLoader {
         }
 
         validate_header(&stored.terrain)?;
+        validate_physics(&stored.physics)?;
         for (idx, layer) in stored.layers.iter().enumerate() {
             validate_layer(layer, idx)?;
         }
 
         let header = stored.terrain;
+        let physics = stored.physics;
         let layers = stored
             .layers
             .into_iter()
@@ -103,6 +105,10 @@ impl AssetLoader for TerrainDataLoader {
             layers,
             heightmap_format: header.heightmap_format,
             collision_resolution: header.collision_resolution,
+            friction: physics.friction,
+            restitution: physics.restitution,
+            collision_groups_membership: physics.collision_groups_membership,
+            collision_groups_filter: physics.collision_groups_filter,
         })
     }
 
@@ -170,6 +176,30 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
     if min_h > max_h {
         return Err(fail(format!(
             "height_range min must be <= max, got [{min_h}, {max_h}]",
+        )));
+    }
+    Ok(())
+}
+
+/// Reject `[physics]` configurations that would be parseable but
+/// produce a degenerate Rapier collider material — negative or
+/// non-finite friction/restitution. Bitmask fields are unconditionally
+/// valid (every `u32` is a legal collision-group mask).
+fn validate_physics(physics: &StoredPhysicsSection) -> Result<(), AssetError> {
+    fn fail(reason: impl Into<String>) -> AssetError {
+        AssetError::Deserialize(reason.into())
+    }
+
+    if !(physics.friction.is_finite() && physics.friction >= 0.0) {
+        return Err(fail(format!(
+            "[physics].friction must be finite and non-negative, got {}",
+            physics.friction,
+        )));
+    }
+    if !(physics.restitution.is_finite() && (0.0..=1.0).contains(&physics.restitution)) {
+        return Err(fail(format!(
+            "[physics].restitution must be finite in [0.0, 1.0], got {}",
+            physics.restitution,
         )));
     }
     Ok(())
@@ -252,6 +282,10 @@ mod tests {
         }
     }
 
+    fn physics_fixture() -> crate::stored::StoredPhysicsSection {
+        crate::stored::StoredPhysicsSection::default()
+    }
+
     fn layer_fixture(albedo: AssetId, normal: Option<AssetId>) -> StoredTerrainLayer {
         StoredTerrainLayer {
             name: "Grass".to_string(),
@@ -276,6 +310,7 @@ mod tests {
         let stored = StoredTerrainData {
             terrain: header_fixture(),
             layers: vec![layer_fixture(albedo_id, Some(normal_id))],
+            physics: physics_fixture(),
         };
         let bytes = serialise(&stored);
 
@@ -302,6 +337,7 @@ mod tests {
         let stored = StoredTerrainData {
             terrain: header_fixture(),
             layers: Vec::new(),
+            physics: physics_fixture(),
         };
         let bytes = serialise(&stored);
         let mut ctx = LoadContext::new(AssetId::new());
@@ -323,6 +359,7 @@ mod tests {
         let stored = StoredTerrainData {
             terrain: header_fixture(),
             layers: vec![layer],
+            physics: physics_fixture(),
         };
         let bytes = serialise(&stored);
 
@@ -343,6 +380,7 @@ mod tests {
         let stored = StoredTerrainData {
             terrain: header_fixture(),
             layers,
+            physics: physics_fixture(),
         };
         let bytes = serialise(&stored);
         let mut ctx = LoadContext::new(AssetId::new());
@@ -405,6 +443,7 @@ mod tests {
         let err = load(&StoredTerrainData {
             terrain: header,
             layers: Vec::new(),
+            physics: physics_fixture(),
         })
         .expect_err("zero grid_size must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
@@ -419,6 +458,7 @@ mod tests {
         let err = load(&StoredTerrainData {
             terrain: header,
             layers: Vec::new(),
+            physics: physics_fixture(),
         })
         .expect_err("over-MAX grid_size must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
@@ -428,6 +468,7 @@ mod tests {
         let err = load(&StoredTerrainData {
             terrain: header,
             layers: Vec::new(),
+            physics: physics_fixture(),
         })
         .expect_err("over-MAX grid_size must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
@@ -440,6 +481,7 @@ mod tests {
         let result = load(&StoredTerrainData {
             terrain: header,
             layers: Vec::new(),
+            physics: physics_fixture(),
         });
         assert!(result.is_ok(), "grid_size at cap must accept: {result:?}");
     }
@@ -452,6 +494,7 @@ mod tests {
             let result = load(&StoredTerrainData {
                 terrain: header,
                 layers: Vec::new(),
+                physics: physics_fixture(),
             });
             assert!(
                 matches!(result, Err(AssetError::Deserialize(_))),
@@ -468,6 +511,7 @@ mod tests {
             let err = load(&StoredTerrainData {
                 terrain: header,
                 layers: Vec::new(),
+                physics: physics_fixture(),
             })
             .expect_err("invalid heightmap resolution must fail");
             assert!(matches!(err, AssetError::Deserialize(_)));
@@ -482,6 +526,7 @@ mod tests {
             let err = load(&StoredTerrainData {
                 terrain: header,
                 layers: Vec::new(),
+                physics: physics_fixture(),
             })
             .expect_err("invalid splatmap resolution must fail");
             assert!(matches!(err, AssetError::Deserialize(_)));
@@ -495,6 +540,7 @@ mod tests {
         let err = load(&StoredTerrainData {
             terrain: header,
             layers: Vec::new(),
+            physics: physics_fixture(),
         })
         .expect_err("inverted height_range must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
@@ -507,6 +553,7 @@ mod tests {
         let err = load(&StoredTerrainData {
             terrain: header,
             layers: Vec::new(),
+            physics: physics_fixture(),
         })
         .expect_err("nan in height_range must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
@@ -520,6 +567,7 @@ mod tests {
             let err = load(&StoredTerrainData {
                 terrain: header_fixture(),
                 layers: vec![layer],
+                physics: physics_fixture(),
             })
             .expect_err("roughness out of range must fail");
             assert!(matches!(err, AssetError::Deserialize(_)));
@@ -533,6 +581,7 @@ mod tests {
         let err = load(&StoredTerrainData {
             terrain: header_fixture(),
             layers: vec![layer],
+            physics: physics_fixture(),
         })
         .expect_err("height_scale out of range must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
@@ -546,6 +595,7 @@ mod tests {
             let err = load(&StoredTerrainData {
                 terrain: header_fixture(),
                 layers: vec![layer],
+                physics: physics_fixture(),
             })
             .expect_err("invalid tiling must fail");
             assert!(matches!(err, AssetError::Deserialize(_)));
@@ -563,6 +613,7 @@ mod tests {
         let stored = StoredTerrainData {
             terrain: header_fixture(),
             layers: vec![good_layer, bad_layer],
+            physics: physics_fixture(),
         };
         let bytes = serialise(&stored);
         let mut ctx = LoadContext::new(AssetId::new());
@@ -666,5 +717,129 @@ height_scale = 0.3
         assert_eq!(data.layers[0].name, "Grass");
         assert_eq!(data.layers[0].albedo.id(), albedo);
         assert_eq!(ctx.dependencies, vec![albedo]);
+    }
+
+    // -----------------------------------------------------------------
+    // [physics] section (spec §7) round-trip + validation coverage
+    // -----------------------------------------------------------------
+
+    /// Default `TerrainData::friction` / `restitution` /
+    /// `collision_groups_*` when `[physics]` is omitted from the
+    /// TOML — older `terrain.toml` files predate the section and must
+    /// continue to load.
+    #[test]
+    fn loader_uses_default_physics_when_section_omitted() {
+        let toml = r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let data = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect("load");
+        assert!((data.friction - 1.0).abs() < f32::EPSILON);
+        assert!(data.restitution.abs() < f32::EPSILON);
+        assert_eq!(data.collision_groups_membership, u32::MAX);
+        assert_eq!(data.collision_groups_filter, u32::MAX);
+    }
+
+    /// Explicit `[physics]` values propagate from the TOML through
+    /// `StoredPhysicsSection` to `TerrainData`. The membership/filter
+    /// bitmask test uses TOML's `0b...` binary literal so the
+    /// authoring story (per the spec's `[physics.matrix]` example) is
+    /// covered end-to-end.
+    #[test]
+    fn loader_round_trips_physics_section() {
+        let toml = r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+
+[physics]
+friction = 0.3
+restitution = 0.5
+collision_groups_membership = 0b1010
+collision_groups_filter = 0b1111
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let data = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect("load");
+        assert!((data.friction - 0.3).abs() < 1e-6);
+        assert!((data.restitution - 0.5).abs() < 1e-6);
+        assert_eq!(data.collision_groups_membership, 0b1010);
+        assert_eq!(data.collision_groups_filter, 0b1111);
+    }
+
+    #[test]
+    fn loader_rejects_negative_friction() {
+        let toml = r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+
+[physics]
+friction = -0.1
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect_err("negative friction must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_restitution_above_one() {
+        let toml = r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+
+[physics]
+restitution = 1.5
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect_err("restitution > 1.0 must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_unknown_field_in_physics_section() {
+        let toml = r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+
+[physics]
+frictionz = 0.5
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect_err("unknown physics field must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
     }
 }

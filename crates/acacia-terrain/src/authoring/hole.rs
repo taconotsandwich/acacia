@@ -174,6 +174,10 @@ mod tests {
             splatmap_resolution: resolution,
             layers: Vec::new(),
             collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
         }
     }
 

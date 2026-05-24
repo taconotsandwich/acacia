@@ -13,7 +13,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
-use acacia_physics::Collider;
+use acacia_physics::{Collider, ColliderProps, Layers};
 use acacia_terrain::{
     despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system,
     terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain,
@@ -26,6 +26,8 @@ fn register_components(world: &mut World) {
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider>("Collider");
+    world.register_component::<ColliderProps>("ColliderProps");
+    world.register_component::<Layers>("Layers");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<LocalTransform>("LocalTransform");
     world.register_component::<Children>("Children");
@@ -53,6 +55,10 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         splatmap_resolution: 65,
         layers: Vec::new(),
         collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_groups_membership: u32::MAX,
+        collision_groups_filter: u32::MAX,
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();

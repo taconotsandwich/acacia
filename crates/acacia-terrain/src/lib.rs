@@ -86,8 +86,8 @@ pub use layer::TerrainLayer;
 pub use layer_upload::upload_terrain_layer_textures_system;
 pub use loader::TerrainDataLoader;
 pub use physics::{
-    create_terrain_collider, sync_terrain_colliders_system, tile_collider_origin, TerrainCollider,
-    HOLE_SENTINEL_HEIGHT,
+    create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
+    tile_collider_origin, TerrainCollider, HOLE_SENTINEL_HEIGHT,
 };
 pub use plugin::TerrainPlugin;
 pub use query::{
@@ -104,7 +104,7 @@ pub use render_plugin::TerrainRenderPlugin;
 pub use render_resources::{
     prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
 };
-pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
+pub use stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 pub use streaming::{
     camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes,
     evaluate_tile_transition, spawn_tiles_for_terrain, terrain_streaming_system, TileTransition,

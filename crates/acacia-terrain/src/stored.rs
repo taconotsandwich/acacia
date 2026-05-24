@@ -46,6 +46,12 @@ pub struct StoredTerrainData {
     /// [`crate::data::TerrainData::MAX_LAYERS`] entries.
     #[serde(default)]
     pub layers: Vec<StoredTerrainLayer>,
+    /// `[physics]` section (spec §7). Optional in TOML; missing
+    /// `[physics]` deserialises to [`StoredPhysicsSection::default`]
+    /// so older `terrain.toml` files predating the physics-material
+    /// wiring keep parsing.
+    #[serde(default)]
+    pub physics: StoredPhysicsSection,
 }
 
 /// Contents of the spec's `[terrain]` TOML table.
@@ -72,6 +78,67 @@ pub struct StoredTerrainHeader {
     /// thanks to `#[serde(default)]`.
     #[serde(default)]
     pub collision_resolution: u32,
+}
+
+/// Contents of the spec's `[physics]` TOML table.
+///
+/// Mirrors the spec §7 example:
+/// ```toml
+/// [physics]
+/// friction = 0.6
+/// restitution = 0.1
+/// collision_groups_membership = 0xFFFFFFFF
+/// collision_groups_filter = 0xFFFFFFFF
+/// ```
+///
+/// `collision_resolution` deliberately lives on
+/// [`StoredTerrainHeader`] (the `[terrain]` table) rather than here
+/// for backward compatibility — moving it would break existing
+/// `terrain.toml` files. Every field below uses `#[serde(default)]`
+/// so omitting `[physics]` (or any subset of its fields) falls
+/// through to the [`Default`] impl rather than failing the load.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredPhysicsSection {
+    /// Friction coefficient applied to terrain colliders via
+    /// [`acacia_physics::ColliderProps`]. Default `1.0`.
+    #[serde(default = "default_friction")]
+    pub friction: f32,
+    /// Restitution (bounciness) applied to terrain colliders. Default
+    /// `0.0` (terrain absorbs all bounce energy by default).
+    #[serde(default)]
+    pub restitution: f32,
+    /// Collision-group membership bitmask. Default `0xFFFFFFFF`
+    /// (member of every layer).
+    #[serde(default = "default_collision_groups_membership")]
+    pub collision_groups_membership: u32,
+    /// Collision-group filter bitmask. Default `0xFFFFFFFF` (collides
+    /// with every layer).
+    #[serde(default = "default_collision_groups_filter")]
+    pub collision_groups_filter: u32,
+}
+
+impl Default for StoredPhysicsSection {
+    fn default() -> Self {
+        Self {
+            friction: default_friction(),
+            restitution: 0.0,
+            collision_groups_membership: default_collision_groups_membership(),
+            collision_groups_filter: default_collision_groups_filter(),
+        }
+    }
+}
+
+fn default_friction() -> f32 {
+    1.0
+}
+
+fn default_collision_groups_membership() -> u32 {
+    u32::MAX
+}
+
+fn default_collision_groups_filter() -> u32 {
+    u32::MAX
 }
 
 /// Contents of one `[[layers]]` entry.
