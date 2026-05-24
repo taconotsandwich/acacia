@@ -417,6 +417,71 @@ pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32
 }
 
 // ---------------------------------------------------------------------------
+// Host-process test fixtures: install a transient world + NavigationWorld so
+// the C# integration suite can exercise NavigationWorld-bound FFI paths
+// (notably `acacia_nav_world_register_tiled`) without spinning up the full
+// engine. The pair of functions below leak a `Box<World>` and pin the
+// thread-local script world pointer at it; the destroy call clears the
+// pointer and frees the leaked world. Tests must call both, and never share
+// the same handle across threads.
+// ---------------------------------------------------------------------------
+
+/// Allocate a fresh `World`, populate it with a default `NavigationWorld`
+/// resource, install it on the script thread-local world pointer, and return
+/// the leaked pointer as an opaque handle. Returns zero if a world is
+/// already pinned on this thread.
+///
+/// Intended only for cross-process test fixtures (the C# host-process
+/// integration suite). Production callers route through
+/// [`acacia_scripting_core::ffi::world_ptr::enter_world_ptr`] instead.
+#[no_mangle]
+pub extern "C" fn acacia_test_world_install() -> u64 {
+    use acacia_ecs::world::World;
+    use acacia_scripting_core::ffi::world_ptr::set_world_ptr;
+
+    let mut world = Box::new(World::new());
+    world.insert_resource(NavigationWorld::new());
+    let ptr = Box::into_raw(world);
+    if !set_world_ptr(ptr) {
+        // Another world is already pinned; release the freshly allocated
+        // one and surface zero so callers can detect the conflict.
+        unsafe {
+            drop(Box::from_raw(ptr));
+        }
+        set_last_error("script world pointer already set");
+        return 0;
+    }
+    ptr as u64
+}
+
+/// Tear down a world previously installed via
+/// [`acacia_test_world_install`]. Clears the thread-local world pointer and
+/// frees the leaked `Box<World>`. Returns `false` if `handle` is zero, does
+/// not match the currently-pinned world, or no world is currently pinned.
+///
+/// # Safety
+///
+/// `handle` must be the value returned by [`acacia_test_world_install`] on
+/// the same thread, or zero (in which case the call is a no-op).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
+    use acacia_ecs::world::World;
+    use acacia_scripting_core::ffi::world_ptr::clear_world_ptr;
+
+    if handle == 0 {
+        return false;
+    }
+    if !clear_world_ptr() {
+        return false;
+    }
+    let ptr = handle as *mut World;
+    unsafe {
+        drop(Box::from_raw(ptr));
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------
 // Async tile streaming (LRU + distance-based prefetch).
 // ---------------------------------------------------------------------------
 

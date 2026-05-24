@@ -7,6 +7,7 @@ internal static class NativeLibraryResolver
     private static readonly object Gate = new();
     private static readonly Dictionary<string, string> PluginLibraryMap = new(StringComparer.Ordinal);
     private static bool _installed;
+    private static IntPtr _acaciaFfiHandle;
 
     // Cached "is the host process the acacia FFI provider?" probe.
     //
@@ -84,6 +85,31 @@ internal static class NativeLibraryResolver
         }
     }
 
+    /// <summary>
+    /// Override the handle the resolver returns for <c>acacia_ffi</c>. Used by
+    /// the test assembly to point P/Invoke calls at an explicitly-loaded
+    /// <c>libacacia_runtime</c> dylib so <c>dotnet test</c> exercises the FFI
+    /// end-to-end. When <paramref name="handle"/> is <see cref="IntPtr.Zero"/>
+    /// the resolver falls back to <see cref="NativeLibrary.GetMainProgramHandle"/>.
+    /// </summary>
+    internal static void SetAcaciaFfiHandle(IntPtr handle)
+    {
+        EnsureInstalled();
+        lock (Gate)
+        {
+            _acaciaFfiHandle = handle;
+        }
+    }
+
+    /// <summary>Read the currently-installed override handle, or zero if none.</summary>
+    internal static IntPtr GetAcaciaFfiHandle()
+    {
+        lock (Gate)
+        {
+            return _acaciaFfiHandle;
+        }
+    }
+
     private static IntPtr Resolve(string libraryName, DllImportSearchPath? searchPath)
     {
         // W7: network FFI ships as its own cdylib (`libacacia_net.so` /
@@ -99,20 +125,32 @@ internal static class NativeLibraryResolver
             return NativeLibrary.GetMainProgramHandle();
         }
 
-        // W7: when running inside `dotnet test` (or any non-runtime host),
-        // the main program does not carry the `acacia_ffi` symbol set,
-        // so `GetMainProgramHandle()` returns a handle whose dlsym
-        // lookups all miss. The `acacia-net` cdylib statically links
-        // `acacia-scripting-core` (where `acacia_get_last_error` /
-        // `acacia_clear_error` live) and carries the network ABI; the
-        // NetworkingIntegrationTests subset is fully resolvable through
-        // it. In production the main program (`libacacia_runtime.so`)
-        // carries the full FFI bundle (audio, entity, asset, etc.) that
-        // `libacacia_net.so` does not, so we MUST prefer the main
-        // program when it's present. The `_mainProgramHasFfi` probe
-        // decides which world we live in once per process.
         if (libraryName == "acacia_ffi")
         {
+            // Nav integration suite (NativeFfiFixture) explicitly loads
+            // `libacacia_runtime` and registers it here so dotnet-test exercises
+            // the navigation FFI end-to-end. Honour the override before any
+            // host-process probing.
+            IntPtr overrideHandle;
+            lock (Gate)
+            {
+                overrideHandle = _acaciaFfiHandle;
+            }
+            if (overrideHandle != IntPtr.Zero)
+                return overrideHandle;
+
+            // W7: when running inside `dotnet test` (or any non-runtime host),
+            // the main program does not carry the `acacia_ffi` symbol set,
+            // so `GetMainProgramHandle()` returns a handle whose dlsym
+            // lookups all miss. The `acacia-net` cdylib statically links
+            // `acacia-scripting-core` (where `acacia_get_last_error` /
+            // `acacia_clear_error` live) and carries the network ABI; the
+            // NetworkingIntegrationTests subset is fully resolvable through
+            // it. In production the main program (`libacacia_runtime.so`)
+            // carries the full FFI bundle (audio, entity, asset, etc.) that
+            // `libacacia_net.so` does not, so we MUST prefer the main
+            // program when it's present. The `_mainProgramHasFfi` probe
+            // decides which world we live in once per process.
             if (_mainProgramHasFfi.Value)
                 return NativeLibrary.GetMainProgramHandle();
 

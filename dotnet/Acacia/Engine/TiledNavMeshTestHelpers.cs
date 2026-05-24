@@ -26,4 +26,21 @@ internal static partial class NativeMethods
     /// <summary>Free a buffer returned by <see cref="acacia_tiled_nav_bake_test_grid_tile"/>.</summary>
     [DllImport("acacia_ffi", CallingConvention = CallingConvention.Cdecl)]
     internal static extern void acacia_tiled_nav_free_test_bytes(IntPtr ptr, uint len);
+
+    /// <summary>
+    /// Install a transient <c>World</c> with a default <c>NavigationWorld</c>
+    /// resource and pin it on the calling thread's script world pointer.
+    /// Returns an opaque handle that must be passed to
+    /// <see cref="acacia_test_world_uninstall"/> when the test scope ends.
+    /// Returns zero if a world is already pinned on this thread.
+    /// </summary>
+    [DllImport("acacia_ffi", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_test_world_install();
+
+    /// <summary>
+    /// Clear the script world pointer pinned by
+    /// <see cref="acacia_test_world_install"/> and free the underlying world.
+    /// </summary>
+    [DllImport("acacia_ffi", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_test_world_uninstall(ulong handle);
 }

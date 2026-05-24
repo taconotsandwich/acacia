@@ -223,17 +223,32 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.IsAvailable) return;
 
-        // Standalone dotnet test runs do not host the engine's world pointer,
-        // so the register call will return false (no NavigationWorld). What
-        // we verify here is that the wrapper invokes the FFI without throwing
-        // and surfaces the boolean result faithfully. The cross-crate Phase 9
-        // suite exercises the success path end-to-end.
-        using var mesh = new TiledNavMesh(10f, 0u);
-        bool registered = mesh.RegisterAsAgentMesh(7u);
-        Assert.False(registered, "no NavigationWorld in test host => register returns false");
+        // Pin a transient world (with a default NavigationWorld resource) on
+        // this thread so register_tiled / unregister_tiled can reach a real
+        // navigation world. The fixture lives only for the duration of this
+        // test; pairing install/uninstall in a try/finally keeps the script
+        // world pointer clean for the rest of the suite.
+        ulong worldHandle = NativeMethods.acacia_test_world_install();
+        Assert.NotEqual(0ul, worldHandle);
+        try
+        {
+            using var mesh = new TiledNavMesh(10f, 0u);
+            bool registered = mesh.RegisterAsAgentMesh(7u);
+            Assert.True(registered, "register must succeed with a NavigationWorld pinned");
 
-        bool unregistered = TiledNavMesh.UnregisterAgentMesh(7u);
-        Assert.False(unregistered, "no NavigationWorld in test host => unregister returns false");
+            bool unregistered = TiledNavMesh.UnregisterAgentMesh(7u);
+            Assert.True(unregistered, "unregister must remove the entry installed above");
+
+            bool unregisteredAgain = TiledNavMesh.UnregisterAgentMesh(7u);
+            Assert.False(
+                unregisteredAgain,
+                "second unregister must return false (entry already removed)");
+        }
+        finally
+        {
+            byte ok = NativeMethods.acacia_test_world_uninstall(worldHandle);
+            Assert.NotEqual((byte)0, ok);
+        }
     }
 
     [Fact]
@@ -388,9 +403,11 @@ public class TiledNavMeshTests
 
 /// <summary>
 /// Probe whether the <c>acacia_tiled_nav_*</c> FFI exports are loadable from
-/// the current process. Standalone <c>dotnet test</c> runs do not host the
-/// native library; the Phase 9 cross-crate integration suite does. Mirrors
-/// <see cref="CollectionsFfiAvailability"/>.
+/// the current process. <see cref="NativeFfiFixture"/> tries to load
+/// <c>libacacia_runtime</c> at module-initialiser time; when that succeeds
+/// the probe below reports <c>true</c> and the gated tests exercise the FFI
+/// end-to-end. When the dylib has not been built (fresh checkout) the probe
+/// stays <c>false</c> and the gated tests short-circuit gracefully.
 /// </summary>
 internal static class TiledNavMeshFfiAvailability
 {
@@ -402,7 +419,9 @@ internal static class TiledNavMeshFfiAvailability
     {
         try
         {
-            IntPtr handle = NativeLibrary.GetMainProgramHandle();
+            IntPtr handle = NativeFfiFixture.LoadedHandle;
+            if (handle == IntPtr.Zero)
+                handle = NativeLibrary.GetMainProgramHandle();
             return NativeLibrary.TryGetExport(handle, "acacia_tiled_nav_create", out _)
                 && NativeLibrary.TryGetExport(handle, "acacia_tiled_nav_bake_test_grid_tile", out _);
         }
