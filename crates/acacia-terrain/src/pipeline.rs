@@ -168,10 +168,23 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// sampler (3) + layer albedo array (4) + layer normal array (5) +
 /// layer sampler (6). The shadow pipeline only reads bindings 0 + 1
 /// but binds the same layout for cross-pipeline compatibility.
+///
+/// Visibility is split per stage based on what the WGSL actually
+/// samples (verified against `terrain_vertex.wgsl` and
+/// `terrain_fragment.wgsl`):
+/// - Bindings 0-1 (heightmap + sampler) are read by the vertex stage
+///   for displacement, plus by the fragment stage where the
+///   heightmap-gradient normal lands in slice 10.
+/// - Bindings 2-6 (splatmap + layer textures + samplers) are
+///   fragment-only — the splatmap blend lives in `fs_main` /
+///   `fs_debug`. Tightening visibility means a future regression that
+///   accidentally adds a vertex-side sample on these bindings fails
+///   at pipeline-creation time instead of silently working with
+///   relaxed permissions.
 pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
-    let array_texture_entry = |binding: u32| BindGroupLayoutEntry {
+    let array_texture_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,
-        visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+        visibility,
         ty: BindingType::Texture {
             sample_type: TextureSampleType::Float { filterable: true },
             view_dimension: TextureViewDimension::D2Array,
@@ -179,23 +192,26 @@ pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
         },
         count: None,
     };
-    let sampler_entry = |binding: u32| BindGroupLayoutEntry {
+    let sampler_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,
-        visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+        visibility,
         ty: BindingType::Sampler(SamplerBindingType::Filtering),
         count: None,
     };
 
+    let vs_fs = ShaderStages::VERTEX | ShaderStages::FRAGMENT;
+    let fs = ShaderStages::FRAGMENT;
+
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.terrain.texture_bgl"),
         entries: &[
-            array_texture_entry(0),
-            sampler_entry(1),
-            array_texture_entry(2),
-            sampler_entry(3),
-            array_texture_entry(4),
-            array_texture_entry(5),
-            sampler_entry(6),
+            array_texture_entry(0, vs_fs),
+            sampler_entry(1, vs_fs),
+            array_texture_entry(2, fs),
+            sampler_entry(3, fs),
+            array_texture_entry(4, fs),
+            array_texture_entry(5, fs),
+            sampler_entry(6, fs),
         ],
     })
 }

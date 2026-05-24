@@ -267,10 +267,24 @@ fn apply_transition(
 }
 
 fn tile_centre_xz(coord: UVec2, tile_world_size: f32) -> (f32, f32) {
-    let half = tile_world_size * 0.5;
+    // Defensive: the loader validates `tile_world_size > 0`, but the
+    // ECS path takes `Terrain` from any source (including direct
+    // construction in tests / runtime code that bypasses the loader).
+    // A non-positive or non-finite size would push every tile to the
+    // origin and trigger spurious load/unload churn.
+    let safe_size = if tile_world_size.is_finite() && tile_world_size > 0.0 {
+        tile_world_size
+    } else {
+        debug_assert!(
+            false,
+            "tile_world_size must be finite and positive, got {tile_world_size}"
+        );
+        1.0
+    };
+    let half = safe_size * 0.5;
     (
-        coord.x as f32 * tile_world_size + half,
-        coord.y as f32 * tile_world_size + half,
+        coord.x as f32 * safe_size + half,
+        coord.y as f32 * safe_size + half,
     )
 }
 

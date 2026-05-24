@@ -129,6 +129,13 @@ pub fn allocate_terrain_textures(
         view_formats: &[],
     });
 
+    // FORMAT COUPLING: these texture formats are pinned by
+    // `crate::pipeline::terrain_texture_bind_group_layout` which declares
+    // every group-2 entry as `TextureSampleType::Float { filterable: true }`
+    // with `TextureViewDimension::D2Array`. All four formats below are
+    // float-castable and filterable — changing any of them requires a
+    // matching change to the BGL or wgpu will reject the bind group at
+    // runtime with a cryptic message.
     let layer_albedo = device.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.layer_albedo"),
         size: Extent3d {

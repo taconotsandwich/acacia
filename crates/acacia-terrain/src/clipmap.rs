@@ -105,10 +105,14 @@ pub fn compute_clipmap_state(
         || !finest_cell_size.is_finite()
         || finest_cell_size <= 0.0
     {
+        // Return a fully-zeroed empty state. Previously this preserved
+        // the input `levels` / `base_resolution` even when invalid,
+        // creating the inconsistency `rings.is_empty()` && `levels != 0`
+        // that callers checking `state.levels > 0` would misread.
         return ClipmapState {
             rings: Vec::new(),
-            levels,
-            base_resolution,
+            levels: 0,
+            base_resolution: 0,
         };
     }
 
@@ -257,12 +261,39 @@ mod tests {
     fn zero_levels_returns_empty_state() {
         let state = compute_clipmap_state(Vec2::ZERO, 0, 64, 1.0);
         assert!(state.rings.is_empty());
+        assert_eq!(state.levels, 0);
     }
 
     #[test]
     fn zero_base_resolution_returns_empty_state() {
         let state = compute_clipmap_state(Vec2::ZERO, 4, 0, 1.0);
         assert!(state.rings.is_empty());
+        assert_eq!(state.base_resolution, 0);
+    }
+
+    #[test]
+    fn invalid_input_returns_fully_zeroed_state() {
+        // Review fix: previously, invalid input returned an empty
+        // `rings` vector but preserved the input `levels` /
+        // `base_resolution` — inconsistent state callers checking
+        // `state.levels > 0` would misread as "there are rings".
+        for invalid in [
+            compute_clipmap_state(Vec2::ZERO, 0, 64, 1.0),
+            compute_clipmap_state(Vec2::ZERO, 4, 0, 1.0),
+            compute_clipmap_state(Vec2::ZERO, 4, 64, 0.0),
+            compute_clipmap_state(Vec2::ZERO, 4, 64, f32::NAN),
+            compute_clipmap_state(Vec2::ZERO, 4, 64, -1.0),
+        ] {
+            assert!(invalid.rings.is_empty());
+            assert_eq!(
+                invalid.levels, 0,
+                "levels should be zeroed on invalid input"
+            );
+            assert_eq!(
+                invalid.base_resolution, 0,
+                "base_resolution should be zeroed"
+            );
+        }
     }
 
     #[test]
