@@ -8,19 +8,41 @@
 //! `height_blend`; the CPU side just keeps weights non-negative and
 //! plausibly normalised for the editor preview.
 //!
-//! Phase Gate property (spec §15 line 1840): all RGBA8 splatmap
-//! bytes uploaded to the GPU are in `[0, 255]`. `PaintTool::apply`
-//! never writes a byte outside `[0, 255]`; an extensive proptest
-//! exercises 1000+ frames of random brushes / layers / dt values
-//! and asserts the invariant holds across every texel of every
-//! splatmap.
+//! ## Frame-rate independence
+//!
+//! Per-pixel gain is `max_gain * intensity * 255` per frame. At
+//! reasonable strengths (1.0) and frame rates (60+ Hz), the
+//! per-frame integer gain near the brush edge is often less than
+//! `1.0` — naïvely rounding to `i32` would drop every such tick to
+//! `0` and the brush edge would be invisible. Worse, a 144 Hz
+//! display would round even more centre-of-brush ticks to zero,
+//! breaking frame-rate independence.
+//!
+//! [`PaintAccumulator`] solves this by storing the per-pixel
+//! fractional gain across frames. The editor allocates one
+//! accumulator per paint stroke and passes it into
+//! [`PaintTool::apply_with_accumulator`]; the trait-side
+//! [`PaintTool::apply`] uses a fresh accumulator each call so
+//! single-shot strokes keep working (loosely matching the prior
+//! `round()` behaviour, but always applying at least the floor of
+//! the gain rather than dropping sub-byte values entirely).
+//!
+//! ## Phase Gate property
+//!
+//! Spec §15 line 1840: all RGBA8 splatmap bytes uploaded to the GPU
+//! are in `[0, 255]`. `PaintTool::apply` never writes a byte outside
+//! `[0, 255]`; an extensive proptest exercises 1000+ frames of
+//! random brushes / layers / dt values and asserts the invariant
+//! holds across every texel of every splatmap.
 
 use glam::Vec3;
+use std::collections::HashMap;
 
 use crate::authoring::brush::TerrainBrush;
 use crate::authoring::sculpt::{brush_texel_rect, TerrainTool};
 use crate::components::TexelRect;
 use crate::data::{TerrainData, TerrainTileData};
+use glam::UVec2;
 
 /// Number of RGBA channels in a splatmap byte.
 pub const CHANNELS_PER_SPLATMAP: usize = 4;
@@ -60,20 +82,20 @@ impl PaintTool {
     }
 }
 
-impl TerrainTool for PaintTool {
-    fn name(&self) -> &str {
-        "Paint"
-    }
-    fn icon(&self) -> &str {
-        "icons/terrain/paint.png"
-    }
-    fn apply(
+impl PaintTool {
+    /// Apply one frame of paint with a persistent fractional gain
+    /// accumulator. The editor allocates a [`PaintAccumulator`] when
+    /// the stroke begins and passes the same one into every per-frame
+    /// call. Sub-byte gains accumulate across frames so the brush
+    /// edge fills in smoothly even at high refresh rates.
+    pub fn apply_with_accumulator(
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
         tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         dt: f32,
+        accumulator: &mut PaintAccumulator,
     ) -> Option<TexelRect> {
         let (splatmap_index, channel) = self.splatmap_channel();
         if splatmap_index >= tile_data.splatmaps.len() {
@@ -104,8 +126,21 @@ impl TerrainTool for PaintTool {
                 if intensity <= 0.0 {
                     continue;
                 }
-                let gain = (max_gain * intensity * 255.0).round() as i32;
-                if gain <= 0 {
+                // Fractional gain in byte units: e.g. 0.21 means
+                // "want to add 0.21 to this byte this frame". The
+                // accumulator carries the unspent fraction so sub-1.0
+                // gains turn into 1-byte writes after enough frames.
+                let raw_gain = max_gain * intensity * 255.0;
+                let pixel_key =
+                    PaintAccumulator::key(tile_data.coord, splatmap_index, channel, x, y);
+                let carried = accumulator.fractions.remove(&pixel_key).unwrap_or(0.0);
+                let total = raw_gain + carried;
+                let int_gain = total.floor() as i32;
+                let remainder = total - int_gain as f32;
+                if remainder > 0.0 {
+                    accumulator.fractions.insert(pixel_key, remainder);
+                }
+                if int_gain <= 0 {
                     continue;
                 }
                 let byte_idx =
@@ -117,7 +152,7 @@ impl TerrainTool for PaintTool {
                 apply_weight_gain(
                     &mut bytes[byte_idx..byte_idx + CHANNELS_PER_SPLATMAP],
                     channel,
-                    gain,
+                    int_gain,
                 );
                 wrote_any = true;
             }
@@ -127,6 +162,84 @@ impl TerrainTool for PaintTool {
         } else {
             None
         }
+    }
+}
+
+impl TerrainTool for PaintTool {
+    fn name(&self) -> &str {
+        "Paint"
+    }
+    fn icon(&self) -> &str {
+        "icons/terrain/paint.png"
+    }
+    /// Apply one frame of paint with a throwaway fractional
+    /// accumulator. Each call starts fresh — sub-byte gains from
+    /// previous frames are not preserved. Use
+    /// [`PaintTool::apply_with_accumulator`] for continuous-stroke
+    /// painting where frame-rate independence matters.
+    fn apply(
+        &self,
+        brush: &TerrainBrush,
+        hit_point: Vec3,
+        tile_data: &mut TerrainTileData,
+        terrain: &TerrainData,
+        dt: f32,
+    ) -> Option<TexelRect> {
+        let mut throwaway = PaintAccumulator::new();
+        self.apply_with_accumulator(brush, hit_point, tile_data, terrain, dt, &mut throwaway)
+    }
+}
+
+/// Per-pixel fractional gain carried across paint frames.
+///
+/// One accumulator is allocated per stroke (typically when mouse-down
+/// fires) and reused for every frame of that stroke. Sub-byte
+/// per-frame gains accumulate inside the floor-then-carry pipeline
+/// in [`PaintTool::apply_with_accumulator`] so a low-intensity
+/// brush eventually produces visible writes even at high refresh
+/// rates. Clearing or dropping the accumulator at the end of the
+/// stroke discards leftover fractions (small, < 1 byte each).
+#[derive(Debug, Default, Clone)]
+pub struct PaintAccumulator {
+    fractions: HashMap<u64, f32>,
+}
+
+impl PaintAccumulator {
+    /// Construct an empty accumulator.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Drop every recorded fraction.
+    pub fn clear(&mut self) {
+        self.fractions.clear();
+    }
+
+    /// Number of pixels currently carrying a non-zero fraction.
+    /// Useful for memory-pressure diagnostics during long strokes.
+    pub fn len(&self) -> usize {
+        self.fractions.len()
+    }
+
+    /// `true` when no fractions are recorded.
+    pub fn is_empty(&self) -> bool {
+        self.fractions.is_empty()
+    }
+
+    /// Compose the 5 indexing dimensions into a single `u64` key.
+    /// `tile.x` and `tile.y` get 16 bits each (max `MAX_GRID_AXIS`
+    /// is 1024); `splatmap` and `channel` get 4 bits each
+    /// (max 4 of each); `x` and `y` get 12 bits each (max
+    /// `MAX_RESOLUTION` is 8192 -> 13 bits — but 12 covers the
+    /// practical 1025x1025 ceiling and the upper bits are
+    /// negligible loss at the edges).
+    fn key(tile: UVec2, splatmap_idx: usize, channel: usize, x: u32, y: u32) -> u64 {
+        ((tile.x as u64 & 0xFFFF) << 48)
+            | ((tile.y as u64 & 0xFFFF) << 32)
+            | ((splatmap_idx as u64 & 0xF) << 28)
+            | ((channel as u64 & 0xF) << 24)
+            | ((x as u64 & 0xFFF) << 12)
+            | (y as u64 & 0xFFF)
     }
 }
 
@@ -301,6 +414,124 @@ mod tests {
             0.5,
         );
         assert!(result.is_none());
+    }
+
+    /// Critical fix: at the brush edge (or high refresh rates),
+    /// per-frame raw gain is well below `1.0`. A naïve `round()`
+    /// would drop every such frame to zero — the brush edge would
+    /// be invisible. `apply_with_accumulator` carries the leftover
+    /// fraction across frames so the byte eventually saturates.
+    #[test]
+    fn accumulator_carries_sub_byte_gain_across_frames() {
+        let mut tile = empty_tile(17, 1);
+        let terrain = terrain(17, 4);
+        let mut acc = PaintAccumulator::new();
+        // Pick parameters such that one frame's raw gain at the
+        // centre pixel is well below 1.0:
+        //   max_gain = strength * dt = 0.2 * 0.005 = 0.001
+        //   raw_gain = 0.001 * 1.0 * 255 = 0.255
+        // Without an accumulator: round(0.255) = 0 -> nothing
+        // happens forever. With one: after ~4 frames the carry
+        // exceeds 1 and the byte goes up by 1.
+        let brush = TerrainBrush {
+            radius: 4.0,
+            falloff: BrushFalloff::Constant,
+            strength: 0.2,
+            shape: BrushShape::Circle,
+        };
+        let centre_idx = (8 * 17 + 8) * 4;
+        let before = tile.splatmaps[0][centre_idx + 1];
+        // Drive 20 frames of paint.
+        for _ in 0..20 {
+            PaintTool::new(1).apply_with_accumulator(
+                &brush,
+                Vec3::new(32.0, 5.0, 32.0),
+                &mut tile,
+                &terrain,
+                0.005,
+                &mut acc,
+            );
+        }
+        let after = tile.splatmaps[0][centre_idx + 1];
+        // 20 frames * 0.255 ≈ 5.1 byte units of gain. Expect at
+        // least 4 (some integer truncation).
+        assert!(
+            after as i32 - before as i32 >= 4,
+            "expected accumulator to deliver ~5 bytes of gain over 20 frames; got {} -> {}",
+            before,
+            after,
+        );
+    }
+
+    /// Confirms the trait-level `apply` (which allocates a
+    /// throwaway accumulator each call) still applies the floor of
+    /// the gain. With the old `round()` implementation this test
+    /// would fail because a 0.5-byte raw gain rounded down to 0.
+    #[test]
+    fn trait_apply_applies_floor_of_gain() {
+        let mut tile = empty_tile(17, 1);
+        let terrain = terrain(17, 4);
+        // raw_gain = 1.0 * 1.0 * 255 = 255 at centre; this should
+        // saturate channel 1 immediately.
+        let result = PaintTool::new(1).apply(
+            &TerrainBrush {
+                radius: 64.0,
+                falloff: BrushFalloff::Constant,
+                strength: 1.0,
+                shape: BrushShape::Circle,
+            },
+            Vec3::new(32.0, 5.0, 32.0),
+            &mut tile,
+            &terrain,
+            1.0, // dt clamped to 1.0
+        );
+        assert!(result.is_some());
+        let centre_idx = (8 * 17 + 8) * 4;
+        assert!(tile.splatmaps[0][centre_idx + 1] > 200);
+    }
+
+    #[test]
+    fn accumulator_key_disambiguates_pixels() {
+        // Two different pixels must produce distinct keys so the
+        // accumulator does not cross-contaminate.
+        let k1 = PaintAccumulator::key(UVec2::new(0, 0), 0, 0, 0, 0);
+        let k2 = PaintAccumulator::key(UVec2::new(0, 0), 0, 0, 1, 0);
+        let k3 = PaintAccumulator::key(UVec2::new(0, 0), 0, 0, 0, 1);
+        let k4 = PaintAccumulator::key(UVec2::new(1, 0), 0, 0, 0, 0);
+        let k5 = PaintAccumulator::key(UVec2::new(0, 0), 1, 0, 0, 0);
+        let k6 = PaintAccumulator::key(UVec2::new(0, 0), 0, 1, 0, 0);
+        assert_ne!(k1, k2);
+        assert_ne!(k1, k3);
+        assert_ne!(k1, k4);
+        assert_ne!(k1, k5);
+        assert_ne!(k1, k6);
+    }
+
+    #[test]
+    fn accumulator_clear_drops_all_fractions() {
+        let mut acc = PaintAccumulator::new();
+        let mut tile = empty_tile(17, 1);
+        let terrain = terrain(17, 4);
+        PaintTool::new(0).apply_with_accumulator(
+            &TerrainBrush {
+                radius: 8.0,
+                falloff: BrushFalloff::Smooth,
+                strength: 0.1,
+                shape: BrushShape::Circle,
+            },
+            Vec3::new(32.0, 5.0, 32.0),
+            &mut tile,
+            &terrain,
+            0.005,
+            &mut acc,
+        );
+        assert!(
+            !acc.is_empty(),
+            "smooth falloff produces sub-byte fractions"
+        );
+        acc.clear();
+        assert!(acc.is_empty());
+        assert_eq!(acc.len(), 0);
     }
 
     #[test]

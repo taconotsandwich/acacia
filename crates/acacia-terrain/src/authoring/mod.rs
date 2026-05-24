@@ -33,7 +33,7 @@ pub use brush::{
     brush_intensity, BrushFalloff, BrushShape, TerrainBrush, MAX_CUSTOM_FALLOFF_SAMPLES,
 };
 pub use hole::{HoleAction, HoleTool};
-pub use paint::{PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
+pub use paint::{PaintAccumulator, PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
 pub use sculpt::{brush_texel_rect, FlattenTool, LowerTool, RaiseTool, SmoothTool, TerrainTool};
 pub use undo::{
     crop_heightmap, crop_hole_mask, crop_splatmap, paste_heightmap, paste_hole_mask,
