@@ -206,6 +206,140 @@ public static class NavMesh
         return NativeMethods.acacia_nav_get_area_cost((uint)agentTypeId, (uint)areaIndex);
     }
 
+    /// <summary>
+    /// Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle
+    /// surface, then load the resulting tiles into a fresh
+    /// <see cref="TiledNavMesh"/> and return it. The caller takes ownership of
+    /// the returned mesh and is responsible for disposing it.
+    /// </summary>
+    /// <param name="vertices">Triangle vertices in world space.</param>
+    /// <param name="indices">Triangle indices (three per triangle).</param>
+    /// <param name="settings">Bake settings; pass <see cref="DefaultBakeSettings"/> for the spec defaults.</param>
+    /// <param name="tileSize">Uniform tile footprint (world units, &gt; 0).</param>
+    /// <param name="agentTypeId">Agent type identifier; baked into the tile metadata.</param>
+    /// <exception cref="ArgumentOutOfRangeException">tileSize is not strictly positive.</exception>
+    /// <exception cref="ArgumentException">vertices or indices is empty.</exception>
+    /// <exception cref="InvalidOperationException">The native bake call failed.</exception>
+    public static TiledNavMesh BakeTiled(
+        Vector3[] vertices,
+        uint[] indices,
+        FfiNavMeshBakeSettings settings,
+        float tileSize,
+        uint agentTypeId = 0u)
+    {
+        if (vertices is null) throw new ArgumentNullException(nameof(vertices));
+        if (indices is null) throw new ArgumentNullException(nameof(indices));
+        if (vertices.Length == 0)
+            throw new ArgumentException("vertices must not be empty.", nameof(vertices));
+        if (indices.Length == 0)
+            throw new ArgumentException("indices must not be empty.", nameof(indices));
+        if (!(tileSize > 0f))
+            throw new ArgumentOutOfRangeException(nameof(tileSize), tileSize, "tileSize must be > 0.");
+
+        // Re-pack the managed Vector3 array into the FFI Vec3 layout so the
+        // native side can read it directly via *const Vec3.
+        var ffiVerts = new Vec3[vertices.Length];
+        for (int i = 0; i < vertices.Length; i++)
+            ffiVerts[i] = new Vec3 { X = vertices[i].X, Y = vertices[i].Y, Z = vertices[i].Z };
+
+        ulong handle;
+        unsafe
+        {
+            fixed (Vec3* vPtr = ffiVerts)
+            fixed (uint* iPtr = indices)
+            {
+                handle = NativeMethods.acacia_nav_bake_tiled(
+                    (IntPtr)vPtr,
+                    (uint)ffiVerts.Length,
+                    (IntPtr)iPtr,
+                    (uint)indices.Length,
+                    settings,
+                    tileSize,
+                    agentTypeId);
+            }
+        }
+        if (handle == 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("acacia_nav_bake_tiled returned 0"));
+
+        TiledNavMesh? mesh = null;
+        try
+        {
+            int count = NativeMethods.acacia_nav_bake_tiled_count(handle);
+            if (count < 0)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"acacia_nav_bake_tiled_count returned {count}"));
+
+            mesh = new TiledNavMesh(tileSize, agentTypeId);
+            for (uint i = 0; i < (uint)count; i++)
+            {
+                int x = 0;
+                int z = 0;
+                uint byteLen = 0;
+                bool ok;
+                unsafe
+                {
+                    ok = NativeMethods.acacia_nav_bake_tiled_get_tile(
+                        handle,
+                        i,
+                        (IntPtr)(&x),
+                        (IntPtr)(&z),
+                        (IntPtr)(&byteLen)) != 0;
+                }
+                if (!ok)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"acacia_nav_bake_tiled_get_tile failed at index {i}"));
+
+                var buffer = new byte[byteLen];
+                int written;
+                unsafe
+                {
+                    fixed (byte* bufPtr = buffer)
+                    {
+                        written = NativeMethods.acacia_nav_bake_tiled_copy_bytes(
+                            handle,
+                            i,
+                            (IntPtr)bufPtr,
+                            byteLen);
+                    }
+                }
+                if (written < 0 || (uint)written != byteLen)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"acacia_nav_bake_tiled_copy_bytes failed at index {i} (rc={written})"));
+
+                mesh.LoadTile(buffer);
+            }
+
+            // Reaching here transfers ownership of `mesh` to the caller.
+            var result = mesh;
+            mesh = null;
+            return result;
+        }
+        finally
+        {
+            NativeMethods.acacia_nav_bake_tiled_destroy(handle);
+            mesh?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Bake settings used by the navmesh pipeline. Matches the defaults in
+    /// the Rust <c>NavMeshBakeSettings::default</c> implementation.
+    /// </summary>
+    public static FfiNavMeshBakeSettings DefaultBakeSettings => new()
+    {
+        CellSize = 0.3f,
+        CellHeight = 0.2f,
+        MinRegionArea = 8,
+        MergeRegionArea = 20,
+        MaxEdgeLength = 12.0f,
+        MaxSimplificationError = 1.3f,
+        MaxVertsPerPoly = 6,
+        DetailSampleDistance = 6.0f,
+        DetailSampleMaxError = 1.0f,
+        TwoSidedSurfaces = 0,
+    };
+
     private static unsafe NavPath TakePathFromHandle(ulong handle)
     {
         // The native registry keeps the result available for repeated

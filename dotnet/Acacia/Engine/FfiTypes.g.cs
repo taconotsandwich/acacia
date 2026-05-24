@@ -470,6 +470,27 @@ internal struct FfiOffMeshLinkData
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct FfiNavMeshBakeSettings
+{
+    public float CellSize;
+    public float CellHeight;
+    public uint MinRegionArea;
+    public uint MergeRegionArea;
+    public float MaxEdgeLength;
+    public float MaxSimplificationError;
+    public byte MaxVertsPerPoly;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public float DetailSampleDistance;
+    public float DetailSampleMaxError;
+    public byte TwoSidedSurfaces;
+    public byte Pad3;
+    public byte Pad4;
+    public byte Pad5;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiNavMeshStats
 {
     public ulong EstimatedBytes;

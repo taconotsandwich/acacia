@@ -346,3 +346,87 @@ params = [
     { name = "agent_type_id", type = "u32" },
 ]
 doc = "Unregister the tiled navmesh previously registered for `agent_type_id`. Returns true if an entry was removed."
+
+# ---------------------------------------------------------------------------
+# Tile-aware bake pipeline (wrap-and-split). Bakes a full mesh via the
+# existing pipeline, then splits the result into per-tile ATIL blobs. The
+# script side iterates the resulting tiles by index using an opaque handle.
+# ---------------------------------------------------------------------------
+
+[[types]]
+name = "NavMeshBakeSettingsFfi"
+kind = "struct"
+generate_ffi = true
+public = true
+csharp_name = "FfiNavMeshBakeSettings"
+fields = [
+    { name = "cell_size", type = "f32" },
+    { name = "cell_height", type = "f32" },
+    { name = "min_region_area", type = "u32" },
+    { name = "merge_region_area", type = "u32" },
+    { name = "max_edge_length", type = "f32" },
+    { name = "max_simplification_error", type = "f32" },
+    { name = "max_verts_per_poly", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+    { name = "detail_sample_distance", type = "f32" },
+    { name = "detail_sample_max_error", type = "f32" },
+    { name = "two_sided_surfaces", type = "u8" },
+    { name = "_pad3", type = "u8" },
+    { name = "_pad4", type = "u8" },
+    { name = "_pad5", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_nav_bake_tiled"
+returns = "u64"
+params = [
+    { name = "vertices", type = "*const Vec3" },
+    { name = "vertex_count", type = "u32" },
+    { name = "indices", type = "*const u32" },
+    { name = "index_count", type = "u32" },
+    { name = "settings", type = "NavMeshBakeSettingsFfi" },
+    { name = "tile_size", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error)."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_get_tile"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out_x", type = "*mut i32" },
+    { name = "out_z", type = "*mut i32" },
+    { name = "out_byte_len", type = "*mut u32" },
+]
+doc = "Fetch the tile coordinate and required buffer length for the tile at iterator slot `index`. Returns false when the handle is invalid or the index is out of range."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_copy_bytes"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_cap", type = "u32" },
+]
+doc = "Copy the ATIL bytes for the tile at iterator slot `index` into the caller buffer. Returns the number of bytes written, or a negative status code (-1 truncated, -2 invalid handle / index)."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_destroy"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release the iterator slab entry identified by `handle`. Returns true when an entry was removed."

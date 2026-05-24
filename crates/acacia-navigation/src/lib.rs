@@ -38,6 +38,7 @@ pub use area::{
 pub use bake::{
     rebake_region, Aabb, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
     BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    TiledBakeOutput,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{

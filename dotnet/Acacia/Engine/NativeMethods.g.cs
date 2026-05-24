@@ -1924,6 +1924,26 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_world_unregister_tiled(uint agent_type_id);
 
+    /// <summary>Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_bake_tiled(IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+
+    /// <summary>Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_bake_tiled_count(ulong handle);
+
+    /// <summary>Fetch the tile coordinate and required buffer length for the tile at iterator slot `index`. Returns false when the handle is invalid or the index is out of range.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_bake_tiled_get_tile(ulong handle, uint index, IntPtr out_x, IntPtr out_z, IntPtr out_byte_len);
+
+    /// <summary>Copy the ATIL bytes for the tile at iterator slot `index` into the caller buffer. Returns the number of bytes written, or a negative status code (-1 truncated, -2 invalid handle / index).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_bake_tiled_copy_bytes(ulong handle, uint index, IntPtr out_buf, uint buf_cap);
+
+    /// <summary>Release the iterator slab entry identified by `handle`. Returns true when an entry was removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_bake_tiled_destroy(ulong handle);
+
     /// <summary>Enable or disable navigation debug visualization.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_nav_debug_set_enabled(byte enabled);
