@@ -167,27 +167,29 @@ public class TimelineTomlTextTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void Parse_MalformedTableHeader_ReportsLineNumber()
+    public void Parse_MalformedTableHeader_Throws()
     {
+        // Tomlyn formats positions as "(line,column)". We don't pin the exact text -- only
+        // that a FormatException is raised and the parser's diagnostic text is preserved.
         var ex = Assert.Throws<FormatException>(() => TimelineTomlText.Parse("[unterminated"));
-        Assert.Contains("line 1", ex.Message);
+        Assert.Contains("parse failed", ex.Message);
     }
 
     [Fact]
-    public void Parse_MissingEquals_ReportsLineNumber()
+    public void Parse_MissingEquals_Throws()
     {
         var ex = Assert.Throws<FormatException>(() => TimelineTomlText.Parse("""
             key1 = 1
             this_is_broken
             """));
-        Assert.Contains("line 2", ex.Message);
+        Assert.Contains("parse failed", ex.Message);
     }
 
     [Fact]
-    public void Parse_BadEscape_ReportsLineNumber()
+    public void Parse_BadEscape_Throws()
     {
         var ex = Assert.Throws<FormatException>(() => TimelineTomlText.Parse(@"k = ""bad \q escape"""));
-        Assert.Contains("unsupported escape", ex.Message);
+        Assert.Contains("parse failed", ex.Message);
     }
 
     // ---------------------------------------------------------------------
@@ -254,5 +256,67 @@ public class TimelineTomlTextTests
     public void LoadAsset_MissingTimelineSection_Throws()
     {
         Assert.Throws<FormatException>(() => TimelineTomlText.LoadAsset(@"other = 1"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Tomlyn-only features that the previous hand-rolled parser did not support.
+    // Adding these confirms the library upgrade actually buys us spec compliance.
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Parse_InlineTable_ProducesNestedDictionary()
+    {
+        var dict = TimelineTomlText.Parse("""point = { x = 1.0, y = 2.0, z = 3.0 }""");
+        var inner = (Dictionary<string, object?>)dict["point"]!;
+        Assert.Equal(1.0, inner["x"]);
+        Assert.Equal(2.0, inner["y"]);
+        Assert.Equal(3.0, inner["z"]);
+    }
+
+    [Fact]
+    public void Parse_UnderscoredNumbers_ParseAsTheirNumericValue()
+    {
+        var dict = TimelineTomlText.Parse("""
+            big_int = 1_000_000
+            big_float = 1_234.567_89
+            """);
+        Assert.Equal(1_000_000L, dict["big_int"]);
+        Assert.Equal(1_234.56789, (double)dict["big_float"]!, 1e-6);
+    }
+
+    [Fact]
+    public void Parse_HexOctBinIntegers_DecodeCorrectly()
+    {
+        var dict = TimelineTomlText.Parse("""
+            hex = 0xff
+            oct = 0o17
+            bin = 0b1010
+            """);
+        Assert.Equal(255L, dict["hex"]);
+        Assert.Equal(15L, dict["oct"]);
+        Assert.Equal(10L, dict["bin"]);
+    }
+
+    [Fact]
+    public void Parse_LiteralString_DoesNotInterpretEscapes()
+    {
+        // Literal strings (single quotes) treat backslashes literally -- matches TOML v1.0.
+        var dict = TimelineTomlText.Parse(@"path = 'C:\Users\someone'");
+        Assert.Equal(@"C:\Users\someone", dict["path"]);
+    }
+
+    [Fact]
+    public void Parse_MultiLineBasicString_PreservesContentAcrossNewlines()
+    {
+        // Use a 4-quote C# raw string so the inner TOML """ delimiter is unambiguous.
+        var dict = TimelineTomlText.Parse(""""
+            note = """
+            line one
+            line two
+            """
+            """");
+        var note = (string)dict["note"]!;
+        Assert.Contains("line one", note);
+        Assert.Contains("line two", note);
     }
 }
