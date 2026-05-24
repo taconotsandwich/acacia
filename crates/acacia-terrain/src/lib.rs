@@ -32,6 +32,7 @@
 /// cannot drive an `OOM`-class allocation.
 pub const MAX_RESOLUTION: u32 = 8192;
 
+pub mod clipmap;
 pub mod components;
 pub mod data;
 pub mod hole_mask;
@@ -42,6 +43,7 @@ pub mod stored;
 pub mod streaming;
 pub mod tile_loader;
 
+pub use clipmap::{compute_clipmap_state, snap_to_grid, ClipmapRingInstance, ClipmapState};
 pub use components::{StreamingConfig, Terrain, TerrainTile, TileState};
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
