@@ -12,10 +12,14 @@
 //! - [`brush`]: [`TerrainBrush`] description (radius, falloff,
 //!   strength, shape) plus the distance-to-intensity math the
 //!   sculpt/paint/hole tools share.
-//! - `sculpt`, `paint`, `hole`, `undo`: land in follow-up commits.
+//! - [`sculpt`]: the [`TerrainTool`] trait and the four height-modifying
+//!   tools (Raise, Lower, Smooth, Flatten).
+//! - `paint`, `hole`, `undo`: land in follow-up commits.
 
 pub mod brush;
+pub mod sculpt;
 
 pub use brush::{
     brush_intensity, BrushFalloff, BrushShape, TerrainBrush, MAX_CUSTOM_FALLOFF_SAMPLES,
 };
+pub use sculpt::{brush_texel_rect, FlattenTool, LowerTool, RaiseTool, SmoothTool, TerrainTool};
