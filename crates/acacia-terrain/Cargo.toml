@@ -1,0 +1,16 @@
+[package]
+name = "acacia-terrain"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-image = { path = "../acacia-image" }
+acacia-loader = { path = "../acacia-loader" }
+glam.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

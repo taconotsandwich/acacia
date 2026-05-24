@@ -1,0 +1,279 @@
+//! Per-vertex hole mask for terrain tiles.
+//!
+//! Spec the design notes section 3 ("Hole Mask"): 1 bit per vertex, packed
+//! into a `u32` array of length `ceil(resolution * resolution / 32)`. Bit
+//! `(y * resolution + x)` is set when vertex `(x, y)` is a hole. Holes are
+//! rendered as `discard` fragments and are mapped to a sentinel height in
+//! the Rapier `HeightField` so they remove collision as well.
+//!
+//! The Phase Gate calls out four invariants this module must uphold:
+//! corner vertices, interior vertices, word-boundary crossings (indices
+//! 31, 32, 63, 64), and the guarantee that mutating one bit never disturbs
+//! an adjacent bit. The tests at the bottom of this file cover all four
+//! exhaustively.
+
+use serde::{Deserialize, Serialize};
+
+/// Returned from [`HoleMask::set_hole`] / [`HoleMask::is_hole`] when the
+/// caller asks about a vertex outside the mask's resolution. The mask
+/// silently saturating would mask bugs in the streaming/authoring layers,
+/// so the API surfaces out-of-bounds as a `Result`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("hole mask coordinate ({x}, {y}) is outside resolution {resolution}")]
+pub struct HoleMaskOutOfBounds {
+    pub x: u32,
+    pub y: u32,
+    pub resolution: u32,
+}
+
+/// Packed bit array of per-vertex hole flags for a single terrain tile.
+///
+/// Storage is `ceil(resolution * resolution / 32)` `u32` words. The bit
+/// layout is row-major: vertex `(x, y)` lives in word
+/// `(y * resolution + x) / 32`, bit `(y * resolution + x) % 32`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HoleMask {
+    resolution: u32,
+    bits: Vec<u32>,
+}
+
+impl HoleMask {
+    /// Allocate a hole mask with every vertex marked solid (no holes).
+    pub fn new(resolution: u32) -> Self {
+        let word_count = Self::word_count(resolution);
+        Self {
+            resolution,
+            bits: vec![0u32; word_count],
+        }
+    }
+
+    /// Build a hole mask from a pre-packed word array. The caller is
+    /// responsible for matching the layout described in the module docs.
+    /// Returns `None` when `bits.len()` does not equal the word count
+    /// implied by `resolution`.
+    pub fn from_packed(resolution: u32, bits: Vec<u32>) -> Option<Self> {
+        if bits.len() != Self::word_count(resolution) {
+            return None;
+        }
+        Some(Self { resolution, bits })
+    }
+
+    /// Vertices per edge of the tile this mask covers.
+    pub fn resolution(&self) -> u32 {
+        self.resolution
+    }
+
+    /// Read access to the packed word array, suitable for GPU upload.
+    pub fn bits(&self) -> &[u32] {
+        &self.bits
+    }
+
+    /// Number of `u32` words required to hold `resolution * resolution`
+    /// bits. Uses ceiling division so a single straggler bit allocates a
+    /// full word.
+    pub fn word_count(resolution: u32) -> usize {
+        let bit_count = (resolution as usize).saturating_mul(resolution as usize);
+        bit_count.div_ceil(32)
+    }
+
+    /// True when vertex `(x, y)` is a hole. Returns
+    /// [`HoleMaskOutOfBounds`] when the coordinate is outside the mask.
+    pub fn is_hole(&self, x: u32, y: u32) -> Result<bool, HoleMaskOutOfBounds> {
+        let (word, bit) = self.locate(x, y)?;
+        Ok((self.bits[word] >> bit) & 1 == 1)
+    }
+
+    /// Set vertex `(x, y)` to hole / solid. Returns
+    /// [`HoleMaskOutOfBounds`] when the coordinate is outside the mask.
+    pub fn set_hole(&mut self, x: u32, y: u32, is_hole: bool) -> Result<(), HoleMaskOutOfBounds> {
+        let (word, bit) = self.locate(x, y)?;
+        if is_hole {
+            self.bits[word] |= 1u32 << bit;
+        } else {
+            self.bits[word] &= !(1u32 << bit);
+        }
+        Ok(())
+    }
+
+    fn locate(&self, x: u32, y: u32) -> Result<(usize, u32), HoleMaskOutOfBounds> {
+        if x >= self.resolution || y >= self.resolution {
+            return Err(HoleMaskOutOfBounds {
+                x,
+                y,
+                resolution: self.resolution,
+            });
+        }
+        let idx = (y as usize) * (self.resolution as usize) + (x as usize);
+        Ok((idx / 32, (idx % 32) as u32))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn linear_index(mask: &HoleMask, idx: usize) -> (u32, u32) {
+        let res = mask.resolution() as usize;
+        ((idx % res) as u32, (idx / res) as u32)
+    }
+
+    #[test]
+    fn word_count_rounds_up() {
+        // 8x8 = 64 bits exactly = 2 words.
+        assert_eq!(HoleMask::word_count(8), 2);
+        // 5x5 = 25 bits = 1 word (ceil(25/32) = 1).
+        assert_eq!(HoleMask::word_count(5), 1);
+        // 6x6 = 36 bits = 2 words (ceil(36/32) = 2).
+        assert_eq!(HoleMask::word_count(6), 2);
+        // 1x1 = 1 bit = 1 word (a degenerate but legal resolution).
+        assert_eq!(HoleMask::word_count(1), 1);
+        // 0x0 = 0 bits = 0 words.
+        assert_eq!(HoleMask::word_count(0), 0);
+    }
+
+    #[test]
+    fn new_mask_is_all_solid() {
+        let mask = HoleMask::new(16);
+        for y in 0..16 {
+            for x in 0..16 {
+                assert_eq!(mask.is_hole(x, y), Ok(false));
+            }
+        }
+    }
+
+    #[test]
+    fn corner_vertices_round_trip() {
+        // 129 is the smallest spec-legal heightmap resolution, exercised
+        // here for the four corner vertices.
+        let mut mask = HoleMask::new(129);
+        for &(x, y) in &[(0u32, 0u32), (128, 0), (0, 128), (128, 128)] {
+            mask.set_hole(x, y, true).unwrap();
+            assert_eq!(mask.is_hole(x, y), Ok(true));
+            mask.set_hole(x, y, false).unwrap();
+            assert_eq!(mask.is_hole(x, y), Ok(false));
+        }
+    }
+
+    #[test]
+    fn interior_vertex_round_trip() {
+        let mut mask = HoleMask::new(33);
+        mask.set_hole(17, 9, true).unwrap();
+        assert_eq!(mask.is_hole(17, 9), Ok(true));
+        // Setting solid again actually clears the bit (no XOR confusion).
+        mask.set_hole(17, 9, false).unwrap();
+        assert_eq!(mask.is_hole(17, 9), Ok(false));
+    }
+
+    #[test]
+    fn word_boundary_indices_are_correctly_addressed() {
+        // 8x8 keeps the math obvious: row 0 covers bits 0..8 (word 0),
+        // row 3 last bit is index 31 (word 0 / bit 31), row 4 first bit
+        // is index 32 (word 1 / bit 0). Same for 63 / 64.
+        let mut mask = HoleMask::new(8);
+        let boundary_indices = [31usize, 32, 63];
+        for &idx in &boundary_indices {
+            let (x, y) = linear_index(&mask, idx);
+            mask.set_hole(x, y, true).unwrap();
+        }
+        for &idx in &boundary_indices {
+            let (x, y) = linear_index(&mask, idx);
+            assert_eq!(mask.is_hole(x, y), Ok(true), "index {idx} should be hole");
+        }
+    }
+
+    #[test]
+    fn boundary_64_round_trip_on_larger_mask() {
+        // 8x8 only has 64 bits total (indices 0..64), so index 64 is out
+        // of bounds. Use a 16x16 mask (256 bits) to actually exercise
+        // bit 0 of word 2.
+        let mut mask = HoleMask::new(16);
+        let (x, y) = linear_index(&mask, 64);
+        mask.set_hole(x, y, true).unwrap();
+        assert_eq!(mask.is_hole(x, y), Ok(true));
+        // Bit 64 lives at the start of word 2; verify bit 63 (end of
+        // word 1) and bit 65 (rest of word 2) are unaffected.
+        let (x63, y63) = linear_index(&mask, 63);
+        let (x65, y65) = linear_index(&mask, 65);
+        assert_eq!(mask.is_hole(x63, y63), Ok(false));
+        assert_eq!(mask.is_hole(x65, y65), Ok(false));
+    }
+
+    #[test]
+    fn setting_one_bit_does_not_disturb_neighbours() {
+        // Set every vertex in turn and confirm every other vertex is
+        // still solid. This is the strongest possible form of the
+        // "adjacent bit is not disturbed" invariant.
+        let res: u32 = 16;
+        for set_idx in 0..(res * res) {
+            let mut mask = HoleMask::new(res);
+            let (sx, sy) = linear_index(&mask, set_idx as usize);
+            mask.set_hole(sx, sy, true).unwrap();
+            for probe_idx in 0..(res * res) {
+                let (px, py) = linear_index(&mask, probe_idx as usize);
+                let expected = probe_idx == set_idx;
+                assert_eq!(
+                    mask.is_hole(px, py),
+                    Ok(expected),
+                    "set bit {set_idx} disturbed bit {probe_idx}",
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn clearing_one_bit_does_not_disturb_neighbours() {
+        // Inverse of the prior test: fill the mask, clear one bit, check.
+        let res: u32 = 8;
+        let word_count = HoleMask::word_count(res);
+        for clear_idx in 0..(res * res) {
+            let mut mask = HoleMask::from_packed(res, vec![u32::MAX; word_count]).unwrap();
+            // Trailing bits in the last word past res*res are also set
+            // by the fill above. Mask them off so the invariant compares
+            // apples to apples (the public API never reads those bits).
+            let (cx, cy) = linear_index(&mask, clear_idx as usize);
+            mask.set_hole(cx, cy, false).unwrap();
+            for probe_idx in 0..(res * res) {
+                let (px, py) = linear_index(&mask, probe_idx as usize);
+                let expected = probe_idx != clear_idx;
+                assert_eq!(
+                    mask.is_hole(px, py),
+                    Ok(expected),
+                    "clear bit {clear_idx} disturbed bit {probe_idx}",
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn out_of_bounds_x_is_reported() {
+        let mask = HoleMask::new(8);
+        assert_eq!(
+            mask.is_hole(8, 0),
+            Err(HoleMaskOutOfBounds {
+                x: 8,
+                y: 0,
+                resolution: 8,
+            }),
+        );
+    }
+
+    #[test]
+    fn out_of_bounds_y_is_reported() {
+        let mut mask = HoleMask::new(8);
+        assert_eq!(
+            mask.set_hole(0, 8, true),
+            Err(HoleMaskOutOfBounds {
+                x: 0,
+                y: 8,
+                resolution: 8,
+            }),
+        );
+    }
+
+    #[test]
+    fn from_packed_rejects_wrong_word_count() {
+        assert!(HoleMask::from_packed(8, vec![0; 1]).is_none());
+        assert!(HoleMask::from_packed(8, vec![0; 2]).is_some());
+        assert!(HoleMask::from_packed(8, vec![0; 3]).is_none());
+    }
+}

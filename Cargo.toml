@@ -57,6 +57,7 @@ members = [
     "crates/acacia-light2d",
     "crates/acacia-collections",
     "crates/acacia-navigation",
+    "crates/acacia-terrain",
     "samples/sprite-core",
     "crates/acacia-net",
     "crates/acacia-net-derive",
