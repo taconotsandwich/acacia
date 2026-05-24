@@ -59,6 +59,8 @@ public static class TimelineRegistry
     /// <summary>
     /// Remove every registration. Intended for test isolation; calling this in production
     /// strands every active <see cref="TimelinePlayer"/> whose tracks reference unregistered ids.
+    /// Internal because production code has no legitimate reason to clear the built-in
+    /// binder factory table; tests reach it through <c>InternalsVisibleTo</c>.
     /// </summary>
-    public static void Reset() => _factories.Clear();
+    internal static void Reset() => _factories.Clear();
 }
