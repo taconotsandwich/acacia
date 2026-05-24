@@ -63,7 +63,7 @@ pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
 pub use clipmap::{
     compute_clipmap_state, ring_vertex_positions, snap_to_grid, ClipmapRingInstance, ClipmapState,
 };
-pub use components::{StreamingConfig, Terrain, TerrainTile, TileState};
+pub use components::{StreamingConfig, Terrain, TerrainTile, TexelRect, TileState};
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
