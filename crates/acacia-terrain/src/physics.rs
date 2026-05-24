@@ -283,6 +283,20 @@ enum ColliderActionKind {
     /// marker are left untouched so other systems observing the
     /// tile do not see a transient teardown.
     Rebuild(Collider),
+    /// Stroke-end latch is set but the rebuild inputs are no longer
+    /// resolvable (handle evicted, parent missing, terrain data
+    /// dropped). Clear the latch anyway so the persistence side
+    /// stops re-encoding and spawning write threads every tick. A
+    /// future stroke will re-set the latch once the tile data is
+    /// live again.
+    ///
+    /// We pick the "clear immediately" policy over a retry-with-cap
+    /// because the failure modes are all "the world moved on": the
+    /// tile got evicted between persistence and physics, the parent
+    /// terrain despawned, etc. Retrying a few more ticks is unlikely
+    /// to make the inputs reappear; if they DO reappear the next
+    /// stroke will latch again naturally.
+    ClearStaleRebuildLatch,
     Remove,
 }
 
@@ -320,6 +334,30 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                     work.push(ColliderAction {
                         entity: *entity,
                         kind: ColliderActionKind::Rebuild(collider),
+                    });
+                } else {
+                    // The latch is set but we cannot rebuild — the
+                    // tile's data handle / parent terrain is no
+                    // longer resolvable. Without this branch the
+                    // latch would stay set forever and the
+                    // persistence system would re-encode + spawn a
+                    // fresh write thread every tick (a thread spawn
+                    // storm against a tile we can't actually rebuild).
+                    // Clear the latch so the pipeline returns to
+                    // steady state. Logged at warn so the editor
+                    // surfaces the misordering if it ever happens
+                    // outside the eviction race.
+                    tracing::warn!(
+                        "sync_terrain_colliders_system: clearing stale \
+                         pending_collider_rebuild latch on tile {:?} — \
+                         tile data, parent, or terrain handle is no longer \
+                         resolvable (likely evicted between persistence and \
+                         physics phases)",
+                        tile.coord,
+                    );
+                    work.push(ColliderAction {
+                        entity: *entity,
+                        kind: ColliderActionKind::ClearStaleRebuildLatch,
                     });
                 }
             } else if !should_have_collider && has_marker {
@@ -421,6 +459,14 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             // Clear the latch so subsequent ticks don't keep
             // rebuilding the collider until another stroke flips
             // it back on.
+            if let Some(mut tile) = world.get_component::<TerrainTile>(action.entity).cloned() {
+                tile.pending_collider_rebuild = false;
+                world.add_component(action.entity, tile);
+            }
+        }
+        ColliderActionKind::ClearStaleRebuildLatch => {
+            // Just clear the latch — no collider work. See the
+            // `ClearStaleRebuildLatch` doc-comment for the rationale.
             if let Some(mut tile) = world.get_component::<TerrainTile>(action.entity).cloned() {
                 tile.pending_collider_rebuild = false;
                 world.add_component(action.entity, tile);
@@ -904,5 +950,165 @@ mod tests {
         // Filter is preserved on the data side for tooling /
         // round-trip purposes.
         assert_eq!(data.collision_groups_filter, 0b0101);
+    }
+
+    // ---------------------------------------------------------------
+    // pending_collider_rebuild stale-latch clearing (Bug #1)
+    // ---------------------------------------------------------------
+    //
+    // Regression for the latch retention bug: if an `Active` tile has
+    // `pending_collider_rebuild == true` but `build_collider_for_tile`
+    // returns `None` (e.g. the tile data handle was evicted between
+    // the persistence and physics phases), the physics sync used to
+    // silently skip the tile, leaving the latch set forever. The
+    // persistence system would then re-encode and spawn a fresh
+    // write thread every tick — a thread spawn storm against a tile
+    // we cannot actually rebuild.
+    //
+    // The fix is `ColliderActionKind::ClearStaleRebuildLatch`: when
+    // the rebuild inputs are unresolvable we still consume the latch.
+
+    use acacia_core::AssetId;
+    use acacia_ecs::hierarchy::Parent;
+    use acacia_loader::Handle;
+
+    use crate::components::StreamingConfig;
+
+    fn register_terrain_components(world: &mut World) {
+        world.register_component::<Terrain>("Terrain");
+        world.register_component::<TerrainTile>("TerrainTile");
+        world.register_component::<TerrainCollider>("TerrainCollider");
+        world.register_component::<Collider>("Collider");
+        world.register_component::<ColliderProps>("ColliderProps");
+        world.register_component::<Layers>("Layers");
+        world.register_component::<LocalTransform>("LocalTransform");
+        world.register_component::<Parent>("Parent");
+    }
+
+    fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
+        let data = TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: 4,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            splatmap_resolution: 4,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let handle = Handle::<TerrainData>::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(data);
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Terrain {
+                terrain_data: handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 64.0,
+                world_origin_xz: glam::Vec2::ZERO,
+                streaming_config: StreamingConfig::default(),
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+            },
+        );
+        entity
+    }
+
+    /// Bug #1 regression: a tile whose `tile_data` handle no longer
+    /// resolves (e.g. evicted to `Missing` between the persistence
+    /// and physics phases) clears the `pending_collider_rebuild`
+    /// latch on the *first* sync tick. Without this guarantee the
+    /// persistence side would re-encode and spawn a write thread
+    /// every tick forever.
+    #[test]
+    fn stale_rebuild_latch_is_cleared_when_tile_data_unresolvable() {
+        let mut world = World::new();
+        register_terrain_components(&mut world);
+        let parent = spawn_terrain_with_loaded_data(&mut world);
+        let tile_entity = world.spawn();
+
+        // Build a handle that resolves to `None` (mirrors the
+        // eviction race: the tile data was loaded, then dropped
+        // between systems). `set_missing` clears the inner data.
+        let handle = Handle::<TerrainTileData>::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
+        handle.set_missing();
+        assert!(
+            handle.get().is_none(),
+            "fixture invariant: handle.get() must be None",
+        );
+
+        // The tile carries the marker (a prior tick installed the
+        // collider) AND the latch (the upload system flushed a
+        // dirty region this stroke).
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                coord: UVec2::ZERO,
+                state: TileState::Active,
+                tile_data: Some(handle),
+                dirty_region: None,
+                pending_collider_rebuild: true,
+                target_mip: 0,
+            },
+        );
+        world.add_component(tile_entity, Parent(parent));
+        world.add_component(tile_entity, TerrainCollider);
+
+        // One sync tick is enough — the stale latch must be cleared.
+        sync_terrain_colliders_system(&mut world);
+
+        let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert!(
+            !tile.pending_collider_rebuild,
+            "stale pending_collider_rebuild latch should be cleared even when \
+             build_collider_for_tile returns None — otherwise the persistence \
+             side spawns a write thread every tick forever",
+        );
+    }
+
+    /// A second redundant sync tick is a no-op once the latch has
+    /// been cleared by the prior tick — guards against a regression
+    /// where a stray latch reappears.
+    #[test]
+    fn cleared_stale_latch_stays_cleared_across_subsequent_ticks() {
+        let mut world = World::new();
+        register_terrain_components(&mut world);
+        let parent = spawn_terrain_with_loaded_data(&mut world);
+        let tile_entity = world.spawn();
+
+        let handle = Handle::<TerrainTileData>::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
+        handle.set_missing();
+
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                coord: UVec2::ZERO,
+                state: TileState::Active,
+                tile_data: Some(handle),
+                dirty_region: None,
+                pending_collider_rebuild: true,
+                target_mip: 0,
+            },
+        );
+        world.add_component(tile_entity, Parent(parent));
+        world.add_component(tile_entity, TerrainCollider);
+
+        sync_terrain_colliders_system(&mut world);
+        sync_terrain_colliders_system(&mut world);
+        sync_terrain_colliders_system(&mut world);
+
+        let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert!(!tile.pending_collider_rebuild);
     }
 }
