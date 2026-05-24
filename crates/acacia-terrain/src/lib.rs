@@ -56,6 +56,7 @@ pub mod pipeline;
 pub mod plugin;
 pub mod query;
 pub mod render;
+pub mod render_plugin;
 pub mod render_resources;
 pub mod stored;
 pub mod streaming;
@@ -85,6 +86,7 @@ pub use render::{
     TerrainGBufferFeature, TerrainShadowFeature, TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS,
     TERRAIN_SHADOW_PASS,
 };
+pub use render_plugin::TerrainRenderPlugin;
 pub use render_resources::{
     prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
 };

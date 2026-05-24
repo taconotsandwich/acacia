@@ -420,6 +420,11 @@ fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_material::UnlitPlugin);
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
+    // `TerrainRenderPlugin` follows `RenderGraphPlugin` (for the
+    // `RenderPipeline` resource) and `GpuPlugin` (for `GpuDevice`).
+    // It registers the GBuffer/shadow/debug render features and the
+    // `EarlyUpdate` lazy GPU-pipeline init system.
+    app.add_plugin(acacia_terrain::TerrainRenderPlugin);
     app.add_plugin(acacia_ui::UiPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
 }
