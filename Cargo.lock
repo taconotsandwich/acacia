@@ -416,6 +416,8 @@ dependencies = [
  "acacia-gpu",
  "acacia-node",
  "acacia-render",
+ "bytemuck",
+ "half",
  "wgpu",
 ]
 

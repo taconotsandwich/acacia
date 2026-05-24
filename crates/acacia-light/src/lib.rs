@@ -4,6 +4,7 @@
 //! lighting-focused public Rust entrypoint.
 
 pub mod ibl_brdf_lut;
+pub mod ibl_prefilter;
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
@@ -14,6 +15,7 @@ pub use acacia_render::{
     register_spot_light_descriptor,
 };
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
+pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 
 /// Registers light components and their node serialization descriptors.
 ///
