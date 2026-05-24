@@ -60,6 +60,7 @@ members = [
     "crates/acacia-terrain",
     "crates/acacia-terrain-import",
     "samples/sprite-core",
+    "samples/terrain-core",
     "crates/acacia-net",
     "crates/acacia-net-derive",
 ]

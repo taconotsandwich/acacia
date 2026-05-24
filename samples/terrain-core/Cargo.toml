@@ -1,0 +1,18 @@
+[package]
+name = "acacia-terrain-core-sample"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "acacia-terrain-core"
+path = "src/main.rs"
+
+[dependencies]
+acacia-app = { path = "../../crates/acacia-app" }
+acacia-core = { path = "../../crates/acacia-core" }
+acacia-ecs = { path = "../../crates/acacia-ecs" }
+acacia-loader = { path = "../../crates/acacia-loader" }
+acacia-physics = { path = "../../crates/acacia-physics" }
+acacia-render = { path = "../../crates/acacia-render" }
+acacia-terrain = { path = "../../crates/acacia-terrain" }
+glam = { workspace = true }

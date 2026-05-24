@@ -974,6 +974,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-terrain-core-sample"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-physics",
+ "acacia-render",
+ "acacia-terrain",
+ "glam 0.30.10",
+]
+
+[[package]]
 name = "acacia-terrain-import"
 version = "0.1.0"
 dependencies = [
