@@ -23,9 +23,8 @@
 use acacia_app::{App, Plugin};
 use acacia_render::RenderPipeline;
 
-use crate::render::{
-    TerrainDebugLodFeature, TerrainDebugSettings, TerrainGBufferFeature, TerrainShadowFeature,
-};
+use crate::debug::TerrainDebugSettings;
+use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
 use crate::render_resources::register_lazy_init_system;
 
 /// Plugin that installs terrain rendering into the engine. Split

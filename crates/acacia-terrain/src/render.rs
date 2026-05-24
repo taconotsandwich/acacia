@@ -43,6 +43,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use wgpu::TextureFormat;
 
+use crate::debug::TerrainDebugSettings;
 use crate::render_resources::TerrainRenderResources;
 
 /// Render-target attachment names used by the terrain features.
@@ -180,26 +181,8 @@ impl RenderFeature for TerrainShadowFeature {
     }
 }
 
-/// Resource controlling the optional debug LOD-color overlay.
-///
-/// Absent or `lod_overlay == false` means the
-/// [`TerrainDebugLodFeature`] feature short-circuits in
-/// `is_active`, so a release build never executes the debug
-/// pipeline by accident.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct TerrainDebugSettings {
-    /// When `true`, render the LOD-color overlay over the
-    /// swapchain output. Spec §15 "regression snapshot": each LOD
-    /// ring is drawn in a distinct colour band so geometry seams
-    /// pop out visually. The pixel-exact reference snapshot lives
-    /// outside the crate (manual capture per spec verification
-    /// boundary).
-    pub lod_overlay: bool,
-}
-
-impl acacia_ecs::Resource for TerrainDebugSettings {}
-
-/// LOD-color debug overlay.
+/// LOD-color debug overlay. Toggled by
+/// [`crate::debug::TerrainDebugSettings`].
 #[derive(Debug, Default)]
 pub struct TerrainDebugLodFeature;
 

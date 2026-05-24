@@ -48,6 +48,7 @@ pub mod blend;
 pub mod clipmap;
 pub mod components;
 pub mod data;
+pub mod debug;
 pub mod hole_mask;
 pub mod layer;
 pub mod loader;
@@ -69,6 +70,7 @@ pub use clipmap::{
 };
 pub use components::{StreamingConfig, Terrain, TerrainTile, TexelRect, TileState};
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
+pub use debug::TerrainDebugSettings;
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 pub use loader::TerrainDataLoader;
@@ -82,9 +84,8 @@ pub use query::{
     sample_normal_central_difference, sample_terrain_height_world_xz, TileSampleData,
 };
 pub use render::{
-    resources as render_resource_names, TerrainDebugLodFeature, TerrainDebugSettings,
-    TerrainGBufferFeature, TerrainShadowFeature, TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS,
-    TERRAIN_SHADOW_PASS,
+    resources as render_resource_names, TerrainDebugLodFeature, TerrainGBufferFeature,
+    TerrainShadowFeature, TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS,
 };
 pub use render_plugin::TerrainRenderPlugin;
 pub use render_resources::{
