@@ -456,6 +456,7 @@ mod tests {
             terrain_data: handle,
             grid_size: UVec2::new(2, 2),
             tile_world_size: 256.0,
+            world_origin_xz: glam::Vec2::ZERO,
             streaming_config: crate::components::StreamingConfig::default(),
             clipmap_levels: 6,
             clipmap_base_resolution: 64,

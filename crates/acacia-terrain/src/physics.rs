@@ -228,11 +228,21 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
 /// The collider expects to be transformed by this position; the
 /// physics-sync system / node-tree system places a `LocalTransform`
 /// on the tile entity using this value.
-pub fn tile_collider_origin(coord: UVec2, tile_world_size: f32) -> Vec3 {
+///
+/// `world_origin_xz` is the parent terrain's
+/// [`Terrain::world_origin_xz`] field — added so a terrain placed
+/// away from the world origin (e.g. centered, or side-by-side with
+/// other terrains) gets its colliders at the right world position.
+/// Pass `glam::Vec2::ZERO` for the legacy / single-terrain case.
+pub fn tile_collider_origin(
+    coord: UVec2,
+    tile_world_size: f32,
+    world_origin_xz: glam::Vec2,
+) -> Vec3 {
     Vec3::new(
-        coord.x as f32 * tile_world_size,
+        world_origin_xz.x + coord.x as f32 * tile_world_size,
         0.0,
-        coord.y as f32 * tile_world_size,
+        world_origin_xz.y + coord.y as f32 * tile_world_size,
     )
 }
 
@@ -406,8 +416,17 @@ mod tests {
 
     #[test]
     fn tile_collider_origin_translates_by_grid_coord() {
-        let origin = tile_collider_origin(UVec2::new(3, 2), 128.0);
+        let origin = tile_collider_origin(UVec2::new(3, 2), 128.0, glam::Vec2::ZERO);
         assert_eq!(origin, Vec3::new(384.0, 0.0, 256.0));
+    }
+
+    #[test]
+    fn tile_collider_origin_includes_terrain_world_origin() {
+        // World-origin offset must add to the tile's per-coord
+        // position; otherwise a terrain placed at (100, 50) would
+        // have colliders at (0..n*tile_size, 0..n*tile_size).
+        let origin = tile_collider_origin(UVec2::new(3, 2), 128.0, glam::Vec2::new(100.0, 50.0));
+        assert_eq!(origin, Vec3::new(100.0 + 384.0, 0.0, 50.0 + 256.0));
     }
 
     #[test]

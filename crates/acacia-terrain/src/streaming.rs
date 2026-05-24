@@ -253,7 +253,7 @@ fn enforce_memory_budget(
         if tile.state != TileState::Active {
             continue;
         }
-        let centre = tile_centre_xz(tile.coord, terrain.tile_world_size);
+        let centre = tile_centre_xz(tile.coord, terrain.tile_world_size, terrain.world_origin_xz);
         let distance = camera_tile_xz_distance(camera_world, centre);
         active.push((*child, distance));
     }
@@ -305,12 +305,13 @@ fn apply_transitions_for_terrain(
     };
 
     let tile_world_size = terrain.tile_world_size;
+    let world_origin_xz = terrain.world_origin_xz;
     let config = terrain.streaming_config;
     let pending: Vec<(Entity, TileTransition)> = children
         .iter()
         .filter_map(|child| {
             let tile = world.get_component::<TerrainTile>(*child)?;
-            let centre = tile_centre_xz(tile.coord, tile_world_size);
+            let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
             let distance = camera_tile_xz_distance(camera_world, centre);
             let handle_state = tile
                 .tile_data
@@ -375,7 +376,7 @@ fn apply_transition(
     world.add_component(entity, next);
 }
 
-fn tile_centre_xz(coord: UVec2, tile_world_size: f32) -> (f32, f32) {
+fn tile_centre_xz(coord: UVec2, tile_world_size: f32, world_origin_xz: glam::Vec2) -> (f32, f32) {
     // Defensive: the loader validates `tile_world_size > 0`, but the
     // ECS path takes `Terrain` from any source (including direct
     // construction in tests / runtime code that bypasses the loader).
@@ -392,8 +393,8 @@ fn tile_centre_xz(coord: UVec2, tile_world_size: f32) -> (f32, f32) {
     };
     let half = safe_size * 0.5;
     (
-        coord.x as f32 * safe_size + half,
-        coord.y as f32 * safe_size + half,
+        world_origin_xz.x + coord.x as f32 * safe_size + half,
+        world_origin_xz.y + coord.y as f32 * safe_size + half,
     )
 }
 
@@ -416,10 +417,28 @@ mod tests {
             terrain_data: Handle::<TerrainData>::new(AssetId::new()),
             grid_size: grid,
             tile_world_size,
+            world_origin_xz: glam::Vec2::ZERO,
             streaming_config: config,
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
         }
+    }
+
+    #[test]
+    fn tile_centre_xz_translates_by_world_origin() {
+        // Tile (0,0) of a 64m-tile-size terrain placed at world
+        // (100, 50) has its centre at (100 + 32, 50 + 32) =
+        // (132, 82), not (32, 32).
+        let centre = tile_centre_xz(UVec2::ZERO, 64.0, glam::Vec2::new(100.0, 50.0));
+        assert_eq!(centre, (132.0, 82.0));
+    }
+
+    #[test]
+    fn tile_centre_xz_at_origin_matches_legacy_behaviour() {
+        // Back-compat: world_origin = ZERO should produce the same
+        // result as the pre-origin code (coord * tile_size + half).
+        let centre = tile_centre_xz(UVec2::new(3, 2), 128.0, glam::Vec2::ZERO);
+        assert_eq!(centre, (3.0 * 128.0 + 64.0, 2.0 * 128.0 + 64.0));
     }
 
     fn register(world: &mut World) {
@@ -707,6 +726,7 @@ mod tests {
             terrain_data: handle,
             grid_size: grid,
             tile_world_size,
+            world_origin_xz: glam::Vec2::ZERO,
             streaming_config: StreamingConfig {
                 load_distance: 100_000.0,
                 hysteresis_margin: 10_000.0,

@@ -70,11 +70,16 @@ pub extern "C" fn acacia_terrain_sample_height(
         // active children. This is O(children) per call; for a
         // typical 2x2 to 8x8 grid this is well under a microsecond.
         let active_tiles = collect_active_tile_data(world, e);
+        // Translate from world space into the terrain's local
+        // coordinate frame so a terrain placed anywhere on the
+        // world plane samples correctly.
+        let local_x = world_x - terrain.world_origin_xz.x;
+        let local_z = world_z - terrain.world_origin_xz.y;
         sample_terrain_height_world_xz(
             terrain.grid_size,
             terrain.tile_world_size,
             terrain_data.height_range,
-            (world_x, world_z),
+            (local_x, local_z),
             |coord| {
                 let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
                 Some(TileSampleData {
@@ -339,6 +344,7 @@ mod tests {
                 terrain_data: data_handle,
                 grid_size: UVec2::new(1, 1),
                 tile_world_size: 4.0,
+                world_origin_xz: glam::Vec2::ZERO,
                 streaming_config: StreamingConfig {
                     load_distance: 1_000.0,
                     hysteresis_margin: 100.0,
@@ -489,6 +495,51 @@ mod tests {
         let entity = FfiEntity::from(terrain_entity);
         let count = acacia_terrain_get_layer_count(entity);
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn sample_height_respects_terrain_world_origin() {
+        // Place the terrain at world (100, 50). The flat tile then
+        // covers world XZ [100, 104] x [50, 54]. Sampling at world
+        // (102, 52) — the terrain-local centre — should still
+        // return ~50.0 (the midpoint value). Sampling at (2, 2)
+        // (the OLD interpretation) should now return the sentinel.
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = world.spawn();
+        let data_handle = Handle::<TerrainData>::new(AssetId::new());
+        data_handle.set_loading();
+        data_handle.set_loaded(flat_terrain_data());
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: data_handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 4.0,
+                world_origin_xz: glam::Vec2::new(100.0, 50.0),
+                streaming_config: StreamingConfig {
+                    load_distance: 1_000.0,
+                    hysteresis_margin: 100.0,
+                    memory_budget_mb: 0,
+                },
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+            },
+        );
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        // In-bounds at world (102, 52) -> terrain-local (2, 2) ->
+        // midpoint of the flat tile.
+        let in_bounds = acacia_terrain_sample_height(entity, 102.0, 52.0);
+        assert!(
+            (in_bounds - 50.0).abs() < 0.1,
+            "expected ~50, got {in_bounds}",
+        );
+        // Out-of-bounds at world (2, 2) -> terrain-local (-98, -48) ->
+        // sentinel because the sampler rejects negative local coords.
+        let out_of_bounds = acacia_terrain_sample_height(entity, 2.0, 2.0);
+        assert_eq!(out_of_bounds, HOLE_SENTINEL_HEIGHT);
     }
 
     #[test]

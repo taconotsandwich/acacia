@@ -213,6 +213,7 @@ mod tests {
                 terrain_data: Handle::<TerrainData>::new(AssetId::new()),
                 grid_size: grid,
                 tile_world_size,
+                world_origin_xz: glam::Vec2::ZERO,
                 streaming_config: StreamingConfig {
                     load_distance: 1_000.0,
                     hysteresis_margin: 100.0,

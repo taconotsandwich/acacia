@@ -49,6 +49,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
         terrain_data: handle,
         grid_size: grid,
         tile_world_size,
+        world_origin_xz: glam::Vec2::ZERO,
         streaming_config: StreamingConfig {
             load_distance: 100_000.0,
             hysteresis_margin: 10_000.0,

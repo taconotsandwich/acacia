@@ -40,6 +40,15 @@ pub struct Terrain {
     pub grid_size: UVec2,
     /// Cached copy of [`TerrainData::tile_world_size`].
     pub tile_world_size: f32,
+    /// World-space XZ offset for the `(0, 0)` tile corner. Defaults
+    /// to `Vec2::ZERO` so existing scenes keep their behaviour;
+    /// authors can move a terrain anywhere on the world plane (e.g.
+    /// place two terrains side-by-side or center a terrain on the
+    /// origin) without touching the streaming / physics / sampling
+    /// math — every world-coordinate consumer subtracts (for
+    /// streaming + sampling) or adds (for physics + rendering) this
+    /// offset internally.
+    pub world_origin_xz: glam::Vec2,
     /// Streaming distances and memory budget.
     pub streaming_config: StreamingConfig,
     /// Number of clipmap LOD rings (spec default: 6).

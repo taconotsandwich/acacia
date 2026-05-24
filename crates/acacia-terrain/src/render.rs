@@ -247,7 +247,7 @@ fn draw_terrain_passes(
 
         // Build per-frame uniform.
         let frame = TerrainFrameUniform {
-            origin: [0.0, 0.0],
+            origin: terrain.world_origin_xz.to_array(),
             tile_world_size: terrain.tile_world_size,
             base_resolution: terrain.clipmap_base_resolution as f32,
             height_min: terrain_data.height_range.0,
