@@ -1,18 +1,40 @@
-use std::time::Instant;
-
 use acacia_ecs::Resource;
+
+#[cfg(not(target_arch = "wasm32"))]
+type ClockInstant = std::time::Instant;
+
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+struct ClockInstant(f64);
+
+#[cfg(target_arch = "wasm32")]
+impl ClockInstant {
+    fn now() -> Self {
+        Self(js_sys::Date::now() * 0.001)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
+    now.duration_since(earlier).as_secs_f64()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
+    (now.0 - earlier.0).max(0.0)
+}
 
 pub struct Time {
     delta_secs: f32,
     total_secs: f64,
     frame_count: u64,
-    first_instant: Instant,
-    last_instant: Instant,
+    first_instant: ClockInstant,
+    last_instant: ClockInstant,
 }
 
 impl Time {
     pub fn new() -> Self {
-        let now = Instant::now();
+        let now = ClockInstant::now();
         Self {
             delta_secs: 0.0,
             total_secs: 0.0,
@@ -23,10 +45,9 @@ impl Time {
     }
 
     pub fn update(&mut self) {
-        let now = Instant::now();
-        let elapsed = now.duration_since(self.last_instant);
-        self.delta_secs = elapsed.as_secs_f32();
-        self.total_secs = now.duration_since(self.first_instant).as_secs_f64();
+        let now = ClockInstant::now();
+        self.delta_secs = seconds_since(now, self.last_instant) as f32;
+        self.total_secs = seconds_since(now, self.first_instant);
         self.frame_count += 1;
         self.last_instant = now;
     }

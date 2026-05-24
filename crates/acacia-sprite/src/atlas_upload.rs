@@ -174,8 +174,7 @@ pub fn upload_image(
 /// to walking the world.
 pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World) {
     // Bail out if GPU isn't initialised (headless tests).
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<TextureStore>().is_none()
+    if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<TextureStore>().is_none()
     {
         return;
     }

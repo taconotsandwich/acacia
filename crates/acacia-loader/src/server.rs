@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_core::{Asset, AssetId, AssetTypeId};
 use acacia_ecs::Resource;
-use dashmap::{DashMap, mapref::entry::Entry};
+use dashmap::{mapref::entry::Entry, DashMap};
 
 use crate::catalog::{ComposableCatalog, GroupDescriptor, GroupId};
 use crate::error::AssetError;
@@ -2217,11 +2217,9 @@ uncompressed_size = 2
 
         let events = server.drain_events();
         assert!(!events.is_empty());
-        assert!(
-            events
-                .iter()
-                .any(|e| matches!(e, AssetEvent::Loaded { id: eid, .. } if *eid == id))
-        );
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, AssetEvent::Loaded { id: eid, .. } if *eid == id)));
     }
 
     #[test]
@@ -2617,12 +2615,10 @@ keys = ["child.txt"]
         }
 
         assert_eq!(handle.state(), HandleState::Loaded);
-        assert!(
-            server
-                .drain_events()
-                .iter()
-                .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == parent_id))
-        );
+        assert!(server
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == parent_id)));
     }
 
     #[test]
@@ -2674,11 +2670,9 @@ keys = ["child.unknown"]
         assert!(server.get_untyped_handle(child_id).is_none());
 
         let events = server.drain_events();
-        assert!(
-            events
-                .iter()
-                .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id))
-        );
+        assert!(events
+            .iter()
+            .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id)));
     }
 
     #[test]
@@ -2755,12 +2749,10 @@ keys = ["child.txt"]
             parent.error().as_deref(),
             Some(AssetError::NotFound(_))
         ));
-        assert!(
-            server
-                .drain_events()
-                .iter()
-                .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id))
-        );
+        assert!(server
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id)));
     }
 
     #[test]

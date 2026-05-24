@@ -93,6 +93,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-profiler",
+ "js-sys",
  "serde",
  "tempfile",
  "thiserror 2.0.18",

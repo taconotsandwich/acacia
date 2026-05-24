@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use acacia_core::AssetId;
 use acacia_ecs::{Event, Resource};
 
@@ -60,7 +58,7 @@ impl Event for MemoryPressureEvent {}
 
 struct PoolEntry {
     id: AssetId,
-    entered_at: Instant,
+    entered_order: u64,
     size_bytes: u32,
     priority: PriorityTier,
 }
@@ -71,6 +69,7 @@ struct PoolEntry {
 pub struct LruPool {
     entries: Vec<PoolEntry>,
     total_bytes: u64,
+    next_order: u64,
 }
 
 impl LruPool {
@@ -84,9 +83,11 @@ impl LruPool {
             return;
         }
         self.total_bytes += size_bytes as u64;
+        let entered_order = self.next_order;
+        self.next_order = self.next_order.wrapping_add(1);
         self.entries.push(PoolEntry {
             id,
-            entered_at: Instant::now(),
+            entered_order,
             size_bytes,
             priority,
         });
@@ -123,11 +124,11 @@ impl LruPool {
             return Vec::new();
         }
 
-        // Sort by (priority ASC, entered_at ASC) so lowest priority + oldest are first.
+        // Sort by (priority ASC, insertion order ASC) so lowest priority + oldest are first.
         self.entries.sort_by(|a, b| {
             a.priority
                 .cmp(&b.priority)
-                .then(a.entered_at.cmp(&b.entered_at))
+                .then(a.entered_order.cmp(&b.entered_order))
         });
 
         let mut evicted = Vec::new();
@@ -258,8 +259,6 @@ mod tests {
         let newer = AssetId::new();
 
         pool.insert(older, 100, PriorityTier::Normal);
-        // Small delay so timestamps differ.
-        std::thread::sleep(std::time::Duration::from_millis(1));
         pool.insert(newer, 100, PriorityTier::Normal);
 
         // Budget = 100 -> evict one. Older goes first.

@@ -10,7 +10,8 @@ use crate::error::AssetError;
 const GROUP_MAGIC: [u8; 4] = *b"AGRP";
 const GROUP_VERSION: u32 = 1;
 const GROUP_FILE_HEADER_LEN: usize = 13;
-const GROUP_RECORD_HEADER_LEN: usize = 20;
+const GROUP_COMPACT_RECORD_HEADER_LEN: usize = 20;
+const GROUP_TABLE_RECORD_LEN: usize = 32;
 
 fn compression_tag(compression: Compression) -> u8 {
     match compression {
@@ -39,12 +40,30 @@ fn read_u32_le(data: &[u8], offset: usize, source: &str) -> Result<u32, AssetErr
     Ok(u32::from_le_bytes(bytes))
 }
 
-fn extract_group_entry_bytes(
+fn read_u64_le(data: &[u8], offset: usize, source: &str) -> Result<u64, AssetError> {
+    let end = offset.checked_add(8).ok_or_else(|| {
+        AssetError::Provider(format!("offset {offset} overflows while reading {source}"))
+    })?;
+    if end > data.len() {
+        return Err(AssetError::Provider(format!(
+            "offset {}..{} out of bounds for {} (len {})",
+            offset,
+            end,
+            source,
+            data.len()
+        )));
+    }
+
+    let mut bytes = [0u8; 8];
+    bytes.copy_from_slice(&data[offset..end]);
+    Ok(u64::from_le_bytes(bytes))
+}
+
+fn validate_group_header(
     group: &GroupDescriptor,
-    entry: &CatalogEntry,
     data: &[u8],
     source: &str,
-) -> Result<Vec<u8>, AssetError> {
+) -> Result<u32, AssetError> {
     if data.len() < GROUP_FILE_HEADER_LEN {
         return Err(AssetError::Provider(format!(
             "group file {} is too short: {} bytes",
@@ -77,6 +96,15 @@ fn extract_group_entry_bytes(
         )));
     }
 
+    read_u32_le(data, 8, source)
+}
+
+fn extract_compact_group_entry_bytes(
+    group: &GroupDescriptor,
+    entry: &CatalogEntry,
+    data: &[u8],
+    source: &str,
+) -> Result<Vec<u8>, AssetError> {
     let entry_offset = usize::try_from(entry.offset).map_err(|_| {
         AssetError::Provider(format!(
             "entry offset {} cannot be represented for {}",
@@ -87,7 +115,7 @@ fn extract_group_entry_bytes(
         .checked_add(entry_offset)
         .ok_or_else(|| AssetError::Provider(format!("entry offset overflows for {source}")))?;
     let record_header_end = record_start
-        .checked_add(GROUP_RECORD_HEADER_LEN)
+        .checked_add(GROUP_COMPACT_RECORD_HEADER_LEN)
         .ok_or_else(|| AssetError::Provider(format!("record header overflows for {source}")))?;
     if record_header_end > data.len() {
         return Err(AssetError::Provider(format!(
@@ -141,6 +169,133 @@ fn extract_group_entry_bytes(
     }
 
     Ok(decoded)
+}
+
+fn extract_table_group_entry_bytes(
+    group: &GroupDescriptor,
+    entry: &CatalogEntry,
+    data: &[u8],
+    source: &str,
+    asset_count: u32,
+) -> Result<Vec<u8>, AssetError> {
+    let record_count = usize::try_from(asset_count).map_err(|_| {
+        AssetError::Provider(format!(
+            "asset count {asset_count} cannot be represented for {source}"
+        ))
+    })?;
+    let record_table_size = record_count
+        .checked_mul(GROUP_TABLE_RECORD_LEN)
+        .ok_or_else(|| AssetError::Provider(format!("record table size overflows for {source}")))?;
+    let records_end = GROUP_FILE_HEADER_LEN
+        .checked_add(record_table_size)
+        .ok_or_else(|| {
+            AssetError::Provider(format!("record table range overflows for {source}"))
+        })?;
+    if records_end > data.len() {
+        return Err(AssetError::Provider(format!(
+            "record table {}..{} out of bounds for {} (len {})",
+            GROUP_FILE_HEADER_LEN,
+            records_end,
+            source,
+            data.len()
+        )));
+    }
+
+    let mut matching_record_start = None;
+    for index in 0..record_count {
+        let record_start = GROUP_FILE_HEADER_LEN + index * GROUP_TABLE_RECORD_LEN;
+        let stored_id = &data[record_start..record_start + 16];
+        if stored_id == entry.asset_id.uuid().as_bytes() {
+            matching_record_start = Some(record_start);
+            break;
+        }
+    }
+
+    let record_start = matching_record_start.ok_or_else(|| {
+        AssetError::Provider(format!(
+            "group file {} has no record for {}",
+            source, entry.asset_id
+        ))
+    })?;
+    let stored_offset = read_u64_le(data, record_start + 16, source)?;
+    if stored_offset != entry.offset {
+        return Err(AssetError::Provider(format!(
+            "record for {} in {} has offset {}, catalog says {}",
+            entry.asset_id, source, stored_offset, entry.offset
+        )));
+    }
+
+    let stored_compressed_size = read_u32_le(data, record_start + 24, source)?;
+    if stored_compressed_size != entry.compressed_size {
+        return Err(AssetError::Provider(format!(
+            "record for {} in {} has compressed size {}, catalog says {}",
+            entry.asset_id, source, stored_compressed_size, entry.compressed_size
+        )));
+    }
+
+    let stored_uncompressed_size = read_u32_le(data, record_start + 28, source)?;
+    if stored_uncompressed_size != entry.uncompressed_size {
+        return Err(AssetError::Provider(format!(
+            "record for {} in {} has uncompressed size {}, catalog says {}",
+            entry.asset_id, source, stored_uncompressed_size, entry.uncompressed_size
+        )));
+    }
+
+    let payload_start = usize::try_from(stored_offset).map_err(|_| {
+        AssetError::Provider(format!(
+            "record for {} in {} has an offset this platform cannot represent",
+            entry.asset_id, source
+        ))
+    })?;
+    if payload_start < records_end {
+        return Err(AssetError::Provider(format!(
+            "record for {} in {} points into the group header or record table",
+            entry.asset_id, source
+        )));
+    }
+    let payload_end = payload_start
+        .checked_add(stored_compressed_size as usize)
+        .ok_or_else(|| AssetError::Provider(format!("payload range overflows for {source}")))?;
+    if payload_end > data.len() {
+        return Err(AssetError::Provider(format!(
+            "payload {}..{} out of bounds for {} (len {})",
+            payload_start,
+            payload_end,
+            source,
+            data.len()
+        )));
+    }
+
+    let decoded = decompress(&data[payload_start..payload_end], group.compression)?;
+    if decoded.len() != entry.uncompressed_size as usize {
+        return Err(AssetError::Provider(format!(
+            "record for {} in {} decoded to {} bytes, catalog says {}",
+            entry.asset_id,
+            source,
+            decoded.len(),
+            entry.uncompressed_size
+        )));
+    }
+
+    Ok(decoded)
+}
+
+fn extract_group_entry_bytes(
+    group: &GroupDescriptor,
+    entry: &CatalogEntry,
+    data: &[u8],
+    source: &str,
+) -> Result<Vec<u8>, AssetError> {
+    let asset_count = validate_group_header(group, data, source)?;
+    match extract_compact_group_entry_bytes(group, entry, data, source) {
+        Ok(decoded) => Ok(decoded),
+        Err(compact_error) => {
+            match extract_table_group_entry_bytes(group, entry, data, source, asset_count) {
+                Ok(decoded) => Ok(decoded),
+                Err(_) => Err(compact_error),
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -496,6 +651,8 @@ impl AsyncAssetProvider for LocalProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_asset::{GroupCompression, GroupFile, GroupPacker};
+
     use crate::catalog::{Compression, GroupId};
 
     fn test_group() -> GroupDescriptor {
@@ -602,6 +759,34 @@ mod tests {
         let provider = LocalProvider::new(&root);
         let result = provider.fetch(&group, &entry).expect("should fetch");
         assert_eq!(result, b"payload");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn local_provider_fetches_table_group_payload() {
+        let root = unique_temp_dir("local-table-fetch");
+        std::fs::create_dir_all(&root).unwrap();
+        let id = AssetId::new();
+        let payload = b"payload".to_vec();
+        let mut packer = GroupPacker::new(GroupCompression::None);
+        packer.add(id, payload.clone());
+        let body = packer.pack();
+        let group_file = GroupFile::from_bytes(&body).expect("parse group");
+        let record = group_file
+            .records()
+            .iter()
+            .find(|record| record.asset_id == id)
+            .expect("record");
+        std::fs::write(root.join("test.bin"), body).unwrap();
+
+        let mut entry = test_entry(id);
+        entry.offset = record.offset;
+        entry.compressed_size = record.compressed_size;
+        entry.uncompressed_size = record.uncompressed_size;
+        let provider = LocalProvider::new(&root);
+        let result = provider.fetch(&test_group(), &entry).expect("should fetch");
+        assert_eq!(result, payload);
 
         let _ = std::fs::remove_dir_all(&root);
     }

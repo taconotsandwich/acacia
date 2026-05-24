@@ -85,10 +85,7 @@ impl SettingsProvider for InputSettings {
 
         // Capture the `[input]` sub-table so apply_to_world can wire the
         // action map into the runtime InputResource.
-        let action_map = table
-            .get("input")
-            .and_then(|v| v.as_table())
-            .cloned();
+        let action_map = table.get("input").and_then(|v| v.as_table()).cloned();
 
         Ok(Self {
             default_scheme,
@@ -229,10 +226,7 @@ path = "Keyboard/W"
         let settings = InputSettings::from_toml_table(&table).unwrap();
         assert_eq!(settings.default_scheme.as_deref(), Some("KeyboardMouse"));
         assert_eq!(settings.log_capacity, 64);
-        let map = settings
-            .action_map
-            .as_ref()
-            .expect("action_map captured");
+        let map = settings.action_map.as_ref().expect("action_map captured");
         assert!(map.contains_key("maps"), "captured [input] block has maps");
     }
 

@@ -12,7 +12,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_sprite::sprite_asset::Sprite;
-use acacia_sprite::{FLAG_FLIP_X, FLAG_FLIP_Y, SpriteRenderer};
+use acacia_sprite::{SpriteRenderer, FLAG_FLIP_X, FLAG_FLIP_Y};
 
 unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     if asset_id_ptr.is_null() {
@@ -246,8 +246,8 @@ mod tests {
     use acacia_ecs::World;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-    use acacia_sprite::SpriteRenderer;
     use acacia_sprite::sprite_asset::Sprite;
+    use acacia_sprite::SpriteRenderer;
 
     fn setup_world() -> World {
         let mut world = World::new();

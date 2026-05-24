@@ -29,8 +29,8 @@ use acacia_gpu::surface::Surface;
 use acacia_gpu::{Extent3d, TextureStore};
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{WindowDescriptor, WindowState};
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
 const DEFAULT_CANVAS_ID: &str = "acacia-canvas";
@@ -150,7 +150,6 @@ fn render_frame(state: &mut EngineState) {
             return;
         }
     };
-
     let texture_handle = if let Some(textures) = state.app.world.get_resource_mut::<TextureStore>()
     {
         let h = textures.import_external(
@@ -209,8 +208,8 @@ fn install_runtime_resources(app: &mut App, gpu: GpuDevice, size: (u32, u32)) {
 }
 
 fn install_gpu_stores(app: &mut App) {
-    use acacia_ecs::Phase;
     use acacia_ecs::system::param::ResMut;
+    use acacia_ecs::Phase;
     use acacia_gpu::{
         bind_group_store::BindGroupStore, blit_queue::BlitQueue, buffer_pool::BufferPool,
         buffer_store::BufferStore, compute_buffer::ComputeBufferRegistry,
@@ -255,7 +254,7 @@ fn install_plugins(app: &mut App) {
     app.add_plugin(acacia_image::ImagePlugin);
     app.add_plugin(acacia_animation::AnimationPlugin);
     app.add_plugin(acacia_render::RenderGraphPlugin);
-    app.add_plugin(acacia_material::UnlitPlugin);
+    install_web_2d_render_pipeline(app);
 
     // 2D group: tilemaps render before sprites, both depend on Camera2D.
     app.add_plugin(acacia_sprite::SpritePlugin);
@@ -265,6 +264,27 @@ fn install_plugins(app: &mut App) {
     app.add_plugin(acacia_sprite::SpriteRenderPlugin);
 
     app.add_exclusive_system(Phase::EarlyUpdate, sync_screen_size_from_window);
+}
+
+fn install_web_2d_render_pipeline(app: &mut App) {
+    use acacia_ecs::Phase;
+
+    if app
+        .world
+        .get_resource::<acacia_render::RenderPipeline>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::RenderPipeline::new());
+    }
+    if app
+        .world
+        .get_resource::<acacia_render::VisibilityBitset>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::VisibilityBitset::new());
+    }
+    app.schedule
+        .add_exclusive_system(Phase::Render, acacia_material::render_pipeline_system);
 }
 
 fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
@@ -543,11 +563,22 @@ async fn build_gpu_and_surface(
     );
 
     let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+    let supported_features = adapter.features();
+    let mut required_features = wgpu::Features::empty();
+    for feature in [
+        wgpu::Features::TEXTURE_COMPRESSION_BC,
+        wgpu::Features::TEXTURE_COMPRESSION_ETC2,
+        wgpu::Features::TEXTURE_COMPRESSION_ASTC,
+    ] {
+        if supported_features.contains(feature) {
+            required_features |= feature;
+        }
+    }
     let (device, queue) = adapter
         .request_device(
             &wgpu::DeviceDescriptor {
                 label: Some("acacia-web"),
-                required_features: wgpu::Features::empty(),
+                required_features,
                 required_limits: limits,
                 ..Default::default()
             },

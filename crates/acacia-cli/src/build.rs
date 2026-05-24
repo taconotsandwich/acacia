@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
-use acacia_loader::BinaryCatalog;
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use acacia_loader::BinaryCatalog;
 use acacia_node::NodeFile;
 
 use crate::error::CliError;
@@ -1595,12 +1595,11 @@ version = "0.1.0"
 
         // Step 1 keys the cache directory by platform profile: the default
         // profile name is `"desktop"`.
-        assert!(
-            ctx.cache_dir
-                .join("desktop")
-                .join(format!("{fixed_id}.bin"))
-                .exists()
-        );
+        assert!(ctx
+            .cache_dir
+            .join("desktop")
+            .join(format!("{fixed_id}.bin"))
+            .exists());
         let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
         let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
         assert!(registry.lookup(fixed_id).is_some());
@@ -2135,30 +2134,22 @@ version = "0.1.0"
 
         assert!(!scripts_dir.join("Acacia.SourceGenerator.dll").exists());
         assert!(!scripts_dir.join("Acacia.SourceGenerator.pdb").exists());
-        assert!(
-            !scripts_dir
-                .join("Acacia.SourceGenerator.deps.json")
-                .exists()
-        );
-        assert!(
-            !scripts_dir
-                .join("Acacia.SourceGenerator.runtimeconfig.json")
-                .exists()
-        );
-        assert!(
-            !scripts_dir
-                .join("Acacia.SourceGenerator.runtimeconfig.dev.json")
-                .exists()
-        );
+        assert!(!scripts_dir
+            .join("Acacia.SourceGenerator.deps.json")
+            .exists());
+        assert!(!scripts_dir
+            .join("Acacia.SourceGenerator.runtimeconfig.json")
+            .exists());
+        assert!(!scripts_dir
+            .join("Acacia.SourceGenerator.runtimeconfig.dev.json")
+            .exists());
 
         assert!(scripts_dir.join("Acacia.Engine.dll").exists());
         assert!(scripts_dir.join("GameAssembly.dll").exists());
         assert!(scripts_dir.join("GameAssembly.runtimeconfig.json").exists());
-        assert!(
-            scripts_dir
-                .join("Acacia.SourceGeneratorRuntime.dll")
-                .exists()
-        );
+        assert!(scripts_dir
+            .join("Acacia.SourceGeneratorRuntime.dll")
+            .exists());
     }
 
     #[test]
@@ -2185,11 +2176,9 @@ version = "0.1.0"
 
         let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
         assert!(bundle_dir.exists());
-        assert!(
-            bundle_dir
-                .join("my-game.app/Contents/MacOS/my-game")
-                .exists()
-        );
+        assert!(bundle_dir
+            .join("my-game.app/Contents/MacOS/my-game")
+            .exists());
         assert!(bundle_dir.join("my-game.app/Contents/Info.plist").exists());
     }
 
@@ -2275,16 +2264,12 @@ version = "0.1.0"
 
         let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
         assert!(bundle_dir.join("my-game-android/settings.gradle").exists());
-        assert!(
-            bundle_dir
-                .join("my-game-android/app/src/main/AndroidManifest.xml")
-                .exists()
-        );
-        assert!(
-            bundle_dir
-                .join("my-game-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so")
-                .exists()
-        );
+        assert!(bundle_dir
+            .join("my-game-android/app/src/main/AndroidManifest.xml")
+            .exists());
+        assert!(bundle_dir
+            .join("my-game-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so")
+            .exists());
     }
 
     #[test]
@@ -2310,18 +2295,14 @@ version = "0.1.0"
         std::fs::write(linked_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
 
         let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
-        assert!(
-            bundle_dir
-                .join("my-game-ios/Libraries/libacacia_runtime.a")
-                .exists()
-        );
+        assert!(bundle_dir
+            .join("my-game-ios/Libraries/libacacia_runtime.a")
+            .exists());
         assert!(bundle_dir.join("my-game-ios/Sources/main.m").exists());
         assert!(bundle_dir.join("my-game-ios/App/Info.plist").exists());
-        assert!(
-            bundle_dir
-                .join("my-game-ios/my-game.xcodeproj/project.pbxproj")
-                .exists()
-        );
+        assert!(bundle_dir
+            .join("my-game-ios/my-game.xcodeproj/project.pbxproj")
+            .exists());
     }
 
     fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {

@@ -891,11 +891,10 @@ mod tests {
         let exe = dir.path().join("test_exe");
         std::fs::write(&exe, "fake").unwrap();
         bundle_macos(dir.path(), "TestGame", &exe).unwrap();
-        assert!(
-            dir.path()
-                .join("TestGame.app/Contents/MacOS/TestGame")
-                .exists()
-        );
+        assert!(dir
+            .path()
+            .join("TestGame.app/Contents/MacOS/TestGame")
+            .exists());
         assert!(dir.path().join("TestGame.app/Contents/Info.plist").exists());
         assert!(dir.path().join("TestGame.app/Contents/Resources").exists());
 
