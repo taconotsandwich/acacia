@@ -2,6 +2,10 @@
 #import "../common/uniforms.wgsl"
 #import "../common/vertex.wgsl"
 
+#ifdef LOD_CROSSFADE
+#import "../common/lod_dither.wgsl"
+#endif
+
 const TEX_BASE: u32 = 1u << 0u;
 const TEX_NORMAL: u32 = 1u << 1u;
 const TEX_SHADE: u32 = 1u << 2u;
@@ -78,9 +82,15 @@ fn matcap_uv(normal: vec3<f32>) -> vec2<f32> {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Crossfade factor is delivered via the instance storage buffer
-    // (commit 2.3). The consumer (LOD_CROSSFADE dither discard) lands in
-    // commit 2.5; the local binding keeps the field observable today.
-    let _crossfade_factor: f32 = in.crossfade_factor;
+    // (commit 2.3). The baseline variant ignores it; the LOD_CROSSFADE
+    // variant feeds it through the screen-space dither discard below so
+    // the per-pipeline split actually changes fragment behavior.
+    let crossfade_factor: f32 = in.crossfade_factor;
+#ifdef LOD_CROSSFADE
+    if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
+        discard;
+    }
+#endif
 
     let uv = in.uv * material.tiling + material.offset;
 

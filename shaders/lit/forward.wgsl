@@ -4,6 +4,10 @@
 #import "../common/vertex.wgsl"
 #import "../light/types.wgsl"
 
+#ifdef LOD_CROSSFADE
+#import "../common/lod_dither.wgsl"
+#endif
+
 struct LitMaterialUniforms {
     base_color:   vec4<f32>,
     shininess:    f32,
@@ -178,9 +182,15 @@ fn blinn_phong_spot(
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Crossfade factor is delivered via the instance storage buffer
-    // (commit 2.3). The consumer (LOD_CROSSFADE dither discard) lands in
-    // commit 2.5; the local binding keeps the field observable today.
-    let _crossfade_factor: f32 = in.crossfade_factor;
+    // (commit 2.3). The baseline variant ignores it; the LOD_CROSSFADE
+    // variant feeds it through the screen-space dither discard below so
+    // the per-pipeline split actually changes fragment behavior.
+    let crossfade_factor: f32 = in.crossfade_factor;
+#ifdef LOD_CROSSFADE
+    if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
+        discard;
+    }
+#endif
 
     var base = material.base_color;
     if (material.has_texture != 0u) {

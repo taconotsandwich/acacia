@@ -213,13 +213,14 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     var out: GBufferOutput;
 
     // Crossfade factor is delivered via the instance storage buffer
-    // (commit 2.3). The actual `discard` consumer is wired in commit 2.5;
-    // for now the binding is observed but not used. WGSL has no `#[allow(
-    // unused)]` so we cast through a local that the compiler is free to
-    // strip when LOD_CROSSFADE is not enabled.
-    let _crossfade_factor: f32 = in.crossfade_factor;
+    // (commit 2.3). The baseline variant ignores it; the LOD_CROSSFADE
+    // variant feeds it through the screen-space dither discard below so
+    // the per-pipeline split actually changes fragment behavior.
+    let crossfade_factor: f32 = in.crossfade_factor;
 #ifdef LOD_CROSSFADE
-    // if lod_dither_discard(in.position.xy, _crossfade_factor) { discard; }
+    if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
+        discard;
+    }
 #endif
 
     let surface = sample_pbr_surface(in);
@@ -246,7 +247,12 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
 
 @fragment
 fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let _crossfade_factor: f32 = in.crossfade_factor;
+    let crossfade_factor: f32 = in.crossfade_factor;
+#ifdef LOD_CROSSFADE
+    if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
+        discard;
+    }
+#endif
     let surface = sample_pbr_surface(in);
     alpha_discard(surface);
 
