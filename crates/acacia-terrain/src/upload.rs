@@ -62,10 +62,13 @@ pub struct TerrainGpuTextures {
     /// `TERRAIN_PRECOMPUTED_NORMALS`). One array layer per tile slot,
     /// sized like the heightmap. `Rgba8Unorm` — the vertex shader
     /// decodes `(rgb * 2.0 - 1.0)` into a unit vector. Slots without
-    /// an uploaded `TNRM` chunk hold the zero-init bytes; the runtime
-    /// guards against that by only setting
-    /// `frame.use_precomputed_normals` when at least one tile in the
-    /// terrain has supplied normals.
+    /// an uploaded `TNRM` chunk are initialised at allocation time to
+    /// the packed `+Y` default ([`DEFAULT_NORMAL_MAP_TEXEL`]) via
+    /// [`write_default_normal_map`] so they decode to a flat-upward
+    /// normal instead of `(-0.577, -0.577, -0.577)`; the
+    /// auto-enable flag `frame.use_precomputed_normals` flips on for
+    /// the whole terrain as soon as any tile uploads its TNRM, so the
+    /// non-uploaded slots in the same terrain need a safe default.
     pub terrain_normal: Texture,
     /// Capacity (max array slots) reserved at allocation time.
     pub tile_capacity: u32,
@@ -245,6 +248,12 @@ pub fn allocate_terrain_textures(
     // `textureSampleLevel(..., 0.0)`) and the normal-derivative
     // information that mips would carry is meaningless after the
     // unit-vector decode step.
+    // `COPY_SRC` is included so the seed/upload assertions in this
+    // crate's tests can `copy_texture_to_buffer` and verify each
+    // array layer holds the expected packed-normal bytes. The runtime
+    // never copies out of this texture (the vertex shader samples it
+    // directly), and `COPY_SRC` carries no per-frame cost — wgpu only
+    // uses it to widen the set of legal layout transitions.
     let terrain_normal = device.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.terrain_normal"),
         size: Extent3d {
@@ -256,7 +265,7 @@ pub fn allocate_terrain_textures(
         sample_count: 1,
         dimension: TextureDimension::D2,
         format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
         view_formats: &[],
     });
 
@@ -606,6 +615,82 @@ pub fn upload_tile_splatmap(
     bytes: &[u8],
 ) -> Result<(), UploadError> {
     upload_tile_splatmap_chunk(queue, textures, slot, 0, bytes)
+}
+
+/// Packed RGBA8 encoding of the `+Y` (flat upward) world-space
+/// normal used as the default initialiser for unused
+/// `terrain_normal` slots. Decoded by the vertex shader as
+/// `rgb * 2.0 - 1.0`:
+/// - `r=128/255 ≈ 0.502` -> `0.004`
+/// - `g=255/255 = 1.000` -> `1.000`
+/// - `b=128/255 ≈ 0.502` -> `0.004`
+///
+/// After `normalize()` this is effectively `(0, 1, 0)`, matching
+/// the runtime central-difference fallback for tiles that haven't
+/// uploaded a `TNRM` chunk.
+///
+/// Without this default the texture's zero-init bytes
+/// (`0, 0, 0, 0`) decode to `(-1, -1, -1)` which normalises to
+/// `(-0.577, -0.577, -0.577)` — a normal pointing into the ground
+/// and back-left, producing wrong lighting on every tile that
+/// lives in the same terrain as at least one `TNRM`-carrying tile
+/// (the auto-enable flag flips on for the whole terrain).
+pub const DEFAULT_NORMAL_MAP_TEXEL: [u8; 4] = [128, 255, 128, 0];
+
+/// Initialise every array layer of `textures.terrain_normal` to the
+/// packed `+Y` default ([`DEFAULT_NORMAL_MAP_TEXEL`]). Called once
+/// when a terrain's GPU textures are first allocated; the per-tile
+/// [`upload_tile_normal_map`] then overwrites the relevant slot for
+/// tiles that actually ship a precomputed normal map. Slots that
+/// never receive an upload retain the `+Y` default instead of the
+/// zero-init bytes that would otherwise be interpreted as
+/// `(-0.577, -0.577, -0.577)` by the vertex shader.
+///
+/// Issues one `Queue::write_texture` per array layer using a single
+/// pre-built RGBA8 buffer; the cost is O(layers * resolution^2)
+/// bytes of upload traffic, done exactly once at allocation time.
+pub fn write_default_normal_map(queue: &Queue, textures: &TerrainGpuTextures) {
+    let res = textures.heightmap_resolution;
+    let layers = textures.tile_capacity;
+    if res == 0 || layers == 0 {
+        return;
+    }
+    // Pre-build one layer's worth of texels; reuse the same buffer
+    // for every layer's `write_texture` so we allocate `res*res*4`
+    // bytes once rather than `layers * res*res*4`.
+    let texels_per_layer = (res as usize).saturating_mul(res as usize);
+    let bytes: Vec<u8> = DEFAULT_NORMAL_MAP_TEXEL
+        .iter()
+        .copied()
+        .cycle()
+        .take(texels_per_layer * DEFAULT_NORMAL_MAP_TEXEL.len())
+        .collect();
+    let bytes_per_row = res * DEFAULT_NORMAL_MAP_TEXEL.len() as u32;
+    for layer in 0..layers {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &textures.terrain_normal,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: 0,
+                    z: layer,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(bytes_per_row),
+                rows_per_image: Some(res),
+            },
+            Extent3d {
+                width: res,
+                height: res,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
 }
 
 /// Upload a tile's precomputed normal map into the
@@ -1183,5 +1268,154 @@ mod tests {
         let bytes = vec![0u8; (res * res) as usize * 4];
         let err = upload_tile_normal_map(&queue, &textures, 99, &bytes).unwrap_err();
         assert!(matches!(err, UploadError::SlotOutOfRange { slot: 99, .. }));
+    }
+
+    /// Copy one array layer of an RGBA8 `terrain_normal` texture back
+    /// to the CPU for assertion. Mirrors the staging-buffer dance
+    /// `acacia-post`'s pixel tests use: allocate a `MAP_READ` buffer,
+    /// `copy_texture_to_buffer`, poll, map, strip row padding.
+    fn read_back_normal_layer(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        texture: &wgpu::Texture,
+        layer: u32,
+    ) -> Vec<u8> {
+        let width = texture.width();
+        let height = texture.height();
+        let unpadded_bytes_per_row = width * 4;
+        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
+        let total_bytes = (padded_bytes_per_row * height) as u64;
+        let staging = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.terrain.test.normal_readback"),
+            size: total_bytes,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("acacia.terrain.test.normal_readback.encoder"),
+        });
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: 0,
+                    z: layer,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &staging,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_bytes_per_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit(std::iter::once(encoder.finish()));
+
+        let slice = staging.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            tx.send(result).unwrap();
+        });
+        device.poll(wgpu::Maintain::Wait);
+        rx.recv().unwrap().unwrap();
+
+        let mapped = slice.get_mapped_range();
+        let mut out = vec![0u8; (width * height * 4) as usize];
+        for row in 0..height as usize {
+            let src_start = row * padded_bytes_per_row as usize;
+            let src_end = src_start + unpadded_bytes_per_row as usize;
+            let dst_start = row * unpadded_bytes_per_row as usize;
+            let dst_end = dst_start + unpadded_bytes_per_row as usize;
+            out[dst_start..dst_end].copy_from_slice(&mapped[src_start..src_end]);
+        }
+        drop(mapped);
+        staging.unmap();
+        out
+    }
+
+    #[test]
+    fn write_default_normal_map_seeds_every_layer_with_plus_y() {
+        // Without this seed, slots that never upload a TNRM chunk
+        // would hold the zero-init `0x00 0x00 0x00 0x00` bytes that
+        // decode to `(-0.577, -0.577, -0.577)` in the vertex shader.
+        // The init writes the packed `+Y` constant
+        // `(128, 255, 128, 0)` so unused slots decode to flat-upward
+        // instead.
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        write_default_normal_map(&queue, &textures);
+
+        let res = textures.heightmap_resolution;
+        // Spot-check the first and last array layers so we catch any
+        // off-by-one in the per-layer loop.
+        for layer in [0u32, textures.tile_capacity - 1] {
+            let bytes = read_back_normal_layer(&device, &queue, &textures.terrain_normal, layer);
+            assert_eq!(
+                bytes.len(),
+                (res * res * 4) as usize,
+                "readback length mismatch on layer {layer}",
+            );
+            for (i, texel) in bytes.chunks_exact(4).enumerate() {
+                assert_eq!(
+                    texel, DEFAULT_NORMAL_MAP_TEXEL,
+                    "texel {i} of layer {layer} is {texel:?}, want {:?}",
+                    DEFAULT_NORMAL_MAP_TEXEL,
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn upload_tile_normal_map_overwrites_default_leaves_other_slots_intact() {
+        // Mixed-residency scenario from the bug report: terrain has
+        // some tiles with TNRM (slot 0) and some without (slot 1).
+        // After seed + per-tile upload, slot 0 must hold the upload,
+        // slot 1 must still hold the `+Y` default — otherwise the
+        // shader's `use_precomputed_normals` flip turns on for the
+        // whole terrain and slot 1 renders with a garbage normal.
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        write_default_normal_map(&queue, &textures);
+
+        let res = textures.heightmap_resolution;
+        // Distinct sentinel bytes so we can prove the upload landed
+        // in slot 0 and only slot 0.
+        let upload_bytes = vec![0x42u8; (res * res * 4) as usize];
+        upload_tile_normal_map(&queue, &textures, 0, &upload_bytes).unwrap();
+
+        let slot_0 = read_back_normal_layer(&device, &queue, &textures.terrain_normal, 0);
+        assert!(
+            slot_0.iter().all(|&b| b == 0x42),
+            "slot 0 should have been overwritten with the per-tile upload, \
+             got first 8 bytes: {:?}",
+            &slot_0[..8],
+        );
+
+        let slot_1 = read_back_normal_layer(&device, &queue, &textures.terrain_normal, 1);
+        for (i, texel) in slot_1.chunks_exact(4).enumerate() {
+            assert_eq!(
+                texel, DEFAULT_NORMAL_MAP_TEXEL,
+                "slot 1 texel {i} drifted from the +Y default: {texel:?}",
+            );
+        }
     }
 }

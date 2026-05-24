@@ -569,7 +569,19 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
                 continue;
             }
             match allocate_terrain_textures(device_ptr, alloc) {
-                Ok(textures) => pending.push((*entity, textures, alloc)),
+                Ok(textures) => {
+                    // Seed every `terrain_normal` array layer with the
+                    // packed `+Y` default so slots that never receive
+                    // a `TNRM` chunk decode to a flat-upward normal in
+                    // the vertex shader. Without this seed, the
+                    // zero-init bytes would decode to
+                    // `(-0.577, -0.577, -0.577)` and ruin lighting on
+                    // every legacy tile that shares a terrain with at
+                    // least one TNRM-carrying tile (the auto-enable
+                    // flag flips on for the whole terrain).
+                    crate::upload::write_default_normal_map(device.queue(), &textures);
+                    pending.push((*entity, textures, alloc));
+                }
                 Err(err) => {
                     tracing::warn!(
                         "allocate_terrain_gpu_storage: failed to allocate textures for terrain \
