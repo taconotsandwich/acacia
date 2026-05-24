@@ -455,7 +455,7 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
 }
 
 // ---------------------------------------------------------------------------
-// W10 M4: bincode wire-format size cap on Vec<_> length headers.
+// bincode wire-format size cap on Vec<_> length headers.
 //
 // bincode 1.x's default `deserialize` has no upper bound on declared
 // sequence lengths. A hostile peer can ship a frame whose internal
@@ -519,4 +519,120 @@ fn replication_wire_rejects_oversize_vec_header() {
         acacia_net::NetError::Codec(_) => {}
         other => panic!("expected NetError::Codec, got {other:?}"),
     }
+}
+
+// ---------------------------------------------------------------------------
+// `EncodeFullCache` cache-hit behavior.
+//
+// This test asserts the invariant: on a tick where the row's slot
+// tick has not advanced, `encode_full` is not called and the cached
+// bytes are reused.
+//
+// Note on the dirty/added-bit dance: until acacia-ecs lands per-
+// `get_component_mut` dirty marking (see the TODO at
+// `replication/systems.rs`), the `added` bit set by `push_row` is
+// never cleared between ticks for our dedicated `ReplicationConsumer`
+// slot. That keeps the slot-tick column bumping on every server tick
+// even for unchanged entities, which would mask any cache hit. We
+// simulate the post-ECS-fix world here by clearing our consumer's
+// bits ourselves between the warm-up and the two probe ticks; this
+// is the exact clear that `net_sync_server` will perform once the
+// ECS bug is closed.
+//
+// Miss count is observed via the `EncodeFullCache::miss_count`
+// accessor (instrumentation added in `replication/systems.rs` for
+// this test).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
+    use acacia_net::replication::systems::{EncodeFullCache, ReplicationConsumer};
+    let fabric = LoopbackFabric::new();
+    let mut server = make_server(&fabric, 7300);
+    let mut client = make_client(&fabric, 7301);
+
+    // Establish the connection so the server-side delta build sees a
+    // connection to ship to. Without a connection, `net_sync_server`
+    // bails before reaching the cache path.
+    client.world.resource::<Net>().connect(addr(7300)).unwrap();
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            50,
+        ),
+        "server never observed client connection"
+    );
+
+    // Spawn one server entity with Health. The client pre-spawns the
+    // matching entity bits so the wire id round-trips (same pattern as
+    // the e2e test above).
+    let server_entity = server.world.spawn();
+    server.world.insert(
+        server_entity,
+        Health {
+            current: 100.0,
+            max: 100.0,
+        },
+    );
+    let client_entity = client.world.spawn();
+    assert_eq!(client_entity, server_entity, "Entity bits mismatch");
+
+    // Drive ticks until the client has observed the initial full
+    // snapshot. By the time we reach this point the server's first
+    // sync tick has populated the cache with one entry for the Health
+    // row.
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |_s, c| {
+                c.world
+                    .get_component::<Health>(client_entity)
+                    .map(|h| (h.current - 100.0).abs() < 0.001)
+                    .unwrap_or(false)
+            },
+            20,
+        ),
+        "client never observed initial Health"
+    );
+
+    let miss_count_warmup = server.world.resource::<EncodeFullCache>().miss_count();
+    assert!(
+        miss_count_warmup >= 1,
+        "expected at least one cache miss during warm-up; got {miss_count_warmup}"
+    );
+    let cache_len_warmup = server.world.resource::<EncodeFullCache>().len();
+    assert_eq!(
+        cache_len_warmup, 1,
+        "expected one cached row (the Health component); got {cache_len_warmup}"
+    );
+
+    // Simulate the post-ECS-fix state: clear our consumer's sticky
+    // added/dirty bits so the row appears unchanged on the next
+    // server tick. Without this the W10 TODO at
+    // `replication/systems.rs:598` is hit and the slot tick keeps
+    // bumping even though no mutation has occurred. The clear models
+    // what `net_sync_server` will do once `get_component_mut` marks
+    // dirty bits.
+    let consumer = server.world.resource::<ReplicationConsumer>().0;
+    server.world.clear_change_bits_for_consumer(consumer);
+
+    // Drive two more server ticks without touching the entity. The
+    // slot tick should NOT advance for the Health row (no dirty/added
+    // bits set for our consumer), so the cache-hit branch fires and
+    // miss_count stays put.
+    for _ in 0..2 {
+        server.update();
+        client.update();
+    }
+
+    let miss_count_after = server.world.resource::<EncodeFullCache>().miss_count();
+    assert_eq!(
+        miss_count_after, miss_count_warmup,
+        "EncodeFullCache::miss_count must not grow on ticks where the entity is \
+         unchanged AND its consumer bits have been cleared; expected {miss_count_warmup} \
+         (warm-up), got {miss_count_after} after two idle ticks"
+    );
 }

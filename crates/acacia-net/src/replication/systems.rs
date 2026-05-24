@@ -44,6 +44,11 @@ use crate::NetInbox;
 #[derive(Default)]
 pub struct EncodeFullCache {
     by_key: HashMap<(Entity, ComponentTypeId), CacheEntry>,
+    /// W10 #6: count cache misses (i.e. invocations that had to call
+    /// `encode_full`). Used by the cache-hit behavior test to assert
+    /// that an unchanged entity is encoded exactly once across multiple
+    /// ticks. Incremented by `net_sync_server` on every miss path.
+    miss_count: usize,
 }
 
 struct CacheEntry {
@@ -74,6 +79,15 @@ impl EncodeFullCache {
     /// from the entity-despawn signal.
     pub fn invalidate(&mut self, key: (Entity, ComponentTypeId)) {
         self.by_key.remove(&key);
+    }
+
+    /// W10 #6: total number of cache misses observed by `net_sync_server`
+    /// since the cache was created. A miss is any code path that had to
+    /// call `encode_full` because the cached entry was absent or stale.
+    /// Public for use by integration tests in `tests/replication.rs`;
+    /// production code reads only [`Self::len`] / [`Self::invalidate`].
+    pub fn miss_count(&self) -> usize {
+        self.miss_count
     }
 }
 
@@ -158,10 +172,15 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 .collect()
         };
         if !dead_keys.is_empty() {
+            let evicted = dead_keys.len();
             let cache = world.resource_mut::<EncodeFullCache>();
             for key in dead_keys {
                 cache.invalidate(key);
             }
+            tracing::debug!(
+                target: "acacia_net::replication",
+                "EncodeFullCache: evicted {evicted} entries for despawned entities"
+            );
         }
     }
 
@@ -370,6 +389,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
                                 wire_id: *wire_id,
                             },
                         );
+                        // W10 #6: bump miss counter so the cache-hit
+                        // behavior test can observe how often we had to
+                        // call `encode_full` across ticks.
+                        cache.miss_count = cache.miss_count.saturating_add(1);
                         b
                     }
                 } else {
@@ -580,6 +603,12 @@ pub(crate) fn net_sync_server(world: &mut World) {
     // signal. The C-B4 race the W9 review flagged (sibling consumers
     // racing to clear before LateUpdate) is resolved by the
     // dedicated-slot approach regardless of when we clear.
+    //
+    // Until that ECS fix lands, the `EncodeFullCache` hit path requires
+    // an explicit consumer-bit clear by the caller of `net_sync_server`
+    // (typically test harnesses) to function. See the cache-hit
+    // behavior test `encode_full_cache_avoids_recompute_on_unchanged_entity`
+    // in `tests/replication.rs` for the working pattern.
 }
 
 /// Build the raw bit-encoding of an `Entity` for wire transport.
