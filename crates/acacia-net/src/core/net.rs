@@ -148,11 +148,15 @@ impl Net {
     /// loops therefore no longer accumulate parallel dials; explicit
     /// `cancel_connect` is only needed to abandon a dial without
     /// transitioning through the connected state.
-    pub fn cancel_connect(&self, conn: ConnectionId) {
+    ///
+    /// W10 #12: returns `Result` so the caller can distinguish "cancel
+    /// posted" from "command queue closed". The dedup-map entry is
+    /// always dropped first regardless of queue state.
+    pub fn cancel_connect(&self, conn: ConnectionId) -> Result<(), NetError> {
         // Drop the dedup-map entry first so a subsequent `connect(addr)`
         // issues a fresh dial rather than returning the cancelled id.
         self.clear_pending_dial_for(conn);
-        let _ = self.runtime.send(NetCommand::CancelConnect(conn));
+        self.runtime.send(NetCommand::CancelConnect(conn))
     }
 
     /// Snapshot of currently-known connections.

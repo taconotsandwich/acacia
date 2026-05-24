@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum ChannelKind {
-    /// Ordered, guaranteed, head-of-line. QUIC: bidirectional stream.
+    /// Ordered, guaranteed, head-of-line. QUIC: one bidirectional stream
+    /// per registered message type (see cross-type caveat below).
     ///
     /// **Cross-type ordering caveat (W8.5 A7).** Ordering is **per-message-type**:
     /// each registered `T` gets its own QUIC stream. Two messages of

@@ -524,9 +524,16 @@ impl<T: Transport> NetDriver<T> {
                             // Handled by the raw inbox above; no warning.
                         }
                         None => {
+                            // W10 #15: name the likely cause -- the receiver
+                            // never called `NetPlugin::recv::<T>()` /
+                            // `register_recv` / `OnMessage<T>`, so neither a
+                            // typed decoder nor a raw inbox is registered for
+                            // this wire id.
                             tracing::warn!(
                                 target: "acacia_net",
-                                "unknown MessageTypeId 0x{:016x} from {:?}, dropping",
+                                "unknown MessageTypeId 0x{:016x} from {:?}, dropping; \
+                                 no typed decoder or raw inbox is registered \
+                                 (did the receiver call recv::<T>() / OnMessage<T>?)",
                                 frame.header.type_id.raw(),
                                 from
                             );

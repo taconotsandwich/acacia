@@ -353,7 +353,7 @@ fn cancel_connect_supersedes_pending_dials() {
     let mut last: Option<acacia_net::ConnectionId> = None;
     for _ in 0..100 {
         if let Some(c) = last {
-            client.world.resource::<Net>().cancel_connect(c);
+            let _ = client.world.resource::<Net>().cancel_connect(c);
         }
         let conn = client
             .world

@@ -853,13 +853,15 @@ fn parse_addr(addr_ptr: *const u8, addr_len: i32) -> Result<SocketAddr, u32> {
 }
 
 // ---------------------------------------------------------------------------
-// Module-specific stubs (W4c source-generator wiring)
+// Module-specific FFI entry points (RPC dispatch + authority/prediction stubs)
 // ---------------------------------------------------------------------------
 //
-// The W4b prompt explicitly scopes these as stubs: the rpc / authority /
-// prediction surfaces require generic Rust types and `Arc<dyn Fn>`
-// closures that don't bridge cleanly. W4c will fill them in once the C#
-// source generator knows what shape it wants on the Rust side.
+// `acacia_net_rpc_send` is fully wired for `Single` and `All` targets
+// (W9 C-B1); `Owner` / `Others` still return `NotImplemented` because
+// resolving them requires entity context the FFI does not carry today.
+// The remaining authority / prediction surfaces are still stubs --
+// they need generic Rust types and `Arc<dyn Fn>` closures that don't
+// bridge cleanly through the C ABI.
 
 /// Forward an RPC payload to one or more peers.
 ///

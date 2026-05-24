@@ -219,7 +219,7 @@ fn main() {
             && last_reconnect_attempt.elapsed() >= RECONNECT_DELAY
         {
             if let Some(prev) = last_dial.take() {
-                app.world.resource::<Net>().cancel_connect(prev);
+                let _ = app.world.resource::<Net>().cancel_connect(prev);
             }
             println!("game: attempting reconnect to {server}");
             last_dial = initiate_connect(&mut app, server);
