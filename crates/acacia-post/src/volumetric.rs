@@ -137,7 +137,7 @@ fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
 /// positions to world-space for shadow projection.
 fn active_camera_view(world: &World) -> Mat4 {
     let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled {
             return;
         }

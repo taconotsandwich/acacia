@@ -10,7 +10,12 @@ struct SsrParams {
     thickness: f32,
     max_distance: f32,
     env_intensity: f32,
-    _padding: vec2<f32>,
+    // `(prefilter_mip_count - 1)`, used to scale roughness into the mip
+    // range when sampling the prefiltered specular cube on miss. Zero
+    // when the bound cube is a raw (non-prefiltered) source, which
+    // causes the shader to always sample mip 0.
+    env_mip_max: f32,
+    _padding: f32,
 };
 
 @group(0) @binding(0) var depth_tex: texture_2d<f32>;
@@ -41,9 +46,17 @@ fn saturate_f32(x: f32) -> f32 {
 // Sample the environment map in the reflected direction, transforming the
 // view-space reflect vector into world space via the camera inverse-view
 // matrix. Returns the env color modulated by the configured intensity.
-fn sample_env_fallback(reflect_view: vec3<f32>) -> vec3<f32> {
+//
+// When the bound cubemap is a prefiltered specular environment (the
+// usual case once IBL is wired up), `roughness` drives mip selection so
+// glossier surfaces get the sharp specular mip and rougher surfaces get
+// a blurrier reflection that matches their BRDF lobe. When the bound
+// cube is a raw skybox (no prefilter), `env_mip_max == 0` and the
+// shader collapses to mip 0, matching the pre-IBL behaviour exactly.
+fn sample_env_fallback(reflect_view: vec3<f32>, roughness: f32) -> vec3<f32> {
     let world_dir = normalize((params.inv_view * vec4<f32>(reflect_view, 0.0)).xyz);
-    let env = textureSampleLevel(env_cubemap, env_sampler, world_dir, 0.0).rgb;
+    let lod = roughness * params.env_mip_max;
+    let env = textureSampleLevel(env_cubemap, env_sampler, world_dir, lod).rgb;
     return env * params.env_intensity;
 }
 
@@ -145,7 +158,9 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // Off-screen / no-hit: fall back to the environment map. The spec
         // calls for env-map sampling on miss instead of writing zero, so the
         // composite pass blends a real reflection rather than a hole.
-        let env_color = sample_env_fallback(reflect_dir);
+        // Roughness drives mip selection when the bound cube is the IBL
+        // prefilter; otherwise the shader stays on mip 0.
+        let env_color = sample_env_fallback(reflect_dir, roughness);
         textureStore(output_tex, coord, vec4<f32>(env_color * roughness_fade, roughness_fade));
     }
 }

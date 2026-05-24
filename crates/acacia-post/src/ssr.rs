@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use acacia_ecs::{GlobalTransform3D, World};
+use acacia_light::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -234,7 +235,12 @@ struct SsrParamsGpu {
     thickness: f32,
     max_distance: f32,
     env_intensity: f32,
-    _padding: [f32; 2],
+    // `prefilter_mip_count - 1`, used to scale roughness into the
+    // prefiltered cube's mip range on miss. 0.0 collapses the shader to
+    // mip 0 -- exactly the pre-IBL behavior -- which is what happens
+    // when only a raw skybox cube is bound.
+    env_mip_max: f32,
+    _padding: f32,
 }
 
 fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4, Mat4) {
@@ -469,40 +475,60 @@ impl RenderFeature for SsrFeature {
                 let queue = res.gpu.queue();
                 let (proj, inv_proj, inv_view, view) = active_camera_view_projection(world);
 
-                // Resolve the env-map cubemap. Prefer the scene's `Skybox`
-                // cubemap (the canonical env-map source in this engine).
-                // When no skybox is bound, the cubemap handle is the
-                // placeholder, or the texture lookup fails, fall back to a
-                // neutral-grey 1x1x6 cubemap so the shader can always
-                // sample group-0 binding 6.
+                // Resolve the env-map cubemap. Priority is:
+                //   1. The IBL prefiltered specular cube (mip-mapped,
+                //      roughness-driven sampling). This is the
+                //      preferred source once IBL is set up.
+                //   2. The scene's `Skybox` cubemap (raw, mip 0 only).
+                //   3. A neutral-grey 1x1x6 fallback so the shader can
+                //      always sample group-0 binding 6.
+                let prefilter_res = world.get_resource::<IblPrefilteredEnv>();
                 let skybox_state = world
                     .get_resource::<Skybox>()
                     .map(|s| (s.cubemap, s.intensity, s.enabled));
                 let mut env_intensity = 1.0_f32;
+                let mut env_mip_max = 0.0_f32;
                 let fallback_texture;
-                let env_view = match skybox_state {
-                    Some((handle, intensity, enabled))
-                        if enabled
-                            && handle != acacia_gpu::TextureHandle::PLACEHOLDER
-                            && res.textures.texture(handle).is_ok() =>
-                    {
+                let env_view = if let Some(prefilter) = prefilter_res {
+                    // Use the IBL prefilter cube directly. Its view
+                    // already spans the full mip chain so
+                    // `textureSampleLevel(view, sampler, dir, lod)`
+                    // picks the right roughness band on the GPU side.
+                    if let Some((_, intensity, _)) = skybox_state {
                         env_intensity = intensity;
-                        let texture = res.textures.texture(handle).unwrap();
-                        texture.create_view(&wgpu::TextureViewDescriptor {
-                            label: Some("ssr_env_cubemap_view"),
-                            dimension: Some(wgpu::TextureViewDimension::Cube),
-                            array_layer_count: Some(6),
-                            ..Default::default()
-                        })
                     }
-                    _ => {
-                        fallback_texture = create_default_env_cubemap(device, queue);
-                        fallback_texture.create_view(&wgpu::TextureViewDescriptor {
-                            label: Some("ssr_env_cubemap_default_view"),
-                            dimension: Some(wgpu::TextureViewDimension::Cube),
-                            array_layer_count: Some(6),
-                            ..Default::default()
-                        })
+                    env_mip_max = (PREFILTER_MIP_COUNT - 1) as f32;
+                    prefilter.texture.create_view(&wgpu::TextureViewDescriptor {
+                        label: Some("ssr_env_prefilter_view"),
+                        dimension: Some(wgpu::TextureViewDimension::Cube),
+                        array_layer_count: Some(6),
+                        ..Default::default()
+                    })
+                } else {
+                    match skybox_state {
+                        Some((handle, intensity, enabled))
+                            if enabled
+                                && handle != acacia_gpu::TextureHandle::PLACEHOLDER
+                                && res.textures.texture(handle).is_ok() =>
+                        {
+                            env_intensity = intensity;
+                            let texture = res.textures.texture(handle).unwrap();
+                            texture.create_view(&wgpu::TextureViewDescriptor {
+                                label: Some("ssr_env_cubemap_view"),
+                                dimension: Some(wgpu::TextureViewDimension::Cube),
+                                array_layer_count: Some(6),
+                                ..Default::default()
+                            })
+                        }
+                        _ => {
+                            fallback_texture = create_default_env_cubemap(device, queue);
+                            fallback_texture.create_view(&wgpu::TextureViewDescriptor {
+                                label: Some("ssr_env_cubemap_default_view"),
+                                dimension: Some(wgpu::TextureViewDimension::Cube),
+                                array_layer_count: Some(6),
+                                ..Default::default()
+                            })
+                        }
                     }
                 };
                 let env_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -515,8 +541,8 @@ impl RenderFeature for SsrFeature {
 
                 // Uniform buffer for SSR parameters.
                 // WGSL uniform layout rounds struct size to 16-byte alignment:
-                // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32 * 3 (12)
-                // + padding vec2 (8) = 288 bytes.
+                // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32 * 4 (16)
+                // + padding f32 (4) = 288 bytes.
                 let params = SsrParamsGpu {
                     proj: proj.to_cols_array(),
                     inv_proj: inv_proj.to_cols_array(),
@@ -527,7 +553,8 @@ impl RenderFeature for SsrFeature {
                     thickness,
                     max_distance,
                     env_intensity,
-                    _padding: [0.0; 2],
+                    env_mip_max,
+                    _padding: 0.0,
                 };
                 let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("ssr_params_buffer"),
@@ -708,8 +735,10 @@ mod tests {
 
     #[test]
     fn ssr_params_gpu_layout_matches_shader() {
-        // 4x mat4x4 (256) + vec2 (8) + u32 (4) + f32*3 (12) + padding vec2 (8)
+        // 4x mat4x4 (256) + vec2 (8) + u32 (4) + f32*4 (16) + padding f32 (4)
         // = 288 bytes, 16-byte aligned for std140 / WGSL uniform layout.
+        // The env_mip_max field replaces one of the original padding f32s,
+        // and a single trailing f32 padding keeps the struct vec4-aligned.
         assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 288);
         assert_eq!(std::mem::size_of::<SsrParamsGpu>() % 16, 0);
     }

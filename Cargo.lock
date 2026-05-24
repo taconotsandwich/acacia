@@ -678,6 +678,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-light",
  "acacia-material",
  "acacia-render",
  "bytemuck",
