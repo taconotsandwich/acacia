@@ -263,6 +263,64 @@ fn use_triplanar(normal: vec3<f32>) -> bool {
         && abs(normal.y) < frame.triplanar_threshold;
 }
 
+// Inline LOD-color overlay tint (spec §11 `TERRAIN_DEBUG_LOD`).
+//
+// Distinct from the dedicated `terrain_debug.wgsl` replacement-mode
+// pipeline, which renders each ring in a flat colour band on a
+// separate pass. The inline overlay lives inside the main GBuffer
+// fragment so authors can keep the real PBR shading visible while
+// still seeing the ring layout — useful for diagnosing
+// clipmap-snapping bugs against the actual textured terrain.
+//
+// Colour assignment matches the task spec's six-band palette:
+//
+//   LOD 0: blue       (finest)
+//   LOD 1: green
+//   LOD 2: red
+//   LOD 3: yellow
+//   LOD 4: magenta
+//   LOD 5: cyan       (coarsest of the named bands)
+//   LOD 6+: grey      (extras past the spec default of 6 rings)
+//
+// Note: this palette is intentionally NOT the same as the
+// red-orange-yellow-green-blue-purple gradient in
+// `terrain_debug.wgsl::lod_colour`. Two different pipelines, two
+// different test fixtures: the inline overlay's primary-colour
+// palette pops harder against the textured terrain underneath,
+// while the replacement-mode palette flows nicely on a colour
+// wheel for the dedicated debug pass.
+fn lod_overlay_color(lod: u32) -> vec3<f32> {
+    if (lod == 0u) { return vec3<f32>(0.0, 0.0, 1.0); }
+    if (lod == 1u) { return vec3<f32>(0.0, 1.0, 0.0); }
+    if (lod == 2u) { return vec3<f32>(1.0, 0.0, 0.0); }
+    if (lod == 3u) { return vec3<f32>(1.0, 1.0, 0.0); }
+    if (lod == 4u) { return vec3<f32>(1.0, 0.0, 1.0); }
+    if (lod == 5u) { return vec3<f32>(0.0, 1.0, 1.0); }
+    return vec3<f32>(0.7, 0.7, 0.7);
+}
+
+// 30/70 (tint/real) blend so the underlying terrain stays visible
+// underneath the LOD colour. Matches the task spec's "30% tint /
+// 70% real shading" call-out.
+const LOD_OVERLAY_TINT_RATIO: f32 = 0.3;
+
+// Apply the inline LOD-color overlay to the already-shaded
+// albedo when the runtime flag is set. The fragment-stage
+// `in.lod_level` is the per-ring constant the vertex shader
+// passed through from `RingPushConstants.lod_level` — every
+// vertex of a given draw call ships the same value, so flat
+// interpolation is the right answer (the linear interpolator
+// would still produce a constant, but `@interpolate(flat)`
+// documents intent and saves the GPU the float blend).
+fn apply_lod_overlay(albedo: vec3<f32>, lod_level: f32) -> vec3<f32> {
+    if (frame.debug_lod_overlay != 1u) {
+        return albedo;
+    }
+    let lod = u32(lod_level + 0.5);
+    let tint = lod_overlay_color(lod);
+    return mix(albedo, tint, LOD_OVERLAY_TINT_RATIO);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> GBufferOutput {
     let world_xz = in.world_position.xz;
@@ -303,7 +361,8 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     // or layer-albedo arrays, which may be uninitialised when a terrain
     // has been registered but never had layers assigned.
     if (frame.num_layers == 0u) {
-        out.albedo = vec4<f32>(0.5, 0.5, 0.5, 1.0);
+        let grey = vec3<f32>(0.5, 0.5, 0.5);
+        out.albedo = vec4<f32>(apply_lod_overlay(grey, in.lod_level), 1.0);
         return out;
     }
 
@@ -418,6 +477,13 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         blended_albedo = blended_albedo + albedo * w;
     }
 
-    out.albedo = vec4<f32>(blended_albedo, 1.0);
+    // Final per-fragment albedo. The inline LOD-color overlay (spec
+    // §11 `TERRAIN_DEBUG_LOD`) mixes in a per-ring tint when
+    // `frame.debug_lod_overlay == 1u`; otherwise this returns
+    // `blended_albedo` unchanged and the overlay branch is the
+    // same `frame == 0` compare every fragment in the wavefront
+    // already pays for the triplanar gate, so the extra cost is
+    // negligible.
+    out.albedo = vec4<f32>(apply_lod_overlay(blended_albedo, in.lod_level), 1.0);
     return out;
 }

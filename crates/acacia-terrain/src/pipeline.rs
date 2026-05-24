@@ -88,13 +88,21 @@ pub struct TerrainFrameUniform {
     /// triplanar weights so the dominant plane wins more
     /// aggressively. Spec range 3-8; default 4.
     pub triplanar_sharpness: f32,
+    /// Inline LOD-color overlay enable (0 = off, 1 = on). When
+    /// on, the GBuffer fragment shader mixes the final albedo with
+    /// a per-LOD-ring tint (blue / green / red / yellow / magenta
+    /// / cyan / grey) at 30% tint / 70% real shading so geometry
+    /// seams between clipmap rings pop out without losing the
+    /// underlying terrain colour. Spec §11 `TERRAIN_DEBUG_LOD` and
+    /// §15 regression-snapshot complement. Distinct from the
+    /// dedicated `terrain_debug.wgsl` pipeline, which replaces the
+    /// terrain entirely with the ring colour and is gated by
+    /// [`crate::debug::TerrainDebugSettings::lod_overlay`].
+    pub debug_lod_overlay: u32,
     /// Explicit padding to round the struct up to 64 bytes
     /// (multiple of 16) for std140 / WGSL uniform-buffer
-    /// alignment compliance. Two `u32` words: one absorbed the
-    /// original `_frame_pad` slot and one is the new pad introduced
-    /// when the triplanar trio extended the struct from 48 to 60
-    /// bytes.
-    pub _frame_pad: [u32; 2],
+    /// alignment compliance.
+    pub _frame_pad: u32,
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw
@@ -542,9 +550,10 @@ mod tests {
     fn terrain_frame_uniform_size_matches_wgsl_layout() {
         // origin (8) + 4 scalars (16) + 2 u32 (8) + grid_size (8)
         // + hole_mask_words_per_slot (4) + triplanar trio
-        // (enable + threshold + sharpness = 12) + pad (4) = 64
-        // bytes. Multiple of 16 keeps the uniform-buffer
-        // std140-compliant on every backend.
+        // (enable + threshold + sharpness = 12) +
+        // debug_lod_overlay (4) + pad (4) = 64 bytes. Multiple of
+        // 16 keeps the uniform-buffer std140-compliant on every
+        // backend.
         assert_eq!(size_of::<TerrainFrameUniform>(), 64);
     }
 

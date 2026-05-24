@@ -29,7 +29,13 @@ struct VertexOutput {
     @location(0) world_position: vec3<f32>,
     @location(1) heightmap_uv: vec2<f32>,
     @location(2) splatmap_uv: vec2<f32>,
-    @location(3) lod_level: f32,
+    // Per-draw constant — every vertex of a given ring ships the
+    // same `ring.lod_level`. Flat interpolation documents intent
+    // and lets the GPU skip the per-fragment barycentric blend.
+    // The fragment shader's inline `TERRAIN_DEBUG_LOD` overlay
+    // reads this through `apply_lod_overlay` to tint the final
+    // albedo per ring (spec §11 `TERRAIN_DEBUG_LOD`).
+    @location(3) @interpolate(flat) lod_level: f32,
 };
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;

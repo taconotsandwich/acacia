@@ -78,12 +78,15 @@ struct TerrainFrameUniform {
     // triplanar weights so the dominant plane punches through.
     // Spec range 3-8; default 4.
     triplanar_sharpness: f32,
-    // Two-word pad to round the struct to 64 bytes (one std140
-    // alignment unit). The first word absorbed the original
-    // `_frame_pad` slot; the second was added when the triplanar
-    // trio extended the struct from 48 to 60 bytes.
-    _frame_pad0: u32,
-    _frame_pad1: u32,
+    // Inline LOD-color overlay toggle (0 = off, 1 = on). Spec §11
+    // `TERRAIN_DEBUG_LOD`. When on the fragment shader mixes the
+    // final albedo with a per-LOD tint (blue / green / red / ...)
+    // at 30/70 (tint/real) so the ring boundaries pop out visually
+    // without losing the underlying terrain colour. Distinct from
+    // the dedicated `terrain_debug.wgsl` pipeline, which replaces
+    // the terrain entirely with the ring colour.
+    debug_lod_overlay: u32,
+    _frame_pad: u32,
 };
 
 // Sentinel value in the slot map for "no tile loaded here". The

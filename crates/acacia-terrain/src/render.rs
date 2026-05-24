@@ -271,7 +271,14 @@ fn draw_terrain_passes(
             enable_triplanar: 0,
             triplanar_threshold: 0.5,
             triplanar_sharpness: 4.0,
-            _frame_pad: [0, 0],
+            // Inline LOD-color overlay: spec §11 `TERRAIN_DEBUG_LOD`.
+            // Off by default; the dedicated replacement-mode debug
+            // pipeline (gated by `TerrainDebugSettings::lod_overlay`)
+            // covers the existing visualisation use-case. The inline
+            // variant is a follow-up wiring target once the editor
+            // inspector adds a second debug toggle.
+            debug_lod_overlay: 0,
+            _frame_pad: 0,
         };
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
