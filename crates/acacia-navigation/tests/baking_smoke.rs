@@ -20,7 +20,8 @@ fn bake_flat_grid_yields_walkable_via_query() {
     let v3 = Vec3::new(0.0, 0.0, 10.0);
     let surface = BakeSurface {
         vertices: vec![v0, v1, v2, v3],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding in glam's right-handed coordinate system.
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     };
     let mut builder = NavMeshBuilder::new();
@@ -37,6 +38,7 @@ fn bake_flat_grid_yields_walkable_via_query() {
         detail_sample_distance: 6.0,
         detail_sample_max_error: 1.0,
         bounds: None,
+        two_sided_surfaces: false,
     };
     let mesh = builder
         .bake(&agent, &settings)

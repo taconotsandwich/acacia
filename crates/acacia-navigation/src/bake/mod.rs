@@ -98,6 +98,16 @@ pub struct NavMeshBakeSettings {
     pub detail_sample_max_error: f32,
     /// Bake bounds (axis-aligned). `None` = auto-compute from input geometry.
     pub bounds: Option<(Vec3, Vec3)>,
+    /// When `true`, both upward- and downward-facing triangles are eligible to
+    /// become walkable (the slope test uses `normal.y.abs()`). This matches the
+    /// original Recast behavior and is useful for input geometry whose winding
+    /// is inconsistent.
+    ///
+    /// Defaults to `false` so that only upward-facing surfaces are walkable,
+    /// matching the spec section 4 phrasing "slopes steeper than `max_slope`
+    /// are non-walkable" and preventing ceilings / backward-facing quads from
+    /// generating spurious walkable polygons.
+    pub two_sided_surfaces: bool,
 }
 
 impl Default for NavMeshBakeSettings {
@@ -113,6 +123,7 @@ impl Default for NavMeshBakeSettings {
             detail_sample_distance: 6.0,
             detail_sample_max_error: 1.0,
             bounds: None,
+            two_sided_surfaces: false,
         }
     }
 }

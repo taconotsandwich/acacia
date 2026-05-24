@@ -18,7 +18,10 @@ fn quad_surface() -> BakeSurface {
     let v3 = Vec3::new(-5.0, 0.0, 5.0);
     BakeSurface {
         vertices: vec![v0, v1, v2, v3],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding in glam's right-handed coordinate system;
+        // (v2-v0) x (v1-v0) yields +Y so the quad is walkable under the
+        // default one-sided slope filter.
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     }
 }
@@ -35,6 +38,7 @@ fn bake_settings() -> NavMeshBakeSettings {
         detail_sample_distance: 6.0,
         detail_sample_max_error: 1.0,
         bounds: None,
+        two_sided_surfaces: false,
     }
 }
 

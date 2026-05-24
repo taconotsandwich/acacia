@@ -17,7 +17,8 @@ fn small_quad_builder() -> NavMeshBuilder {
             Vec3::new(10.0, 0.0, 10.0),
             Vec3::new(0.0, 0.0, 10.0),
         ],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding in glam's right-handed coordinate system.
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     });
     builder
@@ -35,6 +36,7 @@ fn small_quad_settings() -> NavMeshBakeSettings {
         detail_sample_distance: 6.0,
         detail_sample_max_error: 1.0,
         bounds: None,
+        two_sided_surfaces: false,
     }
 }
 

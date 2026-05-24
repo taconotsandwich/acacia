@@ -72,7 +72,10 @@ fn flat_quad_surface() -> BakeSurface {
             Vec3::new(2.0, 0.0, 2.0),
             Vec3::new(-2.0, 0.0, 2.0),
         ],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding in glam's right-handed system: cross product
+        // of (v2-v0) x (v1-v0) yields +Y, marking the quad walkable under
+        // the default one-sided slope filter.
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     }
 }
@@ -294,7 +297,8 @@ fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
             Vec3::new(0.05, 0.0, 0.05),
             Vec3::new(-0.05, 0.0, 0.05),
         ],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding (see flat_quad_surface for derivation).
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     });
     let settings = NavMeshBakeSettings {
@@ -378,12 +382,13 @@ fn bake_with_no_surfaces_returns_no_geometry() {
 }
 
 #[test]
-#[ignore = "found bug: bake/voxelize.rs:244 uses normal.y.abs() so backward-facing tris stay walkable. Tracking Recast's two-sided behavior is intentional but contradicts the spec phrasing 'slopes steeper than max_slope are non-walkable'. Resolving requires a policy call (Recast-compat vs spec-compat). Suggested fix: replace `.abs()` with a `normal.y >= cos_max_slope` check and gate the old behavior behind a `two_sided` bake setting."]
 fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
-    // Triangle with CW winding (when viewed from +Y looking down it appears
-    // CCW, but the bake pipeline rejects polygons whose normal points
-    // downward via the slope filter). The flat_quad_surface uses
-    // CCW-from-above winding (0,1,2)+(0,2,3); reverse each triangle.
+    // Triangles whose normal points in -Y (downward-facing). In glam's right-
+    // handed coordinate system the winding `0,1,2 + 0,2,3` over corners SW,
+    // SE,NE,NW yields a -Y normal: (b-a) x (c-a) where b-a=+X and c-a=+X+Z
+    // gives -Y by the right-hand rule. With the default one-sided slope
+    // filter the bake must reject these spans, producing zero walkable
+    // polygons.
     let mut builder = NavMeshBuilder::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
@@ -392,8 +397,7 @@ fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
             Vec3::new(2.0, 0.0, 2.0),
             Vec3::new(-2.0, 0.0, 2.0),
         ],
-        // Reverse winding: 0,2,1 and 0,3,2.
-        indices: vec![0, 2, 1, 0, 3, 2],
+        indices: vec![0, 1, 2, 0, 2, 3],
         area_override: None,
     });
     let agent = AgentType::default();
@@ -409,6 +413,36 @@ fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
         ),
         Err(_) => {}
     }
+}
+
+#[test]
+fn bake_with_backward_facing_triangles_walkable_when_two_sided_enabled() {
+    // Same downward-facing fixture as the one-sided test above, but with the
+    // Recast-compat `two_sided_surfaces` flag enabled the slope filter
+    // accepts either orientation so the quad becomes walkable again.
+    let mut builder = NavMeshBuilder::new();
+    builder.add_surface(BakeSurface {
+        vertices: vec![
+            Vec3::new(-2.0, 0.0, -2.0),
+            Vec3::new(2.0, 0.0, -2.0),
+            Vec3::new(2.0, 0.0, 2.0),
+            Vec3::new(-2.0, 0.0, 2.0),
+        ],
+        indices: vec![0, 1, 2, 0, 2, 3],
+        area_override: None,
+    });
+    let agent = AgentType::default();
+    let settings = NavMeshBakeSettings {
+        two_sided_surfaces: true,
+        ..NavMeshBakeSettings::default()
+    };
+    let mesh = builder
+        .bake(&agent, &settings)
+        .expect("two-sided bake should succeed on backward-facing quad");
+    assert!(
+        !mesh.polygons().is_empty(),
+        "two-sided slope filter should produce walkable polygons; got 0"
+    );
 }
 
 #[test]

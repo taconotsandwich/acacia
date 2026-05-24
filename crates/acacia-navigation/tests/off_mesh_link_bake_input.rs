@@ -34,7 +34,8 @@ fn add_off_mesh_links_from_world_picks_up_components() {
     let v3 = Vec3::new(-1.0, 0.0, 1.0);
     builder.add_surface(BakeSurface {
         vertices: vec![v0, v1, v2, v3],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding in glam's right-handed coordinate system.
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     });
 
@@ -49,6 +50,7 @@ fn add_off_mesh_links_from_world_picks_up_components() {
         detail_sample_distance: 6.0,
         detail_sample_max_error: 1.0,
         bounds: None,
+        two_sided_surfaces: false,
     };
     let mesh = builder
         .bake(&AgentType::default(), &settings)

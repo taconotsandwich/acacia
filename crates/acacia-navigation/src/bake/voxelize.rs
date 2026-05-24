@@ -167,7 +167,7 @@ pub(crate) fn voxelize(
     // Stage 1a: rasterize triangles.
     for surface in surfaces {
         let area = surface.area_override.unwrap_or(AREA_WALKABLE);
-        rasterize_surface(&mut hf, surface, area, agent_type);
+        rasterize_surface(&mut hf, surface, area, agent_type, settings);
     }
 
     // Stage 1b: apply slope / clearance to flag walkability.
@@ -213,7 +213,13 @@ pub(crate) fn compute_bounds(surfaces: &[BakeSurface]) -> Option<(Vec3, Vec3)> {
 // Triangle rasterization
 // ---------------------------------------------------------------------------
 
-fn rasterize_surface(hf: &mut Heightfield, surface: &BakeSurface, area: u8, agent: &AgentType) {
+fn rasterize_surface(
+    hf: &mut Heightfield,
+    surface: &BakeSurface,
+    area: u8,
+    agent: &AgentType,
+    settings: &NavMeshBakeSettings,
+) {
     let cos_max_slope = agent.max_slope.cos().max(0.0);
     for tri in surface.indices.chunks_exact(3) {
         let a = match surface.vertices.get(tri[0] as usize) {
@@ -238,10 +244,15 @@ fn rasterize_surface(hf: &mut Heightfield, surface: &BakeSurface, area: u8, agen
             continue;
         }
         let normal = normal_raw / normal_len;
-        // Slope check: walkable when the upward component of the normal is at
-        // least `cos(max_slope)`. We accept either orientation by taking the
-        // absolute value of normal.y.
-        let walkable_slope = normal.y.abs() >= cos_max_slope;
+        // Slope check. Spec section 4: "slopes steeper than `max_slope` are
+        // non-walkable" -- one-sided, only upward-facing triangles qualify.
+        // When `two_sided_surfaces` is enabled we fall back to the Recast
+        // behavior that accepts either orientation via `normal.y.abs()`.
+        let walkable_slope = if settings.two_sided_surfaces {
+            normal.y.abs() >= cos_max_slope
+        } else {
+            normal.y >= cos_max_slope
+        };
         let span_area = if walkable_slope {
             area
         } else {
@@ -630,7 +641,8 @@ mod tests {
         let v3 = Vec3::new(corner.x, y, corner.z + size.z);
         BakeSurface {
             vertices: vec![v0, v1, v2, v3],
-            indices: vec![0, 1, 2, 0, 2, 3],
+            // Upward-facing winding in glam's right-handed coordinate system.
+            indices: vec![0, 2, 1, 0, 3, 2],
             area_override: None,
         }
     }
@@ -684,7 +696,11 @@ mod tests {
         let v3 = Vec3::new(0.0, 0.0, 1.0);
         let surface = BakeSurface {
             vertices: vec![v0, v1, v2, v3],
-            indices: vec![0, 1, 2, 0, 2, 3],
+            // Upward-facing winding in glam's right-handed coordinate system;
+            // the slope itself is steeper than max_slope so the spans should
+            // still be rejected by the slope filter (not by the orientation
+            // filter).
+            indices: vec![0, 2, 1, 0, 3, 2],
             area_override: None,
         };
         let mut agent = AgentType::default();

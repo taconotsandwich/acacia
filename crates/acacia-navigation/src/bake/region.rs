@@ -628,7 +628,8 @@ mod tests {
         let v3 = glam::Vec3::new(0.0, y, size);
         BakeSurface {
             vertices: vec![v0, v1, v2, v3],
-            indices: vec![0, 1, 2, 0, 2, 3],
+            // Upward-facing winding in glam's right-handed coordinate system.
+            indices: vec![0, 2, 1, 0, 3, 2],
             area_override: None,
         }
     }

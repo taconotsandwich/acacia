@@ -167,7 +167,8 @@ fn bake_10000_triangle_surface_completes_under_5s() {
             let br = bl + 1;
             let tl = bl + cols as u32;
             let tr = tl + 1;
-            indices.extend_from_slice(&[bl, br, tl, br, tr, tl]);
+            // Upward-facing winding in glam's right-handed coordinate system.
+            indices.extend_from_slice(&[bl, tl, br, br, tl, tr]);
         }
     }
     let mut builder = NavMeshBuilder::new();
@@ -234,7 +235,8 @@ fn full_bake_with_obstacle_completes_under_2s() {
             Vec3::new(10.0, 0.0, 10.0),
             Vec3::new(-10.0, 0.0, 10.0),
         ],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding in glam's right-handed coordinate system.
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     });
     builder.add_obstacle(BakeObstacle {

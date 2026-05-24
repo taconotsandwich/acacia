@@ -16,7 +16,10 @@ use acacia_navigation::AgentType;
 use acacia_navigation::ObstacleShape;
 use glam::{Quat, Vec3};
 
-/// Build a square XZ quad of `size` meters at world Y=0. Two CCW triangles.
+/// Build a square XZ quad of `size` meters at world Y=0. Triangles wind so
+/// the cross product yields +Y (upward-facing) in glam's right-handed
+/// coordinate system, making the quad walkable under the default one-sided
+/// slope filter.
 fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
     let v0 = Vec3::new(corner.x, corner.y, corner.z);
     let v1 = Vec3::new(corner.x + size, corner.y, corner.z);
@@ -24,7 +27,7 @@ fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
     let v3 = Vec3::new(corner.x, corner.y, corner.z + size);
     BakeSurface {
         vertices: vec![v0, v1, v2, v3],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     }
 }
@@ -44,6 +47,7 @@ fn small_grid_settings() -> NavMeshBakeSettings {
         detail_sample_distance: 6.0,
         detail_sample_max_error: 1.0,
         bounds: None,
+        two_sided_surfaces: false,
     }
 }
 

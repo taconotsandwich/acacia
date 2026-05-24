@@ -103,7 +103,8 @@ fn flat_quad_surface() -> BakeSurface {
             Vec3::new(2.0, 0.0, 2.0),
             Vec3::new(-2.0, 0.0, 2.0),
         ],
-        indices: vec![0, 1, 2, 0, 2, 3],
+        // Upward-facing winding in glam's right-handed coordinate system.
+        indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     }
 }
