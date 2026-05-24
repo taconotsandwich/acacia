@@ -208,7 +208,11 @@ impl UnlitPlugin {
         world.insert_resource(init.pbr_pipeline);
         world.insert_resource(init.stylized_pipeline);
         world.insert_resource(init.deferred_lighting_pipeline);
+        let shadow_uniform_handle = init.shadow_depth_pipeline.shadow_uniform_buffer;
         world.insert_resource(init.shadow_depth_pipeline);
+        world.insert_resource(acacia_render::shadow::ShadowUniformBuffer {
+            buffer: shadow_uniform_handle,
+        });
         world.insert_resource(default_materials);
         if world.get_resource::<ShadowConfig>().is_none() {
             world.insert_resource(ShadowConfig::default());

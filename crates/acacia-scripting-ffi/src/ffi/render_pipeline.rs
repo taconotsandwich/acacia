@@ -13,7 +13,7 @@ use acacia_post::{
     ColorGradingConfig, ColorGradingFeature, ColorGradingMode, DepthCopyFeature, HiZBuildFeature,
     HiZConfig, SsaoConfig, SsaoFeature, SsrConfig, SsrFeature, VolumetricConfig, VolumetricFeature,
 };
-use acacia_render::shadow::{ShadowConfig, ShadowQuality};
+use acacia_render::shadow::{ShadowConfig, ShadowQuality, ShadowUniformBuffer};
 use acacia_render::{
     IndirectDrawBuffer, IndirectDrawConfig, PipelineConfig, RenderFeature, RenderPipeline,
     RenderTargetConfig, RenderTargetSettings,
@@ -611,7 +611,11 @@ fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(bind_groups);
+    let shadow_uniform_handle = shadow_depth_pipeline.shadow_uniform_buffer;
     world.insert_resource(shadow_depth_pipeline);
+    world.insert_resource(ShadowUniformBuffer {
+        buffer: shadow_uniform_handle,
+    });
 }
 
 fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &RenderTargetSettings) {

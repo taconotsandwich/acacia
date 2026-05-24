@@ -1,4 +1,5 @@
 use acacia_ecs::Resource;
+use acacia_gpu::BufferHandle;
 use glam::{Mat4, Vec3, Vec4};
 
 pub const MAX_CASCADES: usize = 4;
@@ -124,6 +125,20 @@ pub struct ShadowAtlas {
 }
 
 impl Resource for ShadowAtlas {}
+
+/// Handle to the GPU `ShadowBuffer` uniform buffer.
+///
+/// Exposed as a world resource so passes outside `acacia-material` (e.g. the
+/// volumetric scatter pass in `acacia-post`) can sample the shadow atlas
+/// using the same cascade / local-light view-projections that the deferred
+/// lighting pass uses, without taking a circular dependency on the
+/// `ShadowDepthPipelineRes` type which lives downstream in `acacia-material`.
+#[derive(Debug, Clone, Copy)]
+pub struct ShadowUniformBuffer {
+    pub buffer: BufferHandle,
+}
+
+impl Resource for ShadowUniformBuffer {}
 
 /// Per-cascade rendering data computed each frame.
 #[derive(Debug, Clone, Copy)]

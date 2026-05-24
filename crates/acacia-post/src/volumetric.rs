@@ -11,6 +11,7 @@ use acacia_ecs::{GlobalTransform3D, World};
 use acacia_render::camera::Camera;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render::shadow::ShadowUniformBuffer;
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
@@ -46,6 +47,12 @@ impl Default for VolumetricFeature {
 /// Bytes per froxel cell: `vec4<f32>` = 16 bytes.
 const BYTES_PER_CELL: u64 = 16;
 
+/// Byte size of the WGSL `ShadowUniforms` struct used by the scatter shader.
+/// Matches the Rust `ShadowBuffer` struct in `acacia-render::shadow` (5488
+/// bytes). Used to size the zeroed fallback buffer when shadow infrastructure
+/// is absent.
+const SHADOW_UNIFORMS_BYTES: usize = 5488;
+
 /// GPU-side `FroxelParams` matching the WGSL struct in `shaders/common/froxel.wgsl`.
 ///
 /// WGSL uniform layout:
@@ -72,18 +79,21 @@ struct FroxelParamsGpu {
 const _: () = assert!(std::mem::size_of::<FroxelParamsGpu>() == 112);
 
 /// GPU-side `VolumetricParams` matching `volumetric_scatter.wgsl`.
-/// FroxelParams (112) + 4 trailing f32 scalars (16) = 128 bytes.
+/// FroxelParams (112) + inv_view mat4x4 (64) + 4 trailing f32 scalars (16) =
+/// 192 bytes. `shadow_enabled` is a 0.0/1.0 float so the shader can branch
+/// without exposing a bool through the uniform interface.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct VolumetricParamsGpu {
     froxel: FroxelParamsGpu,
+    inv_view: [f32; 16],
     density: f32,
     scattering: f32,
     absorption: f32,
-    _pad: f32,
+    shadow_enabled: f32,
 }
 
-const _: () = assert!(std::mem::size_of::<VolumetricParamsGpu>() == 128);
+const _: () = assert!(std::mem::size_of::<VolumetricParamsGpu>() == 192);
 
 /// GPU-side `IntegrateParams` matching `volumetric_integrate.wgsl`. Just a
 /// FroxelParams (112 bytes).
@@ -120,6 +130,27 @@ fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
     selected
         .map(|(_, proj, near, far)| (proj, near, far))
         .unwrap_or((Mat4::IDENTITY, 0.1, 100.0))
+}
+
+/// Resolve the active camera's view matrix (or identity if no camera is
+/// configured). Used by the scatter pass to convert view-space froxel
+/// positions to world-space for shadow projection.
+fn active_camera_view(world: &World) -> Mat4 {
+    let mut selected: Option<(i32, Mat4)> = None;
+    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+        if !camera.enabled {
+            return;
+        }
+        if selected
+            .as_ref()
+            .is_some_and(|(priority, _)| *priority >= camera.priority)
+        {
+            return;
+        }
+        selected = Some((camera.priority, camera.view_matrix(transform)));
+    });
+
+    selected.map(|(_, view)| view).unwrap_or(Mat4::IDENTITY)
 }
 
 /// Build the scatter shader source by inlining the `#import` directives so
@@ -199,6 +230,14 @@ impl RenderFeature for VolumetricFeature {
         // Pass 1: Scatter – write light contributions into froxel grid.
         graph.add_compute_pass("volumetric_scatter", |b| {
             b.read_buffer("light_buffer");
+            // Optional: a shadow atlas produced by the shadow-CSM pass. When
+            // present we sample it per froxel cell to produce real god-ray
+            // silhouettes; otherwise the pass falls back to an unconditional
+            // accumulation (the shader's `shadow_enabled` flag is 0.0).
+            let has_shadow_atlas = b.has_resource("shadow_atlas");
+            if has_shadow_atlas {
+                b.read("shadow_atlas");
+            }
             b.write_buffer("froxel_grid", wgpu::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 if grid_x == 0 || grid_y == 0 || grid_z == 0 {
@@ -234,6 +273,29 @@ impl RenderFeature for VolumetricFeature {
                 let device = res.gpu.device();
                 let (proj, near, far) = active_camera_projection(world);
                 let inv_proj = proj.inverse();
+                let view = active_camera_view(world);
+                let inv_view = view.inverse();
+
+                // Resolve the shadow atlas + shadow uniform buffer. Both must
+                // be available to enable shadow sampling; otherwise we bind a
+                // 1×1 dummy depth texture + a zeroed uniform buffer so the
+                // shader pipeline layout stays constant, and we flag
+                // `shadow_enabled = 0.0` so the shader skips the comparison.
+                let shadow_atlas_view = if has_shadow_atlas {
+                    res.resource_names
+                        .get("shadow_atlas")
+                        .and_then(|&id| res.allocations.texture_handle(id))
+                        .and_then(|handle| res.textures.view(handle).ok())
+                } else {
+                    None
+                };
+                let shadow_uniform_handle = world
+                    .get_resource::<ShadowUniformBuffer>()
+                    .map(|res| res.buffer);
+                let shadow_uniform_buffer =
+                    shadow_uniform_handle.and_then(|handle| res.buffers.get(handle).ok());
+
+                let shadow_enabled = shadow_atlas_view.is_some() && shadow_uniform_buffer.is_some();
 
                 let params = VolumetricParamsGpu {
                     froxel: FroxelParamsGpu {
@@ -245,16 +307,55 @@ impl RenderFeature for VolumetricFeature {
                         viewport_size: [vw as f32, vh as f32],
                         _padding: [0.0; 2],
                     },
+                    inv_view: inv_view.to_cols_array(),
                     density,
                     scattering,
                     absorption,
-                    _pad: 0.0,
+                    shadow_enabled: if shadow_enabled { 1.0 } else { 0.0 },
                 };
                 let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("volumetric_scatter_params"),
                     contents: bytemuck::bytes_of(&params),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
+
+                // 1×1 depth fallback texture and zeroed shadow uniforms so the
+                // bind group layout is invariant across the lit/unlit cases.
+                let dummy_depth_texture = device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("volumetric_scatter_dummy_shadow"),
+                    size: wgpu::Extent3d {
+                        width: 1,
+                        height: 1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Depth32Float,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                });
+                let dummy_depth_view =
+                    dummy_depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
+                let dummy_shadow_uniforms =
+                    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("volumetric_scatter_dummy_shadow_uniforms"),
+                        contents: &[0u8; SHADOW_UNIFORMS_BYTES],
+                        usage: wgpu::BufferUsages::UNIFORM,
+                    });
+                let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("volumetric_scatter_shadow_sampler"),
+                    compare: Some(wgpu::CompareFunction::LessEqual),
+                    mag_filter: wgpu::FilterMode::Linear,
+                    min_filter: wgpu::FilterMode::Linear,
+                    ..Default::default()
+                });
+
+                let atlas_view_ref = shadow_atlas_view.unwrap_or(&dummy_depth_view);
+                let shadow_uniform_binding = match shadow_uniform_buffer {
+                    Some(buf) => buf.as_entire_binding(),
+                    None => dummy_shadow_uniforms.as_entire_binding(),
+                };
 
                 let bind_group_layout =
                     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -293,6 +394,37 @@ impl RenderFeature for VolumetricFeature {
                                 },
                                 count: None,
                             },
+                            // binding 3: shadow_atlas depth texture
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 3,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Depth,
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 4: shadow_sampler (comparison)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 4,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Sampler(
+                                    wgpu::SamplerBindingType::Comparison,
+                                ),
+                                count: None,
+                            },
+                            // binding 5: shadow_uniforms (matches `ShadowBuffer`)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 5,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Uniform,
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
                         ],
                     });
 
@@ -311,6 +443,18 @@ impl RenderFeature for VolumetricFeature {
                         wgpu::BindGroupEntry {
                             binding: 2,
                             resource: froxel_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::TextureView(atlas_view_ref),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 4,
+                            resource: wgpu::BindingResource::Sampler(&shadow_sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 5,
+                            resource: shadow_uniform_binding,
                         },
                     ],
                 });
@@ -729,7 +873,8 @@ mod tests {
         // Compile-time assertions are above; these runtime asserts pin the
         // intent in case the const_asserts are ever removed.
         assert_eq!(std::mem::size_of::<FroxelParamsGpu>(), 112);
-        assert_eq!(std::mem::size_of::<VolumetricParamsGpu>(), 128);
+        // FroxelParams (112) + inv_view mat4x4 (64) + 4 trailing f32 (16) = 192
+        assert_eq!(std::mem::size_of::<VolumetricParamsGpu>(), 192);
         assert_eq!(std::mem::size_of::<IntegrateParamsGpu>(), 112);
     }
 }
