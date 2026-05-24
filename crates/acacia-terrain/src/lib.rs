@@ -49,10 +49,12 @@ pub mod data;
 pub mod hole_mask;
 pub mod layer;
 pub mod loader;
+pub mod pipeline;
 pub mod query;
 pub mod stored;
 pub mod streaming;
 pub mod tile_loader;
+pub mod upload;
 
 pub use clipmap::{compute_clipmap_state, snap_to_grid, ClipmapRingInstance, ClipmapState};
 pub use components::{StreamingConfig, Terrain, TerrainTile, TileState};

@@ -946,16 +946,20 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
  "acacia-image",
  "acacia-loader",
+ "bytemuck",
  "glam 0.30.10",
  "insta",
  "naga",
+ "pollster",
  "proptest",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
  "toml",
+ "wgpu",
 ]
 
 [[package]]

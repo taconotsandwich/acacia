@@ -1,0 +1,480 @@
+//! Tile-texture GPU upload.
+//!
+//! Spec the design notes §5 plus the §14 file-tree entry for
+//! `upload.rs`. The render pass reads tile heightmaps, splatmaps, and
+//! the layer textures as texture arrays. Each tile slot is one layer
+//! index into the corresponding texture array. The streaming system
+//! decides which tile occupies which slot (the streaming/asset
+//! integration that wires slot reuse lives with slice 6+).
+//!
+//! Slice 5b ships the allocation + upload helpers as free functions
+//! taking a `wgpu::Device` / `wgpu::Queue`. The lifecycle (drop the
+//! texture when the terrain is destroyed) lives on the
+//! [`TerrainGpuTextures`] struct's `Drop` (`wgpu::Texture` already
+//! cleans itself up via its own `Drop`).
+//!
+//! Two design choices documented here:
+//! - **Heightmap format on GPU**: this slice uploads as `R16Unorm` or
+//!   `R32Float` to match the source format. `R16Unorm` saves memory
+//!   (the spec's preferred default) and decodes via `height_range`
+//!   in the shader; `R32Float` lets the shader read absolute heights
+//!   without remapping.
+//! - **Splatmap format on GPU**: always `Rgba8Unorm` — one splatmap
+//!   per slot, four layer channels per splatmap, up to 4 slots per
+//!   tile = 16 layers total (spec §3 "Splatmap Format").
+
+use wgpu::{
+    Device, Extent3d, Queue, Texture, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages, TextureViewDimension,
+};
+
+use crate::data::HeightmapFormat;
+
+/// GPU resources for a single terrain's tile texture arrays.
+///
+/// The textures are sized at allocation time for the maximum number
+/// of resident tiles + the per-tile resolution. The streaming system
+/// uploads / evicts tile data by writing into specific array slots
+/// rather than reallocating textures.
+#[derive(Debug)]
+pub struct TerrainGpuTextures {
+    pub heightmap: Texture,
+    pub splatmap: Texture,
+    pub layer_albedo: Texture,
+    pub layer_normal: Texture,
+    /// Capacity (max array slots) reserved at allocation time.
+    pub tile_capacity: u32,
+    /// Per-tile heightmap resolution (vertices per edge).
+    pub heightmap_resolution: u32,
+    /// Per-tile splatmap resolution.
+    pub splatmap_resolution: u32,
+    /// Layer texture resolution (per layer slot).
+    pub layer_resolution: u32,
+    /// Heightmap format the layout was allocated for.
+    pub heightmap_format: HeightmapFormat,
+}
+
+/// Allocation parameters for [`allocate_terrain_textures`].
+#[derive(Debug, Clone, Copy)]
+pub struct TerrainGpuAllocation {
+    /// Maximum number of tiles that can be resident at once. Each
+    /// occupies one slot in each of `heightmap` and `splatmap`.
+    pub tile_capacity: u32,
+    pub heightmap_resolution: u32,
+    pub splatmap_resolution: u32,
+    /// Per-layer texture resolution. Per spec layers are pre-baked at
+    /// import time so this is typically 1024 or 2048.
+    pub layer_resolution: u32,
+    /// Max layer count (= number of slots in the albedo/normal texture
+    /// arrays). Capped at [`crate::data::TerrainData::MAX_LAYERS`]
+    /// by the caller.
+    pub layer_capacity: u32,
+    pub heightmap_format: HeightmapFormat,
+}
+
+/// Allocate the texture arrays a terrain needs. Returns `Err` if any
+/// dimension is out of wgpu's per-platform limits (the caller should
+/// reduce tile_capacity or resolution).
+pub fn allocate_terrain_textures(
+    device: &Device,
+    alloc: TerrainGpuAllocation,
+) -> Result<TerrainGpuTextures, UploadError> {
+    if alloc.tile_capacity == 0 {
+        return Err(UploadError::ZeroCapacity);
+    }
+    if alloc.layer_capacity == 0 {
+        return Err(UploadError::ZeroCapacity);
+    }
+    let max_layers = device.limits().max_texture_array_layers;
+    if alloc.tile_capacity > max_layers {
+        return Err(UploadError::TooManyArrayLayers {
+            requested: alloc.tile_capacity,
+            max: max_layers,
+        });
+    }
+    if alloc.layer_capacity > max_layers {
+        return Err(UploadError::TooManyArrayLayers {
+            requested: alloc.layer_capacity,
+            max: max_layers,
+        });
+    }
+
+    let heightmap = device.create_texture(&TextureDescriptor {
+        label: Some("acacia.terrain.heightmap"),
+        size: Extent3d {
+            width: alloc.heightmap_resolution,
+            height: alloc.heightmap_resolution,
+            depth_or_array_layers: alloc.tile_capacity,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: heightmap_texture_format(alloc.heightmap_format),
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+
+    let splatmap = device.create_texture(&TextureDescriptor {
+        label: Some("acacia.terrain.splatmap"),
+        size: Extent3d {
+            width: alloc.splatmap_resolution,
+            height: alloc.splatmap_resolution,
+            depth_or_array_layers: alloc.tile_capacity,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba8Unorm,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+
+    let layer_albedo = device.create_texture(&TextureDescriptor {
+        label: Some("acacia.terrain.layer_albedo"),
+        size: Extent3d {
+            width: alloc.layer_resolution,
+            height: alloc.layer_resolution,
+            depth_or_array_layers: alloc.layer_capacity,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba8UnormSrgb,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+
+    let layer_normal = device.create_texture(&TextureDescriptor {
+        label: Some("acacia.terrain.layer_normal"),
+        size: Extent3d {
+            width: alloc.layer_resolution,
+            height: alloc.layer_resolution,
+            depth_or_array_layers: alloc.layer_capacity,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba8Unorm,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+
+    Ok(TerrainGpuTextures {
+        heightmap,
+        splatmap,
+        layer_albedo,
+        layer_normal,
+        tile_capacity: alloc.tile_capacity,
+        heightmap_resolution: alloc.heightmap_resolution,
+        splatmap_resolution: alloc.splatmap_resolution,
+        layer_resolution: alloc.layer_resolution,
+        heightmap_format: alloc.heightmap_format,
+    })
+}
+
+/// Upload a single tile's heightmap blob into the texture array slot.
+///
+/// `bytes` must be exactly `resolution * resolution * bytes_per_texel`
+/// bytes — the caller (typically the upload system, which pulls from a
+/// decoded [`crate::data::TerrainTileData`]) is responsible for that.
+pub fn upload_tile_heightmap(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    bytes: &[u8],
+) -> Result<(), UploadError> {
+    if slot >= textures.tile_capacity {
+        return Err(UploadError::SlotOutOfRange {
+            slot,
+            capacity: textures.tile_capacity,
+        });
+    }
+    let res = textures.heightmap_resolution;
+    let bpt = textures.heightmap_format.bytes_per_texel();
+    let expected = (res as usize)
+        .saturating_mul(res as usize)
+        .saturating_mul(bpt);
+    if bytes.len() != expected {
+        return Err(UploadError::ByteCountMismatch {
+            label: "heightmap",
+            expected,
+            actual: bytes.len(),
+        });
+    }
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &textures.heightmap,
+            mip_level: 0,
+            origin: wgpu::Origin3d {
+                x: 0,
+                y: 0,
+                z: slot,
+            },
+            aspect: wgpu::TextureAspect::All,
+        },
+        bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(res * bpt as u32),
+            rows_per_image: Some(res),
+        },
+        Extent3d {
+            width: res,
+            height: res,
+            depth_or_array_layers: 1,
+        },
+    );
+    Ok(())
+}
+
+/// Upload a single tile's splatmap (RGBA8) into the splatmap array slot.
+pub fn upload_tile_splatmap(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    bytes: &[u8],
+) -> Result<(), UploadError> {
+    if slot >= textures.tile_capacity {
+        return Err(UploadError::SlotOutOfRange {
+            slot,
+            capacity: textures.tile_capacity,
+        });
+    }
+    let res = textures.splatmap_resolution;
+    let expected = (res as usize)
+        .saturating_mul(res as usize)
+        .saturating_mul(4);
+    if bytes.len() != expected {
+        return Err(UploadError::ByteCountMismatch {
+            label: "splatmap",
+            expected,
+            actual: bytes.len(),
+        });
+    }
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &textures.splatmap,
+            mip_level: 0,
+            origin: wgpu::Origin3d {
+                x: 0,
+                y: 0,
+                z: slot,
+            },
+            aspect: wgpu::TextureAspect::All,
+        },
+        bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(res * 4),
+            rows_per_image: Some(res),
+        },
+        Extent3d {
+            width: res,
+            height: res,
+            depth_or_array_layers: 1,
+        },
+    );
+    Ok(())
+}
+
+fn heightmap_texture_format(format: HeightmapFormat) -> TextureFormat {
+    match format {
+        HeightmapFormat::R16Unorm => TextureFormat::R16Unorm,
+        HeightmapFormat::R32Float => TextureFormat::R32Float,
+    }
+}
+
+/// Errors surfaced by the GPU upload helpers.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum UploadError {
+    #[error("allocation requested zero capacity")]
+    ZeroCapacity,
+    #[error("array layers {requested} exceeds device max {max}")]
+    TooManyArrayLayers { requested: u32, max: u32 },
+    #[error("slot {slot} out of range (capacity {capacity})")]
+    SlotOutOfRange { slot: u32, capacity: u32 },
+    #[error("{label} byte count {actual} does not match expected {expected}")]
+    ByteCountMismatch {
+        label: &'static str,
+        expected: usize,
+        actual: usize,
+    },
+}
+
+/// Convenience accessor — the texture view dimension consumers should
+/// bind the array textures with. Lives here so render-pass code that
+/// does not depend on `pipeline.rs` does not have to repeat the
+/// constant.
+pub const ARRAY_TEXTURE_VIEW_DIM: TextureViewDimension = TextureViewDimension::D2Array;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn try_device() -> Option<(wgpu::Device, wgpu::Queue)> {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::PRIMARY,
+            ..Default::default()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+        }))?;
+        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            return None;
+        }
+        // R16Unorm textures require TEXTURE_FORMAT_16BIT_NORM. Opt in
+        // when available so the R16Unorm allocate/upload tests can
+        // exercise the spec's preferred heightmap format; otherwise the
+        // device is restricted to R32Float and a R16Unorm allocation
+        // would fail with the same error real games would see.
+        let adapter_features = adapter.features();
+        let mut required = wgpu::Features::empty();
+        if adapter_features.contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM) {
+            required |= wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
+        }
+        let (device, queue) = pollster::block_on(adapter.request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("acacia.terrain.upload.test.device"),
+                required_features: required,
+                required_limits: wgpu::Limits::default(),
+                ..Default::default()
+            },
+            None,
+        ))
+        .ok()?;
+        Some((device, queue))
+    }
+
+    fn default_alloc_with_format(format: HeightmapFormat) -> TerrainGpuAllocation {
+        TerrainGpuAllocation {
+            tile_capacity: 4,
+            heightmap_resolution: 33,
+            splatmap_resolution: 33,
+            layer_resolution: 64,
+            layer_capacity: 4,
+            heightmap_format: format,
+        }
+    }
+
+    /// Adapter-aware allocator: pick R16Unorm when the device opted
+    /// into TEXTURE_FORMAT_16BIT_NORM, otherwise fall back to R32Float.
+    /// Mirrors what production code should do.
+    fn default_alloc_for(device: &wgpu::Device) -> TerrainGpuAllocation {
+        let fmt = if device
+            .features()
+            .contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM)
+        {
+            HeightmapFormat::R16Unorm
+        } else {
+            HeightmapFormat::R32Float
+        };
+        default_alloc_with_format(fmt)
+    }
+
+    // -----------------------------------------------------------------
+    // Real-adapter tests
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn allocate_succeeds_on_real_adapter() {
+        let Some((device, _queue)) = try_device() else {
+            eprintln!("skipping terrain upload allocate test: no adapter available");
+            return;
+        };
+        let result = allocate_terrain_textures(&device, default_alloc_for(&device));
+        assert!(result.is_ok(), "alloc failed: {result:?}");
+    }
+
+    #[test]
+    fn allocate_rejects_zero_capacity_without_adapter_call() {
+        let Some((device, _queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let mut alloc = default_alloc_for(&device);
+        alloc.tile_capacity = 0;
+        let err = allocate_terrain_textures(&device, alloc).unwrap_err();
+        assert!(matches!(err, UploadError::ZeroCapacity));
+    }
+
+    #[test]
+    fn upload_heightmap_round_trip_on_real_adapter() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let bytes = vec![0x42u8; (33 * 33) as usize * bpt];
+        let result = upload_tile_heightmap(&queue, &textures, 0, &bytes);
+        assert!(result.is_ok(), "upload failed: {result:?}");
+    }
+
+    #[test]
+    fn upload_rejects_wrong_size() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let textures = allocate_terrain_textures(&device, default_alloc_for(&device)).unwrap();
+        let bytes = vec![0u8; 7]; // bogus length
+        let err = upload_tile_heightmap(&queue, &textures, 0, &bytes).unwrap_err();
+        assert!(matches!(
+            err,
+            UploadError::ByteCountMismatch {
+                label: "heightmap",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn upload_rejects_out_of_range_slot() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let bytes = vec![0u8; (33 * 33) as usize * bpt];
+        let err = upload_tile_heightmap(&queue, &textures, 99, &bytes).unwrap_err();
+        assert!(matches!(err, UploadError::SlotOutOfRange { slot: 99, .. }));
+    }
+
+    #[test]
+    fn upload_splatmap_round_trip_on_real_adapter() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let textures = allocate_terrain_textures(&device, default_alloc_for(&device)).unwrap();
+        let bytes = vec![0xccu8; (33 * 33 * 4) as usize];
+        let result = upload_tile_splatmap(&queue, &textures, 1, &bytes);
+        assert!(result.is_ok(), "upload failed: {result:?}");
+    }
+
+    // -----------------------------------------------------------------
+    // CPU-only tests (always run)
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn array_texture_view_dim_is_d2_array() {
+        assert_eq!(ARRAY_TEXTURE_VIEW_DIM, TextureViewDimension::D2Array);
+    }
+
+    #[test]
+    fn heightmap_texture_format_round_trip() {
+        assert_eq!(
+            heightmap_texture_format(HeightmapFormat::R16Unorm),
+            TextureFormat::R16Unorm
+        );
+        assert_eq!(
+            heightmap_texture_format(HeightmapFormat::R32Float),
+            TextureFormat::R32Float
+        );
+    }
+}

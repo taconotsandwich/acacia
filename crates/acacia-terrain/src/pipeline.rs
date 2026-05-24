@@ -1,0 +1,514 @@
+//! wgpu pipeline + bind group layout construction for the terrain
+//! renderer.
+//!
+//! Three render pipelines land in this slice (5b):
+//!
+//! - **GBuffer** (`create_gbuffer_pipeline`): vertex + fragment writing
+//!   to a 3-attachment GBuffer (albedo / normal / metallic-roughness).
+//!   Uses [`TERRAIN_GBUFFER_WGSL`] from `lib.rs`.
+//! - **Shadow** (`create_shadow_pipeline`): depth-only pass. Uses
+//!   [`TERRAIN_SHADOW_WGSL`].
+//! - **Debug** (`create_debug_pipeline`): renders each ring in a fixed
+//!   colour band. Uses [`TERRAIN_DEBUG_WGSL`] — this is the pipeline
+//!   the spec §15 "LOD color visualization snapshot" test (slice 5c)
+//!   targets.
+//!
+//! All three share the same three bind group layouts:
+//!
+//! - Group 0: view uniform (camera view-projection + world position).
+//!   Matches the view binding in `acacia-render` / `acacia-sprite`.
+//! - Group 1: per-frame + per-ring uniforms ([`TerrainFrameUniform`]
+//!   and [`RingUniform`]).
+//! - Group 2: heightmap texture array + sampler + splatmap texture
+//!   array + sampler + layer textures + sampler. The fragment shader
+//!   in particular is the only consumer of group 2 bindings 2..=6;
+//!   the shadow pipeline still binds the same layout for source
+//!   compatibility but only reads bindings 0 and 1.
+
+use bytemuck::{Pod, Zeroable};
+use wgpu::{
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState,
+    BufferBindingType, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
+    DepthStencilState, Device, FragmentState, MultisampleState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPipeline,
+    RenderPipelineDescriptor, SamplerBindingType, ShaderModule, ShaderModuleDescriptor,
+    ShaderSource, ShaderStages, StencilState, TextureFormat, TextureSampleType,
+    TextureViewDimension, VertexState,
+};
+
+use crate::{TERRAIN_DEBUG_WGSL, TERRAIN_GBUFFER_WGSL, TERRAIN_SHADOW_WGSL};
+
+// ---------------------------------------------------------------------------
+// Uniform layouts (mirror the WGSL structs in terrain_common.wgsl)
+// ---------------------------------------------------------------------------
+
+/// Mirrors `TerrainFrameUniform` in `terrain_common.wgsl`. `#[repr(C)]`
+/// + `bytemuck::Pod` so it copies straight into a wgpu buffer.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct TerrainFrameUniform {
+    /// World-space XZ origin of the terrain (terrain (0, 0) tile corner).
+    pub origin: [f32; 2],
+    /// Metres per tile edge.
+    pub tile_world_size: f32,
+    /// Clipmap base resolution (verts per ring edge) as f32 for the shader.
+    pub base_resolution: f32,
+    /// `(min_height, max_height)` used for R16Unorm decoding.
+    pub height_min: f32,
+    pub height_max: f32,
+    /// 1..=16
+    pub num_layers: u32,
+    /// 0 = R16Unorm, 1 = R32Float
+    pub heightmap_format: u32,
+}
+
+/// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw
+/// call — the render pass binds a different uniform-buffer offset per
+/// ring. Padded to 16-byte alignment for std140 conformance.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct RingUniform {
+    pub world_offset: [f32; 2],
+    pub cell_scale: f32,
+    pub lod_level: u32,
+    pub heightmap_uv_offset: [f32; 2],
+    pub heightmap_uv_scale: [f32; 2],
+    pub base_resolution: u32,
+    pub _padding: [u32; 3],
+}
+
+/// Mirrors the WGSL `ViewUniform`. Re-used across crates (sprite,
+/// tilemap, terrain) — keep the layout identical so a single
+/// `Buffer` binding can serve all three.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct ViewUniform {
+    pub view_projection: [[f32; 4]; 4],
+    pub camera_world: [f32; 4],
+}
+
+// ---------------------------------------------------------------------------
+// Shader compilation
+// ---------------------------------------------------------------------------
+
+pub fn compile_gbuffer_shader(device: &Device) -> ShaderModule {
+    device.create_shader_module(ShaderModuleDescriptor {
+        label: Some("acacia.terrain.gbuffer.shader"),
+        source: ShaderSource::Wgsl(TERRAIN_GBUFFER_WGSL.into()),
+    })
+}
+
+pub fn compile_shadow_shader(device: &Device) -> ShaderModule {
+    device.create_shader_module(ShaderModuleDescriptor {
+        label: Some("acacia.terrain.shadow.shader"),
+        source: ShaderSource::Wgsl(TERRAIN_SHADOW_WGSL.into()),
+    })
+}
+
+pub fn compile_debug_shader(device: &Device) -> ShaderModule {
+    device.create_shader_module(ShaderModuleDescriptor {
+        label: Some("acacia.terrain.debug.shader"),
+        source: ShaderSource::Wgsl(TERRAIN_DEBUG_WGSL.into()),
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Bind group layouts
+// ---------------------------------------------------------------------------
+
+/// Group 0: view uniform.
+pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
+    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("acacia.terrain.view_bgl"),
+        entries: &[BindGroupLayoutEntry {
+            binding: 0,
+            visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })
+}
+
+/// Group 1: per-frame uniform (binding 0) + per-ring uniform with
+/// dynamic offset (binding 1). The render pass changes the dynamic
+/// offset for each ring draw to point at that ring's `RingUniform`.
+pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
+    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("acacia.terrain.frame_ring_bgl"),
+        entries: &[
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
+    })
+}
+
+/// Group 2: heightmap (binding 0) + sampler (1) + splatmap (2) +
+/// sampler (3) + layer albedo array (4) + layer normal array (5) +
+/// layer sampler (6). The shadow pipeline only reads bindings 0 + 1
+/// but binds the same layout for cross-pipeline compatibility.
+pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
+    let array_texture_entry = |binding: u32| BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+        ty: BindingType::Texture {
+            sample_type: TextureSampleType::Float { filterable: true },
+            view_dimension: TextureViewDimension::D2Array,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let sampler_entry = |binding: u32| BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+        ty: BindingType::Sampler(SamplerBindingType::Filtering),
+        count: None,
+    };
+
+    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("acacia.terrain.texture_bgl"),
+        entries: &[
+            array_texture_entry(0),
+            sampler_entry(1),
+            array_texture_entry(2),
+            sampler_entry(3),
+            array_texture_entry(4),
+            array_texture_entry(5),
+            sampler_entry(6),
+        ],
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Render pipelines
+// ---------------------------------------------------------------------------
+
+/// Per-attachment output formats for the GBuffer pipeline. Defaults
+/// match spec §5 ("Render Passes").
+#[derive(Debug, Clone, Copy)]
+pub struct GBufferTargets {
+    pub albedo_format: TextureFormat,
+    pub normal_format: TextureFormat,
+    pub metallic_roughness_format: TextureFormat,
+    pub depth_format: TextureFormat,
+}
+
+impl Default for GBufferTargets {
+    fn default() -> Self {
+        Self {
+            albedo_format: TextureFormat::Rgba8UnormSrgb,
+            normal_format: TextureFormat::Rgba16Float,
+            metallic_roughness_format: TextureFormat::Rg8Unorm,
+            depth_format: TextureFormat::Depth32Float,
+        }
+    }
+}
+
+pub fn create_gbuffer_pipeline(
+    device: &Device,
+    shader: &ShaderModule,
+    view_bgl: &BindGroupLayout,
+    frame_ring_bgl: &BindGroupLayout,
+    texture_bgl: &BindGroupLayout,
+    targets: GBufferTargets,
+) -> RenderPipeline {
+    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("acacia.terrain.gbuffer.pipeline_layout"),
+        bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
+        push_constant_ranges: &[],
+    });
+
+    device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some("acacia.terrain.gbuffer.pipeline"),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: PipelineCompilationOptions::default(),
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some("fs_main"),
+            targets: &[
+                Some(ColorTargetState {
+                    format: targets.albedo_format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                }),
+                Some(ColorTargetState {
+                    format: targets.normal_format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                }),
+                Some(ColorTargetState {
+                    format: targets.metallic_roughness_format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                }),
+            ],
+            compilation_options: PipelineCompilationOptions::default(),
+        }),
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            ..PrimitiveState::default()
+        },
+        depth_stencil: Some(DepthStencilState {
+            format: targets.depth_format,
+            depth_write_enabled: true,
+            depth_compare: CompareFunction::Less,
+            stencil: StencilState::default(),
+            bias: DepthBiasState::default(),
+        }),
+        multisample: MultisampleState::default(),
+        multiview: None,
+        cache: None,
+    })
+}
+
+pub fn create_shadow_pipeline(
+    device: &Device,
+    shader: &ShaderModule,
+    view_bgl: &BindGroupLayout,
+    frame_ring_bgl: &BindGroupLayout,
+    texture_bgl: &BindGroupLayout,
+    depth_format: TextureFormat,
+) -> RenderPipeline {
+    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("acacia.terrain.shadow.pipeline_layout"),
+        bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
+        push_constant_ranges: &[],
+    });
+
+    device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some("acacia.terrain.shadow.pipeline"),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some("vs_shadow"),
+            buffers: &[],
+            compilation_options: PipelineCompilationOptions::default(),
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some("fs_shadow"),
+            targets: &[],
+            compilation_options: PipelineCompilationOptions::default(),
+        }),
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            ..PrimitiveState::default()
+        },
+        depth_stencil: Some(DepthStencilState {
+            format: depth_format,
+            depth_write_enabled: true,
+            depth_compare: CompareFunction::Less,
+            stencil: StencilState::default(),
+            bias: DepthBiasState::default(),
+        }),
+        multisample: MultisampleState::default(),
+        multiview: None,
+        cache: None,
+    })
+}
+
+pub fn create_debug_pipeline(
+    device: &Device,
+    shader: &ShaderModule,
+    view_bgl: &BindGroupLayout,
+    frame_ring_bgl: &BindGroupLayout,
+    texture_bgl: &BindGroupLayout,
+    color_format: TextureFormat,
+) -> RenderPipeline {
+    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("acacia.terrain.debug.pipeline_layout"),
+        bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
+        push_constant_ranges: &[],
+    });
+
+    device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some("acacia.terrain.debug.pipeline"),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some("vs_debug"),
+            buffers: &[],
+            compilation_options: PipelineCompilationOptions::default(),
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some("fs_debug"),
+            targets: &[Some(ColorTargetState {
+                format: color_format,
+                blend: Some(BlendState::REPLACE),
+                write_mask: ColorWrites::ALL,
+            })],
+            compilation_options: PipelineCompilationOptions::default(),
+        }),
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            ..PrimitiveState::default()
+        },
+        depth_stencil: None,
+        multisample: MultisampleState::default(),
+        multiview: None,
+        cache: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::mem::size_of;
+
+    #[test]
+    fn terrain_frame_uniform_size_matches_wgsl_layout() {
+        // 7 scalar fields = 7 * 4 = 28; rounded up to multiple of 16 by
+        // wgpu uniform alignment = no, scalars don't need alignment past
+        // their own. The shader struct declares the same fields in the
+        // same order. The byte size is the natural sum.
+        assert_eq!(size_of::<TerrainFrameUniform>(), 32);
+    }
+
+    #[test]
+    fn ring_uniform_is_dynamic_offset_aligned() {
+        // wgpu requires dynamic uniform offsets to be aligned to
+        // `Limits::min_uniform_buffer_offset_alignment` (commonly 256).
+        // The struct itself is 16-byte aligned (Pod requires this for
+        // vec2/vec4 fields); the alignment-to-256 padding happens at
+        // the bind-group descriptor layer, not the type itself.
+        assert!(size_of::<RingUniform>() >= 36);
+        assert_eq!(size_of::<RingUniform>() % 16, 0);
+    }
+
+    #[test]
+    fn view_uniform_matches_shared_layout() {
+        // 4x4 matrix + vec4 = 64 + 16 = 80 bytes.
+        assert_eq!(size_of::<ViewUniform>(), 80);
+    }
+
+    #[test]
+    fn gbuffer_targets_default_matches_spec() {
+        let t = GBufferTargets::default();
+        assert_eq!(t.albedo_format, TextureFormat::Rgba8UnormSrgb);
+        assert_eq!(t.normal_format, TextureFormat::Rgba16Float);
+        assert_eq!(t.depth_format, TextureFormat::Depth32Float);
+    }
+
+    // -----------------------------------------------------------------
+    // Real-adapter tests (skip-on-no-adapter)
+    // -----------------------------------------------------------------
+    //
+    // These actually instantiate a wgpu Device, compile every shader,
+    // build every BGL, and create every pipeline. If wgpu picks a
+    // hardware adapter, this verifies the WGSL bindings match the BGLs
+    // bit-for-bit. If no adapter is available the test prints a notice
+    // and returns Ok — non-GPU CI must not fail.
+
+    fn try_device() -> Option<(wgpu::Device, wgpu::Queue)> {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::PRIMARY,
+            ..Default::default()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+        }))?;
+        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            return None;
+        }
+        let (device, queue) = pollster::block_on(adapter.request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("acacia.terrain.test.device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                ..Default::default()
+            },
+            None,
+        ))
+        .ok()?;
+        Some((device, queue))
+    }
+
+    #[test]
+    fn gbuffer_pipeline_builds_on_real_adapter() {
+        let Some((device, _queue)) = try_device() else {
+            eprintln!("skipping terrain GPU pipeline test: no adapter available");
+            return;
+        };
+        let shader = compile_gbuffer_shader(&device);
+        let view_bgl = view_bind_group_layout(&device);
+        let frame_ring_bgl = frame_ring_bind_group_layout(&device);
+        let texture_bgl = terrain_texture_bind_group_layout(&device);
+        let _pipeline = create_gbuffer_pipeline(
+            &device,
+            &shader,
+            &view_bgl,
+            &frame_ring_bgl,
+            &texture_bgl,
+            GBufferTargets::default(),
+        );
+    }
+
+    #[test]
+    fn shadow_pipeline_builds_on_real_adapter() {
+        let Some((device, _queue)) = try_device() else {
+            eprintln!("skipping terrain GPU pipeline test: no adapter available");
+            return;
+        };
+        let shader = compile_shadow_shader(&device);
+        let view_bgl = view_bind_group_layout(&device);
+        let frame_ring_bgl = frame_ring_bind_group_layout(&device);
+        let texture_bgl = terrain_texture_bind_group_layout(&device);
+        let _pipeline = create_shadow_pipeline(
+            &device,
+            &shader,
+            &view_bgl,
+            &frame_ring_bgl,
+            &texture_bgl,
+            TextureFormat::Depth32Float,
+        );
+    }
+
+    #[test]
+    fn debug_pipeline_builds_on_real_adapter() {
+        let Some((device, _queue)) = try_device() else {
+            eprintln!("skipping terrain GPU pipeline test: no adapter available");
+            return;
+        };
+        let shader = compile_debug_shader(&device);
+        let view_bgl = view_bind_group_layout(&device);
+        let frame_ring_bgl = frame_ring_bind_group_layout(&device);
+        let texture_bgl = terrain_texture_bind_group_layout(&device);
+        let _pipeline = create_debug_pipeline(
+            &device,
+            &shader,
+            &view_bgl,
+            &frame_ring_bgl,
+            &texture_bgl,
+            TextureFormat::Rgba8UnormSrgb,
+        );
+    }
+}

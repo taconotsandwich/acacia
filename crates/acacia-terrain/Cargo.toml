@@ -6,15 +6,19 @@ edition = "2021"
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
+bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+wgpu.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
 naga = { version = "24", features = ["wgsl-in"] }
+pollster.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
