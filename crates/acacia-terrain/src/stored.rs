@@ -1,0 +1,84 @@
+//! TOML descriptor types for terrain assets.
+//!
+//! The runtime [`crate::TerrainData`] and [`crate::TerrainLayer`] carry
+//! [`acacia_loader::Handle`] fields, which are not `serde`-able. Per the
+//! `acacia-tilemap` convention, the on-disk representation lives in
+//! parallel `Stored*` structs that hold [`AssetId`] references. The
+//! loader (see `loader.rs`) deserialises the stored form, records each
+//! `AssetId` as a load dependency, then wraps the ids in typed handles
+//! to produce the runtime form.
+//!
+//! Format mirrors spec the design notes section 9.2 ("terrain.toml").
+//! Fields that match the spec table headings (`grid_size`,
+//! `tile_world_size`, `height_range`, etc.) keep the same spelling so a
+//! human authoring `terrain.toml` by hand can rely on the spec as
+//! documentation.
+
+use acacia_core::AssetId;
+use serde::{Deserialize, Serialize};
+
+use crate::data::HeightmapFormat;
+
+/// Top-level `terrain.toml` document.
+///
+/// The spec writes this as two tables (`[terrain]` and `[[layers]]`). To
+/// keep the `serde` mapping straightforward, [`StoredTerrainData`]
+/// inlines the `[terrain]` fields at the top level and holds layers in
+/// a `layers` array.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoredTerrainData {
+    /// `[terrain]` section flattened to the document root.
+    pub terrain: StoredTerrainHeader,
+    /// `[[layers]]` table array. Up to
+    /// [`crate::data::TerrainData::MAX_LAYERS`] entries.
+    #[serde(default)]
+    pub layers: Vec<StoredTerrainLayer>,
+}
+
+/// Contents of the spec's `[terrain]` TOML table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoredTerrainHeader {
+    /// `[grid_x, grid_y]` — number of tiles along each axis.
+    pub grid_size: [u32; 2],
+    /// World-space length of one tile edge in metres.
+    pub tile_world_size: f32,
+    /// `[min, max]` heightmap value range used by the
+    /// [`HeightmapFormat::R16Unorm`] mapping.
+    pub height_range: [f32; 2],
+    /// Vertices per tile edge for the heightmap.
+    pub heightmap_resolution: u32,
+    /// Wire format used for the heightmap blob.
+    pub heightmap_format: HeightmapFormat,
+    /// Vertices per tile edge for the splatmap.
+    pub splatmap_resolution: u32,
+}
+
+/// Contents of one `[[layers]]` entry.
+///
+/// Texture references use [`AssetId`] rather than file paths so the
+/// import pipeline has already resolved them by the time the loader
+/// runs. This matches `acacia-tilemap`'s `StoredTileset` convention.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoredTerrainLayer {
+    /// Human-readable identifier shown in the editor inspector.
+    pub name: String,
+    /// Asset id for the base colour texture.
+    pub albedo: AssetId,
+    /// Optional asset id for the tangent-space normal map.
+    #[serde(default)]
+    pub normal: Option<AssetId>,
+    /// Default roughness, used when [`roughness_map`] is absent.
+    ///
+    /// [`roughness_map`]: StoredTerrainLayer::roughness_map
+    pub roughness: f32,
+    /// Optional per-texel roughness map.
+    #[serde(default)]
+    pub roughness_map: Option<AssetId>,
+    /// `[tile_x, tile_y]` UV tiling scale in world units per repeat.
+    pub tiling: [f32; 2],
+    /// Height bias for the height-weighted splat blend, in `[0.0, 1.0]`.
+    pub height_scale: f32,
+    /// Optional per-texel height map (e.g. cracks in rock).
+    #[serde(default)]
+    pub height_map: Option<AssetId>,
+}

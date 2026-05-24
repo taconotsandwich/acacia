@@ -949,9 +949,11 @@ dependencies = [
  "acacia-image",
  "acacia-loader",
  "glam 0.30.10",
+ "insta",
  "proptest",
  "serde",
  "thiserror 2.0.18",
+ "toml",
 ]
 
 [[package]]

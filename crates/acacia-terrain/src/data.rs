@@ -13,12 +13,17 @@
 
 use acacia_core::{Asset, Resource};
 use glam::UVec2;
+use serde::{Deserialize, Serialize};
 
 use crate::hole_mask::HoleMask;
 use crate::layer::TerrainLayer;
 
 /// On-disk encoding for the heightmap blob carried by each tile.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// `Serialize`/`Deserialize` derives let this enum be reused by both the
+/// runtime [`TerrainData`] (in-memory, no serde traffic) and the TOML
+/// descriptor `StoredTerrainData` in `stored.rs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HeightmapFormat {
     /// 16-bit unsigned normalised. Mapped to
     /// [`TerrainData::height_range`] at sample time. Gives 65 536
