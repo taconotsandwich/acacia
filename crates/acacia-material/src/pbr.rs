@@ -653,6 +653,14 @@ impl PbrMaterial {
             include_str!("../../../shaders/common/instance.wgsl"),
         );
         provider.insert(
+            "shaders/common/noise.wgsl",
+            include_str!("../../../shaders/common/noise.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/lod_dither.wgsl",
+            include_str!("../../../shaders/common/lod_dither.wgsl"),
+        );
+        provider.insert(
             "shaders/pbr/brdf.wgsl",
             include_str!("../../../shaders/pbr/brdf.wgsl"),
         );
@@ -699,9 +707,20 @@ impl PbrMaterial {
 }
 
 /// ECS resource holding the PBR gbuffer render pipeline and its bind group layouts.
+///
+/// Each pipeline kind is compiled in two variants today: a baseline variant and
+/// an `LOD_CROSSFADE`-enabled variant. The per-draw selection happens later
+/// (commit 2.6 wires the consumer); for now both pipelines are built so the
+/// shader-variant compile path is exercised and ready. The crossfade variants
+/// reuse the same pipeline layout (bind group layouts are identical between
+/// variants).
 pub struct PbrPipelineRes {
     pub opaque_pipeline: wgpu::RenderPipeline,
     pub transparent_pipeline: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::opaque_pipeline`].
+    pub opaque_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::transparent_pipeline`].
+    pub transparent_pipeline_crossfade: wgpu::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
@@ -734,6 +753,17 @@ impl PbrPipelineRes {
                 label: Some("pbr_gbuffer_shader"),
                 source: wgpu::ShaderSource::Wgsl(shader_source.into()),
             });
+
+        let mut crossfade_defines = BTreeSet::new();
+        crossfade_defines.insert("LOD_CROSSFADE".to_string());
+        let crossfade_shader_source =
+            PbrMaterial::gbuffer_shader_source_with_defines(&crossfade_defines);
+        let crossfade_shader_module =
+            gpu.device()
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("pbr_gbuffer_shader_crossfade"),
+                    source: wgpu::ShaderSource::Wgsl(crossfade_shader_source.into()),
+                });
 
         let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
         let light_layout = bind_groups.get_layout(light_bg_layout).unwrap();
@@ -808,19 +838,19 @@ impl PbrPipelineRes {
             ],
         };
 
-        let opaque_pipeline =
+        let make_opaque = |label: &'static str, module: &wgpu::ShaderModule| {
             gpu.device()
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("pbr_gbuffer_opaque"),
+                    label: Some(label),
                     layout: Some(&pipeline_layout),
                     vertex: wgpu::VertexState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("vs_main"),
                         buffers: std::slice::from_ref(&vertex_layout),
                         compilation_options: Default::default(),
                     },
                     fragment: Some(wgpu::FragmentState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("fs_main"),
                         targets: &[
                             Some(wgpu::ColorTargetState {
@@ -866,21 +896,22 @@ impl PbrPipelineRes {
                     },
                     multiview_mask: None,
                     cache: None,
-                });
+                })
+        };
 
-        let transparent_pipeline =
+        let make_transparent = |label: &'static str, module: &wgpu::ShaderModule| {
             gpu.device()
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("pbr_forward_transparent"),
+                    label: Some(label),
                     layout: Some(&transparent_pipeline_layout),
                     vertex: wgpu::VertexState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("vs_main"),
                         buffers: std::slice::from_ref(&vertex_layout),
                         compilation_options: Default::default(),
                     },
                     fragment: Some(wgpu::FragmentState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("fs_forward_main"),
                         targets: &[Some(wgpu::ColorTargetState {
                             format: hdr_format,
@@ -908,17 +939,50 @@ impl PbrPipelineRes {
                     },
                     multiview_mask: None,
                     cache: None,
-                });
+                })
+        };
+
+        let opaque_pipeline = make_opaque("pbr_gbuffer_opaque", &shader_module);
+        let opaque_pipeline_crossfade =
+            make_opaque("pbr_gbuffer_opaque_crossfade", &crossfade_shader_module);
+        let transparent_pipeline = make_transparent("pbr_forward_transparent", &shader_module);
+        let transparent_pipeline_crossfade = make_transparent(
+            "pbr_forward_transparent_crossfade",
+            &crossfade_shader_module,
+        );
 
         Self {
             opaque_pipeline,
             transparent_pipeline,
+            opaque_pipeline_crossfade,
+            transparent_pipeline_crossfade,
             camera_bg_layout,
             light_bg_layout,
             model_bg_layout,
             material_bg_layout,
             instance_bg_layout,
             empty_bg,
+        }
+    }
+
+    /// Return the opaque pipeline for a draw. Pass `crossfade = true` to use the
+    /// `LOD_CROSSFADE`-enabled variant; the per-draw selection wiring lands in
+    /// commit 2.6, so today callers should pass `false` (the existing default).
+    pub fn opaque_pipeline(&self, crossfade: bool) -> &wgpu::RenderPipeline {
+        if crossfade {
+            &self.opaque_pipeline_crossfade
+        } else {
+            &self.opaque_pipeline
+        }
+    }
+
+    /// Return the transparent (forward) pipeline. See [`Self::opaque_pipeline`]
+    /// for the `crossfade` flag semantics.
+    pub fn transparent_pipeline(&self, crossfade: bool) -> &wgpu::RenderPipeline {
+        if crossfade {
+            &self.transparent_pipeline_crossfade
+        } else {
+            &self.transparent_pipeline
         }
     }
 }

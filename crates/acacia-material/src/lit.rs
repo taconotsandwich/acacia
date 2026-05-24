@@ -304,17 +304,30 @@ impl LitMaterial {
             include_str!("../../../shaders/common/instance.wgsl"),
         );
         provider.insert(
+            "shaders/common/noise.wgsl",
+            include_str!("../../../shaders/common/noise.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/lod_dither.wgsl",
+            include_str!("../../../shaders/common/lod_dither.wgsl"),
+        );
+        provider.insert(
             "shaders/light/types.wgsl",
             include_str!("../../../shaders/light/types.wgsl"),
         );
         let root_source = include_str!("../../../shaders/lit/forward.wgsl");
-        let output = preprocess("shaders/lit/forward.wgsl", root_source, &defines, &provider)
+        let output = preprocess("shaders/lit/forward.wgsl", root_source, defines, &provider)
             .expect("lit shader preprocessing failed");
         output.wgsl
     }
 }
 
 /// ECS resource holding forward lit render pipeline variants.
+///
+/// Each (alpha_mode, forward-plus) combination compiles in two variants today:
+/// a baseline variant and an `LOD_CROSSFADE`-enabled variant. Per-draw
+/// selection between the two lands in commit 2.6; for now both pipelines are
+/// built so the shader-variant cache path is exercised.
 pub struct LitPipelineRes {
     pub opaque_pipeline: wgpu::RenderPipeline,
     pub cutoff_pipeline: wgpu::RenderPipeline,
@@ -322,6 +335,18 @@ pub struct LitPipelineRes {
     pub forward_plus_opaque_pipeline: wgpu::RenderPipeline,
     pub forward_plus_cutoff_pipeline: wgpu::RenderPipeline,
     pub forward_plus_blend_pipeline: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::opaque_pipeline`].
+    pub opaque_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::cutoff_pipeline`].
+    pub cutoff_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::blend_pipeline`].
+    pub blend_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::forward_plus_opaque_pipeline`].
+    pub forward_plus_opaque_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::forward_plus_cutoff_pipeline`].
+    pub forward_plus_cutoff_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::forward_plus_blend_pipeline`].
+    pub forward_plus_blend_pipeline_crossfade: wgpu::RenderPipeline,
     pub forward_plus_bg_layout: wgpu::BindGroupLayout,
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub light_bg_layout: BindGroupLayoutHandle,
@@ -363,6 +388,28 @@ impl LitPipelineRes {
                 .create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("lit_forward_plus_shader"),
                     source: wgpu::ShaderSource::Wgsl(forward_plus_shader_source.into()),
+                });
+
+        let mut crossfade_defines = BTreeSet::new();
+        crossfade_defines.insert("LOD_CROSSFADE".to_string());
+        let crossfade_shader_source = LitMaterial::shader_source_with_defines(&crossfade_defines);
+        let crossfade_shader_module =
+            gpu.device()
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("lit_shader_crossfade"),
+                    source: wgpu::ShaderSource::Wgsl(crossfade_shader_source.into()),
+                });
+
+        let mut forward_plus_crossfade_defines = BTreeSet::new();
+        forward_plus_crossfade_defines.insert("FORWARD_PLUS".to_string());
+        forward_plus_crossfade_defines.insert("LOD_CROSSFADE".to_string());
+        let forward_plus_crossfade_shader_source =
+            LitMaterial::shader_source_with_defines(&forward_plus_crossfade_defines);
+        let forward_plus_crossfade_shader_module =
+            gpu.device()
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("lit_forward_plus_shader_crossfade"),
+                    source: wgpu::ShaderSource::Wgsl(forward_plus_crossfade_shader_source.into()),
                 });
 
         let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
@@ -520,6 +567,49 @@ impl LitPipelineRes {
             false,
         );
 
+        let opaque_pipeline_crossfade = make_pipeline(
+            "lit_opaque_crossfade",
+            &crossfade_shader_module,
+            &pipeline_layout,
+            None,
+            true,
+        );
+        let cutoff_pipeline_crossfade = make_pipeline(
+            "lit_cutoff_crossfade",
+            &crossfade_shader_module,
+            &pipeline_layout,
+            None,
+            true,
+        );
+        let blend_pipeline_crossfade = make_pipeline(
+            "lit_blend_crossfade",
+            &crossfade_shader_module,
+            &pipeline_layout,
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            false,
+        );
+        let forward_plus_opaque_pipeline_crossfade = make_pipeline(
+            "lit_forward_plus_opaque_crossfade",
+            &forward_plus_crossfade_shader_module,
+            &forward_plus_pipeline_layout,
+            None,
+            true,
+        );
+        let forward_plus_cutoff_pipeline_crossfade = make_pipeline(
+            "lit_forward_plus_cutoff_crossfade",
+            &forward_plus_crossfade_shader_module,
+            &forward_plus_pipeline_layout,
+            None,
+            true,
+        );
+        let forward_plus_blend_pipeline_crossfade = make_pipeline(
+            "lit_forward_plus_blend_crossfade",
+            &forward_plus_crossfade_shader_module,
+            &forward_plus_pipeline_layout,
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            false,
+        );
+
         Self {
             opaque_pipeline,
             cutoff_pipeline,
@@ -527,6 +617,12 @@ impl LitPipelineRes {
             forward_plus_opaque_pipeline,
             forward_plus_cutoff_pipeline,
             forward_plus_blend_pipeline,
+            opaque_pipeline_crossfade,
+            cutoff_pipeline_crossfade,
+            blend_pipeline_crossfade,
+            forward_plus_opaque_pipeline_crossfade,
+            forward_plus_cutoff_pipeline_crossfade,
+            forward_plus_blend_pipeline_crossfade,
             forward_plus_bg_layout,
             camera_bg_layout,
             light_bg_layout,
@@ -545,13 +641,32 @@ impl LitPipelineRes {
         alpha_mode: AlphaMode,
         forward_plus: bool,
     ) -> &wgpu::RenderPipeline {
-        match alpha_mode {
-            AlphaMode::Opaque if forward_plus => &self.forward_plus_opaque_pipeline,
-            AlphaMode::Cutoff(_) if forward_plus => &self.forward_plus_cutoff_pipeline,
-            AlphaMode::Blend if forward_plus => &self.forward_plus_blend_pipeline,
-            AlphaMode::Opaque => &self.opaque_pipeline,
-            AlphaMode::Cutoff(_) => &self.cutoff_pipeline,
-            AlphaMode::Blend => &self.blend_pipeline,
+        self.pipeline_for_mode_with_crossfade(alpha_mode, forward_plus, false)
+    }
+
+    /// Pick the pipeline matching the given `alpha_mode`, `forward_plus`, and
+    /// `crossfade` flags. Pass `crossfade = true` to select the
+    /// `LOD_CROSSFADE`-enabled variant. The per-draw plumbing for the flag
+    /// lands in commit 2.6; today the public callers should pass `false`.
+    pub fn pipeline_for_mode_with_crossfade(
+        &self,
+        alpha_mode: AlphaMode,
+        forward_plus: bool,
+        crossfade: bool,
+    ) -> &wgpu::RenderPipeline {
+        match (alpha_mode, forward_plus, crossfade) {
+            (AlphaMode::Opaque, true, true) => &self.forward_plus_opaque_pipeline_crossfade,
+            (AlphaMode::Cutoff(_), true, true) => &self.forward_plus_cutoff_pipeline_crossfade,
+            (AlphaMode::Blend, true, true) => &self.forward_plus_blend_pipeline_crossfade,
+            (AlphaMode::Opaque, true, false) => &self.forward_plus_opaque_pipeline,
+            (AlphaMode::Cutoff(_), true, false) => &self.forward_plus_cutoff_pipeline,
+            (AlphaMode::Blend, true, false) => &self.forward_plus_blend_pipeline,
+            (AlphaMode::Opaque, false, true) => &self.opaque_pipeline_crossfade,
+            (AlphaMode::Cutoff(_), false, true) => &self.cutoff_pipeline_crossfade,
+            (AlphaMode::Blend, false, true) => &self.blend_pipeline_crossfade,
+            (AlphaMode::Opaque, false, false) => &self.opaque_pipeline,
+            (AlphaMode::Cutoff(_), false, false) => &self.cutoff_pipeline,
+            (AlphaMode::Blend, false, false) => &self.blend_pipeline,
         }
     }
 }

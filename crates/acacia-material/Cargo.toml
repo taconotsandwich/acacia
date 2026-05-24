@@ -22,4 +22,5 @@ toml.workspace = true
 
 [dev-dependencies]
 acacia-mesh = { path = "../acacia-mesh" }
+naga = { version = "24", features = ["wgsl-in"] }
 

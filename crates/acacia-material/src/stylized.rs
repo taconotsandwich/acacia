@@ -419,6 +419,11 @@ impl StylizedMaterial {
     }
 
     pub fn shader_source() -> String {
+        Self::shader_source_with_defines(&BTreeSet::new())
+    }
+
+    /// Preprocess the stylized forward shader with custom variant defines.
+    pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
         let mut provider = InMemorySourceProvider::new();
         provider.insert(
             "shaders/common/uniforms.wgsl",
@@ -432,12 +437,19 @@ impl StylizedMaterial {
             "shaders/common/instance.wgsl",
             include_str!("../../../shaders/common/instance.wgsl"),
         );
+        provider.insert(
+            "shaders/common/noise.wgsl",
+            include_str!("../../../shaders/common/noise.wgsl"),
+        );
+        provider.insert(
+            "shaders/common/lod_dither.wgsl",
+            include_str!("../../../shaders/common/lod_dither.wgsl"),
+        );
         let root_source = include_str!("../../../shaders/stylized/forward.wgsl");
-        let defines = BTreeSet::new();
         let output = preprocess(
             "shaders/stylized/forward.wgsl",
             root_source,
-            &defines,
+            defines,
             &provider,
         )
         .expect("stylized shader preprocessing failed");
@@ -468,10 +480,21 @@ fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 }
 
 /// ECS resource holding stylized render pipeline variants.
+///
+/// Each alpha-mode pipeline is compiled in two variants today: a baseline and
+/// an `LOD_CROSSFADE`-enabled variant. Per-draw selection is wired in commit
+/// 2.6; today both variants are built so the shader-variant cache is
+/// exercised.
 pub struct StylizedPipelineRes {
     pub opaque_pipeline: wgpu::RenderPipeline,
     pub cutoff_pipeline: wgpu::RenderPipeline,
     pub blend_pipeline: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::opaque_pipeline`].
+    pub opaque_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::cutoff_pipeline`].
+    pub cutoff_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::blend_pipeline`].
+    pub blend_pipeline_crossfade: wgpu::RenderPipeline,
     pub material_bg_layout: BindGroupLayoutHandle,
     pub instance_bg_layout: BindGroupLayoutHandle,
     pub empty_bg: wgpu::BindGroup,
@@ -496,6 +519,17 @@ impl StylizedPipelineRes {
                 label: Some("stylized_shader"),
                 source: wgpu::ShaderSource::Wgsl(shader_source.into()),
             });
+
+        let mut crossfade_defines = BTreeSet::new();
+        crossfade_defines.insert("LOD_CROSSFADE".to_string());
+        let crossfade_shader_source =
+            StylizedMaterial::shader_source_with_defines(&crossfade_defines);
+        let crossfade_shader_module =
+            gpu.device()
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("stylized_shader_crossfade"),
+                    source: wgpu::ShaderSource::Wgsl(crossfade_shader_source.into()),
+                });
 
         let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
@@ -555,6 +589,7 @@ impl StylizedPipelineRes {
         };
 
         let make_pipeline = |label: &str,
+                             module: &wgpu::ShaderModule,
                              blend: Option<wgpu::BlendState>,
                              depth_write: bool|
          -> wgpu::RenderPipeline {
@@ -563,13 +598,13 @@ impl StylizedPipelineRes {
                     label: Some(label),
                     layout: Some(&pipeline_layout),
                     vertex: wgpu::VertexState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("vs_main"),
                         buffers: std::slice::from_ref(&vertex_layout),
                         compilation_options: Default::default(),
                     },
                     fragment: Some(wgpu::FragmentState {
-                        module: &shader_module,
+                        module,
                         entry_point: Some("fs_main"),
                         targets: &[Some(wgpu::ColorTargetState {
                             format: target_settings.hdr_format,
@@ -601,10 +636,29 @@ impl StylizedPipelineRes {
         };
 
         Self {
-            opaque_pipeline: make_pipeline("stylized_opaque", None, true),
-            cutoff_pipeline: make_pipeline("stylized_cutoff", None, true),
+            opaque_pipeline: make_pipeline("stylized_opaque", &shader_module, None, true),
+            cutoff_pipeline: make_pipeline("stylized_cutoff", &shader_module, None, true),
             blend_pipeline: make_pipeline(
                 "stylized_blend",
+                &shader_module,
+                Some(wgpu::BlendState::ALPHA_BLENDING),
+                false,
+            ),
+            opaque_pipeline_crossfade: make_pipeline(
+                "stylized_opaque_crossfade",
+                &crossfade_shader_module,
+                None,
+                true,
+            ),
+            cutoff_pipeline_crossfade: make_pipeline(
+                "stylized_cutoff_crossfade",
+                &crossfade_shader_module,
+                None,
+                true,
+            ),
+            blend_pipeline_crossfade: make_pipeline(
+                "stylized_blend_crossfade",
+                &crossfade_shader_module,
                 Some(wgpu::BlendState::ALPHA_BLENDING),
                 false,
             ),
@@ -615,10 +669,24 @@ impl StylizedPipelineRes {
     }
 
     pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &wgpu::RenderPipeline {
-        match alpha_mode {
-            AlphaMode::Opaque => &self.opaque_pipeline,
-            AlphaMode::Cutoff(_) => &self.cutoff_pipeline,
-            AlphaMode::Blend => &self.blend_pipeline,
+        self.pipeline_for_with_crossfade(alpha_mode, false)
+    }
+
+    /// Select a pipeline by `alpha_mode` with optional `LOD_CROSSFADE`. Pass
+    /// `crossfade = true` to use the crossfade-enabled variant; the per-draw
+    /// wiring lands in commit 2.6, so callers should pass `false` today.
+    pub fn pipeline_for_with_crossfade(
+        &self,
+        alpha_mode: AlphaMode,
+        crossfade: bool,
+    ) -> &wgpu::RenderPipeline {
+        match (alpha_mode, crossfade) {
+            (AlphaMode::Opaque, false) => &self.opaque_pipeline,
+            (AlphaMode::Cutoff(_), false) => &self.cutoff_pipeline,
+            (AlphaMode::Blend, false) => &self.blend_pipeline,
+            (AlphaMode::Opaque, true) => &self.opaque_pipeline_crossfade,
+            (AlphaMode::Cutoff(_), true) => &self.cutoff_pipeline_crossfade,
+            (AlphaMode::Blend, true) => &self.blend_pipeline_crossfade,
         }
     }
 }
