@@ -1,3 +1,4 @@
+pub mod advanced_plugin;
 pub mod camera_uniforms;
 pub mod decal_feature;
 pub mod draw;
@@ -20,6 +21,7 @@ pub mod stylized;
 pub mod systems;
 pub mod unlit;
 
+pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
 pub use draw::{

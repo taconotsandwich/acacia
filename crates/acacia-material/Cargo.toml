@@ -12,6 +12,7 @@ acacia-shader = { path = "../acacia-shader" }
 acacia-render = { path = "../acacia-render" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-image = { path = "../acacia-image" }
+acacia-post = { path = "../acacia-post" }
 tracing.workspace = true
 wgpu.workspace = true
 glam.workspace = true
@@ -21,5 +22,4 @@ toml.workspace = true
 
 [dev-dependencies]
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-post = { path = "../acacia-post" }
 
