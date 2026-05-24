@@ -1,12 +1,22 @@
-// Terrain shadow pass — depth-only.
+// Terrain shadow pass — depth-only, multi-cascade.
 //
 // Spec the design notes §11.4. Same vertex transform as the GBuffer
 // pass but with no fragment outputs; the raster fills the shadow
 // atlas depth buffer.
 //
-// Slice 5a ships a single-cascade depth pass. Per-cascade viewports
-// + the "coarser clipmap for distant shadows" optimisation from
-// spec §15 land with slice 10.
+// `TerrainShadowFeature` iterates `ShadowState.cascades` and binds a
+// fresh per-cascade `cascade_view_proj` uniform at group 0 binding 0
+// before each cascade's draws. The shader is identical across
+// cascades — only the bind-group contents and the viewport rect
+// change. When `ShadowState` is missing or has no cascades the
+// feature falls back to a single-pass draw using the camera's
+// view-projection so editor / headless paths without a directional
+// light still render terrain depth (legacy single-cascade
+// behaviour).
+//
+// The "coarser clipmap for distant shadows" optimisation from spec
+// §15 is still deferred — distant cascades reuse the same clipmap
+// geometry as the GBuffer pass for now.
 
 struct RingPushConstants {
     world_offset: vec2<f32>,
@@ -21,7 +31,12 @@ struct LightViewUniform {
     view_projection: mat4x4<f32>,
 };
 
-@group(0) @binding(0) var<uniform> light_view: LightViewUniform;
+// Per-cascade light-space view-projection rebuilt per cascade pass.
+// The terrain feature creates a small ephemeral uniform buffer +
+// bind group for each cascade and rebinds it before the cascade's
+// draws. Fallback path (no `ShadowState`) reuses the camera's
+// view-projection so this binding is always valid.
+@group(0) @binding(0) var<uniform> cascade_view_proj: LightViewUniform;
 @group(1) @binding(0) var<uniform> frame: TerrainFrameUniform;
 @group(1) @binding(1) var<uniform> ring: RingPushConstants;
 @group(2) @binding(0) var heightmap_tex: texture_2d_array<f32>;
@@ -39,7 +54,7 @@ fn vs_shadow(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec
     let uv = ring.heightmap_uv_offset + (local_xz / (ring.cell_scale * f32(res))) * ring.heightmap_uv_scale;
     let height = sample_height(uv, ring.lod_level, heightmap_tex, heightmap_samp, frame);
     let world_position = vec3<f32>(world_xz.x, height, world_xz.y);
-    return light_view.view_projection * vec4<f32>(world_position, 1.0);
+    return cascade_view_proj.view_projection * vec4<f32>(world_position, 1.0);
 }
 
 // Optional fragment stage. Some backends require an empty fragment
