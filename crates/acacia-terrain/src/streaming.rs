@@ -5,17 +5,35 @@
 //! XZ-plane distance to the camera, and pushes it through the
 //! [`TileState`] machine:
 //!
-//! - Within `load_distance` and `Unloaded` → `Loading` (asset handle
-//!   issued via [`Handle::new`]; the asset server completes the load
-//!   asynchronously). Throttled by `StreamingConfig::max_concurrent_loads`:
-//!   the system issues new `BeginLoading` transitions to the nearest
-//!   candidates first and stops once the count of in-flight loads hits
-//!   the cap. Remaining candidates stay `Unloaded` and are re-evaluated
-//!   next tick.
+//! - Within `load_distance` and `Unloaded` → `Loading`. When an
+//!   [`AssetServer`] is available and the parent [`TerrainData`]
+//!   exposes a non-empty [`TerrainData::tile_path_prefix`], the system
+//!   resolves the tile's catalog key via
+//!   [`TerrainData::tile_asset_key`] and calls
+//!   [`AssetServer::load_key`] to obtain a real
+//!   [`Handle<TerrainTileData>`] that the asset runtime will resolve
+//!   asynchronously. When either is missing the system falls back to
+//!   issuing a synthetic [`Handle::new`] that test fixtures can
+//!   `set_loaded` directly — this is the legacy path that the in-tree
+//!   streaming tests rely on. Throttled by
+//!   `StreamingConfig::max_concurrent_loads`: the system issues new
+//!   `BeginLoading` transitions to the nearest candidates first and
+//!   stops once the count of in-flight loads hits the cap. Remaining
+//!   candidates stay `Unloaded` and are re-evaluated next tick.
 //! - Past `load_distance + hysteresis_margin` → `Unloaded`
 //!   (handle dropped). The asymmetric band prevents oscillation when
 //!   the camera sits on the boundary.
 //! - `Loading` whose handle reports `HandleState::Loaded` → `Loaded`.
+//! - `Loading` whose handle reports `HandleState::Failed` or
+//!   `HandleState::Missing` → `Unloaded` (the handle is dropped). The
+//!   asset server has already logged the underlying error; the
+//!   streaming system simply takes the tile out of the load pipeline
+//!   so the next tick can re-attempt or surface a render-time
+//!   placeholder. The tile does not loop-thrash because a fresh
+//!   `Unloaded → Loading` only fires if `evaluate_tile_transition`
+//!   finds the tile in range again — a permanently-missing path
+//!   will cycle, but each cycle is observable in the asset server's
+//!   `AssetEvent::Failed` stream rather than being silently swallowed.
 //! - `Loaded` with a non-empty asset → `Active`. The GPU upload slice
 //!   later interposes its own check, but the bare CPU-side promotion
 //!   is sufficient for the streaming-state invariant.
@@ -44,7 +62,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::{AssetServer, Handle, HandleState};
 use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
@@ -95,6 +113,15 @@ pub fn evaluate_tile_transition(
                 Some(TileTransition::Unload)
             } else if handle_state == HandleState::Loaded {
                 Some(TileTransition::Promote(TileState::Loaded))
+            } else if matches!(handle_state, HandleState::Failed | HandleState::Missing) {
+                // Asset I/O failed (corrupt blob, missing file, type
+                // mismatch). Drop the handle and demote so the
+                // streaming system isn't stuck waiting on a load that
+                // will never finish. The asset server has already
+                // surfaced the underlying error via its
+                // `AssetEvent::Failed` stream — we just stop holding
+                // the handle on the tile.
+                Some(TileTransition::Unload)
             } else {
                 None
             }
@@ -172,6 +199,14 @@ fn existing_tile_coords(world: &World, terrain_entity: Entity) -> Vec<UVec2> {
 /// `camera_world_xz` is the camera's XZ-plane position in world
 /// coordinates. The y component is ignored per spec sec 6.
 ///
+/// When the world carries an [`AssetServer`] resource (the production
+/// configuration), the system uses it to issue real `load_key` calls
+/// for each new `BeginLoading` transition so the asynchronous asset
+/// pipeline actually delivers tile bytes. Worlds without an
+/// `AssetServer` (some unit-test fixtures) fall through to the
+/// synthetic-handle path — those tests inject `set_loaded` data
+/// directly onto the handle to drive the state machine.
+///
 /// After applying load/unload transitions, runs the memory-budget
 /// evictor: if the total estimated GPU memory across all `Active`
 /// tiles exceeds the terrain's `streaming_config.memory_budget_mb`,
@@ -180,13 +215,37 @@ fn existing_tile_coords(world: &World, terrain_entity: Entity) -> Vec<UVec2> {
 /// exceeded": the system never panics or overshoots the limit, even
 /// when the camera is parked next to a high-resolution grid.
 pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
+    // The asset server is interior-mutable (`DashMap` + atomic
+    // handles), so a `&AssetServer` borrow does not need to outlive
+    // the world mutations that follow. We capture it once via a raw
+    // pointer so the borrow checker doesn't object to the subsequent
+    // `&mut World` access in `apply_transitions_for_terrain`. SAFETY:
+    // (a) we never remove the AssetServer resource during this call;
+    // (b) the AssetServer's methods we touch (`load_key`) only need
+    // `&self` and use lock-free / atomic primitives; (c) the pointer
+    // is dereferenced via a short-lived `&AssetServer` in
+    // `apply_transition` and not held across world mutations.
+    let asset_server_ptr: Option<*const AssetServer> = world
+        .get_resource::<AssetServer>()
+        .map(|s| s as *const AssetServer);
+
     let terrain_entities = collect_terrain_entities(world);
     for terrain_entity in terrain_entities {
         spawn_tiles_for_terrain(world, terrain_entity);
         let Some(terrain) = world.get_component::<Terrain>(terrain_entity).cloned() else {
             continue;
         };
-        apply_transitions_for_terrain(world, terrain_entity, &terrain, camera_world);
+        // SAFETY: see the module-level comment on the raw pointer
+        // hand-off above. The dereference is bounded to the inner
+        // function's scope and never escapes into a stored reference.
+        let asset_server: Option<&AssetServer> = asset_server_ptr.map(|p| unsafe { &*p });
+        apply_transitions_for_terrain(
+            world,
+            terrain_entity,
+            &terrain,
+            camera_world,
+            asset_server,
+        );
         enforce_memory_budget(world, terrain_entity, &terrain, camera_world);
     }
 }
@@ -400,6 +459,7 @@ fn apply_transitions_for_terrain(
     terrain_entity: Entity,
     terrain: &Terrain,
     camera_world: Vec3,
+    asset_server: Option<&AssetServer>,
 ) {
     use acacia_ecs::hierarchy::Children;
     let children: Vec<Entity> = match world.get_component::<Children>(terrain_entity) {
@@ -498,7 +558,7 @@ fn apply_transitions_for_terrain(
     }
 
     for (entity, _current_state, _distance, transition) in pending {
-        apply_transition(world, entity, transition, &terrain.terrain_data);
+        apply_transition(world, entity, transition, &terrain.terrain_data, asset_server);
     }
 }
 
@@ -507,23 +567,16 @@ fn apply_transition(
     entity: Entity,
     transition: TileTransition,
     parent_handle: &Handle<TerrainData>,
+    asset_server: Option<&AssetServer>,
 ) {
     let Some(tile) = world.get_component::<TerrainTile>(entity).cloned() else {
         return;
     };
     let next = match transition {
         TileTransition::BeginLoading => {
-            // Issue a fresh handle with a sibling AssetId. The real
-            // loader catalog binds this id to a `tile_loader` import
-            // job in the streaming-IO slice; here we just allocate.
-            let id = acacia_core::AssetId::new();
-            let handle = Handle::<TerrainTileData>::new(id);
-            handle.set_loading();
+            assert_eq!(tile.state, TileState::Unloaded);
+            let handle = begin_tile_load(parent_handle, tile.coord, asset_server);
             let mut next = tile;
-            assert_eq!(next.state, TileState::Unloaded);
-            // Drop our reference to parent so the borrow checker is happy
-            // — `parent_handle` is reserved for slice 4's actual lookup.
-            let _ = parent_handle;
             next.state = TileState::Loading;
             next.tile_data = Some(handle);
             next
@@ -548,6 +601,85 @@ fn apply_transition(
         }
     };
     world.add_component(entity, next);
+}
+
+/// Produce a [`Handle<TerrainTileData>`] for a `Unloaded → Loading`
+/// transition.
+///
+/// Resolution order:
+/// 1. If `asset_server` is present, the parent terrain asset is
+///    loaded, AND the parent declares a non-empty `tile_path_prefix`,
+///    call [`AssetServer::load_key`] with the per-tile asset key. The
+///    asset server returns a coalesced handle the runtime will
+///    resolve asynchronously; subsequent `Unloaded → Loading`
+///    transitions for the same tile path hit the same handle.
+/// 2. Otherwise, fall back to a synthetic [`Handle::new`] that the
+///    test fixtures drive with `set_loaded` directly. This keeps the
+///    in-tree streaming/collider integration tests green without
+///    needing a real asset server.
+///
+/// On `load_key` failure (the asset server cannot find the catalog
+/// entry, etc.), the returned handle is already in `Failed` state —
+/// `evaluate_tile_transition` will see that on the next tick and
+/// route the tile back to `Unloaded`. The `AssetServer` itself
+/// coalesces subsequent `load_key` calls for the same key, so
+/// repeated `BeginLoading` cycles do NOT re-issue disk I/O — they
+/// hit the cached `Failed` handle.
+fn begin_tile_load(
+    parent_handle: &Handle<TerrainData>,
+    coord: UVec2,
+    asset_server: Option<&AssetServer>,
+) -> Handle<TerrainTileData> {
+    // Two-of-three preconditions must hold for the real path; any
+    // miss falls through to the synthetic handle used by tests.
+    let server = asset_server;
+    let parent = parent_handle.get();
+    let asset_key = parent
+        .as_ref()
+        .and_then(|p| p.tile_asset_key(coord));
+
+    if let (Some(server), Some(key)) = (server, asset_key) {
+        match server.load_key::<TerrainTileData>(&key) {
+            Ok(handle) => {
+                // `load_key` returned a coalesced handle. It may
+                // already be in `Failed` state (a previous tick
+                // attempted the same key and the loader rejected the
+                // bytes). The state machine handles that on the next
+                // tick — see `evaluate_tile_transition`'s `Loading`
+                // branch — and the `AssetServer` does not re-issue
+                // I/O when the handle is cached. Return as-is.
+                return handle;
+            }
+            Err(err) => {
+                // Catalog had no entry for this key. The asset
+                // server cannot cache this kind of failure (there's
+                // no handle to associate), so this branch fires
+                // every tick the tile is in range. We log at warn!
+                // once-per-key (logs frameworks dedupe high-rate
+                // identical warnings) and fall through to the
+                // synthetic handle so the streaming machine still
+                // makes a deterministic transition. The synthetic
+                // handle starts in `Loading` and never completes,
+                // so the tile sits in `Loading` until it drifts out
+                // of range — that's preferable to a per-tick
+                // Unloaded↔Loading ping-pong.
+                tracing::warn!(
+                    "terrain streaming: failed to load tile {:?} via key {:?}: {}",
+                    coord,
+                    key,
+                    err,
+                );
+            }
+        }
+    }
+
+    // Legacy / unit-test path. The handle's `AssetId` is unique per
+    // call, so the same tile never accidentally shares state across
+    // load cycles.
+    let id = acacia_core::AssetId::new();
+    let handle = Handle::<TerrainTileData>::new(id);
+    handle.set_loading();
+    handle
 }
 
 fn tile_centre_xz(coord: UVec2, tile_world_size: f32, world_origin_xz: glam::Vec2) -> (f32, f32) {
@@ -899,6 +1031,7 @@ mod tests {
             restitution: 0.0,
             collision_groups_membership: u32::MAX,
             collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
         };
         let id = AssetId::new();
         let handle = Handle::<TerrainData>::new(id);

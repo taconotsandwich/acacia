@@ -116,6 +116,26 @@ pub struct TerrainData {
     ///
     /// [`collision_groups_membership`]: TerrainData::collision_groups_membership
     pub collision_groups_filter: u32,
+    /// Catalog-key prefix used to resolve a tile's `.terrain-tile` blob.
+    ///
+    /// Spec §6 ("Streaming") shows the runtime building each tile's
+    /// asset path from the parent terrain via
+    /// `terrain.tile_asset_path(coord)`. We materialise that as a
+    /// per-`TerrainData` string so authors can colocate tiles
+    /// alongside the `.terrain` descriptor without the runtime
+    /// hard-coding a directory layout.
+    ///
+    /// Convention (matches `acacia-terrain-import --split`): for a
+    /// prefix `"assets/terrain/world"`, tile `(x, y)` resolves to the
+    /// asset key `"assets/terrain/world-x{x}-y{y}.terrain-tile"`. See
+    /// [`TerrainData::tile_asset_key`] for the canonical builder.
+    ///
+    /// An empty prefix is the documented "no streaming path" mode —
+    /// the streaming system then issues a synthetic `Handle` that
+    /// never resolves through the asset server. Used by unit /
+    /// integration tests that inject pre-loaded handles via the
+    /// mock-asset-server fixture rather than disk I/O.
+    pub tile_path_prefix: String,
 }
 
 impl TerrainData {
@@ -154,6 +174,7 @@ impl TerrainData {
     ///     restitution: 0.0,
     ///     collision_groups_membership: u32::MAX,
     ///     collision_groups_filter: u32::MAX,
+    ///     tile_path_prefix: String::new(),
     /// };
     /// // Tile (2, 1) centre sits at (512 + 128, 256 + 128) world metres.
     /// assert_eq!(data.tile_centre_xz(UVec2::new(2, 1)), (640.0, 384.0));
@@ -162,6 +183,28 @@ impl TerrainData {
         let (cx, cz) = self.tile_corner_xz(coord);
         let half = self.tile_world_size * 0.5;
         (cx + half, cz + half)
+    }
+
+    /// Build the catalog key the streaming system passes to
+    /// [`acacia_loader::AssetServer::load_key`] when it begins loading
+    /// the tile at `coord`.
+    ///
+    /// Convention (matches `acacia-terrain-import --split`): given a
+    /// non-empty [`tile_path_prefix`], tile `(x, y)` resolves to
+    /// `"{prefix}-x{x}-y{y}.terrain-tile"`. Returns `None` when the
+    /// prefix is empty — i.e. the terrain is not configured for
+    /// streaming asset I/O and tests / authoring tools manage tile
+    /// data manually.
+    ///
+    /// [`tile_path_prefix`]: TerrainData::tile_path_prefix
+    pub fn tile_asset_key(&self, coord: UVec2) -> Option<String> {
+        if self.tile_path_prefix.is_empty() {
+            return None;
+        }
+        Some(format!(
+            "{}-x{}-y{}.terrain-tile",
+            self.tile_path_prefix, coord.x, coord.y,
+        ))
     }
 
     /// Heightmap blob length in bytes for one tile given the current
@@ -229,7 +272,29 @@ mod tests {
             restitution: 0.0,
             collision_groups_membership: u32::MAX,
             collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
         }
+    }
+
+    #[test]
+    fn tile_asset_key_returns_none_for_empty_prefix() {
+        let data = fixture(HeightmapFormat::R16Unorm);
+        assert!(data.tile_path_prefix.is_empty());
+        assert!(data.tile_asset_key(UVec2::new(2, 3)).is_none());
+    }
+
+    #[test]
+    fn tile_asset_key_formats_x_y_suffix() {
+        let mut data = fixture(HeightmapFormat::R16Unorm);
+        data.tile_path_prefix = "assets/terrain/world".to_string();
+        assert_eq!(
+            data.tile_asset_key(UVec2::new(0, 0)).as_deref(),
+            Some("assets/terrain/world-x0-y0.terrain-tile"),
+        );
+        assert_eq!(
+            data.tile_asset_key(UVec2::new(3, 7)).as_deref(),
+            Some("assets/terrain/world-x3-y7.terrain-tile"),
+        );
     }
 
     #[test]

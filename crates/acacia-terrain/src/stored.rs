@@ -78,6 +78,18 @@ pub struct StoredTerrainHeader {
     /// thanks to `#[serde(default)]`.
     #[serde(default)]
     pub collision_resolution: u32,
+    /// Catalog-key prefix used by the streaming system to resolve
+    /// each tile's `.terrain-tile` blob. See
+    /// [`crate::TerrainData::tile_path_prefix`] for the full
+    /// convention; the short version is that tile `(x, y)` resolves
+    /// to `"{prefix}-x{x}-y{y}.terrain-tile"`.
+    ///
+    /// Optional in TOML — older descriptors that predate the
+    /// streaming-IO wiring deserialise to an empty string, in which
+    /// case the streaming system falls back to its legacy "synthetic
+    /// handle, no async load" path used by the in-tree tests.
+    #[serde(default)]
+    pub tile_path_prefix: String,
 }
 
 /// Contents of the spec's `[physics]` TOML table.

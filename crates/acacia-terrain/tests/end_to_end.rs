@@ -27,6 +27,7 @@ fn header_fixture() -> StoredTerrainHeader {
         heightmap_format: HeightmapFormat::R16Unorm,
         splatmap_resolution: 513,
         collision_resolution: 0,
+        tile_path_prefix: String::new(),
     }
 }
 

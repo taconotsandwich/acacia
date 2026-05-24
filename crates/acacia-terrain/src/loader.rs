@@ -109,6 +109,7 @@ impl AssetLoader for TerrainDataLoader {
             restitution: physics.restitution,
             collision_groups_membership: physics.collision_groups_membership,
             collision_groups_filter: physics.collision_groups_filter,
+            tile_path_prefix: header.tile_path_prefix,
         })
     }
 
@@ -279,6 +280,7 @@ mod tests {
             heightmap_format: HeightmapFormat::R16Unorm,
             splatmap_resolution: 513,
             collision_resolution: 0,
+            tile_path_prefix: String::new(),
         }
     }
 

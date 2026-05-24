@@ -1,0 +1,307 @@
+//! End-to-end streaming → asset I/O integration test.
+//!
+//! Drives the streaming system against a real
+//! [`acacia_loader::AssetServer`] backed by a
+//! [`acacia_loader::DevelopmentCatalog`] and
+//! [`acacia_loader::DevelopmentProvider`] pointing at a tempdir of
+//! encoded `.terrain-tile` blobs. Verifies that:
+//!
+//! 1. The streaming system resolves each tile's asset key from the
+//!    parent terrain's `tile_path_prefix` via
+//!    [`acacia_terrain::TerrainData::tile_asset_key`].
+//! 2. The asset server actually delivers tile bytes off disk (the
+//!    runtime tokio runtime drives the async load completion).
+//! 3. The state machine walks `Unloaded → Loading → Loaded →
+//!    Active` once the handle reports `HandleState::Loaded`.
+//!
+//! Closes the gap where the existing
+//! `streaming_collider_integration.rs` mocks the loader by calling
+//! `handle.set_loaded` directly. This file is the first place we
+//! exercise the production wiring end-to-end.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::hierarchy::{Children, Parent};
+use acacia_ecs::world::World;
+use acacia_loader::{
+    AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState,
+};
+use acacia_terrain::tile_loader::encode_tile;
+use acacia_terrain::{
+    terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
+    TerrainTile, TerrainTileData, TerrainTileDataLoader, TileState,
+};
+use glam::{UVec2, Vec3};
+
+/// Per-test unique tempdir. Tests must clean up on success.
+fn tempdir(stem: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("acacia_terrain_stream_{stem}_{nanos}"));
+    fs::create_dir_all(&dir).expect("create tempdir");
+    dir
+}
+
+/// Encode a minimal flat tile to bytes, with `coord` baked into the
+/// container header so the round-tripped struct preserves identity.
+fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
+    let pixels = (resolution * resolution) as usize;
+    let tile = TerrainTileData {
+        coord,
+        heightmap: vec![0u8; pixels * 2],
+        splatmaps: Vec::new(),
+        hole_mask: HoleMask::new(resolution),
+        detail_density: vec![0u8; pixels],
+    };
+    encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode flat tile")
+}
+
+fn register_components(world: &mut World) {
+    world.register_component::<Terrain>("Terrain");
+    world.register_component::<TerrainTile>("TerrainTile");
+    world.register_component::<Children>("Children");
+    world.register_component::<Parent>("Parent");
+}
+
+fn wait_for_loaded<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServer) {
+    let start = Instant::now();
+    loop {
+        // The server's async runtime parks completed loads in
+        // `pending_completions` / the event channel; drain them so
+        // every tick advances dependent assets too. The terrain
+        // tile blobs have no dependencies, but draining keeps the
+        // event queue from growing unboundedly during the wait.
+        server.process_dependencies();
+        let _ = server.drain_events();
+        match handle.state() {
+            HandleState::Loaded => return,
+            HandleState::Failed => panic!(
+                "asset entered Failed state: {:?}",
+                handle.error().map(|e| e.to_string())
+            ),
+            _ => {}
+        }
+        if start.elapsed() > Duration::from_secs(5) {
+            panic!(
+                "timed out waiting for tile asset (state: {:?})",
+                handle.state()
+            );
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn streaming_loads_tile_blob_via_asset_server_load_key() {
+    let dir = tempdir("via_load_key");
+
+    // Place two encoded tiles on disk under a `tiles/` subdir. The
+    // prefix matches the convention in `TerrainData::tile_asset_key`:
+    // `{prefix}-x{X}-y{Y}.terrain-tile`.
+    let resolution = 17;
+    let coords = [UVec2::new(0, 0), UVec2::new(1, 0)];
+    let mut tile_ids = Vec::new();
+    for coord in coords {
+        let bytes = encode_flat_tile_bytes(coord, resolution);
+        let filename = format!("world-x{}-y{}.terrain-tile", coord.x, coord.y);
+        fs::write(dir.join(&filename), &bytes).expect("write tile");
+        tile_ids.push((coord, filename, AssetId::new()));
+    }
+
+    // Register every tile blob in a DevelopmentCatalog. The key the
+    // streaming system passes to `load_key` is exactly the per-tile
+    // filename — the prefix is the path stem so the format matches:
+    // `world-x{X}-y{Y}.terrain-tile`.
+    let mut catalog = DevelopmentCatalog::new();
+    for (_, filename, id) in &tile_ids {
+        catalog.register(*id, "TerrainTileData", filename, Some(filename));
+    }
+
+    let provider = DevelopmentProvider::new(&dir);
+    let mut server = AssetServer::new();
+    server.register_loader(TerrainTileDataLoader);
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+
+    // Build the parent `TerrainData` asset and surface it as a
+    // loaded handle so the streaming system can read
+    // `tile_path_prefix` without a second async hop.
+    let terrain_data = TerrainData {
+        grid_size: UVec2::new(2, 1),
+        tile_world_size: 64.0,
+        height_range: (0.0, 10.0),
+        heightmap_resolution: resolution,
+        heightmap_format: HeightmapFormat::R16Unorm,
+        splatmap_resolution: resolution,
+        layers: Vec::new(),
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_groups_membership: u32::MAX,
+        collision_groups_filter: u32::MAX,
+        // Matches the tile filenames: "world-x{X}-y{Y}.terrain-tile".
+        tile_path_prefix: "world".to_string(),
+    };
+    let terrain_data_handle = Handle::<TerrainData>::new(AssetId::new());
+    terrain_data_handle.set_loading();
+    terrain_data_handle.set_loaded(terrain_data);
+
+    let mut world = World::new();
+    register_components(&mut world);
+    world.insert_resource(server);
+    let terrain_entity = world.spawn();
+    world.add_component(
+        terrain_entity,
+        Terrain {
+            terrain_data: terrain_data_handle,
+            grid_size: UVec2::new(2, 1),
+            tile_world_size: 64.0,
+            world_origin_xz: glam::Vec2::ZERO,
+            streaming_config: StreamingConfig {
+                load_distance: 10_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: 0,
+            },
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+        },
+    );
+
+    // Tick 1: spawn tile children, transition every Unloaded to
+    // Loading via `AssetServer::load_key`. Camera at the centre so
+    // both tiles are in range.
+    let camera = Vec3::new(64.0, 0.0, 32.0);
+    terrain_streaming_system(&mut world, camera);
+    let children: Vec<Entity> = world
+        .get_component::<Children>(terrain_entity)
+        .map(|c| c.0.iter().copied().collect())
+        .expect("streaming spawned children");
+    assert_eq!(children.len(), 2);
+    for child in &children {
+        let tile = world.get_component::<TerrainTile>(*child).unwrap();
+        assert_eq!(tile.state, TileState::Loading);
+        let handle = tile
+            .tile_data
+            .as_ref()
+            .expect("Loading tile must carry a handle");
+        // The handle id must match the catalog entry — proves the
+        // streaming system went through `load_key`, not the
+        // synthetic-handle fallback (which produces a fresh
+        // `AssetId::new()` per tile).
+        let expected_id = tile_ids
+            .iter()
+            .find(|(c, _, _)| *c == tile.coord)
+            .map(|(_, _, id)| *id)
+            .unwrap();
+        assert_eq!(
+            handle.id(),
+            expected_id,
+            "streaming should pass through AssetServer.load_key for tile {:?}",
+            tile.coord,
+        );
+    }
+
+    // Wait until every tile's handle reaches Loaded. The asset
+    // server runs the actual disk read on its tokio runtime.
+    {
+        let server = world.resource::<AssetServer>();
+        for child in &children {
+            let tile = world.get_component::<TerrainTile>(*child).unwrap();
+            wait_for_loaded(tile.tile_data.as_ref().unwrap(), server);
+        }
+    }
+
+    // Tick 2: every handle is Loaded → promote Loading to Loaded.
+    terrain_streaming_system(&mut world, camera);
+    for child in &children {
+        let tile = world.get_component::<TerrainTile>(*child).unwrap();
+        assert_eq!(tile.state, TileState::Loaded);
+    }
+
+    // Tick 3: Loaded → Active.
+    terrain_streaming_system(&mut world, camera);
+    for child in &children {
+        let tile = world.get_component::<TerrainTile>(*child).unwrap();
+        assert_eq!(tile.state, TileState::Active);
+    }
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// When the catalog has no entry for the requested tile key, the
+/// streaming system must (a) not panic, (b) leave the tile in a
+/// recoverable state, and (c) log the failure. The synthetic
+/// fallback handle stays in `Loading` and never resolves — the next
+/// streaming tick observes the missing handle state and does
+/// nothing further.
+#[test]
+fn streaming_handles_missing_tile_blob_gracefully() {
+    let mut server = AssetServer::new();
+    server.register_loader(TerrainTileDataLoader);
+    // Catalog is intentionally empty — `load_key` will return a
+    // `NotFound` AssetError that the streaming system logs.
+    server.add_catalog(DevelopmentCatalog::new());
+    server.add_provider(DevelopmentProvider::new(std::env::temp_dir()));
+
+    let terrain_data = TerrainData {
+        grid_size: UVec2::new(1, 1),
+        tile_world_size: 64.0,
+        height_range: (0.0, 10.0),
+        heightmap_resolution: 17,
+        heightmap_format: HeightmapFormat::R16Unorm,
+        splatmap_resolution: 17,
+        layers: Vec::new(),
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_groups_membership: u32::MAX,
+        collision_groups_filter: u32::MAX,
+        tile_path_prefix: "no-such-terrain".to_string(),
+    };
+    let handle = Handle::<TerrainData>::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(terrain_data);
+
+    let mut world = World::new();
+    register_components(&mut world);
+    world.insert_resource(server);
+    let terrain_entity = world.spawn();
+    world.add_component(
+        terrain_entity,
+        Terrain {
+            terrain_data: handle,
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            world_origin_xz: glam::Vec2::ZERO,
+            streaming_config: StreamingConfig {
+                load_distance: 10_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: 0,
+            },
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+        },
+    );
+
+    // First tick must complete without panicking. The tile entity
+    // is created and pushed to Loading even though the underlying
+    // load_key returned an error; the synthetic-handle fallback
+    // keeps the state machine deterministic.
+    terrain_streaming_system(&mut world, Vec3::ZERO);
+    let child = world
+        .get_component::<Children>(terrain_entity)
+        .map(|c| c.0[0])
+        .unwrap();
+    let tile = world.get_component::<TerrainTile>(child).unwrap();
+    assert_eq!(tile.state, TileState::Loading);
+    assert!(tile.tile_data.is_some());
+}

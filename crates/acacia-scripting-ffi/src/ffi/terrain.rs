@@ -652,6 +652,7 @@ mod tests {
             restitution: 0.0,
             collision_groups_membership: u32::MAX,
             collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
         }
     }
 
