@@ -22,6 +22,16 @@
 //! LZ4 decompression of tile blobs (spec sec 9.4) is deferred to the
 //! streaming-system slice that wires the asset I/O end-to-end.
 
+/// Hard upper bound on per-tile vertex resolution.
+///
+/// The spec table caps practical authoring at 1025 vertices per edge.
+/// `8192` leaves four doublings of headroom while bounding the
+/// worst-case [`HoleMask`] allocation to a few megabytes. Every
+/// resolution-bearing public constructor and decoder rejects values
+/// outside `1..=MAX_RESOLUTION` so a malformed or hostile asset
+/// cannot drive an `OOM`-class allocation.
+pub const MAX_RESOLUTION: u32 = 8192;
+
 pub mod components;
 pub mod data;
 pub mod hole_mask;
@@ -32,7 +42,7 @@ pub mod tile_loader;
 
 pub use components::{StreamingConfig, Terrain, TileState};
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
-pub use hole_mask::{HoleMask, HoleMaskOutOfBounds};
+pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 pub use loader::TerrainDataLoader;
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};

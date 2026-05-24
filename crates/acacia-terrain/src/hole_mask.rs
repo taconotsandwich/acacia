@@ -14,6 +14,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::MAX_RESOLUTION;
+
 /// Returned from [`HoleMask::set_hole`] / [`HoleMask::is_hole`] when the
 /// caller asks about a vertex outside the mask's resolution. The mask
 /// silently saturating would mask bugs in the streaming/authoring layers,
@@ -26,36 +28,114 @@ pub struct HoleMaskOutOfBounds {
     pub resolution: u32,
 }
 
+/// Returned from [`HoleMask::new`] / [`HoleMask::from_packed`] / the
+/// validating `Deserialize` impl when the input would produce a
+/// malformed mask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum HoleMaskError {
+    /// `resolution == 0` or `resolution > MAX_RESOLUTION`.
+    #[error("hole mask resolution {resolution} must be in 1..={max}")]
+    InvalidResolution { resolution: u32, max: u32 },
+    /// `bits.len() != word_count(resolution)`.
+    #[error("hole mask bits length {actual} does not match word_count({resolution}) = {expected}")]
+    BitsLengthMismatch {
+        resolution: u32,
+        expected: usize,
+        actual: usize,
+    },
+}
+
 /// Packed bit array of per-vertex hole flags for a single terrain tile.
 ///
 /// Storage is `ceil(resolution * resolution / 32)` `u32` words. The bit
 /// layout is row-major: vertex `(x, y)` lives in word
 /// `(y * resolution + x) / 32`, bit `(y * resolution + x) % 32`.
+///
+/// `Deserialize` is implemented via the [`RawHoleMask`] intermediate so
+/// a deserialised mask is always self-consistent (`resolution` bounded,
+/// `bits.len()` matches `word_count(resolution)`). The naïve serde
+/// derive would let a hostile payload produce a mask whose `bits` is
+/// either too short (causing in-bounds reads to panic) or absurdly
+/// long (causing the GPU upload path to misread state).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawHoleMask", into = "RawHoleMask")]
 pub struct HoleMask {
     resolution: u32,
     bits: Vec<u32>,
 }
 
-impl HoleMask {
-    /// Allocate a hole mask with every vertex marked solid (no holes).
-    pub fn new(resolution: u32) -> Self {
-        let word_count = Self::word_count(resolution);
-        Self {
-            resolution,
-            bits: vec![0u32; word_count],
+/// Wire-format mirror used by [`HoleMask`]'s validating serde impls.
+/// Public so external descriptor crates can inspect the on-wire layout,
+/// but never construct a `HoleMask` directly from this — go through
+/// [`HoleMask::from_packed`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RawHoleMask {
+    pub resolution: u32,
+    pub bits: Vec<u32>,
+}
+
+impl TryFrom<RawHoleMask> for HoleMask {
+    type Error = HoleMaskError;
+    fn try_from(raw: RawHoleMask) -> Result<Self, Self::Error> {
+        HoleMask::from_packed(raw.resolution, raw.bits)
+    }
+}
+
+impl From<HoleMask> for RawHoleMask {
+    fn from(mask: HoleMask) -> Self {
+        RawHoleMask {
+            resolution: mask.resolution,
+            bits: mask.bits,
         }
     }
+}
 
-    /// Build a hole mask from a pre-packed word array. The caller is
-    /// responsible for matching the layout described in the module docs.
-    /// Returns `None` when `bits.len()` does not equal the word count
-    /// implied by `resolution`.
-    pub fn from_packed(resolution: u32, bits: Vec<u32>) -> Option<Self> {
-        if bits.len() != Self::word_count(resolution) {
-            return None;
+impl HoleMask {
+    /// Allocate a hole mask with every vertex marked solid (no holes).
+    ///
+    /// Panics if `resolution == 0` or `resolution > MAX_RESOLUTION`.
+    /// Use [`HoleMask::try_new`] when the resolution comes from
+    /// untrusted input — the binary loader already validates before
+    /// calling either constructor.
+    pub fn new(resolution: u32) -> Self {
+        Self::try_new(resolution).expect("HoleMask::new: invalid resolution")
+    }
+
+    /// Fallible variant of [`HoleMask::new`].
+    pub fn try_new(resolution: u32) -> Result<Self, HoleMaskError> {
+        Self::validate_resolution(resolution)?;
+        let word_count = Self::word_count(resolution);
+        Ok(Self {
+            resolution,
+            bits: vec![0u32; word_count],
+        })
+    }
+
+    /// Build a hole mask from a pre-packed word array. Returns
+    /// [`HoleMaskError`] when `resolution` is out of bounds or
+    /// `bits.len()` does not equal the word count implied by
+    /// `resolution`.
+    pub fn from_packed(resolution: u32, bits: Vec<u32>) -> Result<Self, HoleMaskError> {
+        Self::validate_resolution(resolution)?;
+        let expected = Self::word_count(resolution);
+        if bits.len() != expected {
+            return Err(HoleMaskError::BitsLengthMismatch {
+                resolution,
+                expected,
+                actual: bits.len(),
+            });
         }
-        Some(Self { resolution, bits })
+        Ok(Self { resolution, bits })
+    }
+
+    fn validate_resolution(resolution: u32) -> Result<(), HoleMaskError> {
+        if resolution == 0 || resolution > MAX_RESOLUTION {
+            return Err(HoleMaskError::InvalidResolution {
+                resolution,
+                max: MAX_RESOLUTION,
+            });
+        }
+        Ok(())
     }
 
     /// Vertices per edge of the tile this mask covers.
@@ -272,8 +352,102 @@ mod tests {
 
     #[test]
     fn from_packed_rejects_wrong_word_count() {
-        assert!(HoleMask::from_packed(8, vec![0; 1]).is_none());
-        assert!(HoleMask::from_packed(8, vec![0; 2]).is_some());
-        assert!(HoleMask::from_packed(8, vec![0; 3]).is_none());
+        assert!(HoleMask::from_packed(8, vec![0; 1]).is_err());
+        assert!(HoleMask::from_packed(8, vec![0; 2]).is_ok());
+        assert!(HoleMask::from_packed(8, vec![0; 3]).is_err());
+    }
+
+    // -----------------------------------------------------------------
+    // Constructor and serde hardening (perfection pass)
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn try_new_rejects_zero_resolution() {
+        let err = HoleMask::try_new(0).expect_err("zero must fail");
+        assert!(matches!(err, HoleMaskError::InvalidResolution { .. }));
+    }
+
+    #[test]
+    fn try_new_rejects_over_max_resolution() {
+        let err = HoleMask::try_new(MAX_RESOLUTION + 1).expect_err("over-max must fail");
+        assert!(matches!(err, HoleMaskError::InvalidResolution { .. }));
+    }
+
+    #[test]
+    fn try_new_accepts_max_resolution() {
+        // Doesn't allocate gigabytes — word_count(8192) = 2_097_152 = 8 MB.
+        let mask = HoleMask::try_new(MAX_RESOLUTION).expect("max resolution");
+        assert_eq!(mask.resolution(), MAX_RESOLUTION);
+    }
+
+    #[test]
+    fn from_packed_rejects_zero_resolution() {
+        let err = HoleMask::from_packed(0, Vec::new()).expect_err("zero must fail");
+        assert!(matches!(err, HoleMaskError::InvalidResolution { .. }));
+    }
+
+    #[test]
+    fn from_packed_rejects_over_max_resolution() {
+        let err =
+            HoleMask::from_packed(MAX_RESOLUTION + 1, Vec::new()).expect_err("over-max must fail");
+        assert!(matches!(err, HoleMaskError::InvalidResolution { .. }));
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid resolution")]
+    fn new_panics_on_zero_resolution() {
+        // `new` is the trusted-input constructor; loaders should call
+        // `try_new` instead. Tests pin the panic message so the
+        // documented contract holds.
+        let _ = HoleMask::new(0);
+    }
+
+    #[test]
+    fn serde_round_trips_a_valid_mask() {
+        let mut mask = HoleMask::new(16);
+        mask.set_hole(0, 0, true).unwrap();
+        mask.set_hole(15, 15, true).unwrap();
+        let json = serde_json::to_string(&mask).expect("serialize");
+        let back: HoleMask = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, mask);
+    }
+
+    #[test]
+    fn serde_rejects_mask_with_mismatched_bits_length() {
+        // Hand-craft a RawHoleMask where bits.len() does not match
+        // word_count(resolution). Going through serde_json::from_value
+        // exercises the validating TryFrom impl rather than the raw
+        // derive — the latter would have silently produced a malformed
+        // HoleMask and any later `is_hole` call could panic on an
+        // out-of-bounds word read.
+        let raw = serde_json::json!({
+            "resolution": 8,
+            "bits": [0u32],
+        });
+        let err = serde_json::from_value::<HoleMask>(raw).expect_err("must reject");
+        assert!(
+            err.to_string().contains("bits length"),
+            "expected length-mismatch message, got {err}",
+        );
+    }
+
+    #[test]
+    fn serde_rejects_mask_with_zero_resolution() {
+        let raw = serde_json::json!({
+            "resolution": 0,
+            "bits": [],
+        });
+        let err = serde_json::from_value::<HoleMask>(raw).expect_err("must reject");
+        assert!(err.to_string().contains("must be in 1"));
+    }
+
+    #[test]
+    fn serde_rejects_mask_with_over_max_resolution() {
+        let raw = serde_json::json!({
+            "resolution": MAX_RESOLUTION + 1,
+            "bits": [],
+        });
+        let err = serde_json::from_value::<HoleMask>(raw).expect_err("must reject");
+        assert!(err.to_string().contains("must be in 1"));
     }
 }

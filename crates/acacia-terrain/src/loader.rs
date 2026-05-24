@@ -2,14 +2,21 @@
 //! source file.
 //!
 //! Mirrors the `acacia-tilemap::TilesetLoader` pattern: deserialise the
-//! TOML into the [`StoredTerrainData`] descriptor, record each layer's
-//! texture `AssetId` via [`LoadContext::add_dependency`], and wrap each
-//! id in a typed [`Handle`]. The runtime [`TerrainData`] and
-//! [`TerrainLayer`] are then constructed from the resolved handles.
+//! TOML into the [`StoredTerrainData`] descriptor, validate header and
+//! layer ranges, record each layer's texture `AssetId` via
+//! [`LoadContext::add_dependency`], and wrap each id in a typed
+//! [`Handle`]. The runtime [`TerrainData`] and [`TerrainLayer`] are
+//! then constructed from the resolved handles.
 //!
 //! Slice 2 wires the single-file `.terrain` extension. The full
 //! directory-based `.acacia-terrain/` composite (spec sec 9.1) lands
 //! with the import pipeline slice.
+//!
+//! Validation runs BEFORE any dependency is recorded on
+//! [`LoadContext`], so a load that fails partway through a multi-layer
+//! file does not leak texture dependencies into the catalog. The
+//! `validation_runs_before_dependency_recording_on_layer_error` test
+//! pins this invariant.
 
 use acacia_image::Image;
 use acacia_loader::error::AssetError;
@@ -481,5 +488,96 @@ mod tests {
             "validation must run before dependency recording, got {:?}",
             ctx.dependencies
         );
+    }
+
+    #[test]
+    fn loader_rejects_unknown_field_in_terrain_table() {
+        // Authoring typo: `tile_world_sizs` instead of `tile_world_size`.
+        // Without deny_unknown_fields this would silently leave the
+        // real field at its serde default (and fail at validate_header
+        // for a different reason, masking the typo). With it, the
+        // error names the unknown field.
+        let toml = r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+tile_world_sizs = 1.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect_err("unknown field must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+        if let AssetError::Deserialize(msg) = &err {
+            assert!(
+                msg.contains("tile_world_sizs") || msg.contains("unknown field"),
+                "expected typo-naming error, got {msg}",
+            );
+        }
+    }
+
+    #[test]
+    fn loader_rejects_unknown_field_in_layer() {
+        let toml = r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+
+[[layers]]
+name = "Grass"
+albedo = "00000000-0000-0000-0000-000000000001"
+roughness = 0.5
+albeo = "00000000-0000-0000-0000-000000000002"
+tiling = [8.0, 8.0]
+height_scale = 0.3
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect_err("unknown layer field must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_round_trips_a_handwritten_terrain_toml() {
+        // End-to-end sanity: a TOML document authored against the spec
+        // shape parses, validates, and yields the expected fields. Catches
+        // any field-rename drift between the spec text and the loader.
+        let albedo = AssetId::new();
+        let toml = format!(
+            r#"
+[terrain]
+grid_size = [4, 4]
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
+heightmap_resolution = 513
+heightmap_format = "R16Unorm"
+splatmap_resolution = 513
+
+[[layers]]
+name = "Grass"
+albedo = "{albedo}"
+roughness = 0.8
+tiling = [8.0, 8.0]
+height_scale = 0.3
+"#
+        );
+        let mut ctx = LoadContext::new(AssetId::new());
+        let data = TerrainDataLoader
+            .load(toml.as_bytes(), &mut ctx)
+            .expect("load");
+        assert_eq!(data.grid_size, UVec2::new(4, 4));
+        assert_eq!(data.layers.len(), 1);
+        assert_eq!(data.layers[0].name, "Grass");
+        assert_eq!(data.layers[0].albedo.id(), albedo);
+        assert_eq!(ctx.dependencies, vec![albedo]);
     }
 }

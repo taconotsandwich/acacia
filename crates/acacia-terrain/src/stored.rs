@@ -13,6 +13,18 @@
 //! `tile_world_size`, `height_range`, etc.) keep the same spelling so a
 //! human authoring `terrain.toml` by hand can rely on the spec as
 //! documentation.
+//!
+//! Authoring vs runtime form: the spec example writes asset references
+//! as relative paths (e.g. `albedo = "layers/grass_albedo.png"`); this
+//! crate's loader takes the post-import runtime form where each
+//! reference is already an [`AssetId`]. The path-resolving importer
+//! that turns `.acacia-terrain/terrain.toml` into the runtime cache is
+//! its own slice — same split `acacia-tilemap` uses between its
+//! authoring `.tileset` (paths) and runtime `.tileset` cache (ids).
+//!
+//! Every struct opts into `#[serde(deny_unknown_fields)]` so that a
+//! typo in a `terrain.toml` (e.g. `albeo` instead of `albedo`) surfaces
+//! as a deserialise error instead of silently zeroing the field.
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
@@ -26,6 +38,7 @@ use crate::data::HeightmapFormat;
 /// inlines the `[terrain]` fields at the top level and holds layers in
 /// a `layers` array.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredTerrainData {
     /// `[terrain]` section flattened to the document root.
     pub terrain: StoredTerrainHeader,
@@ -37,6 +50,7 @@ pub struct StoredTerrainData {
 
 /// Contents of the spec's `[terrain]` TOML table.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredTerrainHeader {
     /// `[grid_x, grid_y]` — number of tiles along each axis.
     pub grid_size: [u32; 2],
@@ -59,6 +73,7 @@ pub struct StoredTerrainHeader {
 /// import pipeline has already resolved them by the time the loader
 /// runs. This matches `acacia-tilemap`'s `StoredTileset` convention.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredTerrainLayer {
     /// Human-readable identifier shown in the editor inspector.
     pub name: String,
