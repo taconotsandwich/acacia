@@ -128,6 +128,7 @@ fn terrain_tile_round_trips_through_disk_with_lz4() {
     let tile = TerrainTileData {
         coord: UVec2::new(3, 7),
         heightmap,
+        heightmap_mips: Vec::new(),
         splatmaps: vec![vec![0xab; pixels * 4]],
         hole_mask: HoleMask::new(resolution),
         detail_density: vec![0u8; pixels],
@@ -167,6 +168,7 @@ fn terrain_tile_round_trips_through_disk_uncompressed() {
     let tile = TerrainTileData {
         coord: UVec2::new(0, 0),
         heightmap: vec![0u8; pixels * 2],
+        heightmap_mips: Vec::new(),
         splatmaps: Vec::new(),
         hole_mask: HoleMask::new(resolution),
         detail_density: vec![0u8; pixels],

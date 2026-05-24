@@ -886,6 +886,7 @@ mod tests {
         let tile = crate::data::TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: vec![0xFFu8; 17 * 17 * 2],
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(17),
             detail_density: Vec::new(),

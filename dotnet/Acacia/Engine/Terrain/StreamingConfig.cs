@@ -55,6 +55,18 @@ public sealed record StreamingConfig
     public uint MaxConcurrentLoads { get; init; } = 4;
 
     /// <summary>
+    /// Toggle the per-tile mip-streaming policy. When <c>true</c>
+    /// (the spec default) distant tiles upload a coarser heightmap
+    /// mip first and refine to the base mip as the camera
+    /// approaches — capping peak GPU memory and letting streaming
+    /// finish sooner for far-away grid cells. When <c>false</c>,
+    /// every tile uploads mip 0 only, matching the legacy
+    /// single-mip behaviour for users who disabled mip generation
+    /// in their asset pipeline.
+    /// </summary>
+    public bool MipStreaming { get; init; } = true;
+
+    /// <summary>
     /// Distance at which a loaded tile transitions back to
     /// <c>Unloaded</c>. Always
     /// <c>LoadDistance + HysteresisMargin</c>.

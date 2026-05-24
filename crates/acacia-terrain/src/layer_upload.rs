@@ -327,6 +327,7 @@ mod tests {
             layer_resolution: 64,
             layer_capacity: 4,
             heightmap_format: pick_supported_format(&device),
+            heightmap_mip_levels: 1,
         };
         let textures: TerrainGpuTextures = allocate_terrain_textures(&device, alloc).unwrap();
         storage.replace_with(textures, alloc);

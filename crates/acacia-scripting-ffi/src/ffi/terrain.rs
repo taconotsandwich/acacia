@@ -1118,6 +1118,7 @@ mod tests {
         TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: bytes,
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(4),
             detail_density: Vec::new(),
@@ -1141,6 +1142,7 @@ mod tests {
                     hysteresis_margin: 100.0,
                     memory_budget_mb: 0,
                     max_concurrent_loads: 0,
+                    mip_streaming: true,
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,
@@ -1162,6 +1164,7 @@ mod tests {
                 state: TileState::Active,
                 tile_data: Some(tile_handle),
                 dirty_region: None,
+                target_mip: 0,
             },
         );
         world.add_component(child, Parent(parent));
@@ -1315,6 +1318,7 @@ mod tests {
                     hysteresis_margin: 100.0,
                     memory_budget_mb: 0,
                     max_concurrent_loads: 0,
+                    mip_streaming: true,
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,
@@ -1598,6 +1602,7 @@ mod tests {
         TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: bytes,
+            heightmap_mips: Vec::new(),
             // One RGBA8 splatmap (covers layers 0..3). Initial
             // weights: (255, 0, 0, 0) so paint-into-channel-1 has
             // weight to move out of channel 0.
@@ -1630,6 +1635,7 @@ mod tests {
                     hysteresis_margin: 100.0,
                     memory_budget_mb: 0,
                     max_concurrent_loads: 0,
+                    mip_streaming: true,
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,
@@ -1648,6 +1654,7 @@ mod tests {
                 state: TileState::Active,
                 tile_data: Some(tile_handle),
                 dirty_region: None,
+                target_mip: 0,
             },
         );
         world.add_component(child, Parent(terrain_entity));

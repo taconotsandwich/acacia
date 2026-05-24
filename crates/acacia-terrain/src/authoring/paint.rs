@@ -325,6 +325,7 @@ mod tests {
         TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: vec![0u8; pixels * 2],
+            heightmap_mips: Vec::new(),
             splatmaps: (0..splatmap_count)
                 .map(|i| {
                     // Each splatmap starts with the first channel at

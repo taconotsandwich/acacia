@@ -60,6 +60,18 @@ pub const TSPL_MAGIC: [u8; 4] = *b"TSPL";
 pub const THOL_MAGIC: [u8; 4] = *b"THOL";
 /// Per-spec detail-density chunk magic.
 pub const TDTL_MAGIC: [u8; 4] = *b"TDTL";
+/// Optional heightmap mip-chain magic (slice §6 "Heightmap Mip
+/// Streaming"). When present, sits after the `TDTL` chunk and
+/// carries the precomputed mip levels (1, 2, ...). Each level's
+/// resolution is `base_res >> level`, clamped at 1.
+pub const TMIP_MAGIC: [u8; 4] = *b"TMIP";
+
+/// Maximum mip levels we are willing to emit / decode for one tile.
+/// Caps `base_res >> level` chains so a hostile blob cannot drive an
+/// unbounded `Vec::with_capacity`. With a `MAX_RESOLUTION` of 8192,
+/// the natural mip chain stops at level 13 — picking `16` leaves
+/// headroom without giving a meaningful attack surface.
+pub const MAX_MIP_LEVELS: u32 = 16;
 
 /// LZ4 wrapper magic ("ALZ4", 4 bytes). When a tile blob begins with
 /// these four bytes, the next 4 bytes are the uncompressed payload
@@ -140,6 +152,11 @@ pub enum TileBlobError {
         expected: usize,
         actual: usize,
     },
+    /// Heightmap mip-chain declared more levels than [`MAX_MIP_LEVELS`]
+    /// allows. Protects the decoder from a hostile blob driving
+    /// unbounded allocation.
+    #[error("heightmap mip count {0} exceeds the {max}-level cap", max = MAX_MIP_LEVELS)]
+    TooManyMipLevels(u32),
 }
 
 impl From<TileBlobError> for AssetError {
@@ -197,6 +214,7 @@ impl AssetLoader for TerrainTileDataLoader {
 /// let tile = TerrainTileData {
 ///     coord: UVec2::new(1, 0),
 ///     heightmap: vec![0u8; (res * res * 2) as usize],
+///     heightmap_mips: Vec::new(),
 ///     splatmaps: vec![vec![0u8; (res * res * 4) as usize]],
 ///     hole_mask: HoleMask::new(res),
 ///     detail_density: vec![0u8; (res * res) as usize],
@@ -250,6 +268,29 @@ pub fn encode_tile(
         });
     }
 
+    // Validate the mip chain (when present). Each mip i carries
+    // `mip_resolution(resolution, i + 1) ^ 2 * bytes_per_texel`. A
+    // mismatch is fatal so the round-trip stays bit-stable.
+    let mip_levels = tile.heightmap_mips.len();
+    if (mip_levels as u32).saturating_add(1) > MAX_MIP_LEVELS {
+        return Err(TileBlobError::TooManyMipLevels(mip_levels as u32 + 1));
+    }
+    for (idx, mip) in tile.heightmap_mips.iter().enumerate() {
+        let level = (idx as u32) + 1;
+        let mip_res = mip_resolution(resolution, level);
+        let expected_mip = (mip_res as usize)
+            .saturating_mul(mip_res as usize)
+            .saturating_mul(heightmap_format.bytes_per_texel());
+        if mip.len() != expected_mip {
+            return Err(TileBlobError::PayloadLengthMismatch {
+                label: "heightmap_mip",
+                resolution: mip_res,
+                expected: expected_mip,
+                actual: mip.len(),
+            });
+        }
+    }
+
     let mut out = Vec::new();
     out.extend_from_slice(&TILE_MAGIC);
     out.extend_from_slice(&tile.coord.x.to_le_bytes());
@@ -262,7 +303,22 @@ pub fn encode_tile(
     }
     write_hole_mask_chunk(&mut out, &tile.hole_mask);
     write_detail_chunk(&mut out, resolution, &tile.detail_density);
+    if !tile.heightmap_mips.is_empty() {
+        write_heightmap_mips_chunk(
+            &mut out,
+            resolution,
+            heightmap_format,
+            &tile.heightmap_mips,
+        );
+    }
     Ok(out)
+}
+
+/// Resolution of mip `level` for a `base_resolution`-edge heightmap.
+/// Each level halves with a floor of `1` so the chain is well-defined
+/// even past `log2(base_resolution)`. Level `0` returns the base.
+pub fn mip_resolution(base_resolution: u32, level: u32) -> u32 {
+    base_resolution.checked_shr(level).unwrap_or(0).max(1)
 }
 
 /// Wrap an uncompressed tile blob with the [`LZ4_WRAPPER_MAGIC`]
@@ -349,7 +405,7 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
         return Err(TileBlobError::TooManySplatmaps(splatmap_count));
     }
 
-    let (height_resolution, _format, heightmap) = read_heightmap_chunk(&mut cursor)?;
+    let (height_resolution, height_format, heightmap) = read_heightmap_chunk(&mut cursor)?;
 
     let mut splatmaps = Vec::with_capacity(splatmap_count as usize);
     for position in 0..splatmap_count {
@@ -386,6 +442,15 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
         });
     }
 
+    // Optional TMIP chunk. Old blobs have no bytes left at this point
+    // and decode with an empty mip chain; new blobs carry an extra
+    // chunk that we round-trip.
+    let heightmap_mips = if cursor.peek_magic(&TMIP_MAGIC) {
+        read_heightmap_mips_chunk(&mut cursor, height_resolution, height_format)?
+    } else {
+        Vec::new()
+    };
+
     if !cursor.is_empty() {
         return Err(TileBlobError::TrailingBytes(cursor.remaining()));
     }
@@ -393,6 +458,7 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
     Ok(TerrainTileData {
         coord: UVec2::new(coord_x, coord_y),
         heightmap,
+        heightmap_mips,
         splatmaps,
         hole_mask,
         detail_density,
@@ -542,6 +608,173 @@ pub fn read_detail_chunk(cursor: &mut Cursor<'_>) -> Result<(u32, Vec<u8>), Tile
 }
 
 // ---------------------------------------------------------------------------
+// Heightmap mip chain chunk (TMIP, optional)
+// ---------------------------------------------------------------------------
+
+/// Encode the heightmap mip chain. `mips[i]` is mip level `i + 1`
+/// (level 0 lives in the base `THGT` chunk). Each entry's resolution
+/// is `mip_resolution(base_resolution, level)`.
+///
+/// Layout: `TMIP | u32 base_resolution | u32 mip_count | u8 format | per-mip payload`.
+/// The decoder derives each mip's expected length from the base
+/// resolution + mip index so the wire format does not repeat
+/// per-mip sizes.
+pub fn write_heightmap_mips_chunk(
+    out: &mut Vec<u8>,
+    base_resolution: u32,
+    format: HeightmapFormat,
+    mips: &[Vec<u8>],
+) {
+    out.extend_from_slice(&TMIP_MAGIC);
+    out.extend_from_slice(&base_resolution.to_le_bytes());
+    out.extend_from_slice(&(mips.len() as u32).to_le_bytes());
+    out.push(heightmap_format_byte(format));
+    for mip in mips {
+        out.extend_from_slice(mip);
+    }
+}
+
+/// Decode the heightmap mip chain. Validates that the chunk's
+/// `base_resolution` and `format` match the parent `THGT` chunk's
+/// values; mismatches surface as [`TileBlobError::ResolutionMismatch`]
+/// / [`TileBlobError::UnknownHeightmapFormat`].
+pub fn read_heightmap_mips_chunk(
+    cursor: &mut Cursor<'_>,
+    expected_base_resolution: u32,
+    expected_format: HeightmapFormat,
+) -> Result<Vec<Vec<u8>>, TileBlobError> {
+    cursor.expect_magic(&TMIP_MAGIC)?;
+    let base_resolution = cursor.read_u32()?;
+    validate_resolution(base_resolution)?;
+    if base_resolution != expected_base_resolution {
+        return Err(TileBlobError::ResolutionMismatch {
+            heightmap: expected_base_resolution,
+            other: base_resolution,
+        });
+    }
+    let mip_count = cursor.read_u32()?;
+    // Mip count is the number of *extra* mip levels past level 0.
+    // The total chain (1 + mip_count) must stay within MAX_MIP_LEVELS.
+    if mip_count.saturating_add(1) > MAX_MIP_LEVELS {
+        return Err(TileBlobError::TooManyMipLevels(mip_count + 1));
+    }
+    let format_byte = cursor.read_u8()?;
+    let format = match format_byte {
+        HEIGHTMAP_FORMAT_R16 => HeightmapFormat::R16Unorm,
+        HEIGHTMAP_FORMAT_R32F => HeightmapFormat::R32Float,
+        other => return Err(TileBlobError::UnknownHeightmapFormat(other)),
+    };
+    if format != expected_format {
+        // A mip chain in a different format than the base would
+        // silently mis-render. Surface as UnknownHeightmapFormat
+        // since we only have one format-mismatch error variant.
+        return Err(TileBlobError::UnknownHeightmapFormat(format_byte));
+    }
+    let mut mips = Vec::with_capacity(mip_count as usize);
+    for idx in 0..mip_count {
+        let level = idx + 1;
+        let res = mip_resolution(base_resolution, level);
+        let payload_len = (res as usize)
+            .saturating_mul(res as usize)
+            .saturating_mul(format.bytes_per_texel());
+        let payload = cursor.read_bytes(payload_len)?;
+        mips.push(payload);
+    }
+    Ok(mips)
+}
+
+/// Build the level-`level` mip from a row-major `base_resolution × base_resolution`
+/// heightmap by box-averaging adjacent 2×2 texel blocks. Returns the
+/// raw bytes for that mip level. Format-aware: averages R16Unorm
+/// values as `u16` and R32Float values as `f32`.
+///
+/// Authoring/import code that lacks a pre-computed mip chain uses
+/// this to derive one on the fly before encoding a tile. The
+/// runtime upload system never calls this directly — it expects the
+/// asset to carry mips already.
+pub fn downsample_heightmap_mip(
+    base: &[u8],
+    base_resolution: u32,
+    level: u32,
+    format: HeightmapFormat,
+) -> Vec<u8> {
+    if level == 0 {
+        return base.to_vec();
+    }
+    // Walk from level 0 to `level`, halving each pass. Starting from
+    // the base every call keeps the surface API simple at the cost of
+    // a few extra averaging passes for high mip levels — negligible
+    // versus the underlying allocation cost on a 1025² heightmap.
+    let mut current = base.to_vec();
+    let mut current_res = base_resolution;
+    for _ in 0..level {
+        let next_res = (current_res / 2).max(1);
+        current = downsample_one_level(&current, current_res, next_res, format);
+        current_res = next_res;
+    }
+    current
+}
+
+fn downsample_one_level(
+    src: &[u8],
+    src_res: u32,
+    dst_res: u32,
+    format: HeightmapFormat,
+) -> Vec<u8> {
+    let bpt = format.bytes_per_texel();
+    let mut out = vec![0u8; (dst_res as usize) * (dst_res as usize) * bpt];
+    for y in 0..dst_res {
+        for x in 0..dst_res {
+            // Source 2x2 footprint, clamped so the last row/col is
+            // reused when src_res is odd.
+            let sx0 = (x * 2).min(src_res - 1);
+            let sx1 = (x * 2 + 1).min(src_res - 1);
+            let sy0 = (y * 2).min(src_res - 1);
+            let sy1 = (y * 2 + 1).min(src_res - 1);
+            match format {
+                HeightmapFormat::R16Unorm => {
+                    let avg = average_r16(
+                        src,
+                        src_res,
+                        [(sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)],
+                    );
+                    let dst_idx = ((y * dst_res + x) as usize) * 2;
+                    out[dst_idx..dst_idx + 2].copy_from_slice(&avg.to_le_bytes());
+                }
+                HeightmapFormat::R32Float => {
+                    let avg = average_r32f(
+                        src,
+                        src_res,
+                        [(sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)],
+                    );
+                    let dst_idx = ((y * dst_res + x) as usize) * 4;
+                    out[dst_idx..dst_idx + 4].copy_from_slice(&avg.to_le_bytes());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn average_r16(src: &[u8], res: u32, taps: [(u32, u32); 4]) -> u16 {
+    let mut sum: u32 = 0;
+    for (x, y) in taps {
+        let idx = ((y * res + x) as usize) * 2;
+        sum += u16::from_le_bytes([src[idx], src[idx + 1]]) as u32;
+    }
+    (sum / 4) as u16
+}
+
+fn average_r32f(src: &[u8], res: u32, taps: [(u32, u32); 4]) -> f32 {
+    let mut sum: f32 = 0.0;
+    for (x, y) in taps {
+        let idx = ((y * res + x) as usize) * 4;
+        sum += f32::from_le_bytes([src[idx], src[idx + 1], src[idx + 2], src[idx + 3]]);
+    }
+    sum / 4.0
+}
+
+// ---------------------------------------------------------------------------
 // Cursor helper
 // ---------------------------------------------------------------------------
 
@@ -620,6 +853,17 @@ impl<'a> Cursor<'a> {
         self.pos += expected.len();
         Ok(())
     }
+
+    /// Returns `true` when the next `magic.len()` bytes match
+    /// `magic` without advancing the cursor. Used by the decoder to
+    /// detect optional trailing chunks (e.g. `TMIP`) so legacy blobs
+    /// that lack them parse with empty data rather than EOF errors.
+    pub fn peek_magic(&self, magic: &[u8]) -> bool {
+        if self.remaining() < magic.len() {
+            return false;
+        }
+        &self.bytes[self.pos..self.pos + magic.len()] == magic
+    }
 }
 
 #[cfg(test)]
@@ -638,6 +882,7 @@ mod tests {
             heightmap: (0u8..(resolution as u8 * resolution as u8))
                 .flat_map(|v| [v, v.wrapping_add(0x10)])
                 .collect(),
+            heightmap_mips: Vec::new(),
             splatmaps: vec![
                 vec![0xaa; (resolution * resolution * 4) as usize],
                 vec![0x55; (resolution * resolution * 4) as usize],
@@ -751,6 +996,7 @@ mod tests {
         let tile = TerrainTileData {
             coord: UVec2::new(0, 0),
             heightmap: vec![0xab; (resolution * resolution * 4) as usize],
+            heightmap_mips: Vec::new(),
             splatmaps: vec![vec![0xcd; (resolution * resolution * 4) as usize]],
             hole_mask: HoleMask::new(resolution),
             detail_density: vec![0xef; (resolution * resolution) as usize],
@@ -1289,6 +1535,7 @@ mod tests {
                         TerrainTileData {
                             coord: UVec2::new(x, y),
                             heightmap,
+                            heightmap_mips: Vec::new(),
                             splatmaps,
                             hole_mask: mask,
                             detail_density: detail,
@@ -1343,5 +1590,183 @@ mod tests {
                 prop_assert!(is_trailing);
             }
         }
+    }
+
+    // -----------------------------------------------------------------
+    // Heightmap mip chain (TMIP, slice §6)
+    // -----------------------------------------------------------------
+
+    fn small_tile_with_mips() -> TerrainTileData {
+        let resolution = 8u32;
+        let base_bytes: Vec<u8> = (0u8..(resolution as u8 * resolution as u8))
+            .flat_map(|v| [v, v.wrapping_add(0x10)])
+            .collect();
+        let mip1 = downsample_heightmap_mip(&base_bytes, resolution, 1, HeightmapFormat::R16Unorm);
+        let mip2 = downsample_heightmap_mip(&base_bytes, resolution, 2, HeightmapFormat::R16Unorm);
+        let mip3 = downsample_heightmap_mip(&base_bytes, resolution, 3, HeightmapFormat::R16Unorm);
+        TerrainTileData {
+            coord: UVec2::new(1, 2),
+            heightmap: base_bytes,
+            heightmap_mips: vec![mip1, mip2, mip3],
+            splatmaps: vec![],
+            hole_mask: HoleMask::new(resolution),
+            detail_density: vec![0u8; (resolution * resolution) as usize],
+        }
+    }
+
+    #[test]
+    fn encode_decode_with_mips_roundtrips() {
+        let tile = small_tile_with_mips();
+        let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        let decoded = decode_tile(&bytes).expect("decode");
+        assert_eq!(decoded, tile);
+        assert_eq!(decoded.heightmap_mips.len(), 3);
+        assert_eq!(decoded.heightmap_mip(0).map(|s| s.len()), Some(8 * 8 * 2));
+        assert_eq!(decoded.heightmap_mip(1).map(|s| s.len()), Some(4 * 4 * 2));
+        assert_eq!(decoded.heightmap_mip(2).map(|s| s.len()), Some(2 * 2 * 2));
+        assert_eq!(decoded.heightmap_mip(3).map(|s| s.len()), Some(2));
+    }
+
+    #[test]
+    fn decode_legacy_no_mips_succeeds() {
+        // Round-trip a blob without mips and confirm the decoder
+        // surfaces an empty mip chain (rather than refusing the input).
+        let tile = small_tile();
+        let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        // Sanity: pre-mip encoder output must not carry a TMIP magic
+        // anywhere.
+        assert!(
+            !bytes.windows(4).any(|w| w == TMIP_MAGIC),
+            "legacy blob must not contain TMIP magic",
+        );
+        let decoded = decode_tile(&bytes).expect("decode");
+        assert!(decoded.heightmap_mips.is_empty());
+        assert_eq!(decoded.heightmap_mip_count(), 1);
+    }
+
+    #[test]
+    fn encode_without_mips_skips_tmip_chunk() {
+        // Encoder skips the TMIP chunk when the tile carries no mips:
+        // the without-mips blob should be a strict prefix of the
+        // with-mips blob.
+        let mut tile = small_tile_with_mips();
+        let bytes_with = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode with mips");
+        tile.heightmap_mips.clear();
+        let bytes_without =
+            encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode without");
+        assert!(
+            bytes_with.len() > bytes_without.len(),
+            "with-mips must be larger",
+        );
+        assert_eq!(&bytes_with[..bytes_without.len()], bytes_without.as_slice());
+    }
+
+    #[test]
+    fn encode_rejects_mip_with_wrong_payload_length() {
+        let mut tile = small_tile_with_mips();
+        // Corrupt mip 0 (index 0 -> level 1) by truncating to length 1.
+        tile.heightmap_mips[0] = vec![0u8; 1];
+        let err = encode_tile(&tile, HeightmapFormat::R16Unorm).expect_err("bad mip len");
+        assert!(matches!(
+            err,
+            TileBlobError::PayloadLengthMismatch {
+                label: "heightmap_mip",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn decode_rejects_mip_chunk_with_mismatched_base_resolution() {
+        let res: u32 = 4;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // coord_x
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // coord_y
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // splatmap_count
+        write_heightmap_chunk(
+            &mut bytes,
+            res,
+            HeightmapFormat::R16Unorm,
+            &vec![0u8; (res * res * 2) as usize],
+        );
+        write_hole_mask_chunk(&mut bytes, &HoleMask::new(res));
+        write_detail_chunk(&mut bytes, res, &vec![0u8; (res * res) as usize]);
+        // Bogus TMIP chunk with a mismatched base resolution.
+        bytes.extend_from_slice(&TMIP_MAGIC);
+        bytes.extend_from_slice(&8u32.to_le_bytes()); // wrong base = 8
+        bytes.extend_from_slice(&1u32.to_le_bytes()); // 1 mip
+        bytes.push(0); // R16
+        bytes.extend_from_slice(&[0u8; 4 * 4 * 2]);
+        let err = decode_tile(&bytes).expect_err("base mismatch");
+        assert!(matches!(err, TileBlobError::ResolutionMismatch { .. }));
+    }
+
+    #[test]
+    fn decode_rejects_mip_count_past_max() {
+        let res: u32 = 4;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        write_heightmap_chunk(
+            &mut bytes,
+            res,
+            HeightmapFormat::R16Unorm,
+            &vec![0u8; (res * res * 2) as usize],
+        );
+        write_hole_mask_chunk(&mut bytes, &HoleMask::new(res));
+        write_detail_chunk(&mut bytes, res, &vec![0u8; (res * res) as usize]);
+        bytes.extend_from_slice(&TMIP_MAGIC);
+        bytes.extend_from_slice(&res.to_le_bytes());
+        bytes.extend_from_slice(&MAX_MIP_LEVELS.to_le_bytes());
+        bytes.push(0);
+        let err = decode_tile(&bytes).expect_err("over-cap mip count");
+        assert!(matches!(err, TileBlobError::TooManyMipLevels(_)));
+    }
+
+    #[test]
+    fn mip_resolution_halves_with_floor_of_one() {
+        assert_eq!(mip_resolution(8, 0), 8);
+        assert_eq!(mip_resolution(8, 1), 4);
+        assert_eq!(mip_resolution(8, 2), 2);
+        assert_eq!(mip_resolution(8, 3), 1);
+        // Past log2(8) the chain saturates at 1 instead of underflowing.
+        assert_eq!(mip_resolution(8, 4), 1);
+        // Excessive shifts (>= u32::BITS) saturate via checked_shr -> 0,
+        // then the .max(1) floor brings it back to 1.
+        assert_eq!(mip_resolution(8, 32), 1);
+        // Odd base resolutions round down (5/2 = 2, then 1).
+        assert_eq!(mip_resolution(5, 1), 2);
+        assert_eq!(mip_resolution(5, 2), 1);
+    }
+
+    #[test]
+    fn downsample_r16_box_averages_2x2_blocks() {
+        let resolution = 4u32;
+        let mut bytes = vec![0u8; (resolution * resolution * 2) as usize];
+        for i in 0..(resolution * resolution) {
+            let v = (i * 10) as u16;
+            let idx = (i as usize) * 2;
+            bytes[idx..idx + 2].copy_from_slice(&v.to_le_bytes());
+        }
+        let mip = downsample_heightmap_mip(&bytes, resolution, 1, HeightmapFormat::R16Unorm);
+        assert_eq!(mip.len(), 2 * 2 * 2);
+        let m00 = u16::from_le_bytes([mip[0], mip[1]]);
+        assert_eq!(m00, 25);
+    }
+
+    #[test]
+    fn downsample_r32f_box_averages_2x2_blocks() {
+        let resolution = 2u32;
+        let mut bytes = vec![0u8; (resolution * resolution * 4) as usize];
+        for (i, val) in [1.0f32, 2.0, 3.0, 4.0].iter().enumerate() {
+            let idx = i * 4;
+            bytes[idx..idx + 4].copy_from_slice(&val.to_le_bytes());
+        }
+        let mip = downsample_heightmap_mip(&bytes, resolution, 1, HeightmapFormat::R32Float);
+        let m00 = f32::from_le_bytes([mip[0], mip[1], mip[2], mip[3]]);
+        assert!((m00 - 2.5).abs() < 1e-6);
     }
 }

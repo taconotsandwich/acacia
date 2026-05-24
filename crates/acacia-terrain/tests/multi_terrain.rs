@@ -35,6 +35,7 @@ fn flat_tile(resolution: u32) -> TerrainTileData {
     TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: vec![0u8; pixels * 2],
+        heightmap_mips: Vec::new(),
         splatmaps: Vec::new(),
         hole_mask: HoleMask::new(resolution),
         detail_density: Vec::new(),
@@ -75,6 +76,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
                 // Disable the throttle so the multi-terrain test still
                 // promotes every tile to Active in a single tick.
                 max_concurrent_loads: 0,
+                mip_streaming: true,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,

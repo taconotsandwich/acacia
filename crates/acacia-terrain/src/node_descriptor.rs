@@ -122,6 +122,10 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
             "MaxConcurrentLoads".into(),
             toml::Value::Integer(t.streaming_config.max_concurrent_loads as i64),
         );
+        streaming.insert(
+            "MipStreaming".into(),
+            toml::Value::Boolean(t.streaming_config.mip_streaming),
+        );
         table.insert("Streaming".into(), toml::Value::Table(streaming));
 
         Some(toml::Value::Table(table))
@@ -212,6 +216,10 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
             "MaxConcurrentLoads".into(),
             toml::Value::Integer(defaults.max_concurrent_loads as i64),
         );
+        streaming.insert(
+            "MipStreaming".into(),
+            toml::Value::Boolean(defaults.mip_streaming),
+        );
         table.insert("Streaming".into(), toml::Value::Table(streaming));
 
         toml::Value::Table(table)
@@ -294,6 +302,11 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
                     "Max Concurrent Loads",
                     desc::FieldType::U32,
                 ),
+                desc::FieldDescriptor::new(
+                    "MipStreaming",
+                    "Mip Streaming",
+                    desc::FieldType::Bool,
+                ),
             ],
         },
     ));
@@ -358,6 +371,19 @@ fn int_field(
     Ok(value)
 }
 
+fn bool_field(
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: bool,
+) -> Result<bool, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    value
+        .as_bool()
+        .ok_or_else(|| field_error(name, "must be a boolean"))
+}
+
 fn parse_asset_id_field(
     table: &toml::map::Map<String, toml::Value>,
     name: &str,
@@ -404,6 +430,7 @@ fn parse_streaming_table(
             0,
             u32::MAX as i64,
         )? as u32,
+        mip_streaming: bool_field(streaming, "MipStreaming", defaults.mip_streaming)?,
     })
 }
 
@@ -439,6 +466,7 @@ mod tests {
                 hysteresis_margin: 64.0,
                 memory_budget_mb: 1024,
                 max_concurrent_loads: 8,
+                mip_streaming: false,
             },
             clipmap_levels: 5,
             clipmap_base_resolution: 128,
@@ -463,6 +491,7 @@ mod tests {
         assert!((t.streaming_config.hysteresis_margin - 64.0).abs() < 1e-5);
         assert_eq!(t.streaming_config.memory_budget_mb, 1024);
         assert_eq!(t.streaming_config.max_concurrent_loads, 8);
+        assert!(!t.streaming_config.mip_streaming);
         assert_eq!(t.clipmap_levels, 5);
         assert_eq!(t.clipmap_base_resolution, 128);
         assert_eq!(t.collision_resolution, 33);

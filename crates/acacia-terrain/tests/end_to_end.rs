@@ -54,6 +54,7 @@ fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
         heightmap: (0..pixels)
             .flat_map(|i| ((i as u16).wrapping_mul(257)).to_le_bytes())
             .collect(),
+        heightmap_mips: Vec::new(),
         splatmaps: (0..splatmap_count)
             .map(|i| vec![((i + 1) as u8).wrapping_mul(0x33); pixels * 4])
             .collect(),

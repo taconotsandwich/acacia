@@ -39,6 +39,7 @@ fn flat_tile(resolution: u32, coord: UVec2) -> TerrainTileData {
     TerrainTileData {
         coord,
         heightmap: vec![0u8; pixels * 2],
+        heightmap_mips: Vec::new(),
         splatmaps: Vec::new(),
         hole_mask: HoleMask::new(resolution),
         detail_density: Vec::new(),
@@ -79,6 +80,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
                 // Disable the load throttle so every tile reaches
                 // Loading on the first streaming tick.
                 max_concurrent_loads: 0,
+                mip_streaming: true,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,

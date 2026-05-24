@@ -201,6 +201,11 @@ pub fn import_tile(input: TileImportInput) -> Result<Vec<u8>, ImportError> {
     let tile = TerrainTileData {
         coord: input.coord,
         heightmap,
+        // Importer leaves the mip chain empty; the asset pipeline can
+        // optionally call `downsample_heightmap_mip` to populate it
+        // before writing the tile to disk. Keeping it empty preserves
+        // backward compatibility for existing import workflows.
+        heightmap_mips: Vec::new(),
         splatmaps,
         hole_mask,
         detail_density,

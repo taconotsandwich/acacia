@@ -85,7 +85,10 @@ pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 pub use layer_upload::upload_terrain_layer_textures_system;
-pub use loader::TerrainDataLoader;
+pub use loader::{
+    TerrainDataLoader, ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE,
+    ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
+};
 pub use node_descriptor::register_terrain_descriptor;
 pub use physics::{
     create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
@@ -106,7 +109,10 @@ pub use render_plugin::TerrainRenderPlugin;
 pub use render_resources::{
     prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
 };
-pub use stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
+pub use stored::{
+    StoredDirectoryTerrainData, StoredDirectoryTerrainLayer, StoredPhysicsSection,
+    StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
+};
 pub use streaming::{
     camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes,
     evaluate_tile_transition, spawn_tiles_for_terrain, terrain_streaming_system, TileTransition,
@@ -116,8 +122,9 @@ pub use tile_loader::{
     LZ4_MAX_DECOMPRESSED_BYTES, LZ4_WRAPPER_MAGIC,
 };
 pub use upload::{
-    splatmap_layer_index, upload_tile_heightmap, upload_tile_heightmap_rect,
-    upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
+    heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,
+    upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
+    upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
 };
 pub use upload_system::upload_active_tiles_system;
 pub use view_buffer::prepare_terrain_view_uniform_system;

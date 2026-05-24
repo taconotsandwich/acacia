@@ -77,6 +77,14 @@ pub struct TerrainGpuStorage {
     /// key is `(slot, channel)` where `channel == 0` for albedo
     /// and `channel == 1` for normal.
     uploaded_layer_textures: HashMap<(u32, u8), uuid::Uuid>,
+    /// Currently-uploaded heightmap mip level per tile slot.
+    /// The streaming system targets a coarser mip for distant
+    /// tiles and refines as the camera approaches; the upload
+    /// system compares against this entry to decide whether to
+    /// re-issue a write. `u32::MAX` (or absent entry) means
+    /// "nothing has been uploaded yet" so the first activation
+    /// always writes.
+    uploaded_heightmap_mip: HashMap<u32, u32>,
     /// GPU storage buffer mapping `tile_y * grid_w + tile_x` ->
     /// array-layer slot for the heightmap/splatmap texture arrays.
     /// `u32::MAX` marks an unloaded tile. The vertex shader reads
@@ -168,9 +176,14 @@ impl TerrainGpuStorage {
     }
 
     /// Release the slot currently held by `coord`. No-op when the
-    /// tile is not in the map.
+    /// tile is not in the map. Also clears the per-slot heightmap
+    /// mip bookkeeping so the next occupant uploads fresh data.
     pub fn release_slot(&mut self, coord: UVec2) -> Option<u32> {
-        self.tile_slots.remove(&coord)
+        let slot = self.tile_slots.remove(&coord);
+        if let Some(s) = slot {
+            self.uploaded_heightmap_mip.remove(&s);
+        }
+        slot
     }
 
     /// `true` when the cached allocation matches the parameters
@@ -187,6 +200,7 @@ impl TerrainGpuStorage {
                     && existing.layer_resolution == candidate.layer_resolution
                     && existing.layer_capacity == candidate.layer_capacity
                     && existing.heightmap_format == candidate.heightmap_format
+                    && existing.heightmap_mip_levels == candidate.heightmap_mip_levels
             }
             None => false,
         }
@@ -200,6 +214,8 @@ impl TerrainGpuStorage {
         self.last_alloc = Some(alloc);
         self.tile_slots.clear();
         self.uploaded_layer_textures.clear();
+        // Mip bookkeeping is per-slot and stale across reallocations.
+        self.uploaded_heightmap_mip.clear();
         // Reallocate the slot map next time `rebuild_slot_map`
         // fires; the texture array's slot space changed so any
         // cached entries are stale.
@@ -227,6 +243,25 @@ impl TerrainGpuStorage {
     /// re-uploading the same texture every frame.
     pub fn mark_layer_texture_uploaded(&mut self, slot: u32, channel: u8, uuid: uuid::Uuid) {
         self.uploaded_layer_textures.insert((slot, channel), uuid);
+    }
+
+    /// Currently-uploaded heightmap mip level for `slot`, or
+    /// `None` when no upload has happened yet. The upload system
+    /// reads this to skip re-issuing a write when the streaming
+    /// system's target mip hasn't changed.
+    pub fn uploaded_heightmap_mip(&self, slot: u32) -> Option<u32> {
+        self.uploaded_heightmap_mip.get(&slot).copied()
+    }
+
+    /// Record that the upload system wrote `mip` into `slot`.
+    pub fn mark_heightmap_mip_uploaded(&mut self, slot: u32, mip: u32) {
+        self.uploaded_heightmap_mip.insert(slot, mip);
+    }
+
+    /// Clear the mip bookkeeping for `slot`. Called from
+    /// `release_slot` so a future occupant starts fresh.
+    pub fn clear_heightmap_mip(&mut self, slot: u32) {
+        self.uploaded_heightmap_mip.remove(&slot);
     }
 
     /// Returns the GPU slot-map buffer the vertex shader reads to
@@ -471,6 +506,11 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
             let Some(data) = terrain.terrain_data.get() else {
                 continue;
             };
+            let mip_levels = if terrain.streaming_config.mip_streaming {
+                crate::upload::heightmap_mip_levels_for(data.heightmap_resolution)
+            } else {
+                1
+            };
             let alloc = TerrainGpuAllocation {
                 tile_capacity: tile_capacity_for(&terrain, &data, device_ptr),
                 heightmap_resolution: data.heightmap_resolution,
@@ -478,6 +518,7 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
                 layer_resolution: DEFAULT_LAYER_RESOLUTION,
                 layer_capacity: data.layers.len().max(1) as u32,
                 heightmap_format: data.heightmap_format,
+                heightmap_mip_levels: mip_levels,
             };
             let needs_alloc = match world.get_component::<TerrainGpuStorage>(*entity) {
                 Some(existing) => !existing.matches_allocation(&alloc),
@@ -551,6 +592,7 @@ mod tests {
             layer_resolution: 256,
             layer_capacity: 4,
             heightmap_format: format,
+            heightmap_mip_levels: 1,
         }
     }
 

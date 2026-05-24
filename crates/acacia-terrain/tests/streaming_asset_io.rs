@@ -54,6 +54,7 @@ fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
     let tile = TerrainTileData {
         coord,
         heightmap: vec![0u8; pixels * 2],
+        heightmap_mips: Vec::new(),
         splatmaps: Vec::new(),
         hole_mask: HoleMask::new(resolution),
         detail_density: vec![0u8; pixels],
@@ -167,6 +168,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 0,
                 max_concurrent_loads: 0,
+                mip_streaming: true,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
@@ -285,6 +287,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 0,
                 max_concurrent_loads: 0,
+                mip_streaming: true,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,

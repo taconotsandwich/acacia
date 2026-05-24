@@ -909,6 +909,7 @@ mod tests {
         TerrainTileData {
             coord: UVec2::ZERO,
             heightmap,
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
@@ -1194,6 +1195,7 @@ mod tests {
         TerrainTileData {
             coord: UVec2::ZERO,
             heightmap,
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
@@ -1476,6 +1478,7 @@ mod tests {
         let mut tile = TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: bytes,
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),

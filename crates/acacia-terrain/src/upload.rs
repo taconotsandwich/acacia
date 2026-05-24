@@ -68,6 +68,10 @@ pub struct TerrainGpuTextures {
     pub layer_resolution: u32,
     /// Heightmap format the layout was allocated for.
     pub heightmap_format: HeightmapFormat,
+    /// Number of mip levels reserved on the heightmap texture.
+    /// `1` means single-mip (legacy); higher values let the
+    /// upload system write coarser mips for distant tiles.
+    pub heightmap_mip_count: u32,
 }
 
 /// Allocation parameters for [`allocate_terrain_textures`].
@@ -86,6 +90,31 @@ pub struct TerrainGpuAllocation {
     /// by the caller.
     pub layer_capacity: u32,
     pub heightmap_format: HeightmapFormat,
+    /// Number of mip levels reserved on the heightmap texture
+    /// (`1..=heightmap_mip_levels_for(heightmap_resolution)`).
+    /// `1` keeps the legacy single-mip layout. Higher values let the
+    /// streaming system upload coarser mips for distant tiles and
+    /// refine to mip 0 as the camera approaches. The splatmap /
+    /// layer textures are intentionally single-mip — fragment
+    /// derivative-based mip selection isn't useful for splatmaps
+    /// (each layer is sampled at a per-pixel rate) and the spec
+    /// reserves it for the heightmap only.
+    pub heightmap_mip_levels: u32,
+}
+
+/// Number of natural mip levels available for a `resolution`-edge
+/// heightmap, i.e. `floor(log2(resolution)) + 1`. Used by the
+/// allocator to cap the requested mip count to something physically
+/// representable. Returns `1` for `resolution <= 1` (a 1x1 texture
+/// has exactly one mip).
+pub fn heightmap_mip_levels_for(resolution: u32) -> u32 {
+    if resolution <= 1 {
+        return 1;
+    }
+    // `(31 - leading_zeros)` is `floor(log2)`; plus one for the level-0
+    // mip itself. `+1` because we want the count, not the highest level
+    // index.
+    (31 - resolution.leading_zeros()) + 1
 }
 
 /// Allocate the texture arrays a terrain needs. Returns `Err` if any
@@ -115,6 +144,13 @@ pub fn allocate_terrain_textures(
         });
     }
 
+    // Clamp the requested mip count to the natural log2 ceiling and
+    // a minimum of 1 — a heightmap can never have zero mips, and
+    // requesting more than `floor(log2(res)) + 1` would let wgpu
+    // allocate empty mip levels we'd never upload.
+    let natural_mips = heightmap_mip_levels_for(alloc.heightmap_resolution);
+    let heightmap_mip_count = alloc.heightmap_mip_levels.max(1).min(natural_mips);
+
     let heightmap = device.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.heightmap"),
         size: Extent3d {
@@ -122,7 +158,7 @@ pub fn allocate_terrain_textures(
             height: alloc.heightmap_resolution,
             depth_or_array_layers: alloc.tile_capacity,
         },
-        mip_level_count: 1,
+        mip_level_count: heightmap_mip_count,
         sample_count: 1,
         dimension: TextureDimension::D2,
         format: heightmap_texture_format(alloc.heightmap_format),
@@ -200,6 +236,7 @@ pub fn allocate_terrain_textures(
         splatmap_resolution: alloc.splatmap_resolution,
         layer_resolution: alloc.layer_resolution,
         heightmap_format: alloc.heightmap_format,
+        heightmap_mip_count,
     })
 }
 
@@ -208,10 +245,34 @@ pub fn allocate_terrain_textures(
 /// `bytes` must be exactly `resolution * resolution * bytes_per_texel`
 /// bytes — the caller (typically the upload system, which pulls from a
 /// decoded [`crate::data::TerrainTileData`]) is responsible for that.
+///
+/// Convenience wrapper for [`upload_tile_heightmap_mip`] with `mip_level = 0`.
 pub fn upload_tile_heightmap(
     queue: &Queue,
     textures: &TerrainGpuTextures,
     slot: u32,
+    bytes: &[u8],
+) -> Result<(), UploadError> {
+    upload_tile_heightmap_mip(queue, textures, slot, 0, bytes)
+}
+
+/// Upload a single mip level of a tile's heightmap.
+///
+/// `mip_level` must be `< textures.heightmap_mip_count`. `bytes` must
+/// be `mip_resolution(base_res, mip_level) ^ 2 * bytes_per_texel`
+/// bytes. The streaming system calls this to upload mip 0 of close
+/// tiles and a higher mip of distant tiles.
+///
+/// Errors:
+/// - [`UploadError::SlotOutOfRange`] when `slot >= tile_capacity`
+///   or `mip_level >= heightmap_mip_count`.
+/// - [`UploadError::ByteCountMismatch`] when `bytes` does not match
+///   the mip's expected length.
+pub fn upload_tile_heightmap_mip(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    mip_level: u32,
     bytes: &[u8],
 ) -> Result<(), UploadError> {
     if slot >= textures.tile_capacity {
@@ -220,10 +281,19 @@ pub fn upload_tile_heightmap(
             capacity: textures.tile_capacity,
         });
     }
-    let res = textures.heightmap_resolution;
+    if mip_level >= textures.heightmap_mip_count {
+        // Reuse SlotOutOfRange — it is the catch-all for "axis index
+        // past the allocated capacity" and avoids growing the error
+        // enum every time we add a new dimension to the allocation.
+        return Err(UploadError::SlotOutOfRange {
+            slot: mip_level,
+            capacity: textures.heightmap_mip_count,
+        });
+    }
     let bpt = textures.heightmap_format.bytes_per_texel();
-    let expected = (res as usize)
-        .saturating_mul(res as usize)
+    let mip_res = crate::tile_loader::mip_resolution(textures.heightmap_resolution, mip_level);
+    let expected = (mip_res as usize)
+        .saturating_mul(mip_res as usize)
         .saturating_mul(bpt);
     if bytes.len() != expected {
         return Err(UploadError::ByteCountMismatch {
@@ -235,7 +305,7 @@ pub fn upload_tile_heightmap(
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &textures.heightmap,
-            mip_level: 0,
+            mip_level,
             origin: wgpu::Origin3d {
                 x: 0,
                 y: 0,
@@ -246,12 +316,12 @@ pub fn upload_tile_heightmap(
         bytes,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(res * bpt as u32),
-            rows_per_image: Some(res),
+            bytes_per_row: Some(mip_res * bpt as u32),
+            rows_per_image: Some(mip_res),
         },
         Extent3d {
-            width: res,
-            height: res,
+            width: mip_res,
+            height: mip_res,
             depth_or_array_layers: 1,
         },
     );
@@ -581,6 +651,9 @@ mod tests {
             layer_resolution: 64,
             layer_capacity: 4,
             heightmap_format: format,
+            // Single mip is the legacy default; mip-aware tests pass
+            // their own allocation with a larger value.
+            heightmap_mip_levels: 1,
         }
     }
 
@@ -856,6 +929,77 @@ mod tests {
         let rect = TexelRect::new(1, 0, 2, 2);
         let packed = pack_rect_rows(&src, 3, 2, rect);
         assert_eq!(packed, vec![2, 3, 4, 5, 8, 9, 10, 11]);
+    }
+
+    // -----------------------------------------------------------------
+    // Mip allocation + per-mip upload tests
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn heightmap_mip_levels_for_returns_log2_plus_one() {
+        // 1x1 -> 1 mip, 2x2 -> 2, 4x4 -> 3, 8x8 -> 4, 1024 -> 11.
+        assert_eq!(heightmap_mip_levels_for(1), 1);
+        assert_eq!(heightmap_mip_levels_for(2), 2);
+        assert_eq!(heightmap_mip_levels_for(4), 3);
+        assert_eq!(heightmap_mip_levels_for(8), 4);
+        assert_eq!(heightmap_mip_levels_for(1024), 11);
+        // Non-power-of-two rounds down to log2(floor) + 1.
+        assert_eq!(heightmap_mip_levels_for(65), 7);
+    }
+
+    #[test]
+    fn heightmap_texture_supports_multiple_mip_levels() {
+        let Some((device, _queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let mut alloc = default_alloc_for(&device);
+        // 33 -> floor(log2(33)) + 1 = 6 mip levels. Request the full
+        // chain so we exercise the wgpu mip allocation API.
+        alloc.heightmap_mip_levels = heightmap_mip_levels_for(alloc.heightmap_resolution);
+        let textures = allocate_terrain_textures(&device, alloc).expect("alloc mips");
+        assert!(
+            textures.heightmap_mip_count > 1,
+            "test fixture must request a multi-mip allocation, got {}",
+            textures.heightmap_mip_count,
+        );
+        assert_eq!(
+            textures.heightmap_mip_count,
+            alloc.heightmap_mip_levels,
+            "allocation must preserve the requested mip count when within the natural limit",
+        );
+    }
+
+    #[test]
+    fn upload_tile_heightmap_mip_writes_each_level_on_real_adapter() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let mut alloc = default_alloc_for(&device);
+        alloc.heightmap_mip_levels = heightmap_mip_levels_for(alloc.heightmap_resolution);
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        for mip in 0..textures.heightmap_mip_count {
+            let res = crate::tile_loader::mip_resolution(alloc.heightmap_resolution, mip);
+            let bytes = vec![mip as u8; (res as usize) * (res as usize) * bpt];
+            let result = upload_tile_heightmap_mip(&queue, &textures, 0, mip, &bytes);
+            assert!(result.is_ok(), "mip {mip} upload failed: {result:?}");
+        }
+    }
+
+    #[test]
+    fn upload_tile_heightmap_mip_rejects_mip_past_count() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device); // 1 mip level by default.
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let bytes = vec![0u8; (33 * 33) as usize * bpt];
+        let err = upload_tile_heightmap_mip(&queue, &textures, 0, 5, &bytes).unwrap_err();
+        assert!(matches!(err, UploadError::SlotOutOfRange { slot: 5, .. }));
     }
 
     // -----------------------------------------------------------------

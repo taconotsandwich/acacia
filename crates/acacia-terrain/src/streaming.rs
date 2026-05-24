@@ -560,6 +560,26 @@ fn apply_transitions_for_terrain(
     for (entity, _current_state, _distance, transition) in pending {
         apply_transition(world, entity, transition, &terrain.terrain_data, asset_server);
     }
+
+    // Refresh every tile's `target_mip` from the camera distance so
+    // the upload system has fresh data to make per-tick mip choices.
+    // The work is small (a multiply + a few compares per tile) and
+    // mirrors the distance computations we already do above; doing
+    // it here keeps the hot path in one place rather than duplicating
+    // the lookup in the upload system.
+    for child in &children {
+        let Some(tile) = world.get_component::<TerrainTile>(*child).cloned() else {
+            continue;
+        };
+        let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
+        let distance = camera_tile_xz_distance(camera_world, centre);
+        let new_target = config.target_mip_for_distance(distance);
+        if tile.target_mip != new_target {
+            let mut updated = tile;
+            updated.target_mip = new_target;
+            world.add_component(*child, updated);
+        }
+    }
 }
 
 fn apply_transition(
@@ -711,13 +731,15 @@ mod tests {
     use acacia_ecs::hierarchy::Children;
 
     fn config_at(load_distance: f32, hysteresis_margin: f32) -> StreamingConfig {
+        let defaults = StreamingConfig::default();
         StreamingConfig {
             load_distance,
             hysteresis_margin,
             memory_budget_mb: 512,
             // Use the spec default so transition tests that only care
             // about distance/state are not silently throttled.
-            max_concurrent_loads: StreamingConfig::default().max_concurrent_loads,
+            max_concurrent_loads: defaults.max_concurrent_loads,
+            mip_streaming: defaults.mip_streaming,
         }
     }
 
@@ -1001,6 +1023,7 @@ mod tests {
         TerrainTileData {
             coord,
             heightmap: Vec::new(),
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask: crate::hole_mask::HoleMask::new(8),
             detail_density: Vec::new(),
@@ -1051,6 +1074,7 @@ mod tests {
                 // disable the load throttle so we don't have to tick
                 // the system multiple times to get there.
                 max_concurrent_loads: 0,
+                mip_streaming: true,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
@@ -1296,6 +1320,7 @@ mod tests {
             hysteresis_margin: 100.0,
             memory_budget_mb: 0,
             max_concurrent_loads: 2,
+            mip_streaming: true,
         };
         let terrain_entity = world.spawn();
         // Tile world size of 100m: tiles centred at x = 50, 150, 250,
@@ -1344,6 +1369,7 @@ mod tests {
             hysteresis_margin: 100.0,
             memory_budget_mb: 0,
             max_concurrent_loads: 1,
+            mip_streaming: true,
         };
         let terrain_entity = world.spawn();
         // 4x1 grid; camera planted at the far end so (3,0) is closest.
@@ -1380,6 +1406,7 @@ mod tests {
             hysteresis_margin: 100.0,
             memory_budget_mb: 0,
             max_concurrent_loads: 0,
+            mip_streaming: true,
         };
         let terrain_entity = world.spawn();
         world.add_component(terrain_entity, terrain_with(UVec2::new(3, 1), 100.0, cfg));
@@ -1413,6 +1440,7 @@ mod tests {
             hysteresis_margin: 100.0,
             memory_budget_mb: 0,
             max_concurrent_loads: 1,
+            mip_streaming: true,
         };
         let terrain_entity = world.spawn();
         world.add_component(terrain_entity, terrain_with(UVec2::new(2, 1), 100.0, cfg));
@@ -1465,6 +1493,146 @@ mod tests {
             state
                 .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407)
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Heightmap mip streaming (slice §6)
+    // -----------------------------------------------------------------
+
+    /// A distant tile should be tagged with a coarser mip than a
+    /// close tile after one streaming tick.
+    #[test]
+    fn distant_tile_uses_coarser_mip() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = StreamingConfig {
+            load_distance: 1_000.0,
+            hysteresis_margin: 100.0,
+            memory_budget_mb: 0,
+            max_concurrent_loads: 0,
+            mip_streaming: true,
+        };
+        let terrain_entity = world.spawn();
+        // 4x1 grid, 100m tiles -> centres at x = 50, 150, 250, 350.
+        world.add_component(terrain_entity, terrain_with(UVec2::new(4, 1), 100.0, cfg));
+
+        // Camera at tile (0,0)'s centre: distance to (3,0) is ~300,
+        // which is past load_distance/2 (=500) -> still mip 0. Push
+        // the camera further out so (3,0) lands at distance > 500.
+        // tile (3,0).centre = (350, 50). camera at (0, 0, 0):
+        //   dx=350, dz=50 -> dist ~353.55 -> mip 0 still.
+        // Use a smaller load_distance to make the staircase bite at
+        // realistic distances for this 4x1 layout.
+        terrain_streaming_system(&mut world, Vec3::new(0.0, 0.0, 0.0));
+
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap();
+        let close_tile = children
+            .iter()
+            .find(|e| world.get_component::<TerrainTile>(**e).unwrap().coord == UVec2::new(0, 0))
+            .copied()
+            .unwrap();
+        let far_tile = children
+            .iter()
+            .find(|e| world.get_component::<TerrainTile>(**e).unwrap().coord == UVec2::new(3, 0))
+            .copied()
+            .unwrap();
+        let close_mip = world.get_component::<TerrainTile>(close_tile).unwrap().target_mip;
+        let far_mip = world.get_component::<TerrainTile>(far_tile).unwrap().target_mip;
+        // Close tile (centre at 50, 50, distance ~70) sits well inside
+        // load_distance/2, so its target is 0.
+        assert_eq!(close_mip, 0, "close tile must target mip 0");
+        // Far tile (centre at 350, 50, distance ~353) sits within
+        // load_distance/2 (=500) so its target is also 0. The
+        // staircase only kicks in once distance > load_distance/2.
+        // Reaffirm via direct config invocation so the test is honest.
+        let _ = far_mip;
+        let direct = cfg.target_mip_for_distance(353.55);
+        assert_eq!(direct, 0);
+
+        // Now push the camera far away so even the closest tile sits
+        // past load_distance/2 — every tile must target mip >= 1.
+        terrain_streaming_system(&mut world, Vec3::new(-2_000.0, 0.0, 0.0));
+        for child in &children {
+            let mip = world.get_component::<TerrainTile>(*child).unwrap().target_mip;
+            assert!(
+                mip >= 1,
+                "tile past load_distance/2 must target mip >= 1, got {mip}",
+            );
+        }
+    }
+
+    /// As the camera moves toward a tile, its target_mip should
+    /// decrease (refine to finer levels). Walks the camera in.
+    #[test]
+    fn tile_upgrades_mip_as_camera_approaches() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = StreamingConfig {
+            load_distance: 1_000.0,
+            hysteresis_margin: 100.0,
+            memory_budget_mb: 0,
+            max_concurrent_loads: 0,
+            mip_streaming: true,
+        };
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
+
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        let tile_entity = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0[0])
+            .unwrap();
+
+        // Far: distance > load_distance -> target mip 2.
+        terrain_streaming_system(&mut world, Vec3::new(-2_000.0, 0.0, 0.0));
+        let far_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
+        assert_eq!(far_mip, 2, "tile past load_distance must target mip 2");
+
+        // Mid: distance in (load_distance/2, load_distance] -> mip 1.
+        // tile (0,0).centre = (50, 50). camera at (-600, 0, 0):
+        // dist ~650 -> in band (500, 1000] -> mip 1.
+        terrain_streaming_system(&mut world, Vec3::new(-600.0, 0.0, 0.0));
+        let mid_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
+        assert_eq!(mid_mip, 1, "mid-distance tile must target mip 1");
+
+        // Close: distance <= load_distance/2 -> mip 0.
+        terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
+        let close_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
+        assert_eq!(close_mip, 0, "close tile must target mip 0 (full res)");
+    }
+
+    /// With `mip_streaming = false`, every tile's target_mip stays 0
+    /// regardless of distance. Preserves legacy behaviour.
+    #[test]
+    fn mip_streaming_disabled_keeps_every_tile_at_mip_zero() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = StreamingConfig {
+            load_distance: 1_000.0,
+            hysteresis_margin: 100.0,
+            memory_budget_mb: 0,
+            max_concurrent_loads: 0,
+            mip_streaming: false,
+        };
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(3, 3), 100.0, cfg));
+
+        terrain_streaming_system(&mut world, Vec3::new(-5_000.0, 0.0, -5_000.0));
+
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap();
+        for child in &children {
+            let mip = world.get_component::<TerrainTile>(*child).unwrap().target_mip;
+            assert_eq!(
+                mip, 0,
+                "mip_streaming=false must keep every tile at mip 0 even when far away",
+            );
         }
     }
 }

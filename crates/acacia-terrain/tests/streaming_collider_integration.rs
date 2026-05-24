@@ -26,6 +26,7 @@ fn flat_tile(resolution: u32) -> TerrainTileData {
     TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: vec![0u8; pixels * 2],
+        heightmap_mips: Vec::new(),
         splatmaps: Vec::new(),
         hole_mask: acacia_terrain::HoleMask::new(resolution),
         detail_density: Vec::new(),
@@ -63,6 +64,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
             // Unlimited concurrent loads — the collider integration
             // wants every tile to advance to Active in one tick.
             max_concurrent_loads: 0,
+            mip_streaming: true,
         },
         clipmap_levels: 6,
         clipmap_base_resolution: 64,

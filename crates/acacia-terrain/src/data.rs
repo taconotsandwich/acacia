@@ -235,13 +235,26 @@ impl Asset for TerrainData {}
 /// chunks defined in the spec's runtime binary format. The blobs are
 /// stored as raw byte vectors so the binary loader can shovel them
 /// straight onto the GPU without an intermediate parse step.
+///
+/// The optional `heightmap_mips` field carries a precomputed mip chain
+/// for the heightmap (levels 1, 2, ...) in addition to the base level 0
+/// in `heightmap`. The encoder may emit it (via the `TMIP` chunk) so
+/// distant tiles can be uploaded at a coarser mip first and progressively
+/// refined as the camera approaches. Empty when the asset pipeline did
+/// not produce mips — the GPU pipeline then runs at full resolution
+/// only (backward compatible with single-mip blobs).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TerrainTileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
     pub coord: UVec2,
-    /// Raw heightmap bytes. Interpretation depends on the parent
-    /// [`TerrainData::heightmap_format`].
+    /// Raw heightmap bytes (mip level 0). Interpretation depends on the
+    /// parent [`TerrainData::heightmap_format`].
     pub heightmap: Vec<u8>,
+    /// Optional precomputed heightmap mip levels (level 1, 2, ...).
+    /// `heightmap_mips[i]` is mip level `i + 1`, with resolution
+    /// `base_res >> (i + 1)`. Empty when the asset pipeline did not
+    /// produce mips.
+    pub heightmap_mips: Vec<Vec<u8>>,
     /// 0..=4 splatmaps, each RGBA8 of length
     /// [`TerrainData::splatmap_blob_len`].
     pub splatmaps: Vec<Vec<u8>>,
@@ -249,6 +262,26 @@ pub struct TerrainTileData {
     pub hole_mask: HoleMask,
     /// Per-vertex R8 density used by the future foliage system.
     pub detail_density: Vec<u8>,
+}
+
+impl TerrainTileData {
+    /// Look up the raw heightmap bytes for a specific mip level.
+    /// `level == 0` returns the base [`Self::heightmap`]; levels
+    /// `1..=heightmap_mips.len()` return slices of the precomputed
+    /// chain. Out-of-range returns `None`.
+    pub fn heightmap_mip(&self, level: u32) -> Option<&[u8]> {
+        if level == 0 {
+            return Some(&self.heightmap);
+        }
+        let idx = (level as usize).checked_sub(1)?;
+        self.heightmap_mips.get(idx).map(|v| v.as_slice())
+    }
+
+    /// Total number of mip levels this tile can supply
+    /// (`1 + heightmap_mips.len()`).
+    pub fn heightmap_mip_count(&self) -> u32 {
+        1 + self.heightmap_mips.len() as u32
+    }
 }
 
 impl Resource for TerrainTileData {}

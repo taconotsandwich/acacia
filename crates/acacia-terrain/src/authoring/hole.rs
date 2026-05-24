@@ -158,6 +158,7 @@ mod tests {
         TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: vec![0u8; pixels * 2],
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: vec![0u8; pixels],

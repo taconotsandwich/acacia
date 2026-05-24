@@ -242,6 +242,7 @@ mod tests {
                     hysteresis_margin: 100.0,
                     memory_budget_mb: 512,
                     max_concurrent_loads: 0,
+                    mip_streaming: true,
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,

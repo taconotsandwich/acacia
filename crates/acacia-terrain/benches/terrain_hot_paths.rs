@@ -114,6 +114,7 @@ fn bench_encode_decode_tile(c: &mut Criterion) {
     let tile = TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: build_heightmap(resolution),
+        heightmap_mips: Vec::new(),
         splatmaps: vec![vec![0xabu8; pixels * 4]],
         hole_mask: HoleMask::new(resolution),
         detail_density: vec![0u8; pixels],

@@ -35,7 +35,7 @@ use crate::components::{Terrain, TerrainTile, TexelRect, TileState};
 use crate::data::HeightmapFormat;
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::upload::{
-    upload_tile_heightmap, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
+    upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
     upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
 };
 
@@ -83,6 +83,14 @@ struct UploadJob {
     slot: u32,
     dirty_region: Option<TexelRect>,
     heightmap: Vec<u8>,
+    /// Optional precomputed mip chain. `heightmap_mips[i]` is mip
+    /// level `i + 1`. Empty when the asset pipeline did not produce
+    /// mips (older blobs, or `StreamingConfig::mip_streaming = false`).
+    heightmap_mips: Vec<Vec<u8>>,
+    /// Mip level the streaming system wants uploaded for this tile.
+    /// Clamped at apply-time against the asset's mip availability and
+    /// the GPU allocation's `heightmap_mip_count`.
+    target_mip: u32,
     splatmaps: Vec<Vec<u8>>,
     /// Packed per-vertex hole bits from `TerrainTileData::hole_mask`.
     /// Cloned out during planning so the apply pass does not need to
@@ -159,14 +167,21 @@ fn schedule_upload(
         return;
     }
 
-    // Decide whether to upload at all this frame:
-    // - No slot yet -> first-time upload (full tile).
-    // - Slot exists + `dirty_region.is_some()` -> partial upload.
-    // - Slot exists + no dirty region -> nothing to do (the tile
-    //   is already on the GPU).
+    // Decide whether to upload at all this frame. Three independent
+    // reasons trigger a write:
+    // - No slot yet: first-time upload (full tile, target mip).
+    // - `dirty_region.is_some()`: authoring sub-rect upload.
+    // - The streaming system's target mip is finer than what we
+    //   already uploaded: refine progressively.
     let existing_slot = storage.slot_for(tile.coord);
     let dirty = tile.dirty_region;
-    let needs_upload = existing_slot.is_none() || dirty.is_some();
+    let already_uploaded_mip = existing_slot.and_then(|s| storage.uploaded_heightmap_mip(s));
+    let mip_needs_refresh = match (existing_slot, already_uploaded_mip) {
+        (None, _) => true,
+        (Some(_), None) => true,
+        (Some(_), Some(uploaded)) => uploaded != tile.target_mip,
+    };
+    let needs_upload = existing_slot.is_none() || dirty.is_some() || mip_needs_refresh;
     if !needs_upload {
         return;
     }
@@ -208,6 +223,8 @@ fn schedule_upload(
         slot,
         dirty_region: dirty,
         heightmap: tile_data.heightmap.clone(),
+        heightmap_mips: tile_data.heightmap_mips.clone(),
+        target_mip: tile.target_mip,
         splatmaps: tile_data.splatmaps.clone(),
         hole_bits: tile_data.hole_mask.bits().to_vec(),
         heightmap_format: terrain_data.heightmap_format,
@@ -280,6 +297,12 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         }
     }
 
+    // Collected `(terrain_entity, slot, effective_mip)` so the
+    // post-pass can record which mip we actually wrote per slot.
+    // Bridges the immutable-borrow upload loop with the mutable
+    // bookkeeping loop further down.
+    let mut mip_writes: Vec<(Entity, u32, u32)> = Vec::new();
+
     // Run the uploads (immutable borrow of GpuStorage).
     for job in &plan.uploads {
         let Some(storage) = world.get_component::<TerrainGpuStorage>(job.terrain_entity) else {
@@ -288,22 +311,46 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         let Some(textures) = storage.textures() else {
             continue;
         };
-        // Heightmap upload — full when this is the first time the
-        // tile has occupied a slot (no `dirty_region` set yet on the
-        // first activation), partial when an authoring stroke has
-        // marked a sub-rect dirty.
+        // Heightmap upload. Three paths:
+        // - `dirty_region.is_some()`: authoring stroke → partial mip-0
+        //   write (mip refinement is camera-driven so it always covers
+        //   the whole tile; the partial rect path stays mip-0 only).
+        // - Otherwise: figure out the highest mip we should upload
+        //   (`effective_mip`) — clamped against the GPU mip allocation
+        //   and the asset's actual mip availability.
+        // - When the chain is empty or the chosen mip is 0 we just
+        //   upload the base bytes via the mip-aware helper.
+        let max_gpu_mip = textures.heightmap_mip_count.saturating_sub(1);
+        let max_asset_mip = job.heightmap_mips.len() as u32; // 0 when no chain.
+        let effective_mip = job.target_mip.min(max_gpu_mip).min(max_asset_mip);
+        let heightmap_bytes = if effective_mip == 0 {
+            &job.heightmap[..]
+        } else {
+            // mip 1 lives at index 0 of heightmap_mips, etc.
+            &job.heightmap_mips[(effective_mip - 1) as usize][..]
+        };
         let result = if let Some(rect) = job.dirty_region {
+            // Authoring path: rect uploads always target mip 0 with
+            // the base bytes because the rect is in level-0 vertex
+            // coordinates. The mip refinement still happens via the
+            // separate mip-upload branch on the next tick when the
+            // dirty region clears.
             upload_tile_heightmap_rect(queue, textures, job.slot, rect, &job.heightmap)
         } else {
-            upload_tile_heightmap(queue, textures, job.slot, &job.heightmap)
+            upload_tile_heightmap_mip(queue, textures, job.slot, effective_mip, heightmap_bytes)
         };
         if let Err(err) = result {
             tracing::warn!(
-                "upload_active_tiles_system: heightmap upload failed for tile {:?}: {err}",
+                "upload_active_tiles_system: heightmap upload failed for tile {:?} (mip {}): {err}",
                 job.coord,
+                effective_mip,
             );
             continue;
         }
+        // Record the mip we actually wrote so the next-tick scheduler
+        // can skip re-issuing the same upload until the target
+        // changes (camera movement) or the slot rebinds.
+        mip_writes.push((job.terrain_entity, job.slot, effective_mip));
         // Splatmap upload. Up to 4 chunks per tile (16 layers
         // total). The GPU storage reserves `SPLATMAP_CHUNKS_PER_TILE`
         // array layers per tile slot so every chunk has a
@@ -375,6 +422,14 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     for (terrain_entity, coord) in plan.releases.drain(..) {
         if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.release_slot(coord);
+        }
+    }
+    // Record the mip we just wrote on each slot so a later tick
+    // can skip the upload when nothing changed (camera stationary
+    // and `target_mip` unchanged).
+    for (terrain_entity, slot, mip) in mip_writes {
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+            storage.mark_heightmap_mip_uploaded(slot, mip);
         }
     }
     // Clear dirty_region on tiles that were successfully uploaded.
@@ -524,6 +579,7 @@ mod tests {
             layer_resolution: 64,
             layer_capacity: 4,
             heightmap_format: HeightmapFormat::R32Float,
+            heightmap_mip_levels: 1,
         };
         // Inject a fake textures via the same path the alloc system
         // uses, but skip the real wgpu allocation when no adapter
@@ -542,6 +598,7 @@ mod tests {
         let tile_data = TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: vec![0u8; (resolution * resolution * 4) as usize],
+            heightmap_mips: Vec::new(),
             splatmaps: Vec::new(),
             hole_mask,
             detail_density: Vec::new(),
@@ -557,6 +614,7 @@ mod tests {
                 coord: UVec2::ZERO,
                 tile_data: Some(tile_handle),
                 dirty_region: None,
+                target_mip: 0,
             },
         );
         world.add_component(tile_entity, Parent(terrain_entity));

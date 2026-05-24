@@ -100,6 +100,21 @@ pub struct StreamingConfig {
     /// [`default_max_concurrent_loads`].
     #[serde(default = "default_max_concurrent_loads")]
     pub max_concurrent_loads: u32,
+    /// Toggle the per-tile mip-streaming policy. When `true` (the
+    /// spec default), distant tiles upload a coarser mip first and
+    /// refine to the base mip as the camera approaches — capping
+    /// peak GPU memory and letting streaming finish sooner for
+    /// far-away grid cells. When `false`, every tile uploads mip 0
+    /// only, matching the legacy single-mip behaviour for users who
+    /// disabled mip generation in their asset pipeline (or who
+    /// want deterministic frame timing without the per-tick upload
+    /// refinement).
+    ///
+    /// `#[serde(default = "...")]` keeps older TOML configs
+    /// deserialising — they fall through to
+    /// [`default_mip_streaming`] (`true`).
+    #[serde(default = "default_mip_streaming")]
+    pub mip_streaming: bool,
 }
 
 /// Default for `StreamingConfig::max_concurrent_loads` (spec §6: 4).
@@ -109,16 +124,23 @@ fn default_max_concurrent_loads() -> u32 {
     4
 }
 
+/// Default for `StreamingConfig::mip_streaming` (spec §6: enabled).
+/// Free function so `#[serde(default = "...")]` can reference it.
+fn default_mip_streaming() -> bool {
+    true
+}
+
 impl Default for StreamingConfig {
     fn default() -> Self {
         // Spec "Streaming Configuration" defaults: 1 km load radius,
         // 128 m hysteresis margin, 512 MB GPU residency budget,
-        // 4 concurrent loads.
+        // 4 concurrent loads, mip streaming enabled.
         Self {
             load_distance: 1_000.0,
             hysteresis_margin: 128.0,
             memory_budget_mb: 512,
             max_concurrent_loads: default_max_concurrent_loads(),
+            mip_streaming: default_mip_streaming(),
         }
     }
 }
@@ -128,6 +150,33 @@ impl StreamingConfig {
     /// Always `load_distance + hysteresis_margin`.
     pub fn unload_distance(&self) -> f32 {
         self.load_distance + self.hysteresis_margin
+    }
+
+    /// Map a tile's camera distance to the target mip level for its
+    /// heightmap texture.
+    ///
+    /// Staircase derived from `load_distance` so projects with very
+    /// different play areas get a consistent residency curve:
+    /// - `distance <= load_distance / 2` → mip 0 (full resolution)
+    /// - `distance <= load_distance`     → mip 1 (half-res)
+    /// - `distance >  load_distance`     → mip 2 (quarter-res)
+    ///
+    /// When `mip_streaming` is `false` the function returns `0`
+    /// unconditionally so callers that want the legacy "always
+    /// upload the full tile" behaviour can opt out without
+    /// branching themselves.
+    pub fn target_mip_for_distance(&self, distance: f32) -> u32 {
+        if !self.mip_streaming {
+            return 0;
+        }
+        let half = self.load_distance * 0.5;
+        if distance <= half {
+            0
+        } else if distance <= self.load_distance {
+            1
+        } else {
+            2
+        }
     }
 }
 
@@ -214,6 +263,12 @@ pub struct TerrainTile {
     /// modified since the last GPU upload. The upload system reads
     /// this and clears it after the partial `write_texture` completes.
     pub dirty_region: Option<TexelRect>,
+    /// Mip level the streaming system wants uploaded for this tile.
+    /// Set per-tick by `terrain_streaming_system` from
+    /// [`StreamingConfig::target_mip_for_distance`]; the upload
+    /// system uses this to decide which mip to write. `0` means
+    /// "no opinion / upload base mip" (the default).
+    pub target_mip: u32,
 }
 
 impl TerrainTile {
@@ -224,6 +279,7 @@ impl TerrainTile {
             state: TileState::Unloaded,
             tile_data: None,
             dirty_region: None,
+            target_mip: 0,
         }
     }
 
