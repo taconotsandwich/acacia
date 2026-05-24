@@ -99,6 +99,25 @@ impl TerrainData {
 
     /// World-space XZ position of a tile centre. Used by the streaming
     /// system to compute camera-to-tile distance.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use acacia_terrain::{HeightmapFormat, TerrainData};
+    /// use glam::UVec2;
+    ///
+    /// let data = TerrainData {
+    ///     grid_size: UVec2::new(4, 4),
+    ///     tile_world_size: 256.0,
+    ///     height_range: (-50.0, 500.0),
+    ///     heightmap_resolution: 513,
+    ///     splatmap_resolution: 513,
+    ///     layers: Vec::new(),
+    ///     heightmap_format: HeightmapFormat::R16Unorm,
+    /// };
+    /// // Tile (2, 1) centre sits at (512 + 128, 256 + 128) world metres.
+    /// assert_eq!(data.tile_centre_xz(UVec2::new(2, 1)), (640.0, 384.0));
+    /// ```
     pub fn tile_centre_xz(&self, coord: UVec2) -> (f32, f32) {
         let (cx, cz) = self.tile_corner_xz(coord);
         let half = self.tile_world_size * 0.5;

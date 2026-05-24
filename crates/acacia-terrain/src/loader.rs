@@ -30,6 +30,38 @@ use crate::stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 use crate::tile_loader::MAX_RESOLUTION;
 
 /// Loads `*.terrain` TOML files into [`TerrainData`].
+///
+/// # Examples
+///
+/// ```
+/// use acacia_core::AssetId;
+/// use acacia_loader::loader::{AssetLoader, LoadContext};
+/// use acacia_terrain::TerrainDataLoader;
+///
+/// let albedo = AssetId::new();
+/// let toml = format!(
+///     r#"
+/// [terrain]
+/// grid_size = [4, 4]
+/// tile_world_size = 256.0
+/// height_range = [-50.0, 500.0]
+/// heightmap_resolution = 513
+/// heightmap_format = "R16Unorm"
+/// splatmap_resolution = 513
+///
+/// [[layers]]
+/// name = "Grass"
+/// albedo = "{albedo}"
+/// roughness = 0.8
+/// tiling = [8.0, 8.0]
+/// height_scale = 0.3
+/// "#
+/// );
+/// let mut ctx = LoadContext::new(AssetId::new());
+/// let data = TerrainDataLoader.load(toml.as_bytes(), &mut ctx).unwrap();
+/// assert_eq!(data.layers.len(), 1);
+/// assert_eq!(ctx.dependencies, vec![albedo]);
+/// ```
 pub struct TerrainDataLoader;
 
 impl AssetLoader for TerrainDataLoader {

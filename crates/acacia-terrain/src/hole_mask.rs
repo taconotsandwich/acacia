@@ -97,11 +97,32 @@ impl HoleMask {
     /// Use [`HoleMask::try_new`] when the resolution comes from
     /// untrusted input — the binary loader already validates before
     /// calling either constructor.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use acacia_terrain::HoleMask;
+    ///
+    /// let mut mask = HoleMask::new(16);
+    /// assert_eq!(mask.is_hole(3, 4), Ok(false));
+    /// mask.set_hole(3, 4, true).unwrap();
+    /// assert_eq!(mask.is_hole(3, 4), Ok(true));
+    /// ```
     pub fn new(resolution: u32) -> Self {
         Self::try_new(resolution).expect("HoleMask::new: invalid resolution")
     }
 
     /// Fallible variant of [`HoleMask::new`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use acacia_terrain::{HoleMask, HoleMaskError, MAX_RESOLUTION};
+    ///
+    /// assert!(HoleMask::try_new(0).is_err());
+    /// assert!(HoleMask::try_new(MAX_RESOLUTION + 1).is_err());
+    /// assert!(HoleMask::try_new(513).is_ok());
+    /// ```
     pub fn try_new(resolution: u32) -> Result<Self, HoleMaskError> {
         Self::validate_resolution(resolution)?;
         let word_count = Self::word_count(resolution);
@@ -449,5 +470,111 @@ mod tests {
         });
         let err = serde_json::from_value::<HoleMask>(raw).expect_err("must reject");
         assert!(err.to_string().contains("must be in 1"));
+    }
+
+    // -----------------------------------------------------------------
+    // Property-based tests (verification harness, pre-slice-3)
+    // -----------------------------------------------------------------
+    //
+    // Hand-written tests can only exercise the cases the author thought
+    // of. These proptest sweeps run the same invariants against
+    // hundreds of randomly generated inputs each `cargo test` run, so a
+    // case the author missed has a chance to surface.
+
+    mod properties {
+        use super::*;
+        use proptest::collection::vec;
+        use proptest::prelude::*;
+        use std::collections::HashSet;
+
+        proptest! {
+            /// For any legal resolution and any in-range vertex, the
+            /// set/get round-trip preserves the bit. Drives every
+            /// resolution `1..=64` to keep test runs fast while still
+            /// exercising every word-boundary index.
+            #[test]
+            fn set_then_get_round_trips(
+                resolution in 1u32..=64,
+                x in 0u32..64,
+                y in 0u32..64,
+            ) {
+                prop_assume!(x < resolution && y < resolution);
+                let mut mask = HoleMask::new(resolution);
+                mask.set_hole(x, y, true).unwrap();
+                prop_assert_eq!(mask.is_hole(x, y), Ok(true));
+                mask.set_hole(x, y, false).unwrap();
+                prop_assert_eq!(mask.is_hole(x, y), Ok(false));
+            }
+
+            /// A sequence of set / clear operations against the packed
+            /// HoleMask must agree with a HashSet reference implementation
+            /// at every step. Catches any case where one bit operation
+            /// silently corrupts a neighbour.
+            #[test]
+            fn matches_hashset_reference_under_arbitrary_ops(
+                resolution in 1u32..=32,
+                ops in vec((0u32..32, 0u32..32, any::<bool>()), 0..200),
+            ) {
+                let mut mask = HoleMask::new(resolution);
+                let mut reference: HashSet<(u32, u32)> = HashSet::new();
+                for (x, y, set) in ops {
+                    if x >= resolution || y >= resolution {
+                        continue;
+                    }
+                    mask.set_hole(x, y, set).unwrap();
+                    if set {
+                        reference.insert((x, y));
+                    } else {
+                        reference.remove(&(x, y));
+                    }
+                }
+                for y in 0..resolution {
+                    for x in 0..resolution {
+                        let expected = reference.contains(&(x, y));
+                        prop_assert_eq!(mask.is_hole(x, y), Ok(expected));
+                    }
+                }
+            }
+
+            /// Any well-formed (resolution, bits) pair survives the
+            /// serde round-trip. Sized inputs ensure `from_packed`
+            /// validation passes during deserialise.
+            #[test]
+            fn serde_round_trip_preserves_any_valid_mask(
+                resolution in 1u32..=64,
+                seed in any::<u64>(),
+            ) {
+                // Generate deterministic bits of the correct word count
+                // from `seed` so every property iteration has a unique
+                // payload without bloating the shrinker.
+                let word_count = HoleMask::word_count(resolution);
+                let mut bits = Vec::with_capacity(word_count);
+                let mut state = seed;
+                for _ in 0..word_count {
+                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    bits.push((state >> 33) as u32);
+                }
+                let mask = HoleMask::from_packed(resolution, bits).unwrap();
+                let json = serde_json::to_string(&mask).unwrap();
+                let back: HoleMask = serde_json::from_str(&json).unwrap();
+                prop_assert_eq!(back, mask);
+            }
+
+            /// Any bits.len() that does not match word_count(resolution)
+            /// must be rejected by from_packed. Catches off-by-one
+            /// regressions in word_count or the equality check.
+            #[test]
+            fn from_packed_rejects_any_wrong_length(
+                resolution in 1u32..=64,
+                wrong_offset in -3i32..=3,
+            ) {
+                let expected = HoleMask::word_count(resolution) as i32;
+                let actual = expected + wrong_offset;
+                prop_assume!(actual != expected && actual >= 0);
+                let result = HoleMask::from_packed(resolution, vec![0u32; actual as usize]);
+                let is_length_err = matches!(result, Err(HoleMaskError::BitsLengthMismatch { .. }));
+                prop_assert!(is_length_err);
+            }
+        }
     }
 }
