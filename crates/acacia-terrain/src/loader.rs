@@ -8,9 +8,16 @@
 //! [`Handle`]. The runtime [`TerrainData`] and [`TerrainLayer`] are
 //! then constructed from the resolved handles.
 //!
-//! Slice 2 wires the single-file `.terrain` extension. The full
-//! directory-based `.acacia-terrain/` composite (spec sec 9.1) lands
-//! with the import pipeline slice.
+//! Two source shapes are supported:
+//!
+//! - **Single-file `*.terrain`** — TOML descriptor where every layer
+//!   carries a pre-resolved [`AssetId`] UUID. Loaded through the
+//!   standard [`AssetLoader::load`] byte interface.
+//! - **Directory `*.acacia-terrain/`** — composite asset (spec §9)
+//!   where `terrain.toml` references layer textures by relative path
+//!   and `tiles/*.terrain-tile` blobs live alongside. Loaded through
+//!   [`TerrainDataLoader::load_directory`] because the `AssetLoader`
+//!   trait only sees raw bytes.
 //!
 //! Validation runs BEFORE any dependency is recorded on
 //! [`LoadContext`], so a load that fails partway through a multi-layer
@@ -18,17 +25,40 @@
 //! `validation_runs_before_dependency_recording_on_layer_error` test
 //! pins this invariant.
 
+use std::path::Path;
+
+use acacia_core::AssetId;
 use acacia_image::Image;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
 use glam::{UVec2, Vec2};
+use uuid::Uuid;
 
 use crate::data::TerrainData;
 use crate::layer::TerrainLayer;
-use crate::stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
+use crate::stored::{
+    StoredDirectoryTerrainData, StoredDirectoryTerrainLayer, StoredPhysicsSection,
+    StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
+};
 use crate::tile_loader::MAX_RESOLUTION;
 use crate::MAX_GRID_AXIS;
+
+/// File-name suffix that marks a directory as a terrain composite
+/// asset (spec §9.1).
+pub const ACACIA_TERRAIN_DIR_SUFFIX: &str = ".acacia-terrain";
+
+/// Base name of the TOML header file inside a `.acacia-terrain/`
+/// directory.
+pub const ACACIA_TERRAIN_HEADER_FILE: &str = "terrain.toml";
+
+/// Sub-directory name (relative to the directory composite root) that
+/// holds per-tile binary `*.terrain-tile` blobs.
+pub const ACACIA_TERRAIN_TILES_DIR: &str = "tiles";
+
+/// File-name stem used as the per-tile blob prefix inside
+/// [`ACACIA_TERRAIN_TILES_DIR`].
+pub const ACACIA_TERRAIN_TILE_STEM: &str = "tile";
 
 /// Loads `*.terrain` TOML files into [`TerrainData`].
 ///
@@ -115,6 +145,116 @@ impl AssetLoader for TerrainDataLoader {
 
     fn extensions(&self) -> &[&str] {
         &["terrain"]
+    }
+}
+
+impl TerrainDataLoader {
+    /// Load a `.acacia-terrain/` directory composite (spec §9).
+    ///
+    /// `path` must end with [`ACACIA_TERRAIN_DIR_SUFFIX`] and be a
+    /// directory containing [`ACACIA_TERRAIN_HEADER_FILE`]. The
+    /// returned [`TerrainData`] carries:
+    ///
+    /// - `tile_path_prefix` = `<dir>/tiles/tile`, so
+    ///   [`TerrainData::tile_asset_key`] resolves tile `(x, y)` to
+    ///   `<dir>/tiles/tile-x{X}-y{Y}.terrain-tile`.
+    /// - `layers[i]` with handles built from deterministic v5 UUIDs
+    ///   hashed over each absolute texture path — re-loading the
+    ///   same directory produces stable [`acacia_core::AssetId`]s
+    ///   for the eviction pool and the C# handle cache.
+    ///
+    /// Missing `tiles/` and `layers/` subdirectories are tolerated;
+    /// the header still loads and downstream streaming/upload fails
+    /// later with a clear "not found" if it actually opens the files.
+    /// This keeps authoring iteration fast for an in-progress terrain.
+    ///
+    /// Errors:
+    /// - `path` doesn't end with `.acacia-terrain` or isn't a
+    ///   directory → [`AssetError::NotFound`].
+    /// - `terrain.toml` is missing → [`AssetError::NotFound`].
+    /// - `terrain.toml` is unreadable → [`AssetError::Io`].
+    /// - TOML parsing or any header/layer validator fails →
+    ///   [`AssetError::Deserialize`].
+    pub fn load_directory(path: &Path) -> Result<TerrainData, AssetError> {
+        let is_terrain_dir = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(|s| s.ends_with(ACACIA_TERRAIN_DIR_SUFFIX))
+            .unwrap_or(false);
+        if !is_terrain_dir {
+            return Err(AssetError::NotFound(format!(
+                "directory composite path must end with `{ACACIA_TERRAIN_DIR_SUFFIX}`, got {}",
+                path.display(),
+            )));
+        }
+        let metadata = std::fs::metadata(path).map_err(|e| {
+            AssetError::NotFound(format!("cannot stat `{}`: {e}", path.display()))
+        })?;
+        if !metadata.is_dir() {
+            return Err(AssetError::NotFound(format!(
+                "directory composite path is not a directory: {}",
+                path.display(),
+            )));
+        }
+
+        let toml_path = path.join(ACACIA_TERRAIN_HEADER_FILE);
+        let text = std::fs::read_to_string(&toml_path).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => AssetError::NotFound(format!(
+                "missing `{ACACIA_TERRAIN_HEADER_FILE}` in {}",
+                path.display(),
+            )),
+            _ => AssetError::Io(e),
+        })?;
+
+        let stored: StoredDirectoryTerrainData =
+            toml::from_str(&text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+
+        if stored.layers.len() > TerrainData::MAX_LAYERS {
+            return Err(AssetError::Deserialize(format!(
+                "terrain has {} layers, exceeds MAX_LAYERS={}",
+                stored.layers.len(),
+                TerrainData::MAX_LAYERS,
+            )));
+        }
+        validate_header(&stored.terrain)?;
+        validate_physics(&stored.physics)?;
+        for (idx, layer) in stored.layers.iter().enumerate() {
+            validate_directory_layer(layer, idx)?;
+        }
+
+        let mut header = stored.terrain;
+        // The on-disk `tile_path_prefix` is ignored for directory
+        // composites — the convention is hard-wired to
+        // `<dir>/tiles/tile` so the streaming-system asset key
+        // builder lands on `<dir>/tiles/tile-x{X}-y{Y}.terrain-tile`.
+        let tile_prefix_path = path
+            .join(ACACIA_TERRAIN_TILES_DIR)
+            .join(ACACIA_TERRAIN_TILE_STEM);
+        header.tile_path_prefix = tile_prefix_path.to_string_lossy().into_owned();
+
+        let physics = stored.physics;
+        let layers_dir = path.to_path_buf();
+        let layers = stored
+            .layers
+            .into_iter()
+            .map(|layer| resolve_directory_layer(layer, &layers_dir))
+            .collect();
+
+        Ok(TerrainData {
+            grid_size: UVec2::new(header.grid_size[0], header.grid_size[1]),
+            tile_world_size: header.tile_world_size,
+            height_range: (header.height_range[0], header.height_range[1]),
+            heightmap_resolution: header.heightmap_resolution,
+            splatmap_resolution: header.splatmap_resolution,
+            layers,
+            heightmap_format: header.heightmap_format,
+            collision_resolution: header.collision_resolution,
+            friction: physics.friction,
+            restitution: physics.restitution,
+            collision_groups_membership: physics.collision_groups_membership,
+            collision_groups_filter: physics.collision_groups_filter,
+            tile_path_prefix: header.tile_path_prefix,
+        })
     }
 }
 
@@ -232,6 +372,89 @@ fn validate_layer(layer: &StoredTerrainLayer, idx: usize) -> Result<(), AssetErr
         }
     }
     Ok(())
+}
+
+/// Same validators as [`validate_layer`] but against the path-based
+/// [`StoredDirectoryTerrainLayer`]. The numeric fields are identical;
+/// the only extra check is that the relative paths use forward
+/// slashes (TOML is platform-neutral, so authoring a Windows-style
+/// `layers\grass\albedo.png` would silently work on Windows but
+/// break the round-trip on every other host).
+fn validate_directory_layer(
+    layer: &StoredDirectoryTerrainLayer,
+    idx: usize,
+) -> Result<(), AssetError> {
+    fn fail(reason: impl Into<String>) -> AssetError {
+        AssetError::Deserialize(reason.into())
+    }
+
+    if !(layer.roughness.is_finite() && (0.0..=1.0).contains(&layer.roughness)) {
+        return Err(fail(format!(
+            "layer[{idx}].roughness must be finite in [0.0, 1.0], got {}",
+            layer.roughness
+        )));
+    }
+    if !(layer.height_scale.is_finite() && (0.0..=1.0).contains(&layer.height_scale)) {
+        return Err(fail(format!(
+            "layer[{idx}].height_scale must be finite in [0.0, 1.0], got {}",
+            layer.height_scale
+        )));
+    }
+    for (axis_idx, axis) in ["tiling.x", "tiling.y"].iter().enumerate() {
+        let value = layer.tiling[axis_idx];
+        if !(value.is_finite() && value > 0.0) {
+            return Err(fail(format!(
+                "layer[{idx}].{axis} must be finite and positive, got {value}",
+            )));
+        }
+    }
+    for (field, path) in [
+        ("albedo", Some(layer.albedo.as_str())),
+        ("normal", layer.normal.as_deref()),
+        ("roughness_map", layer.roughness_map.as_deref()),
+        ("height_map", layer.height_map.as_deref()),
+    ] {
+        let Some(path) = path else { continue };
+        if path.is_empty() {
+            return Err(fail(format!(
+                "layer[{idx}].{field} must be a non-empty relative path",
+            )));
+        }
+        if path.contains('\\') {
+            return Err(fail(format!(
+                "layer[{idx}].{field} must use forward slashes, got `{path}`",
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Translate a path-based authoring layer to the runtime
+/// [`TerrainLayer`] by hashing each absolute texture path to a
+/// deterministic v5 [`AssetId`].
+///
+/// The id-from-path scheme mirrors `acacia-asset`'s
+/// `AssetKey::deterministic_id` so two loads of the same directory
+/// produce the same handle — important for the eviction pool,
+/// hot-reload identity, and the C# wrapper that caches handles by id.
+fn resolve_directory_layer(stored: StoredDirectoryTerrainLayer, dir: &Path) -> TerrainLayer {
+    fn handle_for(dir: &Path, relative: &str) -> Handle<Image> {
+        let absolute = dir.join(relative);
+        let name = format!("acacia-terrain://{}", absolute.to_string_lossy());
+        let uuid = Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes());
+        Handle::<Image>::new(AssetId::from_uuid(uuid))
+    }
+
+    TerrainLayer {
+        name: stored.name,
+        albedo: handle_for(dir, &stored.albedo),
+        normal: stored.normal.as_deref().map(|p| handle_for(dir, p)),
+        roughness: stored.roughness,
+        roughness_map: stored.roughness_map.as_deref().map(|p| handle_for(dir, p)),
+        tiling: Vec2::new(stored.tiling[0], stored.tiling[1]),
+        height_scale: stored.height_scale,
+        height_map: stored.height_map.as_deref().map(|p| handle_for(dir, p)),
+    }
 }
 
 fn resolve_layer(stored: StoredTerrainLayer, ctx: &mut LoadContext) -> TerrainLayer {

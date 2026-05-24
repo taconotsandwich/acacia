@@ -14,13 +14,14 @@
 //! human authoring `terrain.toml` by hand can rely on the spec as
 //! documentation.
 //!
-//! Authoring vs runtime form: the spec example writes asset references
-//! as relative paths (e.g. `albedo = "layers/grass_albedo.png"`); this
-//! crate's loader takes the post-import runtime form where each
-//! reference is already an [`AssetId`]. The path-resolving importer
-//! that turns `.acacia-terrain/terrain.toml` into the runtime cache is
-//! its own slice — same split `acacia-tilemap` uses between its
-//! authoring `.tileset` (paths) and runtime `.tileset` cache (ids).
+//! Two encodings live side-by-side. [`StoredTerrainData`] is the
+//! runtime form used by single-file `*.terrain` descriptors — each
+//! layer carries a fully-resolved [`AssetId`] for its texture refs.
+//! [`StoredDirectoryTerrainData`] is the authoring form used by the
+//! directory composite (spec §9 "Asset Pipeline") — each layer
+//! carries relative paths (e.g. `albedo = "layers/grass_albedo.png"`)
+//! that the directory loader resolves to deterministic v5 UUIDs
+//! against the parent directory's path.
 //!
 //! Every struct opts into `#[serde(deny_unknown_fields)]` so that a
 //! typo in a `terrain.toml` (e.g. `albeo` instead of `albedo`) surfaces
@@ -182,4 +183,73 @@ pub struct StoredTerrainLayer {
     /// Optional per-texel height map (e.g. cracks in rock).
     #[serde(default)]
     pub height_map: Option<AssetId>,
+}
+
+/// Top-level `terrain.toml` document for the directory composite form
+/// (spec §9 "Asset Pipeline").
+///
+/// The directory layout is:
+///
+/// ```text
+/// MyTerrain.acacia-terrain/
+/// |-- terrain.toml
+/// |-- tiles/
+/// |   |-- tile-x0-y0.terrain-tile
+/// |   `-- ...
+/// `-- layers/
+///     |-- grass/{albedo,normal,...}.png
+///     `-- ...
+/// ```
+///
+/// Mirrors [`StoredTerrainData`] but the `layers` array holds path-
+/// based [`StoredDirectoryTerrainLayer`] entries instead of resolved
+/// [`AssetId`]s — the directory loader walks each path relative to
+/// the parent directory and synthesises a deterministic v5 UUID for
+/// each texture so the runtime [`TerrainLayer`] carries stable
+/// handles across reloads.
+///
+/// [`TerrainLayer`]: crate::layer::TerrainLayer
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredDirectoryTerrainData {
+    /// `[terrain]` section flattened to the document root.
+    pub terrain: StoredTerrainHeader,
+    /// `[[layers]]` table array with path-based texture references.
+    #[serde(default)]
+    pub layers: Vec<StoredDirectoryTerrainLayer>,
+    /// `[physics]` section (spec §7). Optional in TOML; missing
+    /// `[physics]` deserialises to [`StoredPhysicsSection::default`].
+    #[serde(default)]
+    pub physics: StoredPhysicsSection,
+}
+
+/// Path-based variant of [`StoredTerrainLayer`] used by the directory
+/// composite form. Each texture field carries a relative path (forward
+/// slashes, resolved against the parent `.acacia-terrain/` directory)
+/// rather than a pre-resolved [`AssetId`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredDirectoryTerrainLayer {
+    /// Human-readable identifier shown in the editor inspector.
+    pub name: String,
+    /// Relative path to the base colour texture (e.g.
+    /// `"layers/grass/albedo.png"`).
+    pub albedo: String,
+    /// Optional relative path to the tangent-space normal map.
+    #[serde(default)]
+    pub normal: Option<String>,
+    /// Default roughness, used when [`roughness_map`] is absent.
+    ///
+    /// [`roughness_map`]: StoredDirectoryTerrainLayer::roughness_map
+    pub roughness: f32,
+    /// Optional relative path to a per-texel roughness map.
+    #[serde(default)]
+    pub roughness_map: Option<String>,
+    /// `[tile_x, tile_y]` UV tiling scale in world units per repeat.
+    pub tiling: [f32; 2],
+    /// Height bias for the height-weighted splat blend, in `[0.0, 1.0]`.
+    pub height_scale: f32,
+    /// Optional relative path to a per-texel height map.
+    #[serde(default)]
+    pub height_map: Option<String>,
 }
