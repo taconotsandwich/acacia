@@ -13,6 +13,7 @@ use crate::agent_type::AgentType;
 use crate::area::{NavMeshArea, MAX_AREAS};
 use crate::bake::carve::carve_navmesh;
 use crate::navmesh::NavMesh;
+use crate::obstacle::ObstacleVolume;
 use crate::path::NavPath;
 use crate::pathfind;
 use crate::query::{NavMeshHit, NavMeshQuery};
@@ -247,7 +248,39 @@ impl NavigationWorld {
     /// Calling with an empty `obstacles` slice is equivalent to
     /// [`Self::clear_carved`] -- the carved variant is dropped and the base
     /// mesh is restored.
+    ///
+    /// This overload preserves the v1 carving behavior: every obstacle is
+    /// treated as having unbounded vertical extent, so polygons at any
+    /// floor whose XZ projection overlaps the footprint will be removed.
+    /// Per-floor carving for multi-storey navmeshes uses
+    /// [`Self::recarve_with_volumes`].
     pub fn recarve(&mut self, agent_type_id: u32, obstacles: &[Vec<Vec2>]) {
+        if obstacles.is_empty() {
+            self.clear_carved(agent_type_id);
+            return;
+        }
+        let volumes: Vec<ObstacleVolume> = obstacles
+            .iter()
+            .map(|f| ObstacleVolume {
+                footprint_xz: f.clone(),
+                y_min: f32::NEG_INFINITY,
+                y_max: f32::INFINITY,
+            })
+            .collect();
+        self.recarve_with_volumes(agent_type_id, &volumes);
+    }
+
+    /// Re-carve the base navmesh for `agent_type_id` using the supplied
+    /// 3D obstacle volumes. Each [`ObstacleVolume`] contains both a
+    /// conservative XZ footprint (already expanded by `agent_radius`) and a
+    /// world-space Y extent. The carve algorithm filters polygons by Y
+    /// overlap before running the 2D SAT overlap test, so an obstacle on
+    /// one floor of a multi-storey navmesh will not affect polygons on a
+    /// different floor.
+    ///
+    /// Calling with an empty `obstacles` slice is equivalent to
+    /// [`Self::clear_carved`].
+    pub fn recarve_with_volumes(&mut self, agent_type_id: u32, obstacles: &[ObstacleVolume]) {
         if obstacles.is_empty() {
             self.clear_carved(agent_type_id);
             return;

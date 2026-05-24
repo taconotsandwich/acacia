@@ -53,7 +53,7 @@ pub use node_descriptors::{
     register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_descriptor,
     register_off_mesh_link_descriptor,
 };
-pub use obstacle::ObstacleShape;
+pub use obstacle::{ObstacleShape, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath;
 pub use plugin::{NavigationPlugin, NavigationPluginError};

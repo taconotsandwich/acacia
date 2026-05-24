@@ -16,7 +16,7 @@ use acacia_ecs::GlobalTransform3D;
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshObstacle;
-use crate::obstacle::{obstacle_footprint, ObstacleShape};
+use crate::obstacle::{obstacle_footprint, ObstacleShape, ObstacleVolume};
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
 
@@ -126,23 +126,24 @@ pub fn nav_mesh_obstacle_system(
             .map(|(_, r)| *r)
             .unwrap_or(0.5);
 
-        // Collect every carving obstacle's footprint, expanded by this
-        // agent type's radius. Box obstacles produce one rounded
-        // rectangle; cylinders produce a 16-gon. Each shape becomes one or
-        // more convex polygons -- box/cylinder both return exactly one.
-        let mut footprints: Vec<Vec<Vec2>> = Vec::with_capacity(present_carving.len());
+        // Collect every carving obstacle's volume (XZ footprint + Y
+        // extent), expanded by this agent type's radius. Box obstacles
+        // produce one rounded rectangle; cylinders produce a 16-gon. Each
+        // shape becomes one or more convex volumes -- box/cylinder both
+        // return exactly one.
+        let mut volumes: Vec<ObstacleVolume> = Vec::with_capacity(present_carving.len());
         for (obstacle, pos, rot) in &present_carving {
-            for poly in obstacle_footprint(&obstacle.shape, *pos, *rot, agent_radius) {
-                if poly.len() >= 3 {
-                    footprints.push(poly);
+            for vol in obstacle_footprint(&obstacle.shape, *pos, *rot, agent_radius) {
+                if vol.footprint_xz.len() >= 3 {
+                    volumes.push(vol);
                 }
             }
         }
 
-        if footprints.is_empty() {
+        if volumes.is_empty() {
             nav_world.clear_carved(agent_type_id);
         } else {
-            nav_world.recarve(agent_type_id, &footprints);
+            nav_world.recarve_with_volumes(agent_type_id, &volumes);
         }
     }
 }
