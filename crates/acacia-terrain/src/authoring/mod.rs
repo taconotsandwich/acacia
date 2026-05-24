@@ -14,12 +14,17 @@
 //!   sculpt/paint/hole tools share.
 //! - [`sculpt`]: the [`TerrainTool`] trait and the four height-modifying
 //!   tools (Raise, Lower, Smooth, Flatten).
-//! - `paint`, `hole`, `undo`: land in follow-up commits.
+//! - [`paint`]: the splatmap paint tool that targets a single material
+//!   layer and proportionally redistributes weight in the same RGBA
+//!   splatmap byte.
+//! - `hole`, `undo`: land in follow-up commits.
 
 pub mod brush;
+pub mod paint;
 pub mod sculpt;
 
 pub use brush::{
     brush_intensity, BrushFalloff, BrushShape, TerrainBrush, MAX_CUSTOM_FALLOFF_SAMPLES,
 };
+pub use paint::{PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
 pub use sculpt::{brush_texel_rect, FlattenTool, LowerTool, RaiseTool, SmoothTool, TerrainTool};
