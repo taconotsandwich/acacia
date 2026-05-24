@@ -209,6 +209,12 @@ pub fn import_tile(input: TileImportInput) -> Result<Vec<u8>, ImportError> {
         splatmaps,
         hole_mask,
         detail_density,
+        // Importer leaves the normal map empty for now — `TNRM` baking
+        // is a follow-up. Runtime falls back to the central-difference
+        // gradient path; when an authoring tool supplies a baked normal
+        // map, it can be assigned to this field directly before calling
+        // `encode_tile`.
+        normal_map: Vec::new(),
     };
     let bytes = encode_tile(&tile, input.heightmap_format)?;
     Ok(bytes)

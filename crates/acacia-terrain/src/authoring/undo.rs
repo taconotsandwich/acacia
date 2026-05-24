@@ -890,6 +890,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(17),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         };
         let sample = tile_sample_data(&tile, HeightmapFormat::R16Unorm, 17);
         assert_eq!(sample.heightmap.len(), 17 * 17 * 2);

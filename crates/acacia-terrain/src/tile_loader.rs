@@ -30,6 +30,8 @@
 //! [TSPL chunk] x splatmap_count
 //! [THOL chunk]
 //! [TDTL chunk]
+//! [TMIP chunk] optional, heightmap mip chain
+//! [TNRM chunk] optional, precomputed per-vertex world-space normals
 //! ```
 //!
 //! Two simplifications also deferred to later slices:
@@ -65,6 +67,14 @@ pub const TDTL_MAGIC: [u8; 4] = *b"TDTL";
 /// carries the precomputed mip levels (1, 2, ...). Each level's
 /// resolution is `base_res >> level`, clamped at 1.
 pub const TMIP_MAGIC: [u8; 4] = *b"TMIP";
+/// Optional precomputed normal-map magic (spec §5 "Normal Computation"
+/// and §11 `TERRAIN_PRECOMPUTED_NORMALS`). When present, sits after
+/// any `TMIP` chunk and carries a per-vertex world-space normal baked
+/// at import time. The renderer's vertex stage samples it and skips
+/// the per-fragment central-difference gradient when
+/// `frame.use_precomputed_normals == 1u`. Old blobs without `TNRM`
+/// continue to load: the runtime falls back to the gradient path.
+pub const TNRM_MAGIC: [u8; 4] = *b"TNRM";
 
 /// Maximum mip levels we are willing to emit / decode for one tile.
 /// Caps `base_res >> level` chains so a hostile blob cannot drive an
@@ -218,6 +228,7 @@ impl AssetLoader for TerrainTileDataLoader {
 ///     splatmaps: vec![vec![0u8; (res * res * 4) as usize]],
 ///     hole_mask: HoleMask::new(res),
 ///     detail_density: vec![0u8; (res * res) as usize],
+///     normal_map: Vec::new(),
 /// };
 /// let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
 /// let decoded = decode_tile(&bytes).expect("decode");
@@ -267,6 +278,19 @@ pub fn encode_tile(
             actual: tile.detail_density.len(),
         });
     }
+    // Normal map is optional. When present its length must match
+    // `resolution^2 * 4` (RGBA8, XYZ in RGB with alpha as padding).
+    let expected_normal = (resolution as usize)
+        .saturating_mul(resolution as usize)
+        .saturating_mul(NORMAL_MAP_BYTES_PER_TEXEL);
+    if !tile.normal_map.is_empty() && tile.normal_map.len() != expected_normal {
+        return Err(TileBlobError::PayloadLengthMismatch {
+            label: "normal_map",
+            resolution,
+            expected: expected_normal,
+            actual: tile.normal_map.len(),
+        });
+    }
 
     // Validate the mip chain (when present). Each mip i carries
     // `mip_resolution(resolution, i + 1) ^ 2 * bytes_per_texel`. A
@@ -310,6 +334,9 @@ pub fn encode_tile(
             heightmap_format,
             &tile.heightmap_mips,
         );
+    }
+    if !tile.normal_map.is_empty() {
+        write_normal_map_chunk(&mut out, resolution, &tile.normal_map);
     }
     Ok(out)
 }
@@ -451,6 +478,23 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
         Vec::new()
     };
 
+    // Optional TNRM chunk (precomputed normals). Same backward-compat
+    // contract as TMIP — pre-feature blobs have no bytes left here and
+    // decode with an empty `normal_map`, leaving the runtime on the
+    // central-difference gradient path.
+    let normal_map = if cursor.peek_magic(&TNRM_MAGIC) {
+        let (normal_resolution, payload) = read_normal_map_chunk(&mut cursor)?;
+        if normal_resolution != height_resolution {
+            return Err(TileBlobError::ResolutionMismatch {
+                heightmap: height_resolution,
+                other: normal_resolution,
+            });
+        }
+        payload
+    } else {
+        Vec::new()
+    };
+
     if !cursor.is_empty() {
         return Err(TileBlobError::TrailingBytes(cursor.remaining()));
     }
@@ -462,6 +506,7 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
         splatmaps,
         hole_mask,
         detail_density,
+        normal_map,
     })
 }
 
@@ -683,6 +728,44 @@ pub fn read_heightmap_mips_chunk(
     Ok(mips)
 }
 
+// ---------------------------------------------------------------------------
+// Precomputed normal map chunk (TNRM, optional)
+// ---------------------------------------------------------------------------
+
+/// Bytes per texel in a `TNRM` payload. RGBA8 — world XYZ packed into
+/// the RGB channels (`encoded = normal * 0.5 + 0.5`) with the alpha
+/// channel reserved as padding so the runtime can `queue.write_texture`
+/// straight into a `Rgba8Unorm` GPU texture without an expansion pass.
+pub const NORMAL_MAP_BYTES_PER_TEXEL: usize = 4;
+
+/// Encode a precomputed normal-map chunk. `payload` must be RGBA8 with
+/// length `resolution * resolution * 4` — caller validation lives in
+/// [`encode_tile`].
+///
+/// Layout: `TNRM | u32 resolution | resolution^2 * 4 bytes`. The shape
+/// mirrors the splatmap chunk (same magic-then-resolution-then-payload
+/// preamble) so the decoder reuses the same EOF / resolution-bounds
+/// checks. We do not stash a format byte: the shader contract pins the
+/// encoding to RGBA8 world-XYZ, and adding an "alternate encoding"
+/// variant would require a matching shader change.
+pub fn write_normal_map_chunk(out: &mut Vec<u8>, resolution: u32, payload: &[u8]) {
+    out.extend_from_slice(&TNRM_MAGIC);
+    out.extend_from_slice(&resolution.to_le_bytes());
+    out.extend_from_slice(payload);
+}
+
+/// Decode a precomputed normal-map chunk. Returns `(resolution, payload)`.
+pub fn read_normal_map_chunk(cursor: &mut Cursor<'_>) -> Result<(u32, Vec<u8>), TileBlobError> {
+    cursor.expect_magic(&TNRM_MAGIC)?;
+    let resolution = cursor.read_u32()?;
+    validate_resolution(resolution)?;
+    let payload_len = (resolution as usize)
+        .saturating_mul(resolution as usize)
+        .saturating_mul(NORMAL_MAP_BYTES_PER_TEXEL);
+    let payload = cursor.read_bytes(payload_len)?;
+    Ok((resolution, payload))
+}
+
 /// Build the level-`level` mip from a row-major `base_resolution × base_resolution`
 /// heightmap by box-averaging adjacent 2×2 texel blocks. Returns the
 /// raw bytes for that mip level. Format-aware: averages R16Unorm
@@ -889,6 +972,7 @@ mod tests {
             ],
             hole_mask: mask,
             detail_density: (0u8..(resolution as u8 * resolution as u8)).collect(),
+            normal_map: Vec::new(),
         }
     }
 
@@ -1000,6 +1084,7 @@ mod tests {
             splatmaps: vec![vec![0xcd; (resolution * resolution * 4) as usize]],
             hole_mask: HoleMask::new(resolution),
             detail_density: vec![0xef; (resolution * resolution) as usize],
+            normal_map: Vec::new(),
         };
         let bytes = encode_tile(&tile, HeightmapFormat::R32Float).expect("encode_tile");
         let decoded = decode_tile(&bytes).expect("decode");
@@ -1539,6 +1624,7 @@ mod tests {
                             splatmaps,
                             hole_mask: mask,
                             detail_density: detail,
+                            normal_map: Vec::new(),
                         },
                         format,
                     )
@@ -1611,6 +1697,7 @@ mod tests {
             splatmaps: vec![],
             hole_mask: HoleMask::new(resolution),
             detail_density: vec![0u8; (resolution * resolution) as usize],
+            normal_map: Vec::new(),
         }
     }
 
@@ -1768,5 +1855,161 @@ mod tests {
         let mip = downsample_heightmap_mip(&bytes, resolution, 1, HeightmapFormat::R32Float);
         let m00 = f32::from_le_bytes([mip[0], mip[1], mip[2], mip[3]]);
         assert!((m00 - 2.5).abs() < 1e-6);
+    }
+
+    // -----------------------------------------------------------------
+    // Precomputed normal map chunk (TNRM, spec §5 + §11)
+    // -----------------------------------------------------------------
+
+    fn small_tile_with_normals() -> TerrainTileData {
+        let mut tile = small_tile();
+        let resolution = tile.hole_mask.resolution();
+        // Identifiable RGBA8 pattern: R = x, G = y, B = x ^ y, A = 0xff.
+        // Catches any byte-order / row-stride drift on the round-trip.
+        let mut payload = Vec::with_capacity((resolution * resolution * 4) as usize);
+        for y in 0..resolution {
+            for x in 0..resolution {
+                payload.push(x as u8);
+                payload.push(y as u8);
+                payload.push((x ^ y) as u8);
+                payload.push(0xff);
+            }
+        }
+        tile.normal_map = payload;
+        tile
+    }
+
+    #[test]
+    fn encode_decode_with_normals_roundtrips() {
+        let tile = small_tile_with_normals();
+        let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        let decoded = decode_tile(&bytes).expect("decode");
+        assert_eq!(decoded, tile);
+        let res = tile.hole_mask.resolution();
+        assert_eq!(
+            decoded.normal_map.len(),
+            (res * res) as usize * NORMAL_MAP_BYTES_PER_TEXEL,
+        );
+    }
+
+    #[test]
+    fn decode_legacy_no_normals_succeeds() {
+        // Tile encoded before the TNRM feature must still load with an
+        // empty `normal_map`. Sanity-checks that the TNRM chunk is truly
+        // optional and the magic isn't sneaking in via a previous chunk.
+        let tile = small_tile();
+        let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        assert!(
+            !bytes.windows(4).any(|w| w == TNRM_MAGIC),
+            "legacy blob must not contain TNRM magic",
+        );
+        let decoded = decode_tile(&bytes).expect("decode");
+        assert!(decoded.normal_map.is_empty());
+    }
+
+    #[test]
+    fn encode_without_normals_skips_tnrm_chunk() {
+        // Mirrors the TMIP "encoder skips when empty" check — the
+        // without-normals blob must be a strict prefix of the
+        // with-normals blob.
+        let mut tile = small_tile_with_normals();
+        let bytes_with = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode with normals");
+        tile.normal_map.clear();
+        let bytes_without =
+            encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode without normals");
+        assert!(
+            bytes_with.len() > bytes_without.len(),
+            "with-normals must be larger",
+        );
+        assert_eq!(&bytes_with[..bytes_without.len()], bytes_without.as_slice());
+    }
+
+    #[test]
+    fn encode_rejects_normals_with_wrong_payload_length() {
+        let mut tile = small_tile_with_normals();
+        tile.normal_map.truncate(7); // bogus
+        let err = encode_tile(&tile, HeightmapFormat::R16Unorm)
+            .expect_err("normal_map length must validate");
+        assert!(matches!(
+            err,
+            TileBlobError::PayloadLengthMismatch {
+                label: "normal_map",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn decode_rejects_normals_with_mismatched_resolution() {
+        // Hand-craft a tile with a TNRM chunk whose resolution differs
+        // from the heightmap's. The decoder must surface a typed
+        // mismatch rather than silently accepting a misaligned blob.
+        let res: u32 = 4;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // coord_x
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // coord_y
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // splatmap_count
+        write_heightmap_chunk(
+            &mut bytes,
+            res,
+            HeightmapFormat::R16Unorm,
+            &vec![0u8; (res * res * 2) as usize],
+        );
+        write_hole_mask_chunk(&mut bytes, &HoleMask::new(res));
+        write_detail_chunk(&mut bytes, res, &vec![0u8; (res * res) as usize]);
+        // Bogus TNRM at wrong resolution (8 vs heightmap's 4).
+        let wrong_res = 8u32;
+        write_normal_map_chunk(
+            &mut bytes,
+            wrong_res,
+            &vec![0u8; (wrong_res * wrong_res * 4) as usize],
+        );
+        let err = decode_tile(&bytes).expect_err("normal map res mismatch");
+        assert!(matches!(
+            err,
+            TileBlobError::ResolutionMismatch {
+                heightmap: 4,
+                other: 8,
+            }
+        ));
+    }
+
+    #[test]
+    fn normals_chunk_round_trips_via_helpers() {
+        // Independent encode/decode of the chunk pair (no surrounding
+        // tile container) so a future drift in the chunk layout fails
+        // here before the whole-tile round-trip catches it.
+        let resolution = 4u32;
+        let payload: Vec<u8> = (0..(resolution * resolution * 4) as u8).collect();
+        let mut bytes = Vec::new();
+        write_normal_map_chunk(&mut bytes, resolution, &payload);
+        let mut cursor = Cursor::new(&bytes);
+        let (decoded_res, decoded_payload) = read_normal_map_chunk(&mut cursor).expect("decode");
+        assert!(cursor.is_empty());
+        assert_eq!(decoded_res, resolution);
+        assert_eq!(decoded_payload, payload);
+    }
+
+    #[test]
+    fn lz4_round_trips_normal_map() {
+        // LZ4 wrapper must transparently handle the new chunk.
+        let tile = small_tile_with_normals();
+        let raw = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        let wrapped = wrap_lz4(&raw);
+        let decoded = decode_tile(&wrapped).expect("decode through LZ4 wrapper");
+        assert_eq!(decoded, tile);
+    }
+
+    #[test]
+    fn tile_with_both_mips_and_normals_roundtrips() {
+        // TNRM comes after TMIP in the layout; this confirms the
+        // ordering is preserved end-to-end.
+        let mut tile = small_tile_with_mips();
+        let resolution = tile.hole_mask.resolution();
+        tile.normal_map = vec![0x80u8; (resolution * resolution * 4) as usize];
+        let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        let decoded = decode_tile(&bytes).expect("decode");
+        assert_eq!(decoded, tile);
     }
 }

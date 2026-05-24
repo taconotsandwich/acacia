@@ -118,6 +118,7 @@ fn bench_encode_decode_tile(c: &mut Criterion) {
         splatmaps: vec![vec![0xabu8; pixels * 4]],
         hole_mask: HoleMask::new(resolution),
         detail_density: vec![0u8; pixels],
+        normal_map: Vec::new(),
     };
 
     c.bench_function("encode_tile/65_one_splatmap", |b| {

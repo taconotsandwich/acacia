@@ -307,18 +307,20 @@ fn draw_terrain_passes(
             // resolution. The outermost ring (flagged in
             // `RingUniform.is_outermost`) skips the blend.
             lod_transition_width: 0.1,
-            // `TERRAIN_PRECOMPUTED_NORMALS` (spec §5 / §11). Off by
-            // default — the fragment shader runs its existing
-            // central-difference gradient. When the upload-side
-            // sub-commit (2b) lands and the tile blob carries a
-            // `TNRM` chunk, the inspector / runtime can flip this
-            // to 1 to use the per-vertex sampled normal instead.
-            // In the current shader-only sub-commit (2a) the
-            // normal-map binding (group 2 binding 9) is satisfied
-            // by the heightmap view as a placeholder, so flipping
-            // the flag now would feed the heightmap texel into the
-            // normal decode and produce nonsense.
-            use_precomputed_normals: 0,
+            // `TERRAIN_PRECOMPUTED_NORMALS` (spec §5 / §11).
+            // Auto-on when the upload system has populated at least
+            // one tile slot of `terrain_normal` with a baked normal
+            // map (i.e. the asset carried a `TNRM` chunk). When no
+            // tile has normals the flag stays `0` and the fragment
+            // shader keeps using its per-fragment central-difference
+            // gradient — a mixed terrain (some `TNRM`-bearing tiles,
+            // some legacy) still flips the flag, in which case
+            // legacy slots return their zero-init Rgba8 texel
+            // decoded as `(-1, -1, -1)`. Authoring workflows that
+            // care about that mix should re-import the legacy tiles
+            // to bake normals; otherwise the terrain stays on the
+            // gradient path until every tile has data.
+            use_precomputed_normals: if storage.has_any_normal_map() { 1 } else { 0 },
             _frame_pad_2: [0, 0, 0],
         };
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -446,6 +448,22 @@ fn draw_terrain_passes(
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
                 ..Default::default()
             });
+        // Per-tile precomputed world-space normal map (spec §5 / §11
+        // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer
+        // layout as the heightmap so the vertex stage's
+        // `tile_slot_map` lookup doubles as the normal-map slot
+        // index. Unloaded slots carry zero-init bytes — the runtime
+        // gates this binding's sample against
+        // `frame.use_precomputed_normals` (set elsewhere in this
+        // function based on whether any slot has uploaded data), so
+        // sampling the zero-init memory never happens.
+        let terrain_normal_view = textures
+            .terrain_normal
+            .create_view(&wgpu::TextureViewDescriptor {
+                label: Some("acacia.terrain.terrain_normal.view"),
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
         // The slot map buffer must exist (rebuilt by the upload
         // system after slot writes). If it's missing, skip this
         // terrain — the BGL binding 7 has no fallback.
@@ -509,17 +527,15 @@ fn draw_terrain_passes(
                     resource: hole_mask_buf.as_entire_binding(),
                 },
                 // Binding 9: precomputed normal map (spec §5 / §11
-                // `TERRAIN_PRECOMPUTED_NORMALS`). The shader-only
-                // sub-commit (2a) binds the heightmap view as a
-                // placeholder so the BGL declaration is satisfied
-                // without needing a dedicated normal texture yet.
-                // `frame.use_precomputed_normals` defaults to 0, so
-                // the placeholder is never sampled. Sub-commit 2b
-                // replaces the placeholder with a per-terrain normal
-                // map texture populated from the tile blob.
+                // `TERRAIN_PRECOMPUTED_NORMALS`). Now wired to the
+                // dedicated `terrain_normal` texture populated by
+                // `upload_tile_normal_map` from a tile blob's `TNRM`
+                // chunk. The vertex stage gates its sample against
+                // `frame.use_precomputed_normals` so legacy terrains
+                // without baked normals never read undefined data.
                 wgpu::BindGroupEntry {
                     binding: 9,
-                    resource: wgpu::BindingResource::TextureView(&heightmap_view),
+                    resource: wgpu::BindingResource::TextureView(&terrain_normal_view),
                 },
             ],
         });

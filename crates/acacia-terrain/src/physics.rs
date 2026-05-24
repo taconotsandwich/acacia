@@ -477,6 +477,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         }
     }
 
@@ -495,6 +496,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         }
     }
 
@@ -597,6 +599,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         };
         let collider = create_terrain_collider(
             &tile,
@@ -627,6 +630,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::from_packed(1, vec![0]).unwrap(),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         };
         let collider =
             create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm, 1);

@@ -913,6 +913,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         }
     }
 
@@ -1199,6 +1200,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         }
     }
 
@@ -1482,6 +1484,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: HoleMask::new(resolution),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         };
         let mut terrain = terrain(resolution);
         terrain.heightmap_format = HeightmapFormat::R32Float;

@@ -277,6 +277,7 @@ mod tests {
             // a populated density buffer; the empty `Vec::new()` is
             // an artefact of incomplete test fixtures elsewhere.
             detail_density: vec![0u8; (resolution * resolution) as usize],
+            normal_map: Vec::new(),
         }
     }
 

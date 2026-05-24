@@ -58,6 +58,15 @@ pub struct TerrainGpuTextures {
     pub splatmap: Texture,
     pub layer_albedo: Texture,
     pub layer_normal: Texture,
+    /// Per-tile precomputed world-space normal map (spec §5 / §11
+    /// `TERRAIN_PRECOMPUTED_NORMALS`). One array layer per tile slot,
+    /// sized like the heightmap. `Rgba8Unorm` — the vertex shader
+    /// decodes `(rgb * 2.0 - 1.0)` into a unit vector. Slots without
+    /// an uploaded `TNRM` chunk hold the zero-init bytes; the runtime
+    /// guards against that by only setting
+    /// `frame.use_precomputed_normals` when at least one tile in the
+    /// terrain has supplied normals.
+    pub terrain_normal: Texture,
     /// Capacity (max array slots) reserved at allocation time.
     pub tile_capacity: u32,
     /// Per-tile heightmap resolution (vertices per edge).
@@ -226,11 +235,37 @@ pub fn allocate_terrain_textures(
         view_formats: &[],
     });
 
+    // Precomputed per-tile world-space normal map (spec §5 / §11
+    // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer layout
+    // as the heightmap so the vertex shader's existing `tile_slot_map`
+    // doubles as the normal-map slot lookup. `Rgba8Unorm` (filterable
+    // float) so it satisfies the BGL binding 9 entry that the shader
+    // declares as `texture_2d_array<f32>`. Single mip — vertex-stage
+    // sampling never picks a level past 0 (we call
+    // `textureSampleLevel(..., 0.0)`) and the normal-derivative
+    // information that mips would carry is meaningless after the
+    // unit-vector decode step.
+    let terrain_normal = device.create_texture(&TextureDescriptor {
+        label: Some("acacia.terrain.terrain_normal"),
+        size: Extent3d {
+            width: alloc.heightmap_resolution,
+            height: alloc.heightmap_resolution,
+            depth_or_array_layers: alloc.tile_capacity,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba8Unorm,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+
     Ok(TerrainGpuTextures {
         heightmap,
         splatmap,
         layer_albedo,
         layer_normal,
+        terrain_normal,
         tile_capacity: alloc.tile_capacity,
         heightmap_resolution: alloc.heightmap_resolution,
         splatmap_resolution: alloc.splatmap_resolution,
@@ -571,6 +606,65 @@ pub fn upload_tile_splatmap(
     bytes: &[u8],
 ) -> Result<(), UploadError> {
     upload_tile_splatmap_chunk(queue, textures, slot, 0, bytes)
+}
+
+/// Upload a tile's precomputed normal map into the
+/// `terrain_normal` texture array slot. `bytes` must be RGBA8 of
+/// length `heightmap_resolution^2 * 4`; the upload always writes the
+/// whole tile (no rect path — precomputed normals are import-time
+/// data and not authored interactively).
+///
+/// Errors:
+/// - [`UploadError::SlotOutOfRange`] when `slot >= tile_capacity`.
+/// - [`UploadError::ByteCountMismatch`] when `bytes` does not match
+///   `heightmap_resolution^2 * 4`.
+pub fn upload_tile_normal_map(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    bytes: &[u8],
+) -> Result<(), UploadError> {
+    if slot >= textures.tile_capacity {
+        return Err(UploadError::SlotOutOfRange {
+            slot,
+            capacity: textures.tile_capacity,
+        });
+    }
+    let res = textures.heightmap_resolution;
+    let expected = (res as usize)
+        .saturating_mul(res as usize)
+        .saturating_mul(crate::tile_loader::NORMAL_MAP_BYTES_PER_TEXEL);
+    if bytes.len() != expected {
+        return Err(UploadError::ByteCountMismatch {
+            label: "normal_map",
+            expected,
+            actual: bytes.len(),
+        });
+    }
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &textures.terrain_normal,
+            mip_level: 0,
+            origin: wgpu::Origin3d {
+                x: 0,
+                y: 0,
+                z: slot,
+            },
+            aspect: wgpu::TextureAspect::All,
+        },
+        bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(res * crate::tile_loader::NORMAL_MAP_BYTES_PER_TEXEL as u32),
+            rows_per_image: Some(res),
+        },
+        Extent3d {
+            width: res,
+            height: res,
+            depth_or_array_layers: 1,
+        },
+    );
+    Ok(())
 }
 
 fn heightmap_texture_format(format: HeightmapFormat) -> TextureFormat {
@@ -1021,5 +1115,73 @@ mod tests {
             heightmap_texture_format(HeightmapFormat::R32Float),
             TextureFormat::R32Float
         );
+    }
+
+    // -----------------------------------------------------------------
+    // Precomputed normal map allocation + upload (spec §5 / §11)
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn allocate_creates_terrain_normal_texture_with_tile_capacity_layers() {
+        let Some((device, _queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        // Normal map sits in the same per-tile array-layer scheme as the
+        // heightmap: one slot per tile, sized like the heightmap.
+        assert_eq!(textures.terrain_normal.depth_or_array_layers(), alloc.tile_capacity);
+        assert_eq!(textures.terrain_normal.width(), alloc.heightmap_resolution);
+        assert_eq!(textures.terrain_normal.height(), alloc.heightmap_resolution);
+        assert_eq!(textures.terrain_normal.format(), TextureFormat::Rgba8Unorm);
+        // Vertex stage samples LOD 0 explicitly; reserving extra mips
+        // would just waste memory without benefiting the runtime.
+        assert_eq!(textures.terrain_normal.mip_level_count(), 1);
+    }
+
+    #[test]
+    fn upload_tile_normal_map_round_trip_on_real_adapter() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let res = alloc.heightmap_resolution;
+        let bytes = vec![0x80u8; (res * res) as usize * 4];
+        let result = upload_tile_normal_map(&queue, &textures, 0, &bytes);
+        assert!(result.is_ok(), "upload failed: {result:?}");
+    }
+
+    #[test]
+    fn upload_tile_normal_map_rejects_wrong_size() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let textures = allocate_terrain_textures(&device, default_alloc_for(&device)).unwrap();
+        let err = upload_tile_normal_map(&queue, &textures, 0, &[0u8; 7]).unwrap_err();
+        assert!(matches!(
+            err,
+            UploadError::ByteCountMismatch {
+                label: "normal_map",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn upload_tile_normal_map_rejects_out_of_range_slot() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let res = alloc.heightmap_resolution;
+        let bytes = vec![0u8; (res * res) as usize * 4];
+        let err = upload_tile_normal_map(&queue, &textures, 99, &bytes).unwrap_err();
+        assert!(matches!(err, UploadError::SlotOutOfRange { slot: 99, .. }));
     }
 }

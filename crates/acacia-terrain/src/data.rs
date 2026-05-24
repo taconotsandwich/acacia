@@ -243,6 +243,14 @@ impl Asset for TerrainData {}
 /// refined as the camera approaches. Empty when the asset pipeline did
 /// not produce mips — the GPU pipeline then runs at full resolution
 /// only (backward compatible with single-mip blobs).
+///
+/// The optional `normal_map` field carries a per-vertex world-space
+/// normal baked at import time (spec §5 "Normal Computation" + §11
+/// `TERRAIN_PRECOMPUTED_NORMALS`). Bytes are RGBA8 with the world-space
+/// XYZ packed in the RGB channels (`(rgb / 255) * 2 - 1` decodes to the
+/// `-1..=1` unit vector). Empty when the asset pipeline did not produce
+/// one — the runtime falls back to a central-difference gradient sampled
+/// in the fragment shader (backward compatible with `TNRM`-less blobs).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TerrainTileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
@@ -262,6 +270,11 @@ pub struct TerrainTileData {
     pub hole_mask: HoleMask,
     /// Per-vertex R8 density used by the future foliage system.
     pub detail_density: Vec<u8>,
+    /// Optional precomputed per-vertex world-space normal map. RGBA8
+    /// of length `heightmap_resolution * heightmap_resolution * 4` —
+    /// world XYZ packed into RGB (alpha unused, written as `0xff` by
+    /// the encoder). Empty when the import tool did not bake one.
+    pub normal_map: Vec<u8>,
 }
 
 impl TerrainTileData {

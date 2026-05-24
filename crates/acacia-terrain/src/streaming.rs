@@ -1025,6 +1025,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask: crate::hole_mask::HoleMask::new(8),
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         }
     }
 

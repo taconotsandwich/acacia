@@ -60,6 +60,7 @@ fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
             .collect(),
         hole_mask: mask,
         detail_density: (0..pixels).map(|i| i as u8).collect(),
+        normal_map: Vec::new(),
     }
 }
 

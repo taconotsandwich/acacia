@@ -35,8 +35,8 @@ use crate::components::{Terrain, TerrainTile, TexelRect, TileState};
 use crate::data::HeightmapFormat;
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::upload::{
-    upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
-    upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
+    upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_normal_map,
+    upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
 };
 
 /// ECS system that brings tile texture-array slots in sync with
@@ -96,6 +96,14 @@ struct UploadJob {
     /// Cloned out during planning so the apply pass does not need to
     /// re-borrow the tile asset while holding mutable GPU storage.
     hole_bits: Vec<u32>,
+    /// Optional precomputed RGBA8 normal map. Cloned from
+    /// `TerrainTileData::normal_map`; empty when the asset pipeline did
+    /// not bake one. The apply pass writes the bytes into the
+    /// `terrain_normal` texture array slot the first time the slot
+    /// activates and skips re-issuing the upload on subsequent ticks
+    /// (the per-slot bit in `TerrainGpuStorage::normal_map_slots`
+    /// tracks this).
+    normal_map: Vec<u8>,
     heightmap_format: HeightmapFormat,
 }
 
@@ -227,6 +235,7 @@ fn schedule_upload(
         target_mip: tile.target_mip,
         splatmaps: tile_data.splatmaps.clone(),
         hole_bits: tile_data.hole_mask.bits().to_vec(),
+        normal_map: tile_data.normal_map.clone(),
         heightmap_format: terrain_data.heightmap_format,
     });
 }
@@ -302,6 +311,11 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // Bridges the immutable-borrow upload loop with the mutable
     // bookkeeping loop further down.
     let mut mip_writes: Vec<(Entity, u32, u32)> = Vec::new();
+    // Same idea, but for normal-map uploads. Records the
+    // `(terrain_entity, slot)` pair for every job that successfully
+    // wrote a TNRM payload so the post-pass can flip the storage's
+    // per-slot bit (drives `frame.use_precomputed_normals`).
+    let mut normal_map_writes: Vec<(Entity, u32)> = Vec::new();
 
     // Run the uploads (immutable borrow of GpuStorage).
     for job in &plan.uploads {
@@ -393,6 +407,24 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 job.coord,
             );
         }
+        // Precomputed normal-map upload (spec §5 / §11
+        // `TERRAIN_PRECOMPUTED_NORMALS`). Optional asset data — when
+        // present, write it on the first activation of the slot, and
+        // skip subsequent ticks via the storage's
+        // `has_normal_map_for_slot` bit. Editor strokes do NOT update
+        // the normal map (normals are import-time only for this
+        // sub-commit); the runtime keeps using the per-fragment
+        // central-difference gradient on dirty rects until the
+        // import-tool follow-up bakes refreshed normals on stroke end.
+        if !job.normal_map.is_empty() && !storage.has_normal_map_for_slot(job.slot) {
+            match upload_tile_normal_map(queue, textures, job.slot, &job.normal_map) {
+                Ok(()) => normal_map_writes.push((job.terrain_entity, job.slot)),
+                Err(err) => tracing::warn!(
+                    "upload_active_tiles_system: normal-map upload failed for tile {:?}: {err}",
+                    job.coord,
+                ),
+            }
+        }
         let _ = job.heightmap_format;
         let _ = job.tile_entity;
     }
@@ -430,6 +462,14 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     for (terrain_entity, slot, mip) in mip_writes {
         if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.mark_heightmap_mip_uploaded(slot, mip);
+        }
+    }
+    // Same idea for normal-map uploads: mark the slot as having data
+    // so the next tick skips the redundant `write_texture` and the
+    // render feature can flip `frame.use_precomputed_normals`.
+    for (terrain_entity, slot) in normal_map_writes {
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+            storage.mark_normal_map_uploaded(slot);
         }
     }
     // Clear dirty_region on tiles that were successfully uploaded.
@@ -611,6 +651,7 @@ mod tests {
             splatmaps: Vec::new(),
             hole_mask,
             detail_density: Vec::new(),
+            normal_map: Vec::new(),
         };
         let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
         tile_handle.set_loading();
@@ -640,6 +681,237 @@ mod tests {
             job.hole_bits.len(),
             HoleMask::word_count(resolution),
             "word count must match the heightmap resolution",
+        );
+    }
+
+    /// End-to-end integration: spawn a terrain with a tile whose
+    /// `normal_map` field is populated, run the upload system, and
+    /// confirm the storage's `has_any_normal_map()` flag flips on so
+    /// the render feature switches to the precomputed-normal path.
+    /// Closes the spec §5 / §11 contract: this is the only place the
+    /// tile blob's `TNRM` payload gets routed into
+    /// `frame.use_precomputed_normals` end-to-end.
+    #[test]
+    fn upload_marks_normal_map_slot_when_tile_carries_normal_map() {
+        use crate::components::StreamingConfig;
+        use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+        use crate::hole_mask::HoleMask;
+        use acacia_core::AssetId;
+        use acacia_gpu::GpuDevice;
+        use acacia_loader::Handle;
+
+        let Some(gpu_device) = GpuDevice::new(None).ok() else {
+            eprintln!("skipping: no GpuDevice (no adapter)");
+            return;
+        };
+        let device = gpu_device.device().clone();
+        let resolution: u32 = 17;
+
+        let mut world = World::new();
+        register_components(&mut world);
+        world.insert_resource(gpu_device);
+
+        let terrain_data = TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let terrain_handle = Handle::<TerrainData>::new(AssetId::new());
+        terrain_handle.set_loading();
+        terrain_handle.set_loaded(terrain_data);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: terrain_handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 64.0,
+                world_origin_xz: glam::Vec2::ZERO,
+                streaming_config: StreamingConfig::default(),
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+            },
+        );
+
+        let alloc = crate::upload::TerrainGpuAllocation {
+            tile_capacity: 4,
+            heightmap_resolution: resolution,
+            splatmap_resolution: resolution,
+            layer_resolution: 64,
+            layer_capacity: 4,
+            heightmap_format: HeightmapFormat::R32Float,
+            heightmap_mip_levels: 1,
+        };
+        let textures = crate::upload::allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        world.add_component(terrain_entity, storage);
+
+        // Tile data with a non-empty normal map. Exact bytes don't
+        // matter — the test only checks the upload-side bookkeeping
+        // flag, not the GPU readback.
+        let pixels = (resolution * resolution) as usize;
+        let tile_data = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: vec![0u8; pixels * 4], // R32Float
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+            normal_map: vec![0x80u8; pixels * 4],
+        };
+        let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+        tile_handle.set_loading();
+        tile_handle.set_loaded(tile_data);
+        let tile_entity = world.spawn();
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                state: TileState::Active,
+                coord: UVec2::ZERO,
+                tile_data: Some(tile_handle),
+                dirty_region: None,
+                pending_collider_rebuild: false,
+                target_mip: 0,
+            },
+        );
+        world.add_component(tile_entity, Parent(terrain_entity));
+
+        // Pre-condition: storage has no normal maps yet.
+        assert!(!world
+            .get_component::<TerrainGpuStorage>(terrain_entity)
+            .unwrap()
+            .has_any_normal_map());
+
+        upload_active_tiles_system(&mut world);
+
+        // Post-condition: the slot now reports a normal map, which
+        // the render feature reads to set `use_precomputed_normals`.
+        let storage = world
+            .get_component::<TerrainGpuStorage>(terrain_entity)
+            .unwrap();
+        assert!(
+            storage.has_any_normal_map(),
+            "uploading a tile with non-empty normal_map must flip the flag",
+        );
+        let slot = storage.slot_for(UVec2::ZERO).unwrap();
+        assert!(storage.has_normal_map_for_slot(slot));
+    }
+
+    /// Companion test: a tile WITHOUT a normal map must NOT set the
+    /// flag (preserves backward compat with legacy `TNRM`-less blobs).
+    #[test]
+    fn upload_leaves_flag_off_for_tile_without_normal_map() {
+        use crate::components::StreamingConfig;
+        use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+        use crate::hole_mask::HoleMask;
+        use acacia_core::AssetId;
+        use acacia_gpu::GpuDevice;
+        use acacia_loader::Handle;
+
+        let Some(gpu_device) = GpuDevice::new(None).ok() else {
+            eprintln!("skipping: no GpuDevice (no adapter)");
+            return;
+        };
+        let device = gpu_device.device().clone();
+        let resolution: u32 = 17;
+
+        let mut world = World::new();
+        register_components(&mut world);
+        world.insert_resource(gpu_device);
+
+        let terrain_data = TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let terrain_handle = Handle::<TerrainData>::new(AssetId::new());
+        terrain_handle.set_loading();
+        terrain_handle.set_loaded(terrain_data);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: terrain_handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 64.0,
+                world_origin_xz: glam::Vec2::ZERO,
+                streaming_config: StreamingConfig::default(),
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+            },
+        );
+        let alloc = crate::upload::TerrainGpuAllocation {
+            tile_capacity: 4,
+            heightmap_resolution: resolution,
+            splatmap_resolution: resolution,
+            layer_resolution: 64,
+            layer_capacity: 4,
+            heightmap_format: HeightmapFormat::R32Float,
+            heightmap_mip_levels: 1,
+        };
+        let textures = crate::upload::allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        world.add_component(terrain_entity, storage);
+
+        let pixels = (resolution * resolution) as usize;
+        let tile_data = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: vec![0u8; pixels * 4],
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+            normal_map: Vec::new(), // intentionally empty
+        };
+        let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+        tile_handle.set_loading();
+        tile_handle.set_loaded(tile_data);
+        let tile_entity = world.spawn();
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                state: TileState::Active,
+                coord: UVec2::ZERO,
+                tile_data: Some(tile_handle),
+                dirty_region: None,
+                pending_collider_rebuild: false,
+                target_mip: 0,
+            },
+        );
+        world.add_component(tile_entity, Parent(terrain_entity));
+
+        upload_active_tiles_system(&mut world);
+
+        let storage = world
+            .get_component::<TerrainGpuStorage>(terrain_entity)
+            .unwrap();
+        assert!(
+            !storage.has_any_normal_map(),
+            "legacy tile (no normal_map) must NOT set the flag",
         );
     }
 

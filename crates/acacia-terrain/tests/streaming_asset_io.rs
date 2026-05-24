@@ -56,6 +56,7 @@ fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
         splatmaps: Vec::new(),
         hole_mask: HoleMask::new(resolution),
         detail_density: vec![0u8; pixels],
+        normal_map: Vec::new(),
     };
     encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode flat tile")
 }

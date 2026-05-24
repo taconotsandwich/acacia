@@ -340,6 +340,7 @@ mod tests {
                 .collect(),
             hole_mask: HoleMask::new(resolution),
             detail_density: vec![0u8; pixels],
+            normal_map: Vec::new(),
         }
     }
 

@@ -43,6 +43,7 @@ fn flat_tile(resolution: u32, coord: UVec2) -> TerrainTileData {
         splatmaps: Vec::new(),
         hole_mask: HoleMask::new(resolution),
         detail_density: Vec::new(),
+        normal_map: Vec::new(),
     }
 }
 

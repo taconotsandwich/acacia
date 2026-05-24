@@ -113,6 +113,14 @@ pub struct TerrainGpuStorage {
     /// `hole_mask_buffer`. Sized for the current allocation's
     /// `heightmap_resolution`; recomputed on `replace_with`.
     hole_mask_words_per_slot: u32,
+    /// Slots that have had a precomputed normal map uploaded into the
+    /// `terrain_normal` texture array. Tracks the data on a per-slot
+    /// basis so the render feature can decide whether to set
+    /// `frame.use_precomputed_normals = 1` (any slot present) or fall
+    /// back to the central-difference path. Cleared on
+    /// `release_slot` so the next occupant starts fresh, and on
+    /// `replace_with` because the texture array is reallocated.
+    normal_map_slots: std::collections::HashSet<u32>,
     /// Last allocation parameters; used for staleness detection.
     last_alloc: Option<TerrainGpuAllocation>,
 }
@@ -182,6 +190,10 @@ impl TerrainGpuStorage {
         let slot = self.tile_slots.remove(&coord);
         if let Some(s) = slot {
             self.uploaded_heightmap_mip.remove(&s);
+            // The next occupant of this slot may not carry a normal
+            // map; drop the marker so `has_any_normal_map` stays
+            // accurate.
+            self.normal_map_slots.remove(&s);
         }
         slot
     }
@@ -216,6 +228,10 @@ impl TerrainGpuStorage {
         self.uploaded_layer_textures.clear();
         // Mip bookkeeping is per-slot and stale across reallocations.
         self.uploaded_heightmap_mip.clear();
+        // Same reasoning for normal-map bookkeeping: the underlying
+        // texture array was just rebuilt with fresh storage, so any
+        // previously-tracked slot data is gone.
+        self.normal_map_slots.clear();
         // Reallocate the slot map next time `rebuild_slot_map`
         // fires; the texture array's slot space changed so any
         // cached entries are stale.
@@ -262,6 +278,31 @@ impl TerrainGpuStorage {
     /// `release_slot` so a future occupant starts fresh.
     pub fn clear_heightmap_mip(&mut self, slot: u32) {
         self.uploaded_heightmap_mip.remove(&slot);
+    }
+
+    /// `true` when at least one tile slot has a precomputed normal map
+    /// uploaded into the `terrain_normal` texture. The render feature
+    /// uses this to set `frame.use_precomputed_normals = 1` only when
+    /// the variant has data to consume — otherwise the central-
+    /// difference path keeps producing consistent normals across all
+    /// fragments.
+    pub fn has_any_normal_map(&self) -> bool {
+        !self.normal_map_slots.is_empty()
+    }
+
+    /// Record that `slot` now contains an uploaded normal map. The
+    /// upload system calls this after a successful
+    /// [`crate::upload::upload_tile_normal_map`] so a future
+    /// `has_any_normal_map()` check returns `true`.
+    pub fn mark_normal_map_uploaded(&mut self, slot: u32) {
+        self.normal_map_slots.insert(slot);
+    }
+
+    /// Returns whether the named slot currently has a normal map
+    /// uploaded. Used by the upload system to skip re-issuing a
+    /// `write_texture` for slots that already have data.
+    pub fn has_normal_map_for_slot(&self, slot: u32) -> bool {
+        self.normal_map_slots.contains(&slot)
     }
 
     /// Returns the GPU slot-map buffer the vertex shader reads to
@@ -926,6 +967,73 @@ mod tests {
         };
         let err = storage.write_hole_mask_slot(&queue, 0, &[]).unwrap_err();
         assert!(matches!(err, HoleMaskUploadError::NotAllocated));
+    }
+
+    // -------------------------------------------------------------
+    // Normal-map bookkeeping (spec §5 / §11)
+    // -------------------------------------------------------------
+
+    #[test]
+    fn fresh_storage_has_no_normal_maps_uploaded() {
+        let storage = TerrainGpuStorage::new();
+        assert!(!storage.has_any_normal_map());
+        assert!(!storage.has_normal_map_for_slot(0));
+    }
+
+    #[test]
+    fn mark_normal_map_uploaded_tracks_per_slot() {
+        let mut storage = TerrainGpuStorage::new();
+        storage.mark_normal_map_uploaded(3);
+        assert!(storage.has_any_normal_map());
+        assert!(storage.has_normal_map_for_slot(3));
+        assert!(!storage.has_normal_map_for_slot(0));
+        storage.mark_normal_map_uploaded(0);
+        assert!(storage.has_normal_map_for_slot(0));
+    }
+
+    #[test]
+    fn release_slot_clears_normal_map_marker() {
+        // The render feature drives `frame.use_precomputed_normals`
+        // off `has_any_normal_map()`, so the marker MUST drop when
+        // the slot evicts — otherwise an unloaded slot would still
+        // report normals while its `terrain_normal` layer holds
+        // stale (or about-to-be-overwritten) data.
+        let Some(device) = try_device() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let alloc = dummy_alloc(HeightmapFormat::R32Float);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        let slot = storage.assign_slot(UVec2::new(0, 0)).unwrap();
+        storage.mark_normal_map_uploaded(slot);
+        assert!(storage.has_any_normal_map());
+        storage.release_slot(UVec2::new(0, 0));
+        assert!(
+            !storage.has_any_normal_map(),
+            "release_slot must drop the per-slot normal-map marker",
+        );
+    }
+
+    #[test]
+    fn replace_with_clears_normal_map_markers() {
+        let Some(device) = try_device() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let alloc = dummy_alloc(HeightmapFormat::R32Float);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        storage.mark_normal_map_uploaded(2);
+        assert!(storage.has_any_normal_map());
+        // Hot-reload of the underlying allocation must reset state —
+        // the new texture array starts empty so legacy markers would
+        // lie about what's GPU-resident.
+        let textures2 = allocate_terrain_textures(&device, alloc).unwrap();
+        storage.replace_with(textures2, alloc);
+        assert!(!storage.has_any_normal_map());
     }
 
     fn try_device() -> Option<wgpu::Device> {
