@@ -28,6 +28,7 @@ use wgpu::{
     TextureUsages, TextureViewDimension,
 };
 
+use crate::components::TexelRect;
 use crate::data::HeightmapFormat;
 
 /// GPU resources for a single terrain's tile texture arrays.
@@ -232,6 +233,156 @@ pub fn upload_tile_heightmap(
         },
     );
     Ok(())
+}
+
+/// Upload only the rectangular sub-region `rect` of a tile's
+/// heightmap, slicing it out of the row-major `full_bytes` buffer.
+///
+/// `full_bytes` must be the entire tile heightmap (exactly
+/// `resolution * resolution * bytes_per_texel` bytes); the helper
+/// extracts the `rect`-bounded rows and uploads a partial
+/// `write_texture` covering only those texels. Used by the
+/// authoring path so painting a small brush stroke does not
+/// re-upload an entire 1025×1025 tile.
+///
+/// `rect` is clipped against the tile resolution; if the clipped
+/// rect is empty the upload short-circuits and returns `Ok(())`
+/// with no GPU work.
+pub fn upload_tile_heightmap_rect(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    rect: TexelRect,
+    full_bytes: &[u8],
+) -> Result<(), UploadError> {
+    if slot >= textures.tile_capacity {
+        return Err(UploadError::SlotOutOfRange {
+            slot,
+            capacity: textures.tile_capacity,
+        });
+    }
+    let res = textures.heightmap_resolution;
+    let bpt = textures.heightmap_format.bytes_per_texel();
+    let expected = (res as usize)
+        .saturating_mul(res as usize)
+        .saturating_mul(bpt);
+    if full_bytes.len() != expected {
+        return Err(UploadError::ByteCountMismatch {
+            label: "heightmap",
+            expected,
+            actual: full_bytes.len(),
+        });
+    }
+    let clipped = rect.clip_to(res);
+    if clipped.is_empty() {
+        return Ok(());
+    }
+    let packed = pack_rect_rows(full_bytes, res, bpt as u32, clipped);
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &textures.heightmap,
+            mip_level: 0,
+            origin: wgpu::Origin3d {
+                x: clipped.x,
+                y: clipped.y,
+                z: slot,
+            },
+            aspect: wgpu::TextureAspect::All,
+        },
+        &packed,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(clipped.width * bpt as u32),
+            rows_per_image: Some(clipped.height),
+        },
+        Extent3d {
+            width: clipped.width,
+            height: clipped.height,
+            depth_or_array_layers: 1,
+        },
+    );
+    Ok(())
+}
+
+/// Upload only the rectangular sub-region `rect` of a tile's
+/// splatmap (RGBA8) into the splatmap array slot. See
+/// [`upload_tile_heightmap_rect`] for the row-slicing contract.
+pub fn upload_tile_splatmap_rect(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    rect: TexelRect,
+    full_bytes: &[u8],
+) -> Result<(), UploadError> {
+    if slot >= textures.tile_capacity {
+        return Err(UploadError::SlotOutOfRange {
+            slot,
+            capacity: textures.tile_capacity,
+        });
+    }
+    let res = textures.splatmap_resolution;
+    let expected = (res as usize)
+        .saturating_mul(res as usize)
+        .saturating_mul(4);
+    if full_bytes.len() != expected {
+        return Err(UploadError::ByteCountMismatch {
+            label: "splatmap",
+            expected,
+            actual: full_bytes.len(),
+        });
+    }
+    let clipped = rect.clip_to(res);
+    if clipped.is_empty() {
+        return Ok(());
+    }
+    let packed = pack_rect_rows(full_bytes, res, 4, clipped);
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &textures.splatmap,
+            mip_level: 0,
+            origin: wgpu::Origin3d {
+                x: clipped.x,
+                y: clipped.y,
+                z: slot,
+            },
+            aspect: wgpu::TextureAspect::All,
+        },
+        &packed,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(clipped.width * 4),
+            rows_per_image: Some(clipped.height),
+        },
+        Extent3d {
+            width: clipped.width,
+            height: clipped.height,
+            depth_or_array_layers: 1,
+        },
+    );
+    Ok(())
+}
+
+/// Extract the `rect`-bounded rows from a row-major
+/// `full_resolution × full_resolution` texel buffer and pack them
+/// contiguously (`rect.width * bytes_per_texel` per row). Used by
+/// the rect-bounded upload helpers to produce a `write_texture`
+/// payload that exactly matches the partial-region extent.
+fn pack_rect_rows(
+    full_bytes: &[u8],
+    full_resolution: u32,
+    bytes_per_texel: u32,
+    rect: TexelRect,
+) -> Vec<u8> {
+    let src_row_bytes = (full_resolution as usize) * (bytes_per_texel as usize);
+    let dst_row_bytes = (rect.width as usize) * (bytes_per_texel as usize);
+    let mut packed = Vec::with_capacity(dst_row_bytes * (rect.height as usize));
+    for y in rect.y..rect.y_end() {
+        let row_start =
+            (y as usize) * src_row_bytes + (rect.x as usize) * (bytes_per_texel as usize);
+        let row_end = row_start + dst_row_bytes;
+        packed.extend_from_slice(&full_bytes[row_start..row_end]);
+    }
+    packed
 }
 
 /// Upload a single tile's splatmap (RGBA8) into the splatmap array slot.
@@ -462,6 +613,127 @@ mod tests {
         let bytes = vec![0xccu8; (33 * 33 * 4) as usize];
         let result = upload_tile_splatmap(&queue, &textures, 1, &bytes);
         assert!(result.is_ok(), "upload failed: {result:?}");
+    }
+
+    #[test]
+    fn upload_heightmap_rect_at_corner_on_real_adapter() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let bytes = vec![0x42u8; (33 * 33) as usize * bpt];
+        // 4x4 rect at (5, 7).
+        let rect = TexelRect::new(5, 7, 4, 4);
+        let result = upload_tile_heightmap_rect(&queue, &textures, 0, rect, &bytes);
+        assert!(result.is_ok(), "rect upload failed: {result:?}");
+    }
+
+    #[test]
+    fn upload_heightmap_rect_full_tile_matches_full_upload() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let bytes = vec![0x42u8; (33 * 33) as usize * bpt];
+        // Full-tile rect = same upload extent as the full path.
+        let rect = TexelRect::full(33);
+        assert!(upload_tile_heightmap_rect(&queue, &textures, 0, rect, &bytes).is_ok());
+    }
+
+    #[test]
+    fn upload_heightmap_rect_empty_short_circuits_ok() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let bytes = vec![0u8; (33 * 33) as usize * bpt];
+        // Empty rect -> no GPU work.
+        assert!(upload_tile_heightmap_rect(&queue, &textures, 0, TexelRect::EMPTY, &bytes).is_ok());
+        // Rect entirely outside resolution -> clips to empty -> ok.
+        let oob = TexelRect::new(100, 100, 5, 5);
+        assert!(upload_tile_heightmap_rect(&queue, &textures, 0, oob, &bytes).is_ok());
+    }
+
+    #[test]
+    fn upload_heightmap_rect_rejects_out_of_range_slot() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let alloc = default_alloc_for(&device);
+        let bpt = alloc.heightmap_format.bytes_per_texel();
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let bytes = vec![0u8; (33 * 33) as usize * bpt];
+        let rect = TexelRect::new(0, 0, 4, 4);
+        let err = upload_tile_heightmap_rect(&queue, &textures, 99, rect, &bytes).unwrap_err();
+        assert!(matches!(err, UploadError::SlotOutOfRange { slot: 99, .. }));
+    }
+
+    #[test]
+    fn upload_heightmap_rect_rejects_wrong_full_byte_count() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let textures = allocate_terrain_textures(&device, default_alloc_for(&device)).unwrap();
+        // Pass a heightmap shorter than the full tile would need.
+        let bytes = vec![0u8; 7];
+        let rect = TexelRect::new(0, 0, 4, 4);
+        let err = upload_tile_heightmap_rect(&queue, &textures, 0, rect, &bytes).unwrap_err();
+        assert!(matches!(
+            err,
+            UploadError::ByteCountMismatch {
+                label: "heightmap",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn upload_splatmap_rect_round_trip_on_real_adapter() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let textures = allocate_terrain_textures(&device, default_alloc_for(&device)).unwrap();
+        let bytes = vec![0xccu8; (33 * 33 * 4) as usize];
+        let rect = TexelRect::new(1, 2, 8, 6);
+        let result = upload_tile_splatmap_rect(&queue, &textures, 1, rect, &bytes);
+        assert!(result.is_ok(), "splatmap rect upload failed: {result:?}");
+    }
+
+    #[test]
+    fn pack_rect_rows_extracts_contiguous_payload() {
+        // 4x4 source, 1 byte per texel. Identifiable pattern so we
+        // can verify the extracted rect is row-major and correctly
+        // offset.
+        let src: Vec<u8> = (0..16).collect();
+        // Rect (1, 1, 2, 2) -> texels at (1,1), (2,1), (1,2), (2,2)
+        // = src[5], src[6], src[9], src[10] = 5, 6, 9, 10.
+        let rect = TexelRect::new(1, 1, 2, 2);
+        let packed = pack_rect_rows(&src, 4, 1, rect);
+        assert_eq!(packed, vec![5, 6, 9, 10]);
+    }
+
+    #[test]
+    fn pack_rect_rows_respects_bytes_per_texel() {
+        // 3x3 source, 2 bytes per texel — emulate R16. Each texel
+        // is two bytes; rect (1, 0, 2, 2) covers texels (1, 0),
+        // (2, 0), (1, 1), (2, 1). Byte offsets: 2-3, 4-5, 8-9,
+        // 10-11. So packed payload is [2, 3, 4, 5, 8, 9, 10, 11].
+        let src: Vec<u8> = (0..18).collect();
+        let rect = TexelRect::new(1, 0, 2, 2);
+        let packed = pack_rect_rows(&src, 3, 2, rect);
+        assert_eq!(packed, vec![2, 3, 4, 5, 8, 9, 10, 11]);
     }
 
     // -----------------------------------------------------------------

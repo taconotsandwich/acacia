@@ -34,7 +34,10 @@ use glam::UVec2;
 use crate::components::{Terrain, TerrainTile, TexelRect, TileState};
 use crate::data::HeightmapFormat;
 use crate::gpu_storage::TerrainGpuStorage;
-use crate::upload::{upload_tile_heightmap, upload_tile_splatmap};
+use crate::upload::{
+    upload_tile_heightmap, upload_tile_heightmap_rect, upload_tile_splatmap,
+    upload_tile_splatmap_rect,
+};
 
 /// ECS system that brings tile texture-array slots in sync with
 /// the [`TileState`] machine.
@@ -260,16 +263,21 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         let Some(textures) = storage.textures() else {
             continue;
         };
-        // Heightmap upload — full or partial.
-        match upload_tile_heightmap(queue, textures, job.slot, &job.heightmap) {
-            Ok(()) => {}
-            Err(err) => {
-                tracing::warn!(
-                    "upload_active_tiles_system: heightmap upload failed for tile {:?}: {err}",
-                    job.coord,
-                );
-                continue;
-            }
+        // Heightmap upload — full when this is the first time the
+        // tile has occupied a slot (no `dirty_region` set yet on the
+        // first activation), partial when an authoring stroke has
+        // marked a sub-rect dirty.
+        let result = if let Some(rect) = job.dirty_region {
+            upload_tile_heightmap_rect(queue, textures, job.slot, rect, &job.heightmap)
+        } else {
+            upload_tile_heightmap(queue, textures, job.slot, &job.heightmap)
+        };
+        if let Err(err) = result {
+            tracing::warn!(
+                "upload_active_tiles_system: heightmap upload failed for tile {:?}: {err}",
+                job.coord,
+            );
+            continue;
         }
         // Splatmap upload. The spec packs up to 4 splatmap chunks
         // (4 layers each) per tile; iterate them.
@@ -288,19 +296,18 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 );
                 break;
             }
-            match upload_tile_splatmap(queue, textures, job.slot, chunk) {
-                Ok(()) => {}
-                Err(err) => {
-                    tracing::warn!(
-                        "upload_active_tiles_system: splatmap upload failed for tile {:?}: {err}",
-                        job.coord,
-                    );
-                }
+            let splat_result = if let Some(rect) = job.dirty_region {
+                upload_tile_splatmap_rect(queue, textures, job.slot, rect, chunk)
+            } else {
+                upload_tile_splatmap(queue, textures, job.slot, chunk)
+            };
+            if let Err(err) = splat_result {
+                tracing::warn!(
+                    "upload_active_tiles_system: splatmap upload failed for tile {:?}: {err}",
+                    job.coord,
+                );
             }
         }
-        // Suppress unused-field warning until partial-upload path
-        // is implemented in upload.rs.
-        let _ = job.dirty_region;
         let _ = job.heightmap_format;
         let _ = job.tile_entity;
     }
