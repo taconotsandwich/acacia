@@ -37,7 +37,7 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_terrain::{
-    is_hole_at_world_xz, sample_normal_world_xz, sample_splat_world_xz,
+    is_hole_at_world_xz, raycast_terrain, sample_normal_world_xz, sample_splat_world_xz,
     sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TileSampleData,
     TileSplatSample, TileState, HOLE_SENTINEL_HEIGHT,
 };
@@ -264,6 +264,138 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
         std::ptr::copy_nonoverlapping(weights.as_ptr(), out_weights, n);
     }
     n as i32
+}
+
+/// Cast a ray against the terrain. On hit, writes the world-space
+/// hit position into `out_hit_*`, the surface normal into
+/// `out_normal_*`, and the ray distance into `out_distance`. Returns
+/// `1` on hit, `0` on miss, `-1` on error (dead entity, no
+/// `Terrain`, invalid inputs).
+///
+/// `direction` does not need to be normalised; the function
+/// normalises internally so `max_distance` is in world metres.
+/// `step_size` controls the stepped-intersection granularity —
+/// pass `tile_world_size / heightmap_resolution` (the per-vertex
+/// spacing) for the spec default. Smaller values are more accurate
+/// but cost more samples; larger values can skip past thin
+/// terrain features.
+///
+/// # Safety
+///
+/// All `out_*` pointers must each point to one writable `f32` when
+/// non-null. Pass null for outputs you don't need (e.g. `out_distance`
+/// when only the hit position matters).
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_terrain_raycast(
+    entity: FfiEntity,
+    origin_x: f32,
+    origin_y: f32,
+    origin_z: f32,
+    direction_x: f32,
+    direction_y: f32,
+    direction_z: f32,
+    max_distance: f32,
+    step_size: f32,
+    out_hit_x: *mut f32,
+    out_hit_y: *mut f32,
+    out_hit_z: *mut f32,
+    out_normal_x: *mut f32,
+    out_normal_y: *mut f32,
+    out_normal_z: *mut f32,
+    out_distance: *mut f32,
+) -> i32 {
+    // Three-valued result: Err(code) bubbles up as -1, Ok(None) =
+    // miss, Ok(Some(hit)) = hit. The closure separates "bad input
+    // / dead entity" from "valid query that returned no hit" so the
+    // FFI status code matches the C# `Terrain.Raycast` contract.
+    let result: Option<Result<Option<(glam::Vec3, glam::Vec3, f32)>, i32>> = with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return Err(-1);
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+            return Err(-1);
+        };
+        let Some(terrain_data) = terrain.terrain_data.get() else {
+            return Err(-1);
+        };
+        let active_tiles = collect_active_tile_data(world, e);
+        // Translate the ray origin into terrain-local space; the
+        // direction is unchanged.
+        let local_origin = glam::Vec3::new(
+            origin_x - terrain.world_origin_xz.x,
+            origin_y,
+            origin_z - terrain.world_origin_xz.y,
+        );
+        let dir = glam::Vec3::new(direction_x, direction_y, direction_z);
+        let hit = raycast_terrain(
+            terrain.grid_size,
+            terrain.tile_world_size,
+            terrain_data.height_range,
+            local_origin,
+            dir,
+            max_distance,
+            step_size,
+            |coord| {
+                let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
+                Some(TileSampleData {
+                    heightmap: &tile.1.heightmap,
+                    format: terrain_data.heightmap_format,
+                    hole_mask: Some(&tile.1.hole_mask),
+                    resolution: terrain_data.heightmap_resolution,
+                })
+            },
+        );
+        Ok(hit.map(|hit| {
+            (
+                glam::Vec3::new(
+                    hit.position.x + terrain.world_origin_xz.x,
+                    hit.position.y,
+                    hit.position.z + terrain.world_origin_xz.y,
+                ),
+                hit.normal,
+                hit.distance,
+            )
+        }))
+    });
+    let result = match result {
+        Some(inner) => inner,
+        None => {
+            set_last_error("no world pointer set");
+            return -1;
+        }
+    };
+    match result {
+        Err(code) => code,
+        Ok(Some((pos, normal, dist))) => {
+            unsafe {
+                if !out_hit_x.is_null() {
+                    *out_hit_x = pos.x;
+                }
+                if !out_hit_y.is_null() {
+                    *out_hit_y = pos.y;
+                }
+                if !out_hit_z.is_null() {
+                    *out_hit_z = pos.z;
+                }
+                if !out_normal_x.is_null() {
+                    *out_normal_x = normal.x;
+                }
+                if !out_normal_y.is_null() {
+                    *out_normal_y = normal.y;
+                }
+                if !out_normal_z.is_null() {
+                    *out_normal_z = normal.z;
+                }
+                if !out_distance.is_null() {
+                    *out_distance = dist;
+                }
+            }
+            1
+        }
+        Ok(None) => 0,
+    }
 }
 
 /// Walk children to collect active tile splatmap chunks. Used by
@@ -839,6 +971,109 @@ mod tests {
         for w in buf {
             assert_eq!(w, 0.0);
         }
+    }
+
+    #[test]
+    fn raycast_downward_into_flat_tile_hits() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let mut hx = 0.0_f32;
+        let mut hy = 0.0_f32;
+        let mut hz = 0.0_f32;
+        let mut nx = 0.0_f32;
+        let mut ny = 0.0_f32;
+        let mut nz = 0.0_f32;
+        let mut dist = 0.0_f32;
+        let result = unsafe {
+            acacia_terrain_raycast(
+                entity,
+                2.0,
+                100.0,
+                2.0,
+                0.0,
+                -1.0,
+                0.0,
+                200.0,
+                0.5,
+                &mut hx as *mut f32,
+                &mut hy as *mut f32,
+                &mut hz as *mut f32,
+                &mut nx as *mut f32,
+                &mut ny as *mut f32,
+                &mut nz as *mut f32,
+                &mut dist as *mut f32,
+            )
+        };
+        assert_eq!(result, 1, "ray should hit the flat tile");
+        // Flat-tile midpoint is ~50 (range 0..100, value 0x8000 ~ 0.5).
+        assert!((hy - 50.0).abs() < 1.0, "hit y ~50, got {hy}");
+        assert!((ny - 1.0).abs() < 0.1, "normal should be up, got {ny}");
+        // Distance from y=100 to y=50 ~ 50.
+        assert!((dist - 50.0).abs() < 1.0, "distance ~50, got {dist}");
+    }
+
+    #[test]
+    fn raycast_upward_miss_returns_zero() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let result = unsafe {
+            acacia_terrain_raycast(
+                entity,
+                2.0,
+                -100.0,
+                2.0,
+                0.0,
+                1.0,
+                0.0,
+                200.0,
+                0.5,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(result, 0, "upward ray from below should miss");
+    }
+
+    #[test]
+    fn raycast_dead_entity_returns_error() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(Entity::new(99_999, 1));
+        let result = unsafe {
+            acacia_terrain_raycast(
+                entity,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                -1.0,
+                0.0,
+                100.0,
+                0.5,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(result, -1);
     }
 
     #[test]

@@ -91,9 +91,10 @@ pub use physics::{
 };
 pub use plugin::TerrainPlugin;
 pub use query::{
-    is_hole_at_world_xz, sample_height_bilinear, sample_height_nearest, sample_height_with_holes,
-    sample_normal_central_difference, sample_normal_world_xz, sample_splat_world_xz,
-    sample_terrain_height_world_xz, TileSampleData, TileSplatSample,
+    is_hole_at_world_xz, raycast_terrain, sample_height_bilinear, sample_height_nearest,
+    sample_height_with_holes, sample_normal_central_difference, sample_normal_world_xz,
+    sample_splat_world_xz, sample_terrain_height_world_xz, TerrainRaycastHit, TileSampleData,
+    TileSplatSample,
 };
 pub use render::{
     resources as render_resource_names, TerrainDebugLodFeature, TerrainGBufferFeature,

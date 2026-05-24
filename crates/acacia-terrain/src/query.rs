@@ -493,6 +493,166 @@ pub struct TileSplatSample<'a> {
     pub resolution: u32,
 }
 
+/// Result of a terrain raycast — see [`raycast_terrain`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TerrainRaycastHit {
+    /// World-space position the ray pierced the terrain.
+    pub position: Vec3,
+    /// Terrain surface normal at the hit point.
+    pub normal: Vec3,
+    /// Distance from the ray origin to the hit point.
+    pub distance: f32,
+}
+
+/// CPU-side terrain raycast. Walks the ray in steps of `step_size`
+/// metres (default suggestion: `tile_world_size / heightmap_resolution`,
+/// the per-vertex spacing) and returns the first step at which the
+/// ray's Y coordinate dips below the bilinear-sampled terrain
+/// height under it. Linearly interpolates the previous + current
+/// step to refine the hit point to sub-step precision.
+///
+/// Returns `None` when:
+/// - The ray points straight up (`direction.y >= 0` and the ray
+///   origin is already above the terrain).
+/// - The ray exits the terrain footprint before hitting anything.
+/// - The walk reaches `max_distance` without intersecting.
+/// - The terrain footprint is degenerate (`grid_size.x == 0`, etc.).
+///
+/// `direction` does not need to be normalised; the function
+/// normalises internally so `max_distance` is in world metres.
+///
+/// **Performance**: this is a simple stepped intersection, O(N) in
+/// `max_distance / step_size`. For real-time character physics
+/// (200 metres at 0.5 m steps = 400 samples) this lands inside a
+/// frame budget; for batch queries (AI line-of-sight at 10 km)
+/// consider a DDA over tile coords + per-tile heightmap traversal,
+/// landing in a future commit.
+///
+/// Spec §12 "C# API" / `Terrain.Raycast(origin, direction,
+/// maxDistance, out hitPoint, out hitNormal)`.
+pub fn raycast_terrain<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    height_range: (f32, f32),
+    ray_origin: Vec3,
+    ray_direction: Vec3,
+    max_distance: f32,
+    step_size: f32,
+    tile_lookup: F,
+) -> Option<TerrainRaycastHit>
+where
+    F: Fn(UVec2) -> Option<TileSampleData<'a>>,
+{
+    if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
+        return None;
+    }
+    if grid_size.x == 0 || grid_size.y == 0 {
+        return None;
+    }
+    if !max_distance.is_finite() || max_distance <= 0.0 {
+        return None;
+    }
+    if !step_size.is_finite() || step_size <= 0.0 {
+        return None;
+    }
+    if !ray_origin.is_finite() || !ray_direction.is_finite() {
+        return None;
+    }
+    let dir = ray_direction.normalize_or_zero();
+    if dir.length_squared() < 1e-8 {
+        return None;
+    }
+
+    // Sample at every step in `[0, max_distance]`. Track the
+    // previous (distance, ray_y, terrain_y) so we can bracket the
+    // first crossing.
+    let mut prev_t = 0.0_f32;
+    let mut prev_above: Option<bool> = None;
+    let mut prev_ray_y = ray_origin.y;
+    let mut prev_terrain_y = sample_at(
+        grid_size,
+        tile_world_size,
+        height_range,
+        ray_origin,
+        &tile_lookup,
+    );
+
+    let mut t = step_size;
+    while t <= max_distance {
+        let pos = ray_origin + dir * t;
+        let terrain_y = sample_at(grid_size, tile_world_size, height_range, pos, &tile_lookup);
+        // Skip samples that land on a hole / OOB — the ray
+        // continues stepping rather than reporting a hit on the
+        // sentinel value.
+        if terrain_y == HOLE_SENTINEL_HEIGHT {
+            prev_t = t;
+            prev_ray_y = pos.y;
+            prev_terrain_y = terrain_y;
+            prev_above = None;
+            t += step_size;
+            continue;
+        }
+        let ray_y = pos.y;
+        let above_now = ray_y > terrain_y;
+        if let Some(above_prev) = prev_above {
+            if above_prev && !above_now {
+                // Crossing: interpolate between prev and current
+                // step. The fraction is where ray_y - terrain_y
+                // crosses zero across the segment.
+                let prev_gap = prev_ray_y - prev_terrain_y;
+                let curr_gap = ray_y - terrain_y;
+                let denom = prev_gap - curr_gap;
+                let alpha = if denom.abs() > 1e-6 {
+                    (prev_gap / denom).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                let hit_t = prev_t + alpha * (t - prev_t);
+                let hit_pos = ray_origin + dir * hit_t;
+                let normal = sample_normal_world_xz(
+                    grid_size,
+                    tile_world_size,
+                    height_range,
+                    (hit_pos.x, hit_pos.z),
+                    |coord| tile_lookup(coord),
+                );
+                return Some(TerrainRaycastHit {
+                    position: Vec3::new(hit_pos.x, terrain_y, hit_pos.z),
+                    normal,
+                    distance: hit_t,
+                });
+            }
+        }
+        prev_t = t;
+        prev_above = Some(above_now);
+        prev_ray_y = ray_y;
+        prev_terrain_y = terrain_y;
+        t += step_size;
+    }
+    None
+}
+
+/// Single-shot bilinear height sample at a world-space `Vec3` point
+/// (ignoring Y). Helper for the raycast walker.
+fn sample_at<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    height_range: (f32, f32),
+    pos: Vec3,
+    tile_lookup: &F,
+) -> f32
+where
+    F: Fn(UVec2) -> Option<TileSampleData<'a>>,
+{
+    sample_terrain_height_world_xz(
+        grid_size,
+        tile_world_size,
+        height_range,
+        (pos.x, pos.z),
+        |coord| tile_lookup(coord),
+    )
+}
+
 /// Compute a surface normal at vertex `(x, y)` from the heightmap's
 /// central-difference gradient. Edge vertices use a one-sided
 /// difference. `tile_world_size` is the tile's full extent in metres
@@ -1287,5 +1447,185 @@ mod tests {
     fn sample_splat_world_xz_out_of_bounds_returns_all_zeros() {
         let weights = sample_splat_world_xz(UVec2::new(1, 1), 10.0, (999.0, 0.0), |_| None);
         assert_eq!(weights, [0.0_f32; 16]);
+    }
+
+    // -----------------------------------------------------------------
+    // Raycast tests
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn raycast_downward_into_flat_tile_hits_at_midheight() {
+        // 4x4 tile, every texel 0x8000 -> world height ~5.0 with
+        // range (0, 10). Ray from (5, 100, 5) pointing -Y should
+        // hit at y ~ 5.0.
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0x8000);
+        let mask = HoleMask::new(resolution);
+        let hit = raycast_terrain(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            Vec3::new(5.0, 100.0, 5.0),
+            Vec3::new(0.0, -1.0, 0.0),
+            200.0,
+            0.5,
+            |_| {
+                Some(TileSampleData {
+                    heightmap: &heightmap,
+                    format: HeightmapFormat::R16Unorm,
+                    hole_mask: Some(&mask),
+                    resolution,
+                })
+            },
+        )
+        .expect("ray should hit a flat terrain");
+        // Hit y should be ~5.0; allow half a step of slop.
+        assert!(
+            (hit.position.y - 5.0).abs() < 0.5,
+            "expected hit y ~5, got {}",
+            hit.position.y,
+        );
+        // Distance from y=100 to y=5 is ~95.
+        assert!(
+            (hit.distance - 95.0).abs() < 1.0,
+            "expected distance ~95, got {}",
+            hit.distance,
+        );
+        // Normal should point straight up for a flat tile.
+        assert!((hit.normal - Vec3::Y).length() < 0.1);
+    }
+
+    #[test]
+    fn raycast_upward_from_below_misses() {
+        // Same flat tile as above. Ray from (5, -100, 5) pointing
+        // straight up should miss (it never descends below terrain).
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0x8000);
+        let mask = HoleMask::new(resolution);
+        let hit = raycast_terrain(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            Vec3::new(5.0, -100.0, 5.0),
+            Vec3::new(0.0, 1.0, 0.0),
+            200.0,
+            0.5,
+            |_| {
+                Some(TileSampleData {
+                    heightmap: &heightmap,
+                    format: HeightmapFormat::R16Unorm,
+                    hole_mask: Some(&mask),
+                    resolution,
+                })
+            },
+        );
+        assert!(hit.is_none(), "ray starting below terrain shouldn't hit");
+    }
+
+    #[test]
+    fn raycast_max_distance_short_circuits() {
+        // Ray from y=1000 with max_distance 50 should miss
+        // because the terrain is at y=5 (~995 metres below).
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0x8000);
+        let mask = HoleMask::new(resolution);
+        let hit = raycast_terrain(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            Vec3::new(5.0, 1000.0, 5.0),
+            Vec3::new(0.0, -1.0, 0.0),
+            50.0,
+            0.5,
+            |_| {
+                Some(TileSampleData {
+                    heightmap: &heightmap,
+                    format: HeightmapFormat::R16Unorm,
+                    hole_mask: Some(&mask),
+                    resolution,
+                })
+            },
+        );
+        assert!(hit.is_none());
+    }
+
+    #[test]
+    fn raycast_invalid_inputs_return_none() {
+        // Zero direction vector.
+        let r = raycast_terrain(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            Vec3::new(5.0, 100.0, 5.0),
+            Vec3::ZERO,
+            100.0,
+            0.5,
+            |_| None,
+        );
+        assert!(r.is_none());
+        // Zero step size.
+        let r = raycast_terrain(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            Vec3::new(5.0, 100.0, 5.0),
+            Vec3::new(0.0, -1.0, 0.0),
+            100.0,
+            0.0,
+            |_| None,
+        );
+        assert!(r.is_none());
+        // Zero max distance.
+        let r = raycast_terrain(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            Vec3::new(5.0, 100.0, 5.0),
+            Vec3::new(0.0, -1.0, 0.0),
+            0.0,
+            0.5,
+            |_| None,
+        );
+        assert!(r.is_none());
+    }
+
+    #[test]
+    fn raycast_through_hole_continues_past() {
+        // Tile with the centre vertex marked as a hole. Ray
+        // straight down at the hole should NOT report a hit on
+        // the sentinel value; it should miss because the tile
+        // is otherwise flat at y=5 (interpolated through the
+        // hole returns the sentinel and we skip).
+        // We can't perfectly check the "pass through" because
+        // the stepped sampler hits the same sentinel value at
+        // every step inside the hole region, so the result is
+        // that no crossing is reported. That's exactly the
+        // gameplay-correct behaviour.
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0x8000);
+        let mut mask = HoleMask::new(resolution);
+        for y in 0..resolution {
+            for x in 0..resolution {
+                mask.set_hole(x, y, true).unwrap();
+            }
+        }
+        let hit = raycast_terrain(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            Vec3::new(5.0, 100.0, 5.0),
+            Vec3::new(0.0, -1.0, 0.0),
+            200.0,
+            0.5,
+            |_| {
+                Some(TileSampleData {
+                    heightmap: &heightmap,
+                    format: HeightmapFormat::R16Unorm,
+                    hole_mask: Some(&mask),
+                    resolution,
+                })
+            },
+        );
+        assert!(hit.is_none(), "all-hole tile shouldn't return a hit");
     }
 }
