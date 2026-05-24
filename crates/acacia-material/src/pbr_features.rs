@@ -92,14 +92,24 @@ impl RenderFeature for GBufferFeature {
                 }
 
                 let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline_res.opaque_pipeline);
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
                 pass.set_bind_group(4, instance_bg, &[]);
 
+                // Track the active pipeline so we only rebind on a crossfade
+                // boundary. When `crossfade_count == 0` (the common case) only
+                // the base pipeline is ever bound.
+                let mut current_pipeline: Option<*const wgpu::RenderPipeline> = None;
                 for cmd in &draw_lists.gbuffer {
                     if !cmd.material_passes.contains(MaterialPassMask::GBUFFER) {
                         continue;
+                    }
+
+                    let target_pipeline = pipeline_res.opaque_pipeline(cmd.crossfade);
+                    let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                    if current_pipeline != Some(target_ptr) {
+                        pass.set_pipeline(target_pipeline);
+                        current_pipeline = Some(target_ptr);
                     }
 
                     let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {

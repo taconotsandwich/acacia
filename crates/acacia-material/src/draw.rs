@@ -42,6 +42,11 @@ pub struct DrawCommand {
     pub casts_shadows: bool,
     pub indirect_args_offset: Option<u64>,
     pub sort_key: SortKey,
+    /// True when this entity is in an LOD crossfade transition this frame
+    /// (its `LodCrossfade` component is non-zero). When set, the draw loop
+    /// selects the `LOD_CROSSFADE`-enabled pipeline variant so the shader can
+    /// apply the dither pattern.
+    pub crossfade: bool,
 }
 
 impl DrawCommand {
@@ -828,6 +833,7 @@ mod tests {
             casts_shadows: true,
             indirect_args_offset: None,
             sort_key: SortKey::default(),
+            crossfade: false,
         };
 
         assert_eq!(cmd.vertex_buffer(), override_buffer);

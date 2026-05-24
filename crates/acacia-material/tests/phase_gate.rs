@@ -1101,6 +1101,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         casts_shadows: true,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
+        crossfade: false,
     });
     let transparent_passes = acacia_material::MaterialPassMask::FORWARD
         .union(acacia_material::MaterialPassMask::TRANSPARENT);
@@ -1123,6 +1124,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         casts_shadows: false,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::encode_transparent(0, 1, 0.0, 1),
+        crossfade: false,
     });
 
     // 8. Insert resources into ECS World

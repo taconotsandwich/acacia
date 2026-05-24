@@ -47,9 +47,17 @@ const _: () = assert!(
 ///
 /// Each frame, visible entities are packed into this buffer.
 /// The GPU culling pass reads it to produce indirect draw arguments.
+///
+/// The CPU-side records are partitioned: every entry with
+/// `crossfade_factor == 0.0` is placed first, followed by every entry with
+/// `crossfade_factor != 0.0`. The split point is exposed by
+/// [`Self::crossfade_count`] so the draw loop can dispatch the LOD_CROSSFADE
+/// pipeline variant only over the trailing crossfade slice.
 pub struct InstanceBuffer {
-    /// CPU-side staging data.
+    /// CPU-side staging data, partitioned non-crossfade first then crossfade.
     data: Vec<InstanceData>,
+    /// Number of trailing records with non-zero `crossfade_factor`.
+    crossfade_count: u32,
     /// Maximum number of instances the GPU buffer can hold.
     capacity: u32,
     gpu_buffer: Option<BufferHandle>,
@@ -63,6 +71,7 @@ impl InstanceBuffer {
     pub fn new() -> Self {
         Self {
             data: Vec::new(),
+            crossfade_count: 0,
             capacity: DEFAULT_CAPACITY,
             gpu_buffer: None,
             gpu_capacity_bytes: 0,
@@ -73,6 +82,7 @@ impl InstanceBuffer {
     pub fn with_capacity(capacity: u32) -> Self {
         Self {
             data: Vec::with_capacity(capacity as usize),
+            crossfade_count: 0,
             capacity,
             gpu_buffer: None,
             gpu_capacity_bytes: 0,
@@ -82,11 +92,23 @@ impl InstanceBuffer {
 
     pub fn clear(&mut self) {
         self.data.clear();
+        self.crossfade_count = 0;
         self.dirty = true;
     }
 
+    /// Append an instance, automatically maintaining the
+    /// non-crossfade-then-crossfade partition. Crossfade entries
+    /// (`crossfade_factor != 0.0`) are appended to the end; non-crossfade
+    /// entries are inserted at the partition boundary so the leading prefix
+    /// remains exclusively non-crossfade.
     pub fn push(&mut self, instance: InstanceData) {
-        self.data.push(instance);
+        if instance.crossfade_factor != 0.0 {
+            self.data.push(instance);
+            self.crossfade_count = self.crossfade_count.saturating_add(1);
+        } else {
+            let boundary = self.non_crossfade_count() as usize;
+            self.data.insert(boundary, instance);
+        }
         self.dirty = true;
     }
 
@@ -94,8 +116,7 @@ impl InstanceBuffer {
         if self.data.len() >= self.capacity as usize {
             return false;
         }
-        self.data.push(instance);
-        self.dirty = true;
+        self.push(instance);
         true
     }
 
@@ -121,6 +142,16 @@ impl InstanceBuffer {
 
     pub fn gpu_buffer(&self) -> Option<BufferHandle> {
         self.gpu_buffer
+    }
+
+    /// Number of trailing records whose `crossfade_factor != 0.0`.
+    pub fn crossfade_count(&self) -> u32 {
+        self.crossfade_count
+    }
+
+    /// Number of leading records whose `crossfade_factor == 0.0`.
+    pub fn non_crossfade_count(&self) -> u32 {
+        (self.data.len() as u32).saturating_sub(self.crossfade_count)
     }
 
     pub fn upload(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore) -> Option<BufferHandle> {
@@ -255,17 +286,71 @@ mod tests {
         let mut buf = InstanceBuffer::new();
         assert!(buf.is_empty());
         assert_eq!(buf.len(), 0);
+        assert_eq!(buf.crossfade_count(), 0);
+        assert_eq!(buf.non_crossfade_count(), 0);
 
         buf.push(bytemuck::Zeroable::zeroed());
         assert_eq!(buf.len(), 1);
         assert!(!buf.is_empty());
+        assert_eq!(buf.crossfade_count(), 0);
+        assert_eq!(buf.non_crossfade_count(), 1);
 
         buf.push(bytemuck::Zeroable::zeroed());
         assert_eq!(buf.len(), 2);
+        assert_eq!(buf.crossfade_count(), 0);
+        assert_eq!(buf.non_crossfade_count(), 2);
 
         buf.clear();
         assert_eq!(buf.len(), 0);
         assert!(buf.is_empty());
+        assert_eq!(buf.crossfade_count(), 0);
+    }
+
+    fn make_instance(entity_index: u32, crossfade: f32) -> InstanceData {
+        let mut zero: InstanceData = bytemuck::Zeroable::zeroed();
+        zero.entity_index = entity_index;
+        zero.crossfade_factor = crossfade;
+        zero
+    }
+
+    #[test]
+    fn push_partitions_non_crossfade_before_crossfade() {
+        // Interleaved insertion order — partition invariant must hold regardless.
+        let mut buf = InstanceBuffer::new();
+        buf.push(make_instance(10, 0.5));
+        buf.push(make_instance(20, 0.0));
+        buf.push(make_instance(30, 0.25));
+        buf.push(make_instance(40, 0.0));
+
+        assert_eq!(buf.len(), 4);
+        assert_eq!(buf.non_crossfade_count(), 2);
+        assert_eq!(buf.crossfade_count(), 2);
+
+        let records: &[InstanceData] = bytemuck::cast_slice(buf.as_bytes());
+        // Leading prefix: all non-crossfade.
+        assert_eq!(records[0].crossfade_factor, 0.0);
+        assert_eq!(records[1].crossfade_factor, 0.0);
+        // Trailing suffix: all crossfade.
+        assert_ne!(records[2].crossfade_factor, 0.0);
+        assert_ne!(records[3].crossfade_factor, 0.0);
+    }
+
+    #[test]
+    fn push_all_crossfade_yields_all_in_crossfade_partition() {
+        let mut buf = InstanceBuffer::new();
+        buf.push(make_instance(1, 0.5));
+        buf.push(make_instance(2, 0.75));
+        assert_eq!(buf.crossfade_count(), 2);
+        assert_eq!(buf.non_crossfade_count(), 0);
+    }
+
+    #[test]
+    fn push_all_non_crossfade_yields_all_in_non_crossfade_partition() {
+        let mut buf = InstanceBuffer::new();
+        buf.push(make_instance(1, 0.0));
+        buf.push(make_instance(2, 0.0));
+        assert_eq!(buf.crossfade_count(), 0);
+        assert_eq!(buf.non_crossfade_count(), 2);
     }
 
     #[test]

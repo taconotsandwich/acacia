@@ -17,7 +17,8 @@ use acacia_render::components::{
 };
 use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_render::{
-    IndirectDrawBuffer, InstanceBuffer, MaterialId, MeshGpuStore, MeshVertexOverrideStore,
+    IndirectDrawBuffer, InstanceBuffer, LodCrossfade, MaterialId, MeshGpuStore,
+    MeshVertexOverrideStore,
 };
 use glam::{Mat4, Vec2, Vec3};
 
@@ -428,6 +429,7 @@ pub fn collect_draw_lists(
             &MeshFilter,
             &MeshRenderer,
             Option<&SkinnedMeshRenderer>,
+            Option<&LodCrossfade>,
         ),
     >,
     skinned_renderables: Query<
@@ -438,6 +440,7 @@ pub fn collect_draw_lists(
             &MeshFilter,
             &MeshRenderer,
             &SkinnedMeshRenderer,
+            Option<&LodCrossfade>,
         ),
     >,
     visibility: Res<VisibilityBitset>,
@@ -490,7 +493,9 @@ pub fn collect_draw_lists(
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
 
-    for (entity, transform, mesh_filter, renderer, skinned_renderer) in renderables.iter() {
+    for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in
+        renderables.iter()
+    {
         if skinned_renderer.is_some() {
             continue;
         }
@@ -600,12 +605,13 @@ pub fn collect_draw_lists(
             } else {
                 SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
             },
+            crossfade: crossfade.map(|c| c.0 != 0.0).unwrap_or(false),
         };
 
         push_draw_command(&mut draw_lists, command, list);
     }
     if let Some(mut skinned_gpu_store) = skinned_gpu_store {
-        for (entity, transform, mesh_filter, renderer, skinned_renderer) in
+        for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in
             skinned_renderables.iter()
         {
             if !renderer.enabled {
@@ -726,6 +732,7 @@ pub fn collect_draw_lists(
                 } else {
                     SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                 },
+                crossfade: crossfade.map(|c| c.0 != 0.0).unwrap_or(false),
             };
 
             push_draw_command(&mut draw_lists, command, list);
@@ -1123,6 +1130,10 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             live_entities.insert(entity);
             live_materials.insert(renderer.material);
 
+            let crossfade = world
+                .get_component::<LodCrossfade>(entity)
+                .map(|c| c.0 != 0.0)
+                .unwrap_or(false);
             let camera_distance = transform.position.distance(job.transform.position);
             let command = DrawCommand {
                 entity_index: entity.index(),
@@ -1149,6 +1160,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 } else {
                     SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                 },
+                crossfade,
             };
 
             push_draw_command(&mut draw_lists, command, list);
@@ -1252,6 +1264,10 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 live_entities.insert(entity);
                 live_materials.insert(renderer.material);
 
+                let crossfade = world
+                    .get_component::<LodCrossfade>(entity)
+                    .map(|c| c.0 != 0.0)
+                    .unwrap_or(false);
                 let camera_distance = transform.position.distance(job.transform.position);
                 let command = DrawCommand {
                     entity_index: entity.index(),
@@ -1278,6 +1294,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                     } else {
                         SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                     },
+                    crossfade,
                 };
 
                 push_draw_command(&mut draw_lists, command, list);
@@ -1345,6 +1362,10 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             live_entities.insert(entity);
             live_materials.insert(renderer.material);
 
+            let crossfade = world
+                .get_component::<LodCrossfade>(entity)
+                .map(|c| c.0 != 0.0)
+                .unwrap_or(false);
             let camera_distance = transform.position.distance(job.transform.position);
             let command = DrawCommand {
                 entity_index: entity.index(),
@@ -1371,6 +1392,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 } else {
                     SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                 },
+                crossfade,
             };
             push_draw_command(&mut draw_lists, command, prepared.list);
         }

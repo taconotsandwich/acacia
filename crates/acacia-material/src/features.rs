@@ -218,8 +218,11 @@ impl RenderFeature for OpaqueUnlitFeature {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
                             }
-                            let target_pipeline =
-                                lit_pipeline.pipeline_for_mode(cmd.alpha_mode, use_forward_plus);
+                            let target_pipeline = lit_pipeline.pipeline_for_mode_with_crossfade(
+                                cmd.alpha_mode,
+                                use_forward_plus,
+                                cmd.crossfade,
+                            );
                             let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
                             let need_switch = current_pipeline
                                 .map(|p| !std::ptr::eq(p, target_ptr))
@@ -275,7 +278,8 @@ impl RenderFeature for OpaqueUnlitFeature {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
                             }
-                            let target_pipeline = stylized_pipeline.pipeline_for(cmd.alpha_mode);
+                            let target_pipeline = stylized_pipeline
+                                .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade);
                             let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
                             let need_switch = current_pipeline
                                 .map(|p| !std::ptr::eq(p, target_ptr))
@@ -454,7 +458,13 @@ impl RenderFeature for TransparentFeature {
 
                 let pass = ctx.wgpu_pass();
                 let use_forward_plus = forward_plus_bg.is_some();
-                let mut current_pipeline: Option<MaterialPipelineKind> = None;
+                // Track both the active kind (so we know whether to rebind the
+                // per-kind bind groups) and the exact pipeline pointer (so we
+                // pick the LOD_CROSSFADE variant when a draw asks for it
+                // without redundantly rebinding for a same-kind same-variant
+                // run).
+                let mut current_kind: Option<MaterialPipelineKind> = None;
+                let mut current_pipeline_ptr: Option<*const wgpu::RenderPipeline> = None;
                 for cmd in draw_lists.transparent.iter().rev() {
                     if !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                         continue;
@@ -462,12 +472,18 @@ impl RenderFeature for TransparentFeature {
 
                     match cmd.pipeline_kind {
                         MaterialPipelineKind::Unlit => {
-                            if current_pipeline != Some(MaterialPipelineKind::Unlit) {
-                                pass.set_pipeline(unlit_pipeline.pipeline_for(AlphaMode::Blend));
+                            // Unlit has no crossfade variant.
+                            let target = unlit_pipeline.pipeline_for(AlphaMode::Blend);
+                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            if current_pipeline_ptr != Some(target_ptr) {
+                                pass.set_pipeline(target);
+                                current_pipeline_ptr = Some(target_ptr);
+                            }
+                            if current_kind != Some(MaterialPipelineKind::Unlit) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, &unlit_pipeline.empty_bg, &[]);
                                 pass.set_bind_group(4, instance_bg, &[]);
-                                current_pipeline = Some(MaterialPipelineKind::Unlit);
+                                current_kind = Some(MaterialPipelineKind::Unlit);
                             }
                         }
                         MaterialPipelineKind::Lit => {
@@ -475,18 +491,24 @@ impl RenderFeature for TransparentFeature {
                             else {
                                 continue;
                             };
-                            if current_pipeline != Some(MaterialPipelineKind::Lit) {
-                                pass.set_pipeline(
-                                    lit_pipeline
-                                        .pipeline_for_mode(AlphaMode::Blend, use_forward_plus),
-                                );
+                            let target = lit_pipeline.pipeline_for_mode_with_crossfade(
+                                AlphaMode::Blend,
+                                use_forward_plus,
+                                cmd.crossfade,
+                            );
+                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            if current_pipeline_ptr != Some(target_ptr) {
+                                pass.set_pipeline(target);
+                                current_pipeline_ptr = Some(target_ptr);
+                            }
+                            if current_kind != Some(MaterialPipelineKind::Lit) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, light_bg, &[]);
                                 pass.set_bind_group(4, instance_bg, &[]);
                                 if let Some(bg) = forward_plus_bg.as_ref() {
                                     pass.set_bind_group(5, bg, &[]);
                                 }
-                                current_pipeline = Some(MaterialPipelineKind::Lit);
+                                current_kind = Some(MaterialPipelineKind::Lit);
                             }
                         }
                         MaterialPipelineKind::Pbr => {
@@ -494,24 +516,35 @@ impl RenderFeature for TransparentFeature {
                             else {
                                 continue;
                             };
-                            if current_pipeline != Some(MaterialPipelineKind::Pbr) {
-                                pass.set_pipeline(&pbr_pipeline.transparent_pipeline);
+                            let target = pbr_pipeline.transparent_pipeline(cmd.crossfade);
+                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            if current_pipeline_ptr != Some(target_ptr) {
+                                pass.set_pipeline(target);
+                                current_pipeline_ptr = Some(target_ptr);
+                            }
+                            if current_kind != Some(MaterialPipelineKind::Pbr) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, light_bg, &[]);
                                 pass.set_bind_group(4, instance_bg, &[]);
-                                current_pipeline = Some(MaterialPipelineKind::Pbr);
+                                current_kind = Some(MaterialPipelineKind::Pbr);
                             }
                         }
                         MaterialPipelineKind::Stylized => {
                             let Some(stylized_pipeline) = stylized_pipeline else {
                                 continue;
                             };
-                            if current_pipeline != Some(MaterialPipelineKind::Stylized) {
-                                pass.set_pipeline(stylized_pipeline.pipeline_for(AlphaMode::Blend));
+                            let target = stylized_pipeline
+                                .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade);
+                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            if current_pipeline_ptr != Some(target_ptr) {
+                                pass.set_pipeline(target);
+                                current_pipeline_ptr = Some(target_ptr);
+                            }
+                            if current_kind != Some(MaterialPipelineKind::Stylized) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, &stylized_pipeline.empty_bg, &[]);
                                 pass.set_bind_group(4, instance_bg, &[]);
-                                current_pipeline = Some(MaterialPipelineKind::Stylized);
+                                current_kind = Some(MaterialPipelineKind::Stylized);
                             }
                         }
                     }
