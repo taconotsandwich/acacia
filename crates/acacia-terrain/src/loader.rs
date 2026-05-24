@@ -19,7 +19,8 @@ use glam::{UVec2, Vec2};
 
 use crate::data::TerrainData;
 use crate::layer::TerrainLayer;
-use crate::stored::{StoredTerrainData, StoredTerrainLayer};
+use crate::stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
+use crate::tile_loader::MAX_RESOLUTION;
 
 /// Loads `*.terrain` TOML files into [`TerrainData`].
 pub struct TerrainDataLoader;
@@ -39,6 +40,11 @@ impl AssetLoader for TerrainDataLoader {
                 stored.layers.len(),
                 TerrainData::MAX_LAYERS,
             )));
+        }
+
+        validate_header(&stored.terrain)?;
+        for (idx, layer) in stored.layers.iter().enumerate() {
+            validate_layer(layer, idx)?;
         }
 
         let header = stored.terrain;
@@ -62,6 +68,80 @@ impl AssetLoader for TerrainDataLoader {
     fn extensions(&self) -> &[&str] {
         &["terrain"]
     }
+}
+
+/// Reject TOML inputs that would be parseable but produce a degenerate
+/// terrain (zero / NaN / inverted dimensions). Without these the loader
+/// would happily emit a [`TerrainData`] whose downstream consumers
+/// divide by zero (tile-distance), allocate gigabytes (clipmap), or
+/// produce an inverted R16Unorm height mapping.
+fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
+    fn fail(reason: impl Into<String>) -> AssetError {
+        AssetError::Deserialize(reason.into())
+    }
+
+    if header.grid_size[0] == 0 || header.grid_size[1] == 0 {
+        return Err(fail(format!(
+            "grid_size must be non-zero, got [{}, {}]",
+            header.grid_size[0], header.grid_size[1]
+        )));
+    }
+    if !(header.tile_world_size.is_finite() && header.tile_world_size > 0.0) {
+        return Err(fail(format!(
+            "tile_world_size must be finite and positive, got {}",
+            header.tile_world_size
+        )));
+    }
+    for (label, res) in [
+        ("heightmap_resolution", header.heightmap_resolution),
+        ("splatmap_resolution", header.splatmap_resolution),
+    ] {
+        if res == 0 || res > MAX_RESOLUTION {
+            return Err(fail(format!(
+                "{label} must be in 1..={MAX_RESOLUTION}, got {res}",
+            )));
+        }
+    }
+    let (min_h, max_h) = (header.height_range[0], header.height_range[1]);
+    if !(min_h.is_finite() && max_h.is_finite()) {
+        return Err(fail(format!(
+            "height_range must be finite, got [{min_h}, {max_h}]",
+        )));
+    }
+    if min_h > max_h {
+        return Err(fail(format!(
+            "height_range min must be <= max, got [{min_h}, {max_h}]",
+        )));
+    }
+    Ok(())
+}
+
+fn validate_layer(layer: &StoredTerrainLayer, idx: usize) -> Result<(), AssetError> {
+    fn fail(reason: impl Into<String>) -> AssetError {
+        AssetError::Deserialize(reason.into())
+    }
+
+    if !(layer.roughness.is_finite() && (0.0..=1.0).contains(&layer.roughness)) {
+        return Err(fail(format!(
+            "layer[{idx}].roughness must be finite in [0.0, 1.0], got {}",
+            layer.roughness
+        )));
+    }
+    if !(layer.height_scale.is_finite() && (0.0..=1.0).contains(&layer.height_scale)) {
+        return Err(fail(format!(
+            "layer[{idx}].height_scale must be finite in [0.0, 1.0], got {}",
+            layer.height_scale
+        )));
+    }
+    for (axis_idx, axis) in ["tiling.x", "tiling.y"].iter().enumerate() {
+        let value = layer.tiling[axis_idx];
+        if !(value.is_finite() && value > 0.0) {
+            return Err(fail(format!(
+                "layer[{idx}].{axis} must be finite and positive, got {value}",
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn resolve_layer(stored: StoredTerrainLayer, ctx: &mut LoadContext) -> TerrainLayer {
@@ -243,5 +323,163 @@ mod tests {
     #[test]
     fn loader_advertises_terrain_extension() {
         assert_eq!(TerrainDataLoader.extensions(), &["terrain"]);
+    }
+
+    // -----------------------------------------------------------------
+    // Adversarial coverage: gaps surfaced by the slice-2 post-audit.
+    // Every validation branch in `validate_header` / `validate_layer`
+    // gets its own failing fixture so a future refactor of the
+    // validator cannot silently regress these.
+    // -----------------------------------------------------------------
+
+    fn load(stored: &StoredTerrainData) -> Result<TerrainData, AssetError> {
+        let bytes = serialise(stored);
+        let mut ctx = LoadContext::new(AssetId::new());
+        TerrainDataLoader.load(&bytes, &mut ctx)
+    }
+
+    #[test]
+    fn loader_rejects_zero_grid_size() {
+        let mut header = header_fixture();
+        header.grid_size = [0, 4];
+        let err = load(&StoredTerrainData {
+            terrain: header,
+            layers: Vec::new(),
+        })
+        .expect_err("zero grid_size must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_non_positive_tile_world_size() {
+        for bad in [0.0_f32, -1.0, f32::NAN, f32::INFINITY] {
+            let mut header = header_fixture();
+            header.tile_world_size = bad;
+            let result = load(&StoredTerrainData {
+                terrain: header,
+                layers: Vec::new(),
+            });
+            assert!(
+                matches!(result, Err(AssetError::Deserialize(_))),
+                "loader accepted tile_world_size={bad}: {result:?}",
+            );
+        }
+    }
+
+    #[test]
+    fn loader_rejects_zero_or_oversized_heightmap_resolution() {
+        for bad in [0u32, crate::tile_loader::MAX_RESOLUTION + 1] {
+            let mut header = header_fixture();
+            header.heightmap_resolution = bad;
+            let err = load(&StoredTerrainData {
+                terrain: header,
+                layers: Vec::new(),
+            })
+            .expect_err("invalid heightmap resolution must fail");
+            assert!(matches!(err, AssetError::Deserialize(_)));
+        }
+    }
+
+    #[test]
+    fn loader_rejects_zero_or_oversized_splatmap_resolution() {
+        for bad in [0u32, crate::tile_loader::MAX_RESOLUTION + 1] {
+            let mut header = header_fixture();
+            header.splatmap_resolution = bad;
+            let err = load(&StoredTerrainData {
+                terrain: header,
+                layers: Vec::new(),
+            })
+            .expect_err("invalid splatmap resolution must fail");
+            assert!(matches!(err, AssetError::Deserialize(_)));
+        }
+    }
+
+    #[test]
+    fn loader_rejects_inverted_height_range() {
+        let mut header = header_fixture();
+        header.height_range = [500.0, -50.0];
+        let err = load(&StoredTerrainData {
+            terrain: header,
+            layers: Vec::new(),
+        })
+        .expect_err("inverted height_range must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_non_finite_height_range() {
+        let mut header = header_fixture();
+        header.height_range = [f32::NAN, 1.0];
+        let err = load(&StoredTerrainData {
+            terrain: header,
+            layers: Vec::new(),
+        })
+        .expect_err("nan in height_range must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_layer_roughness_out_of_range() {
+        for bad in [-0.1_f32, 1.1, f32::NAN] {
+            let mut layer = layer_fixture(AssetId::new(), None);
+            layer.roughness = bad;
+            let err = load(&StoredTerrainData {
+                terrain: header_fixture(),
+                layers: vec![layer],
+            })
+            .expect_err("roughness out of range must fail");
+            assert!(matches!(err, AssetError::Deserialize(_)));
+        }
+    }
+
+    #[test]
+    fn loader_rejects_layer_height_scale_out_of_range() {
+        let mut layer = layer_fixture(AssetId::new(), None);
+        layer.height_scale = 1.5;
+        let err = load(&StoredTerrainData {
+            terrain: header_fixture(),
+            layers: vec![layer],
+        })
+        .expect_err("height_scale out of range must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_layer_non_positive_tiling() {
+        for tiling in [[0.0_f32, 4.0], [4.0, -1.0], [f32::INFINITY, 1.0]] {
+            let mut layer = layer_fixture(AssetId::new(), None);
+            layer.tiling = tiling;
+            let err = load(&StoredTerrainData {
+                terrain: header_fixture(),
+                layers: vec![layer],
+            })
+            .expect_err("invalid tiling must fail");
+            assert!(matches!(err, AssetError::Deserialize(_)));
+        }
+    }
+
+    #[test]
+    fn validation_runs_before_dependency_recording_on_layer_error() {
+        // If layer[1] is invalid, layer[0]'s textures must not have been
+        // registered as dependencies — that would pollute the context
+        // for a downstream caller that recovers from the error.
+        let good_layer = layer_fixture(AssetId::new(), Some(AssetId::new()));
+        let mut bad_layer = layer_fixture(AssetId::new(), None);
+        bad_layer.height_scale = 2.0;
+        let stored = StoredTerrainData {
+            terrain: header_fixture(),
+            layers: vec![good_layer, bad_layer],
+        };
+        let bytes = serialise(&stored);
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TerrainDataLoader
+            .load(&bytes, &mut ctx)
+            .expect_err("bad layer must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+        assert!(
+            ctx.dependencies.is_empty(),
+            "validation must run before dependency recording, got {:?}",
+            ctx.dependencies
+        );
     }
 }

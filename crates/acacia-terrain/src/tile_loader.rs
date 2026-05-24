@@ -63,6 +63,15 @@ const HEIGHTMAP_FORMAT_R16: u8 = 0;
 const HEIGHTMAP_FORMAT_R32F: u8 = 1;
 const MAX_SPLATMAPS: u32 = 4;
 
+/// Hard upper bound on per-tile resolution, in vertices per edge.
+///
+/// The spec table tops out at 1025; 8192 leaves room for future
+/// authoring while bounding the worst-case allocation in
+/// [`HoleMask::word_count`] to a few megabytes. The decoder rejects
+/// any chunk that exceeds this so a malformed (or malicious) blob
+/// cannot trigger a multi-gigabyte `Vec::with_capacity` call.
+pub const MAX_RESOLUTION: u32 = 8192;
+
 /// Errors produced by [`TerrainTileDataLoader`] and the per-chunk
 /// encode/decode helpers in this module.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -88,6 +97,16 @@ pub enum TileBlobError {
     /// Two chunks claimed different resolutions for the same tile.
     #[error("resolution mismatch: heightmap={heightmap}, other={other}")]
     ResolutionMismatch { heightmap: u32, other: u32 },
+    /// Chunk header carried a zero or absurdly large resolution.
+    /// Resolution is bounded by [`MAX_RESOLUTION`] to keep allocation
+    /// finite when parsing untrusted input.
+    #[error("invalid resolution {resolution}: must be in 1..={max}")]
+    InvalidResolution { resolution: u32, max: u32 },
+    /// A splatmap chunk's `splatmap_index` field disagrees with its
+    /// position in the file. The decoder requires indices to be the
+    /// sequential 0..N to keep the round-trip stable.
+    #[error("splatmap chunk position {position} declares index {index}")]
+    SplatmapIndexMismatch { position: u32, index: u8 },
 }
 
 impl From<TileBlobError> for AssetError {
@@ -162,13 +181,20 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
     let (height_resolution, _format, heightmap) = read_heightmap_chunk(&mut cursor)?;
 
     let mut splatmaps = Vec::with_capacity(splatmap_count as usize);
-    for _ in 0..splatmap_count {
-        let (res, _idx, payload) = read_splatmap_chunk(&mut cursor)?;
+    for position in 0..splatmap_count {
+        let (res, index, payload) = read_splatmap_chunk(&mut cursor)?;
         if res != height_resolution {
             return Err(TileBlobError::ResolutionMismatch {
                 heightmap: height_resolution,
                 other: res,
             });
+        }
+        // Splatmaps are stored positionally — the index in the file
+        // header must match its slot so round-tripping is order-stable
+        // (otherwise an authoring tool emitting indices `[3, 2, 1, 0]`
+        // would silently re-index to `[0, 1, 2, 3]` on the next save).
+        if u32::from(index) != position {
+            return Err(TileBlobError::SplatmapIndexMismatch { position, index });
         }
         splatmaps.push(payload);
     }
@@ -181,7 +207,13 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
         });
     }
 
-    let (_detail_resolution, detail_density) = read_detail_chunk(&mut cursor)?;
+    let (detail_resolution, detail_density) = read_detail_chunk(&mut cursor)?;
+    if detail_resolution != height_resolution {
+        return Err(TileBlobError::ResolutionMismatch {
+            heightmap: height_resolution,
+            other: detail_resolution,
+        });
+    }
 
     if !cursor.is_empty() {
         return Err(TileBlobError::TrailingBytes(cursor.remaining()));
@@ -194,6 +226,20 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
         hole_mask,
         detail_density,
     })
+}
+
+/// Reject zero / over-budget resolutions. Called at the top of every
+/// `read_*_chunk` so untrusted blobs cannot drive multi-gigabyte
+/// `Vec::with_capacity` calls or zero-sized payload reads that pass
+/// silently downstream.
+fn validate_resolution(resolution: u32) -> Result<(), TileBlobError> {
+    if resolution == 0 || resolution > MAX_RESOLUTION {
+        return Err(TileBlobError::InvalidResolution {
+            resolution,
+            max: MAX_RESOLUTION,
+        });
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -222,6 +268,7 @@ pub fn read_heightmap_chunk(
 ) -> Result<(u32, HeightmapFormat, Vec<u8>), TileBlobError> {
     cursor.expect_magic(&THGT_MAGIC)?;
     let resolution = cursor.read_u32()?;
+    validate_resolution(resolution)?;
     let format_byte = cursor.read_u8()?;
     let format = match format_byte {
         HEIGHTMAP_FORMAT_R16 => HeightmapFormat::R16Unorm,
@@ -259,6 +306,7 @@ pub fn write_splatmap_chunk(out: &mut Vec<u8>, resolution: u32, index: u8, paylo
 pub fn read_splatmap_chunk(cursor: &mut Cursor<'_>) -> Result<(u32, u8, Vec<u8>), TileBlobError> {
     cursor.expect_magic(&TSPL_MAGIC)?;
     let resolution = cursor.read_u32()?;
+    validate_resolution(resolution)?;
     let index = cursor.read_u8()?;
     let payload_len = (resolution as usize)
         .saturating_mul(resolution as usize)
@@ -284,6 +332,7 @@ pub fn write_hole_mask_chunk(out: &mut Vec<u8>, mask: &HoleMask) {
 pub fn read_hole_mask_chunk(cursor: &mut Cursor<'_>) -> Result<HoleMask, TileBlobError> {
     cursor.expect_magic(&THOL_MAGIC)?;
     let resolution = cursor.read_u32()?;
+    validate_resolution(resolution)?;
     let word_count = HoleMask::word_count(resolution);
     let mut bits = Vec::with_capacity(word_count);
     for _ in 0..word_count {
@@ -314,6 +363,7 @@ pub fn write_detail_chunk(out: &mut Vec<u8>, resolution: u32, payload: &[u8]) {
 pub fn read_detail_chunk(cursor: &mut Cursor<'_>) -> Result<(u32, Vec<u8>), TileBlobError> {
     cursor.expect_magic(&TDTL_MAGIC)?;
     let resolution = cursor.read_u32()?;
+    validate_resolution(resolution)?;
     let payload_len = (resolution as usize).saturating_mul(resolution as usize);
     let payload = cursor.read_bytes(payload_len)?;
     Ok((resolution, payload))
@@ -609,5 +659,261 @@ mod tests {
         let (res, decoded) = read_detail_chunk(&mut cursor).expect("decode");
         assert!(cursor.is_empty());
         insta::assert_debug_snapshot!("detail_chunk_round_trip", (res, decoded));
+    }
+
+    // -----------------------------------------------------------------
+    // Adversarial coverage: gaps surfaced by the slice-2 post-audit.
+    // -----------------------------------------------------------------
+
+    /// Locate `needle` in `bytes` and overwrite it with `replacement`.
+    /// Panics if the needle is missing or appears more than once — both
+    /// indicate a test that drifted from the chunk layout it claims to
+    /// inspect, not a behaviour we want to silently absorb.
+    fn corrupt_unique(bytes: &mut [u8], needle: &[u8], replacement: &[u8]) {
+        assert_eq!(needle.len(), replacement.len());
+        let positions: Vec<usize> = bytes
+            .windows(needle.len())
+            .enumerate()
+            .filter_map(|(idx, win)| (win == needle).then_some(idx))
+            .collect();
+        assert_eq!(
+            positions.len(),
+            1,
+            "needle {needle:?} occurs {} times; test depends on uniqueness",
+            positions.len(),
+        );
+        let start = positions[0];
+        bytes[start..start + replacement.len()].copy_from_slice(replacement);
+    }
+
+    #[test]
+    fn empty_input_is_rejected() {
+        let err = decode_tile(&[]).expect_err("empty input must fail");
+        assert!(matches!(err, TileBlobError::UnexpectedEof { .. }));
+    }
+
+    #[test]
+    fn header_only_input_is_rejected() {
+        // ACACTILE + coord_x + coord_y + splatmap_count = 20 bytes, no chunks.
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        let err = decode_tile(&bytes).expect_err("header only must fail");
+        // First missing chunk is THGT.
+        assert!(matches!(err, TileBlobError::UnexpectedEof { .. }));
+    }
+
+    #[test]
+    fn corrupted_splatmap_magic_is_rejected() {
+        // Single-splatmap fixture so corrupt_unique's uniqueness check
+        // applies — the default small_tile has two TSPL chunks.
+        let mut tile = small_tile();
+        let res = tile.hole_mask.resolution();
+        tile.splatmaps = vec![vec![0x11; (res * res * 4) as usize]];
+        let mut bytes = encode_tile(&tile, HeightmapFormat::R16Unorm);
+        corrupt_unique(&mut bytes, &TSPL_MAGIC, b"XXXX");
+        let err = decode_tile(&bytes).expect_err("bad TSPL magic must fail");
+        match err {
+            TileBlobError::BadMagic { expected, .. } => assert_eq!(expected, &TSPL_MAGIC[..]),
+            other => panic!("expected BadMagic, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn corrupted_hole_mask_magic_is_rejected() {
+        let mut bytes = encode_tile(&small_tile(), HeightmapFormat::R16Unorm);
+        corrupt_unique(&mut bytes, &THOL_MAGIC, b"XXXX");
+        let err = decode_tile(&bytes).expect_err("bad THOL magic must fail");
+        match err {
+            TileBlobError::BadMagic { expected, .. } => assert_eq!(expected, &THOL_MAGIC[..]),
+            other => panic!("expected BadMagic, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn corrupted_detail_magic_is_rejected() {
+        let mut bytes = encode_tile(&small_tile(), HeightmapFormat::R16Unorm);
+        corrupt_unique(&mut bytes, &TDTL_MAGIC, b"XXXX");
+        let err = decode_tile(&bytes).expect_err("bad TDTL magic must fail");
+        match err {
+            TileBlobError::BadMagic { expected, .. } => assert_eq!(expected, &TDTL_MAGIC[..]),
+            other => panic!("expected BadMagic, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn truncated_mid_heightmap_payload_is_rejected() {
+        let bytes = encode_tile(&small_tile(), HeightmapFormat::R16Unorm);
+        // THGT chunk header ends at TILE_MAGIC(8) + coord(8) + count(4)
+        // + magic(4) + res(4) + format(1) = 29. Stop one byte into the
+        // payload to force EOF inside read_bytes.
+        let truncated = &bytes[..30];
+        let err = decode_tile(truncated).expect_err("mid-payload truncation must fail");
+        assert!(matches!(err, TileBlobError::UnexpectedEof { .. }));
+    }
+
+    #[test]
+    fn zero_resolution_in_heightmap_chunk_is_rejected() {
+        // Hand-rolled THGT header so we hit `validate_resolution` rather
+        // than the encoder, which trusts its caller.
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // coord_x
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // coord_y
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // splatmap_count
+        bytes.extend_from_slice(&THGT_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // resolution = 0
+        bytes.push(HEIGHTMAP_FORMAT_R16);
+        let err = decode_tile(&bytes).expect_err("zero resolution must fail");
+        assert!(matches!(
+            err,
+            TileBlobError::InvalidResolution { resolution: 0, .. }
+        ));
+    }
+
+    #[test]
+    fn absurd_resolution_in_heightmap_chunk_is_rejected() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&THGT_MAGIC);
+        bytes.extend_from_slice(&(MAX_RESOLUTION + 1).to_le_bytes());
+        bytes.push(HEIGHTMAP_FORMAT_R16);
+        let err = decode_tile(&bytes).expect_err("over-budget resolution must fail");
+        assert!(matches!(err, TileBlobError::InvalidResolution { .. }));
+    }
+
+    #[test]
+    fn splatmap_resolution_mismatch_is_rejected() {
+        // Build a tile by hand so the splatmap claims a different
+        // resolution than the heightmap. encode_tile cannot produce
+        // this because it always pulls resolution from hole_mask.
+        let res: u32 = 4;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes()); // splatmap_count
+        write_heightmap_chunk(
+            &mut bytes,
+            res,
+            HeightmapFormat::R16Unorm,
+            &vec![0u8; (res * res * 2) as usize],
+        );
+        // Splatmap at the wrong resolution (8x8 instead of 4x4).
+        let wrong_res = 8u32;
+        write_splatmap_chunk(
+            &mut bytes,
+            wrong_res,
+            0,
+            &vec![0u8; (wrong_res * wrong_res * 4) as usize],
+        );
+        write_hole_mask_chunk(&mut bytes, &HoleMask::new(res));
+        write_detail_chunk(&mut bytes, res, &vec![0u8; (res * res) as usize]);
+
+        let err = decode_tile(&bytes).expect_err("splatmap res mismatch must fail");
+        assert!(matches!(
+            err,
+            TileBlobError::ResolutionMismatch {
+                heightmap: 4,
+                other: 8,
+            }
+        ));
+    }
+
+    #[test]
+    fn hole_mask_resolution_mismatch_is_rejected() {
+        let res: u32 = 4;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        write_heightmap_chunk(
+            &mut bytes,
+            res,
+            HeightmapFormat::R16Unorm,
+            &vec![0u8; (res * res * 2) as usize],
+        );
+        // Hole mask at the wrong resolution.
+        write_hole_mask_chunk(&mut bytes, &HoleMask::new(8));
+        write_detail_chunk(&mut bytes, res, &vec![0u8; (res * res) as usize]);
+
+        let err = decode_tile(&bytes).expect_err("hole mask res mismatch must fail");
+        assert!(matches!(err, TileBlobError::ResolutionMismatch { .. }));
+    }
+
+    #[test]
+    fn detail_resolution_mismatch_is_rejected() {
+        let res: u32 = 4;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&TILE_MAGIC);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        write_heightmap_chunk(
+            &mut bytes,
+            res,
+            HeightmapFormat::R16Unorm,
+            &vec![0u8; (res * res * 2) as usize],
+        );
+        write_hole_mask_chunk(&mut bytes, &HoleMask::new(res));
+        // Detail map at the wrong resolution.
+        write_detail_chunk(&mut bytes, 8, &[0u8; 64]);
+
+        let err = decode_tile(&bytes).expect_err("detail res mismatch must fail");
+        assert!(matches!(err, TileBlobError::ResolutionMismatch { .. }));
+    }
+
+    #[test]
+    fn out_of_order_splatmap_index_is_rejected() {
+        // Encode two splatmaps; manually rewrite the index byte of
+        // splatmap 0 to claim it is splatmap 1. Without the index check,
+        // decode_tile would silently re-index to [0, 1] on round-trip.
+        let mut tile = small_tile();
+        let res = tile.hole_mask.resolution();
+        tile.splatmaps = vec![
+            vec![0x11; (res * res * 4) as usize],
+            vec![0x22; (res * res * 4) as usize],
+        ];
+        let mut bytes = encode_tile(&tile, HeightmapFormat::R16Unorm);
+
+        // First TSPL chunk's index byte sits at: TILE_MAGIC + 12 +
+        // THGT_chunk_len + TSPL_magic(4) + res(4) = 8 + 12 + (4+4+1+128)
+        // + 4 + 4 = 165.
+        let thgt_payload = (res * res * 2) as usize; // R16
+        let first_tspl_index_offset = TILE_MAGIC.len() + 12 + (4 + 4 + 1 + thgt_payload) + 4 + 4;
+        bytes[first_tspl_index_offset] = 1;
+
+        let err = decode_tile(&bytes).expect_err("non-sequential splat index must fail");
+        assert!(matches!(
+            err,
+            TileBlobError::SplatmapIndexMismatch {
+                position: 0,
+                index: 1
+            }
+        ));
+    }
+
+    #[test]
+    fn corrupted_thgt_magic_returns_actual_bytes_in_error() {
+        // Sanity: the BadMagic error must surface the corrupted bytes,
+        // not silently substitute the expected magic, so log/audit
+        // pipelines downstream can show what was actually on disk.
+        let mut bytes = encode_tile(&small_tile(), HeightmapFormat::R16Unorm);
+        let thgt_offset = TILE_MAGIC.len() + 12;
+        bytes[thgt_offset..thgt_offset + 4].copy_from_slice(b"ZZZZ");
+        let err = decode_tile(&bytes).expect_err("bad magic");
+        match err {
+            TileBlobError::BadMagic { expected, actual } => {
+                assert_eq!(expected, &THGT_MAGIC[..]);
+                assert_eq!(actual, b"ZZZZ");
+            }
+            other => panic!("expected BadMagic, got {other:?}"),
+        }
     }
 }
