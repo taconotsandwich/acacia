@@ -43,6 +43,7 @@ pub const MAX_GRID_AXIS: u32 = 1024;
 /// `level >= 32` would overflow the shift. The spec defaults to 6.
 pub const MAX_CLIPMAP_LEVELS: u32 = 16;
 
+pub mod blend;
 pub mod clipmap;
 pub mod components;
 pub mod data;
@@ -58,7 +59,10 @@ pub mod streaming;
 pub mod tile_loader;
 pub mod upload;
 
-pub use clipmap::{compute_clipmap_state, snap_to_grid, ClipmapRingInstance, ClipmapState};
+pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
+pub use clipmap::{
+    compute_clipmap_state, ring_vertex_positions, snap_to_grid, ClipmapRingInstance, ClipmapState,
+};
 pub use components::{StreamingConfig, Terrain, TerrainTile, TileState};
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
@@ -69,7 +73,10 @@ pub use physics::{
     HOLE_SENTINEL_HEIGHT,
 };
 pub use plugin::TerrainPlugin;
-pub use query::{sample_height_bilinear, sample_height_nearest, sample_normal_central_difference};
+pub use query::{
+    sample_height_bilinear, sample_height_nearest, sample_height_with_holes,
+    sample_normal_central_difference, sample_terrain_height_world_xz, TileSampleData,
+};
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 pub use streaming::{
     camera_tile_xz_distance, evaluate_tile_transition, spawn_tiles_for_terrain,

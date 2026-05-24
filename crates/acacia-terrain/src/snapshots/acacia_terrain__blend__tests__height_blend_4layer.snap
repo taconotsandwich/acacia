@@ -1,0 +1,10 @@
+---
+source: crates/acacia-terrain/src/blend.rs
+expression: rounded
+---
+[
+    0.0,
+    0.0,
+    0.25,
+    0.75,
+]

@@ -145,6 +145,32 @@ pub fn compute_clipmap_state(
     }
 }
 
+/// Enumerate the world-space vertex positions for a clipmap ring.
+///
+/// Produces a row-major `Vec2` for each vertex on the
+/// `base_resolution × base_resolution` ring grid, starting at
+/// `ring.world_offset` (corner of the ring) and stepping by
+/// `ring.cell_scale`. Returns an empty `Vec` when `base_resolution`
+/// is zero. Used by the spec's "clipmap geometry snapshot"
+/// regression test (§15 Phase Gate); the GPU vertex shader produces
+/// the same positions from `world_offset + (vertex_xy * cell_scale)`.
+pub fn ring_vertex_positions(ring: &ClipmapRingInstance, base_resolution: u32) -> Vec<Vec2> {
+    if base_resolution == 0 {
+        return Vec::new();
+    }
+    let count = (base_resolution as usize).saturating_mul(base_resolution as usize);
+    let mut out = Vec::with_capacity(count);
+    for y in 0..base_resolution {
+        for x in 0..base_resolution {
+            out.push(Vec2::new(
+                ring.world_offset.x + (x as f32) * ring.cell_scale,
+                ring.world_offset.y + (y as f32) * ring.cell_scale,
+            ));
+        }
+    }
+    out
+}
+
 /// Snap `value` to the nearest lower multiple of `step`.
 ///
 /// `snapped = floor(value / step) * step`
@@ -343,6 +369,67 @@ mod tests {
     fn snap_to_grid_handles_non_finite_value() {
         assert_eq!(snap_to_grid(f32::NAN, 1.0), 0.0);
         assert_eq!(snap_to_grid(f32::INFINITY, 1.0), 0.0);
+    }
+
+    #[test]
+    fn ring_vertex_count_matches_base_resolution_squared() {
+        let state = compute_clipmap_state(Vec2::ZERO, 4, 16, 1.0);
+        for ring in &state.rings {
+            let verts = ring_vertex_positions(ring, 16);
+            assert_eq!(verts.len(), 16 * 16);
+        }
+    }
+
+    #[test]
+    fn ring_vertex_first_position_is_world_offset() {
+        let state = compute_clipmap_state(Vec2::new(0.0, 0.0), 2, 8, 1.0);
+        let verts = ring_vertex_positions(&state.rings[0], 8);
+        assert_eq!(verts[0], state.rings[0].world_offset);
+    }
+
+    #[test]
+    fn ring_vertex_step_matches_cell_scale() {
+        let state = compute_clipmap_state(Vec2::ZERO, 1, 4, 2.5);
+        let verts = ring_vertex_positions(&state.rings[0], 4);
+        // Step from (0, 0) to (1, 0) on the ring grid.
+        let dx = (verts[1].x - verts[0].x).abs();
+        assert!((dx - 2.5).abs() < 1e-4, "got {dx}");
+    }
+
+    #[test]
+    fn ring_vertex_positions_returns_empty_for_zero_resolution() {
+        let ring = ClipmapRingInstance {
+            world_offset: Vec2::ZERO,
+            cell_scale: 1.0,
+            lod_level: 0,
+            heightmap_uv_offset: Vec2::ZERO,
+            heightmap_uv_scale: Vec2::ONE,
+        };
+        assert!(ring_vertex_positions(&ring, 0).is_empty());
+    }
+
+    /// Spec §15 Phase Gate "Clipmap geometry snapshot": render a flat
+    /// terrain (all heights = 0) with 4 LOD levels and capture the
+    /// vertex positions of the first 128 vertices per ring. The
+    /// snapshot compares against a checked-in reference; any drift in
+    /// clipmap math or grid snapping requires an explicit snapshot
+    /// update.
+    ///
+    /// The camera is parked at the origin so the snapshot is
+    /// deterministic. `base_resolution = 64` matches the spec default.
+    #[test]
+    fn clipmap_first_128_vertices_per_ring_snapshot() {
+        let levels = 4;
+        let base_resolution = 64;
+        let state = compute_clipmap_state(Vec2::ZERO, levels, base_resolution, 1.0);
+        // Per-level: take the first 128 vertices in row-major order.
+        let mut rows: Vec<(u32, Vec<(f32, f32)>)> = Vec::new();
+        for ring in &state.rings {
+            let verts = ring_vertex_positions(ring, base_resolution);
+            let head: Vec<(f32, f32)> = verts.iter().take(128).map(|v| (v.x, v.y)).collect();
+            rows.push((ring.lod_level, head));
+        }
+        insta::assert_debug_snapshot!("clipmap_first_128_vertices_per_ring", rows);
     }
 
     // -----------------------------------------------------------------
