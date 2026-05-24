@@ -72,10 +72,29 @@ pub struct TerrainFrameUniform {
     /// multiplies this by the per-fragment tile slot to find the
     /// hole-bit word range for the current tile.
     pub hole_mask_words_per_slot: u32,
-    /// Explicit padding to round the struct up to 48 bytes
+    /// Runtime flag: triplanar projection enable (0 = off, 1 = on).
+    /// When enabled the GBuffer fragment shader projects layer
+    /// textures along the world XY / XZ / YZ planes and blends by
+    /// the surface normal — keeps texture detail consistent on
+    /// steep slopes (spec §5 / §11 Triplanar). Off → fragment falls
+    /// back to the XZ planar sample for performance on flat terrain.
+    pub enable_triplanar: u32,
+    /// `abs(normal.y)` above which the fragment falls back to the
+    /// planar XZ sample even when `enable_triplanar` is set.
+    /// Default 0.5 — matches the spec's "only triplanar when
+    /// normal.y < threshold" guidance.
+    pub triplanar_threshold: f32,
+    /// `pow(blend, sharpness)` exponent applied to the per-axis
+    /// triplanar weights so the dominant plane wins more
+    /// aggressively. Spec range 3-8; default 4.
+    pub triplanar_sharpness: f32,
+    /// Explicit padding to round the struct up to 64 bytes
     /// (multiple of 16) for std140 / WGSL uniform-buffer
-    /// alignment compliance.
-    pub _frame_pad: u32,
+    /// alignment compliance. Two `u32` words: one absorbed the
+    /// original `_frame_pad` slot and one is the new pad introduced
+    /// when the triplanar trio extended the struct from 48 to 60
+    /// bytes.
+    pub _frame_pad: [u32; 2],
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw
@@ -522,9 +541,11 @@ mod tests {
     #[test]
     fn terrain_frame_uniform_size_matches_wgsl_layout() {
         // origin (8) + 4 scalars (16) + 2 u32 (8) + grid_size (8)
-        // + _grid_pad (8) = 48 bytes. Multiple of 16 keeps the
-        // uniform-buffer std140-compliant on every backend.
-        assert_eq!(size_of::<TerrainFrameUniform>(), 48);
+        // + hole_mask_words_per_slot (4) + triplanar trio
+        // (enable + threshold + sharpness = 12) + pad (4) = 64
+        // bytes. Multiple of 16 keeps the uniform-buffer
+        // std140-compliant on every backend.
+        assert_eq!(size_of::<TerrainFrameUniform>(), 64);
     }
 
     #[test]

@@ -24,8 +24,17 @@
 //     should drive the per-layer normal accumulation for visual
 //     consistency.
 //
-// Triplanar projection (steep slopes) is deferred. The spec calls
-// it out as a quality feature in §15.
+// Triplanar projection (spec §5 / §11) lands in this slice as a
+// runtime-toggleable variant. When `frame.enable_triplanar == 1u`
+// and `abs(normal.y) < frame.triplanar_threshold` the fragment
+// projects each layer along the world YZ / XZ / XY planes and
+// blends by `pow(abs(normal), sharpness)` so steep slopes do not
+// stretch the texture. Flat terrain falls back to the cheap planar
+// XZ sample — the per-fragment cost is the same as before this
+// slice. The blend-weight / per-plane UV helpers
+// (`triplanar_blend_weights` and `triplanar_uv_yz/xz/xy`) live in
+// `terrain_common.wgsl`; this file owns the per-layer sample loop
+// that ties them to the `layer_albedo` binding.
 
 @group(1) @binding(2) var<uniform> layer_params_array: LayerParamsArray;
 
@@ -218,6 +227,42 @@ fn compute_world_normal(world_xz: vec2<f32>, texel_size: f32) -> vec3<f32> {
     return normalize(vec3<f32>(-dh_dx, 1.0, -dh_dz));
 }
 
+// Triplanar layer albedo sample.
+//
+// Three world-projected samples (YZ / XZ / XY planes) blended by
+// `pow(abs(normal), sharpness)` so the dominant axis wins. World
+// coordinates are divided by the per-layer `tiling` so the texture
+// repeat density matches the tiling the planar path would use once
+// `LayerParams.tiling` lands in the planar fallback. See
+// `triplanar_blend_weights` in `terrain_common.wgsl` for the weight
+// math and the axis-to-blend convention.
+fn sample_layer_albedo_triplanar(
+    layer: u32,
+    world_pos: vec3<f32>,
+    normal: vec3<f32>,
+    tiling: vec2<f32>,
+) -> vec3<f32> {
+    let weights = triplanar_blend_weights(normal, frame.triplanar_sharpness);
+    let uv_yz = triplanar_uv_yz(world_pos, tiling);
+    let uv_xz = triplanar_uv_xz(world_pos, tiling);
+    let uv_xy = triplanar_uv_xy(world_pos, tiling);
+    let tex_yz = textureSample(layer_albedo, layer_samp, uv_yz, i32(layer)).rgb;
+    let tex_xz = textureSample(layer_albedo, layer_samp, uv_xz, i32(layer)).rgb;
+    let tex_xy = textureSample(layer_albedo, layer_samp, uv_xy, i32(layer)).rgb;
+    return tex_yz * weights.x + tex_xz * weights.y + tex_xy * weights.z;
+}
+
+// True when the fragment should use triplanar projection instead of
+// the cheap planar XZ sample. Spec §5 / §11: only when the runtime
+// flag is on AND the slope is steep enough (`abs(normal.y) <
+// triplanar_threshold`). Default threshold 0.5 -> only slopes past
+// ~60° from horizontal go triplanar, so flat ground keeps the
+// one-sample-per-layer cost.
+fn use_triplanar(normal: vec3<f32>) -> bool {
+    return frame.enable_triplanar == 1u
+        && abs(normal.y) < frame.triplanar_threshold;
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> GBufferOutput {
     let world_xz = in.world_position.xz;
@@ -330,6 +375,12 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     // `height_scale` is the baseline).
     let blended_weights = height_blend(&weights, &heights, frame.num_layers);
 
+    // Triplanar gate is evaluated once per fragment (uniform across
+    // the per-layer loop): keeps the cheap planar path single-sample
+    // on flat terrain and lets the dominant-wavefront branch reach
+    // the triplanar three-sample path only on steep slopes (spec
+    // §5 / §11 Triplanar).
+    let triplanar_active = use_triplanar(world_normal);
     var blended_albedo: vec3<f32> = vec3<f32>(0.0);
     for (var layer: u32 = 0u; layer < frame.num_layers; layer = layer + 1u) {
         let w = blended_weights[layer];
@@ -346,9 +397,24 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
         // shared across every tile slot. Unlike the splatmap (which
         // packs per-tile chunks and needs `splatmap_array_layer`),
         // the per-layer albedo array is indexed only by the
-        // material layer. Tiling via a per-layer LayerParams entry
-        // lands in slice 5b.
-        let albedo = textureSample(layer_albedo, layer_samp, in.splatmap_uv, i32(layer)).rgb;
+        // material layer.
+        //
+        // Triplanar path samples three projections (world YZ / XZ /
+        // XY) and blends by `pow(abs(normal), sharpness)`; planar
+        // fallback keeps the existing within-tile splatmap UV.
+        // `LayerParams.tiling` controls the triplanar repeat
+        // density in world units per texture cycle; the planar
+        // fallback tiling lands with the LayerParams.tiling wiring
+        // slice.
+        var albedo: vec3<f32>;
+        if (triplanar_active) {
+            let tiling = layer_params_array.params[layer].tiling;
+            albedo = sample_layer_albedo_triplanar(
+                layer, in.world_position, world_normal, tiling,
+            );
+        } else {
+            albedo = textureSample(layer_albedo, layer_samp, in.splatmap_uv, i32(layer)).rgb;
+        }
         blended_albedo = blended_albedo + albedo * w;
     }
 

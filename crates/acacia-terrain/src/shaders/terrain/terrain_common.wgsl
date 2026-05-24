@@ -63,7 +63,27 @@ struct TerrainFrameUniform {
     // fragment shader uses `slot * hole_mask_words_per_slot` as the
     // base offset for the tile's hole bits.
     hole_mask_words_per_slot: u32,
-    _frame_pad: u32,
+    // Triplanar projection toggle (0 = off, 1 = on) — spec §5 / §11.
+    // When on the fragment shader projects layer textures along the
+    // world XY / XZ / YZ planes and blends by `abs(normal)`. When
+    // off the fragment falls back to the XZ planar sample so flat
+    // terrain pays only one texture sample per layer.
+    enable_triplanar: u32,
+    // `abs(normal.y)` above which the fragment falls back to planar
+    // XZ sampling even when `enable_triplanar` is set. Default 0.5
+    // — only fragments with slope past ~60° from horizontal go
+    // triplanar.
+    triplanar_threshold: f32,
+    // `pow(blend, sharpness)` exponent applied to the per-axis
+    // triplanar weights so the dominant plane punches through.
+    // Spec range 3-8; default 4.
+    triplanar_sharpness: f32,
+    // Two-word pad to round the struct to 64 bytes (one std140
+    // alignment unit). The first word absorbed the original
+    // `_frame_pad` slot; the second was added when the triplanar
+    // trio extended the struct from 48 to 60 bytes.
+    _frame_pad0: u32,
+    _frame_pad1: u32,
 };
 
 // Sentinel value in the slot map for "no tile loaded here". The
@@ -188,3 +208,63 @@ fn lookup_tile(world_xz: vec2<f32>) -> TileLookup {
 // `crate::hole_mask::HoleMask`: vertex `(vx, vy)` -> linear index
 // `vy * resolution + vx`, word `index / 32`, bit `index % 32`. The
 // per-slot base offset is `slot * frame.hole_mask_words_per_slot`.
+
+// ---------------------------------------------------------------------------
+// Triplanar projection
+// ---------------------------------------------------------------------------
+//
+// Spec the design notes §5 ("Normal Computation" / texture detail on
+// slopes) and §11 ("Triplanar"). Standard convention used here:
+//
+//     uv_yz = world.yz   (faces +/-X — weighted by |normal.x|)
+//     uv_xz = world.xz   (faces +/-Y — weighted by |normal.y|)
+//     uv_xy = world.xy   (faces +/-Z — weighted by |normal.z|)
+//
+//     blend  = pow(abs(normal), sharpness)
+//     blend /= blend.x + blend.y + blend.z
+//
+//     final  = tex(uv_yz) * blend.x
+//            + tex(uv_xz) * blend.y
+//            + tex(uv_xy) * blend.z
+//
+// The fragment shader applies this per layer when
+// `frame.enable_triplanar == 1u` AND
+// `abs(normal.y) < frame.triplanar_threshold` (i.e. the slope is steep
+// enough to need it). Flat terrain falls back to the cheap planar XZ
+// sample. The blend weights are pure (no bindings), so the helper
+// lives here; the texture sampling stays in the fragment file where
+// the `texture_2d_array` bindings are declared.
+
+// `pow(abs(normal), sharpness)` normalised so the three weights sum
+// to 1.0. Falls back to all-Y when the absolute normal is near zero
+// (a degenerate input that should not occur, but keeps the helper
+// total-function for naga).
+fn triplanar_blend_weights(normal: vec3<f32>, sharpness: f32) -> vec3<f32> {
+    let abs_n = abs(normal);
+    let raw = pow(max(abs_n, vec3<f32>(1e-4)), vec3<f32>(sharpness));
+    let total = raw.x + raw.y + raw.z;
+    if (total <= 0.0) {
+        return vec3<f32>(0.0, 1.0, 0.0);
+    }
+    return raw / total;
+}
+
+// World-space UV for the +/-X projection plane (faces along the X
+// axis sample the world YZ plane). Divided by the layer tiling so
+// per-layer `tiling` controls texture repeats per world metre,
+// matching the planar XZ convention.
+fn triplanar_uv_yz(world_pos: vec3<f32>, tiling: vec2<f32>) -> vec2<f32> {
+    return world_pos.yz / tiling;
+}
+
+// World-space UV for the +/-Y projection plane (faces along the Y
+// axis sample the world XZ plane — same UV the planar fallback uses).
+fn triplanar_uv_xz(world_pos: vec3<f32>, tiling: vec2<f32>) -> vec2<f32> {
+    return world_pos.xz / tiling;
+}
+
+// World-space UV for the +/-Z projection plane (faces along the Z
+// axis sample the world XY plane).
+fn triplanar_uv_xy(world_pos: vec3<f32>, tiling: vec2<f32>) -> vec2<f32> {
+    return world_pos.xy / tiling;
+}

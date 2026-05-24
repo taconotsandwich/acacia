@@ -249,7 +249,12 @@ fn draw_terrain_passes(
             continue;
         }
 
-        // Build per-frame uniform.
+        // Build per-frame uniform. The triplanar fields default to
+        // the spec-recommended values (off, threshold 0.5, sharpness
+        // 4.0) so the GBuffer fragment shader uses the existing
+        // planar XZ sample for every fragment — runtime triplanar
+        // toggling lands once the editor inspector / debug Resource
+        // gains a triplanar tunable (follow-up to spec §5 / §11).
         let frame = TerrainFrameUniform {
             origin: terrain.world_origin_xz.to_array(),
             tile_world_size: terrain.tile_world_size,
@@ -263,7 +268,10 @@ fn draw_terrain_passes(
             },
             grid_size: terrain.grid_size.to_array(),
             hole_mask_words_per_slot: storage.hole_mask_words_per_slot(),
-            _frame_pad: 0,
+            enable_triplanar: 0,
+            triplanar_threshold: 0.5,
+            triplanar_sharpness: 4.0,
+            _frame_pad: [0, 0],
         };
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
