@@ -177,8 +177,9 @@ fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
         return Ok(());
     }
 
-    let mut pipeline =
-        ImporterRegistry::with_defaults().into_pipeline(&ctx.asset_dir, &ctx.cache_dir);
+    let platform_profile = ctx.target.platform_profile();
+    let mut pipeline = ImporterRegistry::with_profile(platform_profile.clone())
+        .into_pipeline_with_profile(&ctx.asset_dir, &ctx.cache_dir, platform_profile);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;
@@ -412,22 +413,22 @@ struct CacheFileIndex {
 }
 
 impl CacheFileIndex {
-    fn build(cache_dir: &Path) -> Result<Self, CliError> {
+    fn build(cache_dir: &Path, primary_profile: &str) -> Result<Self, CliError> {
         let mut roots: Vec<PathBuf> = Vec::new();
-        roots.push(cache_dir.join("desktop"));
+        roots.push(cache_dir.join(primary_profile));
         if cache_dir.exists() {
             for entry in std::fs::read_dir(cache_dir)? {
                 let entry = entry?;
-                if entry.path().is_dir() && entry.file_name() != "desktop" {
+                if entry.path().is_dir() && entry.file_name() != primary_profile {
                     roots.push(entry.path());
                 }
             }
         }
         roots.push(cache_dir.to_path_buf());
 
-        // Profile-precedence: later roots only fill in misses, so the
-        // first match wins (matches the previous implementation's
-        // `bin_path.exists()` -> early-return behaviour for `desktop`).
+        // Profile-precedence: later roots only fill in misses, so the target
+        // profile wins. Within a single root, prefer `.bin` over sibling
+        // outputs to preserve the legacy extension choice.
         let mut by_id: std::collections::HashMap<AssetId, PathBuf> =
             std::collections::HashMap::new();
         for root in roots {
@@ -438,6 +439,8 @@ impl CacheFileIndex {
                 Ok(r) => r,
                 Err(_) => continue,
             };
+            let mut root_entries: std::collections::HashMap<AssetId, PathBuf> =
+                std::collections::HashMap::new();
             for entry in read {
                 let Ok(entry) = entry else { continue };
                 let path = entry.path();
@@ -456,20 +459,25 @@ impl CacheFileIndex {
                 let Ok(id) = id_str.parse::<AssetId>() else {
                     continue;
                 };
-                // First profile root wins (preserves the old "check
-                // desktop first" behaviour). Prefer `.bin` over other
-                // extensions to keep parity with the prior code that
-                // returned `.bin` immediately on a hit.
+                if by_id.contains_key(&id) {
+                    continue;
+                }
+                // Prefer `.bin` over other extensions inside this root to
+                // keep parity with the prior code that returned `.bin`
+                // immediately on a hit.
                 let prefer = name.ends_with(".bin");
-                match by_id.get(&id) {
+                match root_entries.get(&id) {
                     Some(existing) if !prefer => {
                         let _ = existing;
                         continue;
                     }
                     _ => {
-                        by_id.insert(id, path);
+                        root_entries.insert(id, path);
                     }
                 }
+            }
+            for (id, path) in root_entries {
+                by_id.entry(id).or_insert(path);
             }
         }
         Ok(CacheFileIndex { by_id })
@@ -565,7 +573,8 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
     // scan is O(N*M) and dominates the build for projects with many
     // assets (Flare's catalog has ~86k entries × ~17k assets = ~1.5B
     // stat calls without the index).
-    let cache_index = CacheFileIndex::build(&ctx.cache_dir)?;
+    let platform_profile = ctx.target.platform_profile();
+    let cache_index = CacheFileIndex::build(&ctx.cache_dir, &platform_profile.name)?;
 
     // Resolve which AssetIds belong to each content group.
     let mut assigned: HashSet<AssetId> = HashSet::new();
@@ -1603,6 +1612,71 @@ version = "0.1.0"
         let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
         let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
         assert!(registry.lookup(fixed_id).is_some());
+    }
+
+    #[test]
+    fn web_import_uses_web_profile_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+        let fixed_id = AssetId::from_uuid(uuid::Uuid::from_u128(
+            0xaaaaaaaa_bbbb_cccc_dddd_eeeeeeeeeeee,
+        ));
+
+        std::fs::create_dir_all(project_dir.join("assets/data")).unwrap();
+        std::fs::write(project_dir.join("assets/data/payload.txt"), b"payload").unwrap();
+        std::fs::write(
+            project_dir.join("assets.registry"),
+            format!(
+                r#"
+[[assets]]
+id = "{fixed_id}"
+path = "assets/data/payload.txt"
+type_name = "TextAsset"
+"#
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+        step_import(&ctx).unwrap();
+
+        assert!(ctx
+            .cache_dir
+            .join("web")
+            .join(format!("{fixed_id}.bin"))
+            .exists());
+        assert!(!ctx
+            .cache_dir
+            .join("desktop")
+            .join(format!("{fixed_id}.bin"))
+            .exists());
+    }
+
+    #[test]
+    fn cache_file_index_prefers_target_profile_over_desktop() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache_dir = dir.path().join(".acacia-cache");
+        let id = AssetId::new();
+
+        std::fs::create_dir_all(cache_dir.join("web")).unwrap();
+        std::fs::create_dir_all(cache_dir.join("desktop")).unwrap();
+        let web_path = cache_dir.join("web").join(format!("{id}.tex"));
+        let desktop_path = cache_dir.join("desktop").join(format!("{id}.bin"));
+        std::fs::write(&web_path, b"web").unwrap();
+        std::fs::write(&desktop_path, b"desktop").unwrap();
+
+        let index = CacheFileIndex::build(&cache_dir, "web").unwrap();
+        assert_eq!(index.lookup(id).as_deref(), Some(web_path.as_path()));
     }
 
     #[test]
