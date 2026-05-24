@@ -157,11 +157,8 @@ impl RenderFeature for TerrainGBufferFeature {
 /// Distinguishes which terrain pipeline the shared draw helper
 /// binds. The GBuffer / Shadow / Debug features all iterate the
 /// same `(Terrain, TerrainGpuStorage)` pairs and use the same
-/// frame + ring uniform layouts; only the pipeline + render-pass
-/// attachment set differs. `Shadow` and `Debug` are wired up in
-/// the follow-up commit alongside their respective execute closures.
+/// frame + ring uniform layouts; only the pipeline differs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)]
 enum TerrainPassKind {
     GBuffer,
     Shadow,
@@ -444,12 +441,20 @@ impl RenderFeature for TerrainShadowFeature {
             // pass; we attach as an additional writer so terrain
             // depth is accumulated into the same texture.
             b.write_to(resources::SHADOW_ATLAS);
-            b.set_execute_with_world(|_ctx, world, _res| {
-                let Some(_resources) = world.get_resource::<TerrainRenderResources>() else {
+            b.set_execute_with_world(|ctx, world, _res| {
+                let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                // Per-cascade draws land with the shadow-system
-                // slice; see the GBuffer feature's note.
+                let Some(gpu) = world.get_resource::<GpuDevice>() else {
+                    return;
+                };
+                draw_terrain_passes(
+                    ctx.wgpu_pass(),
+                    world,
+                    resources,
+                    gpu,
+                    TerrainPassKind::Shadow,
+                );
             });
         });
     }
@@ -490,14 +495,20 @@ impl RenderFeature for TerrainDebugLodFeature {
             });
         graph.add_pass(TERRAIN_DEBUG_LOD_PASS, |b| {
             b.write_color(resources::OUTPUT, debug_format);
-            b.set_execute_with_world(|_ctx, world, _res| {
-                let Some(_resources) = world.get_resource::<TerrainRenderResources>() else {
+            b.set_execute_with_world(|ctx, world, _res| {
+                let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                // The actual LOD-colored draw lands alongside the
-                // GBuffer per-tile iteration; this commit proves the
-                // overlay is gated on the toggle resource and the
-                // pass attaches when enabled.
+                let Some(gpu) = world.get_resource::<GpuDevice>() else {
+                    return;
+                };
+                draw_terrain_passes(
+                    ctx.wgpu_pass(),
+                    world,
+                    resources,
+                    gpu,
+                    TerrainPassKind::Debug,
+                );
             });
         });
     }
