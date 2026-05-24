@@ -51,6 +51,7 @@
 //! expected to be accessed concurrently.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
@@ -148,10 +149,47 @@ impl RelevancyRules {
             .unwrap_or(&NetworkRelevancy::Default)
     }
 
-    /// Evaluate whether `entity` should be in `conn`'s relevancy set, given:
-    /// - `in_radius`: whether the entity's position is within the client's
-    ///   spatial interest radius (already computed by the tracker).
-    /// - `world`: read-only ECS world for `Custom` predicates.
+    /// World-free relevancy evaluation. Returns:
+    ///
+    /// - `Some(true)`  if the rule definitively accepts the entity for `conn`.
+    /// - `Some(false)` if the rule definitively rejects.
+    /// - `None`        if the rule is `Custom` and needs a `&World` to decide
+    ///   (the caller resolves it in a separate phase, see
+    ///   [`InterestUpdatePlan::resolve_custom`]).
+    ///
+    /// `in_radius` is the spatial-pass result already computed by the tracker.
+    pub(crate) fn evaluate_static(
+        &self,
+        entity: Entity,
+        conn: ConnectionId,
+        in_radius: bool,
+    ) -> StaticRuleOutcome {
+        match self.rule_for(entity) {
+            NetworkRelevancy::Default => StaticRuleOutcome::Decided(in_radius),
+            NetworkRelevancy::AlwaysRelevant => StaticRuleOutcome::Decided(true),
+            NetworkRelevancy::OwnerOnly => {
+                StaticRuleOutcome::Decided(self.entity_owner.get(&entity).copied() == Some(conn))
+            }
+            NetworkRelevancy::TeamOnly(team) => {
+                let entity_team = self.entity_team.get(&entity).copied();
+                let conn_team = self.conn_team.get(&conn).copied();
+                StaticRuleOutcome::Decided(
+                    entity_team.is_some() && entity_team == conn_team && entity_team == Some(*team),
+                )
+            }
+            NetworkRelevancy::Custom(f) => StaticRuleOutcome::Pending(f.clone()),
+        }
+    }
+
+    /// Evaluate whether `entity` should be in `conn`'s relevancy set.
+    ///
+    /// This is a convenience wrapper around [`Self::evaluate_static`] that
+    /// resolves `Custom` predicates inline against `world`. Prefer the
+    /// two-phase API ([`InterestTracker::plan_update`] +
+    /// [`InterestUpdatePlan::resolve_custom`]) when the caller holds a
+    /// mutable borrow on a [`World`]-owned [`InterestTracker`] — the
+    /// two-phase API avoids the aliased `&mut tracker` + `&World` borrow
+    /// pattern that violates Stacked Borrows.
     pub fn is_relevant(
         &self,
         entity: Entity,
@@ -159,18 +197,20 @@ impl RelevancyRules {
         in_radius: bool,
         world: &World,
     ) -> bool {
-        match self.rule_for(entity) {
-            NetworkRelevancy::Default => in_radius,
-            NetworkRelevancy::AlwaysRelevant => true,
-            NetworkRelevancy::OwnerOnly => self.entity_owner.get(&entity).copied() == Some(conn),
-            NetworkRelevancy::TeamOnly(team) => {
-                let entity_team = self.entity_team.get(&entity).copied();
-                let conn_team = self.conn_team.get(&conn).copied();
-                entity_team.is_some() && entity_team == conn_team && entity_team == Some(*team)
-            }
-            NetworkRelevancy::Custom(f) => f(world, entity, conn),
+        match self.evaluate_static(entity, conn, in_radius) {
+            StaticRuleOutcome::Decided(b) => b,
+            StaticRuleOutcome::Pending(f) => f(world, entity, conn),
         }
     }
+}
+
+/// Outcome of evaluating a rule without consulting the ECS world.
+///
+/// `Decided(_)` is final; `Pending(_)` carries the `Custom` closure for the
+/// caller to invoke once a non-aliasing `&World` is available.
+pub(crate) enum StaticRuleOutcome {
+    Decided(bool),
+    Pending(Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>),
 }
 
 // ---------------------------------------------------------------------------
@@ -293,16 +333,43 @@ impl InterestTracker {
     // Tick update
     // -----------------------------------------------------------------------
 
-    /// Recompute relevancy sets for all known connections.
+    // ---- Three-phase update API (W10 correctness #8) ----------------
+    //
+    // The interest tick is split into three phases so that the `&mut
+    // InterestTracker` borrow (held by phase 3) and the `&World` borrow
+    // (held by phase 2's `Custom` predicate evaluation) never overlap:
+    //
+    // ```text
+    //   plan_update(&self)         -> InterestUpdatePlan         // phase 1
+    //   plan.resolve_custom(&world)-> ResolvedInterestUpdate     // phase 2
+    //   apply_update(&mut self,  ResolvedInterestUpdate)         // phase 3
+    // ```
+    //
+    // The previous single-method `update(&mut self, &World)` API forced
+    // call sites that fetch the tracker from a `World` resource (the
+    // `net_interest` exclusive system) to synthesise an aliased
+    // `&mut tracker` + `&World` borrow via a raw-pointer cast. That
+    // pattern is undefined behaviour under Stacked Borrows because the
+    // tracker lives inside `World::resources`. The three-phase split
+    // removes the structural aliasing.
+
+    /// Phase 1: read-only computation of the next-tick relevancy sets.
     ///
-    /// For each client, performs a spatial query and evaluates per-entity
-    /// rules. Entities that enter the set get a `SpawnMessage` enqueued;
-    /// entities that leave get a `DespawnMessage` enqueued.
+    /// For each registered client, performs the spatial query, applies the
+    /// per-rule decision for every candidate, and records `Custom`
+    /// predicate calls that still need a `&World` to resolve. The returned
+    /// [`InterestUpdatePlan`] is an owned value — it does *not* borrow
+    /// `self`, so the caller is free to take any further borrow on the
+    /// surrounding context (e.g. an `&World` reborrow) before continuing
+    /// to phase 2.
     ///
     /// This is called once per tick by the `net_interest` system.
-    pub fn update(&mut self, world: &World) {
+    pub fn plan_update(&self) -> InterestUpdatePlan {
         let conns: Vec<ConnectionId> = self.client_sets.keys().copied().collect();
         let radius = self.config.interest_radius;
+
+        let mut new_sets: HashMap<ConnectionId, HashSet<Entity>> = HashMap::new();
+        let mut pending_custom: Vec<PendingCustom> = Vec::new();
 
         for conn in conns {
             let origin = match self.view_origins.get(&conn) {
@@ -313,11 +380,23 @@ impl InterestTracker {
             // Spatial candidates: all entities within the interest radius.
             let candidates: HashSet<Entity> = self.grid.query_radius(origin, radius).collect();
 
-            // Compute new set using rules evaluation.
-            let mut new_set: HashSet<Entity> = HashSet::new();
+            let new_set = new_sets.entry(conn).or_default();
+
+            // Compute new set using rules evaluation. Custom predicates
+            // are deferred to phase 2.
             for &entity in &candidates {
-                if self.rules.is_relevant(entity, conn, true, world) {
-                    new_set.insert(entity);
+                match self.rules.evaluate_static(entity, conn, true) {
+                    StaticRuleOutcome::Decided(true) => {
+                        new_set.insert(entity);
+                    }
+                    StaticRuleOutcome::Decided(false) => {}
+                    StaticRuleOutcome::Pending(predicate) => {
+                        pending_custom.push(PendingCustom {
+                            conn,
+                            entity,
+                            predicate,
+                        });
+                    }
                 }
             }
 
@@ -343,15 +422,36 @@ impl InterestTracker {
                     | NetworkRelevancy::OwnerOnly
                     | NetworkRelevancy::TeamOnly(_)
                     | NetworkRelevancy::Custom(_) => {
-                        if self.rules.is_relevant(entity, conn, false, world) {
-                            new_set.insert(entity);
+                        match self.rules.evaluate_static(entity, conn, false) {
+                            StaticRuleOutcome::Decided(true) => {
+                                new_set.insert(entity);
+                            }
+                            StaticRuleOutcome::Decided(false) => {}
+                            StaticRuleOutcome::Pending(predicate) => {
+                                pending_custom.push(PendingCustom {
+                                    conn,
+                                    entity,
+                                    predicate,
+                                });
+                            }
                         }
                     }
                 }
             }
+        }
 
+        InterestUpdatePlan {
+            new_sets,
+            pending_custom,
+        }
+    }
+
+    /// Phase 3: apply a resolved plan and produce spawn / despawn queue
+    /// entries for every set transition.
+    pub fn apply_update(&mut self, resolved: ResolvedInterestUpdate) {
+        let ResolvedInterestUpdate { new_sets } = resolved;
+        for (conn, new_set) in new_sets {
             let old_set = self.client_sets.entry(conn).or_default();
-
             // Entries = in new but not in old.
             let entered: Vec<Entity> = new_set.difference(old_set).copied().collect();
             // Exits = in old but not in new.
@@ -370,6 +470,20 @@ impl InterestTracker {
 
             *old_set = new_set;
         }
+    }
+
+    /// Convenience: run all three phases against a non-aliasing `&World`.
+    ///
+    /// SAFETY CONTRACT: `world` must not be the `World` that owns `self` as
+    /// a resource. This wrapper is intended for unit tests and other
+    /// stand-alone usage where `self` is a free local (not a `World`
+    /// resource). The `net_interest` system uses the explicit three-phase
+    /// form because in that context `self` *is* a `World` resource and
+    /// taking `&mut self` alongside `&world` would alias.
+    pub fn tick(&mut self, world: &World) {
+        let plan = self.plan_update();
+        let resolved = plan.resolve_custom(world);
+        self.apply_update(resolved);
     }
 
     // -----------------------------------------------------------------------
@@ -431,6 +545,83 @@ impl InterestTracker {
 }
 
 // ---------------------------------------------------------------------------
+// Three-phase update plan / outcome types (W10 correctness #8)
+// ---------------------------------------------------------------------------
+
+/// One `Custom` predicate evaluation queued by [`InterestTracker::plan_update`]
+/// for resolution in [`InterestUpdatePlan::resolve_custom`].
+///
+/// The `Arc<dyn Fn>` is cloned out of the rules table so the plan is owned
+/// and does not borrow the tracker.
+struct PendingCustom {
+    conn: ConnectionId,
+    entity: Entity,
+    predicate: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>,
+}
+
+/// Phase 1 output: per-connection new relevancy sets, plus the `Custom`
+/// predicate calls that still need a `&World` to decide.
+///
+/// `InterestUpdatePlan` is owned: it carries `Arc` clones of the `Custom`
+/// closures, not borrows of the tracker's rules table, so the call site
+/// is free to drop its `&InterestTracker` borrow before invoking
+/// [`Self::resolve_custom`].
+///
+/// See [`InterestTracker::plan_update`] for the wider three-phase contract.
+pub struct InterestUpdatePlan {
+    new_sets: HashMap<ConnectionId, HashSet<Entity>>,
+    pending_custom: Vec<PendingCustom>,
+}
+
+impl InterestUpdatePlan {
+    /// Phase 2: resolve every pending `Custom` predicate against `world`.
+    ///
+    /// This consumes the plan and returns a [`ResolvedInterestUpdate`] ready
+    /// for [`InterestTracker::apply_update`]. The caller must hold no
+    /// borrow on the tracker while this runs — that is the entire point
+    /// of the three-phase split, since `world` may be the same `World`
+    /// whose resources own the tracker.
+    pub fn resolve_custom(self, world: &World) -> ResolvedInterestUpdate {
+        let InterestUpdatePlan {
+            mut new_sets,
+            pending_custom,
+        } = self;
+        for pc in pending_custom {
+            if (pc.predicate)(world, pc.entity, pc.conn) {
+                new_sets.entry(pc.conn).or_default().insert(pc.entity);
+            }
+        }
+        ResolvedInterestUpdate { new_sets }
+    }
+
+    /// Number of pending `Custom` predicate calls. Exposed for tests and
+    /// diagnostics; production code consumes the plan via
+    /// [`Self::resolve_custom`].
+    pub fn pending_custom_len(&self) -> usize {
+        self.pending_custom.len()
+    }
+
+    /// Number of connections this plan covers.
+    pub fn conn_count(&self) -> usize {
+        self.new_sets.len()
+    }
+}
+
+/// Phase 2 output: per-connection finalised relevancy sets, ready for
+/// [`InterestTracker::apply_update`].
+pub struct ResolvedInterestUpdate {
+    new_sets: HashMap<ConnectionId, HashSet<Entity>>,
+}
+
+impl ResolvedInterestUpdate {
+    /// Returns the finalised set for `conn`, if any. Exposed for tests
+    /// and diagnostics.
+    pub fn set_for(&self, conn: ConnectionId) -> Option<&HashSet<Entity>> {
+        self.new_sets.get(&conn)
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
@@ -476,13 +667,13 @@ mod tests {
         for cycle in 0..10 {
             // Move entity inside radius.
             tracker.update_position(e, Vec3::new(10.0, 0.0, 0.0));
-            tracker.update(&w);
+            tracker.tick(&w);
             let s = tracker.drain_spawns();
             spawns += s.len();
 
             // Move entity outside radius.
             tracker.update_position(e, Vec3::new(1000.0, 0.0, 0.0));
-            tracker.update(&w);
+            tracker.tick(&w);
             let d = tracker.drain_despawns();
             despawns += d.len();
 
@@ -512,7 +703,7 @@ mod tests {
             .rules_mut()
             .set_entity_override(e, NetworkRelevancy::Custom(behind_wall));
 
-        tracker.update(&w);
+        tracker.tick(&w);
         let spawns = tracker.drain_spawns();
         assert!(
             spawns.is_empty(),
@@ -536,7 +727,7 @@ mod tests {
             .rules_mut()
             .set_entity_override(e, NetworkRelevancy::AlwaysRelevant);
 
-        tracker.update(&w);
+        tracker.tick(&w);
         let spawns = tracker.drain_spawns();
         assert_eq!(
             spawns.len(),
@@ -567,7 +758,7 @@ mod tests {
             .set_entity_override(e, NetworkRelevancy::OwnerOnly);
         tracker.rules_mut().set_owner(e, owner);
 
-        tracker.update(&w);
+        tracker.tick(&w);
         let spawns = tracker.drain_spawns();
 
         let owner_spawned = spawns.iter().any(|s| s.conn == owner && s.entity == e);
@@ -600,7 +791,7 @@ mod tests {
         tracker.rules_mut().set_conn_team(c_a, team_a);
         // c_b has no team assigned.
 
-        tracker.update(&w);
+        tracker.tick(&w);
         let spawns = tracker.drain_spawns();
 
         let ca_spawned = spawns.iter().any(|s| s.conn == c_a && s.entity == e);
@@ -608,5 +799,135 @@ mod tests {
 
         assert!(ca_spawned, "team-a client must see entity");
         assert!(!cb_spawned, "non-team client must not see TeamOnly entity");
+    }
+
+    // -----------------------------------------------------------------------
+    // W10 correctness #8: three-phase update shape regression tests.
+    //
+    // These tests exercise the three-phase API directly (plan_update ->
+    // resolve_custom -> apply_update) to lock in the structural shape that
+    // removes the prior Stacked-Borrows UB at the `net_interest` system call
+    // site. The convenience `tick(&world)` wrapper exists for ergonomic
+    // standalone use; the production code path uses the explicit phases.
+    // -----------------------------------------------------------------------
+
+    /// Regression: the `Custom` predicate must run during phase 2
+    /// (`resolve_custom`) -- AFTER `plan_update` has returned and the
+    /// `&InterestTracker` borrow has been dropped. This is the property that
+    /// makes the restructure sound: the `&mut tracker` borrow needed by
+    /// phase 3 cannot overlap with the `&world` borrow needed by phase 2,
+    /// because each is held in a separate statement.
+    #[test]
+    fn interest_custom_predicate_evaluates_after_update_returns() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let config = InterestConfig::new(100.0);
+        let mut tracker = InterestTracker::new(config);
+        let w = world();
+        let c = conn(11);
+        let e = entity(123);
+
+        tracker.add_client(c);
+        tracker.set_view_origin(c, Vec3::ZERO);
+        tracker.track_entity(e, Vec3::new(5.0, 0.0, 0.0));
+
+        // The closure records the order in which it was invoked. We compare
+        // against a counter that we bump at the boundary between phase 1
+        // (plan_update) and phase 2 (resolve_custom). If the closure ran
+        // during phase 1, the recorded value would be 0 (pre-bump). The
+        // contract is that the closure only runs during phase 2, so the
+        // recorded value must be >= 1.
+        let phase_marker = Arc::new(AtomicUsize::new(0));
+        let observed = Arc::new(AtomicUsize::new(0));
+        let pm = phase_marker.clone();
+        let obs = observed.clone();
+        let predicate: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
+            Arc::new(move |_world, _e, _c| {
+                obs.store(pm.load(Ordering::SeqCst), Ordering::SeqCst);
+                true
+            });
+        tracker
+            .rules_mut()
+            .set_entity_override(e, NetworkRelevancy::Custom(predicate));
+
+        // Phase 1: read-only.
+        let plan = tracker.plan_update();
+        assert_eq!(
+            plan.pending_custom_len(),
+            1,
+            "plan_update must defer Custom predicate evaluation, not run it inline"
+        );
+        assert_eq!(
+            observed.load(Ordering::SeqCst),
+            0,
+            "predicate must NOT have been invoked during plan_update"
+        );
+
+        // Boundary: tracker borrow is dead, world borrow not yet taken.
+        phase_marker.store(1, Ordering::SeqCst);
+
+        // Phase 2: resolve custom against &world.
+        let resolved = plan.resolve_custom(&w);
+        assert_eq!(
+            observed.load(Ordering::SeqCst),
+            1,
+            "predicate must have been invoked during resolve_custom (after the \
+             phase-1 borrow was dropped)"
+        );
+
+        // Phase 3: apply.
+        tracker.apply_update(resolved);
+
+        let spawns = tracker.drain_spawns();
+        assert_eq!(
+            spawns.len(),
+            1,
+            "predicate returned true; entity must spawn"
+        );
+        assert_eq!(spawns[0].conn, c);
+        assert_eq!(spawns[0].entity, e);
+    }
+
+    /// Regression: a `Custom` predicate that observes shared `&World` state
+    /// still receives the same world the rest of the system sees. The
+    /// restructure must not silently swap in an empty / unrelated world.
+    #[test]
+    fn interest_custom_predicate_sees_real_world_in_phase_two() {
+        let config = InterestConfig::new(100.0);
+        let mut tracker = InterestTracker::new(config);
+        let mut w = world();
+        // Spawn a real entity in the world so the predicate has something
+        // observable to confirm it received the right `&World`.
+        let world_entity = w.spawn();
+
+        let c = conn(7);
+        let e = entity(123);
+
+        tracker.add_client(c);
+        tracker.set_view_origin(c, Vec3::ZERO);
+        tracker.track_entity(e, Vec3::new(2.0, 0.0, 0.0));
+
+        let predicate: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
+            Arc::new(move |world, _entity, _conn| {
+                // The predicate is `true` only if the world contains the
+                // spawned entity. If the restructure passed an empty world
+                // by mistake, this would return `false` and the entity
+                // would not spawn.
+                world.is_alive(world_entity)
+            });
+        tracker
+            .rules_mut()
+            .set_entity_override(e, NetworkRelevancy::Custom(predicate));
+
+        let plan = tracker.plan_update();
+        let resolved = plan.resolve_custom(&w);
+        tracker.apply_update(resolved);
+
+        let spawns = tracker.drain_spawns();
+        assert_eq!(
+            spawns.len(),
+            1,
+            "Custom predicate must receive the same &World we passed to resolve_custom"
+        );
     }
 }

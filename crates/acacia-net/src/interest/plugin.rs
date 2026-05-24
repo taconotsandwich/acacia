@@ -41,11 +41,12 @@ use crate::interest::tracker::InterestTracker;
 /// Plugin that registers `InterestTracker` as a resource and installs the
 /// `net_interest` system in `LateUpdate`.
 ///
-/// The single installed system is an exclusive system: it takes
-/// `&mut World` and uses the split-borrow pattern (resource-mut on the
-/// tracker, shared borrow of `&World` for `Custom` predicates) so that all
-/// `NetworkRelevancy` variants — including `Custom` closures that touch
-/// world state — work out of the box.
+/// The single installed system is an exclusive system. It uses the W10
+/// three-phase tracker API (`plan_update` -> `resolve_custom` ->
+/// `apply_update`) so that the `&mut InterestTracker` borrow and the
+/// `&World` borrow required by `NetworkRelevancy::Custom` predicates
+/// never overlap; this avoids the structural Stacked-Borrows violation
+/// the prior raw-pointer "split-borrow" pattern had.
 pub struct InterestPlugin {
     tracker: Option<InterestTracker>,
 }
@@ -74,9 +75,12 @@ impl Plugin for InterestPlugin {
 
         app.add_resource(tracker);
 
-        // Single exclusive system that uses split-borrow to pass &World to
-        // Custom predicates. This is the same pattern net_sync_server uses
-        // (see replication/systems.rs::net_sync_server).
+        // Single exclusive system that drives the W10 three-phase
+        // `InterestTracker` update (plan / resolve_custom / apply). The
+        // phases keep the `&mut InterestTracker` borrow and the `&World`
+        // borrow non-overlapping so `NetworkRelevancy::Custom` predicates
+        // can still receive a real `&World` without aliasing the tracker
+        // resource.
         app.add_exclusive_system(Phase::LateUpdate, net_interest_update);
 
         // W9 S-H3: drain the spawn/despawn queues at the end of
@@ -114,35 +118,55 @@ impl Plugin for InterestPlugin {
 /// Marker system installed in `"net_interest"` for set-ordering APIs.
 fn net_interest_marker(_: acacia_ecs::ResMut<InterestTracker>) {}
 
-/// The `net_interest` system: calls `InterestTracker::update` each tick.
+/// The `net_interest` system: drives [`InterestTracker`]'s three-phase
+/// update each tick.
 ///
-/// Exclusive system. Uses the split-borrow pattern to give `Custom`
-/// predicates a real `&World`. We hold `&mut World`; we take a raw pointer
-/// to the `InterestTracker` resource and then reborrow the world immutably
-/// for the predicate evaluation. The `InterestTracker` resource is stored
-/// in `World::resources` and does not alias any archetype storage that the
-/// `Custom` closures inspect, so the split is sound. This mirrors the
-/// pattern `net_sync_server` uses for `Archetypes` + `ReplicationTicks`.
+/// Exclusive system. The previous implementation used a raw-pointer
+/// "split-borrow" cast to synthesise `&mut InterestTracker` from
+/// `world.resource_mut` while simultaneously reborrowing `&world` for
+/// `NetworkRelevancy::Custom` predicate evaluation. That pattern is
+/// undefined behaviour under Stacked Borrows: the tracker lives inside
+/// `World::resources`, so the `&World` reborrow aliases the tracker
+/// that the synthesised `&mut` claims to own exclusively. `miri` flags
+/// it.
+///
+/// The fix is structural rather than a safety comment: split the tick
+/// into three non-overlapping borrow phases.
+///
+/// 1. Phase 1 (`plan_update`): take `&InterestTracker` from `&world`,
+///    compute candidate sets and clone the `Arc<dyn Fn>` for every
+///    `Custom` predicate that still needs a `&World` to decide. The
+///    plan is owned, so the `&world` borrow ends at the call boundary.
+/// 2. Phase 2 (`InterestUpdatePlan::resolve_custom(&world)`): no
+///    tracker borrow is live; evaluate each `Custom` predicate against
+///    a fresh `&world` shared borrow.
+/// 3. Phase 3 (`apply_update`): re-acquire `&mut InterestTracker` from
+///    `&mut world` and apply the resolved plan, producing spawn /
+///    despawn queue entries. No `&world` reborrow is live at this point.
+///
+/// Each phase holds at most one of `&world` / `&mut world.resource(T)`
+/// at a time, which is what Stacked Borrows requires.
 pub fn net_interest_update(world: &mut acacia_ecs::World) {
     if world.get_resource::<InterestTracker>().is_none() {
         return;
     }
 
-    // SAFETY: We obtain a raw pointer to the `InterestTracker` resource
-    // (which lives in `World::resources`, not in any archetype column),
-    // then immediately reborrow the world immutably for the predicate
-    // evaluation. The mutable access to the tracker does not overlap with
-    // the immutable view of archetype data the predicates inspect. The
-    // raw pointer is consumed within this function so no aliasing leaks
-    // out.
-    let tracker_ptr: *mut InterestTracker = {
-        let t: &mut InterestTracker = world.resource_mut::<InterestTracker>();
-        t as *mut InterestTracker
-    };
-    // `world` is no longer borrowed by `t` after the block above; we can
-    // reborrow it immutably for the predicate call.
-    let world_ref: &acacia_ecs::World = &*world;
-    unsafe { (*tracker_ptr).update(world_ref) }
+    // Phase 1: read-only inspection of the tracker. The `&world` borrow
+    // taken by `world.resource::<InterestTracker>()` ends with this
+    // statement because `plan_update` returns owned data (no lifetime
+    // tied to `&self`).
+    let plan = world.resource::<InterestTracker>().plan_update();
+
+    // Phase 2: resolve `Custom` predicates against `&world`. No tracker
+    // borrow is held here.
+    let resolved = plan.resolve_custom(world);
+
+    // Phase 3: commit. The earlier `&world` shared borrow is dead by
+    // this point (Rust's borrow checker enforces it), so taking
+    // `&mut world.resource(InterestTracker)` is sound.
+    world
+        .resource_mut::<InterestTracker>()
+        .apply_update(resolved);
 }
 
 /// W9 S-H3: drain the spawn / despawn queues at the end of the interest

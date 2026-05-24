@@ -267,17 +267,21 @@ fn replication_plus_interest_gates_per_client() {
 
     // We need to drive the InterestTracker manually because we did not add
     // the InterestPlugin (we wanted full control to assert the gating).
-    // Run tracker.update once before each tick.
+    // Run the three-phase update once before each tick.
+    //
+    // W10 correctness #8: the prior raw-pointer "split-borrow" pattern that
+    // synthesised `&mut InterestTracker` from `world.resource_mut` while
+    // simultaneously reborrowing `&server.world` violated Stacked Borrows.
+    // We now use the explicit phase-1 (`plan_update`) / phase-2
+    // (`resolve_custom`) / phase-3 (`apply_update`) split that the
+    // `net_interest` system uses; the three borrows never overlap.
     let drive = |server: &mut App| {
-        let _ = server.world.resource_mut::<InterestTracker>();
-        // Update tracker
-        // SAFETY: split-borrow pattern from interest/plugin.rs
-        let tracker_ptr: *mut InterestTracker = {
-            let t = server.world.resource_mut::<InterestTracker>();
-            t as *mut InterestTracker
-        };
-        let world_ref: &World = &server.world;
-        unsafe { (*tracker_ptr).update(world_ref) };
+        let plan = server.world.resource::<InterestTracker>().plan_update();
+        let resolved = plan.resolve_custom(&server.world);
+        server
+            .world
+            .resource_mut::<InterestTracker>()
+            .apply_update(resolved);
     };
 
     // First, drive a few ticks with the tracker updating before each.

@@ -63,4 +63,7 @@ pub mod tracker;
 
 pub use plugin::InterestPlugin;
 pub use relevancy::{NetworkRelevancy, TeamId};
-pub use tracker::{DespawnMessage, InterestConfig, InterestTracker, RelevancyRules, SpawnMessage};
+pub use tracker::{
+    DespawnMessage, InterestConfig, InterestTracker, InterestUpdatePlan, RelevancyRules,
+    ResolvedInterestUpdate, SpawnMessage,
+};

@@ -56,7 +56,7 @@ fn owner_only_entity_outside_radius_still_visible_to_owner() {
         .set_entity_override(e, NetworkRelevancy::OwnerOnly);
     tracker.rules_mut().set_owner(e, owner);
 
-    tracker.update(&w);
+    tracker.tick(&w);
     let spawns = tracker.drain_spawns();
 
     let owner_spawned = spawns.iter().any(|s| s.conn == owner && s.entity == e);
@@ -95,7 +95,7 @@ fn custom_predicate_outside_radius_is_evaluated() {
         .rules_mut()
         .set_entity_override(e, NetworkRelevancy::Custom(always_visible));
 
-    tracker.update(&w);
+    tracker.tick(&w);
     let spawns = tracker.drain_spawns();
     let visible = spawns.iter().any(|s| s.conn == c && s.entity == e);
     assert!(
@@ -124,7 +124,7 @@ fn custom_predicate_outside_radius_false_means_invisible() {
         .rules_mut()
         .set_entity_override(e, NetworkRelevancy::Custom(never_visible));
 
-    tracker.update(&w);
+    tracker.tick(&w);
     assert!(tracker.drain_spawns().is_empty());
 }
 
@@ -154,7 +154,7 @@ fn team_only_entity_outside_radius_visible_to_team() {
     tracker.rules_mut().set_conn_team(c_a, team);
     // c_b: no team.
 
-    tracker.update(&w);
+    tracker.tick(&w);
     let spawns = tracker.drain_spawns();
     assert!(
         spawns.iter().any(|s| s.conn == c_a && s.entity == e),
