@@ -21,11 +21,14 @@
 //! the editor explicitly toggles it on.
 
 use acacia_app::{App, Plugin};
+use acacia_ecs::Phase;
 use acacia_render::RenderPipeline;
 
 use crate::debug::TerrainDebugSettings;
+use crate::gpu_storage::allocate_terrain_gpu_storage_system;
 use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
 use crate::render_resources::register_lazy_init_system;
+use crate::upload_system::upload_active_tiles_system;
 
 /// Plugin that installs terrain rendering into the engine. Split
 /// from `TerrainPlugin` so headless builds (servers, CI without GPU)
@@ -50,6 +53,15 @@ impl Plugin for TerrainRenderPlugin {
         // Lazy GPU pipeline init (EarlyUpdate). Safe no-ops without
         // `GpuDevice` / `RenderTargetSettings`.
         register_lazy_init_system(app);
+        // Per-terrain texture-array allocation (PreRender, after
+        // streaming has loaded the asset and before per-tile
+        // uploads run).
+        app.add_exclusive_system(Phase::PreRender, allocate_terrain_gpu_storage_system);
+        // Tile heightmap/splatmap upload (PreRender, after the
+        // allocation system has built the per-terrain storage).
+        // Scheduler runs exclusive systems in registration order
+        // within a phase so allocation completes first.
+        app.add_exclusive_system(Phase::PreRender, upload_active_tiles_system);
     }
 }
 
