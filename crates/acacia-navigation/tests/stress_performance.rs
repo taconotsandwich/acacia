@@ -128,6 +128,38 @@ fn rvo_100_agents_step_completes_under_500ms() {
 
 #[test]
 #[ignore = "perf smoke test; run with --ignored"]
+fn rvo_1000_agents_step_completes_under_2s() {
+    // 1000 agents in a 32x32 grid (1024 cells, last 24 cells unused).
+    // With the previous brute-force neighbor sweep this was the bottleneck
+    // -- O(n^2) = ~10^6 pairwise distance checks per tick. The 2D kd-tree
+    // brings it down to O(n log n + n*k) where k is the per-agent neighbor
+    // count. A 2-second budget is intentionally loose so debug builds on
+    // slow machines still pass while a 10x regression would still fail.
+    let mut sim = RvoSimulation::new();
+    let params = RvoAgentParams::default();
+    let center = Vec2::new(16.0, 16.0);
+    for i in 0..1000 {
+        let row = i / 32;
+        let col = i % 32;
+        let entity = Entity::new(i as u32, 1);
+        sim.add_agent(entity, params);
+        let pos = Vec2::new(col as f32, row as f32);
+        sim.set_position(entity, pos);
+        let dir = (center - pos).normalize_or_zero();
+        sim.set_preferred_velocity(entity, dir * params.max_speed);
+    }
+    let start = Instant::now();
+    sim.step(0.016);
+    let elapsed = start.elapsed();
+    eprintln!("rvo_1000_agents_step: {elapsed:?}");
+    assert!(
+        elapsed.as_secs_f32() < 2.0,
+        "1000-agent step took {elapsed:?}; budget 2s"
+    );
+}
+
+#[test]
+#[ignore = "perf smoke test; run with --ignored"]
 fn pathfind_on_1000_polygon_navmesh_completes_under_50ms() {
     // 32x32 grid -> 32 * 32 * 2 = 2048 polygons (slightly over 1000).
     let mesh = Arc::new(flat_grid_navmesh(32, 32));

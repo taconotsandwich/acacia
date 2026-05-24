@@ -6,6 +6,7 @@
 //! program solver lives in [`linear_program`]. Both are pure functions and
 //! can be unit-tested in isolation.
 
+pub(crate) mod kdtree;
 pub mod linear_program;
 pub mod orca;
 
@@ -14,6 +15,7 @@ use acacia_ecs::Resource;
 use glam::Vec2;
 use hashbrown::HashMap;
 
+use kdtree::KdTree2D;
 use linear_program::{solve_lp_2d, solve_lp_3d_fallback};
 use orca::{compute_agent_orca_plane, compute_obstacle_orca_plane, OrcaPlane};
 
@@ -220,10 +222,22 @@ impl RvoSimulation {
             .map(|a| (a.position, a.velocity, a.radius, a.priority))
             .collect();
 
+        // Build a static 2D kd-tree over current agent positions. Rebuilt
+        // every tick; positions move and a fully incremental tree is not
+        // worth the complexity for typical crowd sizes. Cost is O(n log n)
+        // per build and O(log n + k) per per-agent query, replacing the
+        // previous O(n^2) brute-force pairwise scan.
+        let positions: Vec<(Vec2, usize)> = snapshot
+            .iter()
+            .enumerate()
+            .map(|(idx, entry)| (entry.0, idx))
+            .collect();
+        let tree = KdTree2D::build(&positions);
+
         let mut new_velocities: Vec<Vec2> = Vec::with_capacity(self.agents.len());
         for i in 0..self.agents.len() {
             let agent = &self.agents[i];
-            let v = self.compute_new_velocity(i, agent, &snapshot);
+            let v = self.compute_new_velocity(i, agent, &snapshot, &tree);
             new_velocities.push(v);
         }
         for (i, v) in new_velocities.into_iter().enumerate() {
@@ -280,34 +294,38 @@ impl RvoSimulation {
 
     /// Inner helper: compute the new velocity for agent `i` against the
     /// given snapshot of all other agents (current positions, velocities,
-    /// radii, priorities).
+    /// radii, priorities) and the prebuilt position kd-tree.
     fn compute_new_velocity(
         &self,
         i: usize,
         agent: &RvoAgent,
         snapshot: &[(Vec2, Vec2, f32, u8)],
+        tree: &KdTree2D,
     ) -> Vec2 {
         let max_neighbors = agent.max_neighbors as usize;
-        let neighbor_dist_sq = agent.neighbor_distance * agent.neighbor_distance;
 
-        // Brute-force neighbor sweep: collect (distance_squared, index) pairs
-        // for all agents within `neighbor_distance`, then truncate to the
-        // closest `max_neighbors`.
-        let mut neighbors: Vec<(f32, usize)> = Vec::with_capacity(snapshot.len());
-        for (j, other) in snapshot.iter().enumerate() {
-            if j == i {
-                continue;
-            }
-            let d2 = (other.0 - agent.position).length_squared();
-            if d2 <= neighbor_dist_sq {
-                neighbors.push((d2, j));
-            }
-        }
-        if neighbors.len() > max_neighbors {
-            // Partial-sort by distance.
-            neighbors.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-            neighbors.truncate(max_neighbors);
-        }
+        // Kd-tree neighbor lookup. Asking for `usize::MAX` is equivalent to
+        // "give me every hit" and lets us mirror the brute-force ordering
+        // semantics below. Returned hits are sorted ascending by distance
+        // with agent-index tie-breaks; we re-sort below to keep parity
+        // with the previous brute-force iteration order when no truncation
+        // is needed (the LP is sensitive to half-plane order).
+        let mut hits = tree.query_radius(agent.position, agent.neighbor_distance, usize::MAX, i);
+        let neighbors: Vec<(f32, usize)> = if hits.len() > max_neighbors {
+            // Match brute-force: when we must cap, keep the closest agents
+            // (already sorted by distance with index tie-breaks) and
+            // truncate.
+            hits.truncate(max_neighbors);
+            hits.into_iter().map(|(idx, d)| (d * d, idx)).collect()
+        } else {
+            // Match brute-force: when no truncation is needed, the
+            // pairwise scan emitted neighbors in agent-index ascending
+            // order. Re-sort to that ordering so the LP processes
+            // half-planes in the same sequence as before this change,
+            // preserving snapshot tests byte-for-byte.
+            hits.sort_by(|a, b| a.0.cmp(&b.0));
+            hits.into_iter().map(|(idx, d)| (d * d, idx)).collect()
+        };
 
         // Build half-planes. Obstacle planes come first because the obstacle
         // time horizon is typically shorter and the resulting constraints are
