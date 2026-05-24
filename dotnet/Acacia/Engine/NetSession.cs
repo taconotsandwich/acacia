@@ -54,6 +54,14 @@ public sealed class NetSession : IDisposable
 
     private readonly object _stateLock = new();
 
+    // W10 fix #10: cache the FFI-sourced local client id. -1 means
+    // "unknown -- query the FFI on next read". We use a wider signed
+    // backing store than `ulong` so we can distinguish "no value cached"
+    // from the legitimate `ClientId.None == 0` cached on the server.
+    // Synchronized via `_localIdLock` (double-checked).
+    private long _cachedLocalClientId = -1;
+    private readonly object _localIdLock = new();
+
     // Typed-message dispatch table. The source generator emits per-type
     // entries via `OnMessage<T>` at startup; subscribers fire in registration
     // order each tick.
@@ -177,6 +185,10 @@ public sealed class NetSession : IDisposable
             _isServer = true;
             _isHost = _isHost || _isClient;
         }
+        // W10 fix #10: a server has no peer link to itself, so the local
+        // id is ClientId.None (0). Cache it directly so the hot
+        // NetworkIdentity.IsOwner path skips the FFI entirely.
+        SetCachedLocalClientId(0);
     }
 
     /// <summary>Connect to a server at the given address ("host:port" or "[::1]:port").</summary>
@@ -184,6 +196,9 @@ public sealed class NetSession : IDisposable
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(address);
+        // W10 fix #10: clear the cache before the connect handshake; the
+        // Connected event will populate the real id once it lands.
+        SetCachedLocalClientId(-1);
         CallConnect(address, out _);
         lock (_stateLock)
         {
@@ -218,6 +233,9 @@ public sealed class NetSession : IDisposable
             _isClient = false;
             _isHost = false;
         }
+        // W10 fix #10: invalidate the cached local id; a subsequent
+        // session restart re-establishes it from the lifecycle events.
+        SetCachedLocalClientId(-1);
         foreach (var c in toClose)
         {
             uint status = NativeMethods.acacia_net_disconnect(c.Raw);
@@ -266,6 +284,70 @@ public sealed class NetSession : IDisposable
                 return _connectionsView;
             }
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // W10 fix #10: cached local-client-id reader.
+    //
+    // Pre-W10 every `Network.LocalClientId` read crossed the managed/native
+    // boundary, and `NetworkIdentity.IsOwner` issued the read twice (once
+    // for the IsValid guard, once for the comparison). On a hot replication
+    // tick the FFI cost dominated. The session now caches the value and
+    // invalidates it from a small set of lifecycle hooks:
+    //   * `StartServer` succeeds  -> set to ClientId.None (servers have no peer link to themselves)
+    //   * `StartClient` is called -> clear to "unknown"; Connected event will populate
+    //   * Connected event         -> set to the connection id (local-loopback client side)
+    //   * Disconnected event      -> clear to "unknown"
+    //   * Stop / Dispose          -> clear to "unknown"
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// The cached local client id for this session. See
+    /// <see cref="Network.LocalClientId"/> for semantics.
+    /// </summary>
+    public ClientId LocalClientId
+    {
+        get
+        {
+            // Fast path: read the cached value without taking the lock.
+            long snapshot = Interlocked.Read(ref _cachedLocalClientId);
+            if (snapshot >= 0) return new ClientId((ulong)snapshot);
+
+            // Slow path: query the FFI under the lock, double-checked so
+            // a racing reader does not issue a duplicate FFI call.
+            lock (_localIdLock)
+            {
+                snapshot = Interlocked.Read(ref _cachedLocalClientId);
+                if (snapshot >= 0) return new ClientId((ulong)snapshot);
+
+                ulong raw;
+                unsafe
+                {
+                    raw = 0;
+                    uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
+                    if (status != 0)
+                    {
+                        // World unavailable / net missing -- clean fallback
+                        // so managed-only tests do not throw. Do NOT cache
+                        // a sentinel here; we want the next call after a
+                        // session boot to re-probe.
+                        NetStatus.ConsumeAndIgnoreLastError();
+                        return ClientId.None;
+                    }
+                }
+                Interlocked.Exchange(ref _cachedLocalClientId, (long)raw);
+                return new ClientId(raw);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Force the cached local client id to a specific value. Set to
+    /// <c>-1</c> to mark it unknown (the next read re-queries the FFI).
+    /// </summary>
+    private void SetCachedLocalClientId(long value)
+    {
+        Interlocked.Exchange(ref _cachedLocalClientId, value);
     }
 
     // -----------------------------------------------------------------------
@@ -448,10 +530,25 @@ public sealed class NetSession : IDisposable
                 case 0: // Connected
                     {
                         var client = new ClientId(ev.Conn);
+                        bool isClientRole;
                         lock (_stateLock)
                         {
                             _connections.Add(client);
                             _connectionsView = null;
+                            isClientRole = _isClient && !_isServer;
+                        }
+                        // W10 fix #10: when this session is acting as a
+                        // client (and only a client), the Connected event
+                        // is the upstream server-link materializing -- the
+                        // FFI's `local_client_id` will return `ev.Conn`
+                        // from this moment forward. Cache it directly to
+                        // skip the FFI on subsequent IsOwner checks.
+                        // For hosts (server+client in one process) and
+                        // pure servers, we leave the cache alone; the
+                        // FFI is authoritative.
+                        if (isClientRole)
+                        {
+                            SetCachedLocalClientId((long)ev.Conn);
                         }
                         ClientConnected?.Invoke(client);
                         break;
@@ -459,10 +556,19 @@ public sealed class NetSession : IDisposable
                 case 1: // Disconnected
                     {
                         var client = new ClientId(ev.Conn);
+                        bool clearLocal;
                         lock (_stateLock)
                         {
                             _connections.Remove(client);
                             _connectionsView = null;
+                            clearLocal = _isClient && !_isServer;
+                        }
+                        // W10 fix #10: client-side disconnect means the
+                        // local-loopback link dropped; clear the cache
+                        // so the next read re-queries the FFI.
+                        if (clearLocal)
+                        {
+                            SetCachedLocalClientId(-1);
                         }
                         ClientDisconnected?.Invoke(client, DecodeDisconnect(ev.DisconnectReason));
                         break;
@@ -618,6 +724,17 @@ public sealed class NetSession : IDisposable
         // W8.5 fix A2: tear down the standalone runtime if we installed one.
         if (_standaloneHandle != 0)
         {
+            // W10 fix #13: `Stop` above only iterates `_connections` (the
+            // managed-side mirror). A standalone session whose handshake
+            // never landed a Connected event into the managed mirror can
+            // still have live peers on the native side -- those would be
+            // hard-dropped by `acacia_net_standalone_destroy` and the
+            // remote observes `Lost("timed out")` instead of `RemoteClose`.
+            // Pump the event buffer one more time so any pending Connected
+            // events promote into `_connections`, then enumerate whatever
+            // the FFI currently knows about and issue a graceful disconnect
+            // on each.
+            try { DrainPendingForDispose(); } catch { /* best-effort */ }
             try
             {
                 _ = NativeMethods.acacia_net_standalone_destroy(_standaloneHandle);
@@ -633,6 +750,106 @@ public sealed class NetSession : IDisposable
         ClientDisconnected = null;
         ConnectionError = null;
         lock (_inboxes) _inboxes.Clear();
+        // W10 fix #10: drop the cached local id on dispose.
+        SetCachedLocalClientId(-1);
+    }
+
+    /// <summary>
+    /// W10 fix #13: pre-teardown drain. Pumps the event buffer once so any
+    /// pending Connected/Disconnected lands in the managed mirror, then
+    /// asks the FFI for its connection snapshot and issues
+    /// <c>acacia_net_disconnect</c> on each known peer. Used only from
+    /// <see cref="Dispose"/> when a standalone handle is live; we cannot
+    /// route through <see cref="Stop"/> because <see cref="Stop"/> already
+    /// ran above and `_disposed` is true.
+    /// </summary>
+    private void DrainPendingForDispose()
+    {
+        // (1) Pump events one more time. We cannot call `DrainEvents`
+        // directly because it short-circuits via `ThrowIfDisposed` --
+        // open-code the FFI drain instead. Any Connected events that
+        // populate `_connections` here will surface peers we need to
+        // disconnect; any Disconnected events clear them.
+        unsafe
+        {
+            Span<FfiNetEvent> small = stackalloc FfiNetEvent[16];
+            int written = 0;
+            fixed (FfiNetEvent* dst = small)
+            {
+                uint status = NativeMethods.acacia_net_drain_events(
+                    (IntPtr)dst, small.Length, (IntPtr)(&written));
+                if (status == 0 && written > 0)
+                {
+                    // Track adds/removes directly into _connections; we
+                    // do not invoke user-visible Connected/Disconnected
+                    // handlers from Dispose (they're already null'd in
+                    // the typical teardown order, but more importantly
+                    // raising handlers from a disposing object is rude).
+                    for (int i = 0; i < written; i++)
+                    {
+                        ref FfiNetEvent ev = ref small[i];
+                        if (ev.Kind == 0)
+                        {
+                            lock (_stateLock)
+                            {
+                                _connections.Add(new ClientId(ev.Conn));
+                                _connectionsView = null;
+                            }
+                        }
+                        else if (ev.Kind == 1)
+                        {
+                            lock (_stateLock)
+                            {
+                                _connections.Remove(new ClientId(ev.Conn));
+                                _connectionsView = null;
+                            }
+                        }
+                    }
+                }
+                else if (status != 0)
+                {
+                    NetStatus.ConsumeAndIgnoreLastError();
+                }
+            }
+        }
+
+        // (2) Ask the FFI for its connection snapshot. Anything it knows
+        // that the managed mirror missed (or anything that landed since
+        // the Stop() pass above) gets a graceful disconnect.
+        int count = 0;
+        unsafe
+        {
+            uint probeStatus = NativeMethods.acacia_net_connections(
+                IntPtr.Zero, 0, (IntPtr)(&count));
+            if (probeStatus != 0)
+            {
+                NetStatus.ConsumeAndIgnoreLastError();
+                return;
+            }
+        }
+        if (count <= 0) return;
+
+        ulong[] buf = new ulong[count];
+        int wrote = 0;
+        unsafe
+        {
+            fixed (ulong* p = buf)
+            {
+                uint status = NativeMethods.acacia_net_connections(
+                    (IntPtr)p, buf.Length, (IntPtr)(&wrote));
+                if (status != 0)
+                {
+                    NetStatus.ConsumeAndIgnoreLastError();
+                    return;
+                }
+            }
+        }
+        for (int i = 0; i < wrote; i++)
+        {
+            uint dStatus = NativeMethods.acacia_net_disconnect(buf[i]);
+            // Swallow status -- best-effort graceful close before teardown.
+            _ = dStatus;
+        }
     }
 
     // -----------------------------------------------------------------------

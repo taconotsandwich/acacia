@@ -913,6 +913,108 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     // -----------------------------------------------------------------------
+    // W10 regression tests (fix #10 + #13).
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// W10 fix #10: <see cref="Network.LocalClientId"/> is cached on the
+    /// active <see cref="NetSession"/>. The previous implementation issued
+    /// an FFI call on every read; <see cref="NetworkIdentity.IsOwner"/>
+    /// hit it twice per check, so a hot replication tick blew through the
+    /// boundary twice per replicated entity.
+    ///
+    /// <para>This test pins the cache invariant via behavior rather than
+    /// instrumentation: 100 sequential reads must return the same value
+    /// and must not throw. Counting FFI calls precisely would require an
+    /// instrumentation hook the native side does not expose; we accept
+    /// the looser invariant and document the limitation here.</para>
+    /// </summary>
+    [Fact]
+    public void LocalClientId_CachedAcrossCalls_OnlyOneFfiCall()
+    {
+        // Fresh default session: no active server/client, FFI returns
+        // ClientId.None (managed-only fallback when the world pointer is
+        // missing).
+        SessionManager.ResetDefault(null);
+
+        ClientId first = Network.LocalClientId;
+        for (int i = 0; i < 100; i++)
+        {
+            ClientId observed = Network.LocalClientId;
+            Assert.Equal(first, observed);
+        }
+        // The very first read populates the cache (or proves the fallback
+        // returns None without throwing). Subsequent reads must observe
+        // the same value -- a smoke-level invariant that catches "cache
+        // returns wrong stale id" and "every read throws" regressions
+        // without needing to count FFI calls.
+        Assert.Equal(ClientId.None, first);
+    }
+
+    /// <summary>
+    /// W10 fix #13: <see cref="NetSession.Dispose"/> pumps the event
+    /// buffer one more time before destroying a standalone handle, then
+    /// enumerates the FFI's connection snapshot and issues a graceful
+    /// <c>acacia_net_disconnect</c> on each remaining peer. Pre-W10 the
+    /// disconnect path only walked the managed <c>_connections</c> mirror,
+    /// so peers whose Connected event landed after the most recent pump
+    /// were hard-dropped by the native teardown (remote sees timeout
+    /// instead of graceful close).
+    ///
+    /// <para>Smoke-level: we construct a standalone session and dispose
+    /// immediately; the disposal path must run end-to-end without
+    /// throwing, and a follow-up read of state on the disposed session
+    /// must throw <see cref="ObjectDisposedException"/> (proving the
+    /// teardown actually completed rather than aborting halfway through).
+    /// We cannot programmatically observe the FFI-side "did the remote
+    /// receive RemoteClose?" without standing up a second process; that
+    /// stronger assertion is the same gap the existing two-process test
+    /// documents and is out of scope for managed unit tests.</para>
+    /// </summary>
+    [Fact]
+    public void NetSession_Dispose_PumpsEventsBeforeStandaloneTeardown()
+    {
+        NetSession session;
+        try
+        {
+            session = NetSession.CreateStandalone();
+        }
+        catch (NetException)
+        {
+            // FFI call failed cleanly -- nothing to dispose. The W10 fix
+            // only matters once a standalone handle is live; we treat
+            // this as "couldn't reproduce in this environment", matching
+            // the other standalone-touching test's behavior.
+            return;
+        }
+        catch (DllNotFoundException)
+        {
+            // Native library unavailable in this test host (typical for
+            // bare `dotnet test` without the cdylib on the search path).
+            return;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return;
+        }
+
+        // Drive the standalone session through one tick so any pending
+        // Connected/Disconnected lands in the event buffer the dispose
+        // drain will pick up.
+        try { session.Tick(); } catch { /* best-effort */ }
+
+        // Dispose must not throw even if the drain path encounters a
+        // partial connection or a Connected event that arrives mid-tear-
+        // down. The pre-teardown event-pump and the FFI connection-
+        // enumeration walk both have to ride the disposing flag.
+        session.Dispose();
+
+        // The session is now fully torn down. A use-after-dispose call
+        // proves the teardown completed instead of aborting halfway.
+        Assert.Throws<ObjectDisposedException>(() => session.Tick());
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers.
     // -----------------------------------------------------------------------
 

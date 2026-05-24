@@ -195,29 +195,17 @@ public static class Network
     /// the first connection completes.
     /// </summary>
     /// <remarks>
-    /// Pre-W8.5 the C# side could not answer "is this entity owned by the
+    /// <para>Pre-W8.5 the C# side could not answer "is this entity owned by the
     /// local client?" on clients because the local id was not surfaced
     /// through the FFI. <see cref="NetworkIdentity.IsOwner"/> now consults
-    /// this value via a cached read.
+    /// this value via a cached read.</para>
+    /// <para>W10 fix #10: this property is cached on the active
+    /// <see cref="NetSession"/> and invalidated on Connected/Disconnected
+    /// events and across Start/Stop boundaries, so a hot
+    /// <see cref="NetworkIdentity.IsOwner"/> check no longer crosses the
+    /// FFI on every replicated entity per tick.</para>
     /// </remarks>
-    public static ClientId LocalClientId
-    {
-        get
-        {
-            unsafe
-            {
-                ulong raw = 0;
-                uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
-                if (status != 0)
-                {
-                    // World unavailable / net missing — clean fallback so
-                    // managed-only tests do not throw.
-                    return ClientId.None;
-                }
-                return new ClientId(raw);
-            }
-        }
-    }
+    public static ClientId LocalClientId => SessionManager.Default.LocalClientId;
 }
 
 // ---------------------------------------------------------------------------
@@ -288,6 +276,10 @@ public sealed class NetworkIdentity : Component
     /// owner is owned by the server itself; an entity with a client owner
     /// returns true only when the local app is acting as that owner
     /// (which on the server is never, since clients are remote peers).
+    /// W10 fix #10: reads <see cref="Network.LocalClientId"/> exactly once
+    /// per call (previously twice -- one for the IsValid guard and one for
+    /// the comparison). Combined with the session-side cache the hot path
+    /// is now zero FFI calls per replicated entity per tick.
     /// </remarks>
     public bool IsOwner
     {
@@ -295,12 +287,11 @@ public sealed class NetworkIdentity : Component
         {
             // Server: an entity with no owner field is server-owned.
             if (Network.IsServer && !Owner.IsValid) return true;
-            // Client: compare owner against the FFI-reported local id.
-            // The FFI returns 0 (ClientId.None) on the server, so this
-            // path only fires meaningfully on clients.
+            // Client: compare owner against the FFI-reported local id,
+            // read once. The FFI returns 0 (ClientId.None) on the server,
+            // so this path only fires meaningfully on clients.
             ClientId local = Network.LocalClientId;
-            if (local.IsValid && Owner == local) return true;
-            return false;
+            return local.IsValid && Owner == local;
         }
     }
 }
