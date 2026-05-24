@@ -14,12 +14,15 @@
 //!   eight neighbours, weighted by intensity.
 //! - [`FlattenTool`]: pulls each vertex toward a target height
 //!   sampled at the cursor's hit point.
-//!
-//! Stamp and Noise (spec table) are deferred — they need authoring
-//! assets (heightmap stamp texture) or a noise primitive that does
-//! not yet live in the crate.
+//! - [`StampTool`]: applies a 2D heightmap [`StampPattern`] inside
+//!   the brush footprint, sampled bilinearly and composed via a
+//!   [`StampMode`] (Add / SetMax / Multiply).
+//! - [`NoiseTool`]: adds procedural value-noise to heights inside
+//!   the brush, scaled by the brush falloff and a per-stroke seed
+//!   for deterministic playback.
 
 use glam::{UVec2, Vec2, Vec3};
+use thiserror::Error;
 
 use crate::authoring::brush::TerrainBrush;
 use crate::components::TexelRect;
@@ -304,6 +307,402 @@ impl TerrainTool for FlattenTool {
         );
         Some(region)
     }
+}
+
+// ---------------------------------------------------------------------------
+// StampTool
+// ---------------------------------------------------------------------------
+
+/// Composition mode for [`StampTool`].
+///
+/// Spec §8 "Sculpt Tools" leaves the mode set open; this slice ships
+/// the three most common: an additive blend (the default), a non-
+/// destructive max-blend (useful for "carving up" terrain without
+/// dipping below the existing surface) and a multiplicative blend
+/// (useful for scaling existing terrain).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StampMode {
+    /// `height += stamp * scale * intensity` — the default.
+    #[default]
+    Add,
+    /// `height = max(height, current + stamp * scale * intensity)`.
+    /// The stamp can only raise the surface, never lower it.
+    SetMax,
+    /// `height *= 1 + stamp * scale * intensity`. A flat stamp at
+    /// value `1.0` doubles existing heights.
+    Multiply,
+}
+
+/// Errors returned by [`StampPattern::new`].
+#[derive(Debug, Clone, PartialEq, Error)]
+pub enum StampError {
+    /// Resolution was zero.
+    #[error("stamp resolution must be greater than zero")]
+    ZeroResolution,
+    /// `heights.len()` did not match `resolution * resolution`.
+    #[error("stamp height buffer length {got} does not match resolution {resolution}^2")]
+    LengthMismatch {
+        /// Number of samples received.
+        got: usize,
+        /// Expected resolution side length.
+        resolution: u32,
+    },
+    /// A sample contained a NaN or infinite component.
+    #[error("stamp sample at index {index} is not finite")]
+    NonFiniteSample {
+        /// Offending index.
+        index: usize,
+    },
+}
+
+/// A 2D heightmap stamp consumed by [`StampTool`].
+///
+/// Heights are stored row-major (`heights[y * resolution + x]`) in
+/// world units (metres). Outside the `[0, 1]` UV range the pattern
+/// is clamped to its edge texel.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StampPattern {
+    heights: Vec<f32>,
+    resolution: u32,
+}
+
+impl StampPattern {
+    /// Construct a stamp pattern from a row-major height buffer.
+    pub fn new(heights: Vec<f32>, resolution: u32) -> Result<Self, StampError> {
+        if resolution == 0 {
+            return Err(StampError::ZeroResolution);
+        }
+        let expected = (resolution as usize).saturating_mul(resolution as usize);
+        if heights.len() != expected {
+            return Err(StampError::LengthMismatch {
+                got: heights.len(),
+                resolution,
+            });
+        }
+        for (index, value) in heights.iter().enumerate() {
+            if !value.is_finite() {
+                return Err(StampError::NonFiniteSample { index });
+            }
+        }
+        Ok(Self {
+            heights,
+            resolution,
+        })
+    }
+
+    /// Stamp side length in texels.
+    pub fn resolution(&self) -> u32 {
+        self.resolution
+    }
+
+    /// Row-major view of the stored heights.
+    pub fn heights(&self) -> &[f32] {
+        &self.heights
+    }
+
+    /// Bilinear sample at normalised UV `(u, v)`. Out-of-range UVs
+    /// are clamped to the edge texel.
+    pub fn sample(&self, u: f32, v: f32) -> f32 {
+        if self.resolution == 0 {
+            return 0.0;
+        }
+        let max_index = (self.resolution - 1) as f32;
+        let u_clamped = u.clamp(0.0, 1.0);
+        let v_clamped = v.clamp(0.0, 1.0);
+        let fx = u_clamped * max_index;
+        let fy = v_clamped * max_index;
+        let x0 = fx.floor() as u32;
+        let y0 = fy.floor() as u32;
+        let x1 = (x0 + 1).min(self.resolution - 1);
+        let y1 = (y0 + 1).min(self.resolution - 1);
+        let tx = fx - x0 as f32;
+        let ty = fy - y0 as f32;
+        let res = self.resolution as usize;
+        let h00 = self.heights[y0 as usize * res + x0 as usize];
+        let h10 = self.heights[y0 as usize * res + x1 as usize];
+        let h01 = self.heights[y1 as usize * res + x0 as usize];
+        let h11 = self.heights[y1 as usize * res + x1 as usize];
+        let top = h00 + (h10 - h00) * tx;
+        let bot = h01 + (h11 - h01) * tx;
+        top + (bot - top) * ty
+    }
+}
+
+/// Applies a 2D heightmap [`StampPattern`] inside the brush footprint.
+///
+/// The stamp's UV space is mapped onto the brush's circumscribed
+/// square: the brush centre samples `(0.5, 0.5)` and the corners
+/// sample `(0, 0)`..`(1, 1)`. `scale` multiplies the sampled height
+/// before composition; `mode` controls how it folds into the existing
+/// height.
+///
+/// Unlike the time-based tools, the stamp is a one-shot operation
+/// (it does not multiply by `dt`). The brush falloff still gates the
+/// composition so the stamp fades out toward the brush edge, matching
+/// the soft-stamp behaviour the spec illustrates in §8.
+#[derive(Debug, Clone)]
+pub struct StampTool {
+    /// Pattern sampled per texel inside the brush footprint.
+    pub pattern: StampPattern,
+    /// Per-texel multiplier on the sampled stamp height.
+    pub scale: f32,
+    /// Composition mode.
+    pub mode: StampMode,
+}
+
+impl StampTool {
+    /// Construct a new [`StampTool`] with the additive default mode.
+    pub fn new(pattern: StampPattern, scale: f32) -> Self {
+        Self {
+            pattern,
+            scale,
+            mode: StampMode::Add,
+        }
+    }
+
+    /// Builder helper to override [`StampMode`].
+    pub fn with_mode(mut self, mode: StampMode) -> Self {
+        self.mode = mode;
+        self
+    }
+}
+
+impl TerrainTool for StampTool {
+    fn name(&self) -> &str {
+        "Stamp"
+    }
+    fn icon(&self) -> &str {
+        "icons/terrain/stamp.png"
+    }
+    fn apply(
+        &self,
+        brush: &TerrainBrush,
+        hit_point: Vec3,
+        tile_data: &mut TerrainTileData,
+        terrain: &TerrainData,
+        _dt: f32,
+    ) -> Option<TexelRect> {
+        if !self.scale.is_finite()
+            || brush.radius <= 0.0
+            || !brush.radius.is_finite()
+            || self.pattern.resolution == 0
+        {
+            return None;
+        }
+        let resolution = terrain.heightmap_resolution;
+        let format = terrain.heightmap_format;
+        let height_range = terrain.height_range;
+        let region = brush_texel_rect(brush, hit_point, tile_data.coord, terrain)?;
+        let tile_origin = Vec2::new(
+            tile_data.coord.x as f32 * terrain.tile_world_size,
+            tile_data.coord.y as f32 * terrain.tile_world_size,
+        );
+        let texel_size =
+            terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+        if texel_size <= 0.0 || !texel_size.is_finite() {
+            return None;
+        }
+        let radius = brush.radius;
+        let hit_xz = Vec2::new(hit_point.x, hit_point.z);
+        let mode = self.mode;
+        let scale = self.scale;
+        for_each_texel_in_region(
+            brush,
+            hit_point,
+            tile_data.coord,
+            terrain,
+            &region,
+            |x, y, intensity| {
+                let world = tile_origin + Vec2::new(x as f32 * texel_size, y as f32 * texel_size);
+                let offset = world - hit_xz;
+                // Map the brush's circumscribed square `[-radius, radius]^2`
+                // onto the stamp UV `[0, 1]^2`. The brush centre falls at
+                // (0.5, 0.5); brush corners reach (0, 0)..(1, 1).
+                let u = 0.5 + offset.x / (2.0 * radius);
+                let v = 0.5 + offset.y / (2.0 * radius);
+                let sample = self.pattern.sample(u, v);
+                let weighted = sample * scale * intensity;
+                let current = sample_height_nearest(
+                    &tile_data.heightmap,
+                    format,
+                    resolution,
+                    height_range,
+                    x,
+                    y,
+                );
+                let next = match mode {
+                    StampMode::Add => current + weighted,
+                    StampMode::SetMax => current.max(current + weighted),
+                    StampMode::Multiply => current * (1.0 + weighted),
+                };
+                write_height(
+                    &mut tile_data.heightmap,
+                    format,
+                    resolution,
+                    height_range,
+                    x,
+                    y,
+                    next,
+                );
+            },
+        );
+        Some(region)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// NoiseTool
+// ---------------------------------------------------------------------------
+
+/// Adds procedural value-noise to heights inside the brush.
+///
+/// The noise is deterministic from `(seed, world_x, world_z)`, so
+/// replaying a stroke (e.g. undo / redo, or a recorded playback)
+/// reproduces the same per-texel delta. The per-texel height delta is:
+///
+/// `delta = amplitude * value_noise(world_x * frequency, world_z * frequency) * intensity`
+///
+/// where `intensity` is the brush falloff at the texel.
+///
+/// The noise function is an inline value-noise (2D integer-lattice
+/// hash + smoothstep interpolation) so the authoring layer keeps zero
+/// new crate dependencies. Value noise is cheaper than Perlin and
+/// has slightly more obvious axis-aligned bands, but for editor-time
+/// sculpting at metre-scale frequencies the difference is invisible.
+#[derive(Debug, Clone, Copy)]
+pub struct NoiseTool {
+    /// Per-stroke seed. Two strokes with the same seed produce
+    /// bitwise-identical noise.
+    pub seed: u64,
+    /// Spatial frequency in cycles per metre. Higher values produce
+    /// finer detail.
+    pub frequency: f32,
+    /// Peak height delta in metres at full brush intensity and a
+    /// noise sample of 1.0.
+    pub amplitude: f32,
+}
+
+impl Default for NoiseTool {
+    fn default() -> Self {
+        Self {
+            seed: 0,
+            frequency: 0.25,
+            amplitude: 1.0,
+        }
+    }
+}
+
+impl TerrainTool for NoiseTool {
+    fn name(&self) -> &str {
+        "Noise"
+    }
+    fn icon(&self) -> &str {
+        "icons/terrain/noise.png"
+    }
+    fn apply(
+        &self,
+        brush: &TerrainBrush,
+        hit_point: Vec3,
+        tile_data: &mut TerrainTileData,
+        terrain: &TerrainData,
+        _dt: f32,
+    ) -> Option<TexelRect> {
+        if !self.frequency.is_finite()
+            || !self.amplitude.is_finite()
+            || self.amplitude == 0.0
+            || self.frequency == 0.0
+        {
+            return None;
+        }
+        let resolution = terrain.heightmap_resolution;
+        let format = terrain.heightmap_format;
+        let height_range = terrain.height_range;
+        let region = brush_texel_rect(brush, hit_point, tile_data.coord, terrain)?;
+        let tile_origin = Vec2::new(
+            tile_data.coord.x as f32 * terrain.tile_world_size,
+            tile_data.coord.y as f32 * terrain.tile_world_size,
+        );
+        let texel_size =
+            terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+        if texel_size <= 0.0 || !texel_size.is_finite() {
+            return None;
+        }
+        let seed = self.seed;
+        let frequency = self.frequency;
+        let amplitude = self.amplitude;
+        for_each_texel_in_region(
+            brush,
+            hit_point,
+            tile_data.coord,
+            terrain,
+            &region,
+            |x, y, intensity| {
+                let world = tile_origin + Vec2::new(x as f32 * texel_size, y as f32 * texel_size);
+                let sample = value_noise_2d(world.x * frequency, world.y * frequency, seed);
+                let delta = amplitude * sample * intensity;
+                let current = sample_height_nearest(
+                    &tile_data.heightmap,
+                    format,
+                    resolution,
+                    height_range,
+                    x,
+                    y,
+                );
+                write_height(
+                    &mut tile_data.heightmap,
+                    format,
+                    resolution,
+                    height_range,
+                    x,
+                    y,
+                    current + delta,
+                );
+            },
+        );
+        Some(region)
+    }
+}
+
+/// 2D value-noise in `[-1, 1]`. Bilinear interpolation of an integer
+/// lattice of hash-derived random values. Deterministic in
+/// `(x, y, seed)`.
+fn value_noise_2d(x: f32, y: f32, seed: u64) -> f32 {
+    if !x.is_finite() || !y.is_finite() {
+        return 0.0;
+    }
+    let x0 = x.floor();
+    let y0 = y.floor();
+    let ix0 = x0 as i64;
+    let iy0 = y0 as i64;
+    let tx = x - x0;
+    let ty = y - y0;
+    // Smoothstep on the interpolant for visually smoother results
+    // than raw bilinear.
+    let sx = tx * tx * (3.0 - 2.0 * tx);
+    let sy = ty * ty * (3.0 - 2.0 * ty);
+    let h00 = lattice_value(ix0, iy0, seed);
+    let h10 = lattice_value(ix0 + 1, iy0, seed);
+    let h01 = lattice_value(ix0, iy0 + 1, seed);
+    let h11 = lattice_value(ix0 + 1, iy0 + 1, seed);
+    let top = h00 + (h10 - h00) * sx;
+    let bot = h01 + (h11 - h01) * sx;
+    top + (bot - top) * sy
+}
+
+/// Hash a signed `(x, y)` integer lattice cell plus a seed into a
+/// pseudo-random value in `[-1, 1]`. Uses the same mixing primitive
+/// (splitmix64) the standard library uses for `RandomState`.
+fn lattice_value(x: i64, y: i64, seed: u64) -> f32 {
+    let mut h = seed
+        .wrapping_add(0x9E37_79B9_7F4A_7C15)
+        .wrapping_add((x as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9))
+        .wrapping_add((y as u64).wrapping_mul(0x94D0_49BB_1331_11EB));
+    h = (h ^ (h >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    h = (h ^ (h >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    h ^= h >> 31;
+    // Map [0, u32::MAX] -> [-1, 1].
+    let bits = (h >> 32) as u32;
+    (bits as f32 / u32::MAX as f32) * 2.0 - 1.0
 }
 
 // ---------------------------------------------------------------------------
@@ -748,11 +1147,18 @@ mod tests {
 
     #[test]
     fn tool_names_and_icons_are_non_empty() {
+        let stamp = StampTool::new(
+            StampPattern::new(vec![0.0; 4], 2).expect("2x2 zero stamp constructs"),
+            1.0,
+        );
+        let noise = NoiseTool::default();
         for tool in [
             RaiseTool.name(),
             LowerTool.name(),
             SmoothTool.name(),
             FlattenTool.name(),
+            stamp.name(),
+            noise.name(),
         ] {
             assert!(!tool.is_empty());
         }
@@ -761,9 +1167,303 @@ mod tests {
             LowerTool.icon(),
             SmoothTool.icon(),
             FlattenTool.icon(),
+            stamp.icon(),
+            noise.icon(),
         ] {
             assert!(!icon.is_empty());
         }
+    }
+
+    // -----------------------------------------------------------------
+    // NoiseTool
+    // -----------------------------------------------------------------
+
+    fn r32_terrain(resolution: u32, height_range: (f32, f32)) -> TerrainData {
+        let mut t = terrain(resolution);
+        t.heightmap_format = HeightmapFormat::R32Float;
+        t.height_range = height_range;
+        t
+    }
+
+    fn flat_r32_tile(resolution: u32, value: f32) -> TerrainTileData {
+        let count = (resolution * resolution) as usize;
+        let mut heightmap = Vec::with_capacity(count * 4);
+        for _ in 0..count {
+            heightmap.extend_from_slice(&value.to_le_bytes());
+        }
+        TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap,
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn noise_tool_modifies_heights() {
+        let resolution = 33u32;
+        let terrain = r32_terrain(resolution, (-100.0, 100.0));
+        let mut tile = flat_r32_tile(resolution, 0.0);
+        let original = tile.heightmap.clone();
+        let tool = NoiseTool {
+            seed: 42,
+            frequency: 0.5,
+            amplitude: 5.0,
+        };
+        let rect = tool
+            .apply(
+                &unit_brush(20.0),
+                Vec3::new(32.0, 0.0, 32.0),
+                &mut tile,
+                &terrain,
+                1.0,
+            )
+            .expect("noise should affect the tile");
+        assert!(!rect.is_empty());
+        assert_ne!(
+            tile.heightmap, original,
+            "noise tool should mutate the heightmap"
+        );
+    }
+
+    #[test]
+    fn noise_tool_is_deterministic_with_seed() {
+        let resolution = 33u32;
+        let terrain = r32_terrain(resolution, (-100.0, 100.0));
+        let mut tile_a = flat_r32_tile(resolution, 0.0);
+        let mut tile_b = flat_r32_tile(resolution, 0.0);
+        let tool = NoiseTool {
+            seed: 12345,
+            frequency: 0.4,
+            amplitude: 3.0,
+        };
+        tool.apply(
+            &unit_brush(16.0),
+            Vec3::new(32.0, 0.0, 32.0),
+            &mut tile_a,
+            &terrain,
+            1.0,
+        );
+        tool.apply(
+            &unit_brush(16.0),
+            Vec3::new(32.0, 0.0, 32.0),
+            &mut tile_b,
+            &terrain,
+            1.0,
+        );
+        assert_eq!(
+            tile_a.heightmap, tile_b.heightmap,
+            "same seed must produce identical heightmaps"
+        );
+
+        // And a different seed must yield a different result, so the
+        // determinism test isn't trivially passed by a no-op.
+        let mut tile_c = flat_r32_tile(resolution, 0.0);
+        let other = NoiseTool {
+            seed: 99,
+            frequency: 0.4,
+            amplitude: 3.0,
+        };
+        other.apply(
+            &unit_brush(16.0),
+            Vec3::new(32.0, 0.0, 32.0),
+            &mut tile_c,
+            &terrain,
+            1.0,
+        );
+        assert_ne!(
+            tile_a.heightmap, tile_c.heightmap,
+            "different seed should produce a different heightmap"
+        );
+    }
+
+    #[test]
+    fn noise_tool_respects_brush_falloff() {
+        // With Smooth falloff, the centre texel of the brush should
+        // see a larger noise delta than a texel near the brush edge
+        // (averaged across many samples to dampen the random sign).
+        let resolution = 65u32;
+        let terrain = r32_terrain(resolution, (-100.0, 100.0));
+        let mut tile = flat_r32_tile(resolution, 0.0);
+        let centre_xz = Vec3::new(32.0, 0.0, 32.0);
+        let brush = TerrainBrush {
+            radius: 20.0,
+            falloff: BrushFalloff::Smooth,
+            strength: 1.0,
+            shape: BrushShape::Circle,
+        };
+        let tool = NoiseTool {
+            seed: 7,
+            frequency: 0.3,
+            amplitude: 10.0,
+        };
+        tool.apply(&brush, centre_xz, &mut tile, &terrain, 1.0);
+
+        // Sample a band of texels at increasing distance from the
+        // brush centre and confirm the average |delta| trends down.
+        // (Single-sample variance can flip individual texels — we
+        // average several to keep the test deterministic.)
+        let texel_size =
+            terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
+        let centre_local = (centre_xz.x / texel_size) as u32;
+        // Centre region: a 3x3 cluster around the cursor.
+        let mut centre_sum = 0.0f32;
+        let mut centre_count = 0u32;
+        for dy in -1i32..=1 {
+            for dx in -1i32..=1 {
+                let x = (centre_local as i32 + dx) as u32;
+                let y = (centre_local as i32 + dy) as u32;
+                let h = sample_height_nearest(
+                    &tile.heightmap,
+                    terrain.heightmap_format,
+                    resolution,
+                    terrain.height_range,
+                    x,
+                    y,
+                );
+                centre_sum += h.abs();
+                centre_count += 1;
+            }
+        }
+        let centre_avg = centre_sum / centre_count as f32;
+
+        // Near-edge region: a 3x3 cluster at ~90% of the brush radius.
+        // 0.9 * 20 m at 2 m texel size = ~9 texels from the centre.
+        let edge_offset = (0.9 * brush.radius / texel_size) as u32;
+        let mut edge_sum = 0.0f32;
+        let mut edge_count = 0u32;
+        for dy in -1i32..=1 {
+            for dx in -1i32..=1 {
+                let x = (centre_local as i32 + edge_offset as i32 + dx) as u32;
+                let y = (centre_local as i32 + dy) as u32;
+                let h = sample_height_nearest(
+                    &tile.heightmap,
+                    terrain.heightmap_format,
+                    resolution,
+                    terrain.height_range,
+                    x,
+                    y,
+                );
+                edge_sum += h.abs();
+                edge_count += 1;
+            }
+        }
+        let edge_avg = edge_sum / edge_count as f32;
+
+        assert!(
+            centre_avg > edge_avg,
+            "expected centre avg |delta| ({centre_avg}) > edge avg |delta| ({edge_avg})",
+        );
+    }
+
+    // -----------------------------------------------------------------
+    // StampTool
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn stamp_tool_applies_pattern() {
+        // 4x4 stamp of all 5.0 applied at the tile centre should
+        // raise the centre texel by ~5.0 (Constant falloff -> intensity 1).
+        let resolution = 33u32;
+        let terrain = r32_terrain(resolution, (-100.0, 100.0));
+        let mut tile = flat_r32_tile(resolution, 0.0);
+        let pattern =
+            StampPattern::new(vec![5.0; 16], 4).expect("4x4 stamp of 5.0 should construct");
+        let tool = StampTool::new(pattern, 1.0);
+        let centre = Vec3::new(32.0, 0.0, 32.0);
+        let rect = tool
+            .apply(&unit_brush(8.0), centre, &mut tile, &terrain, 1.0)
+            .expect("stamp should affect the tile");
+        assert!(!rect.is_empty());
+
+        let texel_size =
+            terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
+        let centre_x = (centre.x / texel_size) as u32;
+        let centre_y = (centre.z / texel_size) as u32;
+        let h = sample_height_nearest(
+            &tile.heightmap,
+            terrain.heightmap_format,
+            resolution,
+            terrain.height_range,
+            centre_x,
+            centre_y,
+        );
+        assert!(
+            (h - 5.0).abs() < 1e-3,
+            "centre texel should equal stamp value, got {h}",
+        );
+    }
+
+    #[test]
+    fn stamp_tool_respects_brush_radius() {
+        // A stamp pattern of all 5.0 should not affect texels outside
+        // the brush radius, even though the stamp UV mapping would
+        // otherwise reach them.
+        let resolution = 65u32;
+        let terrain = r32_terrain(resolution, (-100.0, 100.0));
+        let mut tile = flat_r32_tile(resolution, 0.0);
+        let pattern =
+            StampPattern::new(vec![5.0; 16], 4).expect("4x4 stamp of 5.0 should construct");
+        let tool = StampTool::new(pattern, 1.0);
+        let centre = Vec3::new(32.0, 0.0, 32.0);
+        let brush = unit_brush(8.0);
+        tool.apply(&brush, centre, &mut tile, &terrain, 1.0);
+
+        // Texel far outside the brush: 10x the brush radius from the
+        // cursor. Should still be the flat starting value.
+        let texel_size =
+            terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
+        let far_offset = ((brush.radius * 4.0) / texel_size) as u32;
+        let centre_x = (centre.x / texel_size) as u32;
+        let centre_y = (centre.z / texel_size) as u32;
+        let far_x = (centre_x + far_offset).min(resolution - 1);
+        let far_y = centre_y;
+        let h = sample_height_nearest(
+            &tile.heightmap,
+            terrain.heightmap_format,
+            resolution,
+            terrain.height_range,
+            far_x,
+            far_y,
+        );
+        assert_eq!(h, 0.0, "texel outside brush radius should be untouched");
+    }
+
+    #[test]
+    fn stamp_tool_bilinear_sampling() {
+        // 2x2 stamp [[0, 1], [1, 0]] — a small "diagonal gradient".
+        // sample(0, 0) = 0, sample(1, 0) = 1, sample(0, 1) = 1,
+        // sample(1, 1) = 0, sample(0.5, 0.5) = 0.5.
+        let pattern = StampPattern::new(vec![0.0, 1.0, 1.0, 0.0], 2)
+            .expect("2x2 diagonal stamp should construct");
+        assert!((pattern.sample(0.0, 0.0) - 0.0).abs() < 1e-5);
+        assert!((pattern.sample(1.0, 0.0) - 1.0).abs() < 1e-5);
+        assert!((pattern.sample(0.0, 1.0) - 1.0).abs() < 1e-5);
+        assert!((pattern.sample(1.0, 1.0) - 0.0).abs() < 1e-5);
+        assert!(
+            (pattern.sample(0.5, 0.5) - 0.5).abs() < 1e-5,
+            "centre should be 0.5"
+        );
+        // Out-of-range UVs clamp to edge values, not zero.
+        assert!((pattern.sample(-1.0, 0.0) - 0.0).abs() < 1e-5);
+        assert!((pattern.sample(2.0, 0.0) - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn stamp_pattern_rejects_invalid_input() {
+        assert_eq!(
+            StampPattern::new(vec![1.0; 4], 0).unwrap_err(),
+            StampError::ZeroResolution
+        );
+        assert!(matches!(
+            StampPattern::new(vec![1.0; 5], 2).unwrap_err(),
+            StampError::LengthMismatch { got: 5, resolution: 2 }
+        ));
+        assert!(matches!(
+            StampPattern::new(vec![f32::NAN, 0.0, 0.0, 0.0], 2).unwrap_err(),
+            StampError::NonFiniteSample { index: 0 }
+        ));
     }
 
     #[test]

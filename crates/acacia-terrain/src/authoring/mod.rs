@@ -34,7 +34,10 @@ pub use brush::{
 };
 pub use hole::{HoleAction, HoleTool};
 pub use paint::{PaintAccumulator, PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
-pub use sculpt::{brush_texel_rect, FlattenTool, LowerTool, RaiseTool, SmoothTool, TerrainTool};
+pub use sculpt::{
+    brush_texel_rect, FlattenTool, LowerTool, NoiseTool, RaiseTool, SmoothTool, StampError,
+    StampMode, StampPattern, StampTool, TerrainTool,
+};
 pub use undo::{
     crop_heightmap, crop_hole_mask, crop_splatmap, paste_heightmap, paste_hole_mask,
     paste_splatmap, SnapshotError, SplatmapSnapshot, TerrainEditSnapshot, UndoStack,
