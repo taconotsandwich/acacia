@@ -45,12 +45,22 @@ public sealed record StreamingConfig
     public uint MemoryBudgetMb { get; init; } = 512;
 
     /// <summary>
+    /// Maximum number of tiles in the <c>Loading</c> state at any
+    /// one time. Caps concurrent async tile loads issued each tick;
+    /// further candidates wait (still <c>Unloaded</c>) until a slot
+    /// frees up. Defaults to <c>4</c> per spec §6 "Streaming
+    /// Configuration". Setting to <c>0</c> disables the throttle
+    /// (unbounded concurrency).
+    /// </summary>
+    public uint MaxConcurrentLoads { get; init; } = 4;
+
+    /// <summary>
     /// Distance at which a loaded tile transitions back to
     /// <c>Unloaded</c>. Always
     /// <c>LoadDistance + HysteresisMargin</c>.
     /// </summary>
     public float UnloadDistance => LoadDistance + HysteresisMargin;
 
-    /// <summary>The spec defaults (1 km / 128 m / 512 MB).</summary>
+    /// <summary>The spec defaults (1 km / 128 m / 512 MB / 4 loads).</summary>
     public static StreamingConfig Default => new();
 }

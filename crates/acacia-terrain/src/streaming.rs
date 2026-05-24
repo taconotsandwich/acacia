@@ -409,6 +409,9 @@ mod tests {
             load_distance,
             hysteresis_margin,
             memory_budget_mb: 512,
+            // Use the spec default so transition tests that only care
+            // about distance/state are not silently throttled.
+            max_concurrent_loads: StreamingConfig::default().max_concurrent_loads,
         }
     }
 
@@ -731,6 +734,10 @@ mod tests {
                 load_distance: 100_000.0,
                 hysteresis_margin: 10_000.0,
                 memory_budget_mb: budget_mb,
+                // Eviction tests want every tile straight to Active —
+                // disable the load throttle so we don't have to tick
+                // the system multiple times to get there.
+                max_concurrent_loads: 0,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,

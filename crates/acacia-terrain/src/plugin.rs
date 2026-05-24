@@ -218,6 +218,7 @@ mod tests {
                     load_distance: 1_000.0,
                     hysteresis_margin: 100.0,
                     memory_budget_mb: 512,
+                    max_concurrent_loads: 0,
                 },
                 clipmap_levels: 6,
                 clipmap_base_resolution: 64,

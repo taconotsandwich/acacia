@@ -77,16 +77,36 @@ pub struct StreamingConfig {
     /// the most-distant `Active` tiles when total tile residency would
     /// exceed this limit.
     pub memory_budget_mb: u32,
+    /// Maximum number of tiles in the `Loading` state at any one time.
+    /// Caps the number of concurrent async tile loads issued per tick;
+    /// any further candidates wait (still `Unloaded`) until a slot frees
+    /// up. Spec §6 default: 4. Setting to `0` disables the throttle
+    /// (unbounded concurrency).
+    ///
+    /// `#[serde(default)]` keeps older TOML configs that predate this
+    /// field deserialising — they fall through to
+    /// [`default_max_concurrent_loads`].
+    #[serde(default = "default_max_concurrent_loads")]
+    pub max_concurrent_loads: u32,
+}
+
+/// Default for `StreamingConfig::max_concurrent_loads` (spec §6: 4).
+/// Exposed as a free function so `#[serde(default = "...")]` can refer
+/// to it; a const can't be used in that position.
+fn default_max_concurrent_loads() -> u32 {
+    4
 }
 
 impl Default for StreamingConfig {
     fn default() -> Self {
         // Spec "Streaming Configuration" defaults: 1 km load radius,
-        // 128 m hysteresis margin, 512 MB GPU residency budget.
+        // 128 m hysteresis margin, 512 MB GPU residency budget,
+        // 4 concurrent loads.
         Self {
             load_distance: 1_000.0,
             hysteresis_margin: 128.0,
             memory_budget_mb: 512,
+            max_concurrent_loads: default_max_concurrent_loads(),
         }
     }
 }
