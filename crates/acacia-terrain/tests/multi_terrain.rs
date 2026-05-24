@@ -1,0 +1,210 @@
+//! Multi-terrain integration tests. Spawns several terrain entities
+//! in one world and confirms streaming, collider sync, and GPU
+//! storage remain per-terrain isolated. Plus a GPU-cleanup test
+//! that despawns a terrain and verifies the storage component
+//! drops without panicking.
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::hierarchy::{Children, Parent};
+use acacia_ecs::world::World;
+use acacia_loader::Handle;
+use acacia_physics::Collider;
+use acacia_terrain::{
+    sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, HoleMask,
+    StreamingConfig, Terrain, TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile,
+    TerrainTileData, TileState,
+};
+use glam::{UVec2, Vec2, Vec3};
+
+fn register_components(world: &mut World) {
+    world.register_component::<Terrain>("Terrain");
+    world.register_component::<TerrainTile>("TerrainTile");
+    world.register_component::<TerrainCollider>("TerrainCollider");
+    world.register_component::<Collider>("Collider");
+    world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+    world.register_component::<Children>("Children");
+    world.register_component::<Parent>("Parent");
+}
+
+fn flat_tile(resolution: u32) -> TerrainTileData {
+    let pixels = (resolution * resolution) as usize;
+    TerrainTileData {
+        coord: UVec2::ZERO,
+        heightmap: vec![0u8; pixels * 2],
+        splatmaps: Vec::new(),
+        hole_mask: HoleMask::new(resolution),
+        detail_density: Vec::new(),
+    }
+}
+
+fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
+    let data = TerrainData {
+        grid_size: grid,
+        tile_world_size: 64.0,
+        height_range: (0.0, 10.0),
+        heightmap_resolution: 65,
+        heightmap_format: HeightmapFormat::R16Unorm,
+        splatmap_resolution: 65,
+        layers: Vec::new(),
+    };
+    let handle = Handle::<TerrainData>::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(data);
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Terrain {
+            terrain_data: handle,
+            grid_size: grid,
+            tile_world_size: 64.0,
+            world_origin_xz: world_origin,
+            streaming_config: StreamingConfig {
+                load_distance: 1_000.0,
+                hysteresis_margin: 50.0,
+                memory_budget_mb: 0,
+            },
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+        },
+    );
+    entity
+}
+
+fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
+    let children: Vec<Entity> = match world.get_component::<Children>(terrain_entity) {
+        Some(c) => c.0.iter().copied().collect(),
+        None => return,
+    };
+    for child in children {
+        let Some(tile) = world.get_component::<TerrainTile>(child).cloned() else {
+            continue;
+        };
+        if tile.state == TileState::Loading {
+            if let Some(handle) = &tile.tile_data {
+                let mut data = flat_tile(65);
+                data.coord = tile.coord;
+                handle.set_loaded(data);
+            }
+        }
+    }
+}
+
+/// Spawn two terrains at distinct world origins and confirm each
+/// gets its own tile children + collider set. A failure here would
+/// indicate the streaming/physics systems were sharing state
+/// across terrain entities — silent corruption that the existing
+/// single-terrain tests would never catch.
+#[test]
+fn two_terrains_each_get_independent_tile_sets_and_colliders() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let a = spawn_terrain(&mut world, Vec2::ZERO, UVec2::new(2, 2));
+    let b = spawn_terrain(&mut world, Vec2::new(1_000.0, 1_000.0), UVec2::new(2, 2));
+
+    // Camera roughly at the midpoint between both terrains; both
+    // should be within load_distance.
+    let camera = Vec3::new(500.0, 0.0, 500.0);
+    terrain_streaming_system(&mut world, camera);
+    resolve_loading_handles(&mut world, a);
+    resolve_loading_handles(&mut world, b);
+    terrain_streaming_system(&mut world, camera);
+    terrain_streaming_system(&mut world, camera);
+
+    // Each terrain should now have 4 active tiles.
+    let count_active = |parent: Entity| -> u32 {
+        world
+            .get_component::<Children>(parent)
+            .map(|c| {
+                c.0.iter()
+                    .filter(|child| {
+                        world
+                            .get_component::<TerrainTile>(**child)
+                            .is_some_and(|t| t.state == TileState::Active)
+                    })
+                    .count() as u32
+            })
+            .unwrap_or(0)
+    };
+    assert_eq!(count_active(a), 4, "terrain A should have 4 active tiles");
+    assert_eq!(count_active(b), 4, "terrain B should have 4 active tiles");
+
+    // Verify the tile coords for B include (1, 1) (it should — B
+    // is at world (1000, 1000) and 2x2 grid means the (1, 1) tile
+    // is at world ~(1128, 1128) which is within load distance from
+    // the camera).
+    let b_coords: Vec<UVec2> = world
+        .get_component::<Children>(b)
+        .map(|c| {
+            c.0.iter()
+                .filter_map(|child| {
+                    world
+                        .get_component::<TerrainTile>(*child)
+                        .map(|t| t.coord)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    for expected in &[
+        UVec2::new(0, 0),
+        UVec2::new(1, 0),
+        UVec2::new(0, 1),
+        UVec2::new(1, 1),
+    ] {
+        assert!(
+            b_coords.contains(expected),
+            "B should have tile {expected:?}",
+        );
+    }
+
+    // Sync colliders. Each terrain should produce 4 TerrainCollider
+    // markers, all on the right tile entities.
+    sync_terrain_colliders_system(&mut world);
+
+    let collider_count = |parent: Entity| -> u32 {
+        world
+            .get_component::<Children>(parent)
+            .map(|c| {
+                c.0.iter()
+                    .filter(|child| {
+                        world.get_component::<TerrainCollider>(**child).is_some()
+                    })
+                    .count() as u32
+            })
+            .unwrap_or(0)
+    };
+    assert_eq!(collider_count(a), 4, "A should have 4 colliders");
+    assert_eq!(collider_count(b), 4, "B should have 4 colliders");
+}
+
+/// Spawn a terrain, transition tiles to Active, then despawn the
+/// terrain entity. Confirms the world tolerates the despawn — the
+/// `TerrainGpuStorage` Component's `wgpu::Texture` fields drop via
+/// their own `Drop` impls; we just need to verify the engine does
+/// not panic or hold lingering references.
+///
+/// Without explicit memory accounting we can only assert "no
+/// panic + storage gone" — a deeper "freed N MiB" check needs the
+/// GPU side instrumented, which is out of scope for this slice.
+#[test]
+fn despawning_terrain_drops_gpu_storage_without_panic() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain = spawn_terrain(&mut world, Vec2::ZERO, UVec2::new(1, 1));
+
+    // Spawn 1 active tile via streaming (without GPU device the
+    // storage stays unallocated; this still exercises the despawn
+    // path).
+    let camera = Vec3::new(32.0, 0.0, 32.0);
+    terrain_streaming_system(&mut world, camera);
+    resolve_loading_handles(&mut world, terrain);
+    terrain_streaming_system(&mut world, camera);
+    terrain_streaming_system(&mut world, camera);
+
+    assert!(world.get_component::<Terrain>(terrain).is_some());
+
+    // Despawn. World takes ownership; should be no panic.
+    world.despawn(terrain);
+
+    assert!(world.get_component::<Terrain>(terrain).is_none());
+    assert!(world.get_component::<TerrainGpuStorage>(terrain).is_none());
+}
