@@ -13,6 +13,7 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-render = { path = "../acacia-render" }
 bytemuck.workspace = true
+lz4_flex.workspace = true
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true

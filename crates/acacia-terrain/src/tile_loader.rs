@@ -59,6 +59,22 @@ pub const THOL_MAGIC: [u8; 4] = *b"THOL";
 /// Per-spec detail-density chunk magic.
 pub const TDTL_MAGIC: [u8; 4] = *b"TDTL";
 
+/// LZ4 wrapper magic ("ALZ4", 4 bytes). When a tile blob begins with
+/// these four bytes, the next 4 bytes are the uncompressed payload
+/// length (u32 little-endian) and the remainder is an LZ4 raw block
+/// produced by `lz4_flex::block::compress`. The wrapper lets the
+/// loader transparently consume both compressed and uncompressed
+/// tiles — existing fixtures keep working while the asset pipeline
+/// can opt into compression for ~3-5x size reduction on heightmap
+/// blobs.
+pub const LZ4_WRAPPER_MAGIC: [u8; 4] = *b"ALZ4";
+/// Hard upper bound on the decompressed payload size we'll allocate
+/// for an LZ4-wrapped tile. Caps the worst-case OOM from a hostile
+/// header that declares an absurd size. 256 MiB covers any sane
+/// tile (1025^2 R32Float = ~4 MiB) with several orders of magnitude
+/// of headroom.
+pub const LZ4_MAX_DECOMPRESSED_BYTES: usize = 256 * 1024 * 1024;
+
 const HEIGHTMAP_FORMAT_R16: u8 = 0;
 const HEIGHTMAP_FORMAT_R32F: u8 = 1;
 const MAX_SPLATMAPS: u32 = 4;
@@ -74,6 +90,14 @@ pub enum TileBlobError {
     /// Reached EOF before the expected number of bytes.
     #[error("unexpected EOF: needed {needed} bytes, had {remaining}")]
     UnexpectedEof { needed: usize, remaining: usize },
+    /// LZ4 wrapper header declared a decompressed length past
+    /// [`LZ4_MAX_DECOMPRESSED_BYTES`].
+    #[error("LZ4 declared size {declared} exceeds the {max}-byte cap")]
+    Lz4SizeTooLarge { declared: usize, max: usize },
+    /// `lz4_flex::block::decompress` reported a decode error
+    /// (truncated frame, corrupt block, etc.).
+    #[error("LZ4 decompression failed: {0}")]
+    Lz4Corrupt(String),
     /// 4 or 8 byte magic did not match the expected chunk header.
     #[error("bad magic: expected {expected:?}, got {actual:?}")]
     BadMagic {
@@ -239,9 +263,82 @@ pub fn encode_tile(
     Ok(out)
 }
 
+/// Wrap an uncompressed tile blob with the [`LZ4_WRAPPER_MAGIC`]
+/// header and LZ4-compress the body. The wrapper is a small fixed
+/// preamble (4 bytes magic + 4 bytes uncompressed length, both
+/// little-endian) followed by the raw LZ4 block produced by
+/// [`lz4_flex::block::compress`].
+///
+/// Asset pipelines call this on a tile blob produced by
+/// [`encode_tile`] to publish compressed assets to disk; the loader
+/// in this crate transparently decompresses them via
+/// [`decode_tile`] (or [`decompress_tile_if_wrapped`] for callers
+/// that already have a byte buffer in hand).
+pub fn wrap_lz4(uncompressed: &[u8]) -> Vec<u8> {
+    let compressed = lz4_flex::block::compress(uncompressed);
+    let mut out = Vec::with_capacity(8 + compressed.len());
+    out.extend_from_slice(&LZ4_WRAPPER_MAGIC);
+    out.extend_from_slice(&(uncompressed.len() as u32).to_le_bytes());
+    out.extend_from_slice(&compressed);
+    out
+}
+
+/// Inverse of [`wrap_lz4`]. Returns the decompressed payload when
+/// `bytes` begins with [`LZ4_WRAPPER_MAGIC`], otherwise returns
+/// `bytes.to_vec()` unchanged so callers that pass uncompressed
+/// blobs keep working.
+///
+/// Errors:
+/// - [`TileBlobError::UnexpectedEof`] when the header is truncated.
+/// - [`TileBlobError::Lz4SizeTooLarge`] when the header declares a
+///   payload larger than [`LZ4_MAX_DECOMPRESSED_BYTES`].
+/// - [`TileBlobError::Lz4Corrupt`] when `lz4_flex::block::decompress`
+///   reports a decode error or returns the wrong number of bytes.
+pub fn decompress_tile_if_wrapped(bytes: &[u8]) -> Result<Vec<u8>, TileBlobError> {
+    if bytes.len() < 4 || bytes[..4] != LZ4_WRAPPER_MAGIC {
+        return Ok(bytes.to_vec());
+    }
+    if bytes.len() < 8 {
+        return Err(TileBlobError::UnexpectedEof {
+            needed: 8,
+            remaining: bytes.len(),
+        });
+    }
+    let declared = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
+    if declared > LZ4_MAX_DECOMPRESSED_BYTES {
+        return Err(TileBlobError::Lz4SizeTooLarge {
+            declared,
+            max: LZ4_MAX_DECOMPRESSED_BYTES,
+        });
+    }
+    let body = &bytes[8..];
+    let decompressed = lz4_flex::block::decompress(body, declared)
+        .map_err(|e| TileBlobError::Lz4Corrupt(e.to_string()))?;
+    if decompressed.len() != declared {
+        return Err(TileBlobError::Lz4Corrupt(format!(
+            "LZ4 produced {} bytes, header declared {}",
+            decompressed.len(),
+            declared
+        )));
+    }
+    Ok(decompressed)
+}
+
 /// Decode the slice-2 tile container into a [`TerrainTileData`].
+///
+/// Transparently decompresses LZ4-wrapped payloads (detected via
+/// [`LZ4_WRAPPER_MAGIC`]) before parsing, so the loader can consume
+/// both compressed and uncompressed `.terrain-tile` files without
+/// the caller needing to know which is which.
 pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
-    let mut cursor = Cursor::new(bytes);
+    let owned;
+    let payload: &[u8] = if bytes.len() >= 4 && bytes[..4] == LZ4_WRAPPER_MAGIC {
+        owned = decompress_tile_if_wrapped(bytes)?;
+        &owned
+    } else {
+        bytes
+    };
+    let mut cursor = Cursor::new(payload);
     cursor.expect_magic(&TILE_MAGIC)?;
     let coord_x = cursor.read_u32()?;
     let coord_y = cursor.read_u32()?;
@@ -554,6 +651,72 @@ mod tests {
         let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode_tile");
         let decoded = decode_tile(&bytes).expect("decode");
         assert_eq!(decoded, tile);
+    }
+
+    #[test]
+    fn lz4_round_trip_preserves_tile() {
+        let tile = small_tile();
+        let raw = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode_tile");
+        let wrapped = wrap_lz4(&raw);
+        // Wrapper header must be there.
+        assert_eq!(&wrapped[..4], &LZ4_WRAPPER_MAGIC);
+        let decoded = decode_tile(&wrapped).expect("decode through LZ4 wrapper");
+        assert_eq!(decoded, tile);
+    }
+
+    #[test]
+    fn lz4_compression_reduces_size_for_repetitive_payload() {
+        // All-zero heightmap compresses near-trivially.
+        let tile = small_tile();
+        let raw = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        let wrapped = wrap_lz4(&raw);
+        assert!(
+            wrapped.len() < raw.len() + 8,
+            "wrapped len {} should be <= raw len {} + 8 (header)",
+            wrapped.len(),
+            raw.len(),
+        );
+    }
+
+    #[test]
+    fn decompress_passes_through_non_wrapped_bytes() {
+        let tile = small_tile();
+        let raw = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        let result = decompress_tile_if_wrapped(&raw).expect("pass-through");
+        assert_eq!(result, raw);
+    }
+
+    #[test]
+    fn lz4_truncated_header_returns_eof() {
+        // Wrapper magic but no length field.
+        let mut bytes = LZ4_WRAPPER_MAGIC.to_vec();
+        bytes.push(0xff); // 1 byte after magic, header is 8 -> truncated.
+        let err = decompress_tile_if_wrapped(&bytes).unwrap_err();
+        assert!(matches!(err, TileBlobError::UnexpectedEof { .. }));
+    }
+
+    #[test]
+    fn lz4_oversized_header_is_rejected() {
+        // Declare a decompressed length past the 256 MiB cap.
+        let mut bytes = LZ4_WRAPPER_MAGIC.to_vec();
+        bytes.extend_from_slice(&(LZ4_MAX_DECOMPRESSED_BYTES as u32 + 1).to_le_bytes());
+        bytes.extend_from_slice(&[0u8; 16]); // dummy body
+        let err = decompress_tile_if_wrapped(&bytes).unwrap_err();
+        assert!(matches!(err, TileBlobError::Lz4SizeTooLarge { .. }));
+    }
+
+    #[test]
+    fn lz4_corrupt_body_returns_corrupt_error() {
+        // Valid header but the body is random noise that does not
+        // decompress to the declared size.
+        let mut bytes = LZ4_WRAPPER_MAGIC.to_vec();
+        bytes.extend_from_slice(&100u32.to_le_bytes()); // declared 100 bytes
+        bytes.extend_from_slice(&[0xff_u8; 20]); // garbage body
+        let err = decompress_tile_if_wrapped(&bytes).unwrap_err();
+        assert!(
+            matches!(err, TileBlobError::Lz4Corrupt(_)),
+            "expected Lz4Corrupt, got {err:?}"
+        );
     }
 
     #[test]

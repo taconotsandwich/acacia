@@ -109,7 +109,10 @@ pub use streaming::{
     camera_tile_xz_distance, estimated_tile_memory_bytes, evaluate_tile_transition,
     spawn_tiles_for_terrain, terrain_streaming_system, TileTransition,
 };
-pub use tile_loader::{TerrainTileDataLoader, TileBlobError};
+pub use tile_loader::{
+    decompress_tile_if_wrapped, wrap_lz4, TerrainTileDataLoader, TileBlobError,
+    LZ4_MAX_DECOMPRESSED_BYTES, LZ4_WRAPPER_MAGIC,
+};
 pub use upload_system::upload_active_tiles_system;
 pub use view_buffer::prepare_terrain_view_uniform_system;
 
