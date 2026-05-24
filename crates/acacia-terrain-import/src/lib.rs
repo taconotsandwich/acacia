@@ -61,6 +61,20 @@ pub enum ImportError {
     Encode(#[from] TileBlobError),
     #[error("hole-mask bit write out of bounds: {0}")]
     HoleMaskBounds(#[from] HoleMaskOutOfBounds),
+    #[error("--split must be at least 1")]
+    SplitZero,
+    #[error(
+        "master image dimensions {actual_width}x{actual_height} do not match expected \
+         {expected}x{expected} for --split {split} --resolution {tile_resolution} \
+         (need `1 + split * (resolution - 1)` pixels per side)"
+    )]
+    SplitDimensionMismatch {
+        expected: u32,
+        actual_width: u32,
+        actual_height: u32,
+        split: u32,
+        tile_resolution: u32,
+    },
 }
 
 /// Convert a `DynamicImage` heightmap to a packed `Vec<u8>` matching
@@ -213,6 +227,50 @@ pub struct TileImportInput {
 /// and decode errors into [`ImportError`].
 pub fn load_image(path: &Path, label: &'static str) -> Result<DynamicImage, ImportError> {
     image::open(path).map_err(|source| ImportError::Decode { label, source })
+}
+
+/// Split a master heightmap into `split * split` sub-images of
+/// `tile_resolution x tile_resolution` each, with shared edges
+/// (adjacent tiles overlap by one row/column). The master must be
+/// exactly `1 + split * (tile_resolution - 1)` pixels on each
+/// side, matching the spec's "shared edge vertices" convention so
+/// adjacent tiles meet seamlessly at runtime.
+///
+/// Returns the sub-images in row-major order (tile (0, 0) first,
+/// then (1, 0), ..., then row 1, etc.) so callers can iterate
+/// `(0..split).flat_map(|y| (0..split).map(move |x| ...))` and
+/// match each image with its (x, y) coordinate.
+pub fn split_master_image(
+    master: &DynamicImage,
+    split: u32,
+    tile_resolution: u32,
+) -> Result<Vec<DynamicImage>, ImportError> {
+    if split == 0 {
+        return Err(ImportError::SplitZero);
+    }
+    if tile_resolution < 2 {
+        return Err(ImportError::ResolutionTooSmall(tile_resolution));
+    }
+    let expected = 1 + split * (tile_resolution - 1);
+    let (w, h) = master.dimensions();
+    if w != expected || h != expected {
+        return Err(ImportError::SplitDimensionMismatch {
+            expected,
+            actual_width: w,
+            actual_height: h,
+            split,
+            tile_resolution,
+        });
+    }
+    let step = tile_resolution - 1;
+    let mut out = Vec::with_capacity((split * split) as usize);
+    for y in 0..split {
+        for x in 0..split {
+            let cropped = master.crop_imm(x * step, y * step, tile_resolution, tile_resolution);
+            out.push(cropped);
+        }
+    }
+    Ok(out)
 }
 
 fn check_resolution(
@@ -448,6 +506,48 @@ mod tests {
             import_tile(input).unwrap_err(),
             ImportError::ResolutionTooLarge(_)
         ));
+    }
+
+    #[test]
+    fn split_master_image_produces_n_squared_tiles() {
+        // 4x4 split of a 5x5 master at tile_resolution=2: each
+        // tile is 2x2, master = 1 + 4*(2-1) = 5 pixels per side.
+        let master_size = 5;
+        let mut master = image::GrayImage::new(master_size, master_size);
+        for (x, y, p) in master.enumerate_pixels_mut() {
+            *p = Luma([(y * master_size + x) as u8]);
+        }
+        let master = DynamicImage::ImageLuma8(master);
+        let tiles = split_master_image(&master, 4, 2).unwrap();
+        assert_eq!(tiles.len(), 16);
+        // First tile = (0, 0); its top-left pixel = master(0, 0) = 0.
+        let tile_00 = tiles[0].to_luma8();
+        assert_eq!(tile_00.get_pixel(0, 0)[0], 0);
+        // Tile (1, 0) starts at master x=1; its top-left = master(1, 0) = 1.
+        let tile_10 = tiles[1].to_luma8();
+        assert_eq!(tile_10.get_pixel(0, 0)[0], 1);
+        // Adjacent tiles (0, 0) and (1, 0) share the column at master x=1:
+        // tile_00.get_pixel(1, 0) == tile_10.get_pixel(0, 0).
+        assert_eq!(tile_00.get_pixel(1, 0), tile_10.get_pixel(0, 0));
+    }
+
+    #[test]
+    fn split_master_image_rejects_size_mismatch() {
+        // 5x5 master but split=2 + tile_resolution=4 expects
+        // 1 + 2*(4-1) = 7 pixels per side; mismatch.
+        let img = solid_grayscale(0, 5);
+        let err = split_master_image(&img, 2, 4).unwrap_err();
+        assert!(matches!(
+            err,
+            ImportError::SplitDimensionMismatch { expected: 7, .. }
+        ));
+    }
+
+    #[test]
+    fn split_master_image_rejects_zero_split() {
+        let img = solid_grayscale(0, 5);
+        let err = split_master_image(&img, 0, 4).unwrap_err();
+        assert!(matches!(err, ImportError::SplitZero));
     }
 
     #[test]
