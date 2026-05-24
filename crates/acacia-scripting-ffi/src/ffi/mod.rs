@@ -42,6 +42,7 @@ pub mod rigidbody_2d;
 pub mod script;
 pub mod sprite;
 pub mod sprite_renderer;
+pub mod terrain;
 pub mod texture;
 pub mod trail_renderer;
 pub mod tween;

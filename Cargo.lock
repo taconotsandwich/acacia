@@ -854,6 +854,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-sprite",
+ "acacia-terrain",
  "acacia-tween",
  "acacia-ui",
  "acacia-ui-layout",

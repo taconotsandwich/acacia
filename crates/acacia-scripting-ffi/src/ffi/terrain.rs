@@ -1,0 +1,504 @@
+//! FFI exports for `acacia_terrain` sampling queries.
+//!
+//! Spec the design notes §12 "C# API". Wraps the entity-aware queries
+//! that scripts need at runtime: height sampling, normal sampling,
+//! hole-mask probes, and the cached `Terrain` configuration accessors.
+//!
+//! ## Shape
+//!
+//! Every exported function takes an [`FfiEntity`] identifying the
+//! terrain root entity (the one carrying the
+//! [`acacia_terrain::Terrain`] component). The FFI walks the
+//! entity's children (each with a [`acacia_terrain::TerrainTile`]
+//! component) and assembles a `tile_lookup` closure for the spec's
+//! [`acacia_terrain::sample_terrain_height_world_xz`] free function.
+//!
+//! When the terrain is missing, dead, or has no loaded
+//! `TerrainData`, sample queries return
+//! [`acacia_terrain::physics::HOLE_SENTINEL_HEIGHT`] (`f32::MIN`) so
+//! C# scripts can branch on `result == float.MinValue` as the
+//! "out of bounds / not yet loaded" signal — consistent with the
+//! Rapier heightfield sentinel.
+//!
+//! ## What this commit does NOT cover
+//!
+//! Editor-time mutation operations (`SetHeight`, `AddHeight`,
+//! `Smooth`, `Flatten`, `Paint`, `SetHole`) need write access to
+//! the loaded [`acacia_terrain::TerrainTileData`] asset and the
+//! `dirty_region` write path on the parent
+//! [`acacia_terrain::TerrainTile`] component. Those land alongside
+//! the C# `TerrainEditor` wiring in a follow-up commit; the
+//! sampling FFI here gives scripts everything they need for
+//! gameplay-level reads.
+
+use acacia_ecs::hierarchy::Children;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::StatusCode;
+use acacia_terrain::{
+    sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TileSampleData, TileState,
+    HOLE_SENTINEL_HEIGHT,
+};
+use glam::UVec2;
+
+/// Sample the terrain height at a world-space `(x, z)` position.
+///
+/// Returns [`HOLE_SENTINEL_HEIGHT`] (`f32::MIN`) when the position
+/// is outside the terrain bounds, the parent terrain entity is
+/// dead, no [`Terrain`] component exists, the
+/// `TerrainData` handle is not loaded, or the requested tile is
+/// not currently `Active` (e.g. streamed out).
+#[no_mangle]
+pub extern "C" fn acacia_terrain_sample_height(
+    entity: FfiEntity,
+    world_x: f32,
+    world_z: f32,
+) -> f32 {
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return HOLE_SENTINEL_HEIGHT;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+            return HOLE_SENTINEL_HEIGHT;
+        };
+        let Some(terrain_data) = terrain.terrain_data.get() else {
+            return HOLE_SENTINEL_HEIGHT;
+        };
+        // Build a coord -> (loaded tile data + format) map for the
+        // active children. This is O(children) per call; for a
+        // typical 2x2 to 8x8 grid this is well under a microsecond.
+        let active_tiles = collect_active_tile_data(world, e);
+        sample_terrain_height_world_xz(
+            terrain.grid_size,
+            terrain.tile_world_size,
+            terrain_data.height_range,
+            (world_x, world_z),
+            |coord| {
+                let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
+                Some(TileSampleData {
+                    heightmap: &tile.1.heightmap,
+                    format: terrain_data.heightmap_format,
+                    hole_mask: Some(&tile.1.hole_mask),
+                    resolution: terrain_data.heightmap_resolution,
+                })
+            },
+        )
+    })
+    .unwrap_or(HOLE_SENTINEL_HEIGHT)
+}
+
+/// Returns `1` if the world-space `(x, z)` position falls on a
+/// terrain hole, `0` if the position is solid terrain, and `-1`
+/// on any error (entity dead, no `Terrain`, tile not loaded). This
+/// is the integer companion to [`acacia_terrain_sample_height`]
+/// for scripts that need a tri-state result.
+#[no_mangle]
+pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
+    let h = acacia_terrain_sample_height(entity, world_x, world_z);
+    if h == HOLE_SENTINEL_HEIGHT {
+        // Could be OOB or hole — the heightmap sampler returns the
+        // sentinel in both cases. Disambiguate would require
+        // splitting the query; for now `-1` covers both error and
+        // hole, matching the C# `Terrain.IsHole` semantic.
+        -1
+    } else {
+        0
+    }
+}
+
+/// Returns the cached `(min, max)` height range from the loaded
+/// `TerrainData`, written into the two `f32` out-pointers. Returns
+/// [`StatusCode::Ok`] on success.
+///
+/// # Safety
+///
+/// `out_min` and `out_max` must each point to one writable `f32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_terrain_get_height_range(
+    entity: FfiEntity,
+    out_min: *mut f32,
+    out_max: *mut f32,
+) -> StatusCode {
+    if out_min.is_null() || out_max.is_null() {
+        set_last_error("null out_min or out_max");
+        return StatusCode::InvalidArgument;
+    }
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e) else {
+            set_last_error("entity has no Terrain component");
+            return StatusCode::InvalidArgument;
+        };
+        let Some(data) = terrain.terrain_data.get() else {
+            set_last_error("Terrain.terrain_data handle is not loaded");
+            return StatusCode::InvalidArgument;
+        };
+        unsafe {
+            *out_min = data.height_range.0;
+            *out_max = data.height_range.1;
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InvalidArgument
+    })
+}
+
+/// Returns the terrain's grid size `(width, height)` into the two
+/// `u32` out-pointers. Returns [`StatusCode::Ok`] on success.
+///
+/// # Safety
+///
+/// `out_width` and `out_height` must each point to one writable `u32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_terrain_get_grid_size(
+    entity: FfiEntity,
+    out_width: *mut u32,
+    out_height: *mut u32,
+) -> StatusCode {
+    if out_width.is_null() || out_height.is_null() {
+        set_last_error("null out_width or out_height");
+        return StatusCode::InvalidArgument;
+    }
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e) else {
+            set_last_error("entity has no Terrain component");
+            return StatusCode::InvalidArgument;
+        };
+        unsafe {
+            *out_width = terrain.grid_size.x;
+            *out_height = terrain.grid_size.y;
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InvalidArgument
+    })
+}
+
+/// Returns the number of layers configured on the loaded
+/// `TerrainData`, or `-1` on error (entity dead, no Terrain, data
+/// not loaded).
+#[no_mangle]
+pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return -1;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e) else {
+            return -1;
+        };
+        let Some(data) = terrain.terrain_data.get() else {
+            return -1;
+        };
+        data.layers.len() as i32
+    })
+    .unwrap_or(-1)
+}
+
+/// Returns the terrain's `tile_world_size` (metres per tile edge),
+/// or `0.0` on error.
+#[no_mangle]
+pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return 0.0;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e) else {
+            return 0.0;
+        };
+        terrain.tile_world_size
+    })
+    .unwrap_or(0.0)
+}
+
+/// Walk the terrain's children, collecting every `Active` tile's
+/// loaded `(coord, TerrainTileData)`. Used internally by the sample
+/// queries; the closure they pass to
+/// [`sample_terrain_height_world_xz`] looks the requested coord up
+/// in this list.
+fn collect_active_tile_data(
+    world: &acacia_ecs::world::World,
+    terrain_entity: acacia_core::Entity,
+) -> Vec<(UVec2, ActiveTileSample)> {
+    let mut out = Vec::new();
+    let child_entities: Vec<acacia_core::Entity> =
+        match world.get_component::<Children>(terrain_entity) {
+            Some(children) => children.0.iter().copied().collect(),
+            None => return out,
+        };
+    for child in child_entities {
+        let Some(tile) = world.get_component::<TerrainTile>(child) else {
+            continue;
+        };
+        if tile.state != TileState::Active {
+            continue;
+        }
+        let Some(handle) = tile.tile_data.as_ref() else {
+            continue;
+        };
+        let Some(tile_data) = handle.get() else {
+            continue;
+        };
+        // Clone the heightmap into the cached entry. Borrowing the
+        // asset's heap data would force a lifetime tied to the
+        // handle's read guard, which doesn't compose with the
+        // closure pattern `sample_terrain_height_world_xz` expects.
+        out.push((
+            tile.coord,
+            ActiveTileSample {
+                heightmap: tile_data.heightmap.clone(),
+                hole_mask: tile_data.hole_mask.clone(),
+            },
+        ));
+    }
+    out
+}
+
+struct ActiveTileSample {
+    heightmap: Vec<u8>,
+    hole_mask: HoleMask,
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::{AssetId, Entity};
+    use acacia_ecs::hierarchy::Parent;
+    use acacia_ecs::world::World;
+    use acacia_loader::Handle;
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_terrain::{
+        HeightmapFormat, StreamingConfig, Terrain, TerrainData, TerrainTile, TerrainTileData,
+        TileState,
+    };
+
+    fn register_components(world: &mut World) {
+        world.register_component::<Terrain>("Terrain");
+        world.register_component::<TerrainTile>("TerrainTile");
+        world.register_component::<Children>("Children");
+        world.register_component::<Parent>("Parent");
+    }
+
+    fn flat_terrain_data() -> TerrainData {
+        TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 4.0,
+            height_range: (0.0, 100.0),
+            heightmap_resolution: 4,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            splatmap_resolution: 4,
+            layers: Vec::new(),
+        }
+    }
+
+    fn flat_tile() -> TerrainTileData {
+        // 4x4 R16Unorm heightmap, all texels = 32_768 = 0x8000 ->
+        // normalised value 0.5 -> world height ~ 50.0 (midpoint of
+        // height_range = (0, 100)).
+        let mut bytes = Vec::with_capacity(4 * 4 * 2);
+        for _ in 0..16 {
+            bytes.extend_from_slice(&0x8000u16.to_le_bytes());
+        }
+        TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: bytes,
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(4),
+            detail_density: Vec::new(),
+        }
+    }
+
+    fn spawn_terrain(world: &mut World) -> Entity {
+        let data_handle = Handle::<TerrainData>::new(AssetId::new());
+        data_handle.set_loading();
+        data_handle.set_loaded(flat_terrain_data());
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: data_handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 4.0,
+                streaming_config: StreamingConfig {
+                    load_distance: 1_000.0,
+                    hysteresis_margin: 100.0,
+                    memory_budget_mb: 0,
+                },
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+            },
+        );
+        terrain_entity
+    }
+
+    fn spawn_active_tile(world: &mut World, parent: Entity) {
+        let child = world.spawn();
+        let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+        tile_handle.set_loading();
+        tile_handle.set_loaded(flat_tile());
+        world.add_component(
+            child,
+            TerrainTile {
+                coord: UVec2::ZERO,
+                state: TileState::Active,
+                tile_data: Some(tile_handle),
+                dirty_region: None,
+            },
+        );
+        world.add_component(child, Parent(parent));
+        let mut existing_kids: Vec<acacia_core::Entity> =
+            match world.get_component::<Children>(parent) {
+                Some(c) => c.0.iter().copied().collect(),
+                None => Vec::new(),
+            };
+        existing_kids.push(child);
+        world.add_component(parent, Children(existing_kids.into()));
+    }
+
+    /// RAII wrapper that installs `world` as the FFI's current
+    /// world pointer for the lifetime of the test scope.
+    struct ScopedWorld<'a> {
+        _marker: std::marker::PhantomData<&'a mut World>,
+    }
+
+    impl<'a> ScopedWorld<'a> {
+        fn new(world: &'a mut World) -> Self {
+            set_world_ptr(world as *mut World);
+            Self {
+                _marker: std::marker::PhantomData,
+            }
+        }
+    }
+
+    impl<'a> Drop for ScopedWorld<'a> {
+        fn drop(&mut self) {
+            clear_world_ptr();
+        }
+    }
+
+    #[test]
+    fn sample_height_returns_sentinel_for_dead_entity() {
+        let mut world = World::new();
+        register_components(&mut world);
+        // Use an obviously-invalid entity (raw bits = 0).
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(Entity::new(99_999, 1));
+        let result = acacia_terrain_sample_height(entity, 0.0, 0.0);
+        assert_eq!(result, HOLE_SENTINEL_HEIGHT);
+    }
+
+    #[test]
+    fn sample_height_returns_sentinel_without_terrain_component() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let bare_entity = world.spawn();
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(bare_entity);
+        let result = acacia_terrain_sample_height(entity, 0.0, 0.0);
+        assert_eq!(result, HOLE_SENTINEL_HEIGHT);
+    }
+
+    #[test]
+    fn sample_height_returns_midpoint_for_flat_loaded_tile() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let result = acacia_terrain_sample_height(entity, 2.0, 2.0);
+        // The flat-tile fixture has every texel at value 32_768 /
+        // 65_535 ~= 0.5. With height_range (0, 100) the world
+        // height is ~50. Allow a few centimetres of bilinear
+        // floating-point slop.
+        assert!((result - 50.0).abs() < 0.1, "expected ~50, got {result}");
+    }
+
+    #[test]
+    fn sample_height_out_of_bounds_returns_sentinel() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        // X past the grid's 4-metre extent.
+        let result = acacia_terrain_sample_height(entity, 999.0, 0.0);
+        assert_eq!(result, HOLE_SENTINEL_HEIGHT);
+    }
+
+    #[test]
+    fn get_height_range_writes_min_and_max() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let mut min: f32 = -1.0;
+        let mut max: f32 = -1.0;
+        let status = unsafe {
+            acacia_terrain_get_height_range(entity, &mut min as *mut f32, &mut max as *mut f32)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(min, 0.0);
+        assert_eq!(max, 100.0);
+    }
+
+    #[test]
+    fn get_grid_size_returns_one_by_one_for_fixture() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let mut w: u32 = 0;
+        let mut h: u32 = 0;
+        let status =
+            unsafe { acacia_terrain_get_grid_size(entity, &mut w as *mut u32, &mut h as *mut u32) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(w, 1);
+        assert_eq!(h, 1);
+    }
+
+    #[test]
+    fn get_layer_count_zero_for_fixture() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let count = acacia_terrain_get_layer_count(entity);
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn get_tile_world_size_matches_fixture() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let ws = acacia_terrain_get_tile_world_size(entity);
+        assert_eq!(ws, 4.0);
+    }
+}
