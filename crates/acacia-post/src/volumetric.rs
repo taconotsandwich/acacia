@@ -7,7 +7,7 @@
 //! 2. `"volumetric_integrate"` – front-to-back ray marches through the froxel
 //!    grid to produce a screen-space `"volumetric_result"` (Rgba16Float) texture.
 
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_render::camera::Camera;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -99,7 +99,7 @@ const _: () = assert!(std::mem::size_of::<IntegrateParamsGpu>() == 112);
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
 fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
     let mut selected: Option<(i32, Mat4, f32, f32)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, _)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, _)| {
         if !camera.enabled {
             return;
         }

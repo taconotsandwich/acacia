@@ -5,7 +5,7 @@
 //! consumed by GPU culling and PBR/Lit/Stylized binding work.
 
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform, IntoSystem, System, World};
+use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
 use acacia_loader::Handle;
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use acacia_render::{
@@ -37,7 +37,7 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
 
 fn make_world() -> World {
     let mut world = World::new();
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<MeshFilter>("MeshFilter");
     world.register_component::<MeshRenderer>("MeshRenderer");
     world.register_component::<LodIndex>("LodIndex");
@@ -57,7 +57,7 @@ fn spawn_renderable(
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform {
+        GlobalTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -194,7 +194,7 @@ fn invisible_entities_are_excluded() {
 fn entities_without_mesh_filter_are_excluded() {
     let mut world = make_world();
     let bare = world.spawn();
-    world.add_component(bare, GlobalTransform::identity());
+    world.add_component(bare, GlobalTransform3D::identity());
     world
         .resource_mut::<VisibilityBitset>()
         .set(bare.index(), true);

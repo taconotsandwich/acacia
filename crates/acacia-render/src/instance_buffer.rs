@@ -1,7 +1,6 @@
 use acacia_core::Entity;
-use acacia_ecs::Resource;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{GlobalTransform3D, Resource};
 use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;

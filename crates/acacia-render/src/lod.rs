@@ -563,7 +563,7 @@ mod tests {
 
         let mut world = acacia_ecs::World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<MeshFilter>("MeshFilter");
         world.register_component::<LodIndex>("LodIndex");
         world.register_component::<LodCrossfade>("LodCrossfade");
@@ -622,7 +622,7 @@ mod tests {
         );
         world.add_component(
             camera,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -648,7 +648,7 @@ mod tests {
         let entity = world.spawn();
         world.add_component(
             entity,
-            GlobalTransform {
+            GlobalTransform3D {
                 position,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -807,7 +807,7 @@ mod tests {
         let entity = world.spawn();
         world.add_component(
             entity,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(0.0, 0.0, -50.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,

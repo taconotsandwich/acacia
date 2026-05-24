@@ -8,6 +8,7 @@ use acacia_ecs::{GlobalTransform3D, World};
 use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render::skybox::Skybox;
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
@@ -96,6 +97,24 @@ impl SsrPipelines {
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },
+                    count: None,
+                },
+                // binding 6: env_cubemap (env-map fallback)
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::Cube,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // binding 7: env_sampler
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
             ],
@@ -205,32 +224,92 @@ impl SsrPipelines {
 struct SsrParamsGpu {
     proj: [f32; 16],
     inv_proj: [f32; 16],
+    inv_view: [f32; 16],
     viewport_size: [f32; 2],
     max_steps: u32,
     thickness: f32,
     max_distance: f32,
-    _pad0: [f32; 3],
-    _padding: [f32; 3],
-    _pad1: f32,
+    env_intensity: f32,
+    _padding: [f32; 2],
 }
 
-fn active_camera_projection(world: &World) -> (Mat4, Mat4) {
-    let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
+fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4) {
+    let mut selected: Option<(i32, Mat4, Mat4)> = None;
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled {
             return;
         }
         if selected
             .as_ref()
-            .is_some_and(|(priority, _)| *priority >= camera.priority)
+            .is_some_and(|(priority, _, _)| *priority >= camera.priority)
         {
             return;
         }
-        selected = Some((camera.priority, camera.projection_matrix()));
+        selected = Some((
+            camera.priority,
+            camera.projection_matrix(),
+            camera.view_matrix(transform),
+        ));
     });
 
-    let proj = selected.map(|(_, proj)| proj).unwrap_or(Mat4::IDENTITY);
-    (proj, proj.inverse())
+    let (proj, view) = selected
+        .map(|(_, p, v)| (p, v))
+        .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
+    (proj, proj.inverse(), view.inverse())
+}
+
+/// Build a neutral-grey 1x1x6 cubemap. Used as the env-map fallback when no
+/// `Skybox` resource is in the world (or its cubemap handle is the
+/// placeholder), so the SSR shader can always sample group-0 binding 6 even
+/// when the scene has no skybox configured. The texture is tiny (24 bytes of
+/// pixel data) and is rebuilt each frame the fallback is needed; SSR is the
+/// only consumer, so caching it would only matter under measurable
+/// allocator pressure.
+fn create_default_env_cubemap(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Texture {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("ssr_default_env_cubemap"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 6,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    // Neutral grey on every face: bright enough that fallback reflections are
+    // visible without dominating the lighting, dim enough that they read as
+    // an absence of a real reflection rather than a coloured stage prop.
+    let grey: [u8; 4] = [128, 128, 128, 255];
+    for face in 0..6 {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: 0,
+                    z: face,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &grey,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4),
+                rows_per_image: Some(1),
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+    texture
 }
 
 /// Screen-Space Reflections via hierarchical ray marching.
@@ -383,22 +462,67 @@ impl RenderFeature for SsrFeature {
                 };
 
                 let device = res.gpu.device();
-                let (proj, inv_proj) = active_camera_projection(world);
+                let queue = res.gpu.queue();
+                let (proj, inv_proj, inv_view) = active_camera_view_projection(world);
+
+                // Resolve the env-map cubemap. Prefer the scene's `Skybox`
+                // cubemap (the canonical env-map source in this engine).
+                // When no skybox is bound, the cubemap handle is the
+                // placeholder, or the texture lookup fails, fall back to a
+                // neutral-grey 1x1x6 cubemap so the shader can always
+                // sample group-0 binding 6.
+                let skybox_state = world
+                    .get_resource::<Skybox>()
+                    .map(|s| (s.cubemap, s.intensity, s.enabled));
+                let mut env_intensity = 1.0_f32;
+                let fallback_texture;
+                let env_view = match skybox_state {
+                    Some((handle, intensity, enabled))
+                        if enabled
+                            && handle != acacia_gpu::TextureHandle::PLACEHOLDER
+                            && res.textures.texture(handle).is_ok() =>
+                    {
+                        env_intensity = intensity;
+                        let texture = res.textures.texture(handle).unwrap();
+                        texture.create_view(&wgpu::TextureViewDescriptor {
+                            label: Some("ssr_env_cubemap_view"),
+                            dimension: Some(wgpu::TextureViewDimension::Cube),
+                            array_layer_count: Some(6),
+                            ..Default::default()
+                        })
+                    }
+                    _ => {
+                        fallback_texture = create_default_env_cubemap(device, queue);
+                        fallback_texture.create_view(&wgpu::TextureViewDescriptor {
+                            label: Some("ssr_env_cubemap_default_view"),
+                            dimension: Some(wgpu::TextureViewDimension::Cube),
+                            array_layer_count: Some(6),
+                            ..Default::default()
+                        })
+                    }
+                };
+                let env_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("ssr_env_sampler"),
+                    mag_filter: wgpu::FilterMode::Linear,
+                    min_filter: wgpu::FilterMode::Linear,
+                    mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                    ..Default::default()
+                });
 
                 // Uniform buffer for SSR parameters.
                 // WGSL uniform layout rounds struct size to 16-byte alignment:
-                // mat4x4 (64) + mat4x4 (64) + vec2 (8) + u32 (4) + f32 (4)
-                // + f32 (4) + padding vec3 (12), rounded to 176 bytes.
+                // mat4x4 * 3 (192) + vec2 (8) + u32 (4) + f32 * 3 (12)
+                // + padding vec2 (8) = 224 bytes.
                 let params = SsrParamsGpu {
                     proj: proj.to_cols_array(),
                     inv_proj: inv_proj.to_cols_array(),
+                    inv_view: inv_view.to_cols_array(),
                     viewport_size: [vp_width as f32, vp_height as f32],
                     max_steps,
                     thickness,
                     max_distance,
-                    _pad0: [0.0; 3],
-                    _padding: [0.0; 3],
-                    _pad1: 0.0,
+                    env_intensity,
+                    _padding: [0.0; 2],
                 };
                 let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("ssr_params_buffer"),
@@ -441,6 +565,14 @@ impl RenderFeature for SsrFeature {
                         wgpu::BindGroupEntry {
                             binding: 5,
                             resource: params_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 6,
+                            resource: wgpu::BindingResource::TextureView(&env_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 7,
+                            resource: wgpu::BindingResource::Sampler(&env_sampler),
                         },
                     ],
                 });
@@ -571,7 +703,10 @@ mod tests {
 
     #[test]
     fn ssr_params_gpu_layout_matches_shader() {
-        assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 176);
+        // 3x mat4x4 (192) + vec2 (8) + u32 (4) + f32*3 (12) + padding vec2 (8)
+        // = 224 bytes, 16-byte aligned for std140 / WGSL uniform layout.
+        assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 224);
+        assert_eq!(std::mem::size_of::<SsrParamsGpu>() % 16, 0);
     }
 
     /// Spec requirement: for a flat mirror with normal (0,0,-1) in view space,
