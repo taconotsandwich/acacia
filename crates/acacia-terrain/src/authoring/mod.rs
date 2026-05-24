@@ -12,6 +12,9 @@
 //! - [`brush`]: [`TerrainBrush`] description (radius, falloff,
 //!   strength, shape) plus the distance-to-intensity math the
 //!   sculpt/paint/hole tools share.
+//! - [`brush_gizmo`]: [`BrushGizmo`] editor preview — a projected ring
+//!   of line segments showing the brush footprint draped over the
+//!   terrain surface. Spec §8 "Editor Inspector" gizmo.
 //! - [`sculpt`]: the [`TerrainTool`] trait and the four height-modifying
 //!   tools (Raise, Lower, Smooth, Flatten).
 //! - [`paint`]: the splatmap paint tool that targets a single material
@@ -24,6 +27,7 @@
 //!   the tools and the undo stack share.
 
 pub mod brush;
+pub mod brush_gizmo;
 pub mod hole;
 pub mod paint;
 pub mod sculpt;
@@ -32,6 +36,7 @@ pub mod undo;
 pub use brush::{
     brush_intensity, BrushFalloff, BrushShape, TerrainBrush, MAX_CUSTOM_FALLOFF_SAMPLES,
 };
+pub use brush_gizmo::{BrushGizmo, GizmoSink, RING_SEGMENTS};
 pub use hole::{HoleAction, HoleTool};
 pub use paint::{PaintAccumulator, PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
 pub use sculpt::{
