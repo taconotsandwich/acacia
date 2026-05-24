@@ -19,11 +19,13 @@ pub(crate) mod carve;
 pub(crate) mod clip;
 pub(crate) mod contour;
 pub(crate) mod detail;
+pub mod incremental;
 pub(crate) mod mesh;
 pub mod progress;
 pub(crate) mod region;
 pub(crate) mod voxelize;
 
+pub use incremental::{rebake_region, Aabb};
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
 use glam::{Quat, Vec3};
@@ -486,7 +488,7 @@ impl NavMeshBuilder {
 /// walkable span's `area` tag for any span whose cell center falls inside
 /// the volume. `AREA_NOT_WALKABLE` spans are skipped so impassable carved
 /// regions remain impassable.
-fn apply_area_modifiers(
+pub(crate) fn apply_area_modifiers(
     compact: &mut voxelize::CompactHeightfield,
     modifiers: &[BakeAreaModifier],
 ) {

@@ -35,8 +35,8 @@ pub use area::{
     COST_WALKABLE, MAX_AREAS,
 };
 pub use bake::{
-    BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress, BakeProgressCallback,
-    BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    rebake_region, Aabb, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
+    BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{
