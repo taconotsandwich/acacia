@@ -14,7 +14,7 @@ use acacia_render::shadow::{
     MAX_LOCAL_SHADOW_SLOTS, MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
     POINT_SHADOW_FACE_COUNT, SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
 };
-use acacia_render::IndirectDrawBuffer;
+use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, WgpuPassDispatcher};
 use glam::{Mat4, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
@@ -1444,7 +1444,7 @@ impl RenderFeature for ShadowFeature {
                                     binding: 0,
                                     resource: vp_buffer.as_entire_binding(),
                                 }],
-                            });
+                    });
 
                     pass.set_bind_group(0, &light_vp_bg, &[]);
                     draw_shadow_casters(pass, draw_lists, res, indirect_args);
@@ -1514,7 +1514,8 @@ fn draw_shadow_casters(
         pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
-            pass.draw_indexed_indirect(indirect_buffer, offset);
+            let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+            dispatch_indirect_draws(&mut dispatcher, res.gpu.features(), offset, 1);
         } else {
             pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
         }

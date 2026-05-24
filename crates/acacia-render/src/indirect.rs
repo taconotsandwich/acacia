@@ -24,6 +24,87 @@ const _: () = assert!(
     "DrawIndexedIndirectArgs must be exactly 20 bytes"
 );
 
+/// Stride between consecutive `DrawIndexedIndirectArgs` entries in a packed
+/// indirect-args buffer, in bytes.
+pub const INDIRECT_ARGS_STRIDE: u64 = std::mem::size_of::<DrawIndexedIndirectArgs>() as u64;
+
+/// Returns `true` when the runtime should batch `count` contiguous indirect
+/// draw calls into a single `multi_draw_indexed_indirect`. Returns `false` when
+/// the device lacks `MULTI_DRAW_INDIRECT` (fallback to per-entry direct draws)
+/// or when batching would not save a call (count <= 1).
+#[inline]
+pub fn should_use_multi_draw(features: wgpu::Features, count: u32) -> bool {
+    count > 1 && features.contains(wgpu::Features::MULTI_DRAW_INDIRECT)
+}
+
+/// Abstraction over the dispatch surface so the branch logic can be exercised
+/// in unit tests without a real GPU. The production implementation forwards
+/// to `wgpu::RenderPass`; the test implementation records calls into a `Vec`.
+pub trait IndirectDispatcher {
+    /// Issue a single indexed indirect draw at `offset` bytes into the args
+    /// buffer.
+    fn draw_indexed_indirect(&mut self, offset: u64);
+
+    /// Issue a batched indexed indirect draw of `count` contiguous entries
+    /// starting at `base_offset` bytes into the args buffer. Implementations
+    /// MAY assume the device has `Features::MULTI_DRAW_INDIRECT` enabled --
+    /// callers must check via [`should_use_multi_draw`] before invoking.
+    fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32);
+}
+
+/// Dispatch `count` consecutive indirect draws starting at `base_offset`.
+///
+/// When `features` contains `MULTI_DRAW_INDIRECT` and `count > 1`, the helper
+/// issues a single `multi_draw_indexed_indirect`. Otherwise it falls back to
+/// `count` individual `draw_indexed_indirect` calls at successive offsets
+/// `base_offset + i * INDIRECT_ARGS_STRIDE`.
+///
+/// The fallback path is correct on every wgpu backend (it relies only on the
+/// always-available `draw_indexed_indirect`) but is slower for large batches
+/// because each draw call crosses the CPU/GPU boundary.
+pub fn dispatch_indirect_draws<D: IndirectDispatcher + ?Sized>(
+    dispatcher: &mut D,
+    features: wgpu::Features,
+    base_offset: u64,
+    count: u32,
+) {
+    if count == 0 {
+        return;
+    }
+    if should_use_multi_draw(features, count) {
+        dispatcher.multi_draw_indexed_indirect(base_offset, count);
+    } else {
+        for i in 0..u64::from(count) {
+            dispatcher.draw_indexed_indirect(base_offset + i * INDIRECT_ARGS_STRIDE);
+        }
+    }
+}
+
+/// Bridges [`IndirectDispatcher`] to a live `wgpu::RenderPass` together with
+/// the indirect-args buffer the calls should reference. Created on demand at
+/// each draw site; carries no owned state beyond the borrows.
+pub struct WgpuPassDispatcher<'a, 'p> {
+    pass: &'a mut wgpu::RenderPass<'p>,
+    buffer: &'a wgpu::Buffer,
+}
+
+impl<'a, 'p> WgpuPassDispatcher<'a, 'p> {
+    pub fn new(pass: &'a mut wgpu::RenderPass<'p>, buffer: &'a wgpu::Buffer) -> Self {
+        Self { pass, buffer }
+    }
+}
+
+impl IndirectDispatcher for WgpuPassDispatcher<'_, '_> {
+    fn draw_indexed_indirect(&mut self, offset: u64) {
+        self.pass.draw_indexed_indirect(self.buffer, offset);
+    }
+
+    fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32) {
+        self.pass
+            .multi_draw_indexed_indirect(self.buffer, base_offset, count);
+    }
+}
+
 /// A batch of instances sharing the same pipeline and mesh.
 #[derive(Debug, Clone)]
 pub struct IndirectDrawBatch {
@@ -356,5 +437,136 @@ mod tests {
             feature.produces(),
             vec![PipelineSlot::Buffer("indirect_draw_args".into())]
         );
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    enum DispatchCall {
+        Single { offset: u64 },
+        Multi { base_offset: u64, count: u32 },
+    }
+
+    #[derive(Default)]
+    struct TraceDispatcher {
+        calls: Vec<DispatchCall>,
+    }
+
+    impl IndirectDispatcher for TraceDispatcher {
+        fn draw_indexed_indirect(&mut self, offset: u64) {
+            self.calls.push(DispatchCall::Single { offset });
+        }
+        fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32) {
+            self.calls.push(DispatchCall::Multi { base_offset, count });
+        }
+    }
+
+    #[test]
+    fn should_use_multi_draw_requires_feature_and_more_than_one_entry() {
+        let f_yes = wgpu::Features::MULTI_DRAW_INDIRECT;
+        let f_no = wgpu::Features::empty();
+
+        assert!(!should_use_multi_draw(f_yes, 0));
+        assert!(!should_use_multi_draw(f_yes, 1));
+        assert!(should_use_multi_draw(f_yes, 2));
+        assert!(should_use_multi_draw(f_yes, 1_000));
+
+        assert!(!should_use_multi_draw(f_no, 0));
+        assert!(!should_use_multi_draw(f_no, 1));
+        assert!(!should_use_multi_draw(f_no, 2));
+        assert!(!should_use_multi_draw(f_no, 1_000));
+    }
+
+    #[test]
+    fn dispatch_zero_count_emits_no_calls() {
+        let mut trace = TraceDispatcher::default();
+        dispatch_indirect_draws(&mut trace, wgpu::Features::MULTI_DRAW_INDIRECT, 0, 0);
+        assert!(trace.calls.is_empty());
+
+        let mut trace = TraceDispatcher::default();
+        dispatch_indirect_draws(&mut trace, wgpu::Features::empty(), 0, 0);
+        assert!(trace.calls.is_empty());
+    }
+
+    #[test]
+    fn dispatch_single_count_uses_direct_draw_regardless_of_feature() {
+        for features in [wgpu::Features::MULTI_DRAW_INDIRECT, wgpu::Features::empty()] {
+            let mut trace = TraceDispatcher::default();
+            dispatch_indirect_draws(&mut trace, features, 40, 1);
+            assert_eq!(trace.calls, vec![DispatchCall::Single { offset: 40 }]);
+        }
+    }
+
+    #[test]
+    fn dispatch_with_feature_collapses_to_single_multi_draw() {
+        let mut trace = TraceDispatcher::default();
+        dispatch_indirect_draws(&mut trace, wgpu::Features::MULTI_DRAW_INDIRECT, 60, 4);
+        assert_eq!(
+            trace.calls,
+            vec![DispatchCall::Multi {
+                base_offset: 60,
+                count: 4
+            }]
+        );
+    }
+
+    #[test]
+    fn dispatch_without_feature_emits_n_direct_draws_at_stride_offsets() {
+        let base = 100;
+        let count = 4u32;
+        let mut trace = TraceDispatcher::default();
+        dispatch_indirect_draws(&mut trace, wgpu::Features::empty(), base, count);
+        assert_eq!(
+            trace.calls,
+            vec![
+                DispatchCall::Single { offset: 100 },
+                DispatchCall::Single { offset: 120 },
+                DispatchCall::Single { offset: 140 },
+                DispatchCall::Single { offset: 160 },
+            ]
+        );
+        assert_eq!(INDIRECT_ARGS_STRIDE, 20);
+    }
+
+    #[test]
+    fn fallback_and_multi_path_cover_identical_buffer_ranges() {
+        let base = 200;
+        let count = 5u32;
+
+        let mut fallback = TraceDispatcher::default();
+        dispatch_indirect_draws(&mut fallback, wgpu::Features::empty(), base, count);
+
+        let mut multi = TraceDispatcher::default();
+        dispatch_indirect_draws(&mut multi, wgpu::Features::MULTI_DRAW_INDIRECT, base, count);
+
+        let fallback_byte_range: Vec<u64> = fallback
+            .calls
+            .iter()
+            .map(|c| match c {
+                DispatchCall::Single { offset } => *offset,
+                DispatchCall::Multi { .. } => panic!("fallback path should not emit multi-draw"),
+            })
+            .collect();
+        let expected: Vec<u64> = (0..u64::from(count))
+            .map(|i| base + i * INDIRECT_ARGS_STRIDE)
+            .collect();
+        assert_eq!(fallback_byte_range, expected);
+
+        assert_eq!(multi.calls.len(), 1);
+        match &multi.calls[0] {
+            DispatchCall::Multi {
+                base_offset,
+                count: c,
+            } => {
+                assert_eq!(*base_offset, base);
+                assert_eq!(*c, count);
+                let multi_range =
+                    (*base_offset)..(*base_offset + u64::from(*c) * INDIRECT_ARGS_STRIDE);
+                let fallback_range_start = *fallback_byte_range.first().unwrap();
+                let fallback_range_end =
+                    *fallback_byte_range.last().unwrap() + INDIRECT_ARGS_STRIDE;
+                assert_eq!(multi_range.start, fallback_range_start);
+                assert_eq!(multi_range.end, fallback_range_end);
+            }
+            DispatchCall::Single { .. } => panic!("multi path should emit a multi-draw"),
+        }
     }
 }

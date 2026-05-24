@@ -63,8 +63,9 @@ pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;
 pub use immediate::{ImmediateDrawQueue, ImmediateVertex};
 pub use indirect::{
-    DrawIndexedIndirectArgs, IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig,
-    IndirectDrawFeature,
+    dispatch_indirect_draws, should_use_multi_draw, DrawIndexedIndirectArgs, IndirectDispatcher,
+    IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, IndirectDrawFeature,
+    WgpuPassDispatcher, INDIRECT_ARGS_STRIDE,
 };
 pub use instance_buffer::{extract_instance_buffer_system, InstanceBuffer, InstanceData};
 pub use light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};

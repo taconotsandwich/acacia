@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::IndirectDrawBuffer;
 use acacia_render::RenderTargetSettings;
+use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, WgpuPassDispatcher};
 use wgpu::util::DeviceExt;
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -199,7 +199,8 @@ impl RenderFeature for OpaqueUnlitFeature {
                         if let (Some(indirect_buffer), Some(offset)) =
                             (indirect_args, cmd.indirect_args_offset)
                         {
-                            pass.draw_indexed_indirect(indirect_buffer, offset);
+                            let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                            dispatch_indirect_draws(&mut dispatcher, res.gpu.features(), offset, 1);
                         } else {
                             pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                         }
@@ -262,7 +263,13 @@ impl RenderFeature for OpaqueUnlitFeature {
                             if let (Some(indirect_buffer), Some(offset)) =
                                 (indirect_args, cmd.indirect_args_offset)
                             {
-                                pass.draw_indexed_indirect(indirect_buffer, offset);
+                                let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                                dispatch_indirect_draws(
+                                    &mut dispatcher,
+                                    res.gpu.features(),
+                                    offset,
+                                    1,
+                                );
                             } else {
                                 pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                             }
@@ -319,7 +326,13 @@ impl RenderFeature for OpaqueUnlitFeature {
                             if let (Some(indirect_buffer), Some(offset)) =
                                 (indirect_args, cmd.indirect_args_offset)
                             {
-                                pass.draw_indexed_indirect(indirect_buffer, offset);
+                                let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                                dispatch_indirect_draws(
+                                    &mut dispatcher,
+                                    res.gpu.features(),
+                                    offset,
+                                    1,
+                                );
                             } else {
                                 pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                             }
@@ -578,7 +591,8 @@ impl RenderFeature for TransparentFeature {
                     if let (Some(indirect_buffer), Some(offset)) =
                         (indirect_args, cmd.indirect_args_offset)
                     {
-                        pass.draw_indexed_indirect(indirect_buffer, offset);
+                        let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                        dispatch_indirect_draws(&mut dispatcher, res.gpu.features(), offset, 1);
                     } else {
                         pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                     }
