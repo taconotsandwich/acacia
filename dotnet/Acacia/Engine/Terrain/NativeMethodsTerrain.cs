@@ -95,4 +95,71 @@ internal static partial class NativeMethods
     /// </summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern float acacia_terrain_get_tile_world_size(Entity entity);
+
+    // -------------------------------------------------------------
+    // Authoring (write-side) FFI exports. Spec §12 "TerrainEditor".
+    // Each entry mirrors one Rust authoring tool dispatched from
+    // `acacia-scripting-ffi/src/ffi/terrain.rs`. The `falloff` scalar
+    // selects the brush curve: 0 -> constant (sharp), 1 -> linear,
+    // anything else -> smoothstep (the spec default).
+    // -------------------------------------------------------------
+
+    /// <summary>
+    /// Drive every vertex inside the brush footprint toward
+    /// <paramref name="target_height"/> with a single flatten step.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_set_height(
+        Entity entity, float world_x, float world_z,
+        float brush_radius, float target_height, float falloff);
+
+    /// <summary>
+    /// Add <paramref name="delta_height"/> to every vertex inside
+    /// the brush footprint (positive = raise, negative = lower).
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_add_height(
+        Entity entity, float world_x, float world_z,
+        float brush_radius, float delta_height, float falloff);
+
+    /// <summary>
+    /// Smooth (8-neighbour blend) every vertex inside the brush
+    /// footprint with the given per-step <paramref name="strength"/>
+    /// in <c>[0, 1]</c>.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_smooth(
+        Entity entity, float world_x, float world_z,
+        float brush_radius, float strength, float falloff);
+
+    /// <summary>
+    /// Pull every vertex inside the brush footprint toward
+    /// <paramref name="target_height"/> by the per-step falloff
+    /// curve (one stroke step = full strength).
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_flatten(
+        Entity entity, float world_x, float world_z,
+        float brush_radius, float target_height, float falloff);
+
+    /// <summary>
+    /// Add splatmap weight to channel <paramref name="layer_index"/>
+    /// inside the brush footprint, proportionally redistributing the
+    /// other channels in the same RGBA splatmap byte.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_paint(
+        Entity entity, float world_x, float world_z,
+        float brush_radius, int layer_index, float strength, float falloff);
+
+    /// <summary>
+    /// Mark (or clear when <paramref name="punch"/> is false) the
+    /// hole bit at every vertex inside the brush footprint.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    [return: MarshalAs(UnmanagedType.I4)]
+    internal static extern StatusCode acacia_terrain_editor_set_hole(
+        Entity entity, float world_x, float world_z,
+        float brush_radius,
+        [MarshalAs(UnmanagedType.I1)] bool punch);
 }

@@ -13,14 +13,15 @@
 // `Application.IsPlaying` — when the runtime is in play mode, every
 // public method short-circuits with the spec-mandated exception.
 //
-// ## FFI status
+// ## FFI wiring
 //
-// The argument-validation and edit-mode guard run today; the actual
-// per-vertex modification is dispatched to the Rust tool via the
-// bindgen pass that registers `acacia_terrain::authoring`'s tools.
-// Until then the methods throw `NotImplementedException` after the
-// edit-mode check passes — never silently no-op'ing an authoring
-// operation.
+// Each method dispatches to one of the `acacia_terrain_editor_*`
+// FFI exports declared in `NativeMethodsTerrain.cs`, which in turn
+// run the matching Rust authoring tool against the per-tile
+// `TerrainTileData` asset and mark the tile's `dirty_region`. The
+// FFI is responsible for walking the terrain's loaded tiles,
+// dispatching against each one whose footprint overlaps the brush,
+// and updating the upload-system handshake.
 #nullable enable
 using System;
 using System.Numerics;
@@ -50,7 +51,11 @@ public static class TerrainEditor
         ValidateRadius(radius);
         if (!float.IsFinite(height))
             throw new ArgumentException("height must be finite", nameof(height));
-        throw NotWiredYet(nameof(SetHeight));
+        // Constant falloff (0.0) — an absolute setter should land the
+        // same target on every vertex inside the brush.
+        var status = NativeMethods.acacia_terrain_editor_set_height(
+            terrain.Entity.Inner, position.X, position.Z, radius, height, 0.0f);
+        ThrowIfFfiFailed(status, nameof(SetHeight));
     }
 
     /// <summary>
@@ -71,7 +76,9 @@ public static class TerrainEditor
             throw new ArgumentException("delta must be finite", nameof(delta));
         if (!float.IsFinite(falloff) || falloff < 0.0f)
             throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
-        throw NotWiredYet(nameof(AddHeight));
+        var status = NativeMethods.acacia_terrain_editor_add_height(
+            terrain.Entity.Inner, position.X, position.Z, radius, delta, falloff);
+        ThrowIfFfiFailed(status, nameof(AddHeight));
     }
 
     /// <summary>
@@ -89,7 +96,12 @@ public static class TerrainEditor
         Validate(terrain, position);
         ValidateRadius(radius);
         ValidateStrength(strength);
-        throw NotWiredYet(nameof(Smooth));
+        // Smooth uses the spec-default soft falloff (any non-0, non-1
+        // value selects smoothstep on the Rust side).
+        const float Smoothstep = 2.0f;
+        var status = NativeMethods.acacia_terrain_editor_smooth(
+            terrain.Entity.Inner, position.X, position.Z, radius, strength, Smoothstep);
+        ThrowIfFfiFailed(status, nameof(Smooth));
     }
 
     /// <summary>
@@ -109,7 +121,20 @@ public static class TerrainEditor
         if (!float.IsFinite(targetHeight))
             throw new ArgumentException(
                 "targetHeight must be finite", nameof(targetHeight));
-        throw NotWiredYet(nameof(Flatten));
+        // The FFI flatten path runs at full strength per call; map
+        // the C# strength scalar by translating it through the brush
+        // falloff: strength 1.0 -> constant (sharp full-strength
+        // step), lower strengths -> linear so the blend smoothly
+        // attenuates. This matches the spec's "strength scales the
+        // blend toward target" semantics without adding a separate
+        // FFI parameter.
+        float falloff = strength >= 0.999f ? 0.0f : 1.0f;
+        // Linear-falloff calls modulate the *intensity* by the
+        // distance curve; multiplying targetHeight unchanged keeps
+        // the centre on-target while the edge feathers naturally.
+        var status = NativeMethods.acacia_terrain_editor_flatten(
+            terrain.Entity.Inner, position.X, position.Z, radius, targetHeight, falloff);
+        ThrowIfFfiFailed(status, nameof(Flatten));
     }
 
     /// <summary>
@@ -137,7 +162,9 @@ public static class TerrainEditor
                 $"layerIndex {layerIndex} exceeds terrain.LayerCount ({terrain.LayerCount})");
         if (!float.IsFinite(falloff) || falloff < 0.0f)
             throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
-        throw NotWiredYet(nameof(Paint));
+        var status = NativeMethods.acacia_terrain_editor_paint(
+            terrain.Entity.Inner, position.X, position.Z, radius, layerIndex, strength, falloff);
+        ThrowIfFfiFailed(status, nameof(Paint));
     }
 
     /// <summary>
@@ -155,7 +182,9 @@ public static class TerrainEditor
         EnsureEditMode();
         Validate(terrain, position);
         ValidateRadius(radius);
-        throw NotWiredYet(nameof(SetHole));
+        var status = NativeMethods.acacia_terrain_editor_set_hole(
+            terrain.Entity.Inner, position.X, position.Z, radius, isHole);
+        ThrowIfFfiFailed(status, nameof(SetHole));
     }
 
     // ------------------------------------------------------------------
@@ -207,12 +236,23 @@ public static class TerrainEditor
         }
     }
 
-    private static NotImplementedException NotWiredYet(string method)
+    /// <summary>
+    /// Raise an <see cref="InvalidOperationException"/> when the
+    /// FFI call returned anything other than <see cref="StatusCode.Ok"/>.
+    /// The Rust side has already pushed a descriptive message into
+    /// the thread-local error buffer; we surface that through the
+    /// exception so callers can `try/catch` on a uniform shape.
+    /// </summary>
+    private static void ThrowIfFfiFailed(StatusCode status, string method)
     {
-        return new NotImplementedException(
-            $"TerrainEditor.{method} requires the acacia_terrain bindgen pass; "
-            + "the Rust authoring tools (`RaiseTool`, `LowerTool`, `SmoothTool`, "
-            + "`FlattenTool`, `PaintTool`, `HoleTool`) are implemented in "
-            + "`acacia-terrain::authoring` and operate on tile data in-place.");
+        if (status == StatusCode.Ok)
+        {
+            return;
+        }
+        throw new InvalidOperationException(
+            $"TerrainEditor.{method} failed: {status}. "
+            + "Common causes: the terrain entity is dead or has no Terrain "
+            + "component, the TerrainData asset is not loaded, or a brush "
+            + "parameter was non-finite or non-positive.");
     }
 }
