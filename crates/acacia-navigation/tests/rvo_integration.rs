@@ -138,3 +138,22 @@ fn rvo_neighbor_distance_cutoff_ignores_distant_agents() {
         "expected B to use preferred velocity unchanged, got {vb:?}"
     );
 }
+
+#[test]
+fn rvo_get_preferred_velocity_returns_published_value() {
+    let mut sim = RvoSimulation::new();
+    let a = Entity::new(1, 1);
+    sim.add_agent(a, default_params());
+    sim.set_preferred_velocity(a, Vec2::new(2.5, -1.5));
+    let v = sim
+        .get_preferred_velocity(a)
+        .expect("preferred velocity should be tracked");
+    assert!((v - Vec2::new(2.5, -1.5)).length() < 1e-6);
+}
+
+#[test]
+fn rvo_get_preferred_velocity_unknown_entity_returns_none() {
+    let sim = RvoSimulation::new();
+    let phantom = Entity::new(99, 1);
+    assert!(sim.get_preferred_velocity(phantom).is_none());
+}

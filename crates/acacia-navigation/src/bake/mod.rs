@@ -30,6 +30,7 @@ use thiserror::Error;
 
 use crate::agent_type::AgentType;
 use crate::bvh::NavBvh;
+use crate::components::AreaModifierShape;
 use crate::navmesh::NavMesh;
 use crate::obstacle::ObstacleShape;
 use crate::off_mesh_link::OffMeshLink;
@@ -55,6 +56,22 @@ pub struct BakeObstacle {
     pub shape: ObstacleShape,
     /// World-space transform (position, rotation).
     pub transform: (Vec3, Quat),
+}
+
+/// Bake-time area override applied to walkable surface cells whose world
+/// position falls inside the volume. Authored via the
+/// [`crate::components::NavMeshAreaModifier`] component or pushed manually
+/// into a [`NavMeshBuilder`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct BakeAreaModifier {
+    /// Area index to apply.
+    pub area: u8,
+    /// Modifier volume shape.
+    pub shape: AreaModifierShape,
+    /// World-space position of the volume.
+    pub transform_pos: Vec3,
+    /// World-space rotation of the volume.
+    pub transform_rot: Quat,
 }
 
 /// Bake-time parameters controlling voxelization granularity, region size,
@@ -203,6 +220,7 @@ pub struct NavMeshBuilder {
     pub(crate) surfaces: Vec<BakeSurface>,
     pub(crate) obstacles: Vec<BakeObstacle>,
     pub(crate) off_mesh_links: Vec<OffMeshLink>,
+    pub(crate) area_modifiers: Vec<BakeAreaModifier>,
     pub(crate) progress: Option<std::sync::Arc<BakeProgressCallback>>,
 }
 
@@ -212,6 +230,7 @@ impl std::fmt::Debug for NavMeshBuilder {
             .field("surfaces", &self.surfaces)
             .field("obstacles", &self.obstacles)
             .field("off_mesh_links", &self.off_mesh_links)
+            .field("area_modifiers", &self.area_modifiers)
             .field("progress", &self.progress.as_ref().map(|_| "..."))
             .finish()
     }
@@ -236,6 +255,52 @@ impl NavMeshBuilder {
     /// Add an off-mesh link to the bake input.
     pub fn add_off_mesh_link(&mut self, link: OffMeshLink) {
         self.off_mesh_links.push(link);
+    }
+
+    /// Add a bake-time area modifier volume. Areas inside the volume are
+    /// rewritten to `modifier.area` after voxelization but before region
+    /// building so the resulting polygon's `area` field reflects the
+    /// override.
+    pub fn add_area_modifier(&mut self, modifier: BakeAreaModifier) {
+        self.area_modifiers.push(modifier);
+    }
+
+    /// Collect ECS-authored [`crate::off_mesh_link::OffMeshLink`] components
+    /// from `world` and append them to this builder. Useful when baking is
+    /// triggered from editor or runtime code that has a live ECS world.
+    pub fn add_off_mesh_links_from_world(&mut self, world: &acacia_ecs::world::World) {
+        let mut collected: Vec<OffMeshLink> = Vec::new();
+        world.query_each::<&OffMeshLink, ()>(|link| {
+            collected.push(link.clone());
+        });
+        self.off_mesh_links.extend(collected);
+    }
+
+    /// Collect ECS-authored [`crate::components::NavMeshAreaModifier`]
+    /// components from `world` and append them to this builder. Uses each
+    /// node's `GlobalTransform` (when present) as the volume transform; nodes
+    /// without a transform are placed at the world origin.
+    pub fn add_area_modifiers_from_world(&mut self, world: &acacia_ecs::world::World) {
+        use crate::components::NavMeshAreaModifier;
+        use acacia_ecs::transform::GlobalTransform;
+        let mut collected: Vec<(NavMeshAreaModifier, Option<GlobalTransform>)> = Vec::new();
+        world.query_each::<(&NavMeshAreaModifier, Option<&GlobalTransform>), ()>(
+            |(modifier, transform)| {
+                collected.push((modifier.clone(), transform.cloned()));
+            },
+        );
+        for (modifier, transform) in collected {
+            let (pos, rot) = match transform {
+                Some(t) => (t.position, t.rotation),
+                None => (Vec3::ZERO, Quat::IDENTITY),
+            };
+            self.area_modifiers.push(BakeAreaModifier {
+                area: modifier.area,
+                shape: modifier.shape,
+                transform_pos: pos,
+                transform_rot: rot,
+            });
+        }
     }
 
     /// Install a progress callback invoked at the start of each of the
@@ -298,6 +363,15 @@ impl NavMeshBuilder {
             bmax,
         );
 
+        // Stage 1.5: apply area-modifier volumes. Iterate compact spans and
+        // overwrite their `area` field when the span's world position falls
+        // inside one of the authored volumes. Spans flagged
+        // `AREA_NOT_WALKABLE` are left untouched so impassable regions
+        // remain impassable regardless of decorative overrides.
+        if !self.area_modifiers.is_empty() {
+            apply_area_modifiers(&mut compact, &self.area_modifiers);
+        }
+
         // Stage 2: region building (watershed or monotone).
         self.report_progress(BakeStage::BuildRegions);
         let _region_count = region::build_regions(&mut compact, settings);
@@ -334,6 +408,26 @@ impl NavMeshBuilder {
         Ok(navmesh)
     }
 
+    /// Bake one navmesh per agent type from the same input geometry.
+    ///
+    /// Returns one `(agent_type_id, result)` pair per agent type in input
+    /// order. Surfaces, obstacles, and off-mesh links are shared across all
+    /// bakes; only the agent type's radius/height/step-height/slope vary,
+    /// which yields a different navmesh per type (e.g. a wider agent has
+    /// fewer reachable polygons).
+    pub fn bake_for_agent_types(
+        &self,
+        agent_types: &[AgentType],
+        settings: &NavMeshBakeSettings,
+    ) -> Vec<(u32, Result<NavMesh, BakeError>)> {
+        let mut out = Vec::with_capacity(agent_types.len());
+        for agent_type in agent_types {
+            let result = self.bake(agent_type, settings);
+            out.push((agent_type.id, result));
+        }
+        out
+    }
+
     /// Async bake on a background thread.
     ///
     /// Clones the builder onto a `std::thread::spawn` worker and returns a
@@ -354,5 +448,73 @@ impl NavMeshBuilder {
             let _ = tx.send(result);
         });
         BakeHandle::from_receiver(rx)
+    }
+}
+
+/// Apply per-cell area overrides defined by [`BakeAreaModifier`] volumes to
+/// the compact heightfield. The override's `area` field replaces the
+/// walkable span's `area` tag for any span whose cell center falls inside
+/// the volume. `AREA_NOT_WALKABLE` spans are skipped so impassable carved
+/// regions remain impassable.
+fn apply_area_modifiers(
+    compact: &mut voxelize::CompactHeightfield,
+    modifiers: &[BakeAreaModifier],
+) {
+    if modifiers.is_empty() {
+        return;
+    }
+    let bmin = compact.bmin;
+    let cs = compact.cs;
+    let ch = compact.ch;
+    let width = compact.width;
+    let height = compact.height;
+    for z in 0..height {
+        for x in 0..width {
+            let (first, count) = compact.column(x, z);
+            for s in 0..count {
+                let span_idx = (first + s) as usize;
+                let span = match compact.spans.get(span_idx) {
+                    Some(s) => *s,
+                    None => continue,
+                };
+                if span.area == crate::area::AREA_NOT_WALKABLE {
+                    continue;
+                }
+                // World-space cell center (x, y, z). Y is the floor height
+                // of the span; we don't extend into the empty space above.
+                let world = Vec3::new(
+                    bmin.x + (x as f32 + 0.5) * cs,
+                    bmin.y + span.y as f32 * ch,
+                    bmin.z + (z as f32 + 0.5) * cs,
+                );
+                for modifier in modifiers {
+                    if point_in_area_modifier(world, modifier) {
+                        if let Some(span) = compact.spans.get_mut(span_idx) {
+                            span.area = modifier.area;
+                        }
+                        // First match wins; modifiers are evaluated in
+                        // insertion order so authoring order is preserved.
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether `point` lies inside the volume of `modifier`.
+fn point_in_area_modifier(point: Vec3, modifier: &BakeAreaModifier) -> bool {
+    match modifier.shape {
+        AreaModifierShape::Box { half_extents } => {
+            // Inverse-rotate the point into the volume's local frame.
+            let inv = modifier.transform_rot.inverse();
+            let local = inv * (point - modifier.transform_pos);
+            local.x.abs() <= half_extents.x.max(0.0)
+                && local.y.abs() <= half_extents.y.max(0.0)
+                && local.z.abs() <= half_extents.z.max(0.0)
+        }
+        AreaModifierShape::Sphere { radius } => {
+            point.distance_squared(modifier.transform_pos) <= radius.max(0.0).powi(2)
+        }
     }
 }

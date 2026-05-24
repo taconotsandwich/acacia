@@ -129,6 +129,57 @@ fn tick(app: &mut App) {
 }
 
 #[test]
+fn agent_current_off_mesh_link_exposes_full_link_data() {
+    // EnemyAI pattern: gameplay reads `current_off_mesh_link().tag` to
+    // decide which traversal animation to play. Verify the link data
+    // (start, end, tag, bidirectional) is fully populated once the agent
+    // pauses at the link.
+    let mut app = make_test_app();
+    let link = OffMeshLink {
+        start: Vec3::new(10.0, 0.0, 5.0),
+        end: Vec3::new(13.0, 0.0, 5.0),
+        bidirectional: false,
+        area: 2,
+        width: 0.5,
+        tag: "jump".to_string(),
+    };
+    install_mesh_with_link(&mut app, link);
+
+    let mut agent = NavMeshAgent::default();
+    agent.speed = 4.0;
+    agent.stopping_distance = 0.5;
+    agent.avoidance_enabled = false;
+    agent.acceleration = 100.0;
+    agent.set_destination(Vec3::new(15.0, 0.0, 5.0));
+
+    let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
+
+    // Drive forward until the agent pauses on the link.
+    let mut paused_link: Option<OffMeshLink> = None;
+    for _ in 0..240 {
+        tick(&mut app);
+        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        if agent.is_on_off_mesh_link() {
+            paused_link = agent.current_off_mesh_link().cloned();
+            break;
+        }
+    }
+    let paused_link = paused_link.expect("agent should pause on the off-mesh link");
+    assert_eq!(paused_link.tag, "jump");
+    assert!(!paused_link.bidirectional);
+    assert!((paused_link.start.x - 10.0).abs() < 1e-3);
+    assert!((paused_link.end.x - 13.0).abs() < 1e-3);
+
+    // After complete_off_mesh_link the link is cleared.
+    {
+        let agent = app.world.get_component_mut::<NavMeshAgent>(entity).unwrap();
+        agent.complete_off_mesh_link();
+    }
+    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    assert!(agent.current_off_mesh_link().is_none());
+}
+
+#[test]
 fn off_mesh_link_pauses_agent_and_fires_event() {
     let mut app = make_test_app();
 

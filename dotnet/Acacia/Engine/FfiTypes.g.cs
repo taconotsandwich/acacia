@@ -457,6 +457,19 @@ internal struct FfiNavMeshHit
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiOffMeshLinkData
+{
+    public Vec3 Start;
+    public Vec3 End;
+    public byte Bidirectional;
+    public byte Area;
+    public byte Pad0;
+    public byte Pad1;
+    public float Width;
+    public uint TagLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiNavMeshStats
 {
     public ulong EstimatedBytes;

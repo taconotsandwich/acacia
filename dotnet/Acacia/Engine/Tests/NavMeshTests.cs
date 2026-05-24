@@ -141,12 +141,65 @@ public class NavMeshTests
         Assert.NotNull(t.GetMethod("CompleteOffMeshLink"));
         Assert.NotNull(t.GetMethod("Move"));
         Assert.NotNull(t.GetProperty("Velocity"));
+        Assert.NotNull(t.GetProperty("DesiredVelocity"));
+        Assert.NotNull(t.GetProperty("Radius"));
         Assert.NotNull(t.GetProperty("HasPath"));
         Assert.NotNull(t.GetProperty("PathPending"));
         Assert.NotNull(t.GetProperty("IsOnOffMeshLink"));
+        Assert.NotNull(t.GetProperty("CurrentOffMeshLink"));
         Assert.NotNull(t.GetProperty("HasReachedDestination"));
         Assert.NotNull(t.GetProperty("Destination"));
         Assert.NotNull(t.GetProperty("RemainingDistance"));
         Assert.NotNull(t.GetProperty("Path"));
+    }
+
+    [Fact]
+    public void NavMeshAgent_Radius_Default_Is_HalfMeter()
+    {
+        var agent = new NavMeshAgent(new EntityRef());
+        Assert.Equal(0.5f, agent.Radius);
+    }
+
+    [Fact]
+    public void NavMeshAgent_Radius_Setter_Round_Trips()
+    {
+        var agent = new NavMeshAgent(new EntityRef())
+        {
+            Radius = 1.25f,
+        };
+        Assert.Equal(1.25f, agent.Radius);
+    }
+
+    [Fact]
+    public void FfiOffMeshLinkData_Layout_Is_36_Bytes()
+    {
+        // 2*Vec3 (12 each) + 4 padding bytes + f32 + u32 = 36, align 4.
+        Assert.Equal(36, Marshal.SizeOf<FfiOffMeshLinkData>());
+    }
+
+    [Fact]
+    public void NavMeshAgent_Move_Method_Is_Distinct_From_Warp()
+    {
+        // Reflect that Move and Warp are independent methods so a behavioural
+        // refactor cannot silently re-alias them.
+        var t = typeof(NavMeshAgent);
+        var move = t.GetMethod("Move");
+        var warp = t.GetMethod("Warp");
+        Assert.NotNull(move);
+        Assert.NotNull(warp);
+        Assert.NotEqual(move!.MetadataToken, warp!.MetadataToken);
+    }
+
+    [Fact]
+    public void OffMeshLinkData_Tag_Roundtrip_For_Jump()
+    {
+        // Spec §8 EnemyAI example pattern: agents check the tag string to
+        // dispatch to a specific traversal animation.
+        var link = new OffMeshLinkData(
+            new Vector3(0, 0, 0),
+            new Vector3(5, 0, 0),
+            "jump",
+            bidirectional: false);
+        Assert.Equal("jump", link.Tag);
     }
 }

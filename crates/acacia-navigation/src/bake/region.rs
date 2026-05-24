@@ -240,9 +240,12 @@ fn partition_watershed(chf: &mut CompactHeightfield) -> u16 {
                 if chf.spans[idx].dist < level {
                     continue;
                 }
+                let self_area = chf.spans[idx].area;
                 // Inspect cardinal neighbors; if exactly one neighboring
                 // region is found, join it. If multiple neighbors disagree we
                 // postpone the assignment (the cell is on a watershed ridge).
+                // Neighbors with a different `area` are skipped so area
+                // modifiers carve out their own region.
                 let mut found: u16 = REGION_NONE;
                 let mut ambiguous = false;
                 for dir in 0..4 {
@@ -250,7 +253,11 @@ fn partition_watershed(chf: &mut CompactHeightfield) -> u16 {
                     if n_idx == NEIGHBOR_NONE {
                         continue;
                     }
-                    let r = chf.spans[n_idx as usize].region_id;
+                    let n = n_idx as usize;
+                    if chf.spans[n].area != self_area {
+                        continue;
+                    }
+                    let r = chf.spans[n].region_id;
                     if r == REGION_NONE {
                         continue;
                     }
@@ -283,7 +290,10 @@ fn partition_watershed(chf: &mut CompactHeightfield) -> u16 {
             if chf.spans[start].dist < level {
                 continue;
             }
-            // BFS flood-fill cells with dist >= level.
+            let seed_area = chf.spans[start].area;
+            // BFS flood-fill cells with dist >= level. Flood is constrained
+            // to cells sharing the seed's `area` so authored modifiers
+            // produce a region of their own.
             let region_id = next_region;
             next_region = next_region.saturating_add(1);
             let mut stack: Vec<u32> = vec![start as u32];
@@ -295,7 +305,7 @@ fn partition_watershed(chf: &mut CompactHeightfield) -> u16 {
                         continue;
                     }
                     let n = n_idx as usize;
-                    if chf.spans[n].area == AREA_NOT_WALKABLE {
+                    if chf.spans[n].area != seed_area {
                         continue;
                     }
                     if chf.spans[n].region_id != REGION_NONE {
@@ -318,7 +328,8 @@ fn partition_watershed(chf: &mut CompactHeightfield) -> u16 {
     // A final sweep guarantees every walkable cell has a region (the level
     // loop terminates at 0 so any reachable cell joins via the expansion
     // pass). If a cell is still unassigned at this point it sits on an
-    // isolated island; seed it as its own region.
+    // isolated island; seed it as its own region. Constrains flood to
+    // same-area cells so area modifiers remain a separate region.
     for start in 0..chf.spans.len() {
         if chf.spans[start].area == AREA_NOT_WALKABLE {
             continue;
@@ -326,6 +337,7 @@ fn partition_watershed(chf: &mut CompactHeightfield) -> u16 {
         if chf.spans[start].region_id != REGION_NONE {
             continue;
         }
+        let seed_area = chf.spans[start].area;
         let region_id = next_region;
         next_region = next_region.saturating_add(1);
         let mut stack: Vec<u32> = vec![start as u32];
@@ -337,7 +349,7 @@ fn partition_watershed(chf: &mut CompactHeightfield) -> u16 {
                     continue;
                 }
                 let n = n_idx as usize;
-                if chf.spans[n].area == AREA_NOT_WALKABLE {
+                if chf.spans[n].area != seed_area {
                     continue;
                 }
                 if chf.spans[n].region_id != REGION_NONE {
@@ -378,16 +390,24 @@ fn partition_monotone(chf: &mut CompactHeightfield) -> u16 {
                     continue;
                 }
                 // Prefer joining the -z neighbor if it has a region.
+                // Neighbors are accepted only when their `area` matches so
+                // area modifiers form their own region.
+                let self_area = chf.spans[idx].area;
                 let neighbor_minus_z = chf.spans[idx].neighbors[3];
                 let neighbor_minus_x = chf.spans[idx].neighbors[1];
                 let mut joined: u16 = REGION_NONE;
-                if neighbor_minus_z != NEIGHBOR_NONE {
+                if neighbor_minus_z != NEIGHBOR_NONE
+                    && chf.spans[neighbor_minus_z as usize].area == self_area
+                {
                     let r = chf.spans[neighbor_minus_z as usize].region_id;
                     if r != REGION_NONE {
                         joined = r;
                     }
                 }
-                if joined == REGION_NONE && neighbor_minus_x != NEIGHBOR_NONE {
+                if joined == REGION_NONE
+                    && neighbor_minus_x != NEIGHBOR_NONE
+                    && chf.spans[neighbor_minus_x as usize].area == self_area
+                {
                     let r = chf.spans[neighbor_minus_x as usize].region_id;
                     if r != REGION_NONE {
                         joined = r;
@@ -403,7 +423,8 @@ fn partition_monotone(chf: &mut CompactHeightfield) -> u16 {
     }
 
     // Second pass: union runs that share a +x boundary so adjacent runs in
-    // the same row merge into one region.
+    // the same row merge into one region. Only merges across same-area
+    // boundaries (area-modifier regions stay distinct).
     loop {
         let mut changed = false;
         for idx in 0..chf.spans.len() {
@@ -414,9 +435,13 @@ fn partition_monotone(chf: &mut CompactHeightfield) -> u16 {
             if r == REGION_NONE {
                 continue;
             }
+            let self_area = chf.spans[idx].area;
             for dir in 0..4 {
                 let n_idx = chf.spans[idx].neighbors[dir];
                 if n_idx == NEIGHBOR_NONE {
+                    continue;
+                }
+                if chf.spans[n_idx as usize].area != self_area {
                     continue;
                 }
                 let nr = chf.spans[n_idx as usize].region_id;

@@ -34,11 +34,13 @@ pub use area::{
     COST_WALKABLE, MAX_AREAS,
 };
 pub use bake::{
-    BakeError, BakeHandle, BakeObstacle, BakeProgress, BakeProgressCallback, BakeStage,
-    BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress, BakeProgressCallback,
+    BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
 };
 pub use bvh::{NavBvh, NavBvhNode};
-pub use components::{NavMeshAgent, NavMeshObstacle, NavMeshSurface};
+pub use components::{
+    AreaModifierShape, NavMeshAgent, NavMeshAreaModifier, NavMeshObstacle, NavMeshSurface,
+};
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
 pub use debug::{
     DebugArc, DebugLine, DebugPoint, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
@@ -47,8 +49,9 @@ pub use debug::{
 pub use events::OffMeshLinkTraversal;
 pub use navmesh::{NavMesh, NavMeshPolygon};
 pub use node_descriptors::{
-    register_nav_mesh_agent_descriptor, register_nav_mesh_obstacle_descriptor,
-    register_nav_mesh_surface_descriptor, register_off_mesh_link_descriptor,
+    register_nav_mesh_agent_descriptor, register_nav_mesh_area_modifier_descriptor,
+    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_descriptor,
+    register_off_mesh_link_descriptor,
 };
 pub use obstacle::ObstacleShape;
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};

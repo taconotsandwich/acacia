@@ -11,6 +11,22 @@ fields = [
     { name = "area", type = "u32" },
 ]
 
+[[types]]
+name = "OffMeshLinkDataFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiOffMeshLinkData"
+fields = [
+    { name = "start", type = "Vec3" },
+    { name = "end", type = "Vec3" },
+    { name = "bidirectional", type = "u8" },
+    { name = "area", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "width", type = "f32" },
+    { name = "tag_len", type = "u32" },
+]
+
 [[functions]]
 name = "acacia_nav_find_path"
 returns = "i32"
@@ -143,6 +159,15 @@ params = [
 doc = "Teleport the entity's NavMeshAgent and invalidate its cached path."
 
 [[functions]]
+name = "acacia_nav_agent_move"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "offset", type = "Vec3" },
+]
+doc = "Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path)."
+
+[[functions]]
 name = "acacia_nav_agent_complete_off_mesh_link"
 returns = "StatusCode"
 params = [
@@ -158,6 +183,15 @@ params = [
     { name = "out", type = "*mut Vec3" },
 ]
 doc = "Read the current velocity of the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_get_desired_velocity"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent."
 
 [[functions]]
 name = "acacia_nav_agent_has_path"
@@ -182,6 +216,25 @@ params = [
     { name = "entity", type = "Entity" },
 ]
 doc = "Whether the entity's NavMeshAgent is currently paused at an off-mesh link."
+
+[[functions]]
+name = "acacia_nav_agent_get_current_off_mesh_link"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut OffMeshLinkDataFfi" },
+]
+doc = "Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns false when the agent has no active link. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes."
+
+[[functions]]
+name = "acacia_nav_agent_get_current_off_mesh_link_tag"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_tag", type = "*mut u8" },
+    { name = "out_capacity", type = "u32" },
+]
+doc = "Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path."
 
 [[functions]]
 name = "acacia_nav_agent_has_reached"

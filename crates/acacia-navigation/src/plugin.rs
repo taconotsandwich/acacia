@@ -10,18 +10,22 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{NavMeshAgent, NavMeshObstacle, NavMeshSurface};
+use crate::components::{NavMeshAgent, NavMeshAreaModifier, NavMeshObstacle, NavMeshSurface};
 use crate::config::NavigationConfig;
 use crate::debug::{NavDebugConfig, NavDebugDrawBuffer};
 use crate::events::OffMeshLinkTraversal;
 use crate::node_descriptors::{
-    register_nav_mesh_agent_descriptor, register_nav_mesh_obstacle_descriptor,
-    register_nav_mesh_surface_descriptor, register_off_mesh_link_descriptor,
+    register_nav_mesh_agent_descriptor, register_nav_mesh_area_modifier_descriptor,
+    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_descriptor,
+    register_off_mesh_link_descriptor,
 };
 use crate::off_mesh_link::OffMeshLink;
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
-use crate::systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
+use crate::systems::{
+    apply_config_area_costs_system, nav_debug_draw, nav_mesh_agent_system,
+    nav_mesh_obstacle_system, rvo_system,
+};
 
 /// Errors reported by [`NavigationPlugin`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +69,7 @@ impl NavigationPlugin {
         register_nav_mesh_surface_descriptor(registry);
         register_nav_mesh_agent_descriptor(registry);
         register_nav_mesh_obstacle_descriptor(registry);
+        register_nav_mesh_area_modifier_descriptor(registry);
         register_off_mesh_link_descriptor(registry);
         Ok(())
     }
@@ -78,6 +83,8 @@ impl Plugin for NavigationPlugin {
         app.world.register_component::<NavMeshAgent>("NavMeshAgent");
         app.world
             .register_component::<NavMeshObstacle>("NavMeshObstacle");
+        app.world
+            .register_component::<NavMeshAreaModifier>("NavMeshAreaModifier");
         app.world.register_component::<OffMeshLink>("OffMeshLink");
 
         // Node-file descriptors. Mirrors the physics-plugin pattern: if the
@@ -101,6 +108,14 @@ impl Plugin for NavigationPlugin {
         // Events. Off-mesh link traversal is fired by the agent system when
         // an agent arrives at the start of an authored link.
         app.add_event::<OffMeshLinkTraversal>();
+
+        // Apply project-level navigation area costs every EarlyUpdate so a
+        // late-loaded navmesh still picks them up. Idempotent.
+        app.schedule.add_system_to_set(
+            Phase::EarlyUpdate,
+            "NavConfigInit",
+            apply_config_area_costs_system,
+        );
 
         // Systems in FixedUpdate, ordered:
         //   NavObstacleCarve -> NavAgentUpdate -> NavRvoStep

@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_core::Entity;
+use acacia_ecs::transform::LocalTransform;
 use acacia_navigation::{NavMeshAgent, NavigationWorld, PathHandle};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -26,6 +27,23 @@ pub struct FfiNavMeshHit {
     pub distance: f32,
     pub polygon_index: u32,
     pub area: u32,
+}
+
+/// FFI-safe view of an off-mesh link an agent is currently traversing.
+/// Primitive-only so the C# side can `Marshal.PtrToStructure` it. The link's
+/// tag (UTF-8 bytes, length given by `tag_len`) is fetched separately via
+/// [`acacia_nav_agent_get_current_off_mesh_link_tag`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiOffMeshLinkData {
+    pub start: FfiVec3,
+    pub end: FfiVec3,
+    pub bidirectional: u8,
+    pub area: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub width: f32,
+    pub tag_len: u32,
 }
 
 /// Status code returned by acacia_nav_find_path / try_take when the path
@@ -524,6 +542,42 @@ pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
     }
 }
 
+/// Move the entity by a relative offset, without touching its
+/// `NavMeshAgent` destination or cached path. Used by gameplay code that
+/// wants to nudge the agent (e.g. knockback, dodge) while preserving the
+/// pathfinding state. Updates `LocalTransform.position` in place.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
+    let e = entity_or_default(entity);
+    let off = vec3_from_ffi(offset);
+    match with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        if world.get_component::<NavMeshAgent>(e).is_none() {
+            set_last_error("entity has no NavMeshAgent");
+            return StatusCode::ComponentNotFound;
+        }
+        match world.get_component_mut::<LocalTransform>(e) {
+            Some(local) => {
+                local.position += off;
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no LocalTransform");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 /// Teleport the entity's NavMeshAgent and invalidate its cached path.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
@@ -609,6 +663,37 @@ pub unsafe extern "C" fn acacia_nav_agent_get_velocity(
     }
 }
 
+/// Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Differs
+/// from [`acacia_nav_agent_get_velocity`] only when RVO avoidance has
+/// adjusted the velocity to avoid collisions.
+///
+/// # Safety
+///
+/// `out` may be null (in which case `false` is always returned).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
+    entity: FfiEntity,
+    out: *mut FfiVec3,
+) -> bool {
+    if out.is_null() {
+        return false;
+    }
+    let e = entity_or_default(entity);
+    let velocity = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .map(|agent| agent.desired_velocity())
+    });
+    match velocity {
+        Some(Some(v)) => {
+            // SAFETY: `out` is non-null and writable; verified above.
+            write_vec3(out, v);
+            true
+        }
+        _ => false,
+    }
+}
+
 /// Whether the entity's NavMeshAgent currently has a computed path.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> bool {
@@ -647,6 +732,100 @@ pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> boo
     })
     .flatten()
     .unwrap_or(false)
+}
+
+/// Read the entity's currently-active off-mesh link descriptor. Returns
+/// `true` and fills `out_data` when the agent is paused at a link;
+/// `false` otherwise. The tag bytes are exposed separately via
+/// [`acacia_nav_agent_get_current_off_mesh_link_tag`].
+///
+/// # Safety
+///
+/// `out_data` may be null (returns `false`) or point to a writable
+/// [`FfiOffMeshLinkData`] value.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
+    entity: FfiEntity,
+    out_data: *mut FfiOffMeshLinkData,
+) -> bool {
+    if out_data.is_null() {
+        return false;
+    }
+    let e = entity_or_default(entity);
+    let snapshot = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .and_then(|agent| agent.current_off_mesh_link().cloned())
+    });
+    match snapshot {
+        Some(Some(link)) => {
+            // SAFETY: caller asserts `out_data` is writable when non-null.
+            unsafe {
+                *out_data = FfiOffMeshLinkData {
+                    start: FfiVec3 {
+                        x: link.start.x,
+                        y: link.start.y,
+                        z: link.start.z,
+                    },
+                    end: FfiVec3 {
+                        x: link.end.x,
+                        y: link.end.y,
+                        z: link.end.z,
+                    },
+                    bidirectional: link.bidirectional as u8,
+                    area: link.area,
+                    _pad0: 0,
+                    _pad1: 0,
+                    width: link.width,
+                    tag_len: link.tag.len() as u32,
+                };
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Copy the UTF-8 tag bytes of the entity's active off-mesh link into
+/// `out_tag`. Returns the number of bytes written, or `TRUNCATED` (negative)
+/// when the buffer is smaller than the tag.
+///
+/// Returns `0` when the agent has no active link (or no agent component).
+///
+/// # Safety
+///
+/// `out_tag` may be null when `out_capacity == 0`; otherwise it must be
+/// writable for at least `out_capacity` `u8` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
+    entity: FfiEntity,
+    out_tag: *mut u8,
+    out_capacity: u32,
+) -> i32 {
+    let e = entity_or_default(entity);
+    let tag = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent>(e)
+            .and_then(|agent| agent.current_off_mesh_link().map(|l| l.tag.clone()))
+    });
+    let tag = match tag {
+        Some(Some(t)) => t,
+        _ => return 0,
+    };
+    let bytes = tag.as_bytes();
+    let total = bytes.len();
+    if total > out_capacity as usize {
+        return TRUNCATED;
+    }
+    if !out_tag.is_null() && total > 0 {
+        // SAFETY: caller asserts `out_tag` is writable for at least
+        // `out_capacity` bytes, and `total <= out_capacity` by the
+        // check above.
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_tag, total);
+        }
+    }
+    total as i32
 }
 
 /// Whether the entity's NavMeshAgent has reached its destination.
@@ -1189,5 +1368,139 @@ mod tests {
         // FfiNavMeshHit = 2*Vec3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
         assert_eq!(std::mem::size_of::<FfiNavMeshHit>(), 36);
         assert_eq!(std::mem::align_of::<FfiNavMeshHit>(), 4);
+    }
+
+    #[test]
+    fn ffi_off_mesh_link_data_layout() {
+        // 2*Vec3(12) + 4 padding bytes + f32(4) + u32(4) = 36, align 4
+        assert_eq!(std::mem::size_of::<FfiOffMeshLinkData>(), 36);
+        assert_eq!(std::mem::align_of::<FfiOffMeshLinkData>(), 4);
+    }
+
+    fn world_with_agent_at(position: Vec3) -> (World, Entity) {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent>("NavMeshAgent");
+        world.register_component::<acacia_ecs::transform::LocalTransform>("LocalTransform");
+        let entity = world.spawn();
+        world.add_component(entity, NavMeshAgent::default());
+        world.add_component(
+            entity,
+            acacia_ecs::transform::LocalTransform {
+                position,
+                rotation: glam::Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+        (world, entity)
+    }
+
+    #[test]
+    fn ffi_agent_move_offsets_local_transform_relative() {
+        let (mut world, entity) = world_with_agent_at(Vec3::new(5.0, 0.0, 7.0));
+        // Set a destination so we can verify Move() does NOT clear it.
+        {
+            let agent = world.get_component_mut::<NavMeshAgent>(entity).unwrap();
+            agent.set_destination(Vec3::new(10.0, 0.0, 10.0));
+        }
+        set_world_ptr(&mut world as *mut World);
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+
+        let status = acacia_nav_agent_move(ffi_entity, ffi_vec3(1.0, 0.0, 0.0));
+        assert_eq!(status, StatusCode::Ok);
+
+        let transform = world
+            .get_component::<acacia_ecs::transform::LocalTransform>(entity)
+            .expect("entity has LocalTransform");
+        assert!((transform.position.x - 6.0).abs() < 1e-5);
+        assert!((transform.position.z - 7.0).abs() < 1e-5);
+        let agent = world.get_component::<NavMeshAgent>(entity).unwrap();
+        assert_eq!(
+            agent.destination(),
+            Some(Vec3::new(10.0, 0.0, 10.0)),
+            "Move() must not clear the destination"
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent_get_desired_velocity_initial_is_zero() {
+        let (mut world, entity) = world_with_agent_at(Vec3::ZERO);
+        set_world_ptr(&mut world as *mut World);
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+
+        let mut v = ffi_vec3(99.0, 99.0, 99.0);
+        let ok = unsafe { acacia_nav_agent_get_desired_velocity(ffi_entity, &mut v as *mut FfiVec3) };
+        assert!(ok);
+        assert!(v.x.abs() < 1e-5 && v.y.abs() < 1e-5 && v.z.abs() < 1e-5);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent_current_off_mesh_link_when_absent_returns_false() {
+        let (mut world, entity) = world_with_agent_at(Vec3::ZERO);
+        set_world_ptr(&mut world as *mut World);
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+
+        let mut data = FfiOffMeshLinkData {
+            start: ffi_vec3(0.0, 0.0, 0.0),
+            end: ffi_vec3(0.0, 0.0, 0.0),
+            bidirectional: 0,
+            area: 0,
+            _pad0: 0,
+            _pad1: 0,
+            width: 0.0,
+            tag_len: 0,
+        };
+        let ok = unsafe {
+            acacia_nav_agent_get_current_off_mesh_link(
+                ffi_entity,
+                &mut data as *mut FfiOffMeshLinkData,
+            )
+        };
+        assert!(!ok, "agent without an active link should return false");
+
+        let tag_written = unsafe {
+            acacia_nav_agent_get_current_off_mesh_link_tag(
+                ffi_entity,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        assert_eq!(tag_written, 0, "no active link => zero tag bytes");
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent_move_on_dead_entity_returns_entity_dead() {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent>("NavMeshAgent");
+        world.register_component::<acacia_ecs::transform::LocalTransform>("LocalTransform");
+        let entity = world.spawn();
+        world.despawn(entity);
+        set_world_ptr(&mut world as *mut World);
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+
+        let status = acacia_nav_agent_move(ffi_entity, ffi_vec3(1.0, 0.0, 0.0));
+        assert_eq!(status, StatusCode::EntityDead);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent_move_without_navmesh_agent_returns_component_not_found() {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent>("NavMeshAgent");
+        let entity = world.spawn();
+        // No NavMeshAgent attached.
+        set_world_ptr(&mut world as *mut World);
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+
+        let status = acacia_nav_agent_move(ffi_entity, ffi_vec3(1.0, 0.0, 0.0));
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
     }
 }

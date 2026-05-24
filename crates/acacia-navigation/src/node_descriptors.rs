@@ -8,7 +8,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{NavMeshAgent, NavMeshObstacle, NavMeshSurface};
+use crate::components::{NavMeshAgent, NavMeshAreaModifier, NavMeshObstacle, NavMeshSurface};
 use crate::off_mesh_link::OffMeshLink;
 
 pub fn register_nav_mesh_surface_descriptor(registry: &mut NodeComponentRegistry) {
@@ -71,6 +71,7 @@ pub fn register_nav_mesh_agent_descriptor(registry: &mut NodeComponentRegistry) 
                     0.0,
                     2.0,
                 ),
+                field_with_range("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),
                 field(
                     "avoidance_enabled",
                     "Avoidance Enabled",
@@ -112,6 +113,29 @@ pub fn register_nav_mesh_obstacle_descriptor(registry: &mut NodeComponentRegistr
                     desc::FieldType::F32,
                     0.0,
                     5.0,
+                ),
+            ],
+        ),
+    );
+}
+
+pub fn register_nav_mesh_area_modifier_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<NavMeshAreaModifier>(
+        "NavMeshAreaModifier",
+        navigation_descriptor(
+            "NavMeshAreaModifier",
+            "Nav Mesh Area Modifier",
+            vec![
+                field_with_range("area", "Area", desc::FieldType::U32, 0.0, 63.0),
+                field(
+                    "shape",
+                    "Shape",
+                    desc::FieldType::Custom {
+                        descriptor: desc::DescriptorRef::new(
+                            desc::DescriptorKey::new("acacia.navigation.AreaModifierShape")
+                                .unwrap(),
+                        ),
+                    },
                 ),
             ],
         ),

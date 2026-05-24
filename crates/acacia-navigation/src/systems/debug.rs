@@ -17,12 +17,11 @@ use crate::debug::{
 };
 use crate::obstacle::ObstacleShape;
 use crate::resources::NavigationWorld;
+use crate::rvo::RvoSimulation;
 
-/// Default agent radius assumed when drawing the [`NavDebugFlags::AGENT_RADII`]
-/// circle. The navmesh agent type controls the *bake-time* radius; the
-/// runtime agent component does not yet expose one, so the overlay uses a
-/// conservative humanoid default.
-const DEFAULT_AGENT_RADIUS: f32 = 0.5;
+/// Default agent radius used by the obstacle-carve overlay when no agent's
+/// per-instance radius is available. Matches the historical humanoid value.
+const DEFAULT_OBSTACLE_AGENT_RADIUS: f32 = 0.5;
 
 /// Color constants. Kept here rather than in the config so they stay in
 /// lock-step with the documented spec colors. Per-area fill colors *are*
@@ -55,6 +54,7 @@ pub fn nav_debug_draw(
     config: Res<NavDebugConfig>,
     mut buffer: ResMut<NavDebugDrawBuffer>,
     nav_world: Res<NavigationWorld>,
+    rvo: Res<RvoSimulation>,
     agents: AgentDebugQuery<'_>,
     obstacles: ObstacleDebugQuery<'_>,
 ) {
@@ -169,11 +169,7 @@ pub fn nav_debug_draw(
             }
 
             if flags.contains(NavDebugFlags::PREFERRED_VS_ACTUAL) {
-                // Preferred velocity is read from RVO. RVO stores it in
-                // its agent record; in the absence of a public accessor
-                // for the preferred velocity we fall back to the agent's
-                // own forward direction toward the next waypoint. Either
-                // way the actual velocity is the green arrow.
+                // The actual (post-RVO) velocity is the green arrow.
                 let v = agent.velocity();
                 if v.length_squared() > 1e-6 {
                     buffer.lines.push(DebugLine {
@@ -182,16 +178,19 @@ pub fn nav_debug_draw(
                         color: COLOR_AGENT_VELOCITY,
                     });
                 }
-                if let Some(next) = next_waypoint(agent, pos) {
-                    let dir = next - pos;
-                    if dir.length_squared() > 1e-6 {
-                        let pref = dir.normalize() * agent.speed * 0.5;
-                        buffer.lines.push(DebugLine {
-                            a: pos,
-                            b: pos + pref,
-                            color: COLOR_AGENT_PREFERRED,
-                        });
-                    }
+                // The preferred (pre-RVO) velocity comes from the RVO
+                // record. When the agent is not RVO-registered we fall
+                // back to the agent's own `desired_velocity`.
+                let preferred_xz = match rvo.get_preferred_velocity(entity) {
+                    Some(v2) => Vec3::new(v2.x, 0.0, v2.y),
+                    None => agent.desired_velocity(),
+                };
+                if preferred_xz.length_squared() > 1e-6 {
+                    buffer.lines.push(DebugLine {
+                        a: pos,
+                        b: pos + preferred_xz * 0.5,
+                        color: COLOR_AGENT_PREFERRED,
+                    });
                 }
             }
 
@@ -208,16 +207,12 @@ pub fn nav_debug_draw(
             if flags.contains(NavDebugFlags::AGENT_RADII) {
                 push_circle_xz(
                     pos,
-                    DEFAULT_AGENT_RADIUS,
+                    agent.radius.max(0.0),
                     AGENT_RADIUS_SEGMENTS,
                     COLOR_AGENT_RADIUS,
                     &mut buffer.lines,
                 );
             }
-
-            // Touch `entity` so the binding remains in scope for future use
-            // (e.g. RVO preferred velocity lookups by entity).
-            let _ = entity;
         }
     }
 
@@ -232,7 +227,7 @@ pub fn nav_debug_draw(
             push_obstacle_carve(
                 transform.position,
                 &obstacle.shape,
-                DEFAULT_AGENT_RADIUS,
+                DEFAULT_OBSTACLE_AGENT_RADIUS,
                 &mut buffer.lines,
             );
         }

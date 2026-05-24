@@ -39,6 +39,10 @@ public sealed class NavMeshAgent : Component3D
     [Range(0f, 10f)]
     public float StoppingDistance { get; set; } = 0.1f;
 
+    /// <summary>Agent radius used at runtime for RVO and debug overlays.</summary>
+    [Range(0f, 5f)]
+    public float Radius { get; set; } = 0.5f;
+
     /// <summary>Whether the agent participates in RVO local avoidance.</summary>
     public bool AvoidanceEnabled { get; set; } = true;
 
@@ -68,12 +72,24 @@ public sealed class NavMeshAgent : Component3D
     }
 
     /// <summary>
-    /// The desired velocity the agent would like to move at (before RVO mixing).
-    /// Currently aliases <see cref="Velocity"/> since the agent runtime exposes a
-    /// single velocity value; provided for spec parity.
+    /// The desired (pre-RVO) velocity the agent would like to move at.
+    /// Differs from <see cref="Velocity"/> only when RVO avoidance has
+    /// nudged the actual velocity off the path-following direction.
     /// </summary>
     [HideInInspector]
-    public Vector3 DesiredVelocity => Velocity;
+    public Vector3 DesiredVelocity
+    {
+        get
+        {
+            unsafe
+            {
+                Vec3 v;
+                if (NativeMethods.acacia_nav_agent_get_desired_velocity(Entity.Inner, (IntPtr)(&v)) != 0)
+                    return new Vector3(v.X, v.Y, v.Z);
+                return Vector3.Zero;
+            }
+        }
+    }
 
     /// <summary>True when the agent has a computed path.</summary>
     [HideInInspector]
@@ -92,12 +108,42 @@ public sealed class NavMeshAgent : Component3D
 
     /// <summary>
     /// The currently active off-mesh link information. Returns <c>default</c>
-    /// when <see cref="IsOnOffMeshLink"/> is false. The data exposed today is
-    /// limited to start and end positions; tag and bidirectional flags are
-    /// reserved for a future runtime-event channel.
+    /// when <see cref="IsOnOffMeshLink"/> is false. Includes the link's
+    /// gameplay-defined tag (e.g. <c>"jump"</c>, <c>"ladder"</c>) so
+    /// triggers can dispatch on traversal kind.
     /// </summary>
     [HideInInspector]
-    public OffMeshLinkData CurrentOffMeshLink => default;
+    public OffMeshLinkData CurrentOffMeshLink
+    {
+        get
+        {
+            unsafe
+            {
+                FfiOffMeshLinkData data;
+                if (NativeMethods.acacia_nav_agent_get_current_off_mesh_link(Entity.Inner, (IntPtr)(&data)) == 0)
+                    return default;
+                string tag = string.Empty;
+                if (data.TagLen > 0)
+                {
+                    byte[] buf = new byte[data.TagLen];
+                    fixed (byte* ptr = buf)
+                    {
+                        int written = NativeMethods.acacia_nav_agent_get_current_off_mesh_link_tag(
+                            Entity.Inner,
+                            (IntPtr)ptr,
+                            (uint)buf.Length);
+                        if (written > 0)
+                            tag = System.Text.Encoding.UTF8.GetString(buf, 0, written);
+                    }
+                }
+                return new OffMeshLinkData(
+                    new Vector3(data.Start.X, data.Start.Y, data.Start.Z),
+                    new Vector3(data.End.X, data.End.Y, data.End.Z),
+                    tag,
+                    data.Bidirectional != 0);
+            }
+        }
+    }
 
     /// <summary>True when the agent has reached its destination.</summary>
     [HideInInspector]
@@ -205,12 +251,15 @@ public sealed class NavMeshAgent : Component3D
     public void CompleteOffMeshLink() => NativeMethods.acacia_nav_agent_complete_off_mesh_link(Entity.Inner);
 
     /// <summary>
-    /// Move the agent by an arbitrary offset, ignoring the active path. The
-    /// path is invalidated.
+    /// Move the agent by a relative offset, bypassing the active path
+    /// without invalidating it. Updates the entity's local transform
+    /// position so the next agent tick sees the new location. Use
+    /// <see cref="Warp"/> when you want to teleport and clear the cached
+    /// path.
     /// </summary>
     public void Move(Vector3 offset)
     {
         var ffi = new Vec3 { X = offset.X, Y = offset.Y, Z = offset.Z };
-        NativeMethods.acacia_nav_agent_warp(Entity.Inner, ffi);
+        NativeMethods.acacia_nav_agent_move(Entity.Inner, ffi);
     }
 }

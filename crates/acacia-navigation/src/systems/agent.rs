@@ -12,6 +12,7 @@ use glam::{Vec2, Vec3};
 use crate::components::NavMeshAgent;
 use crate::events::OffMeshLinkTraversal;
 use crate::off_mesh_link::OffMeshLink;
+use crate::path::NavPath;
 use crate::resources::NavigationWorld;
 use crate::rvo::{RvoAgentParams, RvoSimulation};
 
@@ -60,7 +61,7 @@ pub fn nav_mesh_agent_system(
             rvo.add_agent(
                 entity,
                 RvoAgentParams {
-                    radius: 0.5,
+                    radius: agent.radius.max(0.0),
                     max_speed: agent.speed.max(0.0),
                     max_neighbors: 8,
                     neighbor_distance: 5.0,
@@ -82,6 +83,7 @@ pub fn nav_mesh_agent_system(
         // ---------------------------------------------------------------
         if agent.on_off_mesh_link {
             agent.velocity = Vec3::ZERO;
+            agent.preferred_velocity = Vec3::ZERO;
             rvo.set_preferred_velocity(entity, Vec2::ZERO);
             continue;
         }
@@ -95,18 +97,29 @@ pub fn nav_mesh_agent_system(
             Some(d) => d,
             None => {
                 agent.velocity = Vec3::ZERO;
+                agent.preferred_velocity = Vec3::ZERO;
                 rvo.set_preferred_velocity(entity, Vec2::ZERO);
                 continue;
             }
         };
+        // Step 1.5: invalidate the cached path when the navmesh has been
+        // regenerated since we computed it. Re-planning is forced by simply
+        // clearing the cached waypoints.
+        let current_generation = nav_world.navmesh_generation(agent.agent_type_id);
+        if agent.path_generation != current_generation && !agent.path.is_empty() {
+            agent.path = NavPath::empty();
+            agent.waypoint_index = 0;
+        }
         if agent.path.is_empty() {
             let new_path =
                 nav_world.find_path(transform.position, destination, agent.agent_type_id);
             agent.path = new_path;
             agent.waypoint_index = 0;
+            agent.path_generation = current_generation;
             if agent.path.is_empty() {
                 // No path: stop and report no progress.
                 agent.velocity = Vec3::ZERO;
+                agent.preferred_velocity = Vec3::ZERO;
                 rvo.set_preferred_velocity(entity, Vec2::ZERO);
                 continue;
             }
@@ -120,6 +133,7 @@ pub fn nav_mesh_agent_system(
         let waypoints = agent.path.waypoints();
         if waypoints.is_empty() {
             agent.velocity = Vec3::ZERO;
+            agent.preferred_velocity = Vec3::ZERO;
             rvo.set_preferred_velocity(entity, Vec2::ZERO);
             continue;
         }
@@ -137,6 +151,7 @@ pub fn nav_mesh_agent_system(
                 if dist_xz <= agent.stopping_distance {
                     agent.has_reached = true;
                     agent.velocity = Vec3::ZERO;
+                    agent.preferred_velocity = Vec3::ZERO;
                     agent.destination = None;
                     rvo.set_preferred_velocity(entity, Vec2::ZERO);
                 }
@@ -165,24 +180,40 @@ pub fn nav_mesh_agent_system(
             .unwrap_or(&[]);
 
         let agent_pos = transform.position;
-        let mut entered_link: Option<(Vec3, Vec3, String, bool)> = None;
+        let mut entered_link: Option<(OffMeshLink, Vec3, Vec3)> = None;
         for link in navmesh_links.iter().chain(component_links.iter()) {
             let trigger_start =
                 horizontal_distance(agent_pos, link.start) <= OFF_MESH_LINK_TRIGGER_RADIUS;
             let trigger_end = link.bidirectional
                 && horizontal_distance(agent_pos, link.end) <= OFF_MESH_LINK_TRIGGER_RADIUS;
             if trigger_start {
-                entered_link = Some((link.start, link.end, link.tag.clone(), link.bidirectional));
+                entered_link = Some((link.clone(), link.start, link.end));
                 break;
             }
             if trigger_end {
-                entered_link = Some((link.end, link.start, link.tag.clone(), link.bidirectional));
+                entered_link = Some((link.clone(), link.end, link.start));
                 break;
             }
         }
-        if let Some((start, end, tag, bidirectional)) = entered_link {
+        if let Some((link, start, end)) = entered_link {
             agent.on_off_mesh_link = true;
             agent.velocity = Vec3::ZERO;
+            agent.preferred_velocity = Vec3::ZERO;
+            // Reorient the stored link so its `start` field matches the
+            // direction this agent is traveling; gameplay code reading
+            // `current_off_mesh_link()` consistently sees `start` = where
+            // the agent currently is.
+            let tag = link.tag.clone();
+            let bidirectional = link.bidirectional;
+            let traversed = OffMeshLink {
+                start,
+                end,
+                bidirectional: link.bidirectional,
+                area: link.area,
+                width: link.width,
+                tag: link.tag.clone(),
+            };
+            agent.current_off_mesh_link = Some(traversed);
             rvo.set_preferred_velocity(entity, Vec2::ZERO);
             events.send(OffMeshLinkTraversal {
                 entity,
@@ -216,7 +247,9 @@ pub fn nav_mesh_agent_system(
             Vec3::ZERO
         };
         // Smooth velocity changes with the configured acceleration so the
-        // agent does not snap to full speed on the first frame.
+        // agent does not snap to full speed on the first frame. The previous
+        // post-RVO `agent.velocity` is the smoothing baseline so RVO-induced
+        // detours are propagated forward.
         let target_velocity = direction * preferred_speed;
         let max_delta = (agent.acceleration * dt).max(0.0);
         let delta = target_velocity - agent.velocity;
@@ -225,6 +258,13 @@ pub fn nav_mesh_agent_system(
         } else {
             target_velocity
         };
+        // Pre-RVO preferred velocity is the steering output. The post-RVO
+        // velocity in `agent.velocity` is computed by `rvo_system`.
+        agent.preferred_velocity = smoothed;
+        // Agents that opted out of RVO never get a post-RVO override, so the
+        // agent system writes the steering velocity straight into
+        // `agent.velocity` here. Avoidance-enabled agents will have this
+        // value overwritten by `rvo_system` later in the same tick.
         agent.velocity = smoothed;
 
         // ---------------------------------------------------------------

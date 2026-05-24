@@ -1844,6 +1844,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_nav_agent_warp(Entity entity, Vec3 position);
 
+    /// <summary>Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_move(Entity entity, Vec3 offset);
+
     /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_nav_agent_complete_off_mesh_link(Entity entity);
@@ -1851,6 +1855,10 @@ internal static partial class NativeMethods
     /// <summary>Read the current velocity of the entity's NavMeshAgent.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_get_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_desired_velocity(Entity entity, IntPtr @out);
 
     /// <summary>Whether the entity's NavMeshAgent currently has a computed path.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -1863,6 +1871,14 @@ internal static partial class NativeMethods
     /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_is_on_off_mesh_link(Entity entity);
+
+    /// <summary>Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns false when the agent has no active link. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_current_off_mesh_link(Entity entity, IntPtr out_data);
+
+    /// <summary>Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_agent_get_current_off_mesh_link_tag(Entity entity, IntPtr out_tag, uint out_capacity);
 
     /// <summary>Whether the entity's NavMeshAgent has reached its destination.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

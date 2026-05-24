@@ -36,6 +36,15 @@ pub struct NavigationWorld {
     /// has moved more than its `carve_move_threshold`. The carving branch
     /// will clear it after re-baking the carved navmesh variant.
     pub(crate) navmesh_dirty: HashMap<u32, bool>,
+    /// Per-agent-type monotonic generation counter. Bumped on every load,
+    /// re-bake, recarve, or clear-carved. Agents compare their cached
+    /// `path_generation` to this value and invalidate the path when it
+    /// advances.
+    pub(crate) navmesh_generations: HashMap<u32, u32>,
+    /// Per-area-index cost overrides applied to every loaded
+    /// [`NavMeshQuery`]. Populated from [`crate::config::NavigationConfig`]
+    /// at startup and re-applied when navmeshes load.
+    pub(crate) configured_area_costs: HashMap<u8, f32>,
 }
 
 impl NavigationWorld {
@@ -51,7 +60,57 @@ impl NavigationWorld {
             carved_meshes: HashMap::new(),
             obstacle_last_positions: HashMap::new(),
             navmesh_dirty: HashMap::new(),
+            navmesh_generations: HashMap::new(),
+            configured_area_costs: HashMap::new(),
         }
+    }
+
+    /// Apply per-area traversal cost overrides from a
+    /// [`crate::config::NavigationConfig`]. Costs are remembered on the
+    /// navigation world so freshly-loaded navmeshes inherit them too.
+    pub fn apply_area_costs(&mut self, config: &crate::config::NavigationConfig) {
+        for area in &config.areas {
+            self.configured_area_costs.insert(area.index, area.cost);
+        }
+        let costs: Vec<(u8, f32)> = self
+            .configured_area_costs
+            .iter()
+            .map(|(k, v)| (*k, *v))
+            .collect();
+        for query in self.queries.values_mut() {
+            for (idx, cost) in &costs {
+                query.set_area_cost(*idx, *cost);
+            }
+        }
+    }
+
+    /// Apply previously-configured per-area traversal costs to a single
+    /// query. Called by [`Self::load_navmesh`] so freshly-loaded navmeshes
+    /// inherit project costs without an extra startup tick.
+    fn apply_configured_costs_to(&self, query: &mut NavMeshQuery) {
+        for (idx, cost) in &self.configured_area_costs {
+            query.set_area_cost(*idx, *cost);
+        }
+    }
+
+    /// Current monotonic generation counter for the navmesh associated with
+    /// `agent_type_id`. Bumped every time the underlying navmesh changes
+    /// (load, re-bake, recarve, clear-carved). Agents compare their cached
+    /// `path_generation` to this value and invalidate the path when it
+    /// advances. Returns `0` if the agent type has no loaded navmesh.
+    pub fn navmesh_generation(&self, agent_type_id: u32) -> u32 {
+        self.navmesh_generations
+            .get(&agent_type_id)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Internal helper to bump the navmesh generation for `agent_type_id`.
+    /// Saturates at `u32::MAX` to avoid wrapping back to 0 (which would
+    /// alias the "no navmesh" sentinel).
+    fn bump_generation(&mut self, agent_type_id: u32) {
+        let entry = self.navmesh_generations.entry(agent_type_id).or_insert(0);
+        *entry = entry.saturating_add(1);
     }
 
     /// Mark every loaded navmesh variant as needing a re-carve. Used by the
@@ -91,13 +150,17 @@ impl NavigationWorld {
 
     /// Install a baked navmesh for the given agent type. Replaces any
     /// previous navmesh for that type, drops any carved variant, and
-    /// constructs a fresh query engine.
+    /// constructs a fresh query engine. Bumps `navmesh_generation` so
+    /// cached agent paths are invalidated. Applies any previously-configured
+    /// per-area traversal costs so the new query inherits them.
     pub fn load_navmesh(&mut self, agent_type_id: u32, navmesh: NavMesh) {
         let arc = Arc::new(navmesh);
-        self.queries
-            .insert(agent_type_id, NavMeshQuery::new(arc.clone()));
+        let mut query = NavMeshQuery::new(arc.clone());
+        self.apply_configured_costs_to(&mut query);
+        self.queries.insert(agent_type_id, query);
         self.navmeshes.insert(agent_type_id, arc);
         self.carved_meshes.remove(&agent_type_id);
+        self.bump_generation(agent_type_id);
     }
 
     /// Remove a navmesh and its query engine for the given agent type.
@@ -105,6 +168,7 @@ impl NavigationWorld {
         self.navmeshes.remove(&agent_type_id);
         self.queries.remove(&agent_type_id);
         self.carved_meshes.remove(&agent_type_id);
+        self.bump_generation(agent_type_id);
     }
 
     /// Borrow the query engine for the given agent type, if a navmesh has
@@ -194,9 +258,11 @@ impl NavigationWorld {
         };
         let carved = carve_navmesh(&base, obstacles, 6);
         let arc = Arc::new(carved);
-        self.queries
-            .insert(agent_type_id, NavMeshQuery::new(arc.clone()));
+        let mut query = NavMeshQuery::new(arc.clone());
+        self.apply_configured_costs_to(&mut query);
+        self.queries.insert(agent_type_id, query);
         self.carved_meshes.insert(agent_type_id, arc);
+        self.bump_generation(agent_type_id);
     }
 
     /// Drop the carved variant for `agent_type_id` and rebuild the query
@@ -207,10 +273,13 @@ impl NavigationWorld {
             return;
         }
         if let Some(base) = self.navmeshes.get(&agent_type_id).cloned() {
-            self.queries.insert(agent_type_id, NavMeshQuery::new(base));
+            let mut query = NavMeshQuery::new(base);
+            self.apply_configured_costs_to(&mut query);
+            self.queries.insert(agent_type_id, query);
         } else {
             self.queries.remove(&agent_type_id);
         }
+        self.bump_generation(agent_type_id);
     }
 
     /// Whether `agent_type_id` currently has a carved variant installed.
@@ -267,6 +336,56 @@ impl NavigationWorld {
     /// Registered agent types.
     pub fn agent_types(&self) -> &[AgentType] {
         &self.agent_types
+    }
+
+    /// Bake one navmesh per agent type defined in `config` from `builder` and
+    /// install each result. Returns the per-type bake results in input
+    /// order; navmeshes that bake successfully are loaded via
+    /// [`Self::load_navmesh`]. Failed bakes leave the existing navmesh (if
+    /// any) untouched.
+    pub fn bake_all_from_config(
+        &mut self,
+        builder: &crate::bake::NavMeshBuilder,
+        config: &crate::config::NavigationConfig,
+        settings: &crate::bake::NavMeshBakeSettings,
+    ) -> Vec<(u32, Result<(), crate::bake::BakeError>)> {
+        let agent_types: Vec<AgentType> = if config.agent_types.is_empty() {
+            // Empty list means "bake for every type already known to the
+            // navigation world", which makes the common one-type project
+            // configurable with zero TOML.
+            self.agent_types.clone()
+        } else {
+            config.agent_types.clone()
+        };
+        let bake_results = builder.bake_for_agent_types(&agent_types, settings);
+        let mut out: Vec<(u32, Result<(), crate::bake::BakeError>)> =
+            Vec::with_capacity(bake_results.len());
+        for (id, result) in bake_results {
+            match result {
+                Ok(mesh) => {
+                    self.load_navmesh(id, mesh);
+                    out.push((id, Ok(())));
+                }
+                Err(e) => out.push((id, Err(e))),
+            }
+        }
+        out
+    }
+
+    /// Convenience for editor / runtime code that already has an ECS world:
+    /// collect ECS-authored off-mesh links and area modifiers from `world`,
+    /// install them on `builder`, and bake every agent type defined in
+    /// `config`. Returns the per-type bake results.
+    pub fn bake_all_from_world(
+        &mut self,
+        world: &acacia_ecs::world::World,
+        builder: &mut crate::bake::NavMeshBuilder,
+        config: &crate::config::NavigationConfig,
+        settings: &crate::bake::NavMeshBakeSettings,
+    ) -> Vec<(u32, Result<(), crate::bake::BakeError>)> {
+        builder.add_off_mesh_links_from_world(world);
+        builder.add_area_modifiers_from_world(world);
+        self.bake_all_from_config(builder, config, settings)
     }
 
     /// Registered area definitions.
