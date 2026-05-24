@@ -253,19 +253,22 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// samples (verified against `terrain_vertex.wgsl` and
 /// `terrain_fragment.wgsl`):
 /// - Bindings 0-1 (heightmap + sampler) are read by the vertex stage
-///   for displacement, plus by the fragment stage where the
-///   heightmap-gradient normal lands in slice 10.
+///   for displacement and by the fragment stage for the
+///   heightmap-gradient normal (central-difference around the
+///   fragment world XZ).
 /// - Bindings 2-6 (splatmap + layer textures + samplers) are
 ///   fragment-only — the splatmap blend lives in `fs_main` /
 ///   `fs_debug`. Tightening visibility means a future regression that
 ///   accidentally adds a vertex-side sample on these bindings fails
 ///   at pipeline-creation time instead of silently working with
 ///   relaxed permissions.
-/// - Binding 7 (tile slot map) is the vertex-stage lookup table
-///   the shader uses to translate `(tile_x, tile_y) -> array layer
-///   slot in heightmap_tex`. Without it, multi-tile terrains
-///   sample the same heightmap slot for every vertex, producing
-///   garbage past the first tile.
+/// - Binding 7 (tile slot map) is the lookup table the shader uses
+///   to translate `(tile_x, tile_y) -> array layer slot in
+///   heightmap_tex`. Without it, multi-tile terrains sample the same
+///   heightmap slot for every vertex, producing garbage past the
+///   first tile. Visible to both stages because the fragment-stage
+///   normal computation reuses `sample_height_multitile`, which
+///   indexes the slot map per fragment.
 pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
     let array_texture_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,
@@ -299,7 +302,7 @@ pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
             sampler_entry(6, fs),
             BindGroupLayoutEntry {
                 binding: 7,
-                visibility: ShaderStages::VERTEX,
+                visibility: vs_fs,
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,

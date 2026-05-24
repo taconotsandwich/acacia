@@ -14,8 +14,12 @@
 //     through" within a soft band; layers outside the band are
 //     squashed to zero. Surviving weights are renormalised to sum to
 //     1.0, so the result is a partition of unity.
-//   - Outputs a flat upward normal (full normal-from-heightmap
-//     gradient lands with the LOD-blend quality pass in slice 10).
+//   - Computes the world-space surface normal via the heightmap
+//     central-difference gradient (spec §5 "Normal Computation").
+//     Mirrors the CPU helper `crate::query::sample_normal_central_difference`
+//     so gameplay and rendering agree on the surface orientation.
+//     Fragments that fall outside the loaded terrain footprint fall
+//     back to `+Y`, matching the same helper's OOB contract.
 //     When normal mapping lands, the same `height_blend` weights
 //     should drive the per-layer normal accumulation for visual
 //     consistency.
@@ -105,11 +109,72 @@ fn height_blend(
     return result;
 }
 
+// Detect whether the fragment XZ falls on a tile that is currently
+// loaded in the heightmap atlas. Mirrors the OOB checks inside
+// `sample_height_multitile` so the fragment can branch to the
+// `+Y` fallback before issuing any heightmap samples — keeps the
+// normal contract identical to `query::sample_normal_world_xz`'s
+// "OOB / unloaded -> Vec3::Y" branch.
+fn fragment_tile_loaded(world_xz: vec2<f32>) -> bool {
+    let lookup = lookup_tile(world_xz);
+    let gw = i32(frame.grid_size.x);
+    let gh = i32(frame.grid_size.y);
+    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
+        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
+        return false;
+    }
+    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
+    return tile_slot_map[map_index] != SLOT_MAP_UNLOADED;
+}
+
+// World-space surface normal at `world_xz`, computed from the
+// heightmap central-difference gradient. Spec §5 "Normal
+// Computation"; mirrors `crate::query::sample_normal_central_difference`
+// (same formula, evaluated per-fragment instead of per-vertex).
+//
+// `texel_size` is the per-vertex world-space spacing on the
+// heightmap grid (`tile_world_size / (heightmap_resolution - 1)`).
+// Cross-fragment, this samples four neighbours at `±texel_size`
+// along X and Z, takes finite differences, and returns the
+// normalised normal `(-dh/dx, 1, -dh/dz)`.
+//
+// `sample_height_multitile` handles cross-tile sampling natively
+// (the four neighbours may land on different tiles when the
+// fragment sits near a tile seam), and falls back to
+// `frame.height_min` for unloaded slots. The OOB-loaded check
+// has already short-circuited the all-OOB case in `fs_main`, so
+// at this point at least one of the four samples lands on real
+// terrain — neighbouring `height_min` fallbacks bias the
+// gradient toward "downhill toward the edge", which matches
+// the visual behaviour of an unloaded ring.
+fn compute_world_normal(world_xz: vec2<f32>, texel_size: f32) -> vec3<f32> {
+    let h_east  = sample_height_multitile(world_xz + vec2<f32>( texel_size, 0.0));
+    let h_west  = sample_height_multitile(world_xz + vec2<f32>(-texel_size, 0.0));
+    let h_north = sample_height_multitile(world_xz + vec2<f32>(0.0,  texel_size));
+    let h_south = sample_height_multitile(world_xz + vec2<f32>(0.0, -texel_size));
+    let dh_dx = (h_east  - h_west)  / (2.0 * texel_size);
+    let dh_dz = (h_north - h_south) / (2.0 * texel_size);
+    return normalize(vec3<f32>(-dh_dx, 1.0, -dh_dz));
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> GBufferOutput {
-    // Normal: flat upward for slice 5a. The heightmap-gradient normal
-    // computation lands with slice 10 (LOD blend quality pass).
-    let world_normal = vec3<f32>(0.0, 1.0, 0.0);
+    // World-space surface normal from the heightmap central-difference
+    // gradient (spec §5). Falls back to `+Y` for fragments outside
+    // the loaded terrain footprint, matching `sample_normal_world_xz`
+    // on the CPU side.
+    let world_xz = in.world_position.xz;
+    var world_normal: vec3<f32>;
+    if (fragment_tile_loaded(world_xz)) {
+        // `textureDimensions` on `texture_2d_array<f32>` returns the
+        // per-array-layer (width, height); heightmaps are square, so
+        // the X dimension is the per-edge vertex count.
+        let heightmap_resolution = textureDimensions(heightmap_tex).x;
+        let texel_size = frame.tile_world_size / f32(heightmap_resolution - 1u);
+        world_normal = compute_world_normal(world_xz, texel_size);
+    } else {
+        world_normal = vec3<f32>(0.0, 1.0, 0.0);
+    }
     // Roughness: per-layer roughness via the LayerParams uniform lands
     // in slice 5b; default to mid-rough for now.
     let roughness = 0.5;
