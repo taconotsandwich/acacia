@@ -1,0 +1,218 @@
+// C# editor-only API for terrain modification.
+//
+// Spec the design notes §12 "TerrainEditor (Editor-Only)". Each
+// method maps onto one Rust `TerrainTool` (`RaiseTool`, `LowerTool`,
+// `SmoothTool`, `FlattenTool`, `PaintTool`, `HoleTool`) and is the
+// surface the inspector / scripting playmode call into.
+//
+// ## Edit-mode guard
+//
+// Spec line 1526-1528: "Methods are only available in edit mode.
+// Calling them at runtime throws InvalidOperationException." The
+// `EnsureEditMode` helper enforces the contract today by reading
+// `Application.IsPlaying` — when the runtime is in play mode, every
+// public method short-circuits with the spec-mandated exception.
+//
+// ## FFI status
+//
+// The argument-validation and edit-mode guard run today; the actual
+// per-vertex modification is dispatched to the Rust tool via the
+// bindgen pass that registers `acacia_terrain::authoring`'s tools.
+// Until then the methods throw `NotImplementedException` after the
+// edit-mode check passes — never silently no-op'ing an authoring
+// operation.
+#nullable enable
+using System;
+using System.Numerics;
+
+namespace Acacia.Engine.Terrain;
+
+/// <summary>
+/// Static editor-only API for modifying terrain. Spec §12
+/// "TerrainEditor (Editor-Only)".
+/// </summary>
+public static class TerrainEditor
+{
+    /// <summary>
+    /// Set the absolute height at a world-space position. The
+    /// edit affects every vertex within <paramref name="radius"/>
+    /// (default 1.0 m) with a constant falloff — the spec's
+    /// implicit shape for an absolute setter.
+    /// </summary>
+    public static void SetHeight(
+        Terrain terrain,
+        Vector3 position,
+        float height,
+        float radius = 1.0f)
+    {
+        EnsureEditMode();
+        Validate(terrain, position);
+        ValidateRadius(radius);
+        if (!float.IsFinite(height))
+            throw new ArgumentException("height must be finite", nameof(height));
+        throw NotWiredYet(nameof(SetHeight));
+    }
+
+    /// <summary>
+    /// Add to the height at a position (positive
+    /// <paramref name="delta"/> = raise, negative = lower).
+    /// </summary>
+    public static void AddHeight(
+        Terrain terrain,
+        Vector3 position,
+        float delta,
+        float radius,
+        float falloff)
+    {
+        EnsureEditMode();
+        Validate(terrain, position);
+        ValidateRadius(radius);
+        if (!float.IsFinite(delta))
+            throw new ArgumentException("delta must be finite", nameof(delta));
+        if (!float.IsFinite(falloff) || falloff < 0.0f)
+            throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
+        throw NotWiredYet(nameof(AddHeight));
+    }
+
+    /// <summary>
+    /// Smooth terrain heights within a radius. Each vertex blends
+    /// toward the average of its 8 immediate neighbours; the
+    /// strength is multiplied by per-vertex brush intensity.
+    /// </summary>
+    public static void Smooth(
+        Terrain terrain,
+        Vector3 position,
+        float radius,
+        float strength)
+    {
+        EnsureEditMode();
+        Validate(terrain, position);
+        ValidateRadius(radius);
+        ValidateStrength(strength);
+        throw NotWiredYet(nameof(Smooth));
+    }
+
+    /// <summary>
+    /// Flatten terrain to a target height within a radius.
+    /// </summary>
+    public static void Flatten(
+        Terrain terrain,
+        Vector3 position,
+        float targetHeight,
+        float radius,
+        float strength)
+    {
+        EnsureEditMode();
+        Validate(terrain, position);
+        ValidateRadius(radius);
+        ValidateStrength(strength);
+        if (!float.IsFinite(targetHeight))
+            throw new ArgumentException(
+                "targetHeight must be finite", nameof(targetHeight));
+        throw NotWiredYet(nameof(Flatten));
+    }
+
+    /// <summary>
+    /// Paint a splatmap layer at a position. <paramref name="layerIndex"/>
+    /// must be in <c>[0, terrain.LayerCount)</c>.
+    /// </summary>
+    public static void Paint(
+        Terrain terrain,
+        Vector3 position,
+        int layerIndex,
+        float radius,
+        float strength,
+        float falloff)
+    {
+        EnsureEditMode();
+        Validate(terrain, position);
+        ValidateRadius(radius);
+        ValidateStrength(strength);
+        if (layerIndex < 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(layerIndex), "layerIndex must be non-negative");
+        if (terrain.LayerCount > 0 && layerIndex >= terrain.LayerCount)
+            throw new ArgumentOutOfRangeException(
+                nameof(layerIndex),
+                $"layerIndex {layerIndex} exceeds terrain.LayerCount ({terrain.LayerCount})");
+        if (!float.IsFinite(falloff) || falloff < 0.0f)
+            throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
+        throw NotWiredYet(nameof(Paint));
+    }
+
+    /// <summary>
+    /// Set or clear a hole at a position. Holes are per-vertex bits
+    /// in the underlying <c>HoleMask</c>; the vertex shader discards
+    /// hole vertices and the Rapier heightfield substitutes
+    /// <c>f32::MIN</c> per spec §3 "Hole Mask".
+    /// </summary>
+    public static void SetHole(
+        Terrain terrain,
+        Vector3 position,
+        float radius,
+        bool isHole)
+    {
+        EnsureEditMode();
+        Validate(terrain, position);
+        ValidateRadius(radius);
+        throw NotWiredYet(nameof(SetHole));
+    }
+
+    // ------------------------------------------------------------------
+    // Guards
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Spec §12 line 1526-1528: methods must throw
+    /// <see cref="InvalidOperationException"/> when called outside
+    /// edit mode. Tested by `TerrainEditorTests`.
+    /// </summary>
+    private static void EnsureEditMode()
+    {
+        if (Application.IsPlaying)
+        {
+            throw new InvalidOperationException(
+                "TerrainEditor methods can only be called in edit mode; the runtime "
+                + "is currently in play mode.");
+        }
+    }
+
+    private static void Validate(Terrain terrain, Vector3 position)
+    {
+        ArgumentNullException.ThrowIfNull(terrain);
+        if (!float.IsFinite(position.X)
+            || !float.IsFinite(position.Y)
+            || !float.IsFinite(position.Z))
+        {
+            throw new ArgumentException("position must contain only finite values",
+                nameof(position));
+        }
+    }
+
+    private static void ValidateRadius(float radius)
+    {
+        if (!float.IsFinite(radius) || radius <= 0.0f)
+        {
+            throw new ArgumentException("radius must be a positive finite number",
+                nameof(radius));
+        }
+    }
+
+    private static void ValidateStrength(float strength)
+    {
+        if (!float.IsFinite(strength) || strength < 0.0f || strength > 1.0f)
+        {
+            throw new ArgumentException("strength must be a finite number in [0, 1]",
+                nameof(strength));
+        }
+    }
+
+    private static NotImplementedException NotWiredYet(string method)
+    {
+        return new NotImplementedException(
+            $"TerrainEditor.{method} requires the acacia_terrain bindgen pass; "
+            + "the Rust authoring tools (`RaiseTool`, `LowerTool`, `SmoothTool`, "
+            + "`FlattenTool`, `PaintTool`, `HoleTool`) are implemented in "
+            + "`acacia-terrain::authoring` and operate on tile data in-place.");
+    }
+}
