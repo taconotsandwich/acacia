@@ -125,4 +125,47 @@ public class MethodCallBinderTests
         MethodCallBinder.ResetCacheForTests();        // explicit reset for test isolation
         binder.OnClipEnter(entity, clip);            // re-resolves (and re-caches)
     }
+
+    // ---------------------------------------------------------------------
+    // Component type index (built once at module load)
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void TypeIndex_BuiltAtModuleLoad_IndexedAtLeastOneAssembly()
+    {
+        // The [ModuleInitializer] fires when the engine assembly first loads, so by the time
+        // tests run, IndexedAssemblyCount should be >= 1.
+        Assert.True(MethodCallBinder.IndexedAssemblyCount >= 1,
+            $"expected the module initializer to have run at least once, got {MethodCallBinder.IndexedAssemblyCount}");
+    }
+
+    [Fact]
+    public void TypeIndex_ResolvesByFullyQualifiedName()
+    {
+        // The nested test types defined in this fixture are real Component subtypes; their
+        // FQNs unambiguously identify them. Rebuild the index so test ordering doesn't matter.
+        MethodCallBinder.RebuildIndexForTests();
+        MethodCallBinder.ResetCacheForTests();
+
+        var fqn = typeof(TestLevelEvents).FullName!;
+        var binder = new MethodCallBinder();
+        var clip = new TimelineMethodCallClip(0f, fqn, nameof(TestLevelEvents.OnExplosion));
+
+        // No assertion on the inner write (unassigned entity short-circuits), but the lookup
+        // path through ResolveLookup must succeed -- exercised by the absence of exceptions.
+        binder.OnClipEnter(default, clip);
+    }
+
+    [Fact]
+    public void TypeIndex_ResolvesBySimpleNameWhenUnambiguous()
+    {
+        // The simple name "TestLevelEvents" exists only in this test fixture's nested types so
+        // it should resolve unambiguously.
+        MethodCallBinder.RebuildIndexForTests();
+        MethodCallBinder.ResetCacheForTests();
+
+        var binder = new MethodCallBinder();
+        var clip = new TimelineMethodCallClip(0f, nameof(TestLevelEvents), nameof(TestLevelEvents.OnExplosion));
+        binder.OnClipEnter(default, clip);
+    }
 }

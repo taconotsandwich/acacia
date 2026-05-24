@@ -1,24 +1,33 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// Built-in binder for <see cref="TimelineMethodCallClip"/>. When the playback head reaches a
-/// method-call clip, the binder looks up a <see cref="Component"/> subtype by simple name on
-/// the resolved entity and invokes a parameterless <c>void</c> method on it.
+/// method-call clip, the binder looks up a <see cref="Component"/> subtype by name (simple or
+/// fully qualified) on the resolved entity and invokes a parameterless <c>void</c> method on it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Spec: the design notes section 4.3. Look-up results are cached per
-/// <c>(componentTypeName, methodName)</c> so repeated dispatches do not re-scan loaded
-/// assemblies. A failed lookup (missing component type, missing method, non-void return,
-/// or required parameters) caches as "no match" so repeated misses are equally cheap; the
-/// validator surfaces these as build-time diagnostics in the validator commit.
+/// Spec: the design notes section 4.3. Type lookup is backed by an index built once at
+/// module load (via <c>[ModuleInitializer]</c>) that walks every loaded assembly and records
+/// every concrete <see cref="Component"/> subtype keyed by both <c>Type.Name</c> and
+/// <c>Type.FullName</c>. Cold-call latency for a fresh method-call clip is therefore a couple
+/// of dictionary probes, not an O(N-types) assembly scan.
 /// </para>
 /// <para>
-/// Hand-written rather than generated because the body has no per-track variability and
-/// benefits from full C# tooling (xmldoc, reflection cache, exception types).
+/// Ambiguity handling: when the same simple name appears in more than one assembly, the index
+/// stores the colliding names with no associated type. A lookup by that simple name returns
+/// null; callers should use the fully qualified name instead. The first-write-wins behavior
+/// of the previous implementation silently picked an arbitrary winner; this version surfaces
+/// the problem.
+/// </para>
+/// <para>
+/// New assemblies loaded after startup (plugins, dynamically generated code) trigger
+/// <see cref="AppDomain.AssemblyLoad"/>; the index incorporates their <see cref="Component"/>
+/// subtypes lazily on first dispatch after the load.
 /// </para>
 /// </remarks>
 public sealed class MethodCallBinder : ITrackBinder
@@ -31,8 +40,86 @@ public sealed class MethodCallBinder : ITrackBinder
         public bool IsResolvable => ComponentType is not null && Method is not null;
     }
 
+    // ---------------------------------------------------------------------
+    // Component-type index, built once at module load.
+    // ---------------------------------------------------------------------
+
+    /// <summary>Type at this name, or null when the name is ambiguous across multiple assemblies.</summary>
+    private static readonly ConcurrentDictionary<string, Type?> NameIndex
+        = new(StringComparer.Ordinal);
+
+    private static int _indexedAssemblyCount;
+
+#pragma warning disable CA2255   // ModuleInitializer is the right tool: the engine assembly
+                                 // owns its own loading semantics and this initializer is the
+                                 // documented pattern for "warm up the Component-type index
+                                 // once when the assembly loads."
+    [ModuleInitializer]
+    internal static void BuildIndex()
+    {
+        AppDomain.CurrentDomain.AssemblyLoad += (_, args) => IndexAssembly(args.LoadedAssembly);
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            IndexAssembly(asm);
+    }
+
+    private static void IndexAssembly(Assembly asm)
+    {
+        Type[] types;
+        try { types = asm.GetTypes(); }
+        catch (ReflectionTypeLoadException ex)
+        {
+            types = ex.Types.Where(static t => t is not null).Cast<Type>().ToArray();
+        }
+        catch
+        {
+            // Defensive: dynamic assemblies sometimes refuse GetTypes. Skipping them is fine;
+            // they cannot host hand-authored game components anyway.
+            return;
+        }
+
+        foreach (var t in types)
+        {
+            if (t.IsAbstract) continue;
+            if (!typeof(Component).IsAssignableFrom(t)) continue;
+
+            // Index by short name; collisions store null so callers know to use the FQN.
+            NameIndex.AddOrUpdate(
+                t.Name,
+                addValue: t,
+                updateValueFactory: static (_, existing) => ReferenceEquals(existing, null) ? null : null);
+
+            // Index by full name (always unambiguous in well-formed builds; collisions still
+            // collapse to null defensively).
+            if (t.FullName is { Length: > 0 } fqn)
+            {
+                NameIndex.AddOrUpdate(
+                    fqn,
+                    addValue: t,
+                    updateValueFactory: static (_, existing) =>
+                        ReferenceEquals(existing, null) ? null : null);
+            }
+        }
+        Interlocked.Increment(ref _indexedAssemblyCount);
+    }
+#pragma warning restore CA2255
+
     /// <summary>Test helper: clear the look-up cache. Production code should not call this.</summary>
     internal static void ResetCacheForTests() => Cache.Clear();
+
+    /// <summary>Test helper: rebuild the type index from the currently loaded assemblies.</summary>
+    internal static void RebuildIndexForTests()
+    {
+        NameIndex.Clear();
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            IndexAssembly(asm);
+    }
+
+    /// <summary>Test helper: count of indexed assemblies. Surface for sanity checks.</summary>
+    internal static int IndexedAssemblyCount => _indexedAssemblyCount;
+
+    // ---------------------------------------------------------------------
+    // ITrackBinder
+    // ---------------------------------------------------------------------
 
     /// <inheritdoc/>
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
@@ -71,7 +158,7 @@ public sealed class MethodCallBinder : ITrackBinder
 
     private static MethodLookup ResolveLookup(string componentTypeName, string methodName)
     {
-        var componentType = FindComponentTypeBySimpleName(componentTypeName);
+        var componentType = NameIndex.TryGetValue(componentTypeName, out var indexed) ? indexed : null;
         if (componentType is null) return new MethodLookup(null, null);
 
         var method = componentType.GetMethod(
@@ -81,31 +168,12 @@ public sealed class MethodCallBinder : ITrackBinder
             types: Type.EmptyTypes,
             modifiers: null);
 
-        // Reject anything that isn't a real parameterless void method; the runtime is forgiving
-        // but the validator should flag these at build time.
+        // Reject anything that isn't a real parameterless void method; the validator should
+        // flag these at build time.
         if (method is null || method.ReturnType != typeof(void) || method.GetParameters().Length != 0)
             return new MethodLookup(componentType, null);
 
         return new MethodLookup(componentType, method);
-    }
-
-    private static Type? FindComponentTypeBySimpleName(string name)
-    {
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            Type[] types;
-            try { types = assembly.GetTypes(); }
-            catch (ReflectionTypeLoadException ex)
-            {
-                types = ex.Types.Where(t => t is not null).Cast<Type>().ToArray();
-            }
-            foreach (var t in types)
-            {
-                if (t.Name == name && typeof(Component).IsAssignableFrom(t) && !t.IsAbstract)
-                    return t;
-            }
-        }
-        return null;
     }
 
     private static Component? TryGetComponent(Node node, Type componentType)
