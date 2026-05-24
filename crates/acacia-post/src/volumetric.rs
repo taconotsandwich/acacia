@@ -7,9 +7,11 @@
 //! 2. `"volumetric_integrate"` – front-to-back ray marches through the froxel
 //!    grid to produce a screen-space `"volumetric_result"` (Rgba16Float) texture.
 
-use acacia_ecs::World;
+use acacia_ecs::{GlobalTransform, World};
+use acacia_render::camera::Camera;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use glam::Mat4;
 use wgpu::util::DeviceExt;
 
 use crate::VolumetricConfig;
@@ -43,6 +45,118 @@ impl Default for VolumetricFeature {
 
 /// Bytes per froxel cell: `vec4<f32>` = 16 bytes.
 const BYTES_PER_CELL: u64 = 16;
+
+/// GPU-side `FroxelParams` matching the WGSL struct in `shaders/common/froxel.wgsl`.
+///
+/// WGSL uniform layout:
+///   - `grid_size: vec3<u32>` at offset 0 (size 12, align 16).
+///   - `near: f32` at offset 12 (packs into the vec3 trailing slot).
+///   - `far: f32` at offset 16.
+///   - 12 bytes padding so `inv_proj: mat4x4<f32>` lands at offset 32 (align 16).
+///   - `inv_proj: mat4x4<f32>` at offsets 32..96.
+///   - `viewport_size: vec2<f32>` at offset 96.
+///   - `_padding: vec2<f32>` at offset 104.
+/// Total: 112 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct FroxelParamsGpu {
+    grid_size: [u32; 3],
+    near: f32,
+    far: f32,
+    _pad0: [f32; 3],
+    inv_proj: [f32; 16],
+    viewport_size: [f32; 2],
+    _padding: [f32; 2],
+}
+
+const _: () = assert!(std::mem::size_of::<FroxelParamsGpu>() == 112);
+
+/// GPU-side `VolumetricParams` matching `volumetric_scatter.wgsl`.
+/// FroxelParams (112) + 4 trailing f32 scalars (16) = 128 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct VolumetricParamsGpu {
+    froxel: FroxelParamsGpu,
+    density: f32,
+    scattering: f32,
+    absorption: f32,
+    _pad: f32,
+}
+
+const _: () = assert!(std::mem::size_of::<VolumetricParamsGpu>() == 128);
+
+/// GPU-side `IntegrateParams` matching `volumetric_integrate.wgsl`. Just a
+/// FroxelParams (112 bytes).
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct IntegrateParamsGpu {
+    froxel: FroxelParamsGpu,
+}
+
+const _: () = assert!(std::mem::size_of::<IntegrateParamsGpu>() == 112);
+
+/// Resolve the active camera's projection matrix and near/far planes, mirroring
+/// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
+fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
+    let mut selected: Option<(i32, Mat4, f32, f32)> = None;
+    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, _)| {
+        if !camera.enabled {
+            return;
+        }
+        if selected
+            .as_ref()
+            .is_some_and(|(priority, _, _, _)| *priority >= camera.priority)
+        {
+            return;
+        }
+        selected = Some((
+            camera.priority,
+            camera.projection_matrix(),
+            camera.near(),
+            camera.far(),
+        ));
+    });
+
+    selected
+        .map(|(_, proj, near, far)| (proj, near, far))
+        .unwrap_or((Mat4::IDENTITY, 0.1, 100.0))
+}
+
+/// Build the scatter shader source by inlining the `#import` directives so
+/// `wgpu::ShaderSource::Wgsl` can compile it without a preprocessor crate.
+fn scatter_shader_source() -> String {
+    let constants = include_str!("../../../shaders/common/constants.wgsl");
+    let froxel = include_str!("../../../shaders/common/froxel.wgsl");
+    let scatter = include_str!("../../../shaders/post/volumetric_scatter.wgsl");
+    inline_imports(scatter, &[constants, froxel])
+}
+
+/// Build the integrate shader source by inlining the `#import` directives.
+fn integrate_shader_source() -> String {
+    let froxel = include_str!("../../../shaders/common/froxel.wgsl");
+    let integrate = include_str!("../../../shaders/post/volumetric_integrate.wgsl");
+    inline_imports(integrate, &[froxel])
+}
+
+/// Strip `#import` lines from `root` and prepend the imported sources. Each
+/// import is only included once (the WGSL preprocessor uses include-guards,
+/// but our manual inlining only adds each helper file once here so this is
+/// equivalent for our two-shader setup).
+fn inline_imports(root: &str, imports: &[&str]) -> String {
+    let mut out = String::new();
+    for src in imports {
+        out.push_str(src);
+        out.push('\n');
+    }
+    for line in root.lines() {
+        if line.trim_start().starts_with("#import") {
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
 
 impl RenderFeature for VolumetricFeature {
     fn id(&self) -> &'static str {
@@ -86,7 +200,7 @@ impl RenderFeature for VolumetricFeature {
         graph.add_compute_pass("volumetric_scatter", |b| {
             b.read_buffer("light_buffer");
             b.write_buffer("froxel_grid", wgpu::BufferUsages::STORAGE, buffer_size);
-            b.set_compute_execute(move |ctx, res| {
+            b.set_compute_execute_with_world(move |ctx, world, res| {
                 if grid_x == 0 || grid_y == 0 || grid_z == 0 {
                     tracing::warn!("volumetric: grid size is zero, skipping scatter");
                     return;
@@ -100,43 +214,142 @@ impl RenderFeature for VolumetricFeature {
                     tracing::warn!("volumetric_scatter: froxel_grid resource not found");
                     return;
                 };
+                let Some(lb_handle) = res.allocations.buffer_handle(lb_id) else {
+                    tracing::warn!("volumetric_scatter: light_buffer handle missing");
+                    return;
+                };
+                let Some(fg_handle) = res.allocations.buffer_handle(fg_id) else {
+                    tracing::warn!("volumetric_scatter: froxel_grid handle missing");
+                    return;
+                };
+                let Ok(light_buffer) = res.buffers.get(lb_handle) else {
+                    tracing::warn!("volumetric_scatter: light buffer lookup failed");
+                    return;
+                };
+                let Ok(froxel_buffer) = res.buffers.get(fg_handle) else {
+                    tracing::warn!("volumetric_scatter: froxel buffer lookup failed");
+                    return;
+                };
 
                 let device = res.gpu.device();
+                let (proj, near, far) = active_camera_projection(world);
+                let inv_proj = proj.inverse();
 
-                // Uniform buffer for volumetric parameters.
-                // VolumetricParams layout: FroxelParams (grid_size vec3<u32> + pad + near + inv_proj + viewport + pad)
-                //                          + density + scattering + absorption + pad
-                // For now, upload zeroed data; real camera matrices come from the
-                // camera system at runtime.
-                let params_data = [0u8; 112]; // 96 (FroxelParams) + 16 (density/scattering/absorption/pad)
+                let params = VolumetricParamsGpu {
+                    froxel: FroxelParamsGpu {
+                        grid_size: [grid_x, grid_y, grid_z],
+                        near,
+                        far,
+                        _pad0: [0.0; 3],
+                        inv_proj: inv_proj.to_cols_array(),
+                        viewport_size: [vw as f32, vh as f32],
+                        _padding: [0.0; 2],
+                    },
+                    density,
+                    scattering,
+                    absorption,
+                    _pad: 0.0,
+                };
                 let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("volumetric_scatter_params"),
-                    contents: &params_data,
+                    contents: bytemuck::bytes_of(&params),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+
+                let bind_group_layout =
+                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("volumetric_scatter_bgl"),
+                        entries: &[
+                            // binding 0: VolumetricParams uniform
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Uniform,
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                            // binding 1: LightBuffer storage (read)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                            // binding 2: froxel_grid storage (read_write)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 2,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Storage { read_only: false },
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                        ],
+                    });
+
+                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("volumetric_scatter_bg"),
+                    layout: &bind_group_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: params_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: light_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: froxel_buffer.as_entire_binding(),
+                        },
+                    ],
+                });
+
+                let pipeline_layout =
+                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("volumetric_scatter_layout"),
+                        bind_group_layouts: &[&bind_group_layout],
+                        push_constant_ranges: &[],
+                    });
+
+                let shader_source = scatter_shader_source();
+                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("volumetric_scatter_shader"),
+                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+                });
+
+                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some("volumetric_scatter_pipeline"),
+                    layout: Some(&pipeline_layout),
+                    module: &shader_module,
+                    entry_point: Some("cs_main"),
+                    compilation_options: Default::default(),
+                    cache: None,
                 });
 
                 let wg_x = grid_x.div_ceil(4);
                 let wg_y = grid_y.div_ceil(4);
                 let wg_z = grid_z.div_ceil(4);
 
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.dispatch_workgroups(wg_x, wg_y, wg_z);
+
                 tracing::trace!(
-                    "volumetric_scatter: dispatching {wg_x}x{wg_y}x{wg_z} workgroups \
+                    "volumetric_scatter: dispatched {wg_x}x{wg_y}x{wg_z} workgroups \
                      ({grid_x}x{grid_y}x{grid_z} froxels)"
                 );
-
-                let _ = (
-                    ctx,
-                    lb_id,
-                    fg_id,
-                    params_buffer,
-                    density,
-                    scattering,
-                    absorption,
-                );
-                // Full GPU dispatch would create bind group and pipeline here.
-                // Bind group: binding 0 = params uniform, binding 1 = light buffer,
-                //             binding 2 = froxel grid (read_write storage).
-                // Dispatch: ceil(grid_x/4) x ceil(grid_y/4) x ceil(grid_z/4).
             });
         });
 
@@ -144,7 +357,7 @@ impl RenderFeature for VolumetricFeature {
         graph.add_compute_pass("volumetric_integrate", |b| {
             b.read_buffer("froxel_grid");
             b.write_color("volumetric_result", wgpu::TextureFormat::Rgba16Float);
-            b.set_compute_execute(move |ctx, res| {
+            b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(&fg_id) = res.resource_names.get("froxel_grid") else {
                     tracing::warn!("volumetric_integrate: froxel_grid resource not found");
                     return;
@@ -153,30 +366,137 @@ impl RenderFeature for VolumetricFeature {
                     tracing::warn!("volumetric_integrate: volumetric_result resource not found");
                     return;
                 };
+                let Some(fg_handle) = res.allocations.buffer_handle(fg_id) else {
+                    tracing::warn!("volumetric_integrate: froxel_grid handle missing");
+                    return;
+                };
+                let Some(vr_handle) = res.allocations.texture_handle(vr_id) else {
+                    tracing::warn!("volumetric_integrate: volumetric_result handle missing");
+                    return;
+                };
+                let Ok(froxel_buffer) = res.buffers.get(fg_handle) else {
+                    tracing::warn!("volumetric_integrate: froxel buffer lookup failed");
+                    return;
+                };
+                let Ok(vr_view) = res.textures.view(vr_handle) else {
+                    tracing::warn!("volumetric_integrate: volumetric_result view failed");
+                    return;
+                };
 
                 let device = res.gpu.device();
+                let (proj, near, far) = active_camera_projection(world);
+                let inv_proj = proj.inverse();
 
-                // Uniform buffer for integration parameters (FroxelParams only).
-                let params_data = [0u8; 96]; // FroxelParams size
+                let params = IntegrateParamsGpu {
+                    froxel: FroxelParamsGpu {
+                        grid_size: [grid_x, grid_y, grid_z],
+                        near,
+                        far,
+                        _pad0: [0.0; 3],
+                        inv_proj: inv_proj.to_cols_array(),
+                        viewport_size: [vw as f32, vh as f32],
+                        _padding: [0.0; 2],
+                    },
+                };
                 let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("volumetric_integrate_params"),
-                    contents: &params_data,
+                    contents: bytemuck::bytes_of(&params),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+
+                let bind_group_layout =
+                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("volumetric_integrate_bgl"),
+                        entries: &[
+                            // binding 0: IntegrateParams uniform
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Uniform,
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                            // binding 1: froxel_grid storage (read)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                            // binding 2: volumetric_result storage texture (write)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 2,
+                                visibility: wgpu::ShaderStages::COMPUTE,
+                                ty: wgpu::BindingType::StorageTexture {
+                                    access: wgpu::StorageTextureAccess::WriteOnly,
+                                    format: wgpu::TextureFormat::Rgba16Float,
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                },
+                                count: None,
+                            },
+                        ],
+                    });
+
+                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("volumetric_integrate_bg"),
+                    layout: &bind_group_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: params_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: froxel_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::TextureView(vr_view),
+                        },
+                    ],
+                });
+
+                let pipeline_layout =
+                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("volumetric_integrate_layout"),
+                        bind_group_layouts: &[&bind_group_layout],
+                        push_constant_ranges: &[],
+                    });
+
+                let shader_source = integrate_shader_source();
+                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("volumetric_integrate_shader"),
+                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+                });
+
+                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some("volumetric_integrate_pipeline"),
+                    layout: Some(&pipeline_layout),
+                    module: &shader_module,
+                    entry_point: Some("cs_main"),
+                    compilation_options: Default::default(),
+                    cache: None,
                 });
 
                 let wg_x = vw.div_ceil(8);
                 let wg_y = vh.div_ceil(8);
 
+                let pass = ctx.wgpu_pass();
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &bind_group, &[]);
+                pass.dispatch_workgroups(wg_x, wg_y, 1);
+
                 tracing::trace!(
-                    "volumetric_integrate: dispatching {wg_x}x{wg_y} workgroups \
+                    "volumetric_integrate: dispatched {wg_x}x{wg_y} workgroups \
                      ({vw}x{vh} pixels)"
                 );
-
-                let _ = (ctx, fg_id, vr_id, params_buffer);
-                // Full GPU dispatch would create bind group and pipeline here.
-                // Bind group: binding 0 = params uniform, binding 1 = froxel grid (read),
-                //             binding 2 = output texture (storage write).
-                // Dispatch: ceil(vw/8) x ceil(vh/8) x 1.
             });
         });
     }
@@ -402,5 +722,14 @@ mod tests {
 
         // Verify both passes were added.
         assert!(graph.pass_count() >= 3); // light_cull + scatter + integrate
+    }
+
+    #[test]
+    fn gpu_uniform_layouts_match_wgsl() {
+        // Compile-time assertions are above; these runtime asserts pin the
+        // intent in case the const_asserts are ever removed.
+        assert_eq!(std::mem::size_of::<FroxelParamsGpu>(), 112);
+        assert_eq!(std::mem::size_of::<VolumetricParamsGpu>(), 128);
+        assert_eq!(std::mem::size_of::<IntegrateParamsGpu>(), 112);
     }
 }

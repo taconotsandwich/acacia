@@ -1,0 +1,18 @@
+---
+source: crates/acacia-material/tests/snapshot_god_rays.rs
+expression: "&serde_json::json!({\n    \"size\": [width, height], \"format\": \"Rgba16Float\",\n    \"luminance_stats_quantised_2dp\":\n    {\n        \"min\": quantise(min), \"max\": quantise(max), \"mean\": quantise(mean),\n        \"std_dev\": quantise(std_dev),\n    }, \"fnv1a_64_hex\": format!(\"{digest:016x}\"),\n})"
+---
+{
+  "fnv1a_64_hex": "42e903ec441de325",
+  "format": "Rgba16Float",
+  "luminance_stats_quantised_2dp": {
+    "max": 0.550000011920929,
+    "mean": 0.550000011920929,
+    "min": 0.550000011920929,
+    "std_dev": 0.0
+  },
+  "size": [
+    64,
+    64
+  ]
+}

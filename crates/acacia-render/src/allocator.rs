@@ -174,8 +174,14 @@ impl ResourceAllocations {
         }
     }
 
-    /// Release a single resource back to the pool or destroy it.
+    /// Release a single resource back to the pool or release its handle.
     /// Imported textures are not owned by the graph and are not released.
+    ///
+    /// Buffers are released via `release_handle` rather than `destroy` so
+    /// that bind groups recorded in the in-flight command encoder still
+    /// reference a live wgpu buffer at submit time. wgpu's internal ref
+    /// counting frees the buffer once all references drop (e.g. after the
+    /// frame submission completes).
     pub fn release(
         &mut self,
         res_id: VirtualResourceId,
@@ -194,7 +200,7 @@ impl ResourceAllocations {
                     }
                 }
                 PhysicalResource::Buffer(handle) => {
-                    let _ = buffers.destroy(handle);
+                    let _ = buffers.release_handle(handle);
                 }
                 PhysicalResource::Imported(_) => {
                     // Imported textures are not owned by the graph
@@ -203,7 +209,8 @@ impl ResourceAllocations {
         }
     }
 
-    /// Release all remaining pool-allocated resources back to the pool. Destroys buffers.
+    /// Release all remaining pool-allocated resources back to the pool.
+    /// Releases buffer handles via `release_handle` (see [`Self::release`]).
     /// This handles imported resources and any resources not yet released.
     pub fn release_all(self, pool: &mut TexturePool, buffers: &mut BufferStore) {
         for (_, physical) in self.map {
@@ -218,7 +225,7 @@ impl ResourceAllocations {
                     }
                 }
                 PhysicalResource::Buffer(handle) => {
-                    let _ = buffers.destroy(handle);
+                    let _ = buffers.release_handle(handle);
                 }
                 PhysicalResource::Imported(_) => {
                     // Imported textures are not owned by the graph

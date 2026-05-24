@@ -73,6 +73,21 @@ impl BufferStore {
         buffer.destroy();
         Ok(())
     }
+
+    /// Drop the slot-map entry for `handle` without calling
+    /// `wgpu::Buffer::destroy()` on the underlying buffer. The wgpu buffer
+    /// stays alive as long as any bind groups or command buffers reference
+    /// it via wgpu's internal reference counting, and is freed automatically
+    /// once those references are released.
+    ///
+    /// Used by the render graph allocator to release per-pass buffers
+    /// mid-frame: those buffers must remain valid until the frame's command
+    /// encoder is submitted, even though we no longer want to hand them out
+    /// via a `BufferHandle` lookup.
+    pub fn release_handle(&mut self, handle: BufferHandle) -> Result<(), GpuError> {
+        let _ = self.slots.remove(handle)?;
+        Ok(())
+    }
 }
 
 impl Default for BufferStore {
