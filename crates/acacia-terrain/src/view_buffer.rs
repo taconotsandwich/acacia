@@ -26,7 +26,7 @@
 
 use acacia_ecs::{GlobalTransform, World};
 use acacia_gpu::GpuDevice;
-use acacia_render::camera::{Camera, CameraRenderType};
+use acacia_render::camera::{Camera, CameraRenderType, Frustum};
 use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 
@@ -58,6 +58,27 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
     let uniform = active_camera_view_uniform(world).unwrap_or_else(ViewUniform::zeroed);
     gpu.queue()
         .write_buffer(&resources.view_buffer, 0, bytemuck::bytes_of(&uniform));
+}
+
+/// Build the view frustum of the highest-priority enabled `Base`
+/// camera. Returns `None` if no such camera exists; render-side
+/// callers interpret `None` as "no culling, draw everything" so
+/// headless / editor-without-camera environments behave the same
+/// as before frustum culling was wired in.
+pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
+    let mut best: Option<(i32, Frustum)> = None;
+    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+        if !camera.enabled || camera.render_type != CameraRenderType::Base {
+            return;
+        }
+        if best
+            .as_ref()
+            .is_none_or(|(priority, _)| camera.priority > *priority)
+        {
+            best = Some((camera.priority, camera.frustum(transform)));
+        }
+    });
+    best.map(|(_, frustum)| frustum)
 }
 
 /// Resolve the highest-priority enabled `Base` camera's world-space
@@ -293,6 +314,27 @@ mod tests {
         let mut world = World::new();
         // No GpuDevice, no TerrainRenderResources -> short-circuit.
         prepare_terrain_grid_meshes_system(&mut world);
+    }
+
+    #[test]
+    fn active_camera_frustum_returns_some_when_camera_present() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let e = world.spawn();
+        world.add_component(e, perspective_camera(0));
+        world.add_component(e, GlobalTransform::default());
+        let frustum = active_camera_frustum(&world).expect("frustum");
+        // The 6 planes should be normalised / non-zero.
+        for plane in &frustum.planes {
+            assert!(plane.length() > 0.0);
+        }
+    }
+
+    #[test]
+    fn active_camera_frustum_returns_none_without_camera() {
+        let mut world = World::new();
+        register_components(&mut world);
+        assert!(active_camera_frustum(&world).is_none());
     }
 
     #[test]

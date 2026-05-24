@@ -52,7 +52,7 @@ use crate::debug::TerrainDebugSettings;
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::pipeline::{RingUniform, TerrainFrameUniform};
 use crate::render_resources::TerrainRenderResources;
-use crate::view_buffer::active_camera_world_position;
+use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 
 /// Render-target attachment names used by the terrain features.
 /// Centralised here so a rename never drifts between the
@@ -202,6 +202,10 @@ fn draw_terrain_passes(
         device.limits().min_uniform_buffer_offset_alignment,
     );
     let camera_xz = camera_xz(world);
+    // Frustum is None when no Base camera exists (headless / test);
+    // the draw loop treats `None` as "don't cull" so the existing
+    // no-camera tests still pass.
+    let frustum = active_camera_frustum(world);
 
     let pipeline = match kind {
         TerrainPassKind::GBuffer => &resources.gbuffer_pipeline,
@@ -385,8 +389,28 @@ fn draw_terrain_passes(
         pass.set_bind_group(2, &texture_bg, &[]);
         pass.set_index_buffer(grid_mesh.index_buffer.slice(..), grid_mesh.index_format);
 
-        for ring_idx in 0..ring_count {
-            let dyn_offset = ring_idx * ring_aligned;
+        for (ring_idx, ring) in state.rings.iter().enumerate() {
+            // Frustum-cull rings whose bounding sphere is entirely
+            // outside the view. Bounding sphere centre = ring centre
+            // at the height-range midpoint; radius covers half the
+            // ring's XZ extent + the height-range half-extent so
+            // even tall terrain near a ring corner stays inside.
+            if let Some(ref frustum) = frustum {
+                let extent = ring.cell_scale * terrain.clipmap_base_resolution as f32;
+                let centre_x = terrain.world_origin_xz.x + ring.world_offset.x + extent * 0.5;
+                let centre_z = terrain.world_origin_xz.y + ring.world_offset.y + extent * 0.5;
+                let half_height = (terrain_data.height_range.1 - terrain_data.height_range.0) * 0.5;
+                let centre_y = (terrain_data.height_range.0 + terrain_data.height_range.1) * 0.5;
+                // Radius = sqrt(2) * half_extent_xz + half_height
+                // covers a corner-of-XZ-square + top-of-height case.
+                let half_extent_xz = extent * 0.5;
+                let radius = (half_extent_xz * std::f32::consts::SQRT_2) + half_height;
+                let centre = glam::Vec3::new(centre_x, centre_y, centre_z);
+                if !frustum.contains_sphere(centre, radius) {
+                    continue;
+                }
+            }
+            let dyn_offset = (ring_idx as u32) * ring_aligned;
             pass.set_bind_group(1, &frame_ring_bg, &[dyn_offset]);
             pass.draw_indexed(0..grid_mesh.index_count, 0, 0..1);
         }
