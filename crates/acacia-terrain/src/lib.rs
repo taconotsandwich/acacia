@@ -43,6 +43,7 @@ pub const MAX_GRID_AXIS: u32 = 1024;
 /// `level >= 32` would overflow the shift. The spec defaults to 6.
 pub const MAX_CLIPMAP_LEVELS: u32 = 16;
 
+pub mod authoring;
 pub mod blend;
 pub mod clipmap;
 pub mod components;
