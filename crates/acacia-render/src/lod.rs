@@ -7,7 +7,6 @@ use crate::components::MeshFilter;
 use crate::frame_target::FrameTarget;
 use crate::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_core::Entity;
-use std::sync::Once;
 
 /// Component storing the selected LOD level for an entity.
 #[derive(Debug, Clone, Copy, Component, Default, PartialEq, Eq)]
@@ -145,35 +144,15 @@ fn select_lod_level(
     (level, crossfade)
 }
 
-/// Fallback viewport height in pixels used when no [`FrameTarget`] resource is
-/// present at LOD-select time. Matches a common 1080p target so a missing
-/// frame target still produces sensible (if scale-incorrect) LOD output in
-/// degenerate setups (e.g. headless tests with no swap chain).
-const FALLBACK_VIEWPORT_HEIGHT: f32 = 1080.0;
-
-/// Emit the "no frame target, falling back to 1080p" warning at most once per
-/// process. Headless tests and bare ECS harnesses can legitimately omit the
-/// frame target and we don't want to spam stderr on every PreRender tick.
-fn warn_missing_frame_target_once() {
-    static WARN_ONCE: Once = Once::new();
-    WARN_ONCE.call_once(|| {
-        eprintln!(
-            "lod_select_system: no FrameTarget resource at PreRender; \
-             falling back to viewport height {FALLBACK_VIEWPORT_HEIGHT}px"
-        );
-    });
-}
-
 /// Resolve the pixel viewport height for a camera given the current frame
 /// target. Combines the camera's normalized viewport (after sanitization) with
 /// the frame target's pixel extent so split-screen cameras get an accurate
-/// height. Returns `None` when no frame target is available.
-fn camera_viewport_height(camera: &Camera, frame_target: Option<&FrameTarget>) -> Option<f32> {
-    let target = frame_target?;
+/// height.
+fn camera_viewport_height(camera: &Camera, frame_target: &FrameTarget) -> f32 {
     let rect = camera
         .viewport
-        .pixel_rect(target.width.max(1), target.height.max(1));
-    Some(rect.height.max(1) as f32)
+        .pixel_rect(frame_target.width.max(1), frame_target.height.max(1));
+    rect.height.max(1) as f32
 }
 
 /// LOD selection system. Runs in PreRender after frustum culling.
@@ -188,8 +167,9 @@ fn camera_viewport_height(camera: &Camera, frame_target: Option<&FrameTarget>) -
 /// for the current frame and no LOD components are written for them. The pixel
 /// viewport height is resolved from the active camera's normalized viewport
 /// applied to the [`FrameTarget`] resource; when no frame target is present
-/// (headless tests, bare ECS harnesses) the system emits a one-shot warning
-/// and falls back to [`FALLBACK_VIEWPORT_HEIGHT`].
+/// (headless tests, bare ECS harnesses) the system skips LOD selection
+/// entirely for the frame -- no [`LodIndex`] or [`LodCrossfade`] writes are
+/// produced.
 pub fn lod_select_system(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
     entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&LodIndex>)>,
@@ -198,6 +178,10 @@ pub fn lod_select_system(
     frame_target: Option<Res<'_, FrameTarget>>,
     mut commands: Commands<'_>,
 ) {
+    let Some(frame_target) = frame_target else {
+        return;
+    };
+
     let Some((camera, cam_transform)) = cameras
         .iter()
         .filter(|(c, _)| c.enabled)
@@ -212,14 +196,7 @@ pub fn lod_select_system(
     };
 
     let cam_pos = cam_transform.position;
-    let frame_target_ref = frame_target.as_deref();
-    let viewport_height = match camera_viewport_height(camera, frame_target_ref) {
-        Some(height) => height,
-        None => {
-            warn_missing_frame_target_once();
-            FALLBACK_VIEWPORT_HEIGHT
-        }
-    };
+    let viewport_height = camera_viewport_height(camera, &frame_target);
 
     for (entity, transform, mesh_filter, current) in entities.iter() {
         if !visibility.test(entity.index()) {
@@ -456,9 +433,11 @@ mod tests {
     fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
         use crate::camera::{Camera, Projection};
         use crate::components::MeshFilter;
+        use crate::frame_target::{FrameTarget, FrameTargetKind};
         use crate::visibility::VisibilityBitset;
         use acacia_core::AssetId;
         use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
+        use acacia_gpu::TextureHandle;
         use acacia_loader::Handle;
         use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
         use glam::{Quat, Vec3};
@@ -492,6 +471,13 @@ mod tests {
         world.register_component::<LodCrossfade>("LodCrossfade");
         world.insert_resource(VisibilityBitset::new());
         world.insert_resource(LodConfig::default());
+        world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            TextureHandle::PLACEHOLDER,
+            1920,
+            1080,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        ));
 
         let camera = world.spawn();
         world.add_component(
@@ -833,6 +819,34 @@ mod tests {
         assert!(
             world.get_component::<LodCrossfade>(entity).is_none(),
             "entity with not-yet-loaded mesh must not receive a LodCrossfade"
+        );
+    }
+
+    #[test]
+    fn lod_select_skips_when_no_frame_target() {
+        // Headless harnesses and bare ECS worlds may legitimately omit the
+        // FrameTarget resource (no swap chain attached). Without a real pixel
+        // viewport we cannot compute a meaningful screen-space radius, so the
+        // system must skip the frame entirely rather than guess at a stand-in
+        // viewport height. The visible LOD entity should NOT receive a
+        // LodIndex or LodCrossfade write.
+        use glam::Vec3;
+
+        let mut world = make_lod_world();
+        spawn_test_camera(&mut world);
+        let mesh = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
+        let entity = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), mesh, 3);
+
+        // Deliberately do NOT insert a FrameTarget resource.
+        run_lod_select(&mut world);
+
+        assert!(
+            world.get_component::<LodIndex>(entity).is_none(),
+            "no FrameTarget: LodIndex must not be written for the visible entity"
+        );
+        assert!(
+            world.get_component::<LodCrossfade>(entity).is_none(),
+            "no FrameTarget: LodCrossfade must not be written for the visible entity"
         );
     }
 }
