@@ -17,14 +17,18 @@
 //! - [`paint`]: the splatmap paint tool that targets a single material
 //!   layer and proportionally redistributes weight in the same RGBA
 //!   splatmap byte.
-//! - `hole`, `undo`: land in follow-up commits.
+//! - [`hole`]: hole-punch tool that toggles [`crate::hole_mask::HoleMask`]
+//!   bits inside the brush footprint.
+//! - `undo`: lands in the follow-up commit.
 
 pub mod brush;
+pub mod hole;
 pub mod paint;
 pub mod sculpt;
 
 pub use brush::{
     brush_intensity, BrushFalloff, BrushShape, TerrainBrush, MAX_CUSTOM_FALLOFF_SAMPLES,
 };
+pub use hole::{HoleAction, HoleTool};
 pub use paint::{PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
 pub use sculpt::{brush_texel_rect, FlattenTool, LowerTool, RaiseTool, SmoothTool, TerrainTool};
