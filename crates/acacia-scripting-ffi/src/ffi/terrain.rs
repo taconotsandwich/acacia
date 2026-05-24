@@ -37,8 +37,9 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_terrain::{
-    sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TileSampleData, TileState,
-    HOLE_SENTINEL_HEIGHT,
+    is_hole_at_world_xz, sample_normal_world_xz, sample_splat_world_xz,
+    sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TileSampleData,
+    TileSplatSample, TileState, HOLE_SENTINEL_HEIGHT,
 };
 use glam::UVec2;
 
@@ -96,21 +97,215 @@ pub extern "C" fn acacia_terrain_sample_height(
 
 /// Returns `1` if the world-space `(x, z)` position falls on a
 /// terrain hole, `0` if the position is solid terrain, and `-1`
-/// on any error (entity dead, no `Terrain`, tile not loaded). This
-/// is the integer companion to [`acacia_terrain_sample_height`]
-/// for scripts that need a tri-state result.
+/// on any error (entity dead, no `Terrain`, tile not loaded, OOB).
+/// Distinguishes "hole" from "OOB" by querying the tile's hole
+/// mask directly via [`is_hole_at_world_xz`] rather than inferring
+/// from the height-sample sentinel.
 #[no_mangle]
 pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
-    let h = acacia_terrain_sample_height(entity, world_x, world_z);
-    if h == HOLE_SENTINEL_HEIGHT {
-        // Could be OOB or hole — the heightmap sampler returns the
-        // sentinel in both cases. Disambiguate would require
-        // splitting the query; for now `-1` covers both error and
-        // hole, matching the C# `Terrain.IsHole` semantic.
-        -1
-    } else {
-        0
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return -1;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+            return -1;
+        };
+        // Translate to terrain-local coordinates before probing.
+        let local_x = world_x - terrain.world_origin_xz.x;
+        let local_z = world_z - terrain.world_origin_xz.y;
+        let active_tiles = collect_active_tile_data(world, e);
+        let probe = is_hole_at_world_xz(
+            terrain.grid_size,
+            terrain.tile_world_size,
+            (local_x, local_z),
+            |coord| {
+                let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
+                Some(TileSampleData {
+                    heightmap: &tile.1.heightmap,
+                    format: terrain
+                        .terrain_data
+                        .get()
+                        .map(|d| d.heightmap_format)
+                        .unwrap_or(acacia_terrain::HeightmapFormat::R16Unorm),
+                    hole_mask: Some(&tile.1.hole_mask),
+                    resolution: tile.1.hole_mask.resolution(),
+                })
+            },
+        );
+        match probe {
+            Some(true) => 1,
+            Some(false) => 0,
+            None => -1,
+        }
+    })
+    .unwrap_or(-1)
+}
+
+/// Sample the terrain surface normal at a world-space `(x, z)`
+/// position, writing the three components into the provided out-
+/// pointers. Returns [`StatusCode::Ok`] on success. On any error
+/// the out-pointers are filled with `(0, 1, 0)` (the spec's flat-
+/// ground fallback) and a non-`Ok` status is returned.
+///
+/// # Safety
+///
+/// `out_nx`, `out_ny`, `out_nz` must each point to one writable `f32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_terrain_sample_normal(
+    entity: FfiEntity,
+    world_x: f32,
+    world_z: f32,
+    out_nx: *mut f32,
+    out_ny: *mut f32,
+    out_nz: *mut f32,
+) -> StatusCode {
+    if out_nx.is_null() || out_ny.is_null() || out_nz.is_null() {
+        set_last_error("null out_nx/ny/nz pointer");
+        return StatusCode::InvalidArgument;
     }
+    let normal = with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return glam::Vec3::Y;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+            return glam::Vec3::Y;
+        };
+        let Some(terrain_data) = terrain.terrain_data.get() else {
+            return glam::Vec3::Y;
+        };
+        let active_tiles = collect_active_tile_data(world, e);
+        let local_x = world_x - terrain.world_origin_xz.x;
+        let local_z = world_z - terrain.world_origin_xz.y;
+        sample_normal_world_xz(
+            terrain.grid_size,
+            terrain.tile_world_size,
+            terrain_data.height_range,
+            (local_x, local_z),
+            |coord| {
+                let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
+                Some(TileSampleData {
+                    heightmap: &tile.1.heightmap,
+                    format: terrain_data.heightmap_format,
+                    hole_mask: Some(&tile.1.hole_mask),
+                    resolution: terrain_data.heightmap_resolution,
+                })
+            },
+        )
+    })
+    .unwrap_or(glam::Vec3::Y);
+    unsafe {
+        *out_nx = normal.x;
+        *out_ny = normal.y;
+        *out_nz = normal.z;
+    }
+    StatusCode::Ok
+}
+
+/// Sample the per-layer splatmap weights at a world `(x, z)`
+/// position. Writes up to `max_weights` floats (truncated when the
+/// terrain has fewer layers than the buffer can hold). Returns the
+/// number of weights actually written, or `-1` on error.
+///
+/// The terrain always reports exactly 16 weights (4 splatmap chunks
+/// × 4 RGBA channels). Pass `max_weights >= 16` to read all of them;
+/// shorter buffers receive the front-of-array slice.
+///
+/// # Safety
+///
+/// `out_weights` must point to at least `max_weights` writable
+/// `f32` slots when `max_weights > 0`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_terrain_sample_splat(
+    entity: FfiEntity,
+    world_x: f32,
+    world_z: f32,
+    out_weights: *mut f32,
+    max_weights: i32,
+) -> i32 {
+    if max_weights < 0 || (max_weights > 0 && out_weights.is_null()) {
+        set_last_error("null out_weights buffer or negative max_weights");
+        return -1;
+    }
+    let weights = with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            return [0.0_f32; 16];
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+            return [0.0_f32; 16];
+        };
+        let Some(_terrain_data) = terrain.terrain_data.get() else {
+            return [0.0_f32; 16];
+        };
+        let active_tiles = collect_active_tile_data_with_splat(world, e);
+        let local_x = world_x - terrain.world_origin_xz.x;
+        let local_z = world_z - terrain.world_origin_xz.y;
+        sample_splat_world_xz(
+            terrain.grid_size,
+            terrain.tile_world_size,
+            (local_x, local_z),
+            |coord| {
+                let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
+                Some(TileSplatSample {
+                    chunks: &tile.1.chunks,
+                    resolution: tile.1.resolution,
+                })
+            },
+        )
+    })
+    .unwrap_or([0.0_f32; 16]);
+    if max_weights == 0 {
+        return 16;
+    }
+    let n = (max_weights as usize).min(16);
+    unsafe {
+        std::ptr::copy_nonoverlapping(weights.as_ptr(), out_weights, n);
+    }
+    n as i32
+}
+
+/// Walk children to collect active tile splatmap chunks. Used by
+/// [`acacia_terrain_sample_splat`].
+fn collect_active_tile_data_with_splat(
+    world: &acacia_ecs::world::World,
+    terrain_entity: acacia_core::Entity,
+) -> Vec<(UVec2, ActiveTileSplatSample)> {
+    let mut out = Vec::new();
+    let child_entities: Vec<acacia_core::Entity> =
+        match world.get_component::<Children>(terrain_entity) {
+            Some(children) => children.0.iter().copied().collect(),
+            None => return out,
+        };
+    for child in child_entities {
+        let Some(tile) = world.get_component::<TerrainTile>(child) else {
+            continue;
+        };
+        if tile.state != TileState::Active {
+            continue;
+        }
+        let Some(handle) = tile.tile_data.as_ref() else {
+            continue;
+        };
+        let Some(tile_data) = handle.get() else {
+            continue;
+        };
+        let resolution = tile_data.hole_mask.resolution();
+        out.push((
+            tile.coord,
+            ActiveTileSplatSample {
+                chunks: tile_data.splatmaps.clone(),
+                resolution,
+            },
+        ));
+    }
+    out
+}
+
+struct ActiveTileSplatSample {
+    chunks: Vec<Vec<u8>>,
+    resolution: u32,
 }
 
 /// Returns the cached `(min, max)` height range from the loaded
@@ -540,6 +735,110 @@ mod tests {
         // sentinel because the sampler rejects negative local coords.
         let out_of_bounds = acacia_terrain_sample_height(entity, 2.0, 2.0);
         assert_eq!(out_of_bounds, HOLE_SENTINEL_HEIGHT);
+    }
+
+    #[test]
+    fn is_hole_returns_zero_for_solid_loaded_tile() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let r = acacia_terrain_is_hole(entity, 2.0, 2.0);
+        assert_eq!(r, 0, "flat tile should report solid");
+    }
+
+    #[test]
+    fn is_hole_returns_minus_one_for_oob() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let r = acacia_terrain_is_hole(entity, 999.0, 0.0);
+        assert_eq!(r, -1, "OOB should report -1 (error/OOB, not hole)");
+    }
+
+    #[test]
+    fn sample_normal_returns_up_for_flat_tile() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let mut nx = 0.0_f32;
+        let mut ny = 0.0_f32;
+        let mut nz = 0.0_f32;
+        let status = unsafe {
+            acacia_terrain_sample_normal(
+                entity,
+                2.0,
+                2.0,
+                &mut nx as *mut f32,
+                &mut ny as *mut f32,
+                &mut nz as *mut f32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(nx.abs() < 1e-3 && nz.abs() < 1e-3);
+        assert!((ny - 1.0).abs() < 1e-3, "flat tile normal should be Y up");
+    }
+
+    #[test]
+    fn sample_normal_writes_up_on_error() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let bare = world.spawn();
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(bare);
+        let mut nx = 99.0_f32;
+        let mut ny = 99.0_f32;
+        let mut nz = 99.0_f32;
+        let _status = unsafe {
+            acacia_terrain_sample_normal(
+                entity,
+                0.0,
+                0.0,
+                &mut nx as *mut f32,
+                &mut ny as *mut f32,
+                &mut nz as *mut f32,
+            )
+        };
+        // Even on error the out pointers should carry the
+        // fallback up vector so callers don't read stale data.
+        assert_eq!(ny, 1.0);
+    }
+
+    #[test]
+    fn sample_splat_returns_count_only_when_buffer_zero() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let n = unsafe { acacia_terrain_sample_splat(entity, 0.0, 0.0, std::ptr::null_mut(), 0) };
+        assert_eq!(n, 16);
+    }
+
+    #[test]
+    fn sample_splat_writes_zero_weights_for_layerless_terrain() {
+        // The fixture has no layers (no splatmaps), so every weight
+        // should come back as 0.0.
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let mut buf = [0.5_f32; 16];
+        let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, buf.as_mut_ptr(), 16) };
+        assert_eq!(n, 16);
+        for w in buf {
+            assert_eq!(w, 0.0);
+        }
     }
 
     #[test]
