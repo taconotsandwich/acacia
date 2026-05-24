@@ -172,6 +172,10 @@ impl SsaoPipelines {
 struct SsaoParamsGpu {
     inv_proj: [f32; 16],
     proj: [f32; 16],
+    // GBuffer normals are written in world space (see shaders/pbr/gbuffer.wgsl);
+    // the SSAO shader needs the view matrix to transform them into the
+    // view-space frame used by the hemisphere kernel dot product.
+    view: [f32; 16],
     radius: f32,
     bias: f32,
     sample_count: u32,
@@ -180,23 +184,29 @@ struct SsaoParamsGpu {
     _padding: [f32; 2],
 }
 
-fn active_camera_projection(world: &World) -> (Mat4, Mat4) {
-    let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
+fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
+    let mut selected: Option<(i32, Mat4, Mat4)> = None;
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled {
             return;
         }
         if selected
             .as_ref()
-            .is_some_and(|(priority, _)| *priority >= camera.priority)
+            .is_some_and(|(priority, _, _)| *priority >= camera.priority)
         {
             return;
         }
-        selected = Some((camera.priority, camera.projection_matrix()));
+        selected = Some((
+            camera.priority,
+            camera.projection_matrix(),
+            camera.view_matrix(transform),
+        ));
     });
 
-    let proj = selected.map(|(_, proj)| proj).unwrap_or(Mat4::IDENTITY);
-    (proj, proj.inverse())
+    let (proj, view) = selected
+        .map(|(_, p, v)| (p, v))
+        .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
+    (proj, proj.inverse(), view)
 }
 
 /// Ground Truth Ambient Occlusion render feature.
@@ -314,7 +324,7 @@ impl RenderFeature for SsaoFeature {
                 };
 
                 let device = res.gpu.device();
-                let (proj, inv_proj) = active_camera_projection(world);
+                let (proj, inv_proj, view) = active_camera_projection(world);
 
                 // Build (once) or fetch the cached SSAO pipelines. The kernel
                 // variant is the only pipeline determinant, so the bundle is
@@ -328,6 +338,7 @@ impl RenderFeature for SsaoFeature {
                 let params = SsaoParamsGpu {
                     inv_proj: inv_proj.to_cols_array(),
                     proj: proj.to_cols_array(),
+                    view: view.to_cols_array(),
                     radius,
                     bias,
                     sample_count,
@@ -598,10 +609,11 @@ mod tests {
         // Verify the GPU params struct has the expected size for uniform upload.
         assert_eq!(
             std::mem::size_of::<SsaoParamsGpu>(),
-            // 2 mat4x4 (64 bytes each) + 3 scalars (4 bytes each) + 1 padding +
-            // 2 vec2 (8 bytes each) = 128 + 16 + 16 = 160
-            160,
+            // 3 mat4x4 (64 bytes each) + 3 scalars (4 bytes each) + 1 padding +
+            // 2 vec2 (8 bytes each) = 192 + 16 + 16 = 224
+            224,
         );
+        assert_eq!(std::mem::size_of::<SsaoParamsGpu>() % 16, 0);
     }
 
     #[test]

@@ -31,7 +31,7 @@
 
 use std::sync::OnceLock;
 
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
@@ -423,7 +423,7 @@ fn ssr_uses_world_space_normals_with_camera_rotation() {
 
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let camera = world.spawn();
     world.add_component(
         camera,
@@ -445,7 +445,7 @@ fn ssr_uses_world_space_normals_with_camera_rotation() {
     let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_3);
     world.add_component(
         camera,
-        GlobalTransform {
+        GlobalTransform3D {
             position: glam::Vec3::ZERO,
             rotation,
             scale: glam::Vec3::ONE,

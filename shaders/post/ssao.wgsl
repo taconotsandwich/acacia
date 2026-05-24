@@ -6,6 +6,10 @@ const EPSILON: f32 = 1e-6;
 struct SsaoParams {
     inv_proj: mat4x4<f32>,
     proj: mat4x4<f32>,
+    // GBuffer normals are written in world space (see shaders/pbr/gbuffer.wgsl);
+    // the SSAO shader needs the view matrix to transform them into the
+    // view-space frame used by the hemisphere kernel dot product below.
+    view: mat4x4<f32>,
     radius: f32,
     bias: f32,
     sample_count: u32,
@@ -69,7 +73,12 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     let view_pos = reconstruct_view_pos(uv, depth);
-    let normal = normalize(textureLoad(normal_tex, full_coord, 0).xyz);
+    // GBuffer stores world-space normals (see shaders/pbr/gbuffer.wgsl), so
+    // transform into view-space for the hemisphere kernel dot product below.
+    // params.view is a rigid (rotation+translation) matrix, so the .xyz of
+    // (view * vec4(n, 0)) is the correctly rotated normal without scale.
+    let world_normal = normalize(textureLoad(normal_tex, full_coord, 0).xyz);
+    let normal = normalize((params.view * vec4<f32>(world_normal, 0.0)).xyz);
 
     // Noise-based rotation for temporal/spatial variation
     let noise = noise_rotation_angle(vec2<f32>(gid.xy));
