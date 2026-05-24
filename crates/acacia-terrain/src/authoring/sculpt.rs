@@ -126,6 +126,9 @@ impl TerrainTool for SmoothTool {
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect> {
+        if !dt.is_finite() || dt < 0.0 {
+            return None;
+        }
         let resolution = terrain.heightmap_resolution;
         let format = terrain.heightmap_format;
         let height_range = terrain.height_range;
@@ -134,10 +137,30 @@ impl TerrainTool for SmoothTool {
         if blend == 0.0 {
             return None;
         }
-        // Snapshot the heightmap before mutation so the neighbour
-        // average is computed off the original surface (writing in
-        // place would cascade across the rectangle).
-        let snapshot = tile_data.heightmap.clone();
+        // Snapshot ONLY the brush region (plus a 1-texel skirt for
+        // neighbour reads) instead of the entire tile. A 1025x1025
+        // R32Float tile is 4 MiB; a 16x16 sculpt stroke needs ~1 KiB
+        // — the old `tile_data.heightmap.clone()` allocated and freed
+        // 4 MiB per frame.
+        //
+        // The skirt expands by 1 on every side so the neighbour
+        // average inside the region can still read across the
+        // boundary. Texels outside the skirt fall back to direct
+        // reads from `tile_data.heightmap` (read-only — the writes
+        // never cross the region).
+        // The skirt is `region` expanded by 1 on every side and
+        // clipped to the grid. Every neighbour the smooth filter
+        // needs (each texel inside `region` reads its 8 immediate
+        // neighbours, which all lie in `skirt`) is covered, so the
+        // cropped snapshot is self-contained — no fallback to the
+        // live heightmap is needed and no borrow conflicts arise.
+        let skirt = expand_region_by_one(&region, resolution);
+        let snapshot = crate::authoring::undo::crop_heightmap(
+            &tile_data.heightmap,
+            resolution,
+            skirt,
+            format.bytes_per_texel(),
+        );
         for_each_texel_in_region(
             brush,
             hit_point,
@@ -151,16 +174,28 @@ impl TerrainTool for SmoothTool {
                     for dx in -1i32..=1 {
                         let nx = (x as i32) + dx;
                         let ny = (y as i32) + dy;
-                        if nx < 0 || ny < 0 || nx >= resolution as i32 || ny >= resolution as i32 {
+                        if nx < (skirt.x as i32)
+                            || ny < (skirt.y as i32)
+                            || nx >= (skirt.x_end() as i32)
+                            || ny >= (skirt.y_end() as i32)
+                        {
+                            // Grid edge — neighbour outside the
+                            // snapshot. The inner-region texels are
+                            // always at least 1 in from the
+                            // expanded skirt, so this branch only
+                            // fires when `region` already touched
+                            // the tile edge (skirt couldn't expand).
                             continue;
                         }
+                        let local_x = (nx as u32) - skirt.x;
+                        let local_y = (ny as u32) - skirt.y;
                         sum += sample_height_nearest(
                             &snapshot,
                             format,
-                            resolution,
+                            skirt.width,
                             height_range,
-                            nx as u32,
-                            ny as u32,
+                            local_x,
+                            local_y,
                         );
                         count += 1;
                     }
@@ -169,8 +204,14 @@ impl TerrainTool for SmoothTool {
                     return;
                 }
                 let average = sum / count as f32;
-                let current =
-                    sample_height_nearest(&snapshot, format, resolution, height_range, x, y);
+                let current = sample_height_nearest(
+                    &snapshot,
+                    format,
+                    skirt.width,
+                    height_range,
+                    x - skirt.x,
+                    y - skirt.y,
+                );
                 let target = current + (average - current) * blend * intensity;
                 write_height(
                     &mut tile_data.heightmap,
@@ -185,6 +226,20 @@ impl TerrainTool for SmoothTool {
         );
         Some(region)
     }
+}
+
+/// Expand `region` by one texel on every side, clipped to the
+/// `resolution × resolution` grid. Used by `SmoothTool` to read
+/// neighbours just outside the modified rectangle.
+fn expand_region_by_one(region: &TexelRect, resolution: u32) -> TexelRect {
+    if region.is_empty() {
+        return *region;
+    }
+    let x0 = region.x.saturating_sub(1);
+    let y0 = region.y.saturating_sub(1);
+    let x1 = region.x_end().saturating_add(1).min(resolution);
+    let y1 = region.y_end().saturating_add(1).min(resolution);
+    TexelRect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
 /// Pulls each vertex toward a target height sampled at the hit
@@ -207,6 +262,9 @@ impl TerrainTool for FlattenTool {
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect> {
+        if !dt.is_finite() || dt < 0.0 || !hit_point.y.is_finite() {
+            return None;
+        }
         let resolution = terrain.heightmap_resolution;
         let format = terrain.heightmap_format;
         let height_range = terrain.height_range;
@@ -260,6 +318,13 @@ fn apply_height_delta(
     dt: f32,
     sign: f32,
 ) -> Option<TexelRect> {
+    // Reject negative or non-finite `dt`. A negative `dt` would
+    // reverse Raise into Lower (and vice versa) silently — the
+    // schedule must never feed back a negative time delta but the
+    // tool stays defensive against it.
+    if !dt.is_finite() || dt < 0.0 {
+        return None;
+    }
     let resolution = terrain.heightmap_resolution;
     let format = terrain.heightmap_format;
     let height_range = terrain.height_range;
@@ -269,9 +334,12 @@ fn apply_height_delta(
         return None;
     }
     // Convert the per-tick height delta from "max height range per
-    // second" into world units. Without this normalisation a
-    // `height_range` of (0, 1000) would move at the same rate as
-    // (0, 1) — surprising for the editor user.
+    // second" into world units. Spec §8 "Sculpt Tools" defines
+    // `height += strength * falloff * dt`. The Rust path scales
+    // additionally by `(max - min)` so a terrain configured for
+    // (0, 1000 m) does not move 1000x faster than one for (0, 1 m)
+    // at the same strength — the unit user-facing strength always
+    // means "fraction of the terrain's height range per second".
     let world_per_unit = height_range.1 - height_range.0;
     let delta_unit = scale * world_per_unit;
     for_each_texel_in_region(
@@ -300,7 +368,10 @@ fn apply_height_delta(
 
 /// Compute the texel-space rectangle the brush footprint covers
 /// inside the given tile. Returns `None` when the brush does not
-/// overlap the tile.
+/// overlap the tile, including the cases where `hit_point` contains
+/// a non-finite component (a NaN cursor would otherwise produce a
+/// 1-pixel sliver at the tile origin via the implementation-defined
+/// `NaN as i32` cast).
 pub fn brush_texel_rect(
     brush: &TerrainBrush,
     hit_point: Vec3,
@@ -315,6 +386,9 @@ pub fn brush_texel_rect(
     {
         return None;
     }
+    if !hit_point.x.is_finite() || !hit_point.z.is_finite() {
+        return None;
+    }
     let tile_origin_world = Vec2::new(
         tile_coord.x as f32 * terrain.tile_world_size,
         tile_coord.y as f32 * terrain.tile_world_size,
@@ -325,6 +399,11 @@ pub fn brush_texel_rect(
     if texel_size <= 0.0 || !texel_size.is_finite() {
         return None;
     }
+    // `+ 1` slack: round-up to a texel boundary plus one extra row
+    // so a brush whose circumscribed rectangle lands on a fractional
+    // texel offset still covers every vertex its falloff would touch.
+    // Without the slack, the corner vertices of a brush whose radius
+    // is an exact integer multiple of `texel_size` are missed by 1.
     let half_extent_texels = (brush.radius / texel_size).ceil() as i32 + 1;
     let centre_texel_x = (local.x / texel_size).floor() as i32;
     let centre_texel_y = (local.y / texel_size).floor() as i32;

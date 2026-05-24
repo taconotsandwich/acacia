@@ -27,6 +27,7 @@ use crate::hole_mask::HoleMask;
 use crate::query::TileSampleData;
 use glam::UVec2;
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 use thiserror::Error;
 
 /// Default cap on the number of snapshots an [`UndoStack`] holds.
@@ -209,11 +210,15 @@ pub enum SnapshotError {
 /// Bounded undo/redo stack. Owns the [`TerrainEditSnapshot`] history
 /// and provides `undo`/`redo` operations that return the next
 /// snapshot the editor needs to apply.
+///
+/// Backed by `VecDeque` so eviction at capacity is O(1) — pushing a
+/// 65th snapshot onto a `capacity=64` stack drops the oldest entry
+/// without shifting the remaining 63 (potentially multi-MiB) entries.
 #[derive(Debug, Clone)]
 pub struct UndoStack {
     capacity: usize,
-    undo: Vec<TerrainEditSnapshot>,
-    redo: Vec<TerrainEditSnapshot>,
+    undo: VecDeque<TerrainEditSnapshot>,
+    redo: VecDeque<TerrainEditSnapshot>,
 }
 
 impl UndoStack {
@@ -228,8 +233,8 @@ impl UndoStack {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             capacity,
-            undo: Vec::new(),
-            redo: Vec::new(),
+            undo: VecDeque::new(),
+            redo: VecDeque::new(),
         }
     }
 
@@ -252,34 +257,35 @@ impl UndoStack {
     /// redo stack (the new edit invalidates any redo history). If
     /// the stack is at capacity, the oldest entry is evicted.
     ///
-    /// A `capacity` of zero makes this a no-op.
+    /// A `capacity` of zero makes this a no-op. Eviction is O(1)
+    /// via `VecDeque::pop_front`.
     pub fn push(&mut self, snapshot: TerrainEditSnapshot) {
         if self.capacity == 0 {
             return;
         }
         self.redo.clear();
         if self.undo.len() >= self.capacity {
-            self.undo.remove(0);
+            self.undo.pop_front();
         }
-        self.undo.push(snapshot);
+        self.undo.push_back(snapshot);
     }
 
     /// Pop the most recent undo entry and move it to the redo stack.
     /// Returns the snapshot the editor should restore (apply the
     /// `before` data). Returns `None` when the undo stack is empty.
     pub fn undo(&mut self) -> Option<&TerrainEditSnapshot> {
-        let snapshot = self.undo.pop()?;
-        self.redo.push(snapshot);
-        self.redo.last()
+        let snapshot = self.undo.pop_back()?;
+        self.redo.push_back(snapshot);
+        self.redo.back()
     }
 
     /// Pop the most recent redo entry and move it back to the undo
     /// stack. Returns the snapshot the editor should restore (apply
     /// the `after` data). Returns `None` when the redo stack is empty.
     pub fn redo(&mut self) -> Option<&TerrainEditSnapshot> {
-        let snapshot = self.redo.pop()?;
-        self.undo.push(snapshot);
-        self.undo.last()
+        let snapshot = self.redo.pop_back()?;
+        self.undo.push_back(snapshot);
+        self.undo.back()
     }
 
     /// Drop all history.

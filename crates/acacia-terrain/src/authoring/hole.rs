@@ -39,26 +39,30 @@ pub struct HoleTool {
     pub action: HoleAction,
     /// Per-vertex acceptance threshold in `[0.0, 1.0]`. A vertex is
     /// affected when its brush intensity is `>= threshold`. The
-    /// default `0.5` produces approximately the brush footprint;
-    /// lower values feather the edge, higher values shrink the
-    /// effective area.
+    /// default `0.0` lets the brush's own falloff curve decide the
+    /// footprint — that produces approximately the full brush
+    /// footprint with `BrushFalloff::Constant` and a soft-edged
+    /// circular footprint with `Smooth`/`Linear`. Raise the
+    /// threshold to shrink the affected area (useful for precise
+    /// poke-out of a single hole at the edge of an existing one).
     pub threshold: f32,
 }
 
 impl HoleTool {
-    /// Set tool with the default 0.5 threshold.
+    /// Set tool with the default 0.0 threshold (full brush
+    /// footprint).
     pub const fn set() -> Self {
         Self {
             action: HoleAction::Set,
-            threshold: 0.5,
+            threshold: 0.0,
         }
     }
 
-    /// Clear tool with the default 0.5 threshold.
+    /// Clear tool with the default 0.0 threshold.
     pub const fn clear() -> Self {
         Self {
             action: HoleAction::Clear,
-            threshold: 0.5,
+            threshold: 0.0,
         }
     }
 }
