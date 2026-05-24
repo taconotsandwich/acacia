@@ -35,8 +35,8 @@ use crate::components::{Terrain, TerrainTile, TexelRect, TileState};
 use crate::data::HeightmapFormat;
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::upload::{
-    upload_tile_heightmap, upload_tile_heightmap_rect, upload_tile_splatmap,
-    upload_tile_splatmap_rect,
+    upload_tile_heightmap, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
+    upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
 };
 
 /// ECS system that brings tile texture-array slots in sync with
@@ -279,31 +279,31 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             );
             continue;
         }
-        // Splatmap upload. The spec packs up to 4 splatmap chunks
-        // (4 layers each) per tile; iterate them.
+        // Splatmap upload. Up to 4 chunks per tile (16 layers
+        // total). The GPU storage reserves `SPLATMAP_CHUNKS_PER_TILE`
+        // array layers per tile slot so every chunk has a
+        // pre-allocated home.
         for (chunk_idx, chunk) in job.splatmaps.iter().enumerate() {
-            if chunk_idx > 0 {
-                // The current `TerrainGpuTextures` layout has one
-                // splatmap texture array slot per tile (=4
-                // channels = 4 layers). Multi-chunk uploads land
-                // when the texture-array layout is extended;
-                // until then, log and stop after the first chunk.
-                tracing::trace!(
-                    "upload_active_tiles_system: tile {:?} has {} splatmap chunks but only one \
-                     is currently uploaded; the rest will land with the multi-chunk slice",
+            if chunk_idx as u32 >= SPLATMAP_CHUNKS_PER_TILE {
+                tracing::warn!(
+                    "upload_active_tiles_system: tile {:?} has {} splatmap chunks, only {} \
+                     are uploaded (the rest are dropped per spec maximum)",
                     job.coord,
                     job.splatmaps.len(),
+                    SPLATMAP_CHUNKS_PER_TILE,
                 );
                 break;
             }
+            let chunk_idx = chunk_idx as u32;
             let splat_result = if let Some(rect) = job.dirty_region {
-                upload_tile_splatmap_rect(queue, textures, job.slot, rect, chunk)
+                upload_tile_splatmap_chunk_rect(queue, textures, job.slot, chunk_idx, rect, chunk)
             } else {
-                upload_tile_splatmap(queue, textures, job.slot, chunk)
+                upload_tile_splatmap_chunk(queue, textures, job.slot, chunk_idx, chunk)
             };
             if let Err(err) = splat_result {
                 tracing::warn!(
-                    "upload_active_tiles_system: splatmap upload failed for tile {:?}: {err}",
+                    "upload_active_tiles_system: splatmap upload (chunk {chunk_idx}) failed for \
+                     tile {:?}: {err}",
                     job.coord,
                 );
             }

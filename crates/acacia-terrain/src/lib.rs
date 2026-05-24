@@ -113,6 +113,10 @@ pub use tile_loader::{
     decompress_tile_if_wrapped, wrap_lz4, TerrainTileDataLoader, TileBlobError,
     LZ4_MAX_DECOMPRESSED_BYTES, LZ4_WRAPPER_MAGIC,
 };
+pub use upload::{
+    splatmap_layer_index, upload_tile_heightmap, upload_tile_heightmap_rect,
+    upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
+};
 pub use upload_system::upload_active_tiles_system;
 pub use view_buffer::prepare_terrain_view_uniform_system;
 

@@ -31,6 +31,21 @@ use wgpu::{
 use crate::components::TexelRect;
 use crate::data::HeightmapFormat;
 
+/// Spec §3 "Splatmap Format" maxima: 4 splatmap chunks per tile,
+/// each chunk packing 4 RGBA layer weights -> 16 material layers
+/// per terrain. The GPU storage reserves this many array layers
+/// per tile so every chunk has somewhere to land without
+/// reallocating.
+pub const SPLATMAP_CHUNKS_PER_TILE: u32 = 4;
+
+/// Compute the array-layer index for `(tile_slot, chunk_index)`.
+/// Chunk 0 of tile slot 5 lives at array layer 20; chunk 3 of
+/// slot 5 lives at layer 23. The shader's slot lookup multiplies
+/// by [`SPLATMAP_CHUNKS_PER_TILE`] and adds the chunk index.
+pub fn splatmap_layer_index(tile_slot: u32, chunk_index: u32) -> u32 {
+    tile_slot * SPLATMAP_CHUNKS_PER_TILE + chunk_index
+}
+
 /// GPU resources for a single terrain's tile texture arrays.
 ///
 /// The textures are sized at allocation time for the maximum number
@@ -115,12 +130,20 @@ pub fn allocate_terrain_textures(
         view_formats: &[],
     });
 
+    // Splatmap layout reserves 4 array layers per tile so a single
+    // terrain can carry the spec's maximum of 16 material layers
+    // (4 splatmap chunks * 4 RGBA channels). Tile T's chunks live
+    // in array layers `T * SPLATMAP_CHUNKS_PER_TILE ..
+    // T * SPLATMAP_CHUNKS_PER_TILE + 3`. The shader currently
+    // samples chunk 0 only; the upload system already writes every
+    // chunk so the data is GPU-resident and ready for the shader-
+    // side extension.
     let splatmap = device.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.splatmap"),
         size: Extent3d {
             width: alloc.splatmap_resolution,
             height: alloc.splatmap_resolution,
-            depth_or_array_layers: alloc.tile_capacity,
+            depth_or_array_layers: alloc.tile_capacity * SPLATMAP_CHUNKS_PER_TILE,
         },
         mip_level_count: 1,
         sample_count: 1,
@@ -305,12 +328,15 @@ pub fn upload_tile_heightmap_rect(
 }
 
 /// Upload only the rectangular sub-region `rect` of a tile's
-/// splatmap (RGBA8) into the splatmap array slot. See
-/// [`upload_tile_heightmap_rect`] for the row-slicing contract.
-pub fn upload_tile_splatmap_rect(
+/// splatmap chunk (RGBA8) into the splatmap array. With the
+/// multi-chunk layout, chunk 0 of slot N lives at array layer
+/// `splatmap_layer_index(N, 0)`. See [`upload_tile_heightmap_rect`]
+/// for the row-slicing contract.
+pub fn upload_tile_splatmap_chunk_rect(
     queue: &Queue,
     textures: &TerrainGpuTextures,
     slot: u32,
+    chunk_index: u32,
     rect: TexelRect,
     full_bytes: &[u8],
 ) -> Result<(), UploadError> {
@@ -318,6 +344,12 @@ pub fn upload_tile_splatmap_rect(
         return Err(UploadError::SlotOutOfRange {
             slot,
             capacity: textures.tile_capacity,
+        });
+    }
+    if chunk_index >= SPLATMAP_CHUNKS_PER_TILE {
+        return Err(UploadError::SlotOutOfRange {
+            slot: chunk_index,
+            capacity: SPLATMAP_CHUNKS_PER_TILE,
         });
     }
     let res = textures.splatmap_resolution;
@@ -336,6 +368,7 @@ pub fn upload_tile_splatmap_rect(
         return Ok(());
     }
     let packed = pack_rect_rows(full_bytes, res, 4, clipped);
+    let layer = splatmap_layer_index(slot, chunk_index);
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &textures.splatmap,
@@ -343,7 +376,7 @@ pub fn upload_tile_splatmap_rect(
             origin: wgpu::Origin3d {
                 x: clipped.x,
                 y: clipped.y,
-                z: slot,
+                z: layer,
             },
             aspect: wgpu::TextureAspect::All,
         },
@@ -360,6 +393,17 @@ pub fn upload_tile_splatmap_rect(
         },
     );
     Ok(())
+}
+
+/// Single-chunk wrapper for [`upload_tile_splatmap_chunk_rect`].
+pub fn upload_tile_splatmap_rect(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    rect: TexelRect,
+    full_bytes: &[u8],
+) -> Result<(), UploadError> {
+    upload_tile_splatmap_chunk_rect(queue, textures, slot, 0, rect, full_bytes)
 }
 
 /// Extract the `rect`-bounded rows from a row-major
@@ -385,17 +429,29 @@ fn pack_rect_rows(
     packed
 }
 
-/// Upload a single tile's splatmap (RGBA8) into the splatmap array slot.
-pub fn upload_tile_splatmap(
+/// Upload a single tile's splatmap chunk (RGBA8) into the splatmap
+/// array. With the multi-chunk layout (4 chunks per tile), chunk 0
+/// of tile slot N lives at array layer
+/// `splatmap_layer_index(N, 0)`. The legacy single-chunk call site
+/// is preserved by [`upload_tile_splatmap`] which delegates here
+/// with `chunk_index = 0`.
+pub fn upload_tile_splatmap_chunk(
     queue: &Queue,
     textures: &TerrainGpuTextures,
     slot: u32,
+    chunk_index: u32,
     bytes: &[u8],
 ) -> Result<(), UploadError> {
     if slot >= textures.tile_capacity {
         return Err(UploadError::SlotOutOfRange {
             slot,
             capacity: textures.tile_capacity,
+        });
+    }
+    if chunk_index >= SPLATMAP_CHUNKS_PER_TILE {
+        return Err(UploadError::SlotOutOfRange {
+            slot: chunk_index,
+            capacity: SPLATMAP_CHUNKS_PER_TILE,
         });
     }
     let res = textures.splatmap_resolution;
@@ -409,6 +465,7 @@ pub fn upload_tile_splatmap(
             actual: bytes.len(),
         });
     }
+    let layer = splatmap_layer_index(slot, chunk_index);
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
             texture: &textures.splatmap,
@@ -416,7 +473,7 @@ pub fn upload_tile_splatmap(
             origin: wgpu::Origin3d {
                 x: 0,
                 y: 0,
-                z: slot,
+                z: layer,
             },
             aspect: wgpu::TextureAspect::All,
         },
@@ -433,6 +490,17 @@ pub fn upload_tile_splatmap(
         },
     );
     Ok(())
+}
+
+/// Upload tile slot's first splatmap chunk (`chunk_index = 0`).
+/// Convenience wrapper for the legacy single-chunk path.
+pub fn upload_tile_splatmap(
+    queue: &Queue,
+    textures: &TerrainGpuTextures,
+    slot: u32,
+    bytes: &[u8],
+) -> Result<(), UploadError> {
+    upload_tile_splatmap_chunk(queue, textures, slot, 0, bytes)
 }
 
 fn heightmap_texture_format(format: HeightmapFormat) -> TextureFormat {
@@ -722,6 +790,60 @@ mod tests {
         let rect = TexelRect::new(1, 1, 2, 2);
         let packed = pack_rect_rows(&src, 4, 1, rect);
         assert_eq!(packed, vec![5, 6, 9, 10]);
+    }
+
+    #[test]
+    fn splatmap_layer_index_packs_chunks_per_tile() {
+        // Tile 0: layers 0, 1, 2, 3.
+        assert_eq!(splatmap_layer_index(0, 0), 0);
+        assert_eq!(splatmap_layer_index(0, 3), 3);
+        // Tile 1: layers 4, 5, 6, 7.
+        assert_eq!(splatmap_layer_index(1, 0), 4);
+        assert_eq!(splatmap_layer_index(1, 3), 7);
+        // Tile 5: layers 20, 21, 22, 23.
+        assert_eq!(splatmap_layer_index(5, 2), 22);
+    }
+
+    #[test]
+    fn splatmap_chunks_per_tile_matches_spec_maximum() {
+        // Spec §3 caps splatmap count at 4 chunks (16 layers).
+        assert_eq!(SPLATMAP_CHUNKS_PER_TILE, 4);
+    }
+
+    #[test]
+    fn upload_splatmap_chunk_writes_to_distinct_layers_on_real_adapter() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let textures = allocate_terrain_textures(&device, default_alloc_for(&device)).unwrap();
+        let bytes = vec![0x11u8; (33 * 33 * 4) as usize];
+        // All 4 chunks for slot 0 should succeed without overlapping.
+        for chunk_idx in 0..4 {
+            let result = upload_tile_splatmap_chunk(&queue, &textures, 0, chunk_idx, &bytes);
+            assert!(
+                result.is_ok(),
+                "chunk {chunk_idx} upload failed: {result:?}",
+            );
+        }
+    }
+
+    #[test]
+    fn upload_splatmap_chunk_rejects_index_past_chunks_per_tile() {
+        let Some((device, queue)) = try_device() else {
+            eprintln!("skipping (no adapter)");
+            return;
+        };
+        let textures = allocate_terrain_textures(&device, default_alloc_for(&device)).unwrap();
+        let bytes = vec![0u8; (33 * 33 * 4) as usize];
+        let err = upload_tile_splatmap_chunk(&queue, &textures, 0, 4, &bytes).unwrap_err();
+        match err {
+            UploadError::SlotOutOfRange { slot, capacity } => {
+                assert_eq!(slot, 4);
+                assert_eq!(capacity, SPLATMAP_CHUNKS_PER_TILE);
+            }
+            other => panic!("wrong error: {other:?}"),
+        }
     }
 
     #[test]
