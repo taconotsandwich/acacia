@@ -19,9 +19,21 @@ internal static class TimelineFfiAvailability
     {
         try
         {
-            // Probe for an export the timeline binders actually call: writing a position on
-            // an entity. If this symbol is reachable, the Transform binder's write path is
-            // walkable end-to-end.
+            // Prefer the registered FFI library when the test host bootstrapped one (typical
+            // dotnet test scenario where libacacia_runtime.dylib is on disk). Fall back to
+            // the main program handle for statically-linked engine builds where the symbols
+            // live in the host binary directly.
+            if (AcaciaFfiTestHost.RegisteredPath is { } path
+                && File.Exists(path))
+            {
+                IntPtr loaded = NativeLibrary.Load(path);
+                if (loaded != IntPtr.Zero
+                    && NativeLibrary.TryGetExport(loaded, "acacia_entity_set_position", out _))
+                {
+                    return true;
+                }
+            }
+
             IntPtr handle = NativeLibrary.GetMainProgramHandle();
             return NativeLibrary.TryGetExport(handle, "acacia_entity_set_position", out _);
         }

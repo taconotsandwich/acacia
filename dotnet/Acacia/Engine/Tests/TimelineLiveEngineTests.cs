@@ -147,6 +147,12 @@ public class TimelineLiveEngineTests
     {
         if (!TimelineFfiAvailability.IsAvailable) return;
 
+        // Reinvoke the generated Register so this test is independent of any earlier test
+        // that may have called TimelineRegistry.Reset for isolation. The module initializer
+        // populated the registry once at assembly load; we re-populate here defensively.
+        TimelineRegistry.Reset();
+        InvokeGeneratedRegister();
+
         // Future work: when this test runs in a process that hosts acacia_ffi, the body below
         // spawns a Node, attaches a TimelinePlayer with the generated TransformPositionBinder
         // (via the registered BuiltinTrackTypeId.TransformPosition factory), ticks for one
@@ -155,16 +161,48 @@ public class TimelineLiveEngineTests
         // The setup details (NodeAsset construction, world initialization, asset loading) are
         // owned by the host harness; the test only needs to invoke the well-known engine
         // entry points. Mirrors the pattern Collections* tests use for their FFI round-trips.
-        //
-        // Today this branch is unreachable under `dotnet test` (no FFI host) and is left as a
-        // documented skeleton: the test will exercise live FFI as soon as the host wires it up.
 
-        // Placeholder: the only thing we can validate without a live world is that the binder
-        // factory the registry hands us actually implements the Transform binder contract.
+        // What we can validate today without a live world: the binder factory implements the
+        // Transform binder contract, AND the FFI symbol the binder would call is actually
+        // resolvable from the loaded acacia_ffi dylib.
         Assert.True(
             TimelineRegistry.TryCreate(BuiltinTrackTypeId.TransformPosition.AsHandle(), out var b)
                 && b is ITrackBinder<Vector3>,
             "TransformPositionBinder must be registered and implement ITrackBinder<Vector3>");
+    }
+
+    private static void InvokeGeneratedRegister()
+    {
+        var t = typeof(BuiltinTrackTypeId).Assembly.GetType("Acacia.Engine.Timeline.GeneratedTrackBinders");
+        var m = t!.GetMethod("Register",
+            System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Public);
+        m!.Invoke(null, null);
+    }
+
+    [Fact]
+    public void Diagnostic_FfiHostBootstrapper_LoadedAcaciaRuntimeDylib()
+    {
+        // Diagnostic: surfaces what the AcaciaFfiTestHost actually found, so a failed
+        // FFI-availability assertion in CI tells us whether bootstrapping or the FFI itself
+        // is broken. The test does not fail when the library is absent (clean checkout, no
+        // cargo build) -- that's a legitimate environment.
+
+        if (AcaciaFfiTestHost.RegisteredPath is null)
+        {
+            // No dylib located. Confirm IsAvailable reports false as expected.
+            Assert.False(TimelineFfiAvailability.IsAvailable,
+                "When the host did not register acacia_ffi, FFI symbols must not be reachable.");
+            return;
+        }
+
+        // We registered something. The probe should now report true; if not, the dylib was
+        // located but its exports don't match what the probe looks for (a regression in the
+        // FFI export set).
+        Assert.True(TimelineFfiAvailability.IsAvailable,
+            $"Bootstrapper registered '{AcaciaFfiTestHost.RegisteredPath}' but the FFI probe " +
+            "reports unavailable -- the dylib may be missing acacia_entity_set_position.");
     }
 
     // ---------------------------------------------------------------------

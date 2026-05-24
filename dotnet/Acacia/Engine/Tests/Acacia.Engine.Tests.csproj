@@ -71,4 +71,26 @@
           SkipUnchangedFiles="true"
           Condition="'@(_AcaciaNetCdylibFiles)' != ''" />
   </Target>
+
+  <!--
+    Build the acacia-runtime cdylib before the test assembly so the FFI test host can find
+    libacacia_runtime at module load. Opt-out via:
+        dotnet test -p:SkipCargoBuildForTests=true
+    when the dylib is already up to date or the developer is iterating on C# only and does
+    not want to pay cargo's incremental-check cost.
+  -->
+  <PropertyGroup>
+    <CargoWorkspaceRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../'))</CargoWorkspaceRoot>
+    <CargoTargetDylib>$(CargoWorkspaceRoot)target/debug/libacacia_runtime.dylib</CargoTargetDylib>
+  </PropertyGroup>
+  <Target Name="BuildAcaciaRuntimeCdylib"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(SkipCargoBuildForTests)' != 'true'">
+    <Message Importance="normal"
+             Text="Building acacia-runtime cdylib for FFI test host (skip with -p:SkipCargoBuildForTests=true)" />
+    <Exec Command="cargo build -p acacia-runtime --lib"
+          WorkingDirectory="$(CargoWorkspaceRoot)"
+          ContinueOnError="true"
+          IgnoreExitCode="true" />
+  </Target>
 </Project>
