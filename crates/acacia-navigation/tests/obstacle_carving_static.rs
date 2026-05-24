@@ -8,7 +8,7 @@
 
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{NavBvh, NavigationWorld};
+use acacia_navigation::{NavBvh, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 /// Build a flat NxN quad grid on the XZ plane with each cell 1m square.
@@ -85,7 +85,7 @@ fn carved_navmesh_has_no_walkable_area_inside_box_obstacle() {
     // sample_position from the obstacle center must snap to a polygon
     // outside the obstacle interior.
     let footprint = box_footprint(5.0, 5.0, 1.0);
-    nav.recarve(0, &[footprint.clone()]);
+    nav.recarve(0, &[ObstacleVolume::unbounded(footprint.clone())]);
 
     assert!(
         nav.is_carved(0),
@@ -100,23 +100,51 @@ fn carved_navmesh_has_no_walkable_area_inside_box_obstacle() {
         base_poly_count
     );
 
-    // Any nearest-polygon projection from inside the obstacle must land
-    // outside the obstacle footprint.
+    // Any nearest-polygon projection from inside the obstacle must NOT
+    // land in the strict interior of the obstacle footprint. With
+    // boundary retriangulation the carved boundary tracks the obstacle
+    // silhouette exactly, so the nearest projection can sit on the
+    // boundary itself -- that's tighter than pure removal, not a
+    // regression.
     let hit = nav
         .sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, 0)
         .expect("sample_position must find a polygon");
-    let inside = point_in_polygon_2d(&footprint, Vec2::new(hit.position.x, hit.position.z));
+    let strict_inside =
+        point_strictly_inside_polygon_2d(&footprint, Vec2::new(hit.position.x, hit.position.z));
     assert!(
-        !inside,
-        "sample_position from obstacle center landed inside the footprint at {:?}",
+        !strict_inside,
+        "sample_position from obstacle center landed in obstacle interior at {:?}",
         hit.position
     );
 }
 
-fn point_in_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
+/// Strict point-in-polygon test that treats boundary points as
+/// OUTSIDE. Use for assertions about the carved navmesh -- vertices
+/// produced by retriangulation may sit exactly on the obstacle
+/// silhouette.
+fn point_strictly_inside_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
     let n = verts.len();
     if n < 3 {
         return false;
+    }
+    // First check if the point is on the boundary -- distance to any edge
+    // less than `eps`. Boundary points are excluded.
+    let eps = 1e-3_f32;
+    for i in 0..n {
+        let a = verts[i];
+        let b = verts[(i + 1) % n];
+        let ab = b - a;
+        let ap = p - a;
+        let len_sq = ab.length_squared();
+        if len_sq < 1e-12 {
+            continue;
+        }
+        let t = (ap.x * ab.x + ap.y * ab.y) / len_sq;
+        let t = t.clamp(0.0, 1.0);
+        let proj = a + ab * t;
+        if (p - proj).length() < eps {
+            return false;
+        }
     }
     let (px, py) = (p.x, p.y);
     let mut inside = false;
@@ -142,7 +170,7 @@ fn carved_navmesh_still_reachable_around_obstacle() {
     // Carve out the 2x2 center obstacle; agents should still be able to
     // walk around it from one corner to the other.
     let footprint = box_footprint(5.0, 5.0, 1.0);
-    nav.recarve(0, &[footprint]);
+    nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
 
     assert!(
         nav.is_reachable(Vec3::new(1.0, 0.0, 1.0), Vec3::new(9.0, 0.0, 9.0), 0),
@@ -164,7 +192,7 @@ fn clearing_carved_restores_base_navmesh() {
 
     // First carve removes the center.
     let footprint = box_footprint(5.0, 5.0, 1.0);
-    nav.recarve(0, &[footprint]);
+    nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     assert!(nav.is_carved(0));
     let carved_poly_count = nav
         .get_query(0)
@@ -202,7 +230,10 @@ fn empty_obstacle_list_clears_existing_carved_variant() {
     // as restoring the base mesh.
     let mut nav = NavigationWorld::new();
     nav.load_navmesh(0, flat_quad_grid(8));
-    nav.recarve(0, &[box_footprint(4.0, 4.0, 1.0)]);
+    nav.recarve(
+        0,
+        &[ObstacleVolume::unbounded(box_footprint(4.0, 4.0, 1.0))],
+    );
     assert!(nav.is_carved(0));
 
     nav.recarve(0, &[]);
@@ -215,7 +246,10 @@ fn recarve_replaces_previous_carved_variant() {
     nav.load_navmesh(0, flat_quad_grid(10));
 
     // First carve at (5, 5).
-    nav.recarve(0, &[box_footprint(5.0, 5.0, 1.0)]);
+    nav.recarve(
+        0,
+        &[ObstacleVolume::unbounded(box_footprint(5.0, 5.0, 1.0))],
+    );
     let first_count = nav
         .get_query(0)
         .expect("query for type 0")
@@ -232,7 +266,7 @@ fn recarve_replaces_previous_carved_variant() {
     // (the (5,5) area is no longer carved out, so the original polygon
     // becomes reachable again, while (2,2) becomes the hole).
     let second_footprint = box_footprint(2.0, 2.0, 1.0);
-    nav.recarve(0, &[second_footprint.clone()]);
+    nav.recarve(0, &[ObstacleVolume::unbounded(second_footprint.clone())]);
     let second_count = nav
         .get_query(0)
         .expect("query for type 0")
@@ -245,17 +279,19 @@ fn recarve_replaces_previous_carved_variant() {
     );
 
     // (2,2) is now inside the carved-out region; nearest projection must
-    // land outside the second obstacle's footprint.
+    // not land in the strict interior of the second obstacle's
+    // footprint. Boundary touches are allowed (retriangulation snaps
+    // exactly onto the obstacle silhouette).
     let second_hit = nav
         .sample_position(Vec3::new(2.0, 0.0, 2.0), 5.0, 0)
         .expect("sample_position on second carve");
-    let second_inside = point_in_polygon_2d(
+    let second_inside = point_strictly_inside_polygon_2d(
         &second_footprint,
         Vec2::new(second_hit.position.x, second_hit.position.z),
     );
     assert!(
         !second_inside,
-        "sample on second obstacle should land outside its footprint, got {:?}",
+        "sample on second obstacle should land outside its interior, got {:?}",
         second_hit.position
     );
     // And (5,5) should now snap back to the polygon that was previously

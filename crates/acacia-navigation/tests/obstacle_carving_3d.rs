@@ -141,18 +141,58 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
         y_min: -1.0,
         y_max: 1.0,
     };
-    nav.recarve_with_volumes(0, &[obstacle]);
+    nav.recarve(0, &[obstacle]);
 
     let carved = nav.get_query(0).unwrap().navmesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
 
-    assert!(
-        carved_ground < base_ground,
-        "ground-floor obstacle must remove at least one ground-floor polygon (carved {}, base {})",
-        carved_ground,
-        base_ground,
+    // With boundary retriangulation the ground floor's polygon count
+    // may grow (slabs around the obstacle) rather than shrink, so we
+    // assert behavior rather than count: the obstacle interior must
+    // contain no kept polygons.
+    assert_ne!(
+        carved_ground, base_ground,
+        "ground floor must be perturbed (carved {}, base {})",
+        carved_ground, base_ground
     );
+    let probe = Vec2::new(1.5, 1.5);
+    for poly in carved.polygons() {
+        let mut sum_y = 0.0_f32;
+        let mut nc = 0_usize;
+        for slot in 0..poly.vertex_count.min(6) as usize {
+            let vi = poly.vertex_indices[slot];
+            if vi == NavMeshPolygon::SENTINEL {
+                continue;
+            }
+            if let Some(v) = carved.vertices().get(vi as usize) {
+                sum_y += v.y;
+                nc += 1;
+            }
+        }
+        if nc == 0 {
+            continue;
+        }
+        let avg_y = sum_y / nc as f32;
+        if (avg_y - 0.0).abs() > 0.5 {
+            continue;
+        }
+        // Build the polygon's XZ projection and test the probe point.
+        let mut xz: Vec<Vec2> = Vec::new();
+        for slot in 0..poly.vertex_count.min(6) as usize {
+            let vi = poly.vertex_indices[slot];
+            if vi == NavMeshPolygon::SENTINEL {
+                continue;
+            }
+            if let Some(v) = carved.vertices().get(vi as usize) {
+                xz.push(Vec2::new(v.x, v.z));
+            }
+        }
+        assert!(
+            !point_in_polygon_2d(&xz, probe),
+            "ground-floor kept polygon contains the obstacle center"
+        );
+    }
     assert_eq!(
         carved_upper, base_upper,
         "upper floor must be untouched (carved {}, base {})",
@@ -176,23 +216,64 @@ fn tall_column_obstacle_carves_both_floors() {
         y_min: -0.5,
         y_max: 5.5,
     };
-    nav.recarve_with_volumes(0, &[column]);
+    nav.recarve(0, &[column]);
 
     let carved = nav.get_query(0).unwrap().navmesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
-    assert!(
-        carved_ground < base_ground,
-        "ground floor should be carved by tall column (carved {}, base {})",
-        carved_ground,
-        base_ground
+    // With boundary retriangulation each floor's polygon count may
+    // grow (slabs around the obstacle). Assert the carve perturbed
+    // both floors, then verify the obstacle interior contains no kept
+    // polygon on either floor.
+    assert_ne!(
+        carved_ground, base_ground,
+        "ground floor should be perturbed by tall column (carved {}, base {})",
+        carved_ground, base_ground
     );
-    assert!(
-        carved_upper < base_upper,
-        "upper floor should be carved by tall column (carved {}, base {})",
-        carved_upper,
-        base_upper
+    assert_ne!(
+        carved_upper, base_upper,
+        "upper floor should be perturbed by tall column (carved {}, base {})",
+        carved_upper, base_upper
     );
+    let probe = Vec2::new(1.5, 1.5);
+    for poly in carved.polygons() {
+        let mut xz: Vec<Vec2> = Vec::new();
+        for slot in 0..poly.vertex_count.min(6) as usize {
+            let vi = poly.vertex_indices[slot];
+            if vi == NavMeshPolygon::SENTINEL {
+                continue;
+            }
+            if let Some(v) = carved.vertices().get(vi as usize) {
+                xz.push(Vec2::new(v.x, v.z));
+            }
+        }
+        assert!(
+            !point_in_polygon_2d(&xz, probe),
+            "kept polygon contains obstacle column center"
+        );
+    }
+}
+
+/// Test helper: even-odd point-in-polygon test in the XZ plane.
+fn point_in_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
+    let n = verts.len();
+    if n < 3 {
+        return false;
+    }
+    let (px, py) = (p.x, p.y);
+    let mut inside = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let (xi, yi) = (verts[i].x, verts[i].y);
+        let (xj, yj) = (verts[j].x, verts[j].y);
+        let intersects =
+            ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-30) + xi);
+        if intersects {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
 }
 
 #[test]
@@ -211,7 +292,7 @@ fn obstacle_above_navmesh_does_not_carve() {
         y_min: 9.5,
         y_max: 10.5,
     };
-    nav.recarve_with_volumes(0, &[floating]);
+    nav.recarve(0, &[floating]);
 
     let carved = nav.get_query(0).unwrap().navmesh();
     let carved_ground = polygons_at_floor(carved, 0.0);

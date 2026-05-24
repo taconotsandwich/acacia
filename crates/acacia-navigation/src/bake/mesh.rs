@@ -393,7 +393,7 @@ fn polygon_is_convex_xz(indices: &[u32], verts: &[Vec3]) -> bool {
 // Adjacency
 // ---------------------------------------------------------------------------
 
-fn build_adjacency(polygons: &mut [NavMeshPolygon]) {
+pub(crate) fn build_adjacency(polygons: &mut [NavMeshPolygon]) {
     // Map (low, high) vertex-index pair -> (poly_index, edge_index). When a
     // second polygon hits the same edge, wire both up as neighbors.
     let mut edge_map: HashMap<(u32, u32), (u32, u8)> = HashMap::new();
