@@ -49,6 +49,7 @@ pub mod data;
 pub mod hole_mask;
 pub mod layer;
 pub mod loader;
+pub mod physics;
 pub mod pipeline;
 pub mod query;
 pub mod stored;
@@ -62,6 +63,10 @@ pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 pub use loader::TerrainDataLoader;
+pub use physics::{
+    create_terrain_collider, sync_terrain_colliders_system, tile_collider_origin, TerrainCollider,
+    HOLE_SENTINEL_HEIGHT,
+};
 pub use query::{sample_height_bilinear, sample_height_nearest, sample_normal_central_difference};
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 pub use streaming::{

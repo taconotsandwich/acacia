@@ -9,6 +9,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
+acacia-physics = { path = "../acacia-physics" }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true

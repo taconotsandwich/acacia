@@ -1,0 +1,418 @@
+//! Terrain physics collider integration.
+//!
+//! Spec the design notes §7 ("Physics Integration"). Per active tile,
+//! the streaming system maintains a heightfield collider in the
+//! physics world. Holes (per the tile's [`HoleMask`]) are encoded as
+//! the [`HOLE_SENTINEL_HEIGHT`] value, which Rapier interprets as
+//! "no collision at this vertex".
+//!
+//! Slice 6 lands:
+//!
+//! - [`TerrainCollider`]: marker component placed on a [`TerrainTile`]
+//!   entity once its collider is in the physics world. Replaces the
+//!   spec's `rapier3d::ColliderHandle` field with a typed marker —
+//!   the actual `Collider` is the existing
+//!   [`acacia_physics::Collider`] component on the same entity, so
+//!   the standard `acacia-physics` insert/remove plumbing handles
+//!   collider lifecycle.
+//! - [`create_terrain_collider`]: pure function turning a
+//!   [`TerrainTileData`] + parent terrain geometry into a
+//!   [`Collider::Heightfield`]. Decodes the tile's heightmap blob
+//!   (R16Unorm or R32Float), reshapes into Rapier's row-major
+//!   `Vec<Vec<f32>>`, and substitutes [`HOLE_SENTINEL_HEIGHT`] for
+//!   any vertex flagged in the hole mask.
+//! - [`sync_terrain_colliders_system`]: ECS system. For every
+//!   `TerrainTile` whose state is `Active`, ensures it carries a
+//!   [`acacia_physics::Collider::Heightfield`] + [`TerrainCollider`]
+//!   marker. For tiles whose state transitions away from `Active`,
+//!   removes both.
+//!
+//! Phase Gate failure-mode "Rapier collider for hole-only tile"
+//! (spec §15 line 1909) is exercised by the
+//! `all_holes_produces_all_sentinel_heights_without_panic` test.
+
+use acacia_core::Entity;
+use acacia_ecs::world::World;
+use acacia_ecs::Component;
+use acacia_physics::Collider;
+use glam::{UVec2, Vec3};
+use serde::{Deserialize, Serialize};
+
+use crate::components::{Terrain, TerrainTile, TileState};
+use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+use crate::query::sample_height_nearest;
+
+/// Sentinel height value substituted for hole vertices. Rapier treats
+/// any vertex at this value as non-collidable, matching the spec's
+/// §7 "Collision Resolution" guidance ("hole vertices are set to a
+/// sentinel height in the Rapier `HeightField`").
+pub const HOLE_SENTINEL_HEIGHT: f32 = f32::MIN;
+
+/// Marker placed on a tile entity once its physics collider is live.
+///
+/// The spec models this as carrying a `rapier3d::ColliderHandle`
+/// directly; we delegate handle storage to the existing
+/// [`acacia_physics::Collider`] component on the same entity, so this
+/// type is a zero-sized marker. Presence of the marker means "this
+/// tile's collider has been registered in the physics world"; the
+/// streaming/physics sync system uses it to detect first-time
+/// collider insertion vs. dirty re-uploads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
+pub struct TerrainCollider;
+
+/// Build a [`Collider::Heightfield`] from a tile's heightmap + hole
+/// mask. The resulting collider sits at the tile's world-XZ origin
+/// and extends `tile_world_size` metres on each side; Y heights are
+/// world units (already remapped from R16Unorm via `height_range`).
+///
+/// Hole vertices are substituted with [`HOLE_SENTINEL_HEIGHT`] per
+/// spec §7 so they remove themselves from collision tests.
+///
+/// The tile's resolution is guaranteed `>= 1` because every legal
+/// `TerrainTileData` carries a `HoleMask` constructed via
+/// `HoleMask::new` / `try_new` / `from_packed`, all of which bound
+/// resolution to `1..=MAX_RESOLUTION`. The zero-resolution
+/// defensive branch was removed in the slice-6 review pass after the
+/// reviewer flagged it as dead code.
+pub fn create_terrain_collider(
+    tile: &TerrainTileData,
+    tile_world_size: f32,
+    height_range: (f32, f32),
+    format: HeightmapFormat,
+) -> Collider {
+    let heights = decode_height_grid(tile, format, height_range);
+    // Rapier scales the heightfield by `scale.x / (cols - 1)` on X and
+    // `scale.z / (rows - 1)` on Z; supplying `tile_world_size` for
+    // both axes gives the spec's "tile_world_size metres per tile
+    // edge" mapping with Y in raw world units (scale.y = 1.0).
+    Collider::heightfield(heights, Vec3::new(tile_world_size, 1.0, tile_world_size))
+}
+
+/// Decode the tile's heightmap blob into a row-major `Vec<Vec<f32>>`
+/// the `Collider::Heightfield` shape expects. Hole vertices become
+/// [`HOLE_SENTINEL_HEIGHT`].
+///
+/// Defensive against short / malformed payloads: any out-of-range
+/// read falls back to the height-range minimum (or sentinel for
+/// holes), mirroring [`crate::query::sample_height_nearest`].
+fn decode_height_grid(
+    tile: &TerrainTileData,
+    format: HeightmapFormat,
+    height_range: (f32, f32),
+) -> Vec<Vec<f32>> {
+    let resolution = tile.hole_mask.resolution();
+    let res = resolution as usize;
+    let mut rows = Vec::with_capacity(res);
+    for y in 0..resolution {
+        let mut row = Vec::with_capacity(res);
+        for x in 0..resolution {
+            let is_hole = tile.hole_mask.is_hole(x, y).unwrap_or(false);
+            if is_hole {
+                row.push(HOLE_SENTINEL_HEIGHT);
+            } else {
+                row.push(sample_height_nearest(
+                    &tile.heightmap,
+                    format,
+                    resolution,
+                    height_range,
+                    x,
+                    y,
+                ));
+            }
+        }
+        rows.push(row);
+    }
+    rows
+}
+
+/// ECS sync system: for each `TerrainTile` whose state is `Active`,
+/// ensure a `Collider::Heightfield` + `TerrainCollider` marker are
+/// present. For tiles whose state is anything else, remove both.
+///
+/// The system needs the parent [`Terrain`] component to pick up the
+/// `tile_world_size`. The tile's [`TerrainTileData`] is read from the
+/// `tile_data` handle on the [`TerrainTile`] component — the system
+/// is a no-op for tiles whose handle has no loaded data yet (e.g. a
+/// tile in `Loaded` state that the upload system hasn't promoted to
+/// `Active`).
+pub fn sync_terrain_colliders_system(world: &mut World) {
+    let work = collect_collider_work(world);
+    for action in work {
+        apply_collider_action(world, action);
+    }
+}
+
+struct ColliderAction {
+    entity: Entity,
+    kind: ColliderActionKind,
+}
+
+enum ColliderActionKind {
+    Insert(Collider),
+    Remove,
+}
+
+fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
+    let mut work = Vec::new();
+    let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(tile_tid) {
+            continue;
+        }
+        for entity in table.entities() {
+            let Some(tile) = world.get_component::<TerrainTile>(*entity) else {
+                continue;
+            };
+            let has_marker = world.get_component::<TerrainCollider>(*entity).is_some();
+            let should_have_collider = tile.state == TileState::Active;
+            if should_have_collider && !has_marker {
+                if let Some(collider) = build_collider_for_tile(world, *entity, tile) {
+                    work.push(ColliderAction {
+                        entity: *entity,
+                        kind: ColliderActionKind::Insert(collider),
+                    });
+                }
+            } else if !should_have_collider && has_marker {
+                work.push(ColliderAction {
+                    entity: *entity,
+                    kind: ColliderActionKind::Remove,
+                });
+            }
+        }
+    }
+    work
+}
+
+fn build_collider_for_tile(
+    world: &World,
+    tile_entity: Entity,
+    tile: &TerrainTile,
+) -> Option<Collider> {
+    // Walk up to the parent Terrain to get tile_world_size + format.
+    let parent_entity = world
+        .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
+        .map(|p| p.0)?;
+    let terrain = world.get_component::<Terrain>(parent_entity)?;
+    let terrain_data = terrain.terrain_data.get()?;
+    let tile_data = tile.tile_data.as_ref().and_then(|h| h.get())?;
+    let _ = (tile, terrain);
+    Some(create_terrain_collider_from_arcs(&tile_data, &terrain_data))
+}
+
+fn create_terrain_collider_from_arcs(
+    tile_data: &TerrainTileData,
+    terrain_data: &TerrainData,
+) -> Collider {
+    create_terrain_collider(
+        tile_data,
+        terrain_data.tile_world_size,
+        terrain_data.height_range,
+        terrain_data.heightmap_format,
+    )
+}
+
+fn apply_collider_action(world: &mut World, action: ColliderAction) {
+    match action.kind {
+        ColliderActionKind::Insert(collider) => {
+            world.add_component(action.entity, collider);
+            world.add_component(action.entity, TerrainCollider);
+        }
+        ColliderActionKind::Remove => {
+            let _ = world.remove_component::<Collider>(action.entity);
+            let _ = world.remove_component::<TerrainCollider>(action.entity);
+        }
+    }
+}
+
+/// Convenience: world-space XZ origin (the `(0, 0)` corner) of a tile.
+/// The collider expects to be transformed by this position; the
+/// physics-sync system / node-tree system places a `LocalTransform`
+/// on the tile entity using this value.
+pub fn tile_collider_origin(coord: UVec2, tile_world_size: f32) -> Vec3 {
+    Vec3::new(
+        coord.x as f32 * tile_world_size,
+        0.0,
+        coord.y as f32 * tile_world_size,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hole_mask::HoleMask;
+
+    fn build_tile(resolution: u32, format: HeightmapFormat) -> TerrainTileData {
+        let bpt = format.bytes_per_texel();
+        let bytes = vec![0u8; (resolution * resolution) as usize * bpt];
+        TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: bytes,
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+        }
+    }
+
+    fn ramp_tile_r16(resolution: u32) -> TerrainTileData {
+        let mut bytes = Vec::with_capacity((resolution * resolution) as usize * 2);
+        for _ in 0..resolution {
+            for x in 0..resolution {
+                let v = ((x * u16::MAX as u32) / (resolution.max(2) - 1)) as u16;
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: bytes,
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn flat_tile_produces_flat_heightfield() {
+        let tile = build_tile(5, HeightmapFormat::R16Unorm);
+        let collider =
+            create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm);
+        match collider {
+            Collider::Heightfield { heights, scale } => {
+                assert_eq!(heights.len(), 5);
+                for row in &heights {
+                    assert_eq!(row.len(), 5);
+                    for &h in row {
+                        assert!((h - -50.0).abs() < 1e-3, "expected min height, got {h}");
+                    }
+                }
+                assert_eq!(scale, Vec3::new(100.0, 1.0, 100.0));
+            }
+            other => panic!("expected Heightfield, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ramp_tile_produces_increasing_x_heights() {
+        let tile = ramp_tile_r16(5);
+        let collider =
+            create_terrain_collider(&tile, 100.0, (0.0, 100.0), HeightmapFormat::R16Unorm);
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        // Each row should be strictly increasing in X.
+        for row in &heights {
+            for window in row.windows(2) {
+                assert!(
+                    window[1] > window[0],
+                    "non-increasing ramp: {} -> {}",
+                    window[0],
+                    window[1],
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn hole_vertex_becomes_sentinel() {
+        let mut tile = build_tile(4, HeightmapFormat::R16Unorm);
+        tile.hole_mask.set_hole(2, 1, true).unwrap();
+        let collider =
+            create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm);
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        assert_eq!(heights[1][2], HOLE_SENTINEL_HEIGHT);
+        // Adjacent vertex is still solid.
+        assert!(heights[1][1] != HOLE_SENTINEL_HEIGHT);
+        assert!(heights[1][3] != HOLE_SENTINEL_HEIGHT);
+    }
+
+    /// Phase Gate failure-mode test (spec §15 line 1909): a tile with
+    /// every vertex a hole produces an all-sentinel HeightField and
+    /// Collider::heightfield does not panic.
+    #[test]
+    fn all_holes_produces_all_sentinel_heights_without_panic() {
+        let mut tile = build_tile(8, HeightmapFormat::R16Unorm);
+        for y in 0..8 {
+            for x in 0..8 {
+                tile.hole_mask.set_hole(x, y, true).unwrap();
+            }
+        }
+        let collider =
+            create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm);
+        let Collider::Heightfield { heights, scale } = collider else {
+            panic!("expected Heightfield");
+        };
+        assert_eq!(heights.len(), 8);
+        for row in &heights {
+            for &h in row {
+                assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+            }
+        }
+        assert_eq!(scale, Vec3::new(256.0, 1.0, 256.0));
+    }
+
+    #[test]
+    fn r32_float_heightmap_decodes_raw_values() {
+        let resolution: u32 = 3;
+        let mut bytes = Vec::with_capacity((resolution * resolution) as usize * 4);
+        for i in 0..(resolution * resolution) {
+            bytes.extend_from_slice(&(i as f32 * 10.0).to_le_bytes());
+        }
+        let tile = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: bytes,
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+        };
+        let collider = create_terrain_collider(
+            &tile,
+            100.0,
+            (0.0, 100.0), // ignored for R32F
+            HeightmapFormat::R32Float,
+        );
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        // R32Float values pass through sample_height_nearest unmodified
+        // (after the height_range clamp). Our test heights 0, 10, 20...
+        // all clamp to [0, 100]. Verify first and last cells.
+        assert!((heights[0][0] - 0.0).abs() < 1e-3);
+        assert!((heights[2][2] - 80.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn minimum_one_by_one_tile_produces_single_height() {
+        // Edge case: smallest legal tile (1x1) — verifies the inner
+        // loops handle the single-vertex case without underflow on
+        // any of the (resolution - 1) divisions Rapier does internally.
+        let tile = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: vec![0xff, 0xff],
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::from_packed(1, vec![0]).unwrap(),
+            detail_density: Vec::new(),
+        };
+        let collider =
+            create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm);
+        let Collider::Heightfield { heights, .. } = collider else {
+            panic!("expected Heightfield");
+        };
+        assert_eq!(heights.len(), 1);
+        assert_eq!(heights[0].len(), 1);
+        // u16::MAX in R16Unorm with range (-10, 10) decodes to ~10.0.
+        assert!((heights[0][0] - 10.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn tile_collider_origin_translates_by_grid_coord() {
+        let origin = tile_collider_origin(UVec2::new(3, 2), 128.0);
+        assert_eq!(origin, Vec3::new(384.0, 0.0, 256.0));
+    }
+
+    #[test]
+    fn terrain_collider_marker_is_zero_sized_and_eq() {
+        assert_eq!(std::mem::size_of::<TerrainCollider>(), 0);
+        assert_eq!(TerrainCollider, TerrainCollider);
+    }
+}
