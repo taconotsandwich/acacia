@@ -28,6 +28,7 @@ pub mod resources;
 pub mod rvo;
 pub mod serialize;
 pub mod systems;
+pub mod tiled;
 
 pub use agent_type::AgentType;
 pub use area::{
@@ -64,3 +65,7 @@ pub use resources::{NavigationWorld, PathHandle};
 pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, VERSION};
 pub use systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
+pub use tiled::{
+    read_tile, write_tile, NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh,
+    TiledNavMeshQuery, TiledPoly,
+};

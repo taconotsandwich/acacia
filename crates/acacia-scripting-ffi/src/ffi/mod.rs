@@ -26,6 +26,7 @@ pub mod material;
 pub mod mesh_renderer;
 pub mod navigation;
 pub mod navigation_debug;
+pub mod navigation_tiled;
 pub mod node;
 pub mod node_asset;
 pub mod persistence;

@@ -1896,6 +1896,26 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
+    /// <summary>Allocate a new tiled navmesh and return an opaque handle (0 on error).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_tiled_nav_create(float tile_size, uint agent_type_id);
+
+    /// <summary>Release a tiled navmesh handle. No-op on invalid handles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_tiled_nav_destroy(ulong handle);
+
+    /// <summary>Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_tiled_nav_load_tile_from_bytes(ulong handle, IntPtr bytes, uint len);
+
+    /// <summary>Unload the tile at (x, z). Returns true when the tile was loaded and is now removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_unload_tile(ulong handle, int x, int z);
+
+    /// <summary>Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_tiled_nav_find_path(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
     /// <summary>Enable or disable navigation debug visualization.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_nav_debug_set_enabled(byte enabled);

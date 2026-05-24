@@ -518,6 +518,19 @@ pub struct FfiNavMeshHitFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiOffMeshLinkDataFfi {
+    pub start: Vec3,
+    pub end: Vec3,
+    pub bidirectional: u8,
+    pub area: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub width: f32,
+    pub tag_len: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshStatsFfi {
     pub estimated_bytes: u64,
     pub vertex_count: u32,

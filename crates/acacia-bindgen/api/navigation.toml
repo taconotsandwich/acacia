@@ -273,3 +273,59 @@ params = [
     { name = "out_total_length", type = "*mut f32" },
 ]
 doc = "Copy the current path of the entity's NavMeshAgent into the caller buffer."
+
+# ---------------------------------------------------------------------------
+# Tiled navmesh streaming (v1: handle-based, minimal surface).
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_tiled_nav_create"
+returns = "u64"
+params = [
+    { name = "tile_size", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Allocate a new tiled navmesh and return an opaque handle (0 on error)."
+
+[[functions]]
+name = "acacia_tiled_nav_destroy"
+returns = "void"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release a tiled navmesh handle. No-op on invalid handles."
+
+[[functions]]
+name = "acacia_tiled_nav_load_tile_from_bytes"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "bytes", type = "*const u8" },
+    { name = "len", type = "u32" },
+]
+doc = "Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error."
+
+[[functions]]
+name = "acacia_tiled_nav_unload_tile"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "x", type = "i32" },
+    { name = "z", type = "i32" },
+]
+doc = "Unload the tile at (x, z). Returns true when the tile was loaded and is now removed."
+
+[[functions]]
+name = "acacia_tiled_nav_find_path"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path."
