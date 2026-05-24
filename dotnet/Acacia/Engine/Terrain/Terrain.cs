@@ -1,23 +1,19 @@
 // C# wrapper for the Rust `acacia_terrain::Terrain` ECS component.
 //
 // Spec the design notes §12 "C# API". Exposes the terrain root
-// component to scripts via the standard `Component` base — read-only
-// configuration (cached from the underlying `TerrainData` asset)
-// plus the CPU-side sampling queries (`SampleHeight`, `SampleNormal`,
-// `SampleSplat`, `IsHole`, `Raycast`).
+// component to scripts: read-only configuration (cached from the
+// underlying `TerrainData` asset) plus the CPU-side sampling
+// queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
+// `Raycast`) wired to the Rust FFI exports declared in
+// `NativeMethodsTerrain.cs`.
 //
-// ## FFI status
+// ## Entity attachment
 //
-// The hand-written shim in this file documents the spec surface and
-// gives scripts a CLR-native handle. The runtime backing — round-trip
-// to the Rust `Terrain` component via the bindgen-generated
-// `FfiTerrain` struct and `NativeMethods.acacia_terrain_*` entries —
-// lands with the engine-wide bindgen pass that registers the
-// `acacia_terrain` crate's `[[types]]` / `[[functions]]` from a
-// `terrain.toml` descriptor. Until then, the sampling queries throw
-// <see cref="NotImplementedException"/> with a clear diagnostic
-// pointing at the bindgen task; the configuration accessors return
-// the cached values stored on the C# instance.
+// `Entity` is set by the scene loader when this component is
+// instantiated against a real entity. Scripts that construct a
+// `Terrain` standalone (rare; for tests or editor scratch work)
+// will see the sampling queries short-circuit to the OOB sentinel
+// because `Entity.Inner` is the dangling default.
 #nullable enable
 using System;
 using System.Numerics;
@@ -38,6 +34,15 @@ public sealed class Terrain
     private StreamingConfig _streamingConfig = StreamingConfig.Default;
     private int _clipmapLevels = 6;
     private int _clipmapBaseResolution = 64;
+
+    /// <summary>
+    /// The ECS entity this Terrain component is attached to. Set by
+    /// the scene loader when the component is materialised against
+    /// a real entity. A standalone-constructed Terrain (rare) has
+    /// the dangling default and all sampling queries return the
+    /// OOB sentinel.
+    /// </summary>
+    public EntityRef Entity { get; internal set; }
 
     /// <summary>
     /// Reference to the terrain's <see cref="TerrainData"/> asset.
@@ -118,17 +123,20 @@ public sealed class Terrain
                 "Terrain.TerrainData has not been assigned");
     }
 
-    // --- Queries (FFI-backed; throw until the bindgen pass lands) ---
+    // --- Queries (FFI-backed) -------------------------------------------
 
     /// <summary>
-    /// Sample the terrain height at a world-space XZ position.
-    /// Returns the interpolated height, or <see cref="float.MinValue"/>
-    /// if the position is outside the terrain bounds or on a hole
-    /// (matches the Rapier heightfield sentinel).
+    /// Sample the terrain height at a world-space XZ position
+    /// (the Y component is ignored). Returns the bilinear-interpolated
+    /// height in metres, or <see cref="float.MinValue"/> if the
+    /// position is outside the terrain bounds, on a hole vertex, or
+    /// on a tile that has not been streamed in yet (matches the
+    /// Rapier heightfield sentinel).
     /// </summary>
     public float SampleHeight(Vector3 worldPosition)
     {
-        throw NotWiredYet(nameof(SampleHeight));
+        return NativeMethods.acacia_terrain_sample_height(
+            Entity.Inner, worldPosition.X, worldPosition.Z);
     }
 
     /// <summary>
@@ -136,53 +144,93 @@ public sealed class Terrain
     /// position. Returns the interpolated normal vector
     /// (<see cref="Vector3.UnitY"/> on holes or out-of-bounds).
     /// </summary>
-    public Vector3 SampleNormal(Vector3 worldPosition)
+    public unsafe Vector3 SampleNormal(Vector3 worldPosition)
     {
-        throw NotWiredYet(nameof(SampleNormal));
+        float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+        NativeMethods.acacia_terrain_sample_normal(
+            Entity.Inner, worldPosition.X, worldPosition.Z,
+            (nint)(&nx), (nint)(&ny), (nint)(&nz));
+        return new Vector3(nx, ny, nz);
     }
 
     /// <summary>
     /// Sample splatmap weights at a world-space XZ position.
-    /// Returns an array of layer weights with length =
-    /// <see cref="LayerCount"/>.
+    /// Returns an array of per-layer weights in `[0, 1]` with length
+    /// equal to <see cref="LayerCount"/>. Returns an empty array
+    /// when the terrain has no layers, when the entity is dead, or
+    /// when the underlying data has not loaded.
     /// </summary>
-    public float[] SampleSplat(Vector3 worldPosition)
+    public unsafe float[] SampleSplat(Vector3 worldPosition)
     {
-        throw NotWiredYet(nameof(SampleSplat));
+        // Probe to learn how many layers actually exist on the
+        // running terrain entity — the cached LayerCount may be
+        // stale during streaming, and querying the FFI is the
+        // authoritative source.
+        int count = NativeMethods.acacia_terrain_sample_splat(
+            Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
+        if (count <= 0)
+        {
+            return Array.Empty<float>();
+        }
+        var weights = new float[count];
+        fixed (float* ptr = weights)
+        {
+            int written = NativeMethods.acacia_terrain_sample_splat(
+                Entity.Inner, worldPosition.X, worldPosition.Z,
+                (nint)ptr, count);
+            if (written < 0)
+            {
+                return Array.Empty<float>();
+            }
+        }
+        return weights;
     }
 
     /// <summary>
     /// Check whether a world-space XZ position falls on a terrain
-    /// hole.
+    /// hole. Returns <c>false</c> for OOB / dead entity / unloaded
+    /// data — use <see cref="SampleHeight"/> returning
+    /// <see cref="float.MinValue"/> to detect the OOB case.
     /// </summary>
     public bool IsHole(Vector3 worldPosition)
     {
-        throw NotWiredYet(nameof(IsHole));
+        return NativeMethods.acacia_terrain_is_hole(
+            Entity.Inner, worldPosition.X, worldPosition.Z) == 1;
     }
 
     /// <summary>
     /// Raycast against the terrain heightmap (CPU-side, independent
     /// of physics). Returns true if the ray hits the terrain, with
-    /// the hit point and normal.
+    /// the hit point and normal written into the out parameters.
     /// </summary>
-    public bool Raycast(
+    public unsafe bool Raycast(
         Vector3 origin,
         Vector3 direction,
         float maxDistance,
         out Vector3 hitPoint,
         out Vector3 hitNormal)
     {
-        hitPoint = default;
-        hitNormal = default;
-        throw NotWiredYet(nameof(Raycast));
-    }
-
-    private static NotImplementedException NotWiredYet(string method)
-    {
-        return new NotImplementedException(
-            $"Terrain.{method} requires the acacia_terrain bindgen pass; "
-            + "the underlying Rust path is implemented in "
-            + "`acacia-terrain::query` (sample_terrain_height_world_xz, "
-            + "sample_normal_central_difference, sample_height_with_holes).");
+        float hx = 0.0f, hy = 0.0f, hz = 0.0f;
+        float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+        float dist = 0.0f;
+        // Default `step_size` to the spec's per-vertex spacing
+        // suggestion (`tile_world_size / heightmap_resolution`).
+        // For a 256m tile at 1025 verts that's ~0.25m — fine for
+        // character physics; AI / long-range queries may want a
+        // larger value via a direct FFI call.
+        float stepSize = (TileWorldSize > 0.0f && HeightmapResolution > 1)
+            ? TileWorldSize / (float)(HeightmapResolution - 1)
+            : 0.5f;
+        int result = NativeMethods.acacia_terrain_raycast(
+            Entity.Inner,
+            origin.X, origin.Y, origin.Z,
+            direction.X, direction.Y, direction.Z,
+            maxDistance, stepSize,
+            (nint)(&hx), (nint)(&hy), (nint)(&hz),
+            (nint)(&nx), (nint)(&ny), (nint)(&nz),
+            (nint)(&dist));
+        hitPoint = new Vector3(hx, hy, hz);
+        hitNormal = new Vector3(nx, ny, nz);
+        return result == 1;
     }
 }
