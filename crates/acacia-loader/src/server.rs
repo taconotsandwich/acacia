@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_core::{Asset, AssetId, AssetTypeId};
 use acacia_ecs::Resource;
-use dashmap::{mapref::entry::Entry, DashMap};
+use dashmap::{DashMap, mapref::entry::Entry};
 
 use crate::catalog::{ComposableCatalog, GroupDescriptor, GroupId};
 use crate::error::AssetError;
@@ -819,56 +819,55 @@ impl AssetServer {
 
         // Inner load step shared by the async (native) and synchronous (wasm32)
         // paths. Decoded bytes go through the same handle + event plumbing.
-        let dispatch_loaded =
-            move |bytes_result: Result<Vec<u8>, AssetError>| match bytes_result {
-                Ok(bytes) => {
-                    let mut ctx = LoadContext::new(id);
-                    ctx.extension = ctx_extension;
-                    match loader.load_erased(&bytes, &mut ctx) {
-                        Ok(boxed) => {
-                            let mut dependencies = catalog_dependencies;
-                            dependencies.extend(ctx.dependencies);
-                            normalize_asset_ids(&mut dependencies);
+        let dispatch_loaded = move |bytes_result: Result<Vec<u8>, AssetError>| match bytes_result {
+            Ok(bytes) => {
+                let mut ctx = LoadContext::new(id);
+                ctx.extension = ctx_extension;
+                match loader.load_erased(&bytes, &mut ctx) {
+                    Ok(boxed) => {
+                        let mut dependencies = catalog_dependencies;
+                        dependencies.extend(ctx.dependencies);
+                        normalize_asset_ids(&mut dependencies);
 
-                            if dependencies.is_empty() {
-                                if let Ok(asset) = boxed.downcast::<T>() {
-                                    handle_clone.set_loaded(*asset);
-                                    let _ = tx.send(AssetEvent::Loaded {
-                                        id,
-                                        type_id: AssetTypeId::of::<T>(),
-                                    });
-                                } else {
-                                    let err = Arc::new(AssetError::Deserialize(
-                                        "type mismatch after loading".to_string(),
-                                    ));
-                                    handle_clone.set_failed(Arc::clone(&err));
-                                    let _ = tx.send(AssetEvent::Failed { id, error: err });
-                                }
-                            } else {
-                                let untyped = UntypedHandle::from_typed(&handle_clone);
-                                let _ = ptx.send(PendingLoad {
-                                    parent_id: id,
-                                    parent_handle: untyped,
-                                    decoded_data: boxed,
-                                    dep_ids: dependencies,
-                                    asset_type_id: AssetTypeId::of::<T>(),
-                                    completion: PendingCompletion::Load,
+                        if dependencies.is_empty() {
+                            if let Ok(asset) = boxed.downcast::<T>() {
+                                handle_clone.set_loaded(*asset);
+                                let _ = tx.send(AssetEvent::Loaded {
+                                    id,
+                                    type_id: AssetTypeId::of::<T>(),
                                 });
+                            } else {
+                                let err = Arc::new(AssetError::Deserialize(
+                                    "type mismatch after loading".to_string(),
+                                ));
+                                handle_clone.set_failed(Arc::clone(&err));
+                                let _ = tx.send(AssetEvent::Failed { id, error: err });
                             }
-                        }
-                        Err(err) => {
-                            let err = Arc::new(err);
-                            handle_clone.set_failed(Arc::clone(&err));
-                            let _ = tx.send(AssetEvent::Failed { id, error: err });
+                        } else {
+                            let untyped = UntypedHandle::from_typed(&handle_clone);
+                            let _ = ptx.send(PendingLoad {
+                                parent_id: id,
+                                parent_handle: untyped,
+                                decoded_data: boxed,
+                                dep_ids: dependencies,
+                                asset_type_id: AssetTypeId::of::<T>(),
+                                completion: PendingCompletion::Load,
+                            });
                         }
                     }
+                    Err(err) => {
+                        let err = Arc::new(err);
+                        handle_clone.set_failed(Arc::clone(&err));
+                        let _ = tx.send(AssetEvent::Failed { id, error: err });
+                    }
                 }
-                Err(err) => {
-                    let err = Arc::new(err);
-                    handle_clone.set_failed(Arc::clone(&err));
-                    let _ = tx.send(AssetEvent::Failed { id, error: err });
-                }
-            };
+            }
+            Err(err) => {
+                let err = Arc::new(err);
+                handle_clone.set_failed(Arc::clone(&err));
+                let _ = tx.send(AssetEvent::Failed { id, error: err });
+            }
+        };
 
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -878,9 +877,9 @@ impl AssetServer {
                         .await;
                 let bytes_result = match result {
                     Ok(inner) => inner,
-                    Err(join_err) => Err(AssetError::Provider(format!(
-                        "task join error: {join_err}"
-                    ))),
+                    Err(join_err) => {
+                        Err(AssetError::Provider(format!("task join error: {join_err}")))
+                    }
                 };
                 dispatch_loaded(bytes_result);
             });
@@ -2218,9 +2217,11 @@ uncompressed_size = 2
 
         let events = server.drain_events();
         assert!(!events.is_empty());
-        assert!(events
-            .iter()
-            .any(|e| matches!(e, AssetEvent::Loaded { id: eid, .. } if *eid == id)));
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, AssetEvent::Loaded { id: eid, .. } if *eid == id))
+        );
     }
 
     #[test]
@@ -2616,10 +2617,12 @@ keys = ["child.txt"]
         }
 
         assert_eq!(handle.state(), HandleState::Loaded);
-        assert!(server
-            .drain_events()
-            .iter()
-            .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == parent_id)));
+        assert!(
+            server
+                .drain_events()
+                .iter()
+                .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == parent_id))
+        );
     }
 
     #[test]
@@ -2671,9 +2674,11 @@ keys = ["child.unknown"]
         assert!(server.get_untyped_handle(child_id).is_none());
 
         let events = server.drain_events();
-        assert!(events
-            .iter()
-            .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id)));
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id))
+        );
     }
 
     #[test]
@@ -2750,10 +2755,12 @@ keys = ["child.txt"]
             parent.error().as_deref(),
             Some(AssetError::NotFound(_))
         ));
-        assert!(server
-            .drain_events()
-            .iter()
-            .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id)));
+        assert!(
+            server
+                .drain_events()
+                .iter()
+                .any(|event| matches!(event, AssetEvent::Failed { id, .. } if *id == parent_id))
+        );
     }
 
     #[test]

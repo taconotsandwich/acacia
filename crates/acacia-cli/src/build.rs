@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
-use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_loader::BinaryCatalog;
+use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_node::NodeFile;
 
 use crate::error::CliError;
@@ -1210,7 +1210,12 @@ fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliErro
 }
 
 fn runtime_cargo_target_args(target: TargetPlatform) -> Vec<&'static str> {
-    if target.is_mobile() {
+    if target.is_mobile() || target.is_web() {
+        // Mobile targets need the cdylib/staticlib for JNI/Frameworks linkage,
+        // and the web target needs the cdylib because all `#[wasm_bindgen]`
+        // exports live in the library crate. Building --bin against the wasm
+        // target produces an artifact stripped of wasm-bindgen symbols, which
+        // wasm-bindgen-cli then rejects.
         vec!["--lib"]
     } else {
         vec!["--bin", "acacia-runtime"]
@@ -1344,14 +1349,23 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
                 .map(|name| match target {
                     TargetPlatform::Windows => name == "acacia-runtime.exe",
                     TargetPlatform::Linux | TargetPlatform::MacOS => name == "acacia-runtime",
-                    TargetPlatform::Web => name.ends_with(".wasm") && name.contains("acacia"),
+                    // The cdylib output is `acacia_runtime.wasm` (underscore).
+                    // Cargo also emits a `--bin` artifact named
+                    // `acacia-runtime.wasm` (dash) that does not contain the
+                    // `#[wasm_bindgen]` exports. Match the underscore name
+                    // exactly so wasm-bindgen sees the right module.
+                    TargetPlatform::Web => name == "acacia_runtime.wasm",
                     TargetPlatform::Android => name == "libacacia_runtime.so",
                     TargetPlatform::Ios => name == "libacacia_runtime.a",
                 })
                 .unwrap_or(false)
         })
         .collect();
-    candidates.sort();
+    // Prefer top-level cargo target outputs over `deps/<hash>.wasm` copies.
+    candidates.sort_by_key(|p| {
+        let depth = p.components().count();
+        (depth, p.clone())
+    });
     candidates.into_iter().next().ok_or_else(|| {
         CliError::Other(format!(
             "runtime artifact for {} not found in {}",
@@ -1581,11 +1595,12 @@ version = "0.1.0"
 
         // Step 1 keys the cache directory by platform profile: the default
         // profile name is `"desktop"`.
-        assert!(ctx
-            .cache_dir
-            .join("desktop")
-            .join(format!("{fixed_id}.bin"))
-            .exists());
+        assert!(
+            ctx.cache_dir
+                .join("desktop")
+                .join(format!("{fixed_id}.bin"))
+                .exists()
+        );
         let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
         let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
         assert!(registry.lookup(fixed_id).is_some());
@@ -1944,7 +1959,7 @@ version = "0.1.0"
         );
         assert_eq!(
             runtime_cargo_target_args(TargetPlatform::Web),
-            vec!["--bin", "acacia-runtime"]
+            vec!["--lib"]
         );
         assert_eq!(
             runtime_cargo_target_args(TargetPlatform::Android),
@@ -2011,12 +2026,15 @@ version = "0.1.0"
         std::fs::create_dir_all(&runtime_dir).unwrap();
         std::fs::create_dir_all(&scripts_dir).unwrap();
 
-        std::fs::write(runtime_dir.join("acacia-runtime.wasm"), "fake-wasm").unwrap();
+        // Mirror the cdylib output name that `cargo build --lib` produces for
+        // wasm32-unknown-unknown; the bin/dashed artifact is intentionally
+        // ignored by `find_runtime_artifact` for the Web target.
+        std::fs::write(runtime_dir.join("acacia_runtime.wasm"), "fake-wasm").unwrap();
         std::fs::write(scripts_dir.join("scripts.wasm"), "fake-scripts").unwrap();
 
         let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
         assert!(linked_dir.exists());
-        assert!(linked_dir.join("acacia-runtime.wasm").exists());
+        assert!(linked_dir.join("acacia_runtime.wasm").exists());
         assert!(linked_dir.join("scripts.wasm").exists());
     }
 
@@ -2117,22 +2135,30 @@ version = "0.1.0"
 
         assert!(!scripts_dir.join("Acacia.SourceGenerator.dll").exists());
         assert!(!scripts_dir.join("Acacia.SourceGenerator.pdb").exists());
-        assert!(!scripts_dir
-            .join("Acacia.SourceGenerator.deps.json")
-            .exists());
-        assert!(!scripts_dir
-            .join("Acacia.SourceGenerator.runtimeconfig.json")
-            .exists());
-        assert!(!scripts_dir
-            .join("Acacia.SourceGenerator.runtimeconfig.dev.json")
-            .exists());
+        assert!(
+            !scripts_dir
+                .join("Acacia.SourceGenerator.deps.json")
+                .exists()
+        );
+        assert!(
+            !scripts_dir
+                .join("Acacia.SourceGenerator.runtimeconfig.json")
+                .exists()
+        );
+        assert!(
+            !scripts_dir
+                .join("Acacia.SourceGenerator.runtimeconfig.dev.json")
+                .exists()
+        );
 
         assert!(scripts_dir.join("Acacia.Engine.dll").exists());
         assert!(scripts_dir.join("GameAssembly.dll").exists());
         assert!(scripts_dir.join("GameAssembly.runtimeconfig.json").exists());
-        assert!(scripts_dir
-            .join("Acacia.SourceGeneratorRuntime.dll")
-            .exists());
+        assert!(
+            scripts_dir
+                .join("Acacia.SourceGeneratorRuntime.dll")
+                .exists()
+        );
     }
 
     #[test]
@@ -2159,9 +2185,11 @@ version = "0.1.0"
 
         let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
         assert!(bundle_dir.exists());
-        assert!(bundle_dir
-            .join("my-game.app/Contents/MacOS/my-game")
-            .exists());
+        assert!(
+            bundle_dir
+                .join("my-game.app/Contents/MacOS/my-game")
+                .exists()
+        );
         assert!(bundle_dir.join("my-game.app/Contents/Info.plist").exists());
     }
 
@@ -2212,6 +2240,8 @@ version = "0.1.0"
             BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Web).unwrap();
         let linked_dir = ctx.build_dir.join("linked");
         std::fs::create_dir_all(&linked_dir).unwrap();
+        // Non-WASM-magic bytes so bundle_webgpu falls through its test-friendly
+        // copy path instead of invoking the wasm-bindgen CLI.
         std::fs::write(linked_dir.join("app.wasm"), "fake").unwrap();
         std::fs::write(linked_dir.join("loader.js"), "fake").unwrap();
 
@@ -2245,12 +2275,16 @@ version = "0.1.0"
 
         let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
         assert!(bundle_dir.join("my-game-android/settings.gradle").exists());
-        assert!(bundle_dir
-            .join("my-game-android/app/src/main/AndroidManifest.xml")
-            .exists());
-        assert!(bundle_dir
-            .join("my-game-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so")
-            .exists());
+        assert!(
+            bundle_dir
+                .join("my-game-android/app/src/main/AndroidManifest.xml")
+                .exists()
+        );
+        assert!(
+            bundle_dir
+                .join("my-game-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so")
+                .exists()
+        );
     }
 
     #[test]
@@ -2276,14 +2310,18 @@ version = "0.1.0"
         std::fs::write(linked_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
 
         let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
-        assert!(bundle_dir
-            .join("my-game-ios/Libraries/libacacia_runtime.a")
-            .exists());
+        assert!(
+            bundle_dir
+                .join("my-game-ios/Libraries/libacacia_runtime.a")
+                .exists()
+        );
         assert!(bundle_dir.join("my-game-ios/Sources/main.m").exists());
         assert!(bundle_dir.join("my-game-ios/App/Info.plist").exists());
-        assert!(bundle_dir
-            .join("my-game-ios/my-game.xcodeproj/project.pbxproj")
-            .exists());
+        assert!(
+            bundle_dir
+                .join("my-game-ios/my-game.xcodeproj/project.pbxproj")
+                .exists()
+        );
     }
 
     fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {

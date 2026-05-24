@@ -196,6 +196,8 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_sprite);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_x);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_y);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_x);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_y);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_exists);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_first);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_count);
@@ -1086,14 +1088,16 @@ mod tests {
         app.add_plugin(acacia_ui::UiPlugin);
         ensure_visible_scene(&mut app);
 
-        assert!(app.world.all_entities().any(|entity| app
-            .world
-            .get_component::<acacia_render::Camera>(entity)
-            .is_some()));
-        assert!(app.world.all_entities().any(|entity| app
-            .world
-            .get_component::<acacia_render::MeshRenderer>(entity)
-            .is_some()));
+        assert!(app.world.all_entities().any(|entity| {
+            app.world
+                .get_component::<acacia_render::Camera>(entity)
+                .is_some()
+        }));
+        assert!(app.world.all_entities().any(|entity| {
+            app.world
+                .get_component::<acacia_render::MeshRenderer>(entity)
+                .is_some()
+        }));
     }
 
     #[test]

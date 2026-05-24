@@ -9,10 +9,22 @@ public sealed class SpriteRenderer : Renderer
     public static SpriteRenderer Of(EntityRef entity) => new(entity);
 
     /// <summary>Horizontal flip.</summary>
-    public bool FlipX { get; set; }
+    public bool FlipX
+    {
+        get => NativeMethods.acacia_sprite_renderer_get_flip_x(Entity.Inner) != 0;
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_x(
+            Entity.Inner,
+            (byte)(value ? 1 : 0)));
+    }
 
     /// <summary>Vertical flip.</summary>
-    public bool FlipY { get; set; }
+    public bool FlipY
+    {
+        get => NativeMethods.acacia_sprite_renderer_get_flip_y(Entity.Inner) != 0;
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_y(
+            Entity.Inner,
+            (byte)(value ? 1 : 0)));
+    }
 
     /// <summary>Sorting order within the same layer.</summary>
     public int SortingOrder { get; set; }

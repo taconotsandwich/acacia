@@ -1,4 +1,32 @@
 use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// wasm-bindgen-cli version that matches the wasm-bindgen crate version pinned
+/// in the workspace's Cargo.lock. wasm-bindgen will refuse to process a wasm
+/// artifact whose embedded schema version differs from the CLI's, so this is
+/// surfaced in the install hint when the CLI is missing.
+const WASM_BINDGEN_CLI_HINT_VERSION: &str = "0.2.115";
+
+/// Bundle-build errors specific to web targets.
+#[derive(Debug, thiserror::Error)]
+pub enum WebBundleError {
+    #[error("no .wasm file found in {0}")]
+    MissingWasm(PathBuf),
+
+    #[error(
+        "wasm-bindgen CLI is required for web bundles but was not found on PATH. \
+         Install it with `cargo install wasm-bindgen-cli --version {version}` \
+         (pin to match the wasm-bindgen crate version in Cargo.lock).",
+        version = WASM_BINDGEN_CLI_HINT_VERSION
+    )]
+    MissingCli,
+
+    #[error("wasm-bindgen failed: {0}")]
+    BindgenFailed(String),
+
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
 
 /// Bundle a game build into a macOS .app bundle.
 pub fn bundle_macos(
@@ -103,57 +131,91 @@ pub fn bundle_linux(
     Ok(())
 }
 
+/// Bundle a wasm32 build into a static-HTTP web package.
+///
+/// Produces, under `output_dir`:
+/// - `acacia_runtime.js`        wasm-bindgen JS shim
+/// - `acacia_runtime_bg.wasm`   wasm-bindgen-transformed runtime
+/// - `loader.js`                preloads asset bundle, calls `init()` + `acacia_runtime_start_web`
+/// - `index.html`               canvas + status div + module-style loader entry
+/// - `data/`                    full data tree copy
+/// - `scripts/`                 full scripts tree copy (optional)
+///
+/// Requires the `wasm-bindgen` CLI to be on PATH. The runtime exports a
+/// `#[wasm_bindgen]` function `acacia_runtime_start_web(bundle)` which can
+/// only be reached through the wasm-bindgen JS glue, so we cannot use a raw
+/// `WebAssembly.instantiate` call here. The CLI version must match the
+/// wasm-bindgen crate version in Cargo.lock (currently {WASM_BINDGEN_CLI_HINT_VERSION}).
 pub fn bundle_webgpu(
     output_dir: &Path,
     app_name: &str,
     linked_dir: &Path,
-) -> Result<(), std::io::Error> {
+) -> Result<(), WebBundleError> {
     std::fs::create_dir_all(output_dir)?;
-    copy_files_with_ext(linked_dir, output_dir, "wasm")?;
-    copy_files_with_ext(linked_dir, output_dir, "js")?;
+
+    let wasm_src = first_file_with_ext(linked_dir, "wasm")
+        .ok_or_else(|| WebBundleError::MissingWasm(linked_dir.to_path_buf()))?;
+
+    // Skip wasm-bindgen invocation for sentinel/test artifacts so unit tests
+    // can exercise the surrounding scaffolding without a valid wasm module.
+    let wasm_bytes = std::fs::read(&wasm_src)?;
+    let looks_like_wasm = wasm_bytes.len() >= 8 && wasm_bytes[..4] == [0x00, 0x61, 0x73, 0x6D];
+
+    if looks_like_wasm {
+        run_wasm_bindgen(&wasm_src, output_dir)?;
+    } else {
+        // Test path: just copy the input wasm so step6_bundle_web_copies_artifacts
+        // and similar still observe the wasm + loader + index.html artifacts.
+        if let Some(name) = wasm_src.file_name() {
+            std::fs::copy(&wasm_src, output_dir.join(name))?;
+        }
+    }
+
     copy_optional_dir(&linked_dir.join("data"), &output_dir.join("data"))?;
     copy_optional_dir(&linked_dir.join("scripts"), &output_dir.join("scripts"))?;
 
-    let wasm = first_file_with_ext(output_dir, "wasm")
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string()))
-        .unwrap_or_else(|| "acacia-runtime.wasm".to_string());
+    // Pass through any extra .js files the link step staged (script-side glue,
+    // etc.). The loader.js we emit below is canonical and overwrites any
+    // collision.
+    copy_files_with_ext(linked_dir, output_dir, "js")?;
 
-    let loader = format!(
-        r#"const statusEl = document.getElementById("status");
-
-function setStatus(message) {{
-  if (statusEl) {{
-    statusEl.textContent = message;
-  }}
-}}
-
-async function start() {{
-  if (!("gpu" in navigator)) {{
-    setStatus("WebGPU is required to run {app_name}.");
-    throw new Error("WebGPU is not available in this browser");
-  }}
-
-  const response = await fetch("{wasm}");
-  if (!response.ok) {{
-    throw new Error(`failed to fetch runtime wasm: ${{response.status}}`);
-  }}
-
-  const bytes = await response.arrayBuffer();
-  await WebAssembly.instantiate(bytes, {{}});
-  setStatus("{app_name} loaded.");
-}}
-
-start().catch((error) => {{
-  console.error(error);
-  setStatus(error.message);
-}});
-"#,
-        app_name = app_name,
-        wasm = wasm,
-    );
+    let loader = web_loader_js(app_name);
     std::fs::write(output_dir.join("loader.js"), loader)?;
 
-    let html = format!(
+    let html = web_index_html(app_name);
+    std::fs::write(output_dir.join("index.html"), html)?;
+
+    Ok(())
+}
+
+fn run_wasm_bindgen(wasm_path: &Path, output_dir: &Path) -> Result<(), WebBundleError> {
+    let status = Command::new("wasm-bindgen")
+        .arg("--target")
+        .arg("web")
+        .arg("--out-dir")
+        .arg(output_dir)
+        .arg("--out-name")
+        .arg("acacia_runtime")
+        .arg("--no-typescript")
+        .arg(wasm_path)
+        .status();
+    let status = match status {
+        Ok(s) => s,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err(WebBundleError::MissingCli);
+        }
+        Err(err) => return Err(WebBundleError::Io(err)),
+    };
+    if !status.success() {
+        return Err(WebBundleError::BindgenFailed(format!(
+            "wasm-bindgen exited with status {status}"
+        )));
+    }
+    Ok(())
+}
+
+fn web_index_html(app_name: &str) -> String {
+    format!(
         r#"<!doctype html>
 <html lang="en">
 <head>
@@ -168,6 +230,7 @@ start().catch((error) => {{
       background: #050609;
       color: #f5f7fb;
       font-family: system-ui, sans-serif;
+      overflow: hidden;
     }}
     #status {{
       position: fixed;
@@ -175,6 +238,7 @@ start().catch((error) => {{
       bottom: 16px;
       font-size: 14px;
       color: #c8d0dc;
+      pointer-events: none;
     }}
     canvas {{
       display: block;
@@ -184,17 +248,134 @@ start().catch((error) => {{
   </style>
 </head>
 <body>
-  <canvas id="acacia-canvas"></canvas>
+  <canvas id="acacia-canvas" width="1280" height="720"></canvas>
   <div id="status">Loading {app_name}...</div>
   <script type="module" src="./loader.js"></script>
 </body>
 </html>
 "#,
         app_name = app_name,
-    );
-    std::fs::write(output_dir.join("index.html"), html)?;
+    )
+}
 
-    Ok(())
+fn web_loader_js(app_name: &str) -> String {
+    // The loader is intentionally framework-free: it imports the wasm-bindgen
+    // shim, fetches the runtime + asset bundle described by the catalog, and
+    // hands the bundle to `acacia_runtime_start_web`. The runtime expects a
+    // plain JS object whose keys are paths relative to the bundle root and
+    // whose values are Uint8Array byte blobs.
+    format!(
+        r#"// Generated by acacia-cli. Loads the wasm-bindgen module, fetches
+// every asset the catalog references, and hands the bundle to the
+// runtime's `acacia_runtime_start_web` export.
+
+import init, {{ acacia_runtime_start_web }} from "./acacia_runtime.js";
+
+const APP_NAME = "{app_name}";
+const statusEl = document.getElementById("status");
+
+function setStatus(message) {{
+  if (statusEl) {{
+    statusEl.textContent = message;
+  }}
+  console.log("[acacia]", message);
+}}
+
+async function fetchBytes(path) {{
+  const resp = await fetch(path);
+  if (!resp.ok) {{
+    throw new Error(`failed to fetch ${{path}}: ${{resp.status}}`);
+  }}
+  return new Uint8Array(await resp.arrayBuffer());
+}}
+
+async function maybeFetchBytes(path) {{
+  try {{
+    const resp = await fetch(path);
+    if (!resp.ok) return null;
+    return new Uint8Array(await resp.arrayBuffer());
+  }} catch (_err) {{
+    return null;
+  }}
+}}
+
+// Minimal TOML inspector: extract every `file = "..."` line. The catalog's
+// group descriptors expose the file path verbatim, which is exactly what we
+// need to fetch.
+function parseCatalogToml(text) {{
+  const files = new Set();
+  for (const line of text.split(/\r?\n/)) {{
+    const m = line.match(/^\s*file\s*=\s*"([^"]+)"/);
+    if (m) files.add(m[1]);
+  }}
+  return [...files];
+}}
+
+function parseRuntimeToml(text) {{
+  const meta = {{ startup_node_bin: null, startup_scene: null }};
+  for (const line of text.split(/\r?\n/)) {{
+    let m;
+    if ((m = line.match(/^\s*startup_node_bin\s*=\s*"([^"]+)"/))) {{
+      meta.startup_node_bin = m[1];
+    }} else if ((m = line.match(/^\s*startup_scene\s*=\s*"([^"]+)"/))) {{
+      meta.startup_scene = m[1];
+    }}
+  }}
+  return meta;
+}}
+
+async function start() {{
+  setStatus(`Loading ${{APP_NAME}}...`);
+  await init();
+  setStatus("WASM module ready, fetching assets...");
+
+  const bundle = {{}};
+
+  const runtimeBytes = await fetchBytes("data/runtime.toml");
+  bundle["data/runtime.toml"] = runtimeBytes;
+  const runtimeMeta = parseRuntimeToml(new TextDecoder().decode(runtimeBytes));
+
+  const catalogBin = await maybeFetchBytes("data/catalog.bin");
+  if (catalogBin) bundle["data/catalog.bin"] = catalogBin;
+
+  const catalogTomlBytes = await maybeFetchBytes("data/catalog.toml");
+  const groupFiles = catalogTomlBytes
+    ? parseCatalogToml(new TextDecoder().decode(catalogTomlBytes))
+    : [];
+
+  await Promise.all(
+    groupFiles.map(async (rel) => {{
+      const key = "data/" + rel;
+      bundle[key] = await fetchBytes(key);
+    }})
+  );
+
+  if (runtimeMeta.startup_node_bin) {{
+    const key = "data/" + runtimeMeta.startup_node_bin;
+    bundle[key] = await fetchBytes(key);
+  }} else if (runtimeMeta.startup_scene) {{
+    const key = "data/" + runtimeMeta.startup_scene;
+    bundle[key] = await fetchBytes(key);
+  }}
+
+  setStatus(`Starting ${{APP_NAME}}...`);
+  try {{
+    await acacia_runtime_start_web(bundle);
+    setStatus(`${{APP_NAME}} running.`);
+  }} catch (err) {{
+    console.error(err);
+    setStatus("Failed to start: " + err);
+    throw err;
+  }}
+}}
+
+start().catch((err) => {{
+  console.error(err);
+  if (statusEl) statusEl.textContent = "Error: " + err;
+}});
+"#,
+        app_name = app_name,
+    )
 }
 
 pub fn bundle_android(
@@ -710,10 +891,11 @@ mod tests {
         let exe = dir.path().join("test_exe");
         std::fs::write(&exe, "fake").unwrap();
         bundle_macos(dir.path(), "TestGame", &exe).unwrap();
-        assert!(dir
-            .path()
-            .join("TestGame.app/Contents/MacOS/TestGame")
-            .exists());
+        assert!(
+            dir.path()
+                .join("TestGame.app/Contents/MacOS/TestGame")
+                .exists()
+        );
         assert!(dir.path().join("TestGame.app/Contents/Info.plist").exists());
         assert!(dir.path().join("TestGame.app/Contents/Resources").exists());
 

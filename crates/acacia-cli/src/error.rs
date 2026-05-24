@@ -1,3 +1,4 @@
+use crate::bundle::WebBundleError;
 use crate::manifest::ManifestError;
 use crate::platform::PlatformError;
 
@@ -26,6 +27,9 @@ pub enum CliError {
 
     #[error(transparent)]
     WasmBundle(#[from] acacia_scripting_build::WasmBundleError),
+
+    #[error(transparent)]
+    WebBundle(#[from] WebBundleError),
 
     #[error(transparent)]
     Io(#[from] std::io::Error),

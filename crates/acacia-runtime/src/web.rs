@@ -29,8 +29,8 @@ use acacia_gpu::surface::Surface;
 use acacia_gpu::{Extent3d, TextureStore};
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{WindowDescriptor, WindowState};
-use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 const DEFAULT_CANVAS_ID: &str = "acacia-canvas";
@@ -59,15 +59,12 @@ pub async fn acacia_runtime_start_web(bundle: JsValue) -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
     crate::init_logging();
 
-    let bundle =
-        js_sys::Object::try_from(&bundle).ok_or_else(|| JsValue::from_str("bundle must be a JS object"))?;
+    let bundle = js_sys::Object::try_from(&bundle)
+        .ok_or_else(|| JsValue::from_str("bundle must be a JS object"))?;
     let preloaded = decode_bundle(bundle.clone())?;
 
     let canvas = lookup_canvas(DEFAULT_CANVAS_ID)?;
-    let canvas_size = (
-        canvas.width().max(1),
-        canvas.height().max(1),
-    );
+    let canvas_size = (canvas.width().max(1), canvas.height().max(1));
 
     let (gpu, surface) = build_gpu_and_surface(&canvas, canvas_size.0, canvas_size.1).await?;
 
@@ -154,8 +151,7 @@ fn render_frame(state: &mut EngineState) {
         }
     };
 
-    let texture_handle = if let Some(textures) =
-        state.app.world.get_resource_mut::<TextureStore>()
+    let texture_handle = if let Some(textures) = state.app.world.get_resource_mut::<TextureStore>()
     {
         let h = textures.import_external(
             &frame.texture,
@@ -213,22 +209,15 @@ fn install_runtime_resources(app: &mut App, gpu: GpuDevice, size: (u32, u32)) {
 }
 
 fn install_gpu_stores(app: &mut App) {
-    use acacia_ecs::system::param::ResMut;
     use acacia_ecs::Phase;
+    use acacia_ecs::system::param::ResMut;
     use acacia_gpu::{
-        bind_group_store::BindGroupStore,
-        blit_queue::BlitQueue,
-        buffer_pool::BufferPool,
-        buffer_store::BufferStore,
-        compute_buffer::ComputeBufferRegistry,
-        compute_shader::ComputeShaderRegistry,
-        pipeline_cache::PipelineCache,
-        readback::ReadbackRegistry,
-        render_texture::RenderTextureRegistry,
-        runtime_texture::Tex2DRegistry,
-        sampler_cache::SamplerCache,
-        shader_module_store::ShaderModuleStore,
-        texture_pool::TexturePool,
+        bind_group_store::BindGroupStore, blit_queue::BlitQueue, buffer_pool::BufferPool,
+        buffer_store::BufferStore, compute_buffer::ComputeBufferRegistry,
+        compute_shader::ComputeShaderRegistry, pipeline_cache::PipelineCache,
+        readback::ReadbackRegistry, render_texture::RenderTextureRegistry,
+        runtime_texture::Tex2DRegistry, sampler_cache::SamplerCache,
+        shader_module_store::ShaderModuleStore, texture_pool::TexturePool,
         texture_store::TextureStore,
     };
 
@@ -349,10 +338,7 @@ fn decode_bundle(bundle: js_sys::Object) -> Result<PreloadedBundle, JsValue> {
     Ok(PreloadedBundle { files })
 }
 
-fn bootstrap_assets(
-    app: &mut App,
-    bundle: &PreloadedBundle,
-) -> Result<WebRuntimeConfig, String> {
+fn bootstrap_assets(app: &mut App, bundle: &PreloadedBundle) -> Result<WebRuntimeConfig, String> {
     let server = app.world.resource_mut::<acacia_loader::AssetServer>();
 
     let mut catalog_loaded = false;
@@ -385,8 +371,8 @@ fn bootstrap_assets(
     let runtime_toml = bundle
         .get("data/runtime.toml")
         .ok_or_else(|| "bundle missing data/runtime.toml".to_string())?;
-    let runtime_text = std::str::from_utf8(runtime_toml)
-        .map_err(|e| format!("runtime.toml not utf-8: {e}"))?;
+    let runtime_text =
+        std::str::from_utf8(runtime_toml).map_err(|e| format!("runtime.toml not utf-8: {e}"))?;
     let config: WebRuntimeConfig =
         toml::from_str(runtime_text).map_err(|e| format!("runtime.toml parse failed: {e}"))?;
 
@@ -431,8 +417,8 @@ fn load_startup_node(
     let node_file = match acacia_node::binary::read_binary(bytes) {
         Ok(nf) => nf,
         Err(_) => {
-            let text = std::str::from_utf8(bytes)
-                .map_err(|e| format!("startup node not utf-8: {e}"))?;
+            let text =
+                std::str::from_utf8(bytes).map_err(|e| format!("startup node not utf-8: {e}"))?;
             toml::from_str::<acacia_node::NodeFile>(text)
                 .map_err(|e| format!("startup node TOML parse failed: {e}"))?
         }
@@ -503,10 +489,8 @@ fn spawn_default_camera_2d(app: &mut App) {
         },
     );
     app.world.add_component(entity, transform);
-    app.world.add_component(
-        entity,
-        acacia_sprite::Camera2D::default(),
-    );
+    app.world
+        .add_component(entity, acacia_sprite::Camera2D::default());
 }
 
 // ---------------------------------------------------------------------------
