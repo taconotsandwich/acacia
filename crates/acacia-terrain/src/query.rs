@@ -617,8 +617,16 @@ where
                     (hit_pos.x, hit_pos.z),
                     &tile_lookup,
                 );
+                // Interpolate the terrain Y between the previous
+                // and current samples using the same alpha as the
+                // ray parameter. Using `terrain_y` directly here
+                // (the current step's sample) would land the hit
+                // up to one step past the true intersection — for
+                // a 0.5m step that's ~0.5m of vertical error which
+                // characters notice as "feet floating".
+                let hit_terrain_y = prev_terrain_y + alpha * (terrain_y - prev_terrain_y);
                 return Some(TerrainRaycastHit {
-                    position: Vec3::new(hit_pos.x, terrain_y, hit_pos.z),
+                    position: Vec3::new(hit_pos.x, hit_terrain_y, hit_pos.z),
                     normal,
                     distance: hit_t,
                 });

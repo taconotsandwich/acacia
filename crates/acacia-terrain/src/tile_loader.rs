@@ -41,6 +41,8 @@
 //!   disk. This loader sees uncompressed bytes; the streaming/IO slice
 //!   wires the decompressor in front of the loader.
 
+use std::borrow::Cow;
+
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::UVec2;
@@ -284,9 +286,9 @@ pub fn wrap_lz4(uncompressed: &[u8]) -> Vec<u8> {
 }
 
 /// Inverse of [`wrap_lz4`]. Returns the decompressed payload when
-/// `bytes` begins with [`LZ4_WRAPPER_MAGIC`], otherwise returns
-/// `bytes.to_vec()` unchanged so callers that pass uncompressed
-/// blobs keep working.
+/// `bytes` begins with [`LZ4_WRAPPER_MAGIC`], otherwise returns a
+/// borrowed `Cow::Borrowed(bytes)` without copying so callers that
+/// pass uncompressed blobs pay nothing for the back-compat path.
 ///
 /// Errors:
 /// - [`TileBlobError::UnexpectedEof`] when the header is truncated.
@@ -294,9 +296,9 @@ pub fn wrap_lz4(uncompressed: &[u8]) -> Vec<u8> {
 ///   payload larger than [`LZ4_MAX_DECOMPRESSED_BYTES`].
 /// - [`TileBlobError::Lz4Corrupt`] when `lz4_flex::block::decompress`
 ///   reports a decode error or returns the wrong number of bytes.
-pub fn decompress_tile_if_wrapped(bytes: &[u8]) -> Result<Vec<u8>, TileBlobError> {
+pub fn decompress_tile_if_wrapped(bytes: &[u8]) -> Result<Cow<'_, [u8]>, TileBlobError> {
     if bytes.len() < 4 || bytes[..4] != LZ4_WRAPPER_MAGIC {
-        return Ok(bytes.to_vec());
+        return Ok(Cow::Borrowed(bytes));
     }
     if bytes.len() < 8 {
         return Err(TileBlobError::UnexpectedEof {
@@ -321,7 +323,7 @@ pub fn decompress_tile_if_wrapped(bytes: &[u8]) -> Result<Vec<u8>, TileBlobError
             declared
         )));
     }
-    Ok(decompressed)
+    Ok(Cow::Owned(decompressed))
 }
 
 /// Decode the slice-2 tile container into a [`TerrainTileData`].
@@ -683,7 +685,20 @@ mod tests {
         let tile = small_tile();
         let raw = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
         let result = decompress_tile_if_wrapped(&raw).expect("pass-through");
-        assert_eq!(result, raw);
+        assert_eq!(result.as_ref(), raw.as_slice());
+        // Non-wrapped path must use the borrowed variant — no allocation.
+        assert!(matches!(result, std::borrow::Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn decompress_returns_owned_for_lz4_wrapped() {
+        let tile = small_tile();
+        let raw = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
+        let wrapped = wrap_lz4(&raw);
+        let result = decompress_tile_if_wrapped(&wrapped).expect("decompress");
+        assert_eq!(result.as_ref(), raw.as_slice());
+        // Wrapped path must allocate the decompressed Vec.
+        assert!(matches!(result, std::borrow::Cow::Owned(_)));
     }
 
     #[test]

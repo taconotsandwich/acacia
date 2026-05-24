@@ -204,13 +204,12 @@ pub unsafe extern "C" fn acacia_terrain_sample_normal(
 }
 
 /// Sample the per-layer splatmap weights at a world `(x, z)`
-/// position. Writes up to `max_weights` floats (truncated when the
-/// terrain has fewer layers than the buffer can hold). Returns the
-/// number of weights actually written, or `-1` on error.
+/// position. Writes up to `min(max_weights, layer_count)` floats
+/// into `out_weights`. Returns the number of weights actually
+/// written, or `-1` on error.
 ///
-/// The terrain always reports exactly 16 weights (4 splatmap chunks
-/// × 4 RGBA channels). Pass `max_weights >= 16` to read all of them;
-/// shorter buffers receive the front-of-array slice.
+/// Pass `max_weights == 0` with a null `out_weights` pointer to
+/// probe the terrain's layer count without copying anything.
 ///
 /// # Safety
 ///
@@ -228,21 +227,25 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
         set_last_error("null out_weights buffer or negative max_weights");
         return -1;
     }
-    let weights = with_world(|world| {
+    // Returns `(weights, layer_count)` so the caller can size its
+    // output to the terrain's actual layer count rather than the
+    // worst-case 16-element padding.
+    let result = with_world(|world| -> ([f32; 16], i32) {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
-            return [0.0_f32; 16];
+            return ([0.0_f32; 16], 0);
         }
         let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            return [0.0_f32; 16];
+            return ([0.0_f32; 16], 0);
         };
-        let Some(_terrain_data) = terrain.terrain_data.get() else {
-            return [0.0_f32; 16];
+        let Some(terrain_data) = terrain.terrain_data.get() else {
+            return ([0.0_f32; 16], 0);
         };
+        let layer_count = terrain_data.layers.len().min(16) as i32;
         let active_tiles = collect_active_tile_data_with_splat(world, e);
         let local_x = world_x - terrain.world_origin_xz.x;
         let local_z = world_z - terrain.world_origin_xz.y;
-        sample_splat_world_xz(
+        let weights = sample_splat_world_xz(
             terrain.grid_size,
             terrain.tile_world_size,
             (local_x, local_z),
@@ -253,15 +256,19 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
                     resolution: tile.1.resolution,
                 })
             },
-        )
+        );
+        (weights, layer_count)
     })
-    .unwrap_or([0.0_f32; 16]);
+    .unwrap_or(([0.0_f32; 16], 0));
+    let (weights, layer_count) = result;
     if max_weights == 0 {
-        return 16;
+        return layer_count;
     }
-    let n = (max_weights as usize).min(16);
-    unsafe {
-        std::ptr::copy_nonoverlapping(weights.as_ptr(), out_weights, n);
+    let n = (max_weights as usize).min(layer_count as usize);
+    if n > 0 {
+        unsafe {
+            std::ptr::copy_nonoverlapping(weights.as_ptr(), out_weights, n);
+        }
     }
     n as i32
 }
@@ -945,20 +952,24 @@ mod tests {
     }
 
     #[test]
-    fn sample_splat_returns_count_only_when_buffer_zero() {
+    fn sample_splat_returns_zero_count_for_layerless_terrain() {
+        // The fixture has zero layers, so a probe (max_weights == 0)
+        // should report 0 layers — NOT the worst-case 16 — so C# can
+        // size its output buffer to the actual layer count.
         let mut world = World::new();
         register_components(&mut world);
         let terrain_entity = spawn_terrain(&mut world);
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(terrain_entity);
         let n = unsafe { acacia_terrain_sample_splat(entity, 0.0, 0.0, std::ptr::null_mut(), 0) };
-        assert_eq!(n, 16);
+        assert_eq!(n, 0);
     }
 
     #[test]
-    fn sample_splat_writes_zero_weights_for_layerless_terrain() {
-        // The fixture has no layers (no splatmaps), so every weight
-        // should come back as 0.0.
+    fn sample_splat_writes_nothing_for_layerless_terrain() {
+        // Fixture has no layers; the buffer should not be touched
+        // and the return value should be 0 (matching the layer
+        // count, not the buffer capacity).
         let mut world = World::new();
         register_components(&mut world);
         let terrain_entity = spawn_terrain(&mut world);
@@ -967,9 +978,10 @@ mod tests {
         let entity = FfiEntity::from(terrain_entity);
         let mut buf = [0.5_f32; 16];
         let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, buf.as_mut_ptr(), 16) };
-        assert_eq!(n, 16);
+        assert_eq!(n, 0, "no layers -> no weights written");
+        // Untouched sentinel value.
         for w in buf {
-            assert_eq!(w, 0.0);
+            assert_eq!(w, 0.5);
         }
     }
 
