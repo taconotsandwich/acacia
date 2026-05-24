@@ -946,12 +946,14 @@ dependencies = [
 name = "acacia-terrain"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
  "acacia-loader",
+ "acacia-node",
  "acacia-physics",
  "acacia-render",
  "bytemuck",

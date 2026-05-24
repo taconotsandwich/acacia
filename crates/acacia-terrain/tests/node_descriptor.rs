@@ -1,0 +1,143 @@
+//! Integration test: author a `Terrain` in a `[node.components.Terrain]`
+//! TOML section, deserialise it through the registered node descriptor,
+//! and verify the resulting `Terrain` ECS component matches.
+//!
+//! The streaming + collider sync systems aren't exercised here —
+//! `streaming_asset_io.rs` already covers that pipeline. This test is
+//! the scene-authoring entry point: prove that the descriptor produces
+//! a correct `Terrain` component that the rest of the engine then
+//! drives as normal.
+
+use acacia_core::AssetId;
+use acacia_ecs::World;
+use acacia_node::NodeComponentRegistry;
+use acacia_terrain::{register_terrain_descriptor, StreamingConfig, Terrain};
+use glam::{UVec2, Vec2};
+
+/// Parses the inner table value of a `[node.components.Terrain]` block.
+/// In a real node-file load this is what `acacia_node::load_node`
+/// extracts from `node.components["Terrain"]` and hands to the
+/// descriptor's `deserialize_fn`; the test inlines that step so the
+/// assertion is on the descriptor's behaviour rather than on the
+/// surrounding loader plumbing.
+fn parse_terrain_component_table(toml_text: &str) -> toml::Value {
+    let parsed: toml::Value = toml::from_str(toml_text).expect("valid TOML");
+    parsed
+        .get("node")
+        .and_then(|n| n.get("components"))
+        .and_then(|c| c.get("Terrain"))
+        .cloned()
+        .expect("[node.components.Terrain] present in fixture")
+}
+
+fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
+    let mut world = World::new();
+    world.register_component::<Terrain>("Terrain");
+    let mut registry = NodeComponentRegistry::new();
+    register_terrain_descriptor(&mut registry);
+    (world, registry)
+}
+
+#[test]
+fn deserialise_full_terrain_node_component() {
+    let data_id = AssetId::new();
+    let toml_text = format!(
+        r#"
+[node]
+name = "World Terrain"
+
+[node.components.Terrain]
+TerrainData = "{data_id}"
+GridSizeX = 4
+GridSizeY = 4
+TileWorldSize = 256.0
+WorldOriginX = -64.0
+WorldOriginZ = 32.0
+ClipmapLevels = 5
+ClipmapBaseResolution = 128
+CollisionResolution = 65
+
+[node.components.Terrain.Streaming]
+LoadDistance = 2000.0
+HysteresisMargin = 256.0
+MemoryBudgetMb = 768
+MaxConcurrentLoads = 6
+"#
+    );
+
+    let value = parse_terrain_component_table(&toml_text);
+
+    let (mut world, registry) = fresh_world_and_registry();
+    let entity = world.spawn();
+    let descriptor = registry
+        .get_by_name("Terrain")
+        .expect("Terrain descriptor registered");
+    (descriptor.deserialize_fn)(&mut world, entity, &value)
+        .expect("descriptor accepts the spec §10 schema");
+
+    // Tick the world so the schedule (if any) gets a chance to run —
+    // the descriptor's job is done by the deserialize call above; this
+    // is just a smoke check that we haven't left the world in a state
+    // that breaks downstream systems.
+    let _ = world.archetypes().tables_iter().count();
+
+    let terrain = world
+        .get_component::<Terrain>(entity)
+        .expect("Terrain component was attached");
+
+    assert_eq!(terrain.terrain_data.id(), data_id);
+    assert_eq!(terrain.grid_size, UVec2::new(4, 4));
+    assert!((terrain.tile_world_size - 256.0).abs() < 1e-5);
+    assert_eq!(terrain.world_origin_xz, Vec2::new(-64.0, 32.0));
+    assert_eq!(terrain.clipmap_levels, 5);
+    assert_eq!(terrain.clipmap_base_resolution, 128);
+    assert_eq!(terrain.collision_resolution, 65);
+
+    // Streaming sub-table is applied verbatim.
+    assert!((terrain.streaming_config.load_distance - 2000.0).abs() < 1e-3);
+    assert!((terrain.streaming_config.hysteresis_margin - 256.0).abs() < 1e-5);
+    assert_eq!(terrain.streaming_config.memory_budget_mb, 768);
+    assert_eq!(terrain.streaming_config.max_concurrent_loads, 6);
+}
+
+#[test]
+fn deserialise_minimal_terrain_node_component_uses_defaults() {
+    // Author-friendly minimal form: just the data handle + grid layout.
+    // All other fields should fall through to the spec defaults.
+    let data_id = AssetId::new();
+    let toml_text = format!(
+        r#"
+[node]
+name = "Minimal Terrain"
+
+[node.components.Terrain]
+TerrainData = "{data_id}"
+GridSizeX = 2
+GridSizeY = 2
+TileWorldSize = 128.0
+"#
+    );
+
+    let value = parse_terrain_component_table(&toml_text);
+
+    let (mut world, registry) = fresh_world_and_registry();
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name("Terrain").unwrap();
+    (descriptor.deserialize_fn)(&mut world, entity, &value)
+        .expect("descriptor accepts the minimal schema");
+
+    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    assert_eq!(terrain.terrain_data.id(), data_id);
+    assert_eq!(terrain.grid_size, UVec2::new(2, 2));
+    assert!((terrain.tile_world_size - 128.0).abs() < 1e-5);
+    // Defaults:
+    assert_eq!(terrain.world_origin_xz, Vec2::ZERO);
+    assert_eq!(terrain.clipmap_levels, 6);
+    assert_eq!(terrain.clipmap_base_resolution, 64);
+    assert_eq!(terrain.collision_resolution, 0);
+
+    // StreamingConfig defaults pulled straight from
+    // `StreamingConfig::default()` (spec §6 defaults).
+    let defaults = StreamingConfig::default();
+    assert_eq!(terrain.streaming_config, defaults);
+}

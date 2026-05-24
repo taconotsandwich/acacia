@@ -4,12 +4,14 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
+acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-render = { path = "../acacia-render" }
 bytemuck.workspace = true

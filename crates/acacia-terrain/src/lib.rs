@@ -55,6 +55,7 @@ pub mod hole_mask;
 pub mod layer;
 pub mod layer_upload;
 pub mod loader;
+pub mod node_descriptor;
 pub mod physics;
 pub mod pipeline;
 pub mod plugin;
@@ -85,6 +86,7 @@ pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 pub use layer_upload::upload_terrain_layer_textures_system;
 pub use loader::TerrainDataLoader;
+pub use node_descriptor::register_terrain_descriptor;
 pub use physics::{
     create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
     tile_collider_origin, TerrainCollider, HOLE_SENTINEL_HEIGHT,

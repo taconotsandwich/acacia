@@ -45,12 +45,14 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::{GlobalTransform, Phase, World};
 use acacia_loader::AssetServer;
+use acacia_node::NodeComponentRegistry;
 use acacia_physics::{Collider, ColliderProps, Layers};
 use acacia_render::camera::{Camera, CameraRenderType};
 use glam::Vec3;
 
 use crate::components::{Terrain, TerrainTile};
 use crate::loader::TerrainDataLoader;
+use crate::node_descriptor::register_terrain_descriptor;
 use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
 use crate::streaming::{despawn_orphaned_terrain_tiles_system, terrain_streaming_system};
 use crate::tile_loader::TerrainTileDataLoader;
@@ -93,6 +95,14 @@ impl Plugin for TerrainPlugin {
         // working when `PhysicsPlugin` is absent.
         app.world.register_component::<ColliderProps>("ColliderProps");
         app.world.register_component::<Layers>("Layers");
+
+        // Node-file descriptor registration. Silently no-op when the
+        // `NodeComponentRegistry` resource isn't present — e.g. headless
+        // tests that don't need `.node` round-trip (mirrors the
+        // sprite/tilemap plugin pattern).
+        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_terrain_descriptor(registry);
+        }
 
         // Register asset loaders. The shared `AssetServer` is created
         // by `AssetLoaderPlugin`; if a downstream embedder forgets to
