@@ -31,10 +31,11 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use bytes::{BufMut, Bytes, BytesMut};
-use flume::{Receiver, Sender as FlumeSender};
+use flume::{Receiver, Sender as FlumeSender, TrySendError};
 use quinn::crypto::rustls::QuicClientConfig;
 use quinn::{ClientConfig, Endpoint, ServerConfig};
 use rustls::pki_types::PrivateKeyDer;
@@ -51,6 +52,22 @@ use crate::core::transport::{Transport, TransportContext, TransportError, Transp
 /// common ceiling for QUIC stream-message frameworks and bounds the receiver
 /// allocation against a malicious 4-byte length prefix (B7 in W4.5 review).
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+
+/// W10 M3: capacity of the per-transport inbound flume channel. Sized for
+/// roughly three seconds of headroom at a 60 Hz engine tick with 50 inbound
+/// messages per frame (3 * 60 * 50 = 9000). The channel sits between the
+/// async reader tasks and the synchronous `poll` drain on the engine
+/// thread; an unbounded channel here let a slow or stalled engine
+/// accumulate frames without limit and was flagged as M3 in the W9
+/// security review. On overflow the sender drops the frame and emits a
+/// per-connection rate-limited `tracing::warn`; the QUIC stream itself
+/// stays open so the peer is never silently disconnected.
+pub const INBOUND_QUEUE_CAPACITY: usize = 9000;
+
+/// W10 M3: minimum interval between "inbound channel full" warnings per
+/// connection. Without rate limiting an overloaded engine could burn the
+/// log with one warning per dropped frame.
+const INBOUND_OVERFLOW_WARN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Connection identifier in the QUIC world.
 pub type QuicConnId = u64;
@@ -221,6 +238,47 @@ enum SendCmd {
     Disconnect,
 }
 
+/// W10 M3: shared "last warned" timestamp per connection. Drivers and
+/// stream readers clone the `Arc` so all overflow logs against a single
+/// connection share a single rate-limit window.
+type LastWarn = Arc<Mutex<Option<Instant>>>;
+
+/// W10 M3: try to send a `TransportEvent::Received` into the bounded
+/// inbound channel. On `Full`, drop the frame and emit a rate-limited
+/// `tracing::warn`. Returns `true` if the receiver is still connected;
+/// `false` means the channel is permanently closed (caller exits its
+/// loop).
+fn try_send_received(
+    tx: &FlumeSender<TransportEvent<QuicConnId>>,
+    conn_id: QuicConnId,
+    last_warn: &LastWarn,
+    ev: TransportEvent<QuicConnId>,
+) -> bool {
+    match tx.try_send(ev) {
+        Ok(()) => true,
+        Err(TrySendError::Disconnected(_)) => false,
+        Err(TrySendError::Full(_)) => {
+            let mut guard = last_warn.lock().unwrap_or_else(|e| e.into_inner());
+            let now = Instant::now();
+            let should_warn = match *guard {
+                None => true,
+                Some(t) => now.duration_since(t) >= INBOUND_OVERFLOW_WARN_INTERVAL,
+            };
+            if should_warn {
+                *guard = Some(now);
+                drop(guard);
+                tracing::warn!(
+                    target: "acacia_net::transport",
+                    "inbound channel full, dropping frame"
+                );
+                let _ = conn_id; // conn_id present for future structured field
+            }
+            // Dropped on purpose. Stream stays open.
+            true
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Public transport handle
 // ---------------------------------------------------------------------------
@@ -277,7 +335,7 @@ impl QuicTransport {
             Endpoint::server(server_cfg, addr)
                 .map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
         };
-        let (inbound_tx, inbound_rx) = flume::unbounded();
+        let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
         let mut this = Self {
             runtime,
             endpoint,
@@ -329,7 +387,7 @@ impl QuicTransport {
                 .map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
         };
         endpoint.set_default_client_config(client_cfg);
-        let (inbound_tx, inbound_rx) = flume::unbounded();
+        let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
         Ok(Self {
             runtime,
             endpoint,
@@ -362,24 +420,34 @@ impl QuicTransport {
             match endpoint.connect(peer, "localhost") {
                 Ok(connecting) => match connecting.await {
                     Ok(conn) => {
-                        let _ = inbound_tx.send(TransportEvent::Connected {
-                            conn: conn_id,
-                            addr: peer,
-                        });
+                        // W10 M3: bounded channel; use send_async so a
+                        // backlogged engine doesn't block the tokio worker
+                        // thread on a lifecycle event we cannot afford to
+                        // drop.
+                        let _ = inbound_tx
+                            .send_async(TransportEvent::Connected {
+                                conn: conn_id,
+                                addr: peer,
+                            })
+                            .await;
                         drive_connection(conn_id, conn, cmd_rx, inbound_tx).await;
                     }
                     Err(e) => {
-                        let _ = inbound_tx.send(TransportEvent::Disconnected {
-                            conn: conn_id,
-                            reason: DisconnectReason::Lost(format!("connect failed: {e}")),
-                        });
+                        let _ = inbound_tx
+                            .send_async(TransportEvent::Disconnected {
+                                conn: conn_id,
+                                reason: DisconnectReason::Lost(format!("connect failed: {e}")),
+                            })
+                            .await;
                     }
                 },
                 Err(e) => {
-                    let _ = inbound_tx.send(TransportEvent::Disconnected {
-                        conn: conn_id,
-                        reason: DisconnectReason::Lost(format!("connect error: {e}")),
-                    });
+                    let _ = inbound_tx
+                        .send_async(TransportEvent::Disconnected {
+                            conn: conn_id,
+                            reason: DisconnectReason::Lost(format!("connect error: {e}")),
+                        })
+                        .await;
                 }
             }
         });
@@ -443,10 +511,15 @@ impl QuicTransport {
                             let conn_id = next_conn_id();
                             let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
                             let _ = new_sender_tx.send((conn_id, cmd_tx));
-                            let _ = inbound_tx.send(TransportEvent::Connected {
-                                conn: conn_id,
-                                addr,
-                            });
+                            // W10 M3: lifecycle events go through send_async
+                            // so the bounded inbound channel cannot wedge
+                            // the tokio worker thread on a Connected event.
+                            let _ = inbound_tx
+                                .send_async(TransportEvent::Connected {
+                                    conn: conn_id,
+                                    addr,
+                                })
+                                .await;
                             drive_connection(conn_id, conn, cmd_rx, inbound_tx).await;
                         }
                         Err(e) => {
@@ -515,8 +588,14 @@ async fn drive_connection(
     cmd_rx: Receiver<SendCmd>,
     inbound_tx: FlumeSender<TransportEvent<QuicConnId>>,
 ) {
+    // W10 M3: shared per-connection last-warned timestamp. All stream
+    // readers and the datagram path clone this `Arc` so overflow warnings
+    // against this connection share one rate-limit window.
+    let last_warn: LastWarn = Arc::new(Mutex::new(None));
+
     let reader_conn = conn.clone();
     let reader_tx = inbound_tx.clone();
+    let reader_last_warn = last_warn.clone();
     let reader_handle = tokio::spawn(async move {
         loop {
             tokio::select! {
@@ -524,7 +603,8 @@ async fn drive_connection(
                     match accept {
                         Ok((_send, recv)) => {
                             let tx = reader_tx.clone();
-                            tokio::spawn(read_stream(conn_id, recv, ChannelKind::ReliableOrdered, tx));
+                            let lw = reader_last_warn.clone();
+                            tokio::spawn(read_stream(conn_id, recv, ChannelKind::ReliableOrdered, tx, lw));
                         }
                         Err(_) => break,
                     }
@@ -533,7 +613,8 @@ async fn drive_connection(
                     match accept_uni {
                         Ok(recv) => {
                             let tx = reader_tx.clone();
-                            tokio::spawn(read_stream(conn_id, recv, ChannelKind::ReliableUnordered, tx));
+                            let lw = reader_last_warn.clone();
+                            tokio::spawn(read_stream(conn_id, recv, ChannelKind::ReliableUnordered, tx, lw));
                         }
                         Err(_) => break,
                     }
@@ -541,11 +622,21 @@ async fn drive_connection(
                 dg = reader_conn.read_datagram() => {
                     match dg {
                         Ok(bytes) => {
-                            let _ = reader_tx.send(TransportEvent::Received {
-                                conn: conn_id,
-                                channel: ChannelKind::Unreliable,
-                                bytes,
-                            });
+                            // W10 M3: drop the datagram (and emit a
+                            // rate-limited warn) on inbound overflow
+                            // rather than blocking the tokio task.
+                            if !try_send_received(
+                                &reader_tx,
+                                conn_id,
+                                &reader_last_warn,
+                                TransportEvent::Received {
+                                    conn: conn_id,
+                                    channel: ChannelKind::Unreliable,
+                                    bytes,
+                                },
+                            ) {
+                                break;
+                            }
                         }
                         Err(_) => break,
                     }
@@ -637,10 +728,14 @@ async fn drive_connection(
         }
         other => DisconnectReason::Lost(format!("{other}")),
     };
-    let _ = inbound_tx.send(TransportEvent::Disconnected {
-        conn: conn_id,
-        reason,
-    });
+    // W10 M3: bounded channel; use send_async so a backlogged engine
+    // cannot block the tokio worker on the final Disconnected event.
+    let _ = inbound_tx
+        .send_async(TransportEvent::Disconnected {
+            conn: conn_id,
+            reason,
+        })
+        .await;
     // Reader and writer will fall out of their loops once the connection is
     // closed; we don't need to abort them explicitly.
     let _ = reader_handle;
@@ -652,6 +747,7 @@ async fn read_stream(
     mut recv: quinn::RecvStream,
     channel: ChannelKind,
     out: FlumeSender<TransportEvent<QuicConnId>>,
+    last_warn: LastWarn,
 ) {
     // Frames inside a stream are length-prefixed: u32 BE length then payload.
     // We enforce `MAX_FRAME_BYTES` as a per-frame ceiling: an attacker (or
@@ -683,14 +779,21 @@ async fn read_stream(
                     }
                     let _ = buf.split_to(4);
                     let payload = buf.split_to(len).freeze();
-                    if out
-                        .send(TransportEvent::Received {
+                    // W10 M3: bounded inbound channel -- drop the frame
+                    // (with a rate-limited warn) on overflow. The QUIC
+                    // stream itself stays open: the peer is not punished
+                    // for our local engine backlog. Only a permanently
+                    // disconnected receiver causes us to exit.
+                    if !try_send_received(
+                        &out,
+                        conn_id,
+                        &last_warn,
+                        TransportEvent::Received {
                             conn: conn_id,
                             channel,
                             bytes: payload,
-                        })
-                        .is_err()
-                    {
+                        },
+                    ) {
                         return;
                     }
                 }

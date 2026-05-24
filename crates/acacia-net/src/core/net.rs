@@ -103,7 +103,7 @@ impl Net {
         // `local_client_id` knows to return `ClientId::None` rather than
         // the first remote connection's id.
         {
-            let mut st = self.state.lock().expect("net state poisoned");
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             st.is_server = true;
         }
         self.runtime.send(NetCommand::Listen(addr))
@@ -121,14 +121,14 @@ impl Net {
     pub fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
         // W9 C-B3: check the pending-dial map first.
         {
-            let st = self.state.lock().expect("net state poisoned");
+            let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(existing) = st.pending_dials.get(&addr) {
                 return Ok(*existing);
             }
         }
         let conn = self.runtime.connect(addr)?;
         {
-            let mut st = self.state.lock().expect("net state poisoned");
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             st.pending_dials.insert(addr, conn);
         }
         Ok(conn)
@@ -159,7 +159,7 @@ impl Net {
     pub fn connections(&self) -> Vec<ConnectionId> {
         self.state
             .lock()
-            .expect("net state poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .connections
             .clone()
     }
@@ -200,7 +200,7 @@ impl Net {
         want_sender: bool,
         want_recv: bool,
     ) -> Result<(), NetError> {
-        let mut st = self.state.lock().expect("net state poisoned");
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         // Cross-namespace conflict: another registration (typed or raw)
         // already pinned this wire id to a different channel.
         if let Some(existing) = st.by_wire_channel.get(&wire_id) {
@@ -245,7 +245,7 @@ impl Net {
         wire_id: MessageTypeId,
         kind: ChannelKind,
     ) -> Result<(), NetError> {
-        let mut st = self.state.lock().expect("net state poisoned");
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(existing) = st.by_wire_channel.get(&wire_id) {
             if *existing != kind {
                 return Err(NetError::Conflict);
@@ -330,7 +330,7 @@ impl Net {
     }
 
     pub(crate) fn record_connection(&self, conn: ConnectionId) {
-        let mut st = self.state.lock().expect("net state poisoned");
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if !st.connections.contains(&conn) {
             st.connections.push(conn);
         }
@@ -339,7 +339,7 @@ impl Net {
     }
 
     pub(crate) fn forget_connection(&self, conn: ConnectionId) {
-        let mut st = self.state.lock().expect("net state poisoned");
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         st.connections.retain(|c| *c != conn);
         // W9 C-B3: clear matching pending_dials entry too.
         st.pending_dials.retain(|_, c| *c != conn);
@@ -349,15 +349,38 @@ impl Net {
     /// `local_client_id` queries this to decide whether to return
     /// `ClientId::None` (server) or the local client's connection id.
     pub fn is_server(&self) -> bool {
-        self.state.lock().expect("net state poisoned").is_server
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_server
     }
 
     /// W9 C-B3: clear the pending-dial entry for `conn`. Called by the
     /// `cancel_connect` path so a subsequent `connect(same_addr)` issues a
     /// fresh dial rather than returning the cancelled id.
     pub(crate) fn clear_pending_dial_for(&self, conn: ConnectionId) {
-        let mut st = self.state.lock().expect("net state poisoned");
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         st.pending_dials.retain(|_, c| *c != conn);
+    }
+
+    /// W10 M6 test affordance. Deliberately poisons the internal state
+    /// `Mutex` by panicking inside a held lock guard. Used by the
+    /// `runtime_survives_panic_in_lock_holder` regression test to prove
+    /// every `state.lock()` call is poison-tolerant
+    /// (`unwrap_or_else(|e| e.into_inner())`) and `Net` remains usable
+    /// after a panic in any lock holder.
+    ///
+    /// Not part of the stable surface. Hidden from rustdoc.
+    #[doc(hidden)]
+    pub fn __w10_poison_state_for_test(&self) {
+        let state = self.state.clone();
+        // Spawn a thread that panics while holding the lock; the panic
+        // unwinds and the `Mutex` transitions to the poisoned state.
+        let _ = std::thread::spawn(move || {
+            let _guard = state.lock().expect("first lock must succeed");
+            panic!("W10 M6 test: deliberate panic inside state lock");
+        })
+        .join();
     }
 }
 

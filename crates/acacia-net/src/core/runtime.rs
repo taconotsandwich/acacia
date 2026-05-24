@@ -124,7 +124,7 @@ impl NetRuntimeHandle {
 
     pub(crate) fn register_decoder<T: NetMessage>(&self) -> Result<(), NetError> {
         let inbox_handle = {
-            let inboxes = self.inner.inboxes.lock().expect("inbox map poisoned");
+            let inboxes = self.inner.inboxes.lock().unwrap_or_else(|e| e.into_inner());
             inboxes.get(&T::type_id()).map(|_| ())
         };
 
@@ -153,7 +153,7 @@ impl NetRuntimeHandle {
                       payload: &[u8]| {
                     match codec::decode_payload::<T>(header, payload) {
                         Ok(message) => {
-                            let mut q = queue.lock().expect("inbox queue poisoned");
+                            let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                             q.push_back(NetIncoming {
                                 from,
                                 channel,
@@ -172,13 +172,17 @@ impl NetRuntimeHandle {
                 },
             )
         };
-        let mut map = self.inner.decoders.lock().expect("decoder map poisoned");
+        let mut map = self
+            .inner
+            .decoders
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         map.insert(T::type_id(), decoder);
         // Mark inbox present (sentinel).
         self.inner
             .inboxes
             .lock()
-            .expect("inbox map poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .insert(T::type_id(), ErasedInboxHandle { _marker: () });
     }
 
@@ -190,7 +194,7 @@ impl NetRuntimeHandle {
         self.inner
             .raw_inboxes
             .lock()
-            .expect("raw inbox map poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .get(&type_id)
             .cloned()
     }
@@ -202,7 +206,7 @@ impl NetRuntimeHandle {
         self.inner
             .raw_inboxes
             .lock()
-            .expect("raw inbox map poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .insert(type_id, queue);
     }
 
@@ -213,7 +217,7 @@ impl NetRuntimeHandle {
             .inner
             .raw_inboxes
             .lock()
-            .expect("raw inbox map poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .contains_key(&type_id)
         {
             return true;
@@ -221,13 +225,13 @@ impl NetRuntimeHandle {
         self.inner
             .inboxes
             .lock()
-            .expect("inbox map poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .contains_key(&type_id)
     }
 
     #[cfg(feature = "tap")]
     pub(crate) fn attach_tap(&self, queue: Arc<Mutex<std::collections::VecDeque<RawInbound>>>) {
-        *self.inner.tap.lock().expect("tap mutex poisoned") = Some(queue);
+        *self.inner.tap.lock().unwrap_or_else(|e| e.into_inner()) = Some(queue);
     }
 
     pub(crate) fn drain_events(&self) -> Vec<NetEvent> {
@@ -236,7 +240,7 @@ impl NetRuntimeHandle {
                 .inner
                 .event_buffer
                 .lock()
-                .expect("event buffer poisoned"),
+                .unwrap_or_else(|e| e.into_inner()),
         )
     }
 }
@@ -469,8 +473,12 @@ impl<T: Transport> NetDriver<T> {
                     // registration).
                     #[cfg(feature = "tap")]
                     {
-                        if let Some(tap) =
-                            self.shared.tap.lock().expect("tap mutex poisoned").as_ref()
+                        if let Some(tap) = self
+                            .shared
+                            .tap
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .as_ref()
                         {
                             let raw = RawInbound {
                                 from,
@@ -478,7 +486,7 @@ impl<T: Transport> NetDriver<T> {
                                 channel,
                                 bytes: frame.payload.clone(),
                             };
-                            tap.lock().expect("tap queue poisoned").push_back(raw);
+                            tap.lock().unwrap_or_else(|e| e.into_inner()).push_back(raw);
                         }
                     }
 
@@ -492,12 +500,12 @@ impl<T: Transport> NetDriver<T> {
                         .shared
                         .raw_inboxes
                         .lock()
-                        .expect("raw inbox map poisoned")
+                        .unwrap_or_else(|e| e.into_inner())
                         .get(&frame.header.type_id)
                         .cloned();
                     let raw_routed = raw_inbox.is_some();
                     if let Some(queue) = raw_inbox {
-                        let mut q = queue.lock().expect("raw inbox queue poisoned");
+                        let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                         q.push_back((from, channel, frame.payload.to_vec()));
                     }
 
@@ -505,7 +513,7 @@ impl<T: Transport> NetDriver<T> {
                         .shared
                         .decoders
                         .lock()
-                        .expect("decoder map poisoned")
+                        .unwrap_or_else(|e| e.into_inner())
                         .get(&frame.header.type_id)
                         .cloned();
                     match decoder {
@@ -568,7 +576,7 @@ impl<T: Transport> NetDriver<T> {
         self.shared
             .event_buffer
             .lock()
-            .expect("event buffer poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .push(ev);
     }
 

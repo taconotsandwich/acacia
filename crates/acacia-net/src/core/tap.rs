@@ -49,7 +49,7 @@ impl RawTap {
 
     /// Drain everything received since the previous call.
     pub fn drain(&self) -> Vec<RawInbound> {
-        let mut q = self.queue.lock().expect("RawTap mutex poisoned");
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.drain(..).collect()
     }
 }

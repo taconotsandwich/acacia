@@ -140,13 +140,13 @@ impl<T> NetInbox<T> {
 
     /// Drain all messages currently in the inbox.
     pub fn drain(&self) -> Vec<NetIncoming<T>> {
-        let mut q = self.queue.lock().expect("NetInbox mutex poisoned");
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.drain(..).collect()
     }
 
     /// Peek the number of pending messages without draining.
     pub fn len(&self) -> usize {
-        self.queue.lock().expect("NetInbox mutex poisoned").len()
+        self.queue.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 
     /// True when the inbox has no pending messages.

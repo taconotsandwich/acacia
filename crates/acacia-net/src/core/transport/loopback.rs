@@ -60,7 +60,7 @@ impl LoopbackFabric {
 
     /// Create an endpoint bound to `addr`. Returns the endpoint handle.
     pub fn endpoint(&self, addr: SocketAddr) -> LoopbackTransport {
-        let mut inner = self.0.lock().expect("fabric poisoned");
+        let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
         inner.inboxes.entry(addr).or_insert_with(EndpointInbox::new);
         LoopbackTransport {
             fabric: self.clone(),
@@ -101,7 +101,7 @@ impl LoopbackTransport {
     /// Inherent connect kept for direct callers in tests; the trait method
     /// delegates here.
     fn do_connect(&mut self, peer: SocketAddr) -> Result<LoopbackConnId, TransportError> {
-        let mut inner = self.fabric.0.lock().expect("fabric poisoned");
+        let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
         if !inner.inboxes.contains_key(&peer) {
             return Err(TransportError::Other(format!(
                 "no loopback endpoint at {peer}"
@@ -164,7 +164,7 @@ impl Transport for LoopbackTransport {
         // populated *both* endpoints' inboxes at `do_connect`, so the
         // accept side has its authoritative pair mapping waiting here.
         let (events, peer_map_snapshot, peer_conn_snapshot) = {
-            let mut inner = self.fabric.0.lock().expect("fabric poisoned");
+            let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
             match inner.inboxes.get_mut(&self.local_addr) {
                 Some(inbox) => {
                     let events: Vec<TransportEvent<LoopbackConnId>> =
@@ -208,7 +208,7 @@ impl Transport for LoopbackTransport {
             ))
         })?;
 
-        let mut inner = self.fabric.0.lock().expect("fabric poisoned");
+        let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
         let remote = inner.inboxes.get_mut(&peer).ok_or_else(|| {
             TransportError::UnknownConnection(format!("peer endpoint {peer} gone"))
         })?;
@@ -230,7 +230,7 @@ impl Transport for LoopbackTransport {
             None => return,
         };
         let peer_conn = self.peer_conn_for.remove(&conn);
-        let mut inner = self.fabric.0.lock().expect("fabric poisoned");
+        let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(local) = inner.inboxes.get_mut(&self.local_addr) {
             local.conns.remove(&conn);
             local.peer_conn_for.remove(&conn);

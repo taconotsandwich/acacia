@@ -119,7 +119,7 @@ impl<T: NetMessage> SenderHandle<T> {
     pub fn try_get(&self) -> Result<Sender<T>, NetError> {
         self.inner
             .lock()
-            .expect("sender handle poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .clone()
             .ok_or(NetError::NotConnected)
     }
@@ -164,7 +164,7 @@ impl NetPlugin {
     where
         F: FnOnce(&mut PluginState) -> R,
     {
-        let mut guard = self.state.lock().expect("NetPlugin state poisoned");
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let st = guard
             .as_mut()
             .expect("NetPlugin already consumed by App::add_plugin");
@@ -200,7 +200,7 @@ impl NetPlugin {
             st.declarations.push(Box::new(move |app, runtime, net| {
                 net.register(TypeId::of::<T>(), T::type_id(), kind, true, false)?;
                 let sender = Sender::<T>::new(runtime.clone(), kind);
-                *slot.lock().expect("sender slot poisoned") = Some(sender.clone());
+                *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(sender.clone());
                 app.add_resource(sender);
                 Ok(())
             }));
@@ -230,7 +230,7 @@ impl NetPlugin {
             st.declarations.push(Box::new(move |app, runtime, net| {
                 net.register(TypeId::of::<T>(), T::type_id(), kind, true, true)?;
                 let sender = Sender::<T>::new(runtime.clone(), kind);
-                *slot.lock().expect("sender slot poisoned") = Some(sender.clone());
+                *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(sender.clone());
                 let inbox: NetInbox<T> = NetInbox::new();
                 runtime.attach_inbox::<T>(inbox.handle());
                 app.add_resource(sender);
@@ -253,7 +253,7 @@ impl Plugin for NetPlugin {
         let state = self
             .state
             .lock()
-            .expect("NetPlugin state poisoned")
+            .unwrap_or_else(|e| e.into_inner())
             .take()
             .expect("NetPlugin::build called twice");
         do_build(app, state);
@@ -389,7 +389,7 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, pumper: Arc<Mutex<Pump
     // We use exclusive systems so we can: pump the runtime, then push
     // NetEvent lifecycle events into the world.
     app.add_exclusive_system(Phase::EarlyUpdate, move |world| {
-        pumper.lock().expect("pumper poisoned").pump();
+        pumper.lock().unwrap_or_else(|e| e.into_inner()).pump();
         let events = handle.drain_events();
         // Mirror Connected/Disconnected onto the Net resource's connection
         // list, then dispatch to NetEvent.
@@ -426,7 +426,7 @@ fn install_flush(app: &mut App, _handle: NetRuntimeHandle, pumper: Arc<Mutex<Pum
     // named system set "net_flush" inside LateUpdate per spec.
     let p_clone = pumper.clone();
     app.add_exclusive_system(Phase::LateUpdate, move |_world| {
-        p_clone.lock().expect("pumper poisoned").pump();
+        p_clone.lock().unwrap_or_else(|e| e.into_inner()).pump();
     });
     app.schedule
         .add_system_to_set(Phase::LateUpdate, "net_flush", net_flush_marker);
