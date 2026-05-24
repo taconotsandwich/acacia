@@ -37,13 +37,20 @@ pub mod data;
 pub mod hole_mask;
 pub mod layer;
 pub mod loader;
+pub mod query;
 pub mod stored;
+pub mod streaming;
 pub mod tile_loader;
 
-pub use components::{StreamingConfig, Terrain, TileState};
+pub use components::{StreamingConfig, Terrain, TerrainTile, TileState};
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 pub use loader::TerrainDataLoader;
+pub use query::{sample_height_bilinear, sample_height_nearest, sample_normal_central_difference};
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
+pub use streaming::{
+    camera_tile_xz_distance, evaluate_tile_transition, spawn_tiles_for_terrain,
+    terrain_streaming_system, TileTransition,
+};
 pub use tile_loader::{TerrainTileDataLoader, TileBlobError};

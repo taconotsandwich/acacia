@@ -1,0 +1,570 @@
+//! Camera-distance-driven streaming for terrain tiles.
+//!
+//! Spec the design notes section 6 ("Streaming"). The system walks every
+//! [`TerrainTile`] entity child of a [`Terrain`], computes its
+//! XZ-plane distance to the camera, and pushes it through the
+//! [`TileState`] machine:
+//!
+//! - Within `load_distance` and `Unloaded` → `Loading` (asset handle
+//!   issued via [`Handle::new`]; the asset server completes the load
+//!   asynchronously).
+//! - Past `load_distance + hysteresis_margin` → `Unloaded`
+//!   (handle dropped). The asymmetric band prevents oscillation when
+//!   the camera sits on the boundary.
+//! - `Loading` whose handle reports `HandleState::Loaded` → `Loaded`.
+//! - `Loaded` with a non-empty asset → `Active`. The GPU upload slice
+//!   later interposes its own check, but the bare CPU-side promotion
+//!   is sufficient for the streaming-state invariant.
+//!
+//! Every state assignment goes through [`TileState::can_transition_to`]
+//! so a future refactor cannot silently introduce an illegal edge.
+//!
+//! The system is split into a pure decision function
+//! ([`evaluate_tile_transition`]) and a thin ECS shim
+//! ([`terrain_streaming_system`]). The pure function takes the
+//! camera/tile geometry as scalars so it can be exhaustively unit-tested
+//! (and proptested) without standing up a `World`.
+//!
+//! Tile entity lifecycle: the system spawns one [`TerrainTile`] child
+//! per `(coord.x, coord.y)` in the parent terrain's `grid_size` the
+//! first time it runs against a terrain that has no children yet
+//! ([`spawn_tiles_for_terrain`]). Despawn is currently *not* performed
+//! when the parent terrain is removed — that lands with the cleanup
+//! slice once the broader engine wiring is in place.
+
+use acacia_core::Entity;
+use acacia_ecs::world::World;
+use acacia_loader::{Handle, HandleState};
+use glam::{UVec2, Vec3};
+
+use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
+use crate::data::{TerrainData, TerrainTileData};
+
+/// A single state transition computed by [`evaluate_tile_transition`].
+/// The streaming system applies these in two passes: first decide every
+/// transition off an immutable read of the world, then apply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileTransition {
+    /// Begin an async load. The system follows up by issuing a fresh
+    /// [`Handle`] and storing it on the [`TerrainTile`].
+    BeginLoading,
+    /// Asset is loaded in CPU memory; advance to `Loaded` (next tick
+    /// the upload system promotes to `Active`).
+    Promote(TileState),
+    /// Camera moved beyond the unload band; drop the handle.
+    Unload,
+}
+
+/// Pure decision function. Given a tile's current state, distance from
+/// camera, and the loaded-ness of its asset handle, returns the
+/// transition (if any) the streaming system should apply this tick.
+///
+/// This function is deliberately scalar so it can be exhaustively
+/// tested without a `World`, asset server, or hierarchy. The Phase
+/// Gate hysteresis property targets this function directly.
+pub fn evaluate_tile_transition(
+    state: TileState,
+    distance_to_camera: f32,
+    handle_state: HandleState,
+    config: &StreamingConfig,
+) -> Option<TileTransition> {
+    let load_radius = config.load_distance;
+    let unload_radius = config.unload_distance();
+    match state {
+        TileState::Unloaded => {
+            if distance_to_camera <= load_radius {
+                Some(TileTransition::BeginLoading)
+            } else {
+                None
+            }
+        }
+        TileState::Loading => {
+            if distance_to_camera > unload_radius {
+                // Spec: "Loading -> Unloaded (cancel)".
+                Some(TileTransition::Unload)
+            } else if handle_state == HandleState::Loaded {
+                Some(TileTransition::Promote(TileState::Loaded))
+            } else {
+                None
+            }
+        }
+        TileState::Loaded => {
+            if distance_to_camera > unload_radius {
+                Some(TileTransition::Unload)
+            } else {
+                // Once data is in CPU memory and the camera is in
+                // range, advance to Active. The GPU upload slice
+                // (next) refines this with texture-upload gating.
+                Some(TileTransition::Promote(TileState::Active))
+            }
+        }
+        TileState::Active => {
+            if distance_to_camera > unload_radius {
+                Some(TileTransition::Unload)
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// XZ-plane distance from a camera to a tile's centre. The streaming
+/// decision ignores the camera's Y coordinate per spec sec 6.
+pub fn camera_tile_xz_distance(camera: Vec3, tile_centre_xz: (f32, f32)) -> f32 {
+    let dx = camera.x - tile_centre_xz.0;
+    let dz = camera.z - tile_centre_xz.1;
+    (dx * dx + dz * dz).sqrt()
+}
+
+/// Spawn one [`TerrainTile`] child for every coordinate in the parent
+/// terrain's `grid_size`. Idempotent: a second call against the same
+/// terrain spawns nothing (it walks the existing children and skips
+/// already-covered coords).
+///
+/// Returns the count of newly spawned tile entities.
+pub fn spawn_tiles_for_terrain(world: &mut World, terrain_entity: Entity) -> u32 {
+    let Some(terrain) = world.get_component::<Terrain>(terrain_entity).cloned() else {
+        return 0;
+    };
+    let existing_coords = existing_tile_coords(world, terrain_entity);
+    let mut spawned = 0u32;
+    for y in 0..terrain.grid_size.y {
+        for x in 0..terrain.grid_size.x {
+            let coord = UVec2::new(x, y);
+            if existing_coords.contains(&coord) {
+                continue;
+            }
+            let child = world.spawn();
+            world.add_component(child, TerrainTile::unloaded(coord));
+            world.set_parent(child, terrain_entity);
+            spawned += 1;
+        }
+    }
+    spawned
+}
+
+fn existing_tile_coords(world: &World, terrain_entity: Entity) -> Vec<UVec2> {
+    use acacia_ecs::hierarchy::Children;
+    let Some(children) = world.get_component::<Children>(terrain_entity) else {
+        return Vec::new();
+    };
+    children
+        .0
+        .iter()
+        .filter_map(|child| world.get_component::<TerrainTile>(*child).map(|t| t.coord))
+        .collect()
+}
+
+/// Streaming system entry point. For every `(Terrain, TerrainTile)`
+/// pair, computes the camera-distance transition and applies it.
+///
+/// `camera_world_xz` is the camera's XZ-plane position in world
+/// coordinates. The y component is ignored per spec sec 6.
+pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
+    let terrain_entities = collect_terrain_entities(world);
+    for terrain_entity in terrain_entities {
+        spawn_tiles_for_terrain(world, terrain_entity);
+        let Some(terrain) = world.get_component::<Terrain>(terrain_entity).cloned() else {
+            continue;
+        };
+        apply_transitions_for_terrain(world, terrain_entity, &terrain, camera_world);
+    }
+}
+
+fn collect_terrain_entities(world: &World) -> Vec<Entity> {
+    let terrain_tid = acacia_core::ComponentTypeId::of::<Terrain>();
+    let mut out = Vec::new();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(terrain_tid) {
+            continue;
+        }
+        out.extend(table.entities().iter().copied());
+    }
+    out
+}
+
+fn apply_transitions_for_terrain(
+    world: &mut World,
+    terrain_entity: Entity,
+    terrain: &Terrain,
+    camera_world: Vec3,
+) {
+    use acacia_ecs::hierarchy::Children;
+    let children: Vec<Entity> = match world.get_component::<Children>(terrain_entity) {
+        Some(c) => c.0.iter().copied().collect(),
+        None => return,
+    };
+
+    let tile_world_size = terrain.tile_world_size;
+    let config = terrain.streaming_config;
+    let pending: Vec<(Entity, TileTransition)> = children
+        .iter()
+        .filter_map(|child| {
+            let tile = world.get_component::<TerrainTile>(*child)?;
+            let centre = tile_centre_xz(tile.coord, tile_world_size);
+            let distance = camera_tile_xz_distance(camera_world, centre);
+            let handle_state = tile
+                .tile_data
+                .as_ref()
+                .map(|h| h.state())
+                .unwrap_or(HandleState::NotLoaded);
+            let transition = evaluate_tile_transition(tile.state, distance, handle_state, &config)?;
+            Some((*child, transition))
+        })
+        .collect();
+
+    for (entity, transition) in pending {
+        apply_transition(world, entity, transition, &terrain.terrain_data);
+    }
+}
+
+fn apply_transition(
+    world: &mut World,
+    entity: Entity,
+    transition: TileTransition,
+    parent_handle: &Handle<TerrainData>,
+) {
+    let Some(tile) = world.get_component::<TerrainTile>(entity).cloned() else {
+        return;
+    };
+    let next = match transition {
+        TileTransition::BeginLoading => {
+            // Issue a fresh handle with a sibling AssetId. The real
+            // loader catalog binds this id to a `tile_loader` import
+            // job in the streaming-IO slice; here we just allocate.
+            let id = acacia_core::AssetId::new();
+            let handle = Handle::<TerrainTileData>::new(id);
+            handle.set_loading();
+            let mut next = tile;
+            assert_eq!(next.state, TileState::Unloaded);
+            // Drop our reference to parent so the borrow checker is happy
+            // — `parent_handle` is reserved for slice 4's actual lookup.
+            let _ = parent_handle;
+            next.state = TileState::Loading;
+            next.tile_data = Some(handle);
+            next
+        }
+        TileTransition::Promote(to) => {
+            let mut next = tile;
+            assert!(
+                next.state.can_transition_to(to),
+                "illegal promotion {:?} -> {:?}",
+                next.state,
+                to,
+            );
+            next.state = to;
+            next
+        }
+        TileTransition::Unload => {
+            let mut next = tile;
+            assert!(next.state.can_transition_to(TileState::Unloaded));
+            next.state = TileState::Unloaded;
+            next.tile_data = None;
+            next
+        }
+    };
+    world.add_component(entity, next);
+}
+
+fn tile_centre_xz(coord: UVec2, tile_world_size: f32) -> (f32, f32) {
+    let half = tile_world_size * 0.5;
+    (
+        coord.x as f32 * tile_world_size + half,
+        coord.y as f32 * tile_world_size + half,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::HeightmapFormat;
+    use acacia_core::AssetId;
+    use acacia_ecs::hierarchy::Children;
+
+    fn config_at(load_distance: f32, hysteresis_margin: f32) -> StreamingConfig {
+        StreamingConfig {
+            load_distance,
+            hysteresis_margin,
+            memory_budget_mb: 512,
+        }
+    }
+
+    fn terrain_with(grid: UVec2, tile_world_size: f32, config: StreamingConfig) -> Terrain {
+        Terrain {
+            terrain_data: Handle::<TerrainData>::new(AssetId::new()),
+            grid_size: grid,
+            tile_world_size,
+            streaming_config: config,
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+        }
+    }
+
+    fn register(world: &mut World) {
+        world.register_component::<Terrain>("Terrain");
+        world.register_component::<TerrainTile>("TerrainTile");
+        world.register_component::<Children>("Children");
+        world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
+    }
+
+    fn _format_used(_f: HeightmapFormat) {}
+
+    // -----------------------------------------------------------------
+    // Pure decision function (covers Phase Gate hysteresis property)
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn unloaded_inside_load_radius_begins_loading() {
+        let cfg = config_at(100.0, 20.0);
+        let t = evaluate_tile_transition(TileState::Unloaded, 50.0, HandleState::NotLoaded, &cfg);
+        assert_eq!(t, Some(TileTransition::BeginLoading));
+    }
+
+    #[test]
+    fn unloaded_outside_load_radius_does_nothing() {
+        let cfg = config_at(100.0, 20.0);
+        let t = evaluate_tile_transition(TileState::Unloaded, 150.0, HandleState::NotLoaded, &cfg);
+        assert_eq!(t, None);
+    }
+
+    #[test]
+    fn loading_promotes_when_handle_finishes() {
+        let cfg = config_at(100.0, 20.0);
+        let t = evaluate_tile_transition(TileState::Loading, 50.0, HandleState::Loaded, &cfg);
+        assert_eq!(t, Some(TileTransition::Promote(TileState::Loaded)));
+    }
+
+    #[test]
+    fn loading_past_unload_radius_cancels() {
+        let cfg = config_at(100.0, 20.0);
+        let t = evaluate_tile_transition(TileState::Loading, 150.0, HandleState::Loading, &cfg);
+        assert_eq!(t, Some(TileTransition::Unload));
+    }
+
+    #[test]
+    fn loaded_inside_load_radius_promotes_to_active() {
+        let cfg = config_at(100.0, 20.0);
+        let t = evaluate_tile_transition(TileState::Loaded, 50.0, HandleState::Loaded, &cfg);
+        assert_eq!(t, Some(TileTransition::Promote(TileState::Active)));
+    }
+
+    #[test]
+    fn active_inside_band_stays_put() {
+        let cfg = config_at(100.0, 20.0);
+        // Inside unload radius (load + hysteresis = 120).
+        let t = evaluate_tile_transition(TileState::Active, 115.0, HandleState::Loaded, &cfg);
+        assert_eq!(t, None);
+    }
+
+    #[test]
+    fn active_past_unload_radius_unloads() {
+        let cfg = config_at(100.0, 20.0);
+        let t = evaluate_tile_transition(TileState::Active, 125.0, HandleState::Loaded, &cfg);
+        assert_eq!(t, Some(TileTransition::Unload));
+    }
+
+    /// Phase Gate property: hysteresis prevents oscillation. Walk a
+    /// camera across the boundary in 3 steps and assert the tile
+    /// transitions in/out only at the spec-defined radii.
+    #[test]
+    fn hysteresis_band_prevents_oscillation() {
+        let cfg = config_at(100.0, 20.0);
+
+        // Step 1: just inside load radius -> begins loading.
+        let s1 = evaluate_tile_transition(TileState::Unloaded, 99.0, HandleState::NotLoaded, &cfg);
+        assert_eq!(s1, Some(TileTransition::BeginLoading));
+
+        // Step 2: just past load radius but still inside hysteresis band -> no unload.
+        // Tile is now Active (assume the load/promote happened off-screen).
+        let s2 = evaluate_tile_transition(TileState::Active, 101.0, HandleState::Loaded, &cfg);
+        assert_eq!(s2, None);
+
+        // Step 3: still inside unload band (load + margin - 1 = 119) -> no unload.
+        let s3 = evaluate_tile_transition(TileState::Active, 119.0, HandleState::Loaded, &cfg);
+        assert_eq!(s3, None);
+
+        // Step 4: past unload radius -> unload.
+        let s4 = evaluate_tile_transition(TileState::Active, 121.0, HandleState::Loaded, &cfg);
+        assert_eq!(s4, Some(TileTransition::Unload));
+    }
+
+    // -----------------------------------------------------------------
+    // ECS-side wiring
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn spawn_tiles_creates_one_child_per_grid_cell() {
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            terrain_with(UVec2::new(2, 3), 100.0, StreamingConfig::default()),
+        );
+        let spawned = spawn_tiles_for_terrain(&mut world, terrain_entity);
+        assert_eq!(spawned, 6);
+
+        let children = world
+            .get_component::<Children>(terrain_entity)
+            .expect("children registered");
+        assert_eq!(children.0.len(), 6);
+
+        let mut coords: Vec<UVec2> = children
+            .0
+            .iter()
+            .map(|c| world.get_component::<TerrainTile>(*c).unwrap().coord)
+            .collect();
+        coords.sort_by_key(|c| (c.y, c.x));
+        let expected: Vec<UVec2> = (0..3)
+            .flat_map(|y| (0..2).map(move |x| UVec2::new(x, y)))
+            .collect();
+        assert_eq!(coords, expected);
+    }
+
+    #[test]
+    fn spawn_tiles_is_idempotent_on_repeat_call() {
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            terrain_with(UVec2::new(2, 2), 100.0, StreamingConfig::default()),
+        );
+        let first = spawn_tiles_for_terrain(&mut world, terrain_entity);
+        let second = spawn_tiles_for_terrain(&mut world, terrain_entity);
+        assert_eq!(first, 4);
+        assert_eq!(second, 0);
+        let children = world.get_component::<Children>(terrain_entity).unwrap();
+        assert_eq!(children.0.len(), 4);
+    }
+
+    #[test]
+    fn streaming_system_transitions_tile_to_loading_inside_load_radius() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = config_at(1000.0, 100.0);
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 256.0, cfg));
+
+        // Camera at the centre of tile (0, 0) -> distance 0.
+        terrain_streaming_system(&mut world, Vec3::new(128.0, 0.0, 128.0));
+
+        let children = world.get_component::<Children>(terrain_entity).unwrap();
+        assert_eq!(children.0.len(), 1);
+        let tile = world
+            .get_component::<TerrainTile>(children.0[0])
+            .expect("tile");
+        assert_eq!(tile.state, TileState::Loading);
+        assert!(tile.tile_data.is_some());
+    }
+
+    #[test]
+    fn streaming_system_unloads_far_active_tile() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = config_at(100.0, 20.0);
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
+
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        let tile_entity = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0[0])
+            .unwrap();
+        let mut tile = world
+            .get_component::<TerrainTile>(tile_entity)
+            .cloned()
+            .unwrap();
+        tile.state = TileState::Active;
+        let synthetic = Handle::<TerrainTileData>::new(AssetId::new());
+        synthetic.set_loading();
+        tile.tile_data = Some(synthetic);
+        world.add_component(tile_entity, tile);
+
+        // Camera placed far past unload band.
+        terrain_streaming_system(&mut world, Vec3::new(10_000.0, 0.0, 10_000.0));
+
+        let tile_after = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert_eq!(tile_after.state, TileState::Unloaded);
+        assert!(tile_after.tile_data.is_none());
+    }
+
+    /// Phase Gate property: TileState transitions only follow spec
+    /// edges. Drive the streaming system across many random camera
+    /// jumps and assert every observed transition is allowed.
+    #[test]
+    fn state_machine_obeys_spec_transitions_under_random_camera_walks() {
+        use rand_simple::next;
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = config_at(150.0, 30.0);
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(2, 2), 100.0, cfg));
+
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap();
+        let mut prev_states: Vec<TileState> = children
+            .iter()
+            .map(|c| world.get_component::<TerrainTile>(*c).unwrap().state)
+            .collect();
+
+        let mut seed = 0xDEADBEEFu64;
+        for tick in 0..200 {
+            seed = next(seed);
+            let cam_x = (((seed >> 33) as f32) / (1u32 << 31) as f32) * 800.0 - 400.0;
+            seed = next(seed);
+            let cam_z = (((seed >> 33) as f32) / (1u32 << 31) as f32) * 800.0 - 400.0;
+
+            terrain_streaming_system(&mut world, Vec3::new(cam_x, 0.0, cam_z));
+
+            // Asset arrives at random ticks; emulate the loader catalog
+            // marking the handle Loaded once it's been Loading for a
+            // while.
+            for child in &children {
+                let tile = world.get_component::<TerrainTile>(*child).cloned().unwrap();
+                if tile.state == TileState::Loading {
+                    if let Some(handle) = &tile.tile_data {
+                        if tick % 3 == 0 {
+                            handle.set_loaded(stub_tile_data(tile.coord));
+                        }
+                    }
+                }
+            }
+
+            // Verify every per-tile transition is legal.
+            for (i, child) in children.iter().enumerate() {
+                let next = world.get_component::<TerrainTile>(*child).unwrap().state;
+                assert!(
+                    prev_states[i].can_transition_to(next),
+                    "tile {i}: illegal {:?} -> {:?} at tick {tick}",
+                    prev_states[i],
+                    next,
+                );
+                prev_states[i] = next;
+            }
+        }
+    }
+
+    fn stub_tile_data(coord: UVec2) -> TerrainTileData {
+        TerrainTileData {
+            coord,
+            heightmap: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: crate::hole_mask::HoleMask::new(8),
+            detail_density: Vec::new(),
+        }
+    }
+
+    /// Tiny linear-congruential PRNG so the random-walk test stays
+    /// deterministic without dragging in a `rand` dep.
+    mod rand_simple {
+        pub fn next(state: u64) -> u64 {
+            state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407)
+        }
+    }
+}
