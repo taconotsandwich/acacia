@@ -215,6 +215,33 @@ public class TiledNavMeshTests
         Assert.Throws<ObjectDisposedException>(() => mesh.UnloadTile(0, 0));
         Assert.Throws<ObjectDisposedException>(() => mesh.TryFindPath(Vector3.Zero, Vector3.One, out _));
         Assert.Throws<ObjectDisposedException>(() => mesh.FindPath(Vector3.Zero, Vector3.One));
+        Assert.Throws<ObjectDisposedException>(() => mesh.RegisterAsAgentMesh(0u));
+    }
+
+    [Fact]
+    public void RegisterAsAgentMesh_RoundTrip()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        // Standalone dotnet test runs do not host the engine's world pointer,
+        // so the register call will return false (no NavigationWorld). What
+        // we verify here is that the wrapper invokes the FFI without throwing
+        // and surfaces the boolean result faithfully. The cross-crate Phase 9
+        // suite exercises the success path end-to-end.
+        using var mesh = new TiledNavMesh(10f, 0u);
+        bool registered = mesh.RegisterAsAgentMesh(7u);
+        Assert.False(registered, "no NavigationWorld in test host => register returns false");
+
+        bool unregistered = TiledNavMesh.UnregisterAgentMesh(7u);
+        Assert.False(unregistered, "no NavigationWorld in test host => unregister returns false");
+    }
+
+    [Fact]
+    public void TiledNavMesh_Exposes_AgentRegistration_API()
+    {
+        var t = typeof(TiledNavMesh);
+        Assert.NotNull(t.GetMethod("RegisterAsAgentMesh", new[] { typeof(uint) }));
+        Assert.NotNull(t.GetMethod("UnregisterAgentMesh", new[] { typeof(uint) }));
     }
 }
 

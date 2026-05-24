@@ -102,11 +102,20 @@ pub fn nav_mesh_agent_system(
                 continue;
             }
         };
-        // Step 1.5: invalidate the cached path when the navmesh has been
-        // regenerated since we computed it. Re-planning is forced by simply
-        // clearing the cached waypoints.
+        // Step 1.5: invalidate the cached path when either the single-mesh
+        // navmesh generation OR the tiled-navmesh generation has advanced
+        // since we computed it. Re-planning is forced by clearing the cached
+        // waypoints. The tiled check is a no-op when no tiled navmesh is
+        // registered for this agent type.
         let current_generation = nav_world.navmesh_generation(agent.agent_type_id);
-        if agent.path_generation != current_generation && !agent.path.is_empty() {
+        let current_tiled_generation = nav_world
+            .tiled_navmesh(agent.agent_type_id)
+            .map(|tiled| tiled.generation())
+            .unwrap_or(0);
+        let single_mesh_invalidated = agent.path_generation != current_generation;
+        let tiled_mesh_invalidated = current_tiled_generation != 0
+            && agent.last_tiled_generation != current_tiled_generation;
+        if (single_mesh_invalidated || tiled_mesh_invalidated) && !agent.path.is_empty() {
             agent.path = NavPath::empty();
             agent.waypoint_index = 0;
         }
@@ -116,6 +125,7 @@ pub fn nav_mesh_agent_system(
             agent.path = new_path;
             agent.waypoint_index = 0;
             agent.path_generation = current_generation;
+            agent.last_tiled_generation = current_tiled_generation;
             if agent.path.is_empty() {
                 // No path: stop and report no progress.
                 agent.velocity = Vec3::ZERO;

@@ -89,7 +89,7 @@ fn build_grid_navmesh(w: usize, h: usize) -> NavMesh {
 /// TiledNavMesh from it. Returns the tiled container plus the source mesh so
 /// callers can compare results.
 fn split_into_tiled(mesh: &NavMesh, tile_size: f32, cols: i32, rows: i32) -> TiledNavMesh {
-    let mut tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, 0);
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
@@ -190,7 +190,7 @@ fn approx_eq(a: Vec3, b: Vec3) -> bool {
 fn unloaded_tile_blocks_paths() {
     let mesh = build_grid_navmesh(30, 30);
     let tile_size = 10.0;
-    let mut tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, 0);
     // Load (0,0) and (1,0). Don't load (0,1).
     tiled.load_tile(
         TileCoord::new(0, 0),
@@ -218,23 +218,19 @@ fn unloaded_tile_blocks_paths() {
 fn load_unload_mutates_query_results() {
     let mesh = build_grid_navmesh(20, 20);
     let tile_size = 10.0;
-    let mut tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = Arc::new(TiledNavMesh::new(tile_size, 0));
     let coord = TileCoord::new(0, 0);
     tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
     let pos = Vec3::new(5.0, 0.0, 5.0);
 
-    {
-        let q = TiledNavMeshQuery::new(Arc::new(tiled));
-        let hit = q.find_nearest_poly(pos, Vec3::new(2.0, 4.0, 2.0));
-        assert!(hit.is_some(), "polygon expected while tile is loaded");
-    }
+    // Build the query over the shared Arc so we can verify that mutations
+    // through the same Arc are visible through the query.
+    let q = TiledNavMeshQuery::new(tiled.clone());
+    let hit = q.find_nearest_poly(pos, Vec3::new(2.0, 4.0, 2.0));
+    assert!(hit.is_some(), "polygon expected while tile is loaded");
 
-    // Re-create the container after the unload to ensure the query sees the
-    // updated state through the Arc.
-    let mut tiled = TiledNavMesh::new(tile_size, 0);
-    tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
+    // Unload through the same Arc -- the query must now report no polygon.
     tiled.unload_tile(coord);
-    let q = TiledNavMeshQuery::new(Arc::new(tiled));
     let hit = q.find_nearest_poly(pos, Vec3::new(2.0, 4.0, 2.0));
     assert!(
         hit.is_none(),
@@ -287,10 +283,10 @@ fn per_tile_anav_round_trip_preserves_path() {
     let mut serialized: Vec<(TileCoord, Vec<u8>)> = Vec::new();
     for coord in q_before.tiled().loaded_tiles() {
         let tile = q_before.tiled().tile(coord).unwrap();
-        serialized.push((coord, write_tile(tile)));
+        serialized.push((coord, write_tile(&tile)));
     }
 
-    let mut rebuilt = TiledNavMesh::new(tile_size, 0);
+    let rebuilt = TiledNavMesh::new(tile_size, 0);
     for (_coord, bytes) in &serialized {
         let _ = rebuilt
             .load_tile_from_bytes(bytes)
@@ -330,7 +326,7 @@ fn funnel_across_three_tiles_matches_single_mesh() {
     // because the path is a straight line across a flat surface.
     let mesh = build_grid_navmesh(30, 10);
     let tile_size = 10.0;
-    let mut tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, 0);
     for x in 0..3 {
         let coord = TileCoord::new(x, 0);
         tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));

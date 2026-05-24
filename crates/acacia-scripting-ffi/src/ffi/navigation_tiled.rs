@@ -1,6 +1,8 @@
 //! Minimal FFI for [`acacia_navigation::TiledNavMesh`]. Exposes the small
 //! surface needed for a script-side host to drive a tiled navmesh: create a
-//! container, stream tile blobs in/out, and pathfind across the loaded set.
+//! container, stream tile blobs in/out, pathfind across the loaded set, and
+//! register the container with the world's [`NavigationWorld`] so spawned
+//! [`acacia_navigation::NavMeshAgent`]s pathfind against it.
 //!
 //! Tiled navmesh instances are tracked in a process-global registry keyed
 //! by an opaque `u64` handle so the C# side can hold a single integer
@@ -9,16 +11,18 @@
 //! `Arc<TiledNavMeshQuery>` so finds are cheap and lock-free outside the
 //! registry boundary.
 //!
-//! This module deliberately stops short of wiring tiled navmeshes into the
-//! ECS world / `NavMeshAgent`. That requires per-agent tile-awareness which
-//! is out of scope for v1 of tiled streaming.
+//! Registration with the engine's [`NavigationWorld`] shares the same
+//! `Arc<TiledNavMesh>` as the handle registry, so tile load/unload events
+//! on either side are visible to ECS agents without re-registration. The
+//! [`TiledNavMesh`] generation counter drives per-agent path invalidation.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_navigation::tiled::{TiledNavMesh, TiledNavMeshQuery};
-use acacia_navigation::TileCoord;
+use acacia_navigation::{NavigationWorld, TileCoord};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::FfiVec3;
 use glam::Vec3;
 
@@ -28,12 +32,15 @@ const ERROR_INVALID_HANDLE: i32 = -4;
 const TRUNCATED: i32 = -1;
 
 struct TiledEntry {
-    /// The owning tiled navmesh. Mutated via `Arc::make_mut`-style replace on
-    /// load/unload so existing queries see consistent snapshots while new
-    /// ones pick up the change.
+    /// The owning tiled navmesh. Tile load/unload mutations go through
+    /// [`TiledNavMesh`]'s interior locks; the `Arc` is stable across the
+    /// lifetime of the registry entry so other holders (e.g.
+    /// [`acacia_navigation::NavigationWorld::tiled_navmeshes`]) sharing the
+    /// same `Arc` observe every mutation in place.
     tiled: Arc<TiledNavMesh>,
-    /// Cached query engine over the current `tiled`. Replaced when the
-    /// container is mutated so queries always observe the latest tile set.
+    /// Cached query engine over `tiled`. Reused across find_path calls; the
+    /// `Arc<TiledNavMesh>` it carries is the same one as the entry's, so
+    /// tile-set updates take effect for the query without recreating it.
     query: Arc<TiledNavMeshQuery>,
 }
 
@@ -114,34 +121,22 @@ pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
         return ERROR_INVALID_ARG;
     }
     let slice = unsafe { std::slice::from_raw_parts(bytes, len as usize) };
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
+    let reg = lock_registry();
+    let entry = match reg.entries.get(&handle) {
         Some(e) => e,
         None => return ERROR_INVALID_HANDLE,
     };
-    // Clone the inner TiledNavMesh, mutate it, then publish a fresh Arc.
-    // Inexpensive: tiles are stored as `Arc<NavMeshTile>` so they reflog
-    // rather than copy. Done this way to keep the public API immutable
-    // (TiledNavMeshQuery holds an `Arc<TiledNavMesh>` and snapshots are
-    // immutable from the query side).
-    let mut next: TiledNavMesh =
-        TiledNavMesh::new(entry.tiled.tile_size(), entry.tiled.agent_type_id());
-    for coord in entry.tiled.loaded_tiles() {
-        if let Some(tile) = entry.tiled.tile(coord) {
-            next.load_tile(coord, tile.clone());
-        }
-    }
-    let coord = match next.load_tile_from_bytes(slice) {
+    // Mutate the shared TiledNavMesh in place via its interior lock. The
+    // generation counter advances on success, so every observer holding the
+    // same `Arc<TiledNavMesh>` (e.g. NavigationWorld::tiled_navmeshes) sees
+    // the new tile set on the next read.
+    let coord = match entry.tiled.load_tile_from_bytes(slice) {
         Ok(c) => c,
         Err(_) => {
             set_last_error("failed to decode tile blob");
             return ERROR_INVALID_ARG;
         }
     };
-    let arc = Arc::new(next);
-    let query = Arc::new(TiledNavMeshQuery::new(arc.clone()));
-    entry.tiled = arc;
-    entry.query = query;
     coord.x
 }
 
@@ -153,30 +148,12 @@ pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> b
     if handle == 0 {
         return false;
     }
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
+    let reg = lock_registry();
+    let entry = match reg.entries.get(&handle) {
         Some(e) => e,
         None => return false,
     };
-    let mut next: TiledNavMesh =
-        TiledNavMesh::new(entry.tiled.tile_size(), entry.tiled.agent_type_id());
-    let mut existed = false;
-    for coord in entry.tiled.loaded_tiles() {
-        if coord == TileCoord::new(x, z) {
-            existed = true;
-            continue;
-        }
-        if let Some(tile) = entry.tiled.tile(coord) {
-            next.load_tile(coord, tile.clone());
-        }
-    }
-    if existed {
-        let arc = Arc::new(next);
-        let query = Arc::new(TiledNavMeshQuery::new(arc.clone()));
-        entry.tiled = arc;
-        entry.query = query;
-    }
-    existed
+    entry.tiled.unload_tile(TileCoord::new(x, z))
 }
 
 /// Compute a cross-tile path. Mirrors the contract of
@@ -239,6 +216,69 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
         TRUNCATED
     } else {
         writeable as i32
+    }
+}
+
+/// Register the tiled navmesh identified by `handle` with the world's
+/// [`NavigationWorld`] so spawned [`acacia_navigation::NavMeshAgent`]s of
+/// `agent_type_id` pathfind against it. The handle registry and the
+/// navigation world share the same `Arc<TiledNavMesh>`, so tile load/unload
+/// events made through the FFI are visible to ECS agents on the next tick.
+///
+/// Returns `true` on success, `false` if the handle is invalid or no
+/// `NavigationWorld` resource is available in the world.
+#[no_mangle]
+pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> bool {
+    if tiled_handle == 0 {
+        set_last_error("tiled_handle must not be zero");
+        return false;
+    }
+    let tiled = {
+        let reg = lock_registry();
+        match reg.entries.get(&tiled_handle) {
+            Some(e) => e.tiled.clone(),
+            None => {
+                set_last_error("tiled navmesh handle not found in registry");
+                return false;
+            }
+        }
+    };
+    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
+        Some(nav) => {
+            nav.register_tiled_navmesh(agent_type_id, tiled);
+            true
+        }
+        None => {
+            set_last_error("NavigationWorld resource not found");
+            false
+        }
+    }) {
+        Some(ok) => ok,
+        None => {
+            set_last_error("no world pointer set");
+            false
+        }
+    }
+}
+
+/// Unregister the tiled navmesh previously registered for `agent_type_id`
+/// via [`acacia_nav_world_register_tiled`]. Returns `true` if an entry was
+/// removed, `false` if no tiled navmesh was registered for that agent type
+/// or no `NavigationWorld` is available.
+#[no_mangle]
+pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> bool {
+    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
+        Some(nav) => nav.unregister_tiled_navmesh(agent_type_id).is_some(),
+        None => {
+            set_last_error("NavigationWorld resource not found");
+            false
+        }
+    }) {
+        Some(removed) => removed,
+        None => {
+            set_last_error("no world pointer set");
+            false
+        }
     }
 }
 
@@ -612,5 +652,68 @@ mod tests {
             acacia_tiled_nav_free_test_bytes(std::ptr::null_mut(), 0);
             acacia_tiled_nav_free_test_bytes(std::ptr::null_mut(), 42);
         }
+    }
+
+    #[test]
+    fn nav_world_register_rejects_zero_handle() {
+        // Calling without a world pointer also fails, but we expect the
+        // handle-zero check to short-circuit before the world lookup.
+        assert!(!acacia_nav_world_register_tiled(0, 0));
+    }
+
+    #[test]
+    fn nav_world_unregister_without_world_returns_false() {
+        use acacia_scripting_core::ffi::world_ptr::clear_world_ptr;
+        clear_world_ptr();
+        assert!(!acacia_nav_world_unregister_tiled(42));
+    }
+
+    /// End-to-end smoke: create a tiled mesh through the FFI, register it
+    /// with a NavigationWorld backed by the FFI world pointer, then verify
+    /// the registration round-trips and unregister removes it.
+    #[test]
+    fn nav_world_register_unregister_round_trip() {
+        use acacia_ecs::world::World;
+        use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+        let h = acacia_tiled_nav_create(10.0, 0);
+        assert_ne!(h, 0);
+
+        let mut world = World::new();
+        world.insert_resource(NavigationWorld::new());
+        set_world_ptr(&mut world as *mut World);
+
+        assert!(acacia_nav_world_register_tiled(0, h));
+        {
+            let nav = world.get_resource::<NavigationWorld>().unwrap();
+            assert!(
+                nav.tiled_navmesh(0).is_some(),
+                "register call must populate NavigationWorld::tiled_navmeshes"
+            );
+        }
+        // Re-registration under the same id overwrites and still returns true.
+        assert!(acacia_nav_world_register_tiled(0, h));
+        // Unregistering returns true once.
+        assert!(acacia_nav_world_unregister_tiled(0));
+        // Second unregister is a no-op (no entry to remove).
+        assert!(!acacia_nav_world_unregister_tiled(0));
+
+        clear_world_ptr();
+        acacia_tiled_nav_destroy(h);
+    }
+
+    #[test]
+    fn nav_world_register_rejects_unknown_handle() {
+        use acacia_ecs::world::World;
+        use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+        let mut world = World::new();
+        world.insert_resource(NavigationWorld::new());
+        set_world_ptr(&mut world as *mut World);
+
+        // Handle u64::MAX is almost certainly not in the registry.
+        assert!(!acacia_nav_world_register_tiled(0, u64::MAX));
+
+        clear_world_ptr();
     }
 }

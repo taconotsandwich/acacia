@@ -1916,6 +1916,14 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_tiled_nav_find_path(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
+    /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns false on invalid handle or missing world.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_world_register_tiled(uint agent_type_id, ulong tiled_handle);
+
+    /// <summary>Unregister the tiled navmesh previously registered for `agent_type_id`. Returns true if an entry was removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_world_unregister_tiled(uint agent_type_id);
+
     /// <summary>Enable or disable navigation debug visualization.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_nav_debug_set_enabled(byte enabled);

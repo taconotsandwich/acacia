@@ -329,3 +329,20 @@ params = [
     { name = "out_total_length", type = "*mut f32" },
 ]
 doc = "Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path."
+
+[[functions]]
+name = "acacia_nav_world_register_tiled"
+returns = "bool"
+params = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "tiled_handle", type = "u64" },
+]
+doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns false on invalid handle or missing world."
+
+[[functions]]
+name = "acacia_nav_world_unregister_tiled"
+returns = "bool"
+params = [
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Unregister the tiled navmesh previously registered for `agent_type_id`. Returns true if an entry was removed."

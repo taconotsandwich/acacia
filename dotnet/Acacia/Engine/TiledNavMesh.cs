@@ -172,6 +172,30 @@ public sealed class TiledNavMesh : IDisposable
         return path;
     }
 
+    /// <summary>
+    /// Register this tiled navmesh with the world's NavigationWorld so spawned
+    /// <see cref="NavMeshAgent"/>s of <paramref name="agentTypeId"/> pathfind
+    /// against it. Tile loads and unloads on this instance are visible to ECS
+    /// agents on the next system tick. Returns <c>true</c> on success.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
+    public bool RegisterAsAgentMesh(uint agentTypeId)
+    {
+        ThrowIfDisposed();
+        return NativeMethods.acacia_nav_world_register_tiled(agentTypeId, _handle) != 0;
+    }
+
+    /// <summary>
+    /// Unregister the tiled navmesh previously registered for
+    /// <paramref name="agentTypeId"/>. Returns <c>true</c> if an entry was
+    /// removed; <c>false</c> when no tiled navmesh was registered for that
+    /// agent type.
+    /// </summary>
+    public static bool UnregisterAgentMesh(uint agentTypeId)
+    {
+        return NativeMethods.acacia_nav_world_unregister_tiled(agentTypeId) != 0;
+    }
+
     /// <summary>Release the native handle. Idempotent.</summary>
     public void Dispose()
     {

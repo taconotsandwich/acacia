@@ -18,6 +18,7 @@ use crate::path::NavPath;
 use crate::pathfind;
 use crate::query::{NavMeshHit, NavMeshQuery};
 use crate::rvo::RvoSimulation;
+use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
@@ -46,6 +47,14 @@ pub struct NavigationWorld {
     /// [`NavMeshQuery`]. Populated from [`crate::config::NavigationConfig`]
     /// at startup and re-applied when navmeshes load.
     pub(crate) configured_area_costs: HashMap<u8, f32>,
+    /// Per-agent-type tiled navmesh registry. Parallel to `navmeshes`: when a
+    /// tiled mesh is registered for an agent type, `find_path` routes through
+    /// [`TiledNavMeshQuery`] rather than the single-mesh
+    /// [`NavMeshQuery`]. The shared `Arc<TiledNavMesh>` mutates in place via
+    /// interior locks, so any other holder of the same `Arc` (e.g. the
+    /// scripting FFI handle registry) observes tile load/unload events
+    /// without re-registration.
+    pub(crate) tiled_navmeshes: HashMap<u32, Arc<TiledNavMesh>>,
 }
 
 impl NavigationWorld {
@@ -63,6 +72,7 @@ impl NavigationWorld {
             navmesh_dirty: HashMap::new(),
             navmesh_generations: HashMap::new(),
             configured_area_costs: HashMap::new(),
+            tiled_navmeshes: HashMap::new(),
         }
     }
 
@@ -320,8 +330,41 @@ impl NavigationWorld {
         self.carved_meshes.contains_key(&agent_type_id)
     }
 
-    /// Synchronous pathfinding through the query engine.
+    /// Register a tiled navmesh for the given agent type. When present,
+    /// [`Self::find_path`] dispatches through [`TiledNavMeshQuery`] instead
+    /// of the single-mesh [`NavMeshQuery`]. Returns the previously-registered
+    /// tiled navmesh, if any. The supplied `Arc` is shared with the
+    /// scripting FFI handle registry so tile load/unload events on either
+    /// side are reflected here without re-registration.
+    pub fn register_tiled_navmesh(
+        &mut self,
+        agent_type_id: u32,
+        mesh: Arc<TiledNavMesh>,
+    ) -> Option<Arc<TiledNavMesh>> {
+        self.tiled_navmeshes.insert(agent_type_id, mesh)
+    }
+
+    /// Drop the tiled-navmesh registration for the given agent type, falling
+    /// back to the single-mesh [`NavMeshQuery`] (if any) on subsequent
+    /// queries. Returns the previously-registered tiled navmesh, if any.
+    pub fn unregister_tiled_navmesh(&mut self, agent_type_id: u32) -> Option<Arc<TiledNavMesh>> {
+        self.tiled_navmeshes.remove(&agent_type_id)
+    }
+
+    /// Borrow the tiled navmesh registered for the given agent type, if any.
+    pub fn tiled_navmesh(&self, agent_type_id: u32) -> Option<&Arc<TiledNavMesh>> {
+        self.tiled_navmeshes.get(&agent_type_id)
+    }
+
+    /// Synchronous pathfinding through the query engine. When a tiled navmesh
+    /// is registered for the requested agent type, the query is routed
+    /// through [`TiledNavMeshQuery`]; otherwise the single-mesh
+    /// [`NavMeshQuery`] is used.
     pub fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath {
+        if let Some(tiled) = self.tiled_navmeshes.get(&agent_type_id) {
+            let query = TiledNavMeshQuery::new(tiled.clone());
+            return query.find_path(start, goal);
+        }
         match self.get_query(agent_type_id) {
             Some(query) => query.find_path(start, goal),
             None => NavPath::empty(),
