@@ -7,7 +7,11 @@
 //!
 //! - Within `load_distance` and `Unloaded` → `Loading` (asset handle
 //!   issued via [`Handle::new`]; the asset server completes the load
-//!   asynchronously).
+//!   asynchronously). Throttled by `StreamingConfig::max_concurrent_loads`:
+//!   the system issues new `BeginLoading` transitions to the nearest
+//!   candidates first and stops once the count of in-flight loads hits
+//!   the cap. Remaining candidates stay `Unloaded` and are re-evaluated
+//!   next tick.
 //! - Past `load_distance + hysteresis_margin` → `Unloaded`
 //!   (handle dropped). The asymmetric band prevents oscillation when
 //!   the camera sits on the boundary.
@@ -307,23 +311,94 @@ fn apply_transitions_for_terrain(
     let tile_world_size = terrain.tile_world_size;
     let world_origin_xz = terrain.world_origin_xz;
     let config = terrain.streaming_config;
-    let pending: Vec<(Entity, TileTransition)> = children
-        .iter()
-        .filter_map(|child| {
-            let tile = world.get_component::<TerrainTile>(*child)?;
-            let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
-            let distance = camera_tile_xz_distance(camera_world, centre);
-            let handle_state = tile
-                .tile_data
-                .as_ref()
-                .map(|h| h.state())
-                .unwrap_or(HandleState::NotLoaded);
-            let transition = evaluate_tile_transition(tile.state, distance, handle_state, &config)?;
-            Some((*child, transition))
-        })
-        .collect();
 
-    for (entity, transition) in pending {
+    // Collect every pending transition along with the tile's current
+    // state and camera distance so we can throttle `BeginLoading`
+    // requests below.
+    //
+    // The tuple is `(entity, current_state, distance, transition)`.
+    // The throttle (`max_concurrent_loads`) caps the number of tiles
+    // in `Loading` at any one time; we need both the current state
+    // (to count tiles that already occupy a load slot) and the
+    // distance (to prioritise the nearest `BeginLoading` candidates
+    // when the budget is tight).
+    let mut pending: Vec<(Entity, TileState, f32, TileTransition)> = Vec::new();
+    // Tiles currently in `Loading` whose handle is NOT yet done and
+    // whose camera has NOT moved past the unload band: those keep
+    // their load slot this tick because `evaluate_tile_transition`
+    // returned `None` for them.
+    let mut loading_kept = 0u32;
+    for child in &children {
+        let Some(tile) = world.get_component::<TerrainTile>(*child) else {
+            continue;
+        };
+        let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
+        let distance = camera_tile_xz_distance(camera_world, centre);
+        let handle_state = tile
+            .tile_data
+            .as_ref()
+            .map(|h| h.state())
+            .unwrap_or(HandleState::NotLoaded);
+        match evaluate_tile_transition(tile.state, distance, handle_state, &config) {
+            Some(t) => pending.push((*child, tile.state, distance, t)),
+            None => {
+                if tile.state == TileState::Loading {
+                    loading_kept += 1;
+                }
+            }
+        }
+    }
+
+    // Throttle: cap newly issued `BeginLoading` transitions so the
+    // total number of in-flight loads stays at or below
+    // `max_concurrent_loads`. A configured value of `0` is treated
+    // as "no throttle" (unbounded concurrency) — matches the
+    // memory-budget convention and lets older callers opt out.
+    //
+    // Tiles in `Loading` this tick that transition to `Loaded` or
+    // `Unloaded` free their slot before we issue new loads, so the
+    // count we measure (`loading_kept`) is post-promote / post-cancel.
+    if config.max_concurrent_loads > 0 {
+        let budget = config.max_concurrent_loads.saturating_sub(loading_kept) as usize;
+
+        // Collect indices of `BeginLoading` entries so we can sort
+        // them by distance (nearest first) without disturbing the
+        // ordering of the other transition kinds.
+        let mut begin_indices: Vec<usize> = pending
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (_, _, _, t))| {
+                if matches!(t, TileTransition::BeginLoading) {
+                    Some(i)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        // Ascending distance: the closest candidate loads first.
+        begin_indices.sort_by(|&a, &b| {
+            pending[a]
+                .2
+                .partial_cmp(&pending[b].2)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        // Drop everything past the budget — those tiles stay
+        // `Unloaded` this tick and will be re-evaluated next tick.
+        let to_drop: std::collections::HashSet<usize> =
+            begin_indices.into_iter().skip(budget).collect();
+        if !to_drop.is_empty() {
+            let mut keep = Vec::with_capacity(pending.len() - to_drop.len());
+            for (i, entry) in pending.into_iter().enumerate() {
+                if !to_drop.contains(&i) {
+                    keep.push(entry);
+                }
+            }
+            pending = keep;
+        }
+    }
+
+    for (entity, _current_state, _distance, transition) in pending {
         apply_transition(world, entity, transition, &terrain.terrain_data);
     }
 }
@@ -957,6 +1032,190 @@ mod tests {
         assert!(
             tile_after.tile_data.is_none(),
             "Unloaded tile must drop its handle (handle leak per spec §15)"
+        );
+    }
+
+    // -----------------------------------------------------------------
+    // max_concurrent_loads throttle (spec §6)
+    // -----------------------------------------------------------------
+
+    /// Spec §6 "Streaming Configuration": setting
+    /// `max_concurrent_loads = 2` and dropping the camera near five
+    /// tiles that all want to load must produce exactly two `Loading`
+    /// tiles on the first tick; the remaining three stay `Unloaded`
+    /// and are picked up on subsequent ticks once the in-flight slots
+    /// free.
+    #[test]
+    fn max_concurrent_loads_caps_simultaneous_loads_to_two() {
+        let mut world = World::new();
+        register(&mut world);
+        // 5x1 grid so we have exactly five candidates within a single
+        // row, all at the same Z. Big load distance so every tile
+        // wants to load.
+        let cfg = StreamingConfig {
+            load_distance: 10_000.0,
+            hysteresis_margin: 100.0,
+            memory_budget_mb: 0,
+            max_concurrent_loads: 2,
+        };
+        let terrain_entity = world.spawn();
+        // Tile world size of 100m: tiles centred at x = 50, 150, 250,
+        // 350, 450. Camera at x = 250 puts (2,0) closest, then a tie
+        // between (1,0)/(3,0), then a tie between (0,0)/(4,0).
+        world.add_component(terrain_entity, terrain_with(UVec2::new(5, 1), 100.0, cfg));
+
+        // Tick 1: only two tiles should transition to Loading.
+        terrain_streaming_system(&mut world, Vec3::new(250.0, 0.0, 50.0));
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap();
+        assert_eq!(children.len(), 5);
+        let loading_count = children
+            .iter()
+            .filter(|e| {
+                world.get_component::<TerrainTile>(**e).unwrap().state == TileState::Loading
+            })
+            .count();
+        let unloaded_count = children
+            .iter()
+            .filter(|e| {
+                world.get_component::<TerrainTile>(**e).unwrap().state == TileState::Unloaded
+            })
+            .count();
+        assert_eq!(
+            loading_count, 2,
+            "throttle should clamp first-tick Loading count to max_concurrent_loads (2)",
+        );
+        assert_eq!(
+            unloaded_count, 3,
+            "the three over-budget tiles must stay Unloaded",
+        );
+    }
+
+    /// The throttle prioritises the nearest tiles. With `max = 1`,
+    /// the single load slot must go to the closest candidate, not
+    /// whichever tile happens to be first in the children vector.
+    #[test]
+    fn max_concurrent_loads_prefers_nearest_tile() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = StreamingConfig {
+            load_distance: 10_000.0,
+            hysteresis_margin: 100.0,
+            memory_budget_mb: 0,
+            max_concurrent_loads: 1,
+        };
+        let terrain_entity = world.spawn();
+        // 4x1 grid; camera planted at the far end so (3,0) is closest.
+        world.add_component(terrain_entity, terrain_with(UVec2::new(4, 1), 100.0, cfg));
+        terrain_streaming_system(&mut world, Vec3::new(350.0, 0.0, 50.0));
+
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap();
+        let loading: Vec<UVec2> = children
+            .iter()
+            .filter_map(|e| {
+                let t = world.get_component::<TerrainTile>(*e).unwrap();
+                (t.state == TileState::Loading).then_some(t.coord)
+            })
+            .collect();
+        assert_eq!(loading.len(), 1, "exactly one tile should be Loading");
+        assert_eq!(
+            loading[0],
+            UVec2::new(3, 0),
+            "the nearest tile (3,0) must win the load slot",
+        );
+    }
+
+    /// `max_concurrent_loads = 0` is the documented opt-out: the
+    /// throttle is bypassed and every eligible tile begins loading.
+    #[test]
+    fn max_concurrent_loads_zero_disables_throttle() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = StreamingConfig {
+            load_distance: 10_000.0,
+            hysteresis_margin: 100.0,
+            memory_budget_mb: 0,
+            max_concurrent_loads: 0,
+        };
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(3, 1), 100.0, cfg));
+
+        terrain_streaming_system(&mut world, Vec3::new(150.0, 0.0, 50.0));
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap();
+        let loading_count = children
+            .iter()
+            .filter(|e| {
+                world.get_component::<TerrainTile>(**e).unwrap().state == TileState::Loading
+            })
+            .count();
+        assert_eq!(
+            loading_count, 3,
+            "max=0 must disable the throttle; every in-range tile loads",
+        );
+    }
+
+    /// Throttle bookkeeping: once a `Loading` tile finishes (handle
+    /// resolves to `Loaded`), its slot frees and the next-tick scan
+    /// must pick up a fresh candidate.
+    #[test]
+    fn max_concurrent_loads_releases_slot_when_load_completes() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = StreamingConfig {
+            load_distance: 10_000.0,
+            hysteresis_margin: 100.0,
+            memory_budget_mb: 0,
+            max_concurrent_loads: 1,
+        };
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(2, 1), 100.0, cfg));
+
+        // Tick 1: nearest tile begins loading.
+        terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap();
+        let first_loading: Vec<Entity> = children
+            .iter()
+            .filter(|e| {
+                world.get_component::<TerrainTile>(**e).unwrap().state == TileState::Loading
+            })
+            .copied()
+            .collect();
+        assert_eq!(first_loading.len(), 1);
+
+        // Resolve the in-flight handle so the tile advances to Loaded
+        // on the next tick; that frees the load slot.
+        let first_tile = world
+            .get_component::<TerrainTile>(first_loading[0])
+            .cloned()
+            .unwrap();
+        if let Some(handle) = &first_tile.tile_data {
+            handle.set_loaded(stub_tile_data(first_tile.coord));
+        }
+
+        // Tick 2: the first tile promotes Loading -> Loaded -> Active
+        // depending on which sub-system goes first; either way it is
+        // no longer occupying the load slot, so the second tile must
+        // now begin loading too.
+        terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
+        let still_loading_or_done = children.iter().filter(|e| {
+            let s = world.get_component::<TerrainTile>(**e).unwrap().state;
+            matches!(s, TileState::Loading | TileState::Loaded | TileState::Active)
+        });
+        assert_eq!(
+            still_loading_or_done.count(),
+            2,
+            "after the first slot frees, the second tile should also have begun loading",
         );
     }
 
