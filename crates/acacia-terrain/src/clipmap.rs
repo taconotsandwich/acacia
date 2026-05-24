@@ -33,6 +33,8 @@
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
+use crate::MAX_CLIPMAP_LEVELS;
+
 /// Per-ring transform data uploaded to the GPU as instance data.
 ///
 /// Fields mirror the spec table at sec 5 ("Shared Grid Mesh"). The
@@ -94,6 +96,10 @@ pub fn compute_clipmap_state(
     base_resolution: u32,
     finest_cell_size: f32,
 ) -> ClipmapState {
+    // `1u32 << level` panics for `level >= 32`. The MAX_CLIPMAP_LEVELS
+    // cap (16) keeps every shift well-defined and bounds the coarsest
+    // ring's extent to a sane planetary scale.
+    let levels = levels.min(MAX_CLIPMAP_LEVELS);
     if levels == 0
         || base_resolution == 0
         || !finest_cell_size.is_finite()
@@ -257,6 +263,21 @@ mod tests {
     fn zero_base_resolution_returns_empty_state() {
         let state = compute_clipmap_state(Vec2::ZERO, 4, 0, 1.0);
         assert!(state.rings.is_empty());
+    }
+
+    #[test]
+    fn levels_above_cap_are_clamped_not_overflowed() {
+        // Adversarial Finding #2: without the MAX_CLIPMAP_LEVELS clamp,
+        // `1u32 << level` would panic for level >= 32. Verify both that
+        // levels are silently clamped AND that the produced ring count
+        // matches the cap.
+        let state = compute_clipmap_state(Vec2::ZERO, 64, 32, 1.0);
+        assert_eq!(state.rings.len(), MAX_CLIPMAP_LEVELS as usize);
+        assert_eq!(state.levels, MAX_CLIPMAP_LEVELS);
+        // Sanity: the largest cell_scale produced is `1 << (cap-1)` = 32768
+        // for finest=1.0, cap=16 — well within f32 precision.
+        let largest = state.rings.last().unwrap().cell_scale;
+        assert!(largest.is_finite() && largest > 0.0);
     }
 
     #[test]

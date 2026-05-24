@@ -28,6 +28,7 @@ use crate::data::TerrainData;
 use crate::layer::TerrainLayer;
 use crate::stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 use crate::tile_loader::MAX_RESOLUTION;
+use crate::MAX_GRID_AXIS;
 
 /// Loads `*.terrain` TOML files into [`TerrainData`].
 ///
@@ -122,6 +123,12 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
     if header.grid_size[0] == 0 || header.grid_size[1] == 0 {
         return Err(fail(format!(
             "grid_size must be non-zero, got [{}, {}]",
+            header.grid_size[0], header.grid_size[1]
+        )));
+    }
+    if header.grid_size[0] > MAX_GRID_AXIS || header.grid_size[1] > MAX_GRID_AXIS {
+        return Err(fail(format!(
+            "grid_size must be at most {MAX_GRID_AXIS} per axis, got [{}, {}]",
             header.grid_size[0], header.grid_size[1]
         )));
     }
@@ -387,6 +394,40 @@ mod tests {
         })
         .expect_err("zero grid_size must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_oversized_grid_axis() {
+        // Without this cap, spawn_tiles_for_terrain would allocate
+        // billions of entities (Adversarial Finding #1).
+        let mut header = header_fixture();
+        header.grid_size = [crate::MAX_GRID_AXIS + 1, 4];
+        let err = load(&StoredTerrainData {
+            terrain: header,
+            layers: Vec::new(),
+        })
+        .expect_err("over-MAX grid_size must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+
+        let mut header = header_fixture();
+        header.grid_size = [4, crate::MAX_GRID_AXIS + 1];
+        let err = load(&StoredTerrainData {
+            terrain: header,
+            layers: Vec::new(),
+        })
+        .expect_err("over-MAX grid_size must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_accepts_grid_size_at_exact_cap() {
+        let mut header = header_fixture();
+        header.grid_size = [crate::MAX_GRID_AXIS, crate::MAX_GRID_AXIS];
+        let result = load(&StoredTerrainData {
+            terrain: header,
+            layers: Vec::new(),
+        });
+        assert!(result.is_ok(), "grid_size at cap must accept: {result:?}");
     }
 
     #[test]

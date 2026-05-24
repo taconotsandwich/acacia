@@ -32,6 +32,17 @@
 /// cannot drive an `OOM`-class allocation.
 pub const MAX_RESOLUTION: u32 = 8192;
 
+/// Hard upper bound on tile grid axis count. `1024 * 1024 = ~1M tiles`
+/// is already past any sane terrain budget; values past this cap would
+/// let a malformed `terrain.toml` make `spawn_tiles_for_terrain`
+/// allocate billions of entities. Enforced by [`loader::TerrainDataLoader`].
+pub const MAX_GRID_AXIS: u32 = 1024;
+
+/// Hard upper bound on clipmap LOD levels. Per
+/// [`clipmap::compute_clipmap_state`] each ring scales by `1 << level`;
+/// `level >= 32` would overflow the shift. The spec defaults to 6.
+pub const MAX_CLIPMAP_LEVELS: u32 = 16;
+
 pub mod clipmap;
 pub mod components;
 pub mod data;

@@ -277,7 +277,6 @@ fn tile_centre_xz(coord: UVec2, tile_world_size: f32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::HeightmapFormat;
     use acacia_core::AssetId;
     use acacia_ecs::hierarchy::Children;
 
@@ -306,8 +305,6 @@ mod tests {
         world.register_component::<Children>("Children");
         world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
     }
-
-    fn _format_used(_f: HeightmapFormat) {}
 
     // -----------------------------------------------------------------
     // Pure decision function (covers Phase Gate hysteresis property)
