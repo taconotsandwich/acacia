@@ -950,6 +950,7 @@ dependencies = [
  "acacia-loader",
  "glam 0.30.10",
  "insta",
+ "naga",
  "proptest",
  "serde",
  "serde_json",

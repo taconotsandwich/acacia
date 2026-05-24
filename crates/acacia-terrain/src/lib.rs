@@ -56,3 +56,40 @@ pub use streaming::{
     terrain_streaming_system, TileTransition,
 };
 pub use tile_loader::{TerrainTileDataLoader, TileBlobError};
+
+// ---------------------------------------------------------------------------
+// WGSL shader sources.
+// ---------------------------------------------------------------------------
+//
+// Spec the design notes §11 lists 5 shader files: `terrain_common.wgsl`
+// (shared types), `terrain_vertex.wgsl`, `terrain_fragment.wgsl`,
+// `terrain_shadow.wgsl`, `terrain_debug.wgsl`. WGSL has no `#include`,
+// so the four entry-point modules consume `terrain_common.wgsl` by
+// concatenation at compile time via the constants below.
+//
+// The naga-based parse/validate test (`tests/shader_parse.rs`) runs
+// each composed module through `naga::front::wgsl::parse_str` and the
+// validator with all capabilities enabled. A WGSL syntax error or a
+// drift in the bind-group layout fails the test without needing a GPU.
+
+/// Shared types and helpers consumed by every other terrain shader.
+pub const TERRAIN_COMMON_WGSL: &str = include_str!("shaders/terrain/terrain_common.wgsl");
+
+/// Composed GBuffer pipeline source (common + vertex + fragment).
+pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
+    include_str!("shaders/terrain/terrain_common.wgsl"),
+    include_str!("shaders/terrain/terrain_vertex.wgsl"),
+    include_str!("shaders/terrain/terrain_fragment.wgsl"),
+);
+
+/// Composed shadow pipeline source (common + shadow).
+pub const TERRAIN_SHADOW_WGSL: &str = concat!(
+    include_str!("shaders/terrain/terrain_common.wgsl"),
+    include_str!("shaders/terrain/terrain_shadow.wgsl"),
+);
+
+/// Composed debug pipeline source (common + debug).
+pub const TERRAIN_DEBUG_WGSL: &str = concat!(
+    include_str!("shaders/terrain/terrain_common.wgsl"),
+    include_str!("shaders/terrain/terrain_debug.wgsl"),
+);
