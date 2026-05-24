@@ -50,7 +50,7 @@ use crate::clipmap::compute_clipmap_state;
 use crate::components::Terrain;
 use crate::debug::TerrainDebugSettings;
 use crate::gpu_storage::TerrainGpuStorage;
-use crate::pipeline::{RingUniform, TerrainFrameUniform};
+use crate::pipeline::{LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform};
 use crate::render_resources::TerrainRenderResources;
 use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 
@@ -300,8 +300,34 @@ fn draw_terrain_passes(
         });
         queue.write_buffer(&ring_buffer, 0, &ring_bytes);
 
+        // Per-terrain layer params uniform: feeds the fragment-shader
+        // height-weighted blend (`height_blend` in `terrain_fragment.wgsl`).
+        // Entries past `terrain_data.layers.len()` are left at their
+        // `Default` (height_scale = 0.5, etc.); the shader iterates
+        // only `frame.num_layers` slots so the extras are unread.
+        let mut layer_params_uniform = LayerParamsUniform::default();
+        for (i, layer) in terrain_data.layers.iter().take(16).enumerate() {
+            layer_params_uniform.params[i] = LayerParams {
+                tiling: layer.tiling.to_array(),
+                roughness: layer.roughness,
+                height_scale: layer.height_scale,
+            };
+        }
+        let layer_params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.terrain.layer_params_uniform"),
+            size: std::mem::size_of::<LayerParamsUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(
+            &layer_params_buffer,
+            0,
+            bytemuck::bytes_of(&layer_params_uniform),
+        );
+
         // group 1: frame uniform (binding 0, fixed) + ring uniform
-        // (binding 1, dynamic offset).
+        // (binding 1, dynamic offset) + layer params uniform
+        // (binding 2, fixed; fragment-only).
         let frame_ring_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("acacia.terrain.frame_ring_bg"),
             layout: &resources.frame_ring_bgl,
@@ -319,6 +345,10 @@ fn draw_terrain_passes(
                         // dynamic offset; size matches one ring.
                         size: std::num::NonZeroU64::new(std::mem::size_of::<RingUniform>() as u64),
                     }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: layer_params_buffer.as_entire_binding(),
                 },
             ],
         });

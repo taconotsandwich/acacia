@@ -9,9 +9,11 @@
 //   Group 0 binding 0 : ViewUniform (shared with the mesh / sprite passes)
 //   Group 1 binding 0 : TerrainFrameUniform (camera_world_xz, base_resolution,
 //                                            num_layers, height_range, ...)
-//   Group 1 binding 1 : array<RingInstance> (storage, length = clipmap levels)
-//   Group 1 binding 2 : array<LayerParams>  (storage, length = num_layers,
-//                                            indexed by splatmap channel)
+//   Group 1 binding 1 : RingPushConstants  (uniform, dynamic offset selects ring)
+//   Group 1 binding 2 : LayerParamsArray   (uniform, array<LayerParams, 16>,
+//                                            indexed by splatmap channel;
+//                                            entries past frame.num_layers
+//                                            are unused)
 //   Group 2 binding 0 : heightmap texture array (R16Unorm or R32Float)
 //   Group 2 binding 1 : heightmap sampler
 //   Group 2 binding 2 : splatmap texture array (RGBA8Unorm)
@@ -78,6 +80,23 @@ struct LayerParams {
     // Height-weighted blend bias in [0, 1].
     height_scale: f32,
 };
+
+// Uniform-buffer wrapper for the per-terrain layer params array.
+// The fragment shader reads `params[i]` for `i in 0..frame.num_layers`;
+// entries past `num_layers` are unused. Total size: 16 layers x
+// 16 bytes = 256 bytes (one std140 alignment unit). Mirrors
+// `pipeline::LayerParamsUniform` in Rust.
+struct LayerParamsArray {
+    params: array<LayerParams, 16>,
+};
+
+// Soft-threshold band around the dominant `height + weight` value
+// used by the height-weighted blend. Layers whose combined value is
+// within this band of the maximum receive a non-zero blended weight;
+// the rest are squashed to zero so the dominant layer "punches
+// through" instead of fading linearly. Mirrors `BLEND_RANGE` in
+// `crate::blend` (see `terrain_fragment.wgsl::height_blend`).
+const HEIGHT_BLEND_RANGE: f32 = 0.2;
 
 // ---------------------------------------------------------------------------
 // Helper functions

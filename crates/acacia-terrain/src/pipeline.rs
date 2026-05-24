@@ -96,6 +96,63 @@ pub struct ViewUniform {
     pub camera_world: [f32; 4],
 }
 
+/// Maximum number of material layers per terrain. Matches
+/// [`crate::blend::MAX_LAYERS`] and the `array<LayerParams, 16>`
+/// declaration in `terrain_common.wgsl`.
+pub const MAX_LAYERS: usize = 16;
+
+/// Mirrors the `LayerParams` struct in `terrain_common.wgsl`. One
+/// entry per material layer, indexed by splatmap channel — the
+/// fragment-shader height-weighted blend reads `height_scale` and
+/// `roughness` here per layer.
+///
+/// The layout is exactly 16 bytes (the std140 minimum alignment for
+/// a uniform-array element), so `array<LayerParams, 16>` packs to
+/// 256 bytes with no per-element padding required.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct LayerParams {
+    /// UV tiling scale in world units per texture repeat. Mirrors
+    /// [`crate::TerrainLayer::tiling`].
+    pub tiling: [f32; 2],
+    /// Default roughness when no roughness map is bound. Mirrors
+    /// [`crate::TerrainLayer::roughness`].
+    pub roughness: f32,
+    /// Height bias used by the height-weighted blend in `[0.0, 1.0]`.
+    /// Mirrors [`crate::TerrainLayer::height_scale`]. See
+    /// [`crate::blend::height_blend`] for the algorithm.
+    pub height_scale: f32,
+}
+
+impl Default for LayerParams {
+    fn default() -> Self {
+        Self {
+            tiling: [1.0, 1.0],
+            roughness: 0.5,
+            height_scale: 0.5,
+        }
+    }
+}
+
+/// Uniform-buffer wrapper holding the per-layer params for a single
+/// terrain. The fixed `[LayerParams; MAX_LAYERS]` shape matches the
+/// `LayerParamsArray.params: array<LayerParams, 16>` declaration in
+/// `terrain_common.wgsl`; entries past `frame.num_layers` are unused
+/// and may be left at their `Default` value.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct LayerParamsUniform {
+    pub params: [LayerParams; MAX_LAYERS],
+}
+
+impl Default for LayerParamsUniform {
+    fn default() -> Self {
+        Self {
+            params: [LayerParams::default(); MAX_LAYERS],
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Shader compilation
 // ---------------------------------------------------------------------------
@@ -143,8 +200,11 @@ pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
 }
 
 /// Group 1: per-frame uniform (binding 0) + per-ring uniform with
-/// dynamic offset (binding 1). The render pass changes the dynamic
-/// offset for each ring draw to point at that ring's `RingUniform`.
+/// dynamic offset (binding 1) + per-terrain layer params uniform
+/// (binding 2, fragment-only). The render pass changes the dynamic
+/// offset for each ring draw to point at that ring's `RingUniform`;
+/// the frame and layer-params bindings are constant for the whole
+/// terrain so they're bound once per terrain.
 pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.terrain.frame_ring_bgl"),
@@ -165,6 +225,16 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Uniform,
                     has_dynamic_offset: true,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 2,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
@@ -446,6 +516,23 @@ mod tests {
     fn view_uniform_matches_shared_layout() {
         // 4x4 matrix + vec4 = 64 + 16 = 80 bytes.
         assert_eq!(size_of::<ViewUniform>(), 80);
+    }
+
+    #[test]
+    fn layer_params_size_matches_wgsl_layout() {
+        // tiling (vec2<f32> = 8) + roughness (4) + height_scale (4) = 16.
+        // Exactly the std140 minimum alignment for an array element so
+        // `array<LayerParams, 16>` packs with no per-entry padding.
+        assert_eq!(size_of::<LayerParams>(), 16);
+    }
+
+    #[test]
+    fn layer_params_uniform_size_matches_max_layers() {
+        // 16 layers * 16 bytes = 256 bytes; the whole uniform buffer
+        // is exactly one std140 alignment unit, so no trailing pad
+        // is required.
+        assert_eq!(size_of::<LayerParamsUniform>(), 16 * MAX_LAYERS);
+        assert_eq!(size_of::<LayerParamsUniform>() % 16, 0);
     }
 
     #[test]
