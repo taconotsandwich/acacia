@@ -362,6 +362,43 @@ mod tests {
         );
     }
 
+    /// Spec §3 "Hole Mask" separates the mask from the heightmap:
+    /// punching a hole flags a vertex; the height value at that
+    /// vertex stays intact. Tested directly so a future refactor
+    /// that conflates the two trips this assertion.
+    #[test]
+    fn hole_tool_does_not_modify_heightmap_bytes() {
+        let mut tile = empty_tile(17);
+        let terrain = terrain(17);
+        // Fingerprint the heightmap bytes before any hole-tool
+        // application.
+        let original_heightmap = tile.heightmap.clone();
+        // Set a wide swath of holes.
+        HoleTool::set().apply(
+            &full_strength_brush(64.0),
+            Vec3::new(32.0, 5.0, 32.0),
+            &mut tile,
+            &terrain,
+            0.016,
+        );
+        assert_eq!(
+            tile.heightmap, original_heightmap,
+            "Hole set must not touch heightmap bytes",
+        );
+        // Clearing must also be heightmap-neutral.
+        HoleTool::clear().apply(
+            &full_strength_brush(64.0),
+            Vec3::new(32.0, 5.0, 32.0),
+            &mut tile,
+            &terrain,
+            0.016,
+        );
+        assert_eq!(
+            tile.heightmap, original_heightmap,
+            "Hole clear must not touch heightmap bytes",
+        );
+    }
+
     #[test]
     fn tool_name_and_icon_match_action() {
         assert_eq!(HoleTool::set().name(), "Hole");

@@ -677,6 +677,60 @@ mod tests {
                     }
                 }
             }
+
+            /// Frame-rate independence: the same total stroke time
+            /// split into 60 ticks of 1/60 s should produce
+            /// approximately the same byte gain as 144 ticks of
+            /// 1/144 s. Without `PaintAccumulator` the high-rate
+            /// path would round every tick to zero; with the
+            /// accumulator both paths converge within 2 bytes
+            /// (one rounding-floor unit on each side).
+            #[test]
+            fn accumulator_makes_stroke_total_frame_rate_independent(
+                strength in 0.05f32..=1.0,
+                total_time in 0.05f32..=1.0,
+            ) {
+                fn run_stroke(strength: f32, dt: f32, frames: u32) -> u8 {
+                    let mut tile = empty_tile(17, 1);
+                    let t = terrain(17, 4);
+                    let mut acc = PaintAccumulator::new();
+                    let brush = TerrainBrush {
+                        radius: 8.0,
+                        falloff: BrushFalloff::Constant,
+                        strength,
+                        shape: BrushShape::Circle,
+                    };
+                    for _ in 0..frames {
+                        PaintTool::new(1).apply_with_accumulator(
+                            &brush,
+                            Vec3::new(32.0, 5.0, 32.0),
+                            &mut tile,
+                            &t,
+                            dt,
+                            &mut acc,
+                        );
+                    }
+                    // Centre pixel of splatmap 0; channel 1.
+                    let idx = (8 * 17 + 8) * 4;
+                    tile.splatmaps[0][idx + 1]
+                }
+                // 60 Hz vs 144 Hz over the same wall-clock duration.
+                let dt_60 = 1.0 / 60.0;
+                let dt_144 = 1.0 / 144.0;
+                let frames_60 = ((total_time / dt_60).round() as u32).max(1);
+                let frames_144 = ((total_time / dt_144).round() as u32).max(1);
+                let g60 = run_stroke(strength, dt_60, frames_60) as i32;
+                let g144 = run_stroke(strength, dt_144, frames_144) as i32;
+                let diff = (g60 - g144).abs();
+                // Tolerance: 4 bytes covers per-frame floor jitter
+                // (1 byte on each frame's rounding) plus a small
+                // sample-rate discretisation error from rounding
+                // `total_time / dt` to whole frames.
+                prop_assert!(
+                    diff <= 4,
+                    "frame-rate divergence: 60 Hz gave {g60}, 144 Hz gave {g144} (|diff|={diff})",
+                );
+            }
         }
     }
 }

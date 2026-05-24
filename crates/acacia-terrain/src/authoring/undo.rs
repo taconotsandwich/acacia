@@ -797,6 +797,76 @@ mod tests {
         assert_eq!(redo_target, edited, "redo must restore the edit");
     }
 
+    /// Word-boundary stress test for the hole-mask round-trip.
+    /// The `HoleMask` packs 32 bits per word in row-major order, so
+    /// any rectangle whose row stride is not a multiple of 32
+    /// straddles word boundaries. Indices 31, 32, 63, 64 are the
+    /// canonical regression cases per the original spec test for
+    /// `HoleMask::set_hole`/`is_hole`. Round-tripping a region that
+    /// crosses these boundaries must produce byte-identical bits.
+    #[test]
+    fn hole_mask_crop_paste_round_trip_at_word_boundaries() {
+        // Resolution chosen so several rows cross word boundaries:
+        // row 0 starts at bit 0, row 1 at bit 33, row 2 at bit 66,
+        // ... which crosses 31/32, 63/64 etc.
+        let resolution = 33u32;
+        let mut original = HoleMask::new(resolution);
+        // Punch sentinel bits at the spec's regression indices.
+        for &(x, y) in &[
+            (0, 0),
+            (31, 0),
+            (32, 0),
+            (0, 1),
+            (31, 1),
+            (32, 1),
+            (15, 2),
+            (16, 2),
+            (17, 2),
+            (32, 32),
+        ] {
+            original.set_hole(x, y, true).unwrap();
+        }
+        // Edit a region whose origin is NOT word-aligned (x=3,
+        // width=29 straddles the first word boundary at bit 32 in
+        // every row but stays inside resolution=33).
+        let region = TexelRect::new(3, 1, 29, 5);
+        let mut edited = original.clone();
+        for y in region.y..region.y_end() {
+            for x in region.x..region.x_end() {
+                let new_bit = (x ^ y) % 3 == 0;
+                edited.set_hole(x, y, new_bit).unwrap();
+            }
+        }
+        let before = crop_hole_mask(&original, region);
+        let after = crop_hole_mask(&edited, region);
+
+        // Undo edited -> original.
+        let mut undo_target = edited.clone();
+        paste_hole_mask(&mut undo_target, region, &before);
+        for y in 0..resolution {
+            for x in 0..resolution {
+                assert_eq!(
+                    undo_target.is_hole(x, y).unwrap(),
+                    original.is_hole(x, y).unwrap(),
+                    "undo: word-boundary bit at ({x}, {y}) drifted",
+                );
+            }
+        }
+
+        // Redo original -> edited.
+        let mut redo_target = undo_target.clone();
+        paste_hole_mask(&mut redo_target, region, &after);
+        for y in 0..resolution {
+            for x in 0..resolution {
+                assert_eq!(
+                    redo_target.is_hole(x, y).unwrap(),
+                    edited.is_hole(x, y).unwrap(),
+                    "redo: word-boundary bit at ({x}, {y}) drifted",
+                );
+            }
+        }
+    }
+
     #[test]
     fn paste_hole_mask_short_snapshot_is_noop() {
         // Snapshot smaller than the region's word count must not
