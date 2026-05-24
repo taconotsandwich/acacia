@@ -16,6 +16,7 @@ use crate::frame_target::FrameTarget;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::graph::RenderGraph;
 use crate::immediate::ImmediateDrawQueue;
+use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
 use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
 use crate::lod::{lod_select_system, LodConfig, LodCrossfade, LodIndex};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
@@ -66,6 +67,9 @@ impl Plugin for RenderGraphPlugin {
         app.world.register_component::<LodIndex>("LodIndex");
         app.world.register_component::<LodCrossfade>("LodCrossfade");
         app.add_resource(LodConfig::default());
+        if app.world.get_resource::<InstanceBuffer>().is_none() {
+            app.add_resource(InstanceBuffer::new());
+        }
 
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_camera_descriptor(registry);
@@ -94,12 +98,21 @@ impl Plugin for RenderGraphPlugin {
         );
         app.schedule
             .add_system_to_set(Phase::PreRender, "EvictMeshGpu", evict_unreferenced_meshes);
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "ExtractInstanceBuffer",
+            extract_instance_buffer_system,
+        );
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "SyncMeshAssets", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "UpdateCameraAspect", "FrustumCull");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "FrustumCull", "LodSelect");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "LodSelect", "ExtractInstanceBuffer");
     }
 }
 

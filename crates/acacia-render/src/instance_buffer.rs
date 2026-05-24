@@ -1,6 +1,14 @@
+use acacia_core::Entity;
 use acacia_ecs::Resource;
+use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
 use bytemuck::{Pod, Zeroable};
+use glam::Mat4;
+
+use crate::components::{MeshFilter, MeshRenderer};
+use crate::lod::{LodCrossfade, LodIndex};
+use crate::visibility::{bounding_sphere, VisibilityBitset};
 
 const DEFAULT_CAPACITY: u32 = 4096;
 
@@ -153,6 +161,76 @@ impl Default for InstanceBuffer {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Per-frame extract pass that walks visible renderable entities and packs
+/// their `InstanceData` into the [`InstanceBuffer`] resource.
+///
+/// Runs in `PreRender` after `lod_select_system` so the freshly written
+/// `LodIndex` and `LodCrossfade` components are observable. The CPU-side
+/// buffer is cleared at the top of the frame; GPU upload is performed by a
+/// later pass when the buffer is bound to the PBR/Lit/Stylized pipelines.
+///
+/// Entities are skipped when:
+/// - they fail the [`VisibilityBitset`] frustum-cull test,
+/// - they have no [`MeshFilter`] component (enforced by the query),
+/// - their mesh handle is not yet loaded (no usable bounding sphere).
+pub fn extract_instance_buffer_system(
+    renderables: Query<
+        '_,
+        (
+            Entity,
+            &GlobalTransform3D,
+            &MeshFilter,
+            Option<&MeshRenderer>,
+            Option<&LodIndex>,
+            Option<&LodCrossfade>,
+        ),
+    >,
+    visibility: Res<VisibilityBitset>,
+    mut buffer: ResMut<InstanceBuffer>,
+) {
+    buffer.clear();
+
+    for (entity, transform, mesh_filter, renderer, lod, crossfade) in renderables.iter() {
+        if !visibility.test(entity.index()) {
+            continue;
+        }
+
+        let Some(mesh) = mesh_filter.mesh.get() else {
+            continue;
+        };
+
+        let (center, radius) = bounding_sphere(&mesh.bounds, transform);
+        let model_matrix = Mat4::from_scale_rotation_translation(
+            transform.scale,
+            transform.rotation,
+            transform.position,
+        );
+        let material_id = renderer.map(|r| hash_material_id(&r.material)).unwrap_or(0);
+
+        buffer.push(InstanceData {
+            model_matrix: model_matrix.to_cols_array_2d(),
+            bounds_center: center.to_array(),
+            bounds_radius: radius,
+            mesh_id: entity.index(),
+            material_id,
+            entity_index: entity.index(),
+            lod_level: u32::from(lod.copied().unwrap_or_default().0),
+            crossfade_factor: crossfade.copied().unwrap_or_default().0,
+            _padding: [0.0; 3],
+        });
+    }
+}
+
+/// Map a `MaterialId` (a UUID) to a stable 32-bit identifier for the GPU
+/// instance record. The buffer is consumed by debug/lookup paths that only
+/// require a non-zero discriminator; the real material bind groups are still
+/// resolved CPU-side.
+fn hash_material_id(material: &crate::components::MaterialId) -> u32 {
+    let uuid = material.0.uuid();
+    let bytes = uuid.as_bytes();
+    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
 #[cfg(test)]
