@@ -236,3 +236,200 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
         "collider should be removed when tile transitions to Unloaded",
     );
 }
+
+// ---------------------------------------------------------------------------
+// Stroke-end collider rebuild (spec §7 line ~717)
+// ---------------------------------------------------------------------------
+//
+// An authoring stroke mutates the in-memory `TerrainTileData` heightmap
+// and marks the tile's `dirty_region`. The upload system clears
+// `dirty_region` on the next PreRender tick and latches
+// `pending_collider_rebuild` on the tile. The physics sync (next
+// EarlyUpdate) observes the latch on an `Active`/with-marker tile and
+// rebuilds the collider so Rapier sees the post-edit heights.
+//
+// The tests below drive that cross-frame transition end-to-end against
+// a real `World`, without going through the upload system (which needs
+// a GPU device). Setting `pending_collider_rebuild = true` directly
+// mirrors what the upload system does at the boundary.
+
+/// After an in-place heightmap edit + stroke-end latch, the collider
+/// is rebuilt with the new heights. Verified by checking the underlying
+/// `Collider::Heightfield` payload changed.
+#[test]
+fn stroke_end_rebuilds_collider_with_new_heights() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = world.spawn();
+    world.add_component(
+        terrain_entity,
+        terrain_with_loaded_data(UVec2::new(1, 1), 256.0, 65),
+    );
+
+    // Drive the single tile to Active.
+    let camera_centre = Vec3::new(128.0, 0.0, 128.0);
+    terrain_streaming_system(&mut world, camera_centre);
+    resolve_loading_handles(&mut world, terrain_entity);
+    terrain_streaming_system(&mut world, camera_centre);
+    terrain_streaming_system(&mut world, camera_centre);
+    sync_terrain_colliders_system(&mut world);
+
+    let children: Vec<Entity> = world
+        .get_component::<Children>(terrain_entity)
+        .map(|c| c.0.iter().copied().collect())
+        .unwrap();
+    let tile_entity = children[0];
+
+    // Snapshot the initial collider heights.
+    let initial_heights = match world.get_component::<Collider>(tile_entity).cloned() {
+        Some(Collider::Heightfield { heights, .. }) => heights,
+        other => panic!("expected initial Heightfield collider, got {other:?}"),
+    };
+    // All heights start at the height-range minimum (heightmap bytes
+    // are zero, R16Unorm decodes 0 to height_range.0 = 0.0).
+    assert!(initial_heights[0][0].abs() < 1e-3);
+
+    // Simulate an authoring stroke: rewrite the tile data with new
+    // heights (all 0.5 normalised -> ~5.0 world units) via the same
+    // clone-and-swap pattern the FFI authoring tools use.
+    let tile = world
+        .get_component::<TerrainTile>(tile_entity)
+        .cloned()
+        .unwrap();
+    let handle = tile.tile_data.as_ref().expect("loaded tile has a handle");
+    let mut new_data = handle.get().expect("tile data resolved").as_ref().clone();
+    for chunk in new_data.heightmap.chunks_exact_mut(2) {
+        let bytes = (u16::MAX / 2).to_le_bytes();
+        chunk[0] = bytes[0];
+        chunk[1] = bytes[1];
+    }
+    // The handle is already `Loaded`; `set_loaded` only works on a
+    // `Loading` handle. `reload_with` is the hot-swap path the
+    // authoring tools use.
+    handle.reload_with(new_data);
+
+    // Latch `pending_collider_rebuild` — the upload system does this
+    // after it clears a non-empty dirty_region. Bypassing the upload
+    // system here keeps the test GPU-free.
+    let mut tile = world
+        .get_component::<TerrainTile>(tile_entity)
+        .cloned()
+        .unwrap();
+    tile.pending_collider_rebuild = true;
+    world.add_component(tile_entity, tile);
+
+    // Run the physics sync — it should observe the latch and rebuild
+    // the collider in place.
+    sync_terrain_colliders_system(&mut world);
+
+    // The collider's heights must reflect the edit.
+    let updated_heights = match world.get_component::<Collider>(tile_entity).cloned() {
+        Some(Collider::Heightfield { heights, .. }) => heights,
+        other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
+    };
+    assert_ne!(
+        initial_heights, updated_heights,
+        "collider heights should reflect the post-edit heightmap",
+    );
+    // Mid-range R16Unorm with range (0, 10) decodes to ~5.0.
+    assert!(
+        (updated_heights[0][0] - 5.0).abs() < 0.1,
+        "rebuilt collider should carry the new mid-range height; got {}",
+        updated_heights[0][0],
+    );
+    // The marker stays in place — the rebuild is an in-place swap.
+    assert!(world
+        .get_component::<TerrainCollider>(tile_entity)
+        .is_some());
+
+    // The latch was cleared by the rebuild path, so a redundant
+    // sync tick is a no-op.
+    let tile_after = world.get_component::<TerrainTile>(tile_entity).unwrap();
+    assert!(
+        !tile_after.pending_collider_rebuild,
+        "physics sync should clear pending_collider_rebuild after rebuilding",
+    );
+}
+
+/// A single stroke that spans two adjacent tiles latches both tiles;
+/// both colliders are rebuilt on the next physics sync.
+#[test]
+fn stroke_end_rebuild_covers_multiple_affected_tiles() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = world.spawn();
+    world.add_component(
+        terrain_entity,
+        terrain_with_loaded_data(UVec2::new(2, 1), 256.0, 65),
+    );
+
+    // Drive both tiles to Active.
+    let camera_centre = Vec3::new(256.0, 0.0, 128.0);
+    terrain_streaming_system(&mut world, camera_centre);
+    resolve_loading_handles(&mut world, terrain_entity);
+    terrain_streaming_system(&mut world, camera_centre);
+    terrain_streaming_system(&mut world, camera_centre);
+    sync_terrain_colliders_system(&mut world);
+
+    let children: Vec<Entity> = world
+        .get_component::<Children>(terrain_entity)
+        .map(|c| c.0.iter().copied().collect())
+        .unwrap();
+    assert_eq!(children.len(), 2);
+
+    // Snapshot both initial colliders.
+    let initial: Vec<_> = children
+        .iter()
+        .map(|c| match world.get_component::<Collider>(*c).cloned() {
+            Some(Collider::Heightfield { heights, .. }) => heights,
+            other => panic!("expected Heightfield collider, got {other:?}"),
+        })
+        .collect();
+
+    // Edit + latch both tiles (mimics a stroke crossing the boundary).
+    for child in &children {
+        let tile = world.get_component::<TerrainTile>(*child).cloned().unwrap();
+        let handle = tile.tile_data.as_ref().unwrap();
+        let mut new_data = handle.get().unwrap().as_ref().clone();
+        // Two different write values per tile so a mix-up between
+        // entities would be visible.
+        let raw = if tile.coord.x == 0 {
+            u16::MAX / 4
+        } else {
+            u16::MAX / 2
+        };
+        for chunk in new_data.heightmap.chunks_exact_mut(2) {
+            let bytes = raw.to_le_bytes();
+            chunk[0] = bytes[0];
+            chunk[1] = bytes[1];
+        }
+        handle.reload_with(new_data);
+
+        let mut tile = world.get_component::<TerrainTile>(*child).cloned().unwrap();
+        tile.pending_collider_rebuild = true;
+        world.add_component(*child, tile);
+    }
+
+    sync_terrain_colliders_system(&mut world);
+
+    // Every collider was rebuilt and the per-tile heights differ as
+    // expected.
+    for (child, initial_heights) in children.iter().zip(initial.iter()) {
+        let updated_heights = match world.get_component::<Collider>(*child).cloned() {
+            Some(Collider::Heightfield { heights, .. }) => heights,
+            other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
+        };
+        assert_ne!(
+            *initial_heights,
+            updated_heights,
+            "collider for tile {:?} should have rebuilt",
+            world.get_component::<TerrainTile>(*child).unwrap().coord,
+        );
+        let tile = world.get_component::<TerrainTile>(*child).unwrap();
+        assert!(
+            !tile.pending_collider_rebuild,
+            "physics sync should clear pending_collider_rebuild after rebuilding tile {:?}",
+            tile.coord,
+        );
+    }
+}

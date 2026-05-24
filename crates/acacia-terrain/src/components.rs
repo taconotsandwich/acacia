@@ -263,6 +263,23 @@ pub struct TerrainTile {
     /// modified since the last GPU upload. The upload system reads
     /// this and clears it after the partial `write_texture` completes.
     pub dirty_region: Option<TexelRect>,
+    /// Stroke-end latch. Set by the upload system when it clears a
+    /// non-empty `dirty_region`; consumed by
+    /// [`crate::physics::sync_terrain_colliders_system`] which
+    /// rebuilds the heightfield collider so the Rapier collider
+    /// reflects post-edit heights. Spec §7 ("Physics Integration")
+    /// — line ~717 calls for the collider to be "rebuilt from the
+    /// modified heightmap on mouse-up". Cleared by the physics sync
+    /// once the rebuild is queued.
+    ///
+    /// Distinct from `dirty_region`: `dirty_region` is the
+    /// upload-side signal ("GPU needs this rect") and clears
+    /// per-frame; `pending_collider_rebuild` is the physics-side
+    /// signal ("the heightmap changed at all this stroke") and
+    /// survives across the frame boundary so the EarlyUpdate
+    /// physics sync sees the transition driven by the PreRender
+    /// upload system on the previous frame.
+    pub pending_collider_rebuild: bool,
     /// Mip level the streaming system wants uploaded for this tile.
     /// Set per-tick by `terrain_streaming_system` from
     /// [`StreamingConfig::target_mip_for_distance`]; the upload
@@ -279,6 +296,7 @@ impl TerrainTile {
             state: TileState::Unloaded,
             tile_data: None,
             dirty_region: None,
+            pending_collider_rebuild: false,
             target_mip: 0,
         }
     }

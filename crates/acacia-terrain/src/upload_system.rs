@@ -433,8 +433,17 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         }
     }
     // Clear dirty_region on tiles that were successfully uploaded.
+    // Latch `pending_collider_rebuild` whenever a non-empty dirty
+    // region clears — the physics sync (next EarlyUpdate) reads the
+    // latch and rebuilds the heightfield collider so post-edit
+    // heights are visible to Rapier. Spec §7 "Physics Integration"
+    // (line ~717): the collider is "rebuilt from the modified
+    // heightmap on mouse-up".
     for job in plan.uploads.drain(..) {
         if let Some(mut tile) = world.get_component::<TerrainTile>(job.tile_entity).cloned() {
+            if job.dirty_region.is_some() {
+                tile.pending_collider_rebuild = true;
+            }
             tile.dirty_region = None;
             world.add_component(job.tile_entity, tile);
         }
@@ -614,6 +623,7 @@ mod tests {
                 coord: UVec2::ZERO,
                 tile_data: Some(tile_handle),
                 dirty_region: None,
+                pending_collider_rebuild: false,
                 target_mip: 0,
             },
         );

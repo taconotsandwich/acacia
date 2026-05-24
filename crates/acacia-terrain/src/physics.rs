@@ -28,7 +28,13 @@
 //!   per-terrain friction + restitution) and a
 //!   [`acacia_physics::Layers`] (carrying the per-terrain
 //!   collision-group membership). For tiles whose state transitions
-//!   away from `Active`, removes all four.
+//!   away from `Active`, removes all four. When an authoring stroke
+//!   ends (the upload system clears a non-empty `dirty_region` and
+//!   latches [`TerrainTile::pending_collider_rebuild`]), the system
+//!   re-decodes the heightmap and atomically replaces the existing
+//!   `Collider` so the physics surface tracks the visible mesh —
+//!   per spec §7 line ~717 ("rebuilt from the modified heightmap on
+//!   mouse-up").
 //!
 //! Phase Gate failure-mode "Rapier collider for hole-only tile"
 //! (spec §15 line 1909) is exercised by the
@@ -269,6 +275,14 @@ enum ColliderActionKind {
     /// collider so the per-terrain physics material lands on the
     /// actual collision shape.
     Insert(Collider, Vec3, ColliderProps, Layers),
+    /// Re-decode the heightmap and overwrite the existing
+    /// [`Collider`] in place. Emitted when the upload system has
+    /// just cleared a `dirty_region` on an `Active` tile (i.e. an
+    /// authoring stroke ended). The `LocalTransform`,
+    /// [`ColliderProps`], [`Layers`], and [`TerrainCollider`]
+    /// marker are left untouched so other systems observing the
+    /// tile do not see a transient teardown.
+    Rebuild(Collider),
     Remove,
 }
 
@@ -292,6 +306,20 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                     work.push(ColliderAction {
                         entity: *entity,
                         kind: ColliderActionKind::Insert(collider, origin, props, layers),
+                    });
+                }
+            } else if should_have_collider && has_marker && tile.pending_collider_rebuild {
+                // Stroke-end rebuild: an authoring tool modified the
+                // heightmap during the previous frame and the upload
+                // system has now flushed the GPU dirty rect; rebuild
+                // the heightfield collider so the physics surface
+                // matches the visible mesh. Spec §7 line ~717.
+                if let Some((collider, _origin, _props, _layers)) =
+                    build_collider_for_tile(world, *entity, tile)
+                {
+                    work.push(ColliderAction {
+                        entity: *entity,
+                        kind: ColliderActionKind::Rebuild(collider),
                     });
                 }
             } else if !should_have_collider && has_marker {
@@ -331,7 +359,8 @@ fn build_collider_for_tile(
     } else {
         terrain_data.collision_resolution
     };
-    let collider = create_terrain_collider_from_arcs(&tile_data, &terrain_data, collision_resolution);
+    let collider =
+        create_terrain_collider_from_arcs(&tile_data, &terrain_data, collision_resolution);
     let (props, layers) = create_terrain_physics_props(&terrain_data);
     // Position the tile entity at its world-space `(0, 0)` corner
     // plus the parent terrain's `world_origin_xz`. Rapier's
@@ -370,6 +399,32 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
                 },
             );
             world.add_component(action.entity, TerrainCollider);
+            // First-time insert already reads the freshest tile
+            // data, so drop any stale rebuild latch the tile may
+            // have carried across a prior unload/reload cycle.
+            if let Some(mut tile) = world.get_component::<TerrainTile>(action.entity).cloned() {
+                if tile.pending_collider_rebuild {
+                    tile.pending_collider_rebuild = false;
+                    world.add_component(action.entity, tile);
+                }
+            }
+        }
+        ColliderActionKind::Rebuild(collider) => {
+            // Atomic replace: `add_component` overwrites an
+            // existing component of the same type, so in-flight
+            // physics queries observe either the pre-edit or the
+            // post-edit collider — never a partially-initialised
+            // shape. ColliderProps / Layers / LocalTransform /
+            // TerrainCollider marker are reused as-is (none of
+            // them change on an edit).
+            world.add_component(action.entity, collider);
+            // Clear the latch so subsequent ticks don't keep
+            // rebuilding the collider until another stroke flips
+            // it back on.
+            if let Some(mut tile) = world.get_component::<TerrainTile>(action.entity).cloned() {
+                tile.pending_collider_rebuild = false;
+                world.add_component(action.entity, tile);
+            }
         }
         ColliderActionKind::Remove => {
             let _ = world.remove_component::<Collider>(action.entity);
@@ -659,8 +714,13 @@ mod tests {
     #[test]
     fn collision_resolution_clamped_to_heightmap_res() {
         let tile = build_tile(64, HeightmapFormat::R16Unorm);
-        let collider =
-            create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 1024);
+        let collider = create_terrain_collider(
+            &tile,
+            256.0,
+            (-50.0, 500.0),
+            HeightmapFormat::R16Unorm,
+            1024,
+        );
         let Collider::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };

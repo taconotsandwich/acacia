@@ -1164,6 +1164,7 @@ mod tests {
                 state: TileState::Active,
                 tile_data: Some(tile_handle),
                 dirty_region: None,
+                pending_collider_rebuild: false,
                 target_mip: 0,
             },
         );
@@ -1654,6 +1655,7 @@ mod tests {
                 state: TileState::Active,
                 tile_data: Some(tile_handle),
                 dirty_region: None,
+                pending_collider_rebuild: false,
                 target_mip: 0,
             },
         );
