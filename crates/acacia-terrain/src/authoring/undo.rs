@@ -355,28 +355,91 @@ pub fn paste_heightmap(
 }
 
 /// Crop the affected hole-mask bits out into a packed `Vec<u32>`.
-/// Each `u32` carries 32 bits; the function copies the entire word
-/// for every word that intersects the region. This keeps the
-/// snapshot lossless without per-bit packing complications.
+///
+/// Storage layout: one bit per texel in row-major `region.width *
+/// region.height` order, packed LSB-first into `u32` words. Word
+/// boundaries align to the **cropped** rect, not the source mask's
+/// word layout — so [`paste_hole_mask`] can write the snapshot back
+/// without disturbing bits outside `region`.
+///
+/// A naive "copy whole `u32`s from the source mask" implementation
+/// would silently include bits from adjacent rows whenever the row
+/// stride is not a multiple of 32 (almost every realistic
+/// resolution), making the snapshot unsafe to paste. The Phase
+/// Gate undo round-trip relies on the lossless extract-then-paste
+/// guarantee documented here.
 pub fn crop_hole_mask(mask: &HoleMask, region: TexelRect) -> Vec<u32> {
     let region = region.clip_to(mask.resolution());
     if region.is_empty() {
         return Vec::new();
     }
-    let bits = mask.bits();
-    let resolution = mask.resolution() as usize;
-    let bits_per_row = resolution;
-    let mut out = Vec::new();
+    let bit_count = (region.width as usize) * (region.height as usize);
+    let word_count = bit_count.div_ceil(32);
+    let mut out = vec![0u32; word_count];
+    let mut bit_idx = 0usize;
     for y in region.y..region.y_end() {
-        let row_start_bit = (y as usize) * bits_per_row + region.x as usize;
-        let row_end_bit = row_start_bit + region.width as usize;
-        let first_word = row_start_bit / 32;
-        let last_word = row_end_bit.div_ceil(32);
-        for word_idx in first_word..last_word {
-            out.push(bits.get(word_idx).copied().unwrap_or(0));
+        for x in region.x..region.x_end() {
+            // The clip above guarantees `(x, y)` is inside the mask
+            // so `is_hole` cannot fail.
+            let bit = mask
+                .is_hole(x, y)
+                .expect("clipped indices are inside the mask");
+            if bit {
+                out[bit_idx / 32] |= 1u32 << (bit_idx % 32);
+            }
+            bit_idx += 1;
         }
     }
     out
+}
+
+/// Write a cropped hole-mask region back into the mask. The inverse
+/// of [`crop_hole_mask`].
+///
+/// `cropped` must have the same `Vec<u32>` layout produced by
+/// [`crop_hole_mask`] (`region.width * region.height` bits packed
+/// LSB-first into `u32` words). Bits outside `region` are left
+/// untouched, so this is safe to call while concurrent edits modify
+/// other parts of the same tile.
+pub fn paste_hole_mask(mask: &mut HoleMask, region: TexelRect, cropped: &[u32]) {
+    let region = region.clip_to(mask.resolution());
+    if region.is_empty() {
+        return;
+    }
+    let bit_count = (region.width as usize) * (region.height as usize);
+    let word_count = bit_count.div_ceil(32);
+    if cropped.len() < word_count {
+        // Short input — silently truncate to avoid an OOB read. The
+        // editor's undo flow never produces a short snapshot; this
+        // branch guards against a manually-constructed snapshot from
+        // a deserialised undo file.
+        return;
+    }
+    let mut bit_idx = 0usize;
+    for y in region.y..region.y_end() {
+        for x in region.x..region.x_end() {
+            let bit = (cropped[bit_idx / 32] >> (bit_idx % 32)) & 1 != 0;
+            let _ = mask.set_hole(x, y, bit);
+            bit_idx += 1;
+        }
+    }
+}
+
+/// Write a cropped splatmap region back into the tile's splatmap
+/// chunk. The inverse of cropping a region out via
+/// [`crop_splatmap`].
+///
+/// `cropped` must be `region.width * region.height * 4` bytes
+/// (RGBA8). Pixels outside `region` are untouched.
+pub fn paste_splatmap(splatmap: &mut [u8], resolution: u32, region: TexelRect, cropped: &[u8]) {
+    paste_heightmap(splatmap, resolution, region, 4, cropped);
+}
+
+/// Crop a splatmap region. The inverse of [`paste_splatmap`].
+/// Convenience wrapper that delegates to [`crop_heightmap`] with
+/// `bytes_per_texel = 4`.
+pub fn crop_splatmap(splatmap: &[u8], resolution: u32, region: TexelRect) -> Vec<u8> {
+    crop_heightmap(splatmap, resolution, region, 4)
 }
 
 /// Borrowed sample of a tile produced for tests / readback. Mirrors
@@ -619,17 +682,126 @@ mod tests {
     }
 
     #[test]
-    fn crop_hole_mask_returns_words_intersecting_region() {
+    fn crop_hole_mask_packs_bits_in_row_major_order() {
         let mut mask = HoleMask::new(8);
+        // Inside the region: (2, 2) and (3, 3). Outside: (0, 0), (7, 7).
         mask.set_hole(2, 2, true).unwrap();
         mask.set_hole(3, 3, true).unwrap();
+        mask.set_hole(0, 0, true).unwrap();
+        mask.set_hole(7, 7, true).unwrap();
         let region = TexelRect::new(2, 2, 2, 2);
         let cropped = crop_hole_mask(&mask, region);
-        // At least one word touched.
-        assert!(!cropped.is_empty());
-        // The packed bits include the set ones somewhere in the words.
-        let any_set = cropped.iter().any(|w| *w != 0);
-        assert!(any_set, "expected at least one set bit in cropped words");
+        // Layout: bit 0 = (2,2), bit 1 = (3,2), bit 2 = (2,3), bit 3 = (3,3).
+        let bit = |i: usize| (cropped[i / 32] >> (i % 32)) & 1 != 0;
+        assert!(bit(0), "(2,2) should be set");
+        assert!(!bit(1), "(3,2) should be unset");
+        assert!(!bit(2), "(2,3) should be unset");
+        assert!(bit(3), "(3,3) should be set");
+        // Region bit count is 4; cropped vector should be exactly one word.
+        assert_eq!(cropped.len(), 1);
+    }
+
+    /// Critical fix: round-trip a hole-mask region through
+    /// `crop_hole_mask` -> `paste_hole_mask` and verify that bits
+    /// outside the region are untouched. The original word-aligned
+    /// `crop_hole_mask` could write neighbouring rows' bits on
+    /// paste, silently corrupting an undo stroke at any non-word
+    /// resolution.
+    #[test]
+    fn hole_mask_crop_paste_round_trip_does_not_disturb_outside_bits() {
+        let resolution = 17u32;
+        // Sentinel bits OUTSIDE the region we will edit.
+        let mut original = HoleMask::new(resolution);
+        for &(x, y) in &[(0u32, 0), (16, 16), (15, 0), (0, 15), (8, 16)] {
+            original.set_hole(x, y, true).unwrap();
+        }
+        // Edited mask: change only bits inside region (3, 4, 5, 5).
+        let region = TexelRect::new(3, 4, 5, 5);
+        let mut edited = original.clone();
+        for y in region.y..region.y_end() {
+            for x in region.x..region.x_end() {
+                let new_bit = (x + y) % 2 == 0;
+                edited.set_hole(x, y, new_bit).unwrap();
+            }
+        }
+        // Snapshot before/after.
+        let before_snap = crop_hole_mask(&original, region);
+        let after_snap = crop_hole_mask(&edited, region);
+
+        // Undo: apply the "before" snapshot to the edited mask and
+        // assert it matches the original byte-for-byte.
+        let mut undo_target = edited.clone();
+        paste_hole_mask(&mut undo_target, region, &before_snap);
+        for y in 0..resolution {
+            for x in 0..resolution {
+                assert_eq!(
+                    undo_target.is_hole(x, y).unwrap(),
+                    original.is_hole(x, y).unwrap(),
+                    "undo: bit at ({x}, {y}) drifted from original",
+                );
+            }
+        }
+
+        // Redo: apply the "after" snapshot to the now-undone mask
+        // and assert it matches the edited mask byte-for-byte.
+        let mut redo_target = undo_target.clone();
+        paste_hole_mask(&mut redo_target, region, &after_snap);
+        for y in 0..resolution {
+            for x in 0..resolution {
+                assert_eq!(
+                    redo_target.is_hole(x, y).unwrap(),
+                    edited.is_hole(x, y).unwrap(),
+                    "redo: bit at ({x}, {y}) drifted from edited",
+                );
+            }
+        }
+    }
+
+    /// Critical fix: paint-stroke undo round-trip via
+    /// `crop_splatmap` + `paste_splatmap`. Confirms paint strokes
+    /// can be undone/redone losslessly.
+    #[test]
+    fn splatmap_crop_paste_round_trip() {
+        let resolution = 17u32;
+        let pixel_count = (resolution * resolution) as usize;
+        let mut original = vec![0u8; pixel_count * 4];
+        for (i, b) in original.iter_mut().enumerate() {
+            *b = (i % 251) as u8;
+        }
+        let region = TexelRect::new(2, 3, 5, 4);
+        let mut edited = original.clone();
+        // Simulate a paint stroke: zero the region.
+        for y in region.y..region.y_end() {
+            for x in region.x..region.x_end() {
+                let idx = ((y as usize) * resolution as usize + x as usize) * 4;
+                edited[idx..idx + 4].copy_from_slice(&[0u8; 4]);
+            }
+        }
+        let before_snap = crop_splatmap(&original, resolution, region);
+        let after_snap = crop_splatmap(&edited, resolution, region);
+        assert_eq!(before_snap.len(), 5 * 4 * 4);
+        assert_eq!(after_snap.len(), 5 * 4 * 4);
+
+        let mut undo_target = edited.clone();
+        paste_splatmap(&mut undo_target, resolution, region, &before_snap);
+        assert_eq!(undo_target, original, "undo must restore exact bytes");
+
+        let mut redo_target = undo_target.clone();
+        paste_splatmap(&mut redo_target, resolution, region, &after_snap);
+        assert_eq!(redo_target, edited, "redo must restore the edit");
+    }
+
+    #[test]
+    fn paste_hole_mask_short_snapshot_is_noop() {
+        // Snapshot smaller than the region's word count must not
+        // panic or write partial garbage. The clip-then-noop branch
+        // protects against malformed deserialised undo files.
+        let mut mask = HoleMask::new(8);
+        mask.set_hole(3, 3, true).unwrap();
+        let region = TexelRect::new(3, 3, 4, 4);
+        paste_hole_mask(&mut mask, region, &[]);
+        // The single original bit must still be set.
+        assert!(mask.is_hole(3, 3).unwrap());
     }
 
     #[test]
