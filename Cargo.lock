@@ -955,6 +955,7 @@ dependencies = [
  "acacia-physics",
  "acacia-render",
  "bytemuck",
+ "criterion 0.5.1",
  "glam 0.30.10",
  "insta",
  "lz4_flex",
