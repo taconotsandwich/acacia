@@ -125,9 +125,14 @@ impl RenderFeature for GpuCullFeature {
         // Pass 2: GPU culling -- read instances, write compacted results.
         graph.add_compute_pass("gpu_cull", |b| {
             b.read_buffer("instance_data");
+            // COPY_SRC is included so the `indirect_args.instance_count`
+            // field can be read back from the GPU for parity tests against
+            // the CPU reference culling implementation (spec property #7).
             b.write_buffer(
                 "indirect_args",
-                wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::STORAGE,
+                wgpu::BufferUsages::INDIRECT
+                    | wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_SRC,
                 indirect_args_size,
             );
             b.write_buffer(
