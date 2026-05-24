@@ -253,6 +253,7 @@ public class TiledNavMeshTests
     {
         var t = typeof(TiledNavMesh);
         Assert.NotNull(t.GetMethod("SetStreamingPolicy", new[] { typeof(Vector3), typeof(float), typeof(int) }));
+        Assert.NotNull(t.GetMethod("SetStreamingPolicy", new[] { typeof(Vector3), typeof(float), typeof(int), typeof(TileRetryPolicy) }));
         Assert.NotNull(t.GetMethod("SetFilesystemSource", new[] { typeof(string) }));
         Assert.NotNull(t.GetMethod("TickStreaming", Type.EmptyTypes));
         var resultType = typeof(StreamingTickResult);
@@ -260,7 +261,14 @@ public class TiledNavMeshTests
         Assert.NotNull(resultType.GetProperty("Unloaded"));
         Assert.NotNull(resultType.GetProperty("Pending"));
         Assert.NotNull(resultType.GetProperty("Failed"));
+        Assert.NotNull(resultType.GetProperty("ExcessInRange"));
         Assert.True(resultType.IsValueType, "StreamingTickResult should be a value type");
+        var retryType = typeof(TileRetryPolicy);
+        Assert.NotNull(retryType.GetProperty("MaxRetries"));
+        Assert.NotNull(retryType.GetProperty("InitialBackoffMs"));
+        Assert.NotNull(retryType.GetProperty("BackoffMultiplier"));
+        Assert.NotNull(retryType.GetProperty("MaxBackoffMs"));
+        Assert.True(retryType.IsValueType, "TileRetryPolicy should be a value type");
     }
 
     [Fact]
@@ -321,7 +329,46 @@ public class TiledNavMeshTests
         Assert.Equal(0u, r.Unloaded);
         Assert.Equal(0u, r.Pending);
         Assert.Equal(0u, r.Failed);
+        Assert.Equal(0u, r.ExcessInRange);
         Assert.True(r.IsSteadyState);
+    }
+
+    [Fact]
+    public void SetStreamingPolicy_WithRetry_RoundTrip()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        using var mesh = new TiledNavMesh(10f, 0u);
+        var retry = new TileRetryPolicy(
+            maxRetries: 3u,
+            initialBackoffMs: 50u,
+            backoffMultiplier: 2.0f,
+            maxBackoffMs: 1000u);
+        mesh.SetStreamingPolicy(new Vector3(1f, 2f, 3f), 16f, 8, retry);
+    }
+
+    [Fact]
+    public void SetStreamingPolicy_WithRetry_RejectsBadBackoffMultiplier()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        using var mesh = new TiledNavMesh(10f, 0u);
+        var bad = new TileRetryPolicy(1u, 100u, 0.5f, 5000u);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, bad));
+        var nanMult = new TileRetryPolicy(1u, 100u, float.NaN, 5000u);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, nanMult));
+    }
+
+    [Fact]
+    public void TileRetryPolicy_Default_MatchesNativeDefaults()
+    {
+        var d = TileRetryPolicy.Default;
+        Assert.Equal(0u, d.MaxRetries);
+        Assert.Equal(100u, d.InitialBackoffMs);
+        Assert.Equal(2.0f, d.BackoffMultiplier);
+        Assert.Equal(5000u, d.MaxBackoffMs);
     }
 
     [Fact]

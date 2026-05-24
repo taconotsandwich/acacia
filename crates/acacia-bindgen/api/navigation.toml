@@ -546,7 +546,24 @@ params = [
     { name = "radius", type = "f32" },
     { name = "max_tiles", type = "u32" },
 ]
-doc = "Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle`. The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments."
+doc = "Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments."
+
+[[functions]]
+name = "acacia_tiled_nav_set_streaming_policy_with_retry"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "anchor_x", type = "f32" },
+    { name = "anchor_y", type = "f32" },
+    { name = "anchor_z", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "max_tiles", type = "u32" },
+    { name = "max_retries", type = "u32" },
+    { name = "initial_backoff_ms", type = "u32" },
+    { name = "backoff_multiplier", type = "f32" },
+    { name = "max_backoff_ms", type = "u32" },
+]
+doc = "Install a streaming policy with an explicit retry policy. Mirrors acacia_tiled_nav_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0."
 
 [[functions]]
 name = "acacia_tiled_nav_set_filesystem_source"
@@ -566,5 +583,6 @@ params = [
     { name = "out_unloaded", type = "*mut u32" },
     { name = "out_pending", type = "*mut u32" },
     { name = "out_failed", type = "*mut u32" },
+    { name = "out_excess_in_range", type = "*mut u32" },
 ]
-doc = "Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). Returns false on invalid handle; counters remain at their input values in that case."
+doc = "Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). out_excess_in_range reports how many in-range tiles exceed max_loaded_tiles (the eviction pass cannot drop in-range tiles, so a non-zero value signals an unsatisfiable budget). Returns false on invalid handle; counters remain at their input values in that case."

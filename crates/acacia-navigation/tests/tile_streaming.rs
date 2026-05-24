@@ -7,8 +7,8 @@
 //! tempdir, and drives [`TiledNavMesh::tick_streaming`] under a real tokio
 //! runtime. The tokio runtime is constructed inside each test (rather than
 //! shared) so the test set runs in parallel without contention; the
-//! navmesh's LRU clock uses `std::time::Instant`, which doesn't depend on
-//! the runtime's clock, so no time mocking is required.
+//! navmesh's LRU ordering is a monotonic `u64` counter that does not depend
+//! on the runtime's clock, so no time mocking is required.
 //!
 //! Tests use small `tokio::time::sleep` calls between `tick_streaming`
 //! invocations to give the spawned `tokio::fs::read` tasks time to land.
@@ -21,7 +21,8 @@ use std::time::Duration;
 
 use acacia_navigation::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
 use acacia_navigation::{
-    write_tile, FilesystemTileSource, TileSource, TileSourceError, TileStreamingPolicy,
+    write_tile, FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError,
+    TileStreamingPolicy,
 };
 use glam::Vec3;
 use tempfile::TempDir;
@@ -174,6 +175,7 @@ fn tick_streaming_loads_tiles_within_radius() {
         anchor: Vec3::new(24.0, 0.0, 24.0),
         prefetch_radius: 4.0,
         max_loaded_tiles: 16,
+        ..Default::default()
     });
     let rt = build_runtime();
     let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 20);
@@ -209,6 +211,7 @@ fn tick_streaming_unloads_tiles_outside_radius() {
         anchor: Vec3::new(10_000.0, 0.0, 10_000.0),
         prefetch_radius: 1.0,
         max_loaded_tiles: 0,
+        ..Default::default()
     });
     let rt = build_runtime();
     let r = rt.block_on(async { tiled.tick_streaming(&tokio::runtime::Handle::current()) });
@@ -226,6 +229,7 @@ fn tick_streaming_respects_max_loaded_tiles() {
         anchor: Vec3::new(24.0, 0.0, 24.0),
         prefetch_radius: 40.0,
         max_loaded_tiles: 4,
+        ..Default::default()
     });
     let rt = build_runtime();
     let _ = drive_until_idle(&rt, &tiled, 30);
@@ -240,6 +244,7 @@ fn tick_streaming_respects_max_loaded_tiles() {
         anchor: Vec3::new(24.0, 0.0, 24.0),
         prefetch_radius: 1.0,
         max_loaded_tiles: 4,
+        ..Default::default()
     });
     let _ = rt.block_on(async { tiled.tick_streaming(&tokio::runtime::Handle::current()) });
     // After this pass: 1 in-range tile (center), budget 4 -> at most 4 tiles.
@@ -264,6 +269,7 @@ fn tick_streaming_lru_eviction_order() {
         anchor: Vec3::new(24.0, 0.0, 24.0),
         prefetch_radius: 40.0,
         max_loaded_tiles: 16,
+        ..Default::default()
     });
     let rt = build_runtime();
     let _ = drive_until_idle(&rt, &tiled, 30);
@@ -288,6 +294,7 @@ fn tick_streaming_lru_eviction_order() {
         anchor: Vec3::new(10_000.0, 0.0, 10_000.0),
         prefetch_radius: 1.0,
         max_loaded_tiles: 2,
+        ..Default::default()
     });
     let _ = rt.block_on(async { tiled.tick_streaming(&tokio::runtime::Handle::current()) });
     let loaded_after_eviction: usize = tiled.loaded_tile_count();
@@ -312,6 +319,7 @@ fn tick_streaming_filesystem_source_handles_missing_file() {
         anchor: Vec3::new(8.0, 0.0, 8.0),
         prefetch_radius: 2.0,
         max_loaded_tiles: 4,
+        ..Default::default()
     });
     let rt = build_runtime();
     let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 20);
@@ -329,6 +337,7 @@ fn tick_streaming_idempotent_when_steady_state() {
         anchor: Vec3::new(24.0, 0.0, 24.0),
         prefetch_radius: 4.0,
         max_loaded_tiles: 16,
+        ..Default::default()
     });
     let rt = build_runtime();
     let _ = drive_until_idle(&rt, &tiled, 30);
@@ -370,6 +379,7 @@ fn arc_dyn_tile_source_dispatches_through_trait_object() {
         anchor: Vec3::new(24.0, 0.0, 24.0),
         prefetch_radius: 4.0,
         max_loaded_tiles: 4,
+        ..Default::default()
     });
     let rt = build_runtime();
     let (_, _, pending, _) = drive_until_idle(&rt, &tiled, 10);
@@ -386,4 +396,276 @@ fn filesystem_source_path_resolves_under_tempdir() {
     let src = FilesystemTileSource::new(dir.path());
     let p: PathBuf = src.path_for(TileCoord::new(0, 0));
     assert!(p.exists(), "tile file should exist at {:?}", p);
+}
+
+// ---------------------------------------------------------------------------
+// Decode-error test: a file exists but its bytes are not a valid ATIL blob.
+// The load attempt should fail (failed += 1), the tile must not be loaded,
+// and the navmesh must not panic.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn tick_streaming_handles_corrupt_bytes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    // Plant a file whose bytes are NOT a valid ATIL blob. The decode path
+    // reads the magic header, sees it does not match, and returns an
+    // error which the streaming subsystem treats as a load failure.
+    let bogus_path = dir.path().join("tile_0_0.atil");
+    std::fs::write(&bogus_path, b"this is not atil, just junk bytes here").expect("write bogus");
+
+    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        // Anchor inside tile (0, 0) so it is the only in-range tile.
+        anchor: Vec3::new(8.0, 0.0, 8.0),
+        prefetch_radius: 2.0,
+        max_loaded_tiles: 4,
+        ..Default::default()
+    });
+    let rt = build_runtime();
+    let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 20);
+    assert_eq!(loaded, 0, "corrupt tile must not be loaded");
+    assert_eq!(pending, 0, "pending must drain even on decode failure");
+    assert!(failed >= 1, "decode failure should increment failed counter");
+    assert!(
+        !tiled.is_loaded(TileCoord::new(0, 0)),
+        "corrupt tile must not be present in the loaded set"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Concurrent-tick test: many threads calling tick_streaming on the same
+// Arc<TiledNavMesh>. The streaming mutex serializes the work; we assert
+// no panics, no deadlock, and a consistent final state.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn tick_streaming_concurrent_ticks_serialize() {
+    use std::sync::Barrier;
+
+    let dir = write_grid_tiles_to_tempdir();
+    let tiled = Arc::new(TiledNavMesh::new(TILE_SIZE, 0));
+    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        // Anchor in the centre with a radius wide enough to cover the
+        // whole 3x3 grid -- maximises contention on the eviction pass.
+        anchor: Vec3::new(24.0, 0.0, 24.0),
+        prefetch_radius: 40.0,
+        max_loaded_tiles: 16,
+        ..Default::default()
+    });
+
+    let rt = Arc::new(build_runtime());
+    let thread_count = 4_usize;
+    let ticks_per_thread = 100_usize;
+    let barrier = Arc::new(Barrier::new(thread_count));
+    let handles: Vec<_> = (0..thread_count)
+        .map(|_| {
+            let tiled = tiled.clone();
+            let rt = rt.clone();
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                barrier.wait();
+                let handle = rt.handle().clone();
+                for _ in 0..ticks_per_thread {
+                    // Each tick acquires the streaming mutex internally.
+                    // No panics, no deadlocks: this is the contract under
+                    // test.
+                    let _ = tiled.tick_streaming(&handle);
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().expect("thread panicked");
+    }
+
+    // Drain any leftover pending futures before asserting the steady state.
+    let _ = rt.block_on(async {
+        for _ in 0..40 {
+            let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
+            if r.pending == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+
+    // Reference run (single-threaded) on a fresh navmesh with the same
+    // policy. Both runs should converge on the same loaded tile set.
+    let reference = TiledNavMesh::new(TILE_SIZE, 0);
+    reference.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
+    reference.set_streaming_policy(TileStreamingPolicy {
+        anchor: Vec3::new(24.0, 0.0, 24.0),
+        prefetch_radius: 40.0,
+        max_loaded_tiles: 16,
+        ..Default::default()
+    });
+    let _ = drive_until_idle(&rt, &reference, 40);
+
+    let mut shared_loaded = tiled.loaded_tiles();
+    shared_loaded.sort();
+    let mut reference_loaded = reference.loaded_tiles();
+    reference_loaded.sort();
+    assert_eq!(
+        shared_loaded, reference_loaded,
+        "concurrent ticks must converge on the same tile set as a single-threaded run"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// excess_in_range surfaces a programmatic budget conflict whenever the
+// in-range set exceeds max_loaded_tiles.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn tick_streaming_reports_excess_in_range_when_budget_too_small() {
+    let dir = write_grid_tiles_to_tempdir();
+    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
+    // 9 in-range tiles, budget of 4 -> excess_in_range == 5.
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        anchor: Vec3::new(24.0, 0.0, 24.0),
+        prefetch_radius: 40.0,
+        max_loaded_tiles: 4,
+        ..Default::default()
+    });
+    let rt = build_runtime();
+    let mut last_excess = 0_u32;
+    rt.block_on(async {
+        for _ in 0..30 {
+            let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
+            last_excess = r.excess_in_range;
+            if r.pending == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+    assert!(
+        last_excess >= 1,
+        "expected excess_in_range >= 1, got {}",
+        last_excess
+    );
+}
+
+#[test]
+fn tick_streaming_reports_zero_excess_in_range_when_budget_fits() {
+    let dir = write_grid_tiles_to_tempdir();
+    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        anchor: Vec3::new(24.0, 0.0, 24.0),
+        prefetch_radius: 4.0,
+        max_loaded_tiles: 16,
+        ..Default::default()
+    });
+    let rt = build_runtime();
+    rt.block_on(async {
+        let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
+        assert_eq!(
+            r.excess_in_range, 0,
+            "budget should accommodate the in-range set"
+        );
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Retry policy: a flaky source that fails the first N attempts before
+// succeeding. The streaming subsystem must eventually load the tile.
+// ---------------------------------------------------------------------------
+
+/// TileSource that returns N consecutive `Io` errors per coord before
+/// falling through to a wrapped fallback source. Records the per-coord
+/// attempt counts so the test can assert the retry path was exercised.
+struct FlakySource {
+    fallback: Arc<dyn TileSource>,
+    fail_first_n: u32,
+    attempts: std::sync::Mutex<std::collections::HashMap<TileCoord, u32>>,
+}
+
+impl TileSource for FlakySource {
+    fn load_tile_bytes(
+        &self,
+        coord: TileCoord,
+    ) -> acacia_navigation::tiled_streaming::TileLoadFuture {
+        let count = {
+            let mut map = self.attempts.lock().unwrap();
+            let entry = map.entry(coord).or_insert(0);
+            *entry += 1;
+            *entry
+        };
+        if count <= self.fail_first_n {
+            Box::pin(async move {
+                Err(TileSourceError::Io(format!("synthetic flaky failure #{count}")))
+            })
+        } else {
+            self.fallback.load_tile_bytes(coord)
+        }
+    }
+}
+
+#[test]
+fn tick_streaming_retries_transient_failures_until_success() {
+    let dir = write_grid_tiles_to_tempdir();
+    let fallback: Arc<dyn TileSource> =
+        Arc::new(FilesystemTileSource::new(dir.path()));
+    let flaky = Arc::new(FlakySource {
+        fallback: fallback.clone(),
+        fail_first_n: 2, // 2 failures then success
+        attempts: std::sync::Mutex::new(std::collections::HashMap::new()),
+    });
+    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    tiled.set_streaming_source(flaky.clone());
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        anchor: Vec3::new(8.0, 0.0, 8.0),
+        prefetch_radius: 2.0,
+        max_loaded_tiles: 4,
+        retry_policy: TileRetryPolicy {
+            max_retries: 5,
+            initial_backoff_ms: 5,
+            backoff_multiplier: 2.0,
+            max_backoff_ms: 50,
+        },
+    });
+    let rt = build_runtime();
+    let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 60);
+    assert!(loaded >= 1, "tile must eventually load after retries");
+    assert_eq!(pending, 0);
+    // The streaming layer surfaces failures only once retries are
+    // exhausted; here the tile succeeds before max_retries, so no failure
+    // should be reported.
+    assert_eq!(failed, 0, "successful retry must not leave a failed count");
+    assert!(
+        tiled.is_loaded(TileCoord::new(0, 0)),
+        "central tile must be loaded after retries"
+    );
+}
+
+#[test]
+fn tick_streaming_gives_up_after_max_retries() {
+    // Source that always fails. With max_retries=2 the streaming subsystem
+    // should report exactly one final failure per tile after exhausting
+    // attempts.
+    let always_fail = Arc::new(CountingSource {
+        counter: std::sync::Mutex::new(Vec::new()),
+    });
+    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    tiled.set_streaming_source(always_fail.clone());
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        anchor: Vec3::new(8.0, 0.0, 8.0),
+        prefetch_radius: 2.0,
+        max_loaded_tiles: 4,
+        retry_policy: TileRetryPolicy {
+            max_retries: 2,
+            initial_backoff_ms: 5,
+            backoff_multiplier: 2.0,
+            max_backoff_ms: 50,
+        },
+    });
+    let rt = build_runtime();
+    let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 60);
+    assert_eq!(loaded, 0, "always-fail source must not load any tile");
+    assert_eq!(pending, 0, "pending must drain after retries exhausted");
+    assert!(failed >= 1, "final failure must be reported");
 }

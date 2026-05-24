@@ -19,10 +19,13 @@
 //!
 //! ## Time
 //!
-//! LRU ordering uses [`std::time::Instant`], not [`tokio::time::Instant`],
-//! so tests do not need a mocked tokio clock. The pending-to-loaded drain
-//! loop uses `try_recv` (non-blocking) so a single
-//! `tick_streaming` call returns promptly even when work is still in flight.
+//! LRU ordering uses a monotonic `u64` counter on the navmesh's streaming
+//! state -- not [`std::time::Instant`] -- so ordering is independent of
+//! clock behavior and free of platform-specific monotonicity quirks. Retry
+//! scheduling does use [`std::time::Instant`], but only as a "ready yet?"
+//! gate against `now()`, not as a sort key. The pending-to-loaded drain
+//! loop uses `try_recv` (non-blocking) so a single `tick_streaming` call
+//! returns promptly even when work is still in flight.
 
 use std::error::Error;
 use std::fmt;
@@ -145,6 +148,50 @@ impl TileSource for FilesystemTileSource {
     }
 }
 
+/// Retry behavior applied when a [`TileSource`] returns an error. The
+/// streaming subsystem treats decode failures and source errors uniformly:
+/// each failure increments the per-tile attempt counter and, while
+/// `attempts <= max_retries`, schedules a delayed retry. Once the counter
+/// exceeds `max_retries` the failure is final and the tile is dropped from
+/// the pending set.
+///
+/// Backoff is exponential: each retry waits
+/// `min(initial_backoff_ms * backoff_multiplier^attempts, max_backoff_ms)`
+/// milliseconds. With the defaults this means a sequence of `100ms, 200ms,
+/// 400ms, ...` retries -- callers wanting a different cadence can tune
+/// `backoff_multiplier` (e.g. `1.0` for fixed delay).
+///
+/// `max_retries = 0` (the default) preserves the prior single-attempt
+/// behaviour: any failure is immediate and terminal.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TileRetryPolicy {
+    /// Maximum number of retry attempts after the initial failure. `0`
+    /// means no retry (a single failure is terminal); `3` means up to
+    /// four total attempts (initial + 3 retries).
+    pub max_retries: u32,
+    /// First-retry delay in milliseconds. Backoff for attempt `n` is
+    /// `min(initial_backoff_ms * backoff_multiplier^n, max_backoff_ms)`.
+    pub initial_backoff_ms: u32,
+    /// Multiplier applied per attempt. Values below `1.0` are clamped to
+    /// `1.0` to avoid shrinking delays. `2.0` (the default) doubles the
+    /// delay each attempt.
+    pub backoff_multiplier: f32,
+    /// Cap on the per-retry delay in milliseconds. Backoff never exceeds
+    /// this regardless of `backoff_multiplier`.
+    pub max_backoff_ms: u32,
+}
+
+impl Default for TileRetryPolicy {
+    fn default() -> Self {
+        Self {
+            max_retries: 0,
+            initial_backoff_ms: 100,
+            backoff_multiplier: 2.0,
+            max_backoff_ms: 5000,
+        }
+    }
+}
+
 /// Policy describing what to load and what to drop. The owning anchor moves
 /// each frame (typically the camera or focal entity); the policy is
 /// re-applied on every [`crate::tiled::TiledNavMesh::tick_streaming`] call.
@@ -157,6 +204,8 @@ impl TileSource for FilesystemTileSource {
 ///   set grows beyond this, the LRU eviction pass drops the least-recently-
 ///   accessed tiles. In-range tiles are never evicted; if the budget is
 ///   smaller than the in-range set we log a warning and stop early.
+/// * `retry_policy` -- exponential-backoff retry behaviour for transient
+///   [`TileSource`] failures.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TileStreamingPolicy {
     /// World-space focal point.
@@ -165,6 +214,8 @@ pub struct TileStreamingPolicy {
     pub prefetch_radius: f32,
     /// Cap on the number of loaded tiles. The LRU eviction pass enforces it.
     pub max_loaded_tiles: usize,
+    /// Retry behaviour applied to [`TileSource`] failures.
+    pub retry_policy: TileRetryPolicy,
 }
 
 impl Default for TileStreamingPolicy {
@@ -173,6 +224,7 @@ impl Default for TileStreamingPolicy {
             anchor: Vec3::ZERO,
             prefetch_radius: 0.0,
             max_loaded_tiles: usize::MAX,
+            retry_policy: TileRetryPolicy::default(),
         }
     }
 }
@@ -193,6 +245,13 @@ pub struct StreamingTickResult {
     /// Tiles whose load failed this tick (the source returned an error).
     /// Failures are logged via `tracing::warn`.
     pub failed: u32,
+    /// Programmatic budget-conflict signal: how many in-range tiles
+    /// exceed `max_loaded_tiles` for this policy. When non-zero the
+    /// eviction pass cannot get the loaded set under budget without
+    /// dropping in-range tiles -- the prior tracing::warn is still
+    /// emitted, but callers needing to react (e.g. raise the budget or
+    /// shrink the prefetch radius) can observe the value directly.
+    pub excess_in_range: u32,
 }
 
 /// XZ-only sphere/rectangle overlap test used by the streaming pass to

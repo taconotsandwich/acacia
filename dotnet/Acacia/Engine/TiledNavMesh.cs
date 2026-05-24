@@ -199,8 +199,9 @@ public sealed class TiledNavMesh : IDisposable
     }
 
     /// <summary>
-    /// Install a streaming policy on this tiled navmesh. Subsequent calls
-    /// to <see cref="TickStreaming"/> drive tile load/unload based on
+    /// Install a streaming policy on this tiled navmesh with default retry
+    /// behaviour (no retries on transient source failures). Subsequent
+    /// calls to <see cref="TickStreaming"/> drive tile load/unload based on
     /// distance from <paramref name="anchor"/> with the given prefetch
     /// <paramref name="radius"/> (world units) and ceiling
     /// <paramref name="maxTiles"/> (LRU eviction beyond budget).
@@ -215,16 +216,7 @@ public sealed class TiledNavMesh : IDisposable
     public void SetStreamingPolicy(Vector3 anchor, float radius, int maxTiles)
     {
         ThrowIfDisposed();
-        if (!float.IsFinite(radius) || radius < 0f)
-            throw new ArgumentOutOfRangeException(
-                nameof(radius),
-                radius,
-                "radius must be finite and non-negative.");
-        if (maxTiles < 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(maxTiles),
-                maxTiles,
-                "maxTiles must be non-negative.");
+        ValidateBasePolicy(radius, maxTiles);
         byte ok = NativeMethods.acacia_tiled_nav_set_streaming_policy(
             _handle,
             anchor.X,
@@ -235,6 +227,64 @@ public sealed class TiledNavMesh : IDisposable
         if (ok == 0)
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_tiled_nav_set_streaming_policy failed"));
+    }
+
+    /// <summary>
+    /// Install a streaming policy with an explicit
+    /// <see cref="TileRetryPolicy"/>. Use this overload to opt into
+    /// exponential-backoff retries on transient TileSource failures (e.g.
+    /// slow disks, flaky network mounts). When retries are exhausted the
+    /// load is reported as failed via <see cref="StreamingTickResult.Failed"/>.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="radius"/> is not finite, is negative, or the retry
+    /// policy fields are out of range.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The native call rejected the policy.
+    /// </exception>
+    public void SetStreamingPolicy(
+        Vector3 anchor,
+        float radius,
+        int maxTiles,
+        TileRetryPolicy retryPolicy)
+    {
+        ThrowIfDisposed();
+        ValidateBasePolicy(radius, maxTiles);
+        if (!float.IsFinite(retryPolicy.BackoffMultiplier) || retryPolicy.BackoffMultiplier < 1f)
+            throw new ArgumentOutOfRangeException(
+                nameof(retryPolicy),
+                retryPolicy.BackoffMultiplier,
+                "TileRetryPolicy.BackoffMultiplier must be finite and >= 1.0.");
+        byte ok = NativeMethods.acacia_tiled_nav_set_streaming_policy_with_retry(
+            _handle,
+            anchor.X,
+            anchor.Y,
+            anchor.Z,
+            radius,
+            (uint)maxTiles,
+            retryPolicy.MaxRetries,
+            retryPolicy.InitialBackoffMs,
+            retryPolicy.BackoffMultiplier,
+            retryPolicy.MaxBackoffMs);
+        if (ok == 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("acacia_tiled_nav_set_streaming_policy_with_retry failed"));
+    }
+
+    private static void ValidateBasePolicy(float radius, int maxTiles)
+    {
+        if (!float.IsFinite(radius) || radius < 0f)
+            throw new ArgumentOutOfRangeException(
+                nameof(radius),
+                radius,
+                "radius must be finite and non-negative.");
+        if (maxTiles < 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(maxTiles),
+                maxTiles,
+                "maxTiles must be non-negative.");
     }
 
     /// <summary>
@@ -290,6 +340,7 @@ public sealed class TiledNavMesh : IDisposable
         uint unloaded = 0;
         uint pending = 0;
         uint failed = 0;
+        uint excessInRange = 0;
         byte ok;
         unsafe
         {
@@ -298,12 +349,13 @@ public sealed class TiledNavMesh : IDisposable
                 (IntPtr)(&loaded),
                 (IntPtr)(&unloaded),
                 (IntPtr)(&pending),
-                (IntPtr)(&failed));
+                (IntPtr)(&failed),
+                (IntPtr)(&excessInRange));
         }
         if (ok == 0)
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_tiled_nav_tick_streaming failed"));
-        return new StreamingTickResult(loaded, unloaded, pending, failed);
+        return new StreamingTickResult(loaded, unloaded, pending, failed, excessInRange);
     }
 
     /// <summary>Release the native handle. Idempotent.</summary>
@@ -360,8 +412,9 @@ internal static class NavigationErrorCodes
 /// <summary>
 /// Counters returned by <see cref="TiledNavMesh.TickStreaming"/>. Mirrors
 /// <c>acacia_navigation::StreamingTickResult</c>: tiles loaded, tiles
-/// unloaded, tiles still pending after the tick, and tiles whose load
-/// failed (the source returned an error or the bytes did not decode).
+/// unloaded, tiles still pending after the tick, tiles whose load failed
+/// (the source returned an error or the bytes did not decode), and the
+/// budget-conflict signal <see cref="ExcessInRange"/>.
 /// </summary>
 public readonly struct StreamingTickResult
 {
@@ -377,19 +430,80 @@ public readonly struct StreamingTickResult
     /// <summary>Tiles whose load failed this tick.</summary>
     public uint Failed { get; }
 
+    /// <summary>
+    /// Number of in-range tiles that exceed <c>maxTiles</c> for the active
+    /// policy. A non-zero value means the eviction pass cannot get the
+    /// loaded set under budget without dropping tiles inside the prefetch
+    /// sphere -- raise <c>maxTiles</c> or shrink the prefetch radius to
+    /// clear the conflict.
+    /// </summary>
+    public uint ExcessInRange { get; }
+
     /// <summary>Construct a result from raw counters.</summary>
-    public StreamingTickResult(uint loaded, uint unloaded, uint pending, uint failed)
+    public StreamingTickResult(
+        uint loaded,
+        uint unloaded,
+        uint pending,
+        uint failed,
+        uint excessInRange)
     {
         Loaded = loaded;
         Unloaded = unloaded;
         Pending = pending;
         Failed = failed;
+        ExcessInRange = excessInRange;
     }
 
     /// <summary>
     /// Whether the streaming subsystem is idle this tick (nothing loaded,
-    /// nothing unloaded, nothing pending, nothing failed). Useful as a
-    /// completion predicate when prefetching tiles up-front.
+    /// nothing unloaded, nothing pending, nothing failed, and no in-range
+    /// budget conflict). Useful as a completion predicate when prefetching
+    /// tiles up-front.
     /// </summary>
-    public bool IsSteadyState => Loaded == 0 && Unloaded == 0 && Pending == 0 && Failed == 0;
+    public bool IsSteadyState =>
+        Loaded == 0 && Unloaded == 0 && Pending == 0 && Failed == 0 && ExcessInRange == 0;
+}
+
+/// <summary>
+/// Exponential-backoff retry behaviour applied to transient
+/// <c>TileSource</c> failures. Mirrors
+/// <c>acacia_navigation::TileRetryPolicy</c>.
+/// </summary>
+/// <remarks>
+/// Each failure increments the per-tile attempt counter; while
+/// <c>attempts &lt;= MaxRetries</c>, the streaming subsystem schedules a
+/// delayed retry. Delay for attempt <c>n</c> is
+/// <c>min(InitialBackoffMs * BackoffMultiplier^n, MaxBackoffMs)</c>
+/// milliseconds. <c>MaxRetries = 0</c> preserves the prior single-attempt
+/// behaviour: any failure is immediate and terminal.
+/// </remarks>
+public readonly struct TileRetryPolicy
+{
+    /// <summary>Maximum number of retry attempts after the initial failure.</summary>
+    public uint MaxRetries { get; }
+    /// <summary>First-retry delay in milliseconds.</summary>
+    public uint InitialBackoffMs { get; }
+    /// <summary>Multiplier applied per attempt. Must be finite and &gt;= 1.0.</summary>
+    public float BackoffMultiplier { get; }
+    /// <summary>Cap on the per-retry delay in milliseconds.</summary>
+    public uint MaxBackoffMs { get; }
+
+    /// <summary>Construct a retry policy from raw fields.</summary>
+    public TileRetryPolicy(
+        uint maxRetries,
+        uint initialBackoffMs,
+        float backoffMultiplier,
+        uint maxBackoffMs)
+    {
+        MaxRetries = maxRetries;
+        InitialBackoffMs = initialBackoffMs;
+        BackoffMultiplier = backoffMultiplier;
+        MaxBackoffMs = maxBackoffMs;
+    }
+
+    /// <summary>
+    /// Default retry policy: zero retries (a single failure is terminal),
+    /// 100ms initial backoff, doubling per attempt, capped at 5000ms.
+    /// </summary>
+    public static TileRetryPolicy Default => new(0u, 100u, 2.0f, 5000u);
 }

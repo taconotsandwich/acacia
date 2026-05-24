@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_navigation::tiled::{TiledNavMesh, TiledNavMeshQuery};
 use acacia_navigation::{
-    FilesystemTileSource, NavigationWorld, TileCoord, TileStreamingPolicy,
+    FilesystemTileSource, NavigationWorld, TileCoord, TileRetryPolicy, TileStreamingPolicy,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -435,9 +435,10 @@ fn streaming_runtime() -> &'static tokio::runtime::Runtime {
     })
 }
 
-/// Install a [`TileStreamingPolicy`] on the tiled navmesh `handle`. The
-/// policy is consulted on each [`acacia_tiled_nav_tick_streaming`] call.
-/// Returns `false` on invalid handle or non-finite arguments.
+/// Install a [`TileStreamingPolicy`] on the tiled navmesh `handle` with
+/// default retry behaviour. The policy is consulted on each
+/// [`acacia_tiled_nav_tick_streaming`] call. Returns `false` on invalid
+/// handle or non-finite arguments.
 #[no_mangle]
 pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
     handle: u64,
@@ -446,6 +447,65 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
     anchor_z: f32,
     radius: f32,
     max_tiles: u32,
+) -> bool {
+    set_streaming_policy_impl(
+        handle,
+        anchor_x,
+        anchor_y,
+        anchor_z,
+        radius,
+        max_tiles,
+        TileRetryPolicy::default(),
+    )
+}
+
+/// Install a [`TileStreamingPolicy`] with an explicit retry policy. Mirrors
+/// [`acacia_tiled_nav_set_streaming_policy`] but exposes the retry fields
+/// so host code can opt into exponential-backoff retries on transient
+/// [`acacia_navigation::TileSource`] failures. Returns `false` on invalid
+/// handle, non-finite arguments, or `backoff_multiplier < 1.0`.
+#[no_mangle]
+pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
+    handle: u64,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_z: f32,
+    radius: f32,
+    max_tiles: u32,
+    max_retries: u32,
+    initial_backoff_ms: u32,
+    backoff_multiplier: f32,
+    max_backoff_ms: u32,
+) -> bool {
+    if !(backoff_multiplier.is_finite() && backoff_multiplier >= 1.0) {
+        set_last_error("backoff_multiplier must be finite and >= 1.0");
+        return false;
+    }
+    let retry = TileRetryPolicy {
+        max_retries,
+        initial_backoff_ms,
+        backoff_multiplier,
+        max_backoff_ms,
+    };
+    set_streaming_policy_impl(
+        handle,
+        anchor_x,
+        anchor_y,
+        anchor_z,
+        radius,
+        max_tiles,
+        retry,
+    )
+}
+
+fn set_streaming_policy_impl(
+    handle: u64,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_z: f32,
+    radius: f32,
+    max_tiles: u32,
+    retry: TileRetryPolicy,
 ) -> bool {
     if handle == 0 {
         return false;
@@ -468,6 +528,7 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
         anchor: Vec3::new(anchor_x, anchor_y, anchor_z),
         prefetch_radius: radius,
         max_loaded_tiles: max_tiles as usize,
+        retry_policy: retry,
     };
     entry.tiled.set_streaming_policy(policy);
     true
@@ -514,6 +575,11 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
 /// the policy or source may be absent, or the system may be in steady
 /// state.
 ///
+/// `out_excess_in_range` reports how many in-range tiles exceed
+/// `max_loaded_tiles`; a non-zero value means the eviction pass cannot get
+/// the loaded set under budget without dropping tiles inside the prefetch
+/// sphere.
+///
 /// # Safety
 ///
 /// All out-pointers may be null; non-null pointers must reference a
@@ -525,6 +591,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_tick_streaming(
     out_unloaded: *mut u32,
     out_pending: *mut u32,
     out_failed: *mut u32,
+    out_excess_in_range: *mut u32,
 ) -> bool {
     if handle == 0 {
         return false;
@@ -549,6 +616,9 @@ pub unsafe extern "C" fn acacia_tiled_nav_tick_streaming(
     }
     if !out_failed.is_null() {
         unsafe { *out_failed = result.failed };
+    }
+    if !out_excess_in_range.is_null() {
+        unsafe { *out_excess_in_range = result.excess_in_range };
     }
     true
 }
@@ -916,17 +986,20 @@ mod tests {
             let mut unloaded: u32 = 99;
             let mut pending: u32 = 99;
             let mut failed: u32 = 99;
+            let mut excess_in_range: u32 = 99;
             assert!(acacia_tiled_nav_tick_streaming(
                 h,
                 &mut loaded,
                 &mut unloaded,
                 &mut pending,
                 &mut failed,
+                &mut excess_in_range,
             ));
             assert_eq!(loaded, 0);
             assert_eq!(unloaded, 0);
             assert_eq!(pending, 0);
             assert_eq!(failed, 0);
+            assert_eq!(excess_in_range, 0);
         }
         acacia_tiled_nav_destroy(h);
     }
@@ -936,6 +1009,7 @@ mod tests {
         unsafe {
             assert!(!acacia_tiled_nav_tick_streaming(
                 0,
+                std::ptr::null_mut(),
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -982,6 +1056,7 @@ mod tests {
             let mut unloaded: u32 = 0;
             let mut pending: u32 = 0;
             let mut failed: u32 = 0;
+            let mut excess_in_range: u32 = 0;
             unsafe {
                 assert!(acacia_tiled_nav_tick_streaming(
                     h,
@@ -989,6 +1064,7 @@ mod tests {
                     &mut unloaded,
                     &mut pending,
                     &mut failed,
+                    &mut excess_in_range,
                 ));
             }
             total_loaded += loaded;

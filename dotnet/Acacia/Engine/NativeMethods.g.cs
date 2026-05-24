@@ -1980,17 +1980,21 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern ulong acacia_nav_builder_bake_tiled(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
 
-    /// <summary>Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle`. The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments.</summary>
+    /// <summary>Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_tiled_nav_set_streaming_policy(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles);
+
+    /// <summary>Install a streaming policy with an explicit retry policy. Mirrors acacia_tiled_nav_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_set_streaming_policy_with_retry(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles, uint max_retries, uint initial_backoff_ms, float backoff_multiplier, uint max_backoff_ms);
 
     /// <summary>Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_tiled_nav_set_filesystem_source(ulong handle, IntPtr tile_dir);
 
-    /// <summary>Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). Returns false on invalid handle; counters remain at their input values in that case.</summary>
+    /// <summary>Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). out_excess_in_range reports how many in-range tiles exceed max_loaded_tiles (the eviction pass cannot drop in-range tiles, so a non-zero value signals an unsatisfiable budget). Returns false on invalid handle; counters remain at their input values in that case.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_tiled_nav_tick_streaming(ulong handle, IntPtr out_loaded, IntPtr out_unloaded, IntPtr out_pending, IntPtr out_failed);
+    internal static extern byte acacia_tiled_nav_tick_streaming(ulong handle, IntPtr out_loaded, IntPtr out_unloaded, IntPtr out_pending, IntPtr out_failed, IntPtr out_excess_in_range);
 
     /// <summary>Enable or disable navigation debug visualization.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

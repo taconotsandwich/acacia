@@ -72,5 +72,6 @@ pub use tiled::{
     TiledNavMeshQuery, TiledPoly,
 };
 pub use tiled_streaming::{
-    FilesystemTileSource, StreamingTickResult, TileSource, TileSourceError, TileStreamingPolicy,
+    FilesystemTileSource, StreamingTickResult, TileRetryPolicy, TileSource, TileSourceError,
+    TileStreamingPolicy,
 };
