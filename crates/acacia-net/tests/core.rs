@@ -388,6 +388,45 @@ fn cancel_connect_supersedes_pending_dials() {
 // sync tick does not re-encode an unchanged component".
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// W10 M5: receiver-side frame cap. A hostile peer on a non-QUIC transport
+// (loopback today, raw-udp later) can ship a frame whose declared
+// `payload_len: u32` claims more than `MAX_FRAME_BYTES`. The decoder must
+// reject the header before allocating / splitting bytes, regardless of how
+// many payload bytes are actually present.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn codec_rejects_oversize_payload_len_header() {
+    use acacia_net::core::codec::{try_decode_frame, MAX_FRAME_BYTES};
+    use bytes::{BufMut, Bytes, BytesMut};
+
+    // Craft the bare frame header by hand: flags=0, channel=0, type_id=0,
+    // payload_len=MAX_FRAME_BYTES+1. We deliberately do NOT supply the
+    // payload bytes; the cap check must trigger purely on the header.
+    let payload_len: u32 = (MAX_FRAME_BYTES as u64 + 1) as u32;
+    let mut frame = BytesMut::new();
+    frame.put_u8(0); // flags
+    frame.put_u8(0); // channel (ReliableOrdered)
+    frame.put_u64(0); // type_id
+    frame.put_u32(payload_len);
+    let mut bytes: Bytes = frame.freeze();
+
+    let err = match try_decode_frame(&mut bytes) {
+        Ok(_) => panic!("oversize payload_len must error, not succeed"),
+        Err(e) => e,
+    };
+    match err {
+        NetError::FrameTooLarge(n) => {
+            assert_eq!(
+                n, payload_len as usize,
+                "FrameTooLarge size should echo the declared payload_len"
+            );
+        }
+        other => panic!("expected FrameTooLarge, got {other:?}"),
+    }
+}
+
 #[cfg(feature = "replication")]
 #[test]
 fn encode_full_cache_resource_installed_by_replication_plugin_server() {

@@ -453,3 +453,70 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
         "EncodeFullCache should shrink after despawn; before={cache_size_before}, after={cache_size_after}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// W10 M4: bincode wire-format size cap on Vec<_> length headers.
+//
+// bincode 1.x's default `deserialize` has no upper bound on declared
+// sequence lengths. A hostile peer can ship a frame whose internal
+// `entries: Vec<DeltaEntry>` length-prefix claims, say, 1e6 -- bincode
+// pre-allocates `Vec::with_capacity(1e6)` before validating that the
+// remaining bytes can actually fill it, which is a cheap DoS amplification
+// vector. Our shared `bounded_bincode_options()` caps total decoded bytes
+// at MAX_FRAME_BYTES so the worst case is O(MAX_FRAME_BYTES) per frame.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn replication_wire_rejects_oversize_vec_header() {
+    use acacia_net::core::codec::{decode_bounded, MAX_FRAME_BYTES};
+    use acacia_net::replication::{DeltaEntry, ReplicationMessage};
+
+    // Build a real, well-formed ReplicationMessage so the surrounding bytes
+    // are valid -- we only tamper the entries length header.
+    let msg = ReplicationMessage {
+        tick: 42,
+        entries: vec![DeltaEntry {
+            entity: 0,
+            type_id: 0,
+            full: true,
+            payload: vec![],
+        }],
+    };
+    let mut bytes = bincode::serialize(&msg).expect("serialize");
+
+    // Layout (bincode 1.x, fixed-int, little-endian):
+    //   bytes[0..4]   = tick (u32)
+    //   bytes[4..12]  = entries.len() (u64)
+    //   bytes[12..]   = entries
+    //
+    // Sanity-check the original length header before tampering.
+    let orig_len = u64::from_le_bytes(bytes[4..12].try_into().unwrap());
+    assert_eq!(orig_len, 1, "wire format moved; update this test");
+
+    // Overwrite the length header with a wildly oversized value. 1e6 entries
+    // at ~32 bytes each would be ~32 MiB of pre-allocation, well past
+    // MAX_FRAME_BYTES (16 MiB). bincode's `with_limit` should bail before
+    // the Vec ever grows.
+    let crafted_len: u64 = 1_000_000;
+    bytes[4..12].copy_from_slice(&crafted_len.to_le_bytes());
+
+    // Sanity: the entire tampered buffer is still tiny (the real payload
+    // didn't grow). This is exactly the asymmetry the DoS exploits.
+    assert!(
+        bytes.len() < 1024,
+        "tampered buffer should still be tiny; got {}",
+        bytes.len()
+    );
+    let _ = MAX_FRAME_BYTES; // referenced in the doc-comment above; keep the symbol live.
+
+    let err = decode_bounded::<ReplicationMessage>(&bytes)
+        .err()
+        .expect("crafted oversize Vec header must fail to deserialize");
+    // The error should surface as a Codec error; the exact bincode message
+    // varies by version, so we don't pin a string -- the contract is that
+    // the decode errors out instead of allocating 1e6 entries.
+    match err {
+        acacia_net::NetError::Codec(_) => {}
+        other => panic!("expected NetError::Codec, got {other:?}"),
+    }
+}

@@ -163,6 +163,14 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
     let field_bit_idx: Vec<u8> = field_indices.iter().map(|i| (i % 8) as u8).collect();
 
     // Decode branches per field. We emit a sequential match on the bitmask bits.
+    //
+    // W10 M4 hardening: per-field decode goes through the shared
+    // `decode_bounded_from_str` helper (which uses `bounded_bincode_options`
+    // with `with_limit(MAX_FRAME_BYTES)`) instead of bincode's standalone
+    // `deserialize_from`, which has no upper bound on declared sequence
+    // lengths. Crafted `Vec<_>` field headers can no longer drive a
+    // 1e6-element pre-allocation; the limit is shared with `decode_full`
+    // below and the top-level frame decoder in `core::codec`.
     let decode_branches = field_names
         .iter()
         .zip(field_byte_idx.iter())
@@ -170,7 +178,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
         .map(|((name, byte), bit)| {
             quote! {
                 if mask[#byte] & (1u8 << #bit) != 0 {
-                    let value: _ = ::bincode::deserialize_from(&mut cursor)
+                    let value: _ = ::acacia_net::core::codec::decode_bounded_from_str(&mut cursor)
                         .map_err(|e| format!("apply_delta field {}: {}", stringify!(#name), e))?;
                     self.#name = value;
                 }
@@ -212,7 +220,11 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
             }
 
             fn decode_full(bytes: &[u8]) -> ::std::result::Result<Self, ::std::string::String> {
-                ::bincode::deserialize::<Self>(bytes).map_err(|e| e.to_string())
+                // W10 M4: route through `decode_bounded_str` so a crafted
+                // `Vec<_>` length header in the full snapshot cannot drive
+                // a large pre-allocation. Same wire format (fixed-int +
+                // allow-trailing) as bincode's standalone `deserialize`.
+                ::acacia_net::core::codec::decode_bounded_str::<Self>(bytes)
             }
 
             fn encode_delta(&self, baseline: &Self) -> ::std::option::Option<::std::vec::Vec<u8>> {

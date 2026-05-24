@@ -18,7 +18,9 @@
 //! optional LZ4. Compactness gains live in the replication delta encoder
 //! (W4), not here.
 
+use bincode::Options;
 use bytes::{Buf, BufMut, Bytes, BytesMut};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::core::channel::ChannelKind;
@@ -35,6 +37,78 @@ const FRAME_HEADER_LEN: usize = 1 + 1 + 8 + 4;
 /// (and dropped at the peer's reader). 16 MiB matches the common QUIC
 /// stream-message ceiling.
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+
+/// Bincode 1.x options used for **all decode paths** in the wire protocol.
+///
+/// W10 M4 hardening: bincode's default standalone `serialize` / `deserialize`
+/// functions have **no upper bound** on the size of a `Vec<T>` (or any other
+/// length-prefixed sequence). A hostile peer can craft a frame whose internal
+/// length header claims e.g. `1_000_000` `DeltaEntry`s and bincode will
+/// pre-allocate that capacity before seeing a single byte of payload.
+///
+/// `with_limit(MAX_FRAME_BYTES)` makes bincode bail out the moment its
+/// running byte count exceeds the cap, so the worst case is `O(MAX_FRAME_BYTES)`
+/// work / allocation per frame rather than `O(declared_len)`.
+///
+/// `with_fixint_encoding()` is required to match the encoder side: bincode 1.x
+/// standalone `serialize` defaults to **fixed-int** encoding, so the locked
+/// wire snapshots (e.g. the `Health` two-f32s = 8 bytes snapshot in
+/// `tests/replication.rs`) assume fixed-int. The `DefaultOptions::new()`
+/// builder defaults to varint and would silently break the format.
+///
+/// This is `pub` so the derive macro (`acacia-net-derive`) and other in-crate
+/// decode sites can share a single source of truth. Renaming the function or
+/// changing the cap is a wire-compat decision; the only knob expected to ever
+/// move is the cap itself.
+pub fn bounded_bincode_options() -> impl bincode::Options + Copy {
+    // `with_fixint_encoding().allow_trailing_bytes()` matches the configuration
+    // bincode 1.x's standalone `serialize` / `deserialize` use under the hood
+    // (see bincode-1.3.3/src/lib.rs). `with_limit` is the only behavioural
+    // change vs. the previous baseline — the wire format itself is byte-for-byte
+    // unchanged, which keeps the locked snapshots in `tests/replication.rs`
+    // (e.g. Health full encode = `[0x00, 0x00, 0xc8, 0x42, ...]`) valid.
+    bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .allow_trailing_bytes()
+        .with_limit(MAX_FRAME_BYTES as u64)
+}
+
+/// Deserialize `T` from `bytes` using the bounded options. Surfaces bincode
+/// errors as `NetError::Codec`. This is the single entry point every wire-
+/// receive site in the crate should use; never call `bincode::deserialize`
+/// directly on hostile-origin bytes.
+pub fn decode_bounded<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, NetError> {
+    bounded_bincode_options()
+        .deserialize(bytes)
+        .map_err(|e| NetError::Codec(e.to_string()))
+}
+
+/// `decode_bounded` variant that returns `Result<T, String>` for callers
+/// (notably the `Replicated::decode_full` impl emitted by the derive macro)
+/// that store decode errors as `String`. Same semantics as `decode_bounded`
+/// otherwise.
+#[doc(hidden)]
+pub fn decode_bounded_str<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    bounded_bincode_options()
+        .deserialize(bytes)
+        .map_err(|e| e.to_string())
+}
+
+/// Cursor-driven `decode_bounded_str` used by `Replicated::apply_delta` to
+/// read one field at a time off the delta byte stream. Hidden from docs since
+/// it exists only for the derive macro; the derive could also call the trait
+/// method directly via UFCS, but a named helper keeps the generated code
+/// short and ergonomic.
+#[doc(hidden)]
+pub fn decode_bounded_from_str<R, T>(reader: R) -> Result<T, String>
+where
+    R: std::io::Read,
+    T: DeserializeOwned,
+{
+    bounded_bincode_options()
+        .deserialize_from(reader)
+        .map_err(|e| e.to_string())
+}
 
 /// Encode a typed message into a framed payload ready for the wire.
 ///
@@ -102,6 +176,15 @@ pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetErro
     let type_id_raw = peek.get_u64();
     let payload_len = peek.get_u32() as usize;
 
+    // W10 M5: receiver-side cap on the declared `payload_len` header. The
+    // encoder already refuses to emit oversize frames, but a hostile peer
+    // on a non-QUIC transport (loopback today, raw-udp later) could ship a
+    // header claiming any length up to `u32::MAX`. Reject before we allocate
+    // or split bytes.
+    if payload_len > MAX_FRAME_BYTES {
+        return Err(NetError::FrameTooLarge(payload_len));
+    }
+
     if peek.len() < payload_len {
         return Ok(None);
     }
@@ -151,7 +234,7 @@ pub fn decode_payload<T: NetMessage>(header: &FrameHeader, payload: &[u8]) -> Re
         std::borrow::Cow::Borrowed(payload)
     };
 
-    bincode::deserialize::<T>(&raw).map_err(|e| NetError::Codec(e.to_string()))
+    decode_bounded::<T>(&raw)
 }
 
 #[cfg(test)]
