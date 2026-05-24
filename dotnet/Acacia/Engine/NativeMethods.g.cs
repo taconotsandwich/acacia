@@ -1944,6 +1944,18 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_bake_tiled_destroy(ulong handle);
 
+    /// <summary>Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle`. The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_set_streaming_policy(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles);
+
+    /// <summary>Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_set_filesystem_source(ulong handle, IntPtr tile_dir);
+
+    /// <summary>Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). Returns false on invalid handle; counters remain at their input values in that case.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_tick_streaming(ulong handle, IntPtr out_loaded, IntPtr out_unloaded, IntPtr out_pending, IntPtr out_failed);
+
     /// <summary>Enable or disable navigation debug visualization.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_nav_debug_set_enabled(byte enabled);

@@ -243,6 +243,100 @@ public class TiledNavMeshTests
         Assert.NotNull(t.GetMethod("RegisterAsAgentMesh", new[] { typeof(uint) }));
         Assert.NotNull(t.GetMethod("UnregisterAgentMesh", new[] { typeof(uint) }));
     }
+
+    // ---------------------------------------------------------------------
+    // Streaming surface
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void TiledNavMesh_Exposes_Streaming_API()
+    {
+        var t = typeof(TiledNavMesh);
+        Assert.NotNull(t.GetMethod("SetStreamingPolicy", new[] { typeof(Vector3), typeof(float), typeof(int) }));
+        Assert.NotNull(t.GetMethod("SetFilesystemSource", new[] { typeof(string) }));
+        Assert.NotNull(t.GetMethod("TickStreaming", Type.EmptyTypes));
+        var resultType = typeof(StreamingTickResult);
+        Assert.NotNull(resultType.GetProperty("Loaded"));
+        Assert.NotNull(resultType.GetProperty("Unloaded"));
+        Assert.NotNull(resultType.GetProperty("Pending"));
+        Assert.NotNull(resultType.GetProperty("Failed"));
+        Assert.True(resultType.IsValueType, "StreamingTickResult should be a value type");
+    }
+
+    [Fact]
+    public void SetStreamingPolicy_RejectsNegativeRadius()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        using var mesh = new TiledNavMesh(10f, 0u);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            mesh.SetStreamingPolicy(Vector3.Zero, -1f, 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            mesh.SetStreamingPolicy(Vector3.Zero, float.NaN, 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            mesh.SetStreamingPolicy(Vector3.Zero, 1f, -1));
+    }
+
+    [Fact]
+    public void SetStreamingPolicy_RoundTrip()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        using var mesh = new TiledNavMesh(10f, 0u);
+        // Wrapper must throw if the native side rejects the policy. Valid
+        // args should not throw.
+        mesh.SetStreamingPolicy(new Vector3(1f, 2f, 3f), 16f, 8);
+    }
+
+    [Fact]
+    public void SetFilesystemSource_RoundTrip()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        using var mesh = new TiledNavMesh(10f, 0u);
+        // Use the system tempdir; the call doesn't require the directory to
+        // exist or contain real tiles -- it just installs the source.
+        mesh.SetFilesystemSource(Path.GetTempPath());
+    }
+
+    [Fact]
+    public void SetFilesystemSource_NullPathThrows()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        using var mesh = new TiledNavMesh(10f, 0u);
+        Assert.Throws<ArgumentNullException>(() => mesh.SetFilesystemSource(null!));
+    }
+
+    [Fact]
+    public void TickStreaming_OnEmptyPolicy_ReturnsZeroes()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        using var mesh = new TiledNavMesh(10f, 0u);
+        // No policy/source installed -> Rust tick returns the default
+        // counters and an `Ok` status.
+        StreamingTickResult r = mesh.TickStreaming();
+        Assert.Equal(0u, r.Loaded);
+        Assert.Equal(0u, r.Unloaded);
+        Assert.Equal(0u, r.Pending);
+        Assert.Equal(0u, r.Failed);
+        Assert.True(r.IsSteadyState);
+    }
+
+    [Fact]
+    public void StreamingMethods_AfterDispose_Throw()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+
+        var mesh = new TiledNavMesh(10f, 0u);
+        mesh.Dispose();
+        Assert.Throws<ObjectDisposedException>(() =>
+            mesh.SetStreamingPolicy(Vector3.Zero, 1f, 1));
+        Assert.Throws<ObjectDisposedException>(() =>
+            mesh.SetFilesystemSource("/tmp"));
+        Assert.Throws<ObjectDisposedException>(() => mesh.TickStreaming());
+    }
 }
 
 /// <summary>

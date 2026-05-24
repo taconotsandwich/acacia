@@ -1,6 +1,8 @@
 #nullable enable
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Acacia.Engine;
 
@@ -196,6 +198,114 @@ public sealed class TiledNavMesh : IDisposable
         return NativeMethods.acacia_nav_world_unregister_tiled(agentTypeId) != 0;
     }
 
+    /// <summary>
+    /// Install a streaming policy on this tiled navmesh. Subsequent calls
+    /// to <see cref="TickStreaming"/> drive tile load/unload based on
+    /// distance from <paramref name="anchor"/> with the given prefetch
+    /// <paramref name="radius"/> (world units) and ceiling
+    /// <paramref name="maxTiles"/> (LRU eviction beyond budget).
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="radius"/> is not finite or is negative.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The native call rejected the policy.
+    /// </exception>
+    public void SetStreamingPolicy(Vector3 anchor, float radius, int maxTiles)
+    {
+        ThrowIfDisposed();
+        if (!float.IsFinite(radius) || radius < 0f)
+            throw new ArgumentOutOfRangeException(
+                nameof(radius),
+                radius,
+                "radius must be finite and non-negative.");
+        if (maxTiles < 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(maxTiles),
+                maxTiles,
+                "maxTiles must be non-negative.");
+        byte ok = NativeMethods.acacia_tiled_nav_set_streaming_policy(
+            _handle,
+            anchor.X,
+            anchor.Y,
+            anchor.Z,
+            radius,
+            (uint)maxTiles);
+        if (ok == 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("acacia_tiled_nav_set_streaming_policy failed"));
+    }
+
+    /// <summary>
+    /// Install a filesystem-backed TileSource on this tiled navmesh. Tile
+    /// blobs are read from
+    /// <c><paramref name="tileDirectory"/>/tile_&lt;x&gt;_&lt;z&gt;.atil</c>
+    /// at runtime by <see cref="TickStreaming"/>.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="tileDirectory"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The native call rejected the source.
+    /// </exception>
+    public void SetFilesystemSource(string tileDirectory)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(tileDirectory);
+
+        // Convert the managed string to a NUL-terminated UTF-8 buffer that
+        // we pin for the duration of the native call.
+        byte[] utf8 = Encoding.UTF8.GetBytes(tileDirectory);
+        byte[] terminated = new byte[utf8.Length + 1];
+        Array.Copy(utf8, terminated, utf8.Length);
+
+        unsafe
+        {
+            fixed (byte* ptr = terminated)
+            {
+                byte ok = NativeMethods.acacia_tiled_nav_set_filesystem_source(
+                    _handle,
+                    (IntPtr)ptr);
+                if (ok == 0)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe(
+                            "acacia_tiled_nav_set_filesystem_source failed"));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Drive the streaming subsystem one tick: spawn loads for any tile in
+    /// range of the active policy, drain ready completions, and evict LRU
+    /// tiles beyond <c>maxTiles</c>. Idempotent in steady state.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The native call returned false (invalid handle).
+    /// </exception>
+    public StreamingTickResult TickStreaming()
+    {
+        ThrowIfDisposed();
+        uint loaded = 0;
+        uint unloaded = 0;
+        uint pending = 0;
+        uint failed = 0;
+        byte ok;
+        unsafe
+        {
+            ok = NativeMethods.acacia_tiled_nav_tick_streaming(
+                _handle,
+                (IntPtr)(&loaded),
+                (IntPtr)(&unloaded),
+                (IntPtr)(&pending),
+                (IntPtr)(&failed));
+        }
+        if (ok == 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("acacia_tiled_nav_tick_streaming failed"));
+        return new StreamingTickResult(loaded, unloaded, pending, failed);
+    }
+
     /// <summary>Release the native handle. Idempotent.</summary>
     public void Dispose()
     {
@@ -245,4 +355,41 @@ internal static class NavigationErrorCodes
 {
     internal const int InvalidArg = -2;
     internal const int InvalidHandle = -4;
+}
+
+/// <summary>
+/// Counters returned by <see cref="TiledNavMesh.TickStreaming"/>. Mirrors
+/// <c>acacia_navigation::StreamingTickResult</c>: tiles loaded, tiles
+/// unloaded, tiles still pending after the tick, and tiles whose load
+/// failed (the source returned an error or the bytes did not decode).
+/// </summary>
+public readonly struct StreamingTickResult
+{
+    /// <summary>Tiles successfully loaded this tick.</summary>
+    public uint Loaded { get; }
+
+    /// <summary>Tiles unloaded this tick (LRU eviction or out-of-range).</summary>
+    public uint Unloaded { get; }
+
+    /// <summary>Tiles still in flight at the end of this tick.</summary>
+    public uint Pending { get; }
+
+    /// <summary>Tiles whose load failed this tick.</summary>
+    public uint Failed { get; }
+
+    /// <summary>Construct a result from raw counters.</summary>
+    public StreamingTickResult(uint loaded, uint unloaded, uint pending, uint failed)
+    {
+        Loaded = loaded;
+        Unloaded = unloaded;
+        Pending = pending;
+        Failed = failed;
+    }
+
+    /// <summary>
+    /// Whether the streaming subsystem is idle this tick (nothing loaded,
+    /// nothing unloaded, nothing pending, nothing failed). Useful as a
+    /// completion predicate when prefetching tiles up-front.
+    /// </summary>
+    public bool IsSteadyState => Loaded == 0 && Unloaded == 0 && Pending == 0 && Failed == 0;
 }

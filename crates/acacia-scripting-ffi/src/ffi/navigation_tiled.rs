@@ -17,10 +17,13 @@
 //! [`TiledNavMesh`] generation counter drives per-agent path invalidation.
 
 use std::collections::HashMap;
+use std::ffi::{c_char, CStr};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_navigation::tiled::{TiledNavMesh, TiledNavMeshQuery};
-use acacia_navigation::{NavigationWorld, TileCoord};
+use acacia_navigation::{
+    FilesystemTileSource, NavigationWorld, TileCoord, TileStreamingPolicy,
+};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::FfiVec3;
@@ -413,6 +416,143 @@ pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32
     drop(Box::from_raw(slice as *mut [u8]));
 }
 
+// ---------------------------------------------------------------------------
+// Async tile streaming (LRU + distance-based prefetch).
+// ---------------------------------------------------------------------------
+
+/// Process-global tokio runtime for the streaming subsystem. Lazily
+/// initialized on the first streaming call. Modest 2-thread pool so it
+/// does not fight game-engine thread budgets.
+fn streaming_runtime() -> &'static tokio::runtime::Runtime {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .thread_name("acacia-tile-stream")
+            .build()
+            .expect("failed to build tokio runtime for tile streaming")
+    })
+}
+
+/// Install a [`TileStreamingPolicy`] on the tiled navmesh `handle`. The
+/// policy is consulted on each [`acacia_tiled_nav_tick_streaming`] call.
+/// Returns `false` on invalid handle or non-finite arguments.
+#[no_mangle]
+pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
+    handle: u64,
+    anchor_x: f32,
+    anchor_y: f32,
+    anchor_z: f32,
+    radius: f32,
+    max_tiles: u32,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    if !(anchor_x.is_finite()
+        && anchor_y.is_finite()
+        && anchor_z.is_finite()
+        && radius.is_finite()
+        && radius >= 0.0)
+    {
+        set_last_error("streaming policy arguments must be finite and radius >= 0");
+        return false;
+    }
+    let reg = lock_registry();
+    let entry = match reg.entries.get(&handle) {
+        Some(e) => e,
+        None => return false,
+    };
+    let policy = TileStreamingPolicy {
+        anchor: Vec3::new(anchor_x, anchor_y, anchor_z),
+        prefetch_radius: radius,
+        max_loaded_tiles: max_tiles as usize,
+    };
+    entry.tiled.set_streaming_policy(policy);
+    true
+}
+
+/// Install a [`FilesystemTileSource`] on the tiled navmesh `handle` rooted
+/// at `tile_dir` (UTF-8 C string). Tiles are looked up as
+/// `tile_dir/tile_<x>_<z>.atil`. Returns `false` on invalid handle or
+/// invalid UTF-8 path.
+///
+/// # Safety
+///
+/// `tile_dir` must point to a NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
+    handle: u64,
+    tile_dir: *const c_char,
+) -> bool {
+    if handle == 0 || tile_dir.is_null() {
+        return false;
+    }
+    let cstr = unsafe { CStr::from_ptr(tile_dir) };
+    let path = match cstr.to_str() {
+        Ok(s) => s,
+        Err(_) => {
+            set_last_error("tile_dir must be valid UTF-8");
+            return false;
+        }
+    };
+    let reg = lock_registry();
+    let entry = match reg.entries.get(&handle) {
+        Some(e) => e,
+        None => return false,
+    };
+    let source = Arc::new(FilesystemTileSource::new(path));
+    entry.tiled.set_streaming_source(source);
+    true
+}
+
+/// Drive the streaming subsystem one tick. The counters from
+/// [`acacia_navigation::StreamingTickResult`] are written into the
+/// out-pointer arguments (skipped when null). Returns `false` on invalid
+/// handle. A return value of `true` with all counters zero is valid:
+/// the policy or source may be absent, or the system may be in steady
+/// state.
+///
+/// # Safety
+///
+/// All out-pointers may be null; non-null pointers must reference a
+/// caller-owned writable `u32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_tiled_nav_tick_streaming(
+    handle: u64,
+    out_loaded: *mut u32,
+    out_unloaded: *mut u32,
+    out_pending: *mut u32,
+    out_failed: *mut u32,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    let tiled = {
+        let reg = lock_registry();
+        match reg.entries.get(&handle) {
+            Some(e) => e.tiled.clone(),
+            None => return false,
+        }
+    };
+    let runtime = streaming_runtime();
+    let result = tiled.tick_streaming(runtime.handle());
+    if !out_loaded.is_null() {
+        unsafe { *out_loaded = result.loaded };
+    }
+    if !out_unloaded.is_null() {
+        unsafe { *out_unloaded = result.unloaded };
+    }
+    if !out_pending.is_null() {
+        unsafe { *out_pending = result.pending };
+    }
+    if !out_failed.is_null() {
+        unsafe { *out_failed = result.failed };
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -715,5 +855,153 @@ mod tests {
         assert!(!acacia_nav_world_register_tiled(0, u64::MAX));
 
         clear_world_ptr();
+    }
+
+    // -----------------------------------------------------------------
+    // Streaming FFI exports.
+    // -----------------------------------------------------------------
+
+    #[test]
+    fn set_streaming_policy_rejects_invalid_handle() {
+        assert!(!acacia_tiled_nav_set_streaming_policy(0, 0.0, 0.0, 0.0, 5.0, 4));
+        assert!(!acacia_tiled_nav_set_streaming_policy(u64::MAX, 0.0, 0.0, 0.0, 5.0, 4));
+    }
+
+    #[test]
+    fn set_streaming_policy_rejects_non_finite_args() {
+        let h = acacia_tiled_nav_create(10.0, 0);
+        assert!(!acacia_tiled_nav_set_streaming_policy(
+            h,
+            f32::NAN,
+            0.0,
+            0.0,
+            5.0,
+            4
+        ));
+        assert!(!acacia_tiled_nav_set_streaming_policy(h, 0.0, 0.0, 0.0, -1.0, 4));
+        acacia_tiled_nav_destroy(h);
+    }
+
+    #[test]
+    fn set_streaming_policy_accepts_valid_args() {
+        let h = acacia_tiled_nav_create(10.0, 0);
+        assert!(acacia_tiled_nav_set_streaming_policy(
+            h, 0.0, 0.0, 0.0, 5.0, 4
+        ));
+        acacia_tiled_nav_destroy(h);
+    }
+
+    #[test]
+    fn set_filesystem_source_round_trip() {
+        use std::ffi::CString;
+
+        let dir = std::env::temp_dir();
+        let path = CString::new(dir.to_string_lossy().as_bytes()).unwrap();
+        let h = acacia_tiled_nav_create(10.0, 0);
+        unsafe {
+            assert!(acacia_tiled_nav_set_filesystem_source(h, path.as_ptr()));
+            // Invalid handle returns false.
+            assert!(!acacia_tiled_nav_set_filesystem_source(0, path.as_ptr()));
+            // Null path returns false.
+            assert!(!acacia_tiled_nav_set_filesystem_source(h, std::ptr::null()));
+        }
+        acacia_tiled_nav_destroy(h);
+    }
+
+    #[test]
+    fn tick_streaming_reports_zeros_without_policy() {
+        let h = acacia_tiled_nav_create(10.0, 0);
+        unsafe {
+            let mut loaded: u32 = 99;
+            let mut unloaded: u32 = 99;
+            let mut pending: u32 = 99;
+            let mut failed: u32 = 99;
+            assert!(acacia_tiled_nav_tick_streaming(
+                h,
+                &mut loaded,
+                &mut unloaded,
+                &mut pending,
+                &mut failed,
+            ));
+            assert_eq!(loaded, 0);
+            assert_eq!(unloaded, 0);
+            assert_eq!(pending, 0);
+            assert_eq!(failed, 0);
+        }
+        acacia_tiled_nav_destroy(h);
+    }
+
+    #[test]
+    fn tick_streaming_rejects_invalid_handle() {
+        unsafe {
+            assert!(!acacia_tiled_nav_tick_streaming(
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            ));
+        }
+    }
+
+    /// End-to-end FFI smoke: write a real ATIL tile to a tempdir, point a
+    /// FilesystemTileSource at it, drive `tick_streaming` until the tile
+    /// loads.
+    #[test]
+    fn tick_streaming_loads_tile_via_filesystem_source() {
+        use std::ffi::CString;
+
+        // Reuse the test helper that mints an ATIL blob for tile (0, 0).
+        let mut byte_len: u32 = 0;
+        let ptr = unsafe { acacia_tiled_nav_bake_test_grid_tile(0, 0, &mut byte_len) };
+        assert!(!ptr.is_null() && byte_len > 0);
+        let bytes: Vec<u8> = unsafe {
+            std::slice::from_raw_parts(ptr, byte_len as usize).to_vec()
+        };
+        unsafe { acacia_tiled_nav_free_test_bytes(ptr, byte_len) };
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let tile_path = dir.path().join("tile_0_0.atil");
+        std::fs::write(&tile_path, &bytes).expect("write tile bytes");
+
+        let dir_cstr = CString::new(dir.path().to_string_lossy().as_bytes()).unwrap();
+        let h = acacia_tiled_nav_create(10.0, 0);
+        assert_ne!(h, 0);
+        unsafe {
+            assert!(acacia_tiled_nav_set_filesystem_source(h, dir_cstr.as_ptr()));
+        }
+        // Anchor inside tile (0, 0).
+        assert!(acacia_tiled_nav_set_streaming_policy(
+            h, 5.0, 0.0, 5.0, 2.0, 16
+        ));
+
+        // Tick until at least one tile loads, with a modest timeout.
+        let mut total_loaded = 0_u32;
+        for _ in 0..50 {
+            let mut loaded: u32 = 0;
+            let mut unloaded: u32 = 0;
+            let mut pending: u32 = 0;
+            let mut failed: u32 = 0;
+            unsafe {
+                assert!(acacia_tiled_nav_tick_streaming(
+                    h,
+                    &mut loaded,
+                    &mut unloaded,
+                    &mut pending,
+                    &mut failed,
+                ));
+            }
+            total_loaded += loaded;
+            if pending == 0 && total_loaded > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(
+            total_loaded >= 1,
+            "expected the central tile to load, got total_loaded={}",
+            total_loaded
+        );
+        acacia_tiled_nav_destroy(h);
     }
 }

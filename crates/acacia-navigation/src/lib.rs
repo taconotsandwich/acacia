@@ -29,6 +29,7 @@ pub mod rvo;
 pub mod serialize;
 pub mod systems;
 pub mod tiled;
+pub mod tiled_streaming;
 
 pub use agent_type::AgentType;
 pub use area::{
@@ -69,4 +70,7 @@ pub use systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_syste
 pub use tiled::{
     read_tile, write_tile, NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh,
     TiledNavMeshQuery, TiledPoly,
+};
+pub use tiled_streaming::{
+    FilesystemTileSource, StreamingTickResult, TileSource, TileSourceError, TileStreamingPolicy,
 };
