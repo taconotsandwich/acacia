@@ -3,6 +3,12 @@ name = "acacia-ui-paint"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+# W7: workspace-wide `server` feature stub. See
+# the design notes (ServerPlugins exclusion list).
+default = []
+server = []
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }

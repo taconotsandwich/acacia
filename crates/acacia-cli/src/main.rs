@@ -35,6 +35,18 @@ enum Commands {
         #[arg(long)]
         target: Option<String>,
 
+        /// Build a headless / server target. Sets the workspace-wide
+        /// `server` Cargo feature so client-only paths
+        /// (`#[cfg(not(feature = "server"))]`) drop out of the binary.
+        /// See the design notes Build and Deployment.
+        ///
+        /// Boolean flag with no value: presence enables, absence
+        /// disables. For listen-server / host builds use this flag
+        /// *plus* the runtime `[networking] listen_server = true`
+        /// config; do not introduce `--headless=false`.
+        #[arg(long, default_value_t = false)]
+        headless: bool,
+
         /// Path to a DLC catalog to validate. Requires --validate-against.
         #[arg(long)]
         dlc: Option<PathBuf>,
@@ -197,6 +209,7 @@ fn main() {
             project,
             profile,
             target,
+            headless,
             dlc,
             validate_against,
         } => {
@@ -233,7 +246,7 @@ fn main() {
                     },
                     None => TargetPlatform::detect_host(),
                 };
-                cmd_build(&project, profile, target)
+                cmd_build(&project, profile, target, headless)
             }
         }
 

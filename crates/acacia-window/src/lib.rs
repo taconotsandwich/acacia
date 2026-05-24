@@ -1,6 +1,17 @@
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::Resource;
 
+// W7: demonstrator for the workspace-wide `server` Cargo feature
+// (the design notes Build and Deployment). acacia-window is
+// on the `ServerPlugins` exclusion list -- a real server build will
+// elide the windowing surface entirely. This constant proves the
+// feature gate compiles in both modes and is the canonical marker
+// future cfg work hangs off of.
+#[cfg(not(feature = "server"))]
+pub const IS_HEADLESS_BUILD: bool = false;
+#[cfg(feature = "server")]
+pub const IS_HEADLESS_BUILD: bool = true;
+
 /// Descriptor for creating a window. Built from PlayerConfig at startup.
 pub struct WindowDescriptor {
     pub title: String,

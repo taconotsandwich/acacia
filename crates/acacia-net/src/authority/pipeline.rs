@@ -1,0 +1,377 @@
+//! Validation pipeline system + plugin.
+//!
+//! The pipeline runs once per server tick, in `LateUpdate` inside the
+//! `NET_VALIDATE_SET` system set, scheduled to run **before** `net_sync`
+//! (the per-W3 deviation #3 ordering rule). On each tick:
+//!
+//! 1. Snapshot the registered tick `dt` from the `Time` resource (if
+//!    present) or fall back to 1/60.
+//! 2. Iterate every entity that has a `NetworkOwner` component.
+//! 3. For each registered validator (keyed by `ComponentTypeId`), call
+//!    `validate(curr, prev)` against the per-entity baseline.
+//! 4. Apply the outcome: clamp or restore.
+//!
+//! The system itself is exclusive (`&mut World`) because validators may
+//! mutate components and need mutable component access. The
+//! `ValidatorRegistry` and `ValidationBaseline` resources are read /
+//! written via the world.
+
+use std::collections::HashSet;
+
+use acacia_app::{App, Plugin};
+use acacia_core::ComponentTypeId;
+use acacia_ecs::{Phase, World};
+
+use crate::authority::baseline::ValidationBaseline;
+use crate::authority::defaults::register_default_validators;
+use crate::authority::owner::{NetworkAuthorityScope, NetworkOwner};
+use crate::authority::validator::{ValidatorContext, ValidatorRegistry};
+use crate::core::net::ConnectionId;
+
+/// Named system set inside `LateUpdate` for the validation pipeline.
+/// Scheduled with `configure_set_order(LateUpdate, NET_VALIDATE_SET,
+/// "net_sync")` so validation runs before NetSync per W3 deviation #3.
+pub const NET_VALIDATE_SET: &str = "net_validate";
+
+/// Default authority tick dt when no `Time` resource is registered. 60Hz.
+const DEFAULT_DT: f32 = 1.0 / 60.0;
+
+/// Engine plugin that installs the authority pipeline.
+///
+/// On `build`:
+///   - registers the `ValidatorRegistry` resource (populated with the
+///     default validators).
+///   - registers the `ValidationBaseline` resource.
+///   - registers `NetworkOwner` and `NetworkAuthorityScope` on the world.
+///   - installs the validation exclusive system in `LateUpdate` (set
+///     name `NET_VALIDATE_SET`), ordered before `net_sync`.
+pub struct AuthorityPlugin {
+    /// If false, the plugin installs only the resources and components,
+    /// skipping the system. Tests use this to drive validation manually.
+    install_system: bool,
+    /// Optionally override the tick dt; otherwise the system uses
+    /// `DEFAULT_DT`. The pipeline reads this on every tick.
+    dt: f32,
+    /// Tick-time per-context knobs. The plugin captures sensible
+    /// defaults; gameplay code can override by registering a custom
+    /// `ValidationConfig` resource (future work).
+    max_speed: f32,
+    max_velocity: f32,
+    max_health: f32,
+}
+
+impl AuthorityPlugin {
+    pub fn new() -> Self {
+        Self {
+            install_system: true,
+            dt: DEFAULT_DT,
+            max_speed: 50.0,
+            max_velocity: 100.0,
+            max_health: 1000.0,
+        }
+    }
+
+    /// Skip system installation; install only the resources / component
+    /// registrations. Tests use this so the validation step runs only
+    /// when the test calls [`run_validation_once`].
+    pub fn without_system(mut self) -> Self {
+        self.install_system = false;
+        self
+    }
+
+    /// Override the simulation dt. Default: 1/60.
+    pub fn with_dt(mut self, dt: f32) -> Self {
+        self.dt = dt;
+        self
+    }
+
+    /// Override per-tick context knobs.
+    pub fn with_max_speed(mut self, v: f32) -> Self {
+        self.max_speed = v;
+        self
+    }
+
+    pub fn with_max_velocity(mut self, v: f32) -> Self {
+        self.max_velocity = v;
+        self
+    }
+
+    pub fn with_max_health(mut self, v: f32) -> Self {
+        self.max_health = v;
+        self
+    }
+}
+
+impl Default for AuthorityPlugin {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Plugin for AuthorityPlugin {
+    fn build(&self, app: &mut App) {
+        // Resources.
+        if app.world.get_resource::<ValidatorRegistry>().is_none() {
+            let mut reg = ValidatorRegistry::new();
+            register_default_validators(&mut reg);
+            app.add_resource(reg);
+        }
+        if app.world.get_resource::<ValidationBaseline>().is_none() {
+            app.add_resource(ValidationBaseline::new());
+        }
+
+        // Component registrations. Without these, `World::iter_component_by_id`
+        // for `NetworkOwner` returns nothing.
+        app.world.register_component::<NetworkOwner>("NetworkOwner");
+        app.world
+            .register_component::<NetworkAuthorityScope>("NetworkAuthorityScope");
+
+        if self.install_system {
+            let dt = self.dt;
+            let max_speed = self.max_speed;
+            let max_velocity = self.max_velocity;
+            let max_health = self.max_health;
+            app.add_exclusive_system(Phase::LateUpdate, move |world: &mut World| {
+                run_validation(world, dt, max_speed, max_velocity, max_health);
+            });
+            // Per-connection cleanup on disconnect (W4.5 B2): when a client
+            // disconnects, forget baselines for entities they owned. Without
+            // this, `ValidationBaseline` retains entries indefinitely for
+            // entities still carrying `NetworkOwner(stale_conn)`.
+            app.add_exclusive_system(Phase::EarlyUpdate, net_authority_handle_disconnect);
+            // Marker for spec-compliant ordering (per W3 deviation #3:
+            // `net_validate` is a set in `LateUpdate`, before `net_sync`).
+            //
+            // TODO(acacia-ecs): exclusive systems do not currently honor
+            // named-set ordering edges (see acacia-ecs/src/schedule/
+            // executor.rs:178-193, 285-287, 300-313). The ordering is
+            // enforced by convention via plugin-add order today; prefer
+            // `crate::AllPlugins` to insert plugins in the canonical order.
+            app.schedule.add_system_to_set(
+                Phase::LateUpdate,
+                NET_VALIDATE_SET,
+                net_validate_marker,
+            );
+            app.schedule
+                .configure_set_order(Phase::LateUpdate, NET_VALIDATE_SET, "net_sync");
+        }
+    }
+}
+
+/// Drop validation baselines for entities owned by departed connections.
+///
+/// Reads `NetEvent::Disconnected` from the ECS event queue, then iterates
+/// every entity carrying `NetworkOwner` to find rows whose owner matches.
+/// Each match's baselines are dropped via `ValidationBaseline::forget_entity`.
+pub fn net_authority_handle_disconnect(world: &mut World) {
+    use crate::core::net::{ConnectionId, NetEvent};
+    let lost: Vec<ConnectionId> = match world.read_events::<NetEvent>() {
+        Some(events) => events
+            .iter()
+            .filter_map(|ev| match ev {
+                NetEvent::Disconnected { conn, .. } => Some(*conn),
+                _ => None,
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    if lost.is_empty() {
+        return;
+    }
+    let lost_set: std::collections::HashSet<ConnectionId> = lost.into_iter().collect();
+    // Snapshot the (entity, owner) tuples to avoid borrow-checker conflicts.
+    let owner_tid = ComponentTypeId::of::<NetworkOwner>();
+    let mut affected: Vec<acacia_core::Entity> = Vec::new();
+    for (entity, ptr) in world.iter_component_by_id(owner_tid) {
+        // SAFETY: pointer is valid for the lifetime of the shared world borrow.
+        let owner: &NetworkOwner = unsafe { &*(ptr as *const NetworkOwner) };
+        if lost_set.contains(&owner.0) {
+            affected.push(entity);
+        }
+    }
+    if affected.is_empty() {
+        return;
+    }
+    if let Some(baseline) = world.get_resource::<ValidationBaseline>() {
+        for entity in affected {
+            baseline.forget_entity(entity);
+        }
+    }
+}
+
+/// Marker system installed in `NET_VALIDATE_SET`. The real work is the
+/// exclusive system above; this exists so the named-set ordering APIs
+/// have something to address (mirrors the `net_drain_marker` /
+/// `net_flush_marker` pattern in `core/plugin.rs`).
+fn net_validate_marker(_: acacia_ecs::ResMut<ValidatorRegistry>) {}
+
+/// Run one validation pass. The plugin's installed exclusive system
+/// delegates here; tests using [`AuthorityPlugin::without_system`] can
+/// call this directly via [`run_validation_once`].
+fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32, max_health: f32) {
+    // Step 1: collect (entity, owner) tuples up front. We cannot iterate
+    // components AND mutate them in the same borrow, so we snapshot
+    // entity identity into a buffer.
+    let owner_tid = ComponentTypeId::of::<NetworkOwner>();
+    let mut owned: Vec<(acacia_core::Entity, ConnectionId)> = Vec::new();
+    for (entity, ptr) in world.iter_component_by_id(owner_tid) {
+        // Safety: the world has registered NetworkOwner as a component;
+        // each column row points to a valid `NetworkOwner` for the
+        // duration of the shared borrow on world.
+        let owner: &NetworkOwner = unsafe { &*(ptr as *const NetworkOwner) };
+        owned.push((entity, owner.0));
+    }
+    if owned.is_empty() {
+        return;
+    }
+
+    // Step 2: snapshot the runner list. Each runner is an Arc<dyn Fn>,
+    // cheap to clone. We deduplicate by ComponentTypeId so a single
+    // (entity, T) tuple is validated once per tick even if the registry
+    // receives duplicates (shouldn't happen, but defensive).
+    let runners = {
+        let reg = world.resource::<ValidatorRegistry>();
+        let mut seen = HashSet::new();
+        reg.runners
+            .iter()
+            .filter_map(|(cid, runner)| {
+                if seen.insert(*cid) {
+                    Some((*cid, runner.clone()))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    if runners.is_empty() {
+        return;
+    }
+
+    // Step 3: run each runner on each owned entity. The runner closes
+    // over `&mut World` and the per-tick context.
+    //
+    // We need the baseline resource via shared ref while we hold &mut
+    // World. To do that, we briefly extract the baseline out of the
+    // resources by temporarily replacing it with an empty one, run the
+    // validations, then put the original baseline back. (The `World`'s
+    // resources are not `Sync` in a way that lets us hold both at once
+    // through a borrow checker.)
+    let baseline = world
+        .resources_mut()
+        .remove::<ValidationBaseline>()
+        .unwrap_or_default();
+    for (entity, owner) in owned.iter().copied() {
+        let ctx = ValidatorContext {
+            dt,
+            max_speed,
+            max_velocity,
+            max_health,
+            owner,
+            baseline: &baseline,
+        };
+        for (_cid, runner) in runners.iter() {
+            runner(world, entity, &ctx);
+        }
+    }
+    world.resources_mut().insert(baseline);
+}
+
+/// Convenience helper for tests using `AuthorityPlugin::without_system`.
+///
+/// Runs one validation pass with the default per-tick knobs. Production
+/// callers should use the installed exclusive system instead so the
+/// plugin's configured knobs apply.
+#[doc(hidden)]
+pub fn run_validation_once(world: &mut World, dt: f32) {
+    run_validation(world, dt, 50.0, 100.0, 1000.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::authority::components::{Health, Velocity};
+    use crate::authority::validator::ValidatorRegistry;
+    use crate::core::net::ConnectionId;
+    use acacia_ecs::{LocalTransform, World};
+    use glam::Vec3;
+
+    fn world_with_defaults() -> World {
+        let mut w = World::new();
+        w.register_component::<NetworkOwner>("NetworkOwner");
+        w.register_component::<LocalTransform>("LocalTransform");
+        w.register_component::<Velocity>("Velocity");
+        w.register_component::<Health>("Health");
+        w.insert_resource({
+            let mut r = ValidatorRegistry::new();
+            register_default_validators(&mut r);
+            r
+        });
+        w.insert_resource(ValidationBaseline::new());
+        w
+    }
+
+    #[test]
+    fn validation_skips_unowned_entities() {
+        let mut w = world_with_defaults();
+        let e = w.spawn();
+        w.add_component(e, LocalTransform::identity());
+        // First tick to populate the baseline.
+        run_validation_once(&mut w, 1.0 / 60.0);
+        // No NetworkOwner -> no baseline recorded.
+        let bl = w.resource::<ValidationBaseline>();
+        assert_eq!(bl.len(), 0);
+    }
+
+    #[test]
+    fn first_tick_seeds_baseline_no_clamping() {
+        let mut w = world_with_defaults();
+        let e = w.spawn();
+        w.add_component(e, NetworkOwner(ConnectionId(1)));
+        w.add_component(e, LocalTransform::identity());
+        // First tick: no baseline yet, system records the current value
+        // and skips validation.
+        run_validation_once(&mut w, 1.0 / 60.0);
+        let bl = w.resource::<ValidationBaseline>();
+        let stored = bl.get_typed::<LocalTransform>(e).expect("baseline set");
+        assert_eq!(stored.position, Vec3::ZERO);
+    }
+
+    #[test]
+    fn speed_hack_rejected_to_baseline() {
+        let mut w = world_with_defaults();
+        let e = w.spawn();
+        w.add_component(e, NetworkOwner(ConnectionId(1)));
+        w.add_component(e, LocalTransform::identity());
+
+        // Tick 1: seeds baseline at origin.
+        run_validation_once(&mut w, 1.0 / 60.0);
+
+        // Teleport: 100m in 1ms. 50 m/s * 0.001s = 0.05 m allowed.
+        if let Some(t) = w.get_component_mut::<LocalTransform>(e) {
+            t.position = Vec3::new(100.0, 0.0, 0.0);
+        }
+        run_validation(&mut w, 0.001, 50.0, 100.0, 1000.0);
+
+        // Validator rejects -> position restored to baseline (ZERO).
+        let after = w.get_component::<LocalTransform>(e).expect("present");
+        assert_eq!(after.position, Vec3::ZERO);
+    }
+
+    #[test]
+    fn health_negative_clamped_to_zero() {
+        let mut w = world_with_defaults();
+        let e = w.spawn();
+        w.add_component(e, NetworkOwner(ConnectionId(1)));
+        w.add_component(e, Health::full(100.0));
+
+        run_validation_once(&mut w, 1.0 / 60.0);
+
+        if let Some(h) = w.get_component_mut::<Health>(e) {
+            h.current = -10.0;
+        }
+        run_validation_once(&mut w, 1.0 / 60.0);
+        let after = w.get_component::<Health>(e).expect("present");
+        assert_eq!(after.current, 0.0);
+        assert_eq!(after.max, 100.0);
+    }
+}

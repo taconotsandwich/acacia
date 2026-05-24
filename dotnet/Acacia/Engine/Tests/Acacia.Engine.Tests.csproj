@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
@@ -13,6 +14,60 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
-    <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj" />
+    <!--
+      W7: reference the source generator project as an Analyzer so the
+      Roslyn generator (incl. NetworkingGenerator) actually runs against
+      the test code, not just against the engine assembly. Mirrors the
+      `OutputItemType="Analyzer"` pattern on Acacia.Engine.csproj.
+      Without `OutputItemType="Analyzer"`, the generator dll is linked
+      as a plain runtime reference and Roslyn never executes it, so
+      `[NetMessage]` types declared in test files produced no `*_Net`
+      codec class. This was the W4c "things discovered" gap.
+
+      We deliberately leave `ReferenceOutputAssembly` at its default
+      (`true`) so that the generator's public types (XxHash3, XxHash64,
+      BehaviourRegistrationGenerator, InputActionsGenerator,
+      NetworkingGenerator) remain available to existing tests in
+      `SourceGeneratorTests.cs` / `InterfaceMisuseDiagnosticTests.cs`
+      which instantiate the generators directly to test them. This is
+      Roslyn-supported: a project reference can be both an analyzer
+      (compile-time generator) and a regular library reference.
+    -->
+    <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj"
+                      OutputItemType="Analyzer" />
   </ItemGroup>
+
+  <!--
+    W7: copy the acacia-net FFI cdylib into the test output dir so
+    `[DllImport("acacia_net")]` resolves from there at test runtime.
+    Searches the workspace `target/debug/` directory and Cargo's
+    `target/debug/deps/` cdylib output; acacia-net must be built with
+    the `ffi` feature first (see
+    `crates/acacia-net/Cargo.toml`). Failure to find the cdylib is not
+    fatal: the integration tests probe `NativeAvailable` and skip
+    when the symbols cannot be loaded.
+  -->
+  <PropertyGroup>
+    <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''">$(MSBuildThisFileDirectory)../../../../target/debug</AcaciaWorkspaceTargetDir>
+  </PropertyGroup>
+  <Target Name="StageAcaciaNetCdylib" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_net.so')"
+                            Include="$(AcaciaWorkspaceTargetDir)/libacacia_net.so" />
+      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.so')"
+                            Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.so" />
+      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_net.dylib')"
+                            Include="$(AcaciaWorkspaceTargetDir)/libacacia_net.dylib" />
+      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.dylib')"
+                            Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.dylib" />
+      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_net.dll')"
+                            Include="$(AcaciaWorkspaceTargetDir)/acacia_net.dll" />
+      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_net.dll')"
+                            Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_net.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AcaciaNetCdylibFiles)"
+          DestinationFolder="$(OutputPath)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_AcaciaNetCdylibFiles)' != ''" />
+  </Target>
 </Project>

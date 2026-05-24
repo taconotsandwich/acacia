@@ -260,6 +260,29 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_pseudo_state);
     retain!(acacia_scripting::ffi::ui::acacia_ui_events_read);
     retain!(acacia_scripting::ffi::ui::acacia_ui_free_string);
+
+    // W7: retain `acacia-net` FFI symbols so production runtimes carry them
+    // in `libacacia_runtime.so` alongside the dedicated `libacacia_net.so`
+    // cdylib. The C# resolver in NativeLibraryResolver.cs tries the
+    // standalone cdylib first; if it cannot be located, it falls back to
+    // the main-program handle (the runtime binary), so retention here is
+    // the production fallback path. See `crates/acacia-net/FFI_CONTRACT.md`.
+    retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
+    retain!(acacia_net::ffi::acacia_net_listen);
+    retain!(acacia_net::ffi::acacia_net_connect);
+    retain!(acacia_net::ffi::acacia_net_disconnect);
+    retain!(acacia_net::ffi::acacia_net_connections);
+    retain!(acacia_net::ffi::acacia_net_register_send);
+    retain!(acacia_net::ffi::acacia_net_register_recv);
+    retain!(acacia_net::ffi::acacia_net_send_bytes);
+    retain!(acacia_net::ffi::acacia_net_broadcast_bytes);
+    retain!(acacia_net::ffi::acacia_net_inbox_drain);
+    retain!(acacia_net::ffi::acacia_net_inbox_len);
+    retain!(acacia_net::ffi::acacia_net_drain_events);
+    retain!(acacia_net::ffi::acacia_net_rpc_send);
+    retain!(acacia_net::ffi::acacia_net_authority_register_validator);
+    retain!(acacia_net::ffi::acacia_net_prediction_register_state);
+    retain!(acacia_net::ffi::acacia_net_replication_dump_full);
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -3,14 +3,21 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
+// W7: top-level partial AcaciaScript so the BehaviourRegistrationGenerator
+// (which the test csproj now wires up as an Analyzer; see csproj for
+// rationale) accepts it. Must be `partial` because a serialised field
+// would otherwise trip ACACIA004.
+internal partial class ManualScript : AcaciaScript
+{
+    public float Speed;
+}
+
 public class ReloadTests
 {
+    // Name string the test's hand-written serialiser registers as.
+    // Decoupled from the actual reflection-resolved name; nothing else
+    // in the test depends on it matching.
     private const string ManualScriptName = "Acacia.Engine.Tests.ReloadTests.ManualScript";
-
-    private sealed class ManualScript : AcaciaScript
-    {
-        public float Speed;
-    }
 
     [Fact]
     public void Serialize_Deserialize_Uses_Generated_Delegates()

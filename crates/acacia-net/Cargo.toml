@@ -1,0 +1,94 @@
+[package]
+name = "acacia-net"
+version = "0.1.0"
+edition = "2021"
+
+# W7: dual rlib + cdylib so the C# bridge can load `libacacia_net.so`
+# (or `acacia_net.dll`, `libacacia_net.dylib`) by name via
+# `[DllImport("acacia_net")]`. The cdylib only carries FFI symbols when
+# the `ffi` feature is enabled; default rlib-only consumers (the rest of
+# the workspace) are unaffected. See `crates/acacia-net/FFI_CONTRACT.md`
+# for the C ABI contract the cdylib serves.
+[lib]
+name = "acacia_net"
+crate-type = ["rlib", "cdylib"]
+
+[features]
+# Game-layer modules (W4-W5). Declared here but the directories contain
+# placeholder `mod.rs` files; the real implementations land in W4-W5.
+default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc"]
+replication = []
+prediction = []
+# Interpolation depends on the replication wire types (`ReplicationMessage`,
+# `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
+interpolation = ["replication"]
+interest = []
+authority = []
+rpc = []
+
+# Core-level optional features.
+tap = []
+raw-udp = []
+compress = ["dep:lz4_flex"]
+
+# C ABI for the C# bridge (W4b). Pulls in `acacia-scripting-core` for the
+# shared `StatusCode` + thread-local error buffer + world-pointer
+# discipline so the network FFI plays the same way as every other engine
+# FFI. Off by default; C# host builds turn it on.
+ffi = ["dep:acacia-scripting-core"]
+
+# W7: workspace-wide `server` feature gate. See the design notes
+# Build and Deployment section. Server builds elide client-only paths
+# (rendering, audio, UI, etc.) via `#[cfg(not(feature = "server"))]`.
+# acacia-net itself is server-side primary so the feature is a no-op
+# here today; we declare it so the workspace propagation works.
+server = []
+
+# W9 S-C1: opt-in "trust any TLS cert" verifier. OFF by default. The
+# default `QuicTransport::client()` uses the platform cert store (via
+# `rustls-platform-verifier`); only tests and harnesses that explicitly
+# need to dial a self-signed peer should enable this. Production builds
+# must never set it. See `FFI_CONTRACT.md` for the contract.
+insecure-skip-verify = []
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-core = { path = "../acacia-core" }
+acacia-net-derive = { path = "../acacia-net-derive" }
+acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
+
+# Workspace deps that are already pinned in the root Cargo.toml.
+bincode = { workspace = true }
+bytes = { workspace = true }
+flume = { workspace = true }
+glam = { workspace = true }
+lz4_flex = { workspace = true, optional = true }
+quinn = { workspace = true }
+rcgen = { workspace = true }
+rustls = { workspace = true }
+# W9 S-C1: default TLS verifier uses Mozilla's WebPKI root store. This is
+# the no-config production fallback; users can override with their own
+# `rustls::ClientConfig` via `QuicConfig::with_custom_client_config` (or,
+# in tests, opt in to the `insecure-skip-verify` feature).
+webpki-roots = "1"
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+xxhash-rust = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+serde = { workspace = true }
+tracing-subscriber = { workspace = true }
+# For tests/ffi.rs only; needed to drive the FFI surface with the
+# shared error buffer + world pointer the engine FFI uses.
+acacia-scripting-core = { path = "../acacia-scripting-core" }
+
+[[example]]
+name = "smoke"
+path = "examples/smoke.rs"
+# W9 S-C1: the smoke example uses a self-signed test cert; opt in to the
+# insecure verifier explicitly so production binaries never link it.
+required-features = ["insecure-skip-verify"]

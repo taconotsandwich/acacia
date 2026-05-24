@@ -2,7 +2,11 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-file sealed class LookupScript : AcaciaScript
+// W7: top-level (non-`file`-scoped) so the BehaviourRegistrationGenerator
+// can emit `script is Acacia.Engine.Tests.LookupScript`. `file`-scoped
+// types are not visible across files and trip CS0234 in the generated
+// `ScriptSerializer.g.cs`.
+internal sealed partial class LookupScript : AcaciaScript
 {
 }
 

@@ -11,6 +11,25 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 name = "acacia-runtime"
 path = "src/main.rs"
 
+[features]
+# W7: workspace-wide `server` feature. Propagates `--features server` to
+# every crate the spec lists in the `ServerPlugins` exclusion set so
+# `cargo build -p acacia-runtime --features server` is a one-shot
+# server-build entry point. Spec: the design notes Build
+# and Deployment ("ServerPlugins explicitly excludes:").
+#
+# The downstream crates declare a `server` feature stub today and grow
+# real `#[cfg(not(feature = "server"))]` gates as their owners land
+# them; until then the propagation is a no-op apart from threading the
+# cfg through to acacia-net + acacia-window (which carries the
+# canonical `IS_HEADLESS_BUILD` constant the rest of the engine
+# branches on).
+server = [
+    "acacia-net/server",
+    "acacia-window/server",
+    "acacia-render/server",
+]
+
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
@@ -32,6 +51,7 @@ acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-net = { path = "../acacia-net", features = ["ffi"] }
 acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-physics2d = { path = "../acacia-physics2d" }
