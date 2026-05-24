@@ -756,6 +756,7 @@ dependencies = [
  "acacia-render",
  "acacia-scripting",
  "acacia-sprite",
+ "acacia-terrain",
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
@@ -944,12 +945,14 @@ dependencies = [
 name = "acacia-terrain"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
  "acacia-loader",
  "acacia-physics",
+ "acacia-render",
  "bytemuck",
  "glam 0.30.10",
  "insta",
@@ -960,6 +963,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "toml",
+ "tracing",
  "wgpu",
 ]
 

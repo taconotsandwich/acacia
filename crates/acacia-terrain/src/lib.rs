@@ -51,6 +51,7 @@ pub mod layer;
 pub mod loader;
 pub mod physics;
 pub mod pipeline;
+pub mod plugin;
 pub mod query;
 pub mod stored;
 pub mod streaming;
@@ -67,6 +68,7 @@ pub use physics::{
     create_terrain_collider, sync_terrain_colliders_system, tile_collider_origin, TerrainCollider,
     HOLE_SENTINEL_HEIGHT,
 };
+pub use plugin::TerrainPlugin;
 pub use query::{sample_height_bilinear, sample_height_nearest, sample_normal_central_difference};
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 pub use streaming::{

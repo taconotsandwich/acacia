@@ -409,6 +409,12 @@ fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_scripting::ScriptingPlugin);
     app.add_plugin(acacia_tween::TweenPlugin::default());
     app.add_plugin(acacia_audio::AudioPlugin);
+    // `TerrainPlugin` depends on `AssetServer` (from
+    // `AssetLoaderPlugin`) and registers `Collider` defensively so it
+    // can sit adjacent to `PhysicsPlugin` regardless of order. Render
+    // wiring lives in a separate `TerrainRenderPlugin` that lands
+    // with the render slice and runs after `RenderGraphPlugin`.
+    app.add_plugin(acacia_terrain::TerrainPlugin);
     app.add_plugin(acacia_render::RenderGraphPlugin);
     app.add_plugin(acacia_gpu::GpuPlugin);
     app.add_plugin(acacia_material::UnlitPlugin);

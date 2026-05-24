@@ -58,6 +58,7 @@ acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
 acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
 acacia-sprite = { path = "../acacia-sprite" }
+acacia-terrain = { path = "../acacia-terrain" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-tween = { path = "../acacia-tween" }
 acacia-ui = { path = "../acacia-ui" }
