@@ -24,6 +24,8 @@ public class TimelineSnapshotTests
     private sealed class CaptureVec3Binder : ITrackBinder<Vector3>
     {
         public readonly List<Vector3> Applies = new();
+        public string PropertyPath { get; }
+        public CaptureVec3Binder(string propertyPath) { PropertyPath = propertyPath; }
         public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
         public void Apply(EntityRef _, Vector3 value) => Applies.Add(value);
     }
@@ -53,7 +55,7 @@ public class TimelineSnapshotTests
     {
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
-        var posBinder = new CaptureVec3Binder();
+        var posBinder = new CaptureVec3Binder("snapshot.pos");
         var actBinder = new CaptureLifecycleBinder();
         TimelineRegistry.Register(PosId, () => posBinder);
         TimelineRegistry.Register(ActId, () => actBinder);
@@ -68,7 +70,7 @@ public class TimelineSnapshotTests
         // -- Track B: Vec3 position on a different track type id (own blend pool), 4 clips
         // covering [0, 1.5] with gaps so the second blend pool fires only intermittently.
         var altId = new TrackTypeId(uint.MaxValue - 3);
-        var altBinder = new CaptureVec3Binder();
+        var altBinder = new CaptureVec3Binder("snapshot.alt");
         TimelineRegistry.Register(altId, () => altBinder);
         var altTrack = new TimelineTrack("Alt", altId, ".");
         altTrack.AddClip(MakeConstantVec3Clip(0f, 0.25f, new Vector3(0f, 1f, 0f)));
@@ -137,8 +139,8 @@ public class TimelineSnapshotTests
         TimelineRegistry.Reset();
         var trackAId = new TrackTypeId(uint.MaxValue - 10);
         var trackBId = new TrackTypeId(uint.MaxValue - 11);
-        var binderA = new CaptureVec3Binder();
-        var binderB = new CaptureVec3Binder();
+        var binderA = new CaptureVec3Binder("crossfade.trackA");
+        var binderB = new CaptureVec3Binder("crossfade.trackB");
         TimelineRegistry.Register(trackAId, () => binderA);
         TimelineRegistry.Register(trackBId, () => binderB);
 

@@ -25,7 +25,7 @@ namespace Acacia.Engine.Timeline;
 /// </remarks>
 public static class TimelineBlendCoordinator
 {
-    private readonly record struct BlendKey(ulong EntityBits, uint TrackTypeId);
+    private readonly record struct BlendKey(ulong EntityBits, string PropertyPath);
 
     private interface IBlendAccumulator
     {
@@ -94,11 +94,16 @@ public static class TimelineBlendCoordinator
     private static readonly Dictionary<BlendKey, IBlendAccumulator> Pending = new();
 
     /// <summary>Post a Vec3 value from a value-track sample.</summary>
+    /// <param name="propertyPath">
+    /// Stable identifier of the target property (from <see cref="ITrackBinder.PropertyPath"/>).
+    /// Posts sharing a <c>(entity, propertyPath)</c> pair combine into one weighted blend.
+    /// </param>
     public static void PostVec3(
-        EntityRef entity, TrackTypeId typeId, Vector3 value, float weight, ITrackBinder<Vector3> binder)
+        EntityRef entity, string propertyPath, Vector3 value, float weight, ITrackBinder<Vector3> binder)
     {
         if (weight <= 0f) return;
-        var key = new BlendKey(entity.Inner.Bits, typeId.Value);
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        var key = new BlendKey(entity.Inner.Bits, propertyPath);
         if (Pending.TryGetValue(key, out var entry) && entry is Vec3Accumulator acc)
         {
             acc.Sum += value * weight;
@@ -118,10 +123,11 @@ public static class TimelineBlendCoordinator
 
     /// <summary>Post a float value from a value-track sample.</summary>
     public static void PostFloat(
-        EntityRef entity, TrackTypeId typeId, float value, float weight, ITrackBinder<float> binder)
+        EntityRef entity, string propertyPath, float value, float weight, ITrackBinder<float> binder)
     {
         if (weight <= 0f) return;
-        var key = new BlendKey(entity.Inner.Bits, typeId.Value);
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        var key = new BlendKey(entity.Inner.Bits, propertyPath);
         if (Pending.TryGetValue(key, out var entry) && entry is FloatAccumulator acc)
         {
             acc.Sum += value * weight;
@@ -141,10 +147,11 @@ public static class TimelineBlendCoordinator
 
     /// <summary>Post a Quaternion value from a value-track sample.</summary>
     public static void PostQuaternion(
-        EntityRef entity, TrackTypeId typeId, Quaternion value, float weight, ITrackBinder<Quaternion> binder)
+        EntityRef entity, string propertyPath, Quaternion value, float weight, ITrackBinder<Quaternion> binder)
     {
         if (weight <= 0f) return;
-        var key = new BlendKey(entity.Inner.Bits, typeId.Value);
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        var key = new BlendKey(entity.Inner.Bits, propertyPath);
         if (Pending.TryGetValue(key, out var entry) && entry is QuatAccumulator acc)
         {
             acc.Push(value, weight);

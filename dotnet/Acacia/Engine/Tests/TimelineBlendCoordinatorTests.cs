@@ -16,6 +16,7 @@ public class TimelineBlendCoordinatorTests
 {
     private const float Tol = 1e-4f;
     private static readonly TrackTypeId TestTypeId = new(uint.MaxValue);
+    private const string TestPath = "Test.Property";
 
     private sealed class RecordingVec3Binder : ITrackBinder<Vector3>
     {
@@ -63,8 +64,8 @@ public class TimelineBlendCoordinatorTests
         TimelineBlendCoordinator.ResetForTests();
         var binder = new RecordingVec3Binder();
 
-        TimelineBlendCoordinator.PostVec3(default, TestTypeId, new Vector3(0f, 0f, 0f), 1f, binder);
-        TimelineBlendCoordinator.PostVec3(default, TestTypeId, new Vector3(10f, 20f, 30f), 1f, binder);
+        TimelineBlendCoordinator.PostVec3(default, TestPath, new Vector3(0f, 0f, 0f), 1f, binder);
+        TimelineBlendCoordinator.PostVec3(default, TestPath, new Vector3(10f, 20f, 30f), 1f, binder);
         TimelineBlendCoordinator.Flush();
 
         Assert.Equal(1, binder.ApplyCount);
@@ -79,8 +80,8 @@ public class TimelineBlendCoordinatorTests
         TimelineBlendCoordinator.ResetForTests();
         var binder = new RecordingVec3Binder();
 
-        TimelineBlendCoordinator.PostVec3(default, TestTypeId, new Vector3(0f, 0f, 0f), 3f, binder);
-        TimelineBlendCoordinator.PostVec3(default, TestTypeId, new Vector3(10f, 0f, 0f), 1f, binder);
+        TimelineBlendCoordinator.PostVec3(default, TestPath, new Vector3(0f, 0f, 0f), 3f, binder);
+        TimelineBlendCoordinator.PostVec3(default, TestPath, new Vector3(10f, 0f, 0f), 1f, binder);
         TimelineBlendCoordinator.Flush();
 
         // (0*3 + 10*1) / (3+1) = 2.5
@@ -93,8 +94,8 @@ public class TimelineBlendCoordinatorTests
         TimelineBlendCoordinator.ResetForTests();
         var binder = new RecordingFloatBinder();
 
-        TimelineBlendCoordinator.PostFloat(default, TestTypeId, 1f, 1f, binder);
-        TimelineBlendCoordinator.PostFloat(default, TestTypeId, 5f, 3f, binder);
+        TimelineBlendCoordinator.PostFloat(default, TestPath, 1f, 1f, binder);
+        TimelineBlendCoordinator.PostFloat(default, TestPath, 5f, 3f, binder);
         TimelineBlendCoordinator.Flush();
 
         // (1*1 + 5*3) / (1+3) = 16/4 = 4.0
@@ -110,8 +111,8 @@ public class TimelineBlendCoordinatorTests
         var a = Quaternion.Identity;
         var b = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f);
 
-        TimelineBlendCoordinator.PostQuaternion(default, TestTypeId, a, 1f, binder);
-        TimelineBlendCoordinator.PostQuaternion(default, TestTypeId, b, 1f, binder);
+        TimelineBlendCoordinator.PostQuaternion(default, TestPath, a, 1f, binder);
+        TimelineBlendCoordinator.PostQuaternion(default, TestPath, b, 1f, binder);
         TimelineBlendCoordinator.Flush();
 
         var expected = Quaternion.Slerp(a, b, 0.5f);
@@ -125,7 +126,7 @@ public class TimelineBlendCoordinatorTests
         TimelineBlendCoordinator.ResetForTests();
         var binder = new RecordingVec3Binder();
 
-        TimelineBlendCoordinator.PostVec3(default, TestTypeId, new Vector3(99f, 99f, 99f), 0f, binder);
+        TimelineBlendCoordinator.PostVec3(default, TestPath, new Vector3(99f, 99f, 99f), 0f, binder);
         TimelineBlendCoordinator.Flush();
         Assert.Equal(0, binder.ApplyCount);   // no pool created, nothing applied
     }
@@ -139,21 +140,47 @@ public class TimelineBlendCoordinatorTests
     }
 
     [Fact]
-    public void DifferentTypeIds_BlendIndependently()
+    public void DifferentPropertyPaths_BlendIndependently()
     {
         TimelineBlendCoordinator.ResetForTests();
         var binderA = new RecordingVec3Binder();
         var binderB = new RecordingVec3Binder();
-        var idA = new TrackTypeId(7);
-        var idB = new TrackTypeId(8);
 
-        TimelineBlendCoordinator.PostVec3(default, idA, new Vector3(1f, 0f, 0f), 1f, binderA);
-        TimelineBlendCoordinator.PostVec3(default, idB, new Vector3(0f, 1f, 0f), 1f, binderB);
+        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalPosition",
+            new Vector3(1f, 0f, 0f), 1f, binderA);
+        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalScale",
+            new Vector3(0f, 1f, 0f), 1f, binderB);
         Assert.Equal(2, TimelineBlendCoordinator.PendingPoolCount);
 
         TimelineBlendCoordinator.Flush();
         Assert.Equal(new Vector3(1f, 0f, 0f), binderA.LastApplied);
         Assert.Equal(new Vector3(0f, 1f, 0f), binderB.LastApplied);
+    }
+
+    [Fact]
+    public void SamePropertyPath_DifferentBinderClasses_BlendTogether()
+    {
+        // Spec section 8.4 wants two custom binder classes targeting the same property to
+        // participate in the same weighted blend. The previous (entity, TrackTypeId) key
+        // routed them into separate pools; the new property-path key makes them collide
+        // correctly. Two distinct binder INSTANCES both returning "Transform.LocalPosition"
+        // share a pool.
+        TimelineBlendCoordinator.ResetForTests();
+        var customA = new RecordingVec3Binder();
+        var customB = new RecordingVec3Binder();
+
+        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalPosition",
+            new Vector3(2f, 0f, 0f), 1f, customA);
+        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalPosition",
+            new Vector3(8f, 0f, 0f), 1f, customB);
+
+        Assert.Equal(1, TimelineBlendCoordinator.PendingPoolCount);   // one pool
+        TimelineBlendCoordinator.Flush();
+        // The first binder posted wins the Binder slot in the accumulator. Both binders
+        // would receive the same value if the user had set them up identically; here we
+        // verify exactly one Apply call landed.
+        int totalApplies = customA.ApplyCount + customB.ApplyCount;
+        Assert.Equal(1, totalApplies);
     }
 
     // ---------------------------------------------------------------------

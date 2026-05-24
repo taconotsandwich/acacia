@@ -438,19 +438,19 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             case TimelineCurveClip<System.Numerics.Vector3> vec3Clip
                 when track.Binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
                 TimelineBlendCoordinator.PostVec3(
-                    Entity, track.TypeId, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
+                    Entity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
                 return true;
 
             case TimelineCurveClip<System.Numerics.Quaternion> quatClip
                 when track.Binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
                 TimelineBlendCoordinator.PostQuaternion(
-                    Entity, track.TypeId, quatClip.Curve.Sample(localTime), weight, quatBinder);
+                    Entity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
                 return true;
 
             case TimelineCurveClip<float> floatClip
                 when track.Binder is ITrackBinder<float> floatBinder:
                 TimelineBlendCoordinator.PostFloat(
-                    Entity, track.TypeId, floatClip.Curve.Sample(localTime), weight, floatBinder);
+                    Entity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
                 return true;
 
             default:

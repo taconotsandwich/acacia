@@ -14,6 +14,10 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 public sealed class TransformPositionBinder : ITrackBinder<Vector3>
 {
+    /// <summary>Blend pool key: any binder targeting <c>Transform.LocalPosition</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform.LocalPosition";
+
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector3> typed) return;
@@ -33,6 +37,10 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>
 /// </summary>
 public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
 {
+    /// <summary>Blend pool key: any binder targeting <c>Transform.LocalRotation</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform.LocalRotation";
+
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Quaternion> typed) return;
@@ -52,6 +60,10 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
 /// </summary>
 public sealed class TransformScaleBinder : ITrackBinder<Vector3>
 {
+    /// <summary>Blend pool key: any binder targeting <c>Transform.LocalScale</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform.LocalScale";
+
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector3> typed) return;

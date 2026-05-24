@@ -33,6 +33,18 @@ public interface ITrackBinder
     /// Called on the first frame the playback head exits <paramref name="clip"/>.
     /// </summary>
     void OnClipExit(EntityRef entity, TimelineClip clip) { }
+
+    /// <summary>
+    /// Stable identifier for the target property this binder writes to. The blend coordinator
+    /// pools values by <c>(entity, PropertyPath)</c>, so two binders that share a property
+    /// path participate in the same weighted blend. The default implementation returns the
+    /// implementing type's name, which is unique enough to prevent accidental cross-blend
+    /// between unrelated binders. Built-in Transform binders override this to return the
+    /// concrete property path (e.g. <c>"Transform.LocalPosition"</c>) so user-defined
+    /// binders targeting the same property can opt into the blend pool by returning the
+    /// same string.
+    /// </summary>
+    string PropertyPath => GetType().Name;
 }
 
 /// <summary>

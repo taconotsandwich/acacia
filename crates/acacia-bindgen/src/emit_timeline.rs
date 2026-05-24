@@ -129,6 +129,10 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
          /// </summary>\n\
          public sealed class {class_name} : ITrackBinder<{value_type}>\n\
          {{\n\
+         \x20   /// <summary>Blend pool key: any binder targeting <c>Transform.{property}</c>\n\
+         \x20   /// participates in the same weighted blend.</summary>\n\
+         \x20   public string PropertyPath => \"Transform.{property}\";\n\
+         \n\
          \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
          \x20       if (clip is not TimelineCurveClip<{value_type}> typed) return;\n\
