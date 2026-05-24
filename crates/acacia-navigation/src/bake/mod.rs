@@ -349,6 +349,24 @@ impl NavMeshBuilder {
             return Err(BakeError::NoGeometry);
         }
 
+        // Reject non-positive / non-finite voxel granularity up-front. A
+        // silent clamp to 1e-3 (as the voxelizer previously did) blows up the
+        // grid count for normal-sized surfaces -- a 4x4 m surface becomes
+        // 4000x4000 voxels with a multi-minute bake. Returning
+        // DegenerateInput surfaces the bad input to the caller immediately.
+        if !settings.cell_size.is_finite() || settings.cell_size <= 0.0 {
+            return Err(BakeError::DegenerateInput(format!(
+                "cell_size must be positive and finite, got {}",
+                settings.cell_size
+            )));
+        }
+        if !settings.cell_height.is_finite() || settings.cell_height <= 0.0 {
+            return Err(BakeError::DegenerateInput(format!(
+                "cell_height must be positive and finite, got {}",
+                settings.cell_height
+            )));
+        }
+
         // Stage 0: bounds resolution.
         let (bmin, bmax) = match settings.bounds {
             Some((mn, mx)) => (mn, mx),

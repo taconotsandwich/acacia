@@ -255,7 +255,6 @@ fn bake_with_zero_volume_bounds_returns_error() {
 }
 
 #[test]
-#[ignore = "bake clamps cell_size to 1e-3 which expands a 4x4 m surface to 4000x4000 voxels; runs in minutes. Run with --ignored to verify no panic"]
 fn bake_with_cell_size_zero_does_not_panic() {
     let mut builder = NavMeshBuilder::new();
     builder.add_surface(flat_quad_surface());
@@ -264,12 +263,16 @@ fn bake_with_cell_size_zero_does_not_panic() {
         ..NavMeshBakeSettings::default()
     };
     let agent = AgentType::default();
-    // Cell size is clamped to 1e-3 internally; the bake should still run.
-    let _ = builder.bake(&agent, &settings);
+    // cell_size=0 is rejected up-front so the bake returns immediately
+    // instead of clamping and blowing the voxel grid up to millions of
+    // cells.
+    match builder.bake(&agent, &settings) {
+        Err(BakeError::DegenerateInput(_)) => {}
+        other => panic!("expected DegenerateInput for cell_size=0, got {other:?}"),
+    }
 }
 
 #[test]
-#[ignore = "bake clamps cell_size to 1e-3 which expands a 4x4 m surface to 4000x4000 voxels; runs in minutes. Run with --ignored to verify no panic"]
 fn bake_with_negative_cell_size_does_not_panic() {
     let mut builder = NavMeshBuilder::new();
     builder.add_surface(flat_quad_surface());
@@ -279,16 +282,19 @@ fn bake_with_negative_cell_size_does_not_panic() {
         ..NavMeshBakeSettings::default()
     };
     let agent = AgentType::default();
-    // Cell size is clamped to 1e-3 internally; the bake should still run.
-    let _ = builder.bake(&agent, &settings);
+    // Negative cell_size / cell_height is rejected up-front instead of being
+    // silently clamped to a positive sentinel.
+    match builder.bake(&agent, &settings) {
+        Err(BakeError::DegenerateInput(_)) => {}
+        other => panic!("expected DegenerateInput for negative cell_size, got {other:?}"),
+    }
 }
 
 #[test]
 fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
-    // Cheaper variant of `bake_with_cell_size_zero_does_not_panic`: use a
-    // 0.1x0.1 m surface so the 1e-3 clamp produces ~100x100 voxels which
-    // bakes in well under a second. Verifies the clamp logic without the
-    // ignored test's runtime cost.
+    // Same shape as `bake_with_cell_size_zero_does_not_panic` but on a tiny
+    // surface; both now short-circuit via DegenerateInput so the surface
+    // size doesn't actually matter, only the rejection contract.
     let mut builder = NavMeshBuilder::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
@@ -307,7 +313,28 @@ fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
         ..NavMeshBakeSettings::default()
     };
     let agent = AgentType::default();
-    let _ = builder.bake(&agent, &settings);
+    match builder.bake(&agent, &settings) {
+        Err(BakeError::DegenerateInput(_)) => {}
+        other => panic!("expected DegenerateInput for cell_size=0, got {other:?}"),
+    }
+}
+
+#[test]
+fn bake_with_nan_cell_size_returns_degenerate_input() {
+    let mut builder = NavMeshBuilder::new();
+    builder.add_surface(flat_quad_surface());
+    let settings = NavMeshBakeSettings {
+        cell_size: f32::NAN,
+        ..NavMeshBakeSettings::default()
+    };
+    let agent = AgentType::default();
+    // NaN cell_size must be rejected up-front for the same reasons as
+    // <= 0: it would otherwise propagate through the voxelizer's
+    // divisions and produce a nonsensical / impossibly large grid.
+    match builder.bake(&agent, &settings) {
+        Err(BakeError::DegenerateInput(_)) => {}
+        other => panic!("expected DegenerateInput for NaN cell_size, got {other:?}"),
+    }
 }
 
 #[test]

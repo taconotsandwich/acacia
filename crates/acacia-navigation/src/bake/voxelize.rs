@@ -149,8 +149,11 @@ pub(crate) fn voxelize(
     bmin: Vec3,
     bmax: Vec3,
 ) -> (Heightfield, CompactHeightfield) {
-    let cs = settings.cell_size.max(1e-3);
-    let ch = settings.cell_height.max(1e-3);
+    // Both granularities are validated as positive and finite by
+    // `NavMeshBuilder::bake` before reaching the voxelizer; no clamping
+    // required here.
+    let cs = settings.cell_size;
+    let ch = settings.cell_height;
     let width = (((bmax.x - bmin.x) / cs).ceil() as i32).max(1);
     let height = (((bmax.z - bmin.z) / cs).ceil() as i32).max(1);
 
