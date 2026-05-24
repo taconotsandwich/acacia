@@ -68,7 +68,7 @@ pub use indirect::{
 };
 pub use instance_buffer::{InstanceBuffer, InstanceData};
 pub use light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
-pub use lod::{lod_screen_size, lod_select_system, LodConfig, LodIndex};
+pub use lod::{lod_screen_size, lod_select_system, LodConfig, LodCrossfade, LodIndex};
 pub use mesh_filter_serde::register_mesh_filter_descriptor;
 pub use mesh_renderer_serde::register_mesh_renderer_descriptor;
 pub use node_descriptors::{

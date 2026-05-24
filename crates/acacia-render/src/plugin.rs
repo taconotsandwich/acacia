@@ -17,7 +17,7 @@ use crate::gpu_mesh::MeshGpuStore;
 use crate::graph::RenderGraph;
 use crate::immediate::ImmediateDrawQueue;
 use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
-use crate::lod::{lod_select_system, LodConfig, LodIndex};
+use crate::lod::{lod_select_system, LodConfig, LodCrossfade, LodIndex};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
@@ -64,6 +64,7 @@ impl Plugin for RenderGraphPlugin {
             .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
         app.world.register_component::<Decal>("Decal3D");
         app.world.register_component::<LodIndex>("LodIndex");
+        app.world.register_component::<LodCrossfade>("LodCrossfade");
         app.add_resource(LodConfig::default());
 
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
