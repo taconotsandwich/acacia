@@ -55,6 +55,7 @@ pub mod physics;
 pub mod pipeline;
 pub mod plugin;
 pub mod query;
+pub mod render_resources;
 pub mod stored;
 pub mod streaming;
 pub mod tile_loader;
@@ -77,6 +78,9 @@ pub use plugin::TerrainPlugin;
 pub use query::{
     sample_height_bilinear, sample_height_nearest, sample_height_with_holes,
     sample_normal_central_difference, sample_terrain_height_world_xz, TileSampleData,
+};
+pub use render_resources::{
+    prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
 };
 pub use stored::{StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 pub use streaming::{
