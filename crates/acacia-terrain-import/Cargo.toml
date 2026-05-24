@@ -1,0 +1,16 @@
+[package]
+name = "acacia-terrain-import"
+version = "0.1.0"
+edition = "2021"
+description = "Source-format heightmap/splatmap import CLI for acacia-terrain."
+
+[[bin]]
+name = "acacia-terrain-import"
+path = "src/main.rs"
+
+[dependencies]
+acacia-terrain = { path = "../acacia-terrain" }
+clap = { version = "4", features = ["derive"] }
+glam.workspace = true
+image.workspace = true
+thiserror.workspace = true

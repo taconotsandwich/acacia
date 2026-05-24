@@ -968,6 +968,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-terrain-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-terrain",
+ "clap",
+ "glam 0.30.10",
+ "image 0.25.10",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "acacia-tilemap"
 version = "0.1.0"
 dependencies = [
