@@ -4,8 +4,10 @@ use acacia_ecs::{Commands, Component, GlobalTransform3D};
 
 use crate::camera::{Camera3D, Projection};
 use crate::components::MeshFilter;
+use crate::frame_target::FrameTarget;
 use crate::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_core::Entity;
+use std::sync::Once;
 
 /// Component storing the selected LOD level for an entity.
 #[derive(Debug, Clone, Copy, Component, Default, PartialEq, Eq)]
@@ -143,17 +145,57 @@ fn select_lod_level(
     (level, crossfade)
 }
 
+/// Fallback viewport height in pixels used when no [`FrameTarget`] resource is
+/// present at LOD-select time. Matches a common 1080p target so a missing
+/// frame target still produces sensible (if scale-incorrect) LOD output in
+/// degenerate setups (e.g. headless tests with no swap chain).
+const FALLBACK_VIEWPORT_HEIGHT: f32 = 1080.0;
+
+/// Emit the "no frame target, falling back to 1080p" warning at most once per
+/// process. Headless tests and bare ECS harnesses can legitimately omit the
+/// frame target and we don't want to spam stderr on every PreRender tick.
+fn warn_missing_frame_target_once() {
+    static WARN_ONCE: Once = Once::new();
+    WARN_ONCE.call_once(|| {
+        eprintln!(
+            "lod_select_system: no FrameTarget resource at PreRender; \
+             falling back to viewport height {FALLBACK_VIEWPORT_HEIGHT}px"
+        );
+    });
+}
+
+/// Resolve the pixel viewport height for a camera given the current frame
+/// target. Combines the camera's normalized viewport (after sanitization) with
+/// the frame target's pixel extent so split-screen cameras get an accurate
+/// height. Returns `None` when no frame target is available.
+fn camera_viewport_height(camera: &Camera, frame_target: Option<&FrameTarget>) -> Option<f32> {
+    let target = frame_target?;
+    let rect = camera
+        .viewport
+        .pixel_rect(target.width.max(1), target.height.max(1));
+    Some(rect.height.max(1) as f32)
+}
+
 /// LOD selection system. Runs in PreRender after frustum culling.
 ///
 /// For each visible entity with LOD meshes, computes the screen-space
 /// projected size and writes a `LodIndex` (and, while inside the hysteresis
 /// band, a `LodCrossfade`) describing which alternative mesh the renderer
 /// should draw on the next frame.
+///
+/// The world-space bounding sphere radius is read from the entity's primary
+/// mesh asset; entities whose mesh handle has not finished loading are skipped
+/// for the current frame and no LOD components are written for them. The pixel
+/// viewport height is resolved from the active camera's normalized viewport
+/// applied to the [`FrameTarget`] resource; when no frame target is present
+/// (headless tests, bare ECS harnesses) the system emits a one-shot warning
+/// and falls back to [`FALLBACK_VIEWPORT_HEIGHT`].
 pub fn lod_select_system(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
     entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&LodIndex>)>,
     visibility: Res<VisibilityBitset>,
     config: Res<LodConfig>,
+    frame_target: Option<Res<'_, FrameTarget>>,
     mut commands: Commands<'_>,
 ) {
     let Some((camera, cam_transform)) = cameras
@@ -170,7 +212,14 @@ pub fn lod_select_system(
     };
 
     let cam_pos = cam_transform.position;
-    let viewport_height = 1080.0;
+    let frame_target_ref = frame_target.as_deref();
+    let viewport_height = match camera_viewport_height(camera, frame_target_ref) {
+        Some(height) => height,
+        None => {
+            warn_missing_frame_target_once();
+            FALLBACK_VIEWPORT_HEIGHT
+        }
+    };
 
     for (entity, transform, mesh_filter, current) in entities.iter() {
         if !visibility.test(entity.index()) {
@@ -181,12 +230,15 @@ pub fn lod_select_system(
             continue;
         }
 
+        // Skip entities whose primary mesh isn't loaded yet: without real
+        // bounds we cannot compute a meaningful screen-space radius, and
+        // writing a stale LOD index this frame would risk a one-frame pop.
+        let Some(mesh) = mesh_filter.mesh.get() else {
+            continue;
+        };
+        let radius = bounding_sphere(&mesh.bounds, transform).1;
+
         let lod_count = mesh_filter.lod_meshes.len().min(u8::MAX as usize) as u8;
-        let radius = mesh_filter
-            .mesh
-            .get()
-            .map(|mesh| bounding_sphere(&mesh.bounds, transform).1)
-            .unwrap_or(1.0);
 
         let distance = (transform.position - cam_pos).length();
         let screen_size = lod_screen_size(radius, distance, fov_y, viewport_height);
@@ -497,6 +549,290 @@ mod tests {
         assert!(
             world.get_component::<LodCrossfade>(entity).is_some(),
             "LodCrossfade should be written for visible LOD entity"
+        );
+    }
+
+    /// Build a world preconfigured for the LOD system: every component the
+    /// system queries is registered and the resources it reads are inserted
+    /// with sensible defaults.
+    #[cfg(test)]
+    fn make_lod_world() -> acacia_ecs::World {
+        use crate::camera::Camera;
+        use crate::components::MeshFilter;
+        use crate::visibility::VisibilityBitset;
+
+        let mut world = acacia_ecs::World::new();
+        world.register_component::<Camera>("Camera");
+        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<MeshFilter>("MeshFilter");
+        world.register_component::<LodIndex>("LodIndex");
+        world.register_component::<LodCrossfade>("LodCrossfade");
+        world.insert_resource(VisibilityBitset::new());
+        world.insert_resource(LodConfig::default());
+        world
+    }
+
+    /// Build a mesh handle with the given AABB and immediately mark it loaded.
+    #[cfg(test)]
+    fn make_mesh_handle_with_bounds(
+        min: [f32; 3],
+        max: [f32; 3],
+    ) -> acacia_loader::Handle<acacia_mesh::Mesh> {
+        use acacia_core::AssetId;
+        use acacia_loader::Handle;
+        use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+
+        let mesh = Mesh {
+            positions: Vec::new(),
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: Vec::new(),
+            vertex_format: VertexFormat::Position,
+            bounds: BoundingBox { min, max },
+        };
+        let handle = Handle::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(mesh);
+        handle
+    }
+
+    /// Spawn a perspective camera with the test FOV at the origin.
+    #[cfg(test)]
+    fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
+        use crate::camera::{Camera, Projection};
+        use glam::{Quat, Vec3};
+
+        let camera = world.spawn();
+        world.add_component(
+            camera,
+            Camera {
+                projection: Projection::Perspective {
+                    fov_y: std::f32::consts::FRAC_PI_2,
+                    aspect: 1.0,
+                    near: 0.1,
+                    far: 100_000.0,
+                },
+                priority: 0,
+                enabled: true,
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            camera,
+            GlobalTransform {
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+        camera
+    }
+
+    /// Spawn a visible LOD entity at the given position, with `lod_count`
+    /// LOD slots all pointing at the same `mesh` handle.
+    #[cfg(test)]
+    fn spawn_visible_lod_entity(
+        world: &mut acacia_ecs::World,
+        position: glam::Vec3,
+        mesh: acacia_loader::Handle<acacia_mesh::Mesh>,
+        lod_count: usize,
+    ) -> acacia_core::Entity {
+        use crate::components::MeshFilter;
+        use crate::visibility::VisibilityBitset;
+        use glam::{Quat, Vec3};
+
+        let lods = (0..lod_count).map(|_| mesh.clone()).collect();
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            GlobalTransform {
+                position,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+        world.add_component(
+            entity,
+            MeshFilter {
+                mesh,
+                lod_meshes: lods,
+            },
+        );
+        world
+            .resource_mut::<VisibilityBitset>()
+            .set(entity.index(), true);
+        entity
+    }
+
+    /// Run the LOD selection system once against `world`.
+    #[cfg(test)]
+    fn run_lod_select(world: &mut acacia_ecs::World) {
+        use acacia_ecs::{IntoSystem, System};
+
+        let mut system = lod_select_system.into_system();
+        system.initialize(world);
+        system.run(world);
+        system.flush_commands(world);
+    }
+
+    /// Insert a [`FrameTarget`] resource representing a swap-chain of the
+    /// requested pixel size.
+    #[cfg(test)]
+    fn insert_frame_target(world: &mut acacia_ecs::World, width: u32, height: u32) {
+        use crate::frame_target::{FrameTarget, FrameTargetKind};
+        use acacia_gpu::TextureHandle;
+
+        world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            TextureHandle::PLACEHOLDER,
+            width,
+            height,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        ));
+    }
+
+    #[test]
+    fn lod_select_uses_mesh_bounds_radius() {
+        // Two entities at the SAME distance with the SAME camera and viewport
+        // should land on different LOD levels when their bounding spheres
+        // differ. We pick a distance that puts a small (sqrt(3)) sphere into
+        // level 2 and a large (sqrt(75) ~ 8.66) sphere into level 0.
+        use glam::Vec3;
+
+        let mut world = make_lod_world();
+        insert_frame_target(&mut world, 1920, 1080);
+        spawn_test_camera(&mut world);
+
+        // FOV pi/2, viewport 1080: projected pixel height ~= radius/distance * 1080.
+        // At distance 50, small radius sqrt(3) ~= 1.732 -> ~37.4px -> level 2
+        // (below LOD0_SCREEN_THRESHOLD * 0.25 = 64). Large radius sqrt(75) ~=
+        // 8.66 -> ~187px -> level 1 with default hysteresis.
+        let small_mesh = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
+        let large_mesh = make_mesh_handle_with_bounds([-5.0, -5.0, -5.0], [5.0, 5.0, 5.0]);
+
+        let small = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), small_mesh, 3);
+        let large = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), large_mesh, 3);
+
+        run_lod_select(&mut world);
+
+        let small_lvl = world
+            .get_component::<LodIndex>(small)
+            .expect("small entity should have LodIndex")
+            .0;
+        let large_lvl = world
+            .get_component::<LodIndex>(large)
+            .expect("large entity should have LodIndex")
+            .0;
+
+        assert!(
+            small_lvl > large_lvl,
+            "smaller bounding sphere should select a coarser LOD level: \
+             small={small_lvl}, large={large_lvl}"
+        );
+    }
+
+    #[test]
+    fn lod_select_uses_camera_viewport_height() {
+        // Same entity, same distance, same camera projection, different
+        // viewport pixel heights: the 720p target must produce smaller screen
+        // sizes than the 1080p target and therefore a coarser (higher) LOD
+        // level for at least one configuration.
+        use glam::Vec3;
+
+        // Pick a distance that lands the entity *just above* the
+        // level-1/level-2 boundary at 1080p (with the default hysteresis
+        // factor of 5%). At 720p the same entity drops below that boundary
+        // and selects level 2.
+        //
+        // Math sketch: fov pi/2 -> tan(fov/2)=1, so projected screen size is
+        // radius/distance * viewport. With unit-bounds mesh radius sqrt(3),
+        // distance 12.0 gives ~150 px @ 1080p (above the 128 px L1/L2 limit
+        // with hysteresis) and ~100 px @ 720p (below the limit).
+        let position = Vec3::new(0.0, 0.0, -12.0);
+
+        let mut world_1080 = make_lod_world();
+        insert_frame_target(&mut world_1080, 1920, 1080);
+        spawn_test_camera(&mut world_1080);
+        let mesh_1080 = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
+        let entity_1080 = spawn_visible_lod_entity(&mut world_1080, position, mesh_1080, 3);
+        run_lod_select(&mut world_1080);
+        let lvl_1080 = world_1080
+            .get_component::<LodIndex>(entity_1080)
+            .expect("1080p entity should have LodIndex")
+            .0;
+
+        let mut world_720 = make_lod_world();
+        insert_frame_target(&mut world_720, 1280, 720);
+        spawn_test_camera(&mut world_720);
+        let mesh_720 = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
+        let entity_720 = spawn_visible_lod_entity(&mut world_720, position, mesh_720, 3);
+        run_lod_select(&mut world_720);
+        let lvl_720 = world_720
+            .get_component::<LodIndex>(entity_720)
+            .expect("720p entity should have LodIndex")
+            .0;
+
+        assert!(
+            lvl_720 > lvl_1080,
+            "smaller viewport must select a coarser LOD level for the same \
+             entity at the same distance: lvl_720={lvl_720}, lvl_1080={lvl_1080}"
+        );
+    }
+
+    #[test]
+    fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
+        // When the primary mesh handle hasn't finished loading we have no
+        // real bounds to compute a screen size from. Rather than fall back
+        // to a fake radius and risk a one-frame pop, the system should skip
+        // the entity entirely (no LodIndex / LodCrossfade written).
+        use crate::components::MeshFilter;
+        use crate::visibility::VisibilityBitset;
+        use acacia_core::AssetId;
+        use acacia_loader::Handle;
+        use acacia_mesh::Mesh;
+        use glam::{Quat, Vec3};
+
+        let mut world = make_lod_world();
+        insert_frame_target(&mut world, 1920, 1080);
+        spawn_test_camera(&mut world);
+
+        // Construct a handle that's still loading (no asset attached).
+        let loading_handle: Handle<Mesh> = Handle::new(AssetId::new());
+        loading_handle.set_loading();
+        let lods = (0..3).map(|_| loading_handle.clone()).collect();
+
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            GlobalTransform {
+                position: Vec3::new(0.0, 0.0, -50.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+        world.add_component(
+            entity,
+            MeshFilter {
+                mesh: loading_handle,
+                lod_meshes: lods,
+            },
+        );
+        world
+            .resource_mut::<VisibilityBitset>()
+            .set(entity.index(), true);
+
+        run_lod_select(&mut world);
+
+        assert!(
+            world.get_component::<LodIndex>(entity).is_none(),
+            "entity with not-yet-loaded mesh must not receive a LodIndex"
+        );
+        assert!(
+            world.get_component::<LodCrossfade>(entity).is_none(),
+            "entity with not-yet-loaded mesh must not receive a LodCrossfade"
         );
     }
 }
