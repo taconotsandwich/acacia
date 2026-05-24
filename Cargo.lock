@@ -412,8 +412,11 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
  "acacia-node",
  "acacia-render",
+ "wgpu",
 ]
 
 [[package]]

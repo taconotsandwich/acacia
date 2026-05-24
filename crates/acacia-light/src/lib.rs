@@ -3,6 +3,8 @@
 //! Light types are defined in `acacia-render` and re-exported here as the
 //! lighting-focused public Rust entrypoint.
 
+pub mod ibl_brdf_lut;
+
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
 
@@ -11,6 +13,7 @@ pub use acacia_render::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_spot_light_descriptor,
 };
+pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 
 /// Registers light components and their node serialization descriptors.
 ///
