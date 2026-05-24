@@ -17,6 +17,18 @@ use hashbrown::HashMap;
 use linear_program::{solve_lp_2d, solve_lp_3d_fallback};
 use orca::{compute_agent_orca_plane, compute_obstacle_orca_plane, OrcaPlane};
 
+/// Number of consecutive ticks an agent must be "stuck" (near-zero actual
+/// velocity while wanting a non-zero preferred velocity) before the
+/// deadlock-escape perturbation engages. At the default 60 Hz fixed step,
+/// 60 ticks = 1 second of being immobilized.
+///
+/// Spec §13 documents that ORCA global deadlock-freedom is not provable for
+/// arbitrary crowd configurations. The stuck-tick counter is a heuristic
+/// mitigation only: it observes the symptom (no progress) and applies a
+/// deterministic angular perturbation to the LP input until the agent
+/// escapes. It is not a proof of progress.
+pub const STUCK_THRESHOLD: u32 = 60;
+
 /// Per-agent RVO state. Internal to the simulation; the public surface goes
 /// through [`RvoSimulation`].
 #[derive(Clone, Debug)]
@@ -33,6 +45,10 @@ pub(crate) struct RvoAgent {
     pub(crate) neighbor_distance: f32,
     /// Lower numeric value = higher importance (other agents avoid more).
     pub(crate) priority: u8,
+    /// Consecutive ticks the agent has been stuck (actual velocity
+    /// near-zero while preferred velocity is non-zero). Resets to 0 once
+    /// the agent actually moves. See [`STUCK_THRESHOLD`].
+    pub(crate) stuck_ticks: u32,
 }
 
 /// Static obstacle line segment on the XZ plane. Carving populates this
@@ -117,6 +133,7 @@ impl RvoSimulation {
             max_neighbors: params.max_neighbors,
             neighbor_distance: params.neighbor_distance,
             priority: params.priority,
+            stuck_ticks: 0,
         });
         self.agent_index.insert(entity, index);
         index
@@ -181,6 +198,16 @@ impl RvoSimulation {
     /// constraints and `|v| <= max_speed`. Falls back to the 3D safest-
     /// velocity LP if the 2D LP is infeasible.
     ///
+    /// After computing new velocities, each agent's `stuck_ticks` counter
+    /// is updated: incremented when the resulting velocity is near-zero
+    /// despite a non-zero preferred velocity, otherwise reset. Once the
+    /// counter exceeds [`STUCK_THRESHOLD`] subsequent ticks apply a
+    /// deterministic angular perturbation to the agent's preferred velocity
+    /// (LP input only; stored preferred velocity is untouched) to bias the
+    /// LP toward a different feasible direction and break rotational
+    /// deadlocks. This is a mitigation, not a proof of global progress --
+    /// see [`STUCK_THRESHOLD`] and spec §13.
+    ///
     /// `step` does not advance positions; the caller integrates positions
     /// using the computed velocities after this call returns.
     pub fn step(&mut self, _dt: f32) {
@@ -201,6 +228,18 @@ impl RvoSimulation {
         }
         for (i, v) in new_velocities.into_iter().enumerate() {
             self.agents[i].velocity = v;
+            // Update the stuck counter after committing the new velocity.
+            // "Stuck" = barely moving (|v| < 10% max_speed) while the
+            // agent wants to move (|preferred_v| >= 10% max_speed).
+            let agent = &mut self.agents[i];
+            let actual_speed = agent.velocity.length();
+            let preferred_speed = agent.preferred_velocity.length();
+            let speed_floor = 0.1 * agent.max_speed;
+            if actual_speed < speed_floor && preferred_speed >= speed_floor {
+                agent.stuck_ticks = agent.stuck_ticks.saturating_add(1);
+            } else {
+                agent.stuck_ticks = 0;
+            }
         }
     }
 
@@ -223,6 +262,20 @@ impl RvoSimulation {
     /// Number of agents currently registered with the simulation.
     pub fn agent_count(&self) -> usize {
         self.agents.len()
+    }
+
+    /// Returns `true` if the agent has been stuck (near-zero actual velocity
+    /// while preferred velocity is non-zero) for more than [`STUCK_THRESHOLD`]
+    /// consecutive `step` invocations. While stuck, the simulation applies a
+    /// deterministic angular perturbation to the agent's preferred velocity
+    /// when solving the LP each tick, sweeping through 8 candidate
+    /// directions until the agent escapes. Returns `false` if the entity is
+    /// not registered.
+    pub fn is_stuck(&self, entity: Entity) -> bool {
+        self.agent_index
+            .get(&entity)
+            .and_then(|&i| self.agents.get(i))
+            .is_some_and(|a| a.stuck_ticks > STUCK_THRESHOLD)
     }
 
     /// Inner helper: compute the new velocity for agent `i` against the
@@ -289,14 +342,44 @@ impl RvoSimulation {
             planes.push(plane);
         }
 
+        // Deadlock-escape mitigation. When the agent has been stuck for
+        // longer than `STUCK_THRESHOLD` ticks, rotate the preferred velocity
+        // by a deterministic angle that sweeps 0, 45, 90, ... 315 degrees
+        // over successive ticks. The stored preferred velocity is unchanged;
+        // this only biases the LP input so the solver explores alternative
+        // feasible directions and the rotational symmetry breaks. Once the
+        // agent moves (stuck_ticks resets), the perturbation disengages and
+        // the LP receives the original preferred velocity again.
+        //
+        // This is a heuristic mitigation, not a proof of global progress.
+        // Pathological configurations may still fail to converge -- spec §13
+        // documents that ORCA global deadlock-freedom is outside the
+        // verification boundary.
+        let lp_preferred = if agent.stuck_ticks > STUCK_THRESHOLD {
+            let step_index = agent.stuck_ticks - STUCK_THRESHOLD - 1;
+            let angle = (step_index % 8) as f32 * (std::f32::consts::PI / 4.0);
+            rotate_vec2(agent.preferred_velocity, angle)
+        } else {
+            agent.preferred_velocity
+        };
+
         // Solve the LP. On infeasibility fall back to the 3D safest velocity.
-        match solve_lp_2d(&planes, agent.preferred_velocity, agent.max_speed) {
+        match solve_lp_2d(&planes, lp_preferred, agent.max_speed) {
             Ok(v) => v,
             Err(infeasible_start) => {
                 solve_lp_3d_fallback(&planes, infeasible_start, agent.max_speed)
             }
         }
     }
+}
+
+/// Rotate a 2D vector counter-clockwise by `angle` radians. Used by the
+/// deadlock-escape perturbation to sweep through candidate preferred
+/// directions deterministically. Pure function; no randomness, so snapshot
+/// tests stay stable.
+fn rotate_vec2(v: Vec2, angle: f32) -> Vec2 {
+    let (sin, cos) = angle.sin_cos();
+    Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
 }
 
 impl Default for RvoSimulation {

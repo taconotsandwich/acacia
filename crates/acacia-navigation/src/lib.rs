@@ -59,6 +59,6 @@ pub use path::NavPath;
 pub use plugin::{NavigationPlugin, NavigationPluginError};
 pub use query::{NavMeshHit, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
-pub use rvo::{RvoAgentParams, RvoSimulation};
+pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, VERSION};
 pub use systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};

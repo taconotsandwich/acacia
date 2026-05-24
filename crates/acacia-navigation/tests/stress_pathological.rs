@@ -123,8 +123,18 @@ fn single_quad_navmesh(side: f32) -> NavMesh {
 // ---------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known RVO global-deadlock-freedom limitation per spec §13 verification boundary. Three agents in equilateral triangle each preferring next position is a classic ORCA failure mode (the LP is locally feasible but globally cyclic). Documented; not a regression."]
 fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
+    // Spec §13 documents that ORCA global deadlock-freedom is not provable
+    // for arbitrary crowd configurations. The 3-agent rotational case (each
+    // agent prefers the next agent's position) is the canonical failure
+    // mode: every pair's LP is locally feasible but the cycle is globally
+    // stuck.
+    //
+    // The stuck-tick mitigation in `RvoSimulation::step` detects no-progress
+    // states and applies a deterministic angular perturbation to the LP
+    // input to break the symmetry. After STUCK_THRESHOLD ticks (1 s at 60
+    // Hz), the agents should escape and accumulate measurable displacement
+    // from their starting positions.
     let mut sim = RvoSimulation::new();
     sim.time_horizon = 2.0;
     let params = RvoAgentParams {
@@ -134,12 +144,15 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
         neighbor_distance: 20.0,
         priority: 50,
     };
-    // Equilateral triangle of side 2 around origin.
-    let mut positions = [
-        Vec2::new(0.0, 1.155),
-        Vec2::new(-1.0, -0.577),
-        Vec2::new(1.0, -0.577),
+    // Equilateral triangle of side 4 around origin (per task spec).
+    // Apex above, two below; side length = 4, circumradius ~= 2.309.
+    let radius = 4.0 / 3.0_f32.sqrt();
+    let start_positions = [
+        Vec2::new(0.0, radius),
+        Vec2::new(-2.0, -radius / 2.0),
+        Vec2::new(2.0, -radius / 2.0),
     ];
+    let mut positions = start_positions;
     let mut entities = Vec::with_capacity(3);
     for (i, &p) in positions.iter().enumerate() {
         let e = Entity::new(i as u32, 1);
@@ -148,9 +161,9 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
         entities.push(e);
     }
     // Each agent's preferred destination is the next agent's position
-    // (rotational cycle).
-    let dt = 0.1;
-    for step in 0..100 {
+    // (rotational cycle). Run 600 ticks (10 s at 60 Hz).
+    let dt = 1.0 / 60.0;
+    for step in 0..600 {
         for (i, &e) in entities.iter().enumerate() {
             let target = positions[(i + 1) % 3];
             let dir = (target - positions[i]).normalize_or_zero();
@@ -167,10 +180,18 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
             );
         }
     }
-    // Document the failure mode rather than assert resolution: at minimum,
-    // velocities are finite throughout. (Whether the agents resolve the
-    // deadlock is implementation-dependent; this test exists to make the
-    // limitation visible.)
+    // After 10 s of simulation, the deadlock-escape perturbation should
+    // have given every agent room to move at least 1 m from its starting
+    // position. The deadlock symptom this test was authored to expose is
+    // "nothing moves"; we now assert movement.
+    for (i, start) in start_positions.iter().enumerate() {
+        let displacement = positions[i].distance(*start);
+        assert!(
+            displacement >= 1.0,
+            "agent {i} only moved {displacement} m from start; \
+             expected >= 1.0 m once deadlock-escape engages"
+        );
+    }
 }
 
 #[test]
@@ -324,4 +345,116 @@ fn recarve_with_no_loaded_navmesh_is_noop() {
     world.recarve(0, &[footprint]);
     // World still has no navmesh.
     assert!(world.get_query(0).is_none());
+}
+
+#[test]
+fn rvo_isolated_agent_does_not_increment_stuck_counter() {
+    // A single agent with no neighbors and no obstacles should hit its
+    // preferred velocity exactly on the first step and never enter the
+    // stuck state. `is_stuck` must remain false through many ticks.
+    let mut sim = RvoSimulation::new();
+    let params = RvoAgentParams {
+        radius: 0.5,
+        max_speed: 3.0,
+        max_neighbors: 4,
+        neighbor_distance: 5.0,
+        priority: 50,
+    };
+    let agent = Entity::new(1, 1);
+    sim.add_agent(agent, params);
+    sim.set_position(agent, Vec2::ZERO);
+
+    let dt = 1.0 / 60.0;
+    let mut position = Vec2::ZERO;
+    // 200 ticks (~3.3 s) -- well past STUCK_THRESHOLD (60 ticks).
+    for step in 0..200 {
+        // Constant preferred velocity along +x.
+        sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
+        sim.step(dt);
+        let v = sim.get_velocity(agent).expect("agent velocity");
+        position += v * dt;
+        sim.set_position(agent, position);
+        assert!(
+            !sim.is_stuck(agent),
+            "isolated free-moving agent should never be marked stuck (tick {step})"
+        );
+    }
+    // The agent should also have made meaningful progress -- the stuck
+    // detector hinges on |v| being substantial.
+    assert!(
+        position.x > 5.0,
+        "free agent should travel along its preferred direction; got x={}",
+        position.x
+    );
+}
+
+#[test]
+fn rvo_blocked_agent_stuck_then_escapes_when_path_clears() {
+    // Agent blocked by a static wall obstacle directly in front. The agent
+    // will be unable to make progress and the stuck counter should rise
+    // above STUCK_THRESHOLD. Once the obstacle is removed, the agent moves
+    // again and `is_stuck` returns to false (stuck_ticks resets to 0).
+    let mut sim = RvoSimulation::new();
+    sim.obstacle_time_horizon = 0.5;
+    let params = RvoAgentParams {
+        radius: 0.5,
+        max_speed: 2.0,
+        max_neighbors: 4,
+        neighbor_distance: 1.0,
+        priority: 50,
+    };
+    let agent = Entity::new(1, 1);
+    sim.add_agent(agent, params);
+    sim.set_position(agent, Vec2::ZERO);
+
+    // Wall directly to the +x side of the agent. The obstacle ORCA plane
+    // forbids any +x motion; the agent stalls.
+    sim.add_static_obstacle(Vec2::new(0.6, -5.0), Vec2::new(0.6, 5.0));
+
+    let dt = 1.0 / 60.0;
+    let mut position = Vec2::ZERO;
+    // Push the agent against the wall for 200 ticks -- well past
+    // STUCK_THRESHOLD. The escape perturbation may eventually slide the
+    // agent along the wall, but for at least one of these ticks the agent
+    // should be observed as stuck. We assert that the stuck flag is set at
+    // some point during this phase.
+    let mut observed_stuck = false;
+    for _ in 0..200 {
+        sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
+        sim.step(dt);
+        let v = sim.get_velocity(agent).expect("agent velocity");
+        position += v * dt;
+        sim.set_position(agent, position);
+        if sim.is_stuck(agent) {
+            observed_stuck = true;
+        }
+    }
+    assert!(
+        observed_stuck,
+        "agent pushed against a wall for 200 ticks should be marked stuck \
+         at some point; final stuck state = {}",
+        sim.is_stuck(agent)
+    );
+
+    // Now remove the obstacle and let the agent run unimpeded for another
+    // 200 ticks. The stuck counter should reset to 0 (is_stuck = false)
+    // within the threshold window after movement resumes.
+    sim.clear_static_obstacles();
+    let cleared_start = position;
+    for _ in 0..200 {
+        sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
+        sim.step(dt);
+        let v = sim.get_velocity(agent).expect("agent velocity");
+        position += v * dt;
+        sim.set_position(agent, position);
+    }
+    assert!(
+        !sim.is_stuck(agent),
+        "after obstacle removed, agent should escape stuck state"
+    );
+    let progress = position.distance(cleared_start);
+    assert!(
+        progress > 2.0,
+        "agent should make clear progress after obstacle removed; got {progress}"
+    );
 }
