@@ -84,6 +84,10 @@ struct UploadJob {
     dirty_region: Option<TexelRect>,
     heightmap: Vec<u8>,
     splatmaps: Vec<Vec<u8>>,
+    /// Packed per-vertex hole bits from `TerrainTileData::hole_mask`.
+    /// Cloned out during planning so the apply pass does not need to
+    /// re-borrow the tile asset while holding mutable GPU storage.
+    hole_bits: Vec<u32>,
     heightmap_format: HeightmapFormat,
 }
 
@@ -205,6 +209,7 @@ fn schedule_upload(
         dirty_region: dirty,
         heightmap: tile_data.heightmap.clone(),
         splatmaps: tile_data.splatmaps.clone(),
+        hole_bits: tile_data.hole_mask.bits().to_vec(),
         heightmap_format: terrain_data.heightmap_format,
     });
 }
@@ -250,12 +255,32 @@ fn storage_uses_slot(storage: &TerrainGpuStorage, slot: u32) -> bool {
 }
 
 fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
-        return;
+    // Clone the device + queue handles so the per-tile loop can
+    // grab `&mut` on world components without conflicting with the
+    // GpuDevice borrow.
+    let (device, queue_owned): (wgpu::Device, wgpu::Queue) = match world.get_resource::<GpuDevice>()
+    {
+        Some(gpu) => (gpu.device().clone(), gpu.queue().clone()),
+        None => return,
     };
-    let queue: &wgpu::Queue = gpu.queue();
+    let queue: &wgpu::Queue = &queue_owned;
 
-    // Run the uploads (immutable borrow of GpuDevice + GpuStorage).
+    // Lazy-allocate the hole-mask buffer on every terrain that has
+    // pending uploads. Done up front so the per-tile loop can write
+    // hole bits with confidence the buffer exists; idempotent if the
+    // buffer is already allocated and the shape matches.
+    let mut terrains_with_uploads: std::collections::HashSet<Entity> =
+        std::collections::HashSet::new();
+    for job in &plan.uploads {
+        terrains_with_uploads.insert(job.terrain_entity);
+    }
+    for terrain_entity in &terrains_with_uploads {
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {
+            storage.ensure_hole_mask_buffer(&device, queue);
+        }
+    }
+
+    // Run the uploads (immutable borrow of GpuStorage).
     for job in &plan.uploads {
         let Some(storage) = world.get_component::<TerrainGpuStorage>(job.terrain_entity) else {
             continue;
@@ -308,6 +333,19 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 );
             }
         }
+        // Hole-mask upload. Always written on every upload pass so
+        // an authoring stroke that toggles a hole (and re-flags the
+        // tile's `dirty_region`) is reflected on the GPU within one
+        // frame. Mismatched word counts (CPU asset has a different
+        // heightmap resolution than the GPU allocation) are logged
+        // rather than panicked — the streaming layer should already
+        // have caught a stale tile blob.
+        if let Err(err) = storage.write_hole_mask_slot(queue, job.slot, &job.hole_bits) {
+            tracing::warn!(
+                "upload_active_tiles_system: hole-mask upload failed for tile {:?}: {err}",
+                job.coord,
+            );
+        }
         let _ = job.heightmap_format;
         let _ = job.tile_entity;
     }
@@ -353,22 +391,21 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // issues a GPU buffer write when the CPU-side mirror actually
     // changed, so a frame with no slot changes pays only the
     // hashmap walk.
-    let device = world
-        .get_resource::<GpuDevice>()
-        .map(|gpu| gpu.device().clone());
-    let queue = world
-        .get_resource::<GpuDevice>()
-        .map(|gpu| gpu.queue().clone());
-    if let (Some(device), Some(queue)) = (device, queue) {
-        let terrain_entities: Vec<acacia_core::Entity> = collect_terrains_with_storage(world);
-        for terrain_entity in terrain_entities {
-            let grid_size = match world.get_component::<Terrain>(terrain_entity) {
-                Some(t) => t.grid_size,
-                None => continue,
-            };
-            if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
-                storage.rebuild_slot_map(&device, &queue, grid_size);
-            }
+    //
+    // The hole-mask buffer was already allocated at the top of the
+    // upload pass (the per-tile loop needs it for hole-bit writes);
+    // call ensure again for terrains that had no uploads this tick
+    // (e.g. a freshly allocated storage) so the binding is always
+    // ready for the next frame's render pass.
+    let terrain_entities: Vec<acacia_core::Entity> = collect_terrains_with_storage(world);
+    for terrain_entity in &terrain_entities {
+        let grid_size = match world.get_component::<Terrain>(*terrain_entity) {
+            Some(t) => t.grid_size,
+            None => continue,
+        };
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {
+            storage.rebuild_slot_map(&device, queue, grid_size);
+            storage.ensure_hole_mask_buffer(&device, queue);
         }
     }
 }
@@ -420,5 +457,147 @@ mod tests {
             }
         }
         count
+    }
+
+    // Confirms the upload job's `hole_bits` field is cloned from
+    // the tile data's `HoleMask::bits()` and matches the per-slot
+    // word count. This is the structural contract the apply pass
+    // depends on: if `build_upload_plan` were to skip the
+    // hole_bits clone, the apply pass would write zeros, silently
+    // dropping authored holes. The integration of
+    // `write_hole_mask_slot` itself is covered by the real-adapter
+    // tests in `gpu_storage::tests`.
+    #[test]
+    fn upload_job_clones_hole_bits_from_tile_data() {
+        use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+        use crate::hole_mask::HoleMask;
+        use acacia_core::AssetId;
+        use acacia_loader::Handle;
+
+        let resolution: u32 = 17;
+        let mut hole_mask = HoleMask::new(resolution);
+        hole_mask.set_hole(3, 5, true).unwrap();
+        hole_mask.set_hole(15, 9, true).unwrap();
+        let expected_bits = hole_mask.bits().to_vec();
+
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_data = TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let terrain_handle = Handle::<TerrainData>::new(AssetId::new());
+        terrain_handle.set_loading();
+        terrain_handle.set_loaded(terrain_data);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: terrain_handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 64.0,
+                world_origin_xz: glam::Vec2::ZERO,
+                streaming_config: crate::components::StreamingConfig::default(),
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+            },
+        );
+        // Storage with a fake textures allocation just so the
+        // plan's `assign_slot` returns a slot rather than bailing.
+        let mut storage = TerrainGpuStorage::new();
+        let alloc = crate::upload::TerrainGpuAllocation {
+            tile_capacity: 4,
+            heightmap_resolution: resolution,
+            splatmap_resolution: resolution,
+            layer_resolution: 64,
+            layer_capacity: 4,
+            heightmap_format: HeightmapFormat::R32Float,
+        };
+        // Inject a fake textures via the same path the alloc system
+        // uses, but skip the real wgpu allocation when no adapter
+        // is available — we only need the cached
+        // `hole_mask_words_per_slot` for the plan walk.
+        // The plan uses `storage.is_allocated()` so we have to
+        // pass through a real allocation. Skip when no adapter.
+        let Some((device, _queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let textures = crate::upload::allocate_terrain_textures(&device, alloc).unwrap();
+        storage.replace_with(textures, alloc);
+        world.add_component(terrain_entity, storage);
+
+        let tile_data = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: vec![0u8; (resolution * resolution * 4) as usize],
+            splatmaps: Vec::new(),
+            hole_mask,
+            detail_density: Vec::new(),
+        };
+        let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+        tile_handle.set_loading();
+        tile_handle.set_loaded(tile_data);
+        let tile_entity = world.spawn();
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                state: TileState::Active,
+                coord: UVec2::ZERO,
+                tile_data: Some(tile_handle),
+                dirty_region: None,
+            },
+        );
+        world.add_component(tile_entity, Parent(terrain_entity));
+
+        let plan = build_upload_plan(&mut world);
+        assert_eq!(plan.uploads.len(), 1, "single active tile -> one job");
+        let job = &plan.uploads[0];
+        assert_eq!(
+            job.hole_bits, expected_bits,
+            "hole_bits payload must match HoleMask::bits() verbatim",
+        );
+        assert_eq!(
+            job.hole_bits.len(),
+            HoleMask::word_count(resolution),
+            "word count must match the heightmap resolution",
+        );
+    }
+
+    fn try_device_with_queue() -> Option<(wgpu::Device, wgpu::Queue)> {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::PRIMARY,
+            ..Default::default()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+        }))?;
+        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            return None;
+        }
+        let (device, queue) = pollster::block_on(adapter.request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("acacia.terrain.upload_system.test.device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                ..Default::default()
+            },
+            None,
+        ))
+        .ok()?;
+        Some((device, queue))
     }
 }

@@ -42,6 +42,7 @@ use glam::UVec2;
 use thiserror::Error;
 
 use crate::components::Terrain;
+use crate::hole_mask::HoleMask;
 use crate::upload::{allocate_terrain_textures, TerrainGpuAllocation, TerrainGpuTextures};
 
 /// Minimum tile capacity. Even a 1x1 grid asks for 4 so a future
@@ -91,6 +92,19 @@ pub struct TerrainGpuStorage {
     /// this from `tile_slots` and writes to `slot_map_buffer` only
     /// when it changes — avoiding a per-frame buffer write.
     slot_map_cpu: Vec<u32>,
+    /// GPU storage buffer carrying the packed per-vertex hole bits
+    /// for every resident tile slot. Bits are laid out as
+    /// `[slot 0 words..., slot 1 words..., ...]` with
+    /// `HoleMask::word_count(heightmap_resolution)` u32 words per
+    /// slot. The fragment shader reads this to `discard` over hole
+    /// vertices (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`).
+    /// `None` until the storage's heightmap resolution is known
+    /// (after `replace_with`).
+    hole_mask_buffer: Option<wgpu::Buffer>,
+    /// Number of u32 words reserved per tile slot in
+    /// `hole_mask_buffer`. Sized for the current allocation's
+    /// `heightmap_resolution`; recomputed on `replace_with`.
+    hole_mask_words_per_slot: u32,
     /// Last allocation parameters; used for staleness detection.
     last_alloc: Option<TerrainGpuAllocation>,
 }
@@ -192,6 +206,12 @@ impl TerrainGpuStorage {
         self.slot_map_buffer = None;
         self.slot_map_cpu.clear();
         self.slot_map_grid_size = UVec2::ZERO;
+        // Drop the hole-mask buffer: the heightmap resolution (and
+        // therefore the words-per-slot stride) may have changed, so
+        // the existing buffer's layout is stale. `ensure_hole_mask_buffer`
+        // re-creates it on next upload.
+        self.hole_mask_buffer = None;
+        self.hole_mask_words_per_slot = HoleMask::word_count(alloc.heightmap_resolution) as u32;
     }
 
     /// Returns the cached UUID for `(layer_slot, channel)` if the
@@ -278,6 +298,111 @@ impl TerrainGpuStorage {
     pub fn slot_map_grid_size(&self) -> UVec2 {
         self.slot_map_grid_size
     }
+
+    /// Returns the GPU hole-mask storage buffer the fragment shader
+    /// reads to `discard` over hole vertices. `None` until
+    /// `ensure_hole_mask_buffer` has allocated it (which happens on
+    /// the first call from the upload system once the storage is
+    /// allocated).
+    pub fn hole_mask_buffer(&self) -> Option<&wgpu::Buffer> {
+        self.hole_mask_buffer.as_ref()
+    }
+
+    /// Number of u32 words reserved per tile slot in the
+    /// hole-mask buffer (`HoleMask::word_count(heightmap_resolution)`).
+    /// Returns 0 when no allocation is cached.
+    pub fn hole_mask_words_per_slot(&self) -> u32 {
+        self.hole_mask_words_per_slot
+    }
+
+    /// Lazily allocate the hole-mask storage buffer to fit
+    /// `tile_capacity * words_per_slot` u32 words, zero-initialised
+    /// so unloaded slots default to "no holes". Idempotent — a
+    /// second call with the same shape is a no-op. Reallocates when
+    /// the underlying allocation has changed shape (e.g. resolution
+    /// hot-reload via `replace_with`).
+    ///
+    /// Returns `true` when the buffer was (re)allocated this call,
+    /// `false` for the no-op case.
+    pub fn ensure_hole_mask_buffer(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
+        let Some(textures) = self.textures.as_ref() else {
+            return false;
+        };
+        let words_per_slot = self.hole_mask_words_per_slot;
+        if words_per_slot == 0 {
+            return false;
+        }
+        let total_words = (textures.tile_capacity as u64).saturating_mul(words_per_slot as u64);
+        if total_words == 0 {
+            return false;
+        }
+        // Storage buffers require a non-zero minimum size; the
+        // allocator already handles non-zero sizes natively.
+        let needed_bytes = total_words.saturating_mul(std::mem::size_of::<u32>() as u64);
+        let needs_realloc = match self.hole_mask_buffer.as_ref() {
+            Some(buf) => buf.size() != needed_bytes,
+            None => true,
+        };
+        if !needs_realloc {
+            return false;
+        }
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.terrain.hole_mask"),
+            size: needed_bytes,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        // Zero-fill so every slot starts with "no holes". Subsequent
+        // tile uploads overwrite the slot's word-range via
+        // `write_hole_mask_slot`. Without this, an unloaded slot
+        // could contain garbage and the fragment shader would
+        // discard over solid terrain.
+        let zeros = vec![0u32; total_words as usize];
+        queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&zeros));
+        self.hole_mask_buffer = Some(buffer);
+        true
+    }
+
+    /// Write the packed hole-mask bits for a single tile slot into
+    /// the hole-mask buffer. `bits.len()` must match
+    /// `hole_mask_words_per_slot()`; returns a `HoleMaskUploadError`
+    /// otherwise so a CPU/GPU resolution drift surfaces immediately
+    /// rather than corrupting an adjacent slot's bits.
+    ///
+    /// The slot's byte offset is
+    /// `slot * words_per_slot * size_of::<u32>()`. Callers must have
+    /// already invoked `ensure_hole_mask_buffer` so the GPU buffer
+    /// exists; otherwise this returns `HoleMaskUploadError::NotAllocated`.
+    pub fn write_hole_mask_slot(
+        &self,
+        queue: &wgpu::Queue,
+        slot: u32,
+        bits: &[u32],
+    ) -> Result<(), HoleMaskUploadError> {
+        let Some(textures) = self.textures.as_ref() else {
+            return Err(HoleMaskUploadError::NotAllocated);
+        };
+        if slot >= textures.tile_capacity {
+            return Err(HoleMaskUploadError::SlotOutOfRange {
+                slot,
+                capacity: textures.tile_capacity,
+            });
+        }
+        let expected = self.hole_mask_words_per_slot as usize;
+        if bits.len() != expected {
+            return Err(HoleMaskUploadError::WordCountMismatch {
+                expected,
+                actual: bits.len(),
+            });
+        }
+        let Some(buf) = self.hole_mask_buffer.as_ref() else {
+            return Err(HoleMaskUploadError::NotAllocated);
+        };
+        let byte_offset =
+            (slot as u64) * (expected as u64) * (std::mem::size_of::<u32>() as u64);
+        queue.write_buffer(buf, byte_offset, bytemuck::cast_slice(bits));
+        Ok(())
+    }
 }
 
 /// Errors returned by [`TerrainGpuStorage::assign_slot`].
@@ -289,6 +414,22 @@ pub enum SlotError {
     /// All `capacity` slots are in use.
     #[error("TerrainGpuStorage out of slots (capacity {capacity})")]
     OutOfSlots { capacity: u32 },
+}
+
+/// Errors returned by [`TerrainGpuStorage::write_hole_mask_slot`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum HoleMaskUploadError {
+    /// Textures have not been allocated, or
+    /// `ensure_hole_mask_buffer` has not been called yet.
+    #[error("hole-mask buffer not allocated; call ensure_hole_mask_buffer first")]
+    NotAllocated,
+    /// `slot` is past the texture array's tile capacity.
+    #[error("hole-mask slot {slot} out of range (capacity {capacity})")]
+    SlotOutOfRange { slot: u32, capacity: u32 },
+    /// `bits.len()` does not match the per-slot word count derived
+    /// from the cached heightmap resolution.
+    #[error("hole-mask word count {actual} does not match expected {expected}")]
+    WordCountMismatch { expected: usize, actual: usize },
 }
 
 /// ECS system that walks every [`Terrain`] entity and ensures it
@@ -635,6 +776,114 @@ mod tests {
         let changed = storage.rebuild_slot_map(&device, &queue, UVec2::new(4, 4));
         assert!(changed, "grid-size change should reallocate the buffer");
         assert_eq!(storage.slot_map_grid_size(), UVec2::new(4, 4));
+    }
+
+    // -------------------------------------------------------------
+    // Hole-mask buffer tests
+    // -------------------------------------------------------------
+
+    #[test]
+    fn hole_mask_buffer_allocates_on_rebuild() {
+        let Some((device, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let alloc = dummy_alloc(HeightmapFormat::R32Float);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        // Words-per-slot must be cached from the allocation's
+        // heightmap resolution; the buffer starts unallocated.
+        assert!(storage.hole_mask_buffer().is_none());
+        assert_eq!(
+            storage.hole_mask_words_per_slot(),
+            HoleMask::word_count(alloc.heightmap_resolution) as u32,
+        );
+        let allocated = storage.ensure_hole_mask_buffer(&device, &queue);
+        assert!(allocated, "first ensure should allocate");
+        assert!(storage.hole_mask_buffer().is_some());
+        // Idempotent on a second call with the same shape.
+        let again = storage.ensure_hole_mask_buffer(&device, &queue);
+        assert!(!again, "no-op when shape is unchanged");
+    }
+
+    #[test]
+    fn hole_mask_buffer_size_matches_grid() {
+        let Some((device, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let alloc = dummy_alloc(HeightmapFormat::R32Float);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        storage.ensure_hole_mask_buffer(&device, &queue);
+        let buf = storage.hole_mask_buffer().unwrap();
+        let words_per_slot = HoleMask::word_count(alloc.heightmap_resolution) as u64;
+        let expected_bytes =
+            (alloc.tile_capacity as u64) * words_per_slot * (std::mem::size_of::<u32>() as u64);
+        assert_eq!(buf.size(), expected_bytes);
+    }
+
+    #[test]
+    fn hole_mask_buffer_writes_bits_at_correct_offset() {
+        let Some((device, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let alloc = dummy_alloc(HeightmapFormat::R32Float);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        storage.ensure_hole_mask_buffer(&device, &queue);
+        let words_per_slot = storage.hole_mask_words_per_slot() as usize;
+        let bits = vec![0xAA55_AA55u32; words_per_slot];
+        // Slot 0 — happy path.
+        storage.write_hole_mask_slot(&queue, 0, &bits).unwrap();
+        // Slot near capacity — exercises the byte_offset math.
+        storage
+            .write_hole_mask_slot(&queue, alloc.tile_capacity - 1, &bits)
+            .unwrap();
+        // Out-of-range slot rejected.
+        let err = storage
+            .write_hole_mask_slot(&queue, alloc.tile_capacity, &bits)
+            .unwrap_err();
+        assert!(matches!(err, HoleMaskUploadError::SlotOutOfRange { .. }));
+        // Wrong word count rejected.
+        let short = vec![0u32; words_per_slot - 1];
+        let err = storage.write_hole_mask_slot(&queue, 0, &short).unwrap_err();
+        assert!(matches!(err, HoleMaskUploadError::WordCountMismatch { .. }));
+    }
+
+    #[test]
+    fn hole_mask_buffer_resets_on_replace_with() {
+        let Some((device, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let alloc = dummy_alloc(HeightmapFormat::R32Float);
+        let textures = allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        storage.ensure_hole_mask_buffer(&device, &queue);
+        assert!(storage.hole_mask_buffer().is_some());
+        // Replace with a fresh allocation -> buffer must drop so the
+        // next ensure picks up the new shape.
+        let textures2 = allocate_terrain_textures(&device, alloc).unwrap();
+        storage.replace_with(textures2, alloc);
+        assert!(storage.hole_mask_buffer().is_none());
+    }
+
+    #[test]
+    fn write_hole_mask_slot_errors_before_allocation() {
+        let storage = TerrainGpuStorage::new();
+        // Without textures + buffer, write fails.
+        let Some((_, queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let err = storage.write_hole_mask_slot(&queue, 0, &[]).unwrap_err();
+        assert!(matches!(err, HoleMaskUploadError::NotAllocated));
     }
 
     fn try_device() -> Option<wgpu::Device> {

@@ -65,10 +65,17 @@ pub struct TerrainFrameUniform {
     /// origin) / tile_world_size)` against the slot map before
     /// indexing it.
     pub grid_size: [u32; 2],
+    /// Number of `u32` words reserved per tile slot in the hole-mask
+    /// storage buffer at group 2 binding 8 — equal to
+    /// `HoleMask::word_count(heightmap_resolution)` =
+    /// `ceil(resolution * resolution / 32)`. The fragment shader
+    /// multiplies this by the per-fragment tile slot to find the
+    /// hole-bit word range for the current tile.
+    pub hole_mask_words_per_slot: u32,
     /// Explicit padding to round the struct up to 48 bytes
     /// (multiple of 16) for std140 / WGSL uniform-buffer
     /// alignment compliance.
-    pub _grid_pad: [u32; 2],
+    pub _frame_pad: u32,
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw
@@ -245,9 +252,9 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 
 /// Group 2: heightmap (binding 0) + sampler (1) + splatmap (2) +
 /// sampler (3) + layer albedo array (4) + layer normal array (5) +
-/// layer sampler (6) + tile slot map storage buffer (7). The shadow
-/// pipeline only reads bindings 0, 1, 7 but binds the same layout
-/// for cross-pipeline compatibility.
+/// layer sampler (6) + tile slot map storage buffer (7) + hole-mask
+/// storage buffer (8). The shadow pipeline only reads bindings
+/// 0, 1, 7 but binds the same layout for cross-pipeline compatibility.
 ///
 /// Visibility is split per stage based on what the WGSL actually
 /// samples (verified against `terrain_vertex.wgsl` and
@@ -269,6 +276,12 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 ///   first tile. Visible to both stages because the fragment-stage
 ///   normal computation reuses `sample_height_multitile`, which
 ///   indexes the slot map per fragment.
+/// - Binding 8 (hole-mask buffer) is the packed per-vertex hole bits
+///   the fragment shader reads to `discard` over hole cells (spec §3
+///   "Hole Mask" + §11 `TERRAIN_HOLES`). Fragment-only — the vertex
+///   stage falls back to `frame.height_min` for hole vertices via
+///   the existing collider sentinel, which keeps geometry stable
+///   even when the discard path is skipped.
 pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
     let array_texture_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,
@@ -303,6 +316,16 @@ pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
             BindGroupLayoutEntry {
                 binding: 7,
                 visibility: vs_fs,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 8,
+                visibility: fs,
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,

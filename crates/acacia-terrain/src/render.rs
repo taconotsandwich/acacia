@@ -262,7 +262,8 @@ fn draw_terrain_passes(
                 crate::data::HeightmapFormat::R32Float => 1,
             },
             grid_size: terrain.grid_size.to_array(),
-            _grid_pad: [0, 0],
+            hole_mask_words_per_slot: storage.hole_mask_words_per_slot(),
+            _frame_pad: 0,
         };
         let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
@@ -393,6 +394,18 @@ fn draw_terrain_passes(
             );
             continue;
         };
+        // The hole-mask buffer is allocated alongside the slot map
+        // by the upload system. The BGL binding 8 declaration is a
+        // hard requirement (read_only storage with no fallback);
+        // skip the terrain when it has not been built yet — the
+        // following frame will catch the next ensure call.
+        let Some(hole_mask_buf) = storage.hole_mask_buffer() else {
+            tracing::trace!(
+                "terrain render: hole mask buffer not ready for terrain {terrain_entity:?}; \
+                 skipping",
+            );
+            continue;
+        };
         let texture_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("acacia.terrain.texture_bg"),
             layout: &resources.texture_bgl,
@@ -428,6 +441,10 @@ fn draw_terrain_passes(
                 wgpu::BindGroupEntry {
                     binding: 7,
                     resource: slot_map_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: hole_mask_buf.as_entire_binding(),
                 },
             ],
         });

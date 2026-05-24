@@ -34,6 +34,15 @@
 @group(2) @binding(4) var layer_albedo: texture_2d_array<f32>;
 @group(2) @binding(5) var layer_normal: texture_2d_array<f32>;
 @group(2) @binding(6) var layer_samp: sampler;
+// Packed hole-mask bits for every resident tile slot. Per-tile word
+// range is `[slot * frame.hole_mask_words_per_slot ..
+// (slot + 1) * frame.hole_mask_words_per_slot)`. Bit
+// `vy * resolution + vx` set means vertex `(vx, vy)` is a hole; a
+// cell with any hole corner is discarded. Always allocated by
+// `TerrainGpuStorage::ensure_hole_mask_buffer` so the binding is
+// never empty — a terrain with no authored holes uses an all-zeros
+// buffer and pays only the bit-test cost.
+@group(2) @binding(8) var<storage, read> hole_mask_buffer: array<u32>;
 
 struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
@@ -127,6 +136,73 @@ fn fragment_tile_loaded(world_xz: vec2<f32>) -> bool {
     return tile_slot_map[map_index] != SLOT_MAP_UNLOADED;
 }
 
+// Read a single bit from the packed hole-mask buffer.
+// `tile_slot` is the heightmap array-layer slot for the fragment's
+// tile (from `tile_slot_map`); `vx` / `vy` are the per-tile vertex
+// coordinates of the bit to test. The bit layout mirrors
+// `crate::hole_mask::HoleMask`: vertex linear index
+// `vy * resolution + vx`, word `index / 32`, bit `index % 32`. The
+// per-slot base offset is `slot * frame.hole_mask_words_per_slot`,
+// so the absolute word index is
+// `slot * words_per_slot + linear_index / 32`. Out-of-range
+// coordinates (vx or vy >= resolution) return false so the caller
+// never reads past the slot's word range.
+fn fragment_vertex_is_hole(tile_slot: u32, vx: u32, vy: u32, resolution: u32) -> bool {
+    if (vx >= resolution || vy >= resolution) {
+        return false;
+    }
+    let linear = vy * resolution + vx;
+    let word_index = linear / 32u;
+    let bit_index = linear % 32u;
+    let base = tile_slot * frame.hole_mask_words_per_slot;
+    let word = hole_mask_buffer[base + word_index];
+    return ((word >> bit_index) & 1u) == 1u;
+}
+
+// True when the fragment at `world_xz` lies on a hole cell. The
+// fragment's enclosing cell has corners at vertices
+// (floor(uv * (res - 1)) + {0,1}, floor(uv * (res - 1)) + {0,1});
+// any corner flagged as a hole discards the whole cell, mirroring
+// the physics layer's "hole vertex -> HOLE_SENTINEL_HEIGHT" rule
+// (see `crate::physics::HOLE_SENTINEL_HEIGHT`). Returns false for
+// fragments outside the loaded terrain footprint so the caller
+// renders the existing OOB fallback rather than discarding.
+fn fragment_is_hole(world_xz: vec2<f32>) -> bool {
+    let lookup = lookup_tile(world_xz);
+    let gw = i32(frame.grid_size.x);
+    let gh = i32(frame.grid_size.y);
+    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
+        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
+        return false;
+    }
+    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
+    let slot = tile_slot_map[map_index];
+    if (slot == SLOT_MAP_UNLOADED) {
+        return false;
+    }
+    if (frame.hole_mask_words_per_slot == 0u) {
+        return false;
+    }
+    // textureDimensions on the heightmap array gives the per-tile
+    // vertex resolution. The per-cell resolution is one less, so
+    // `floor(tile_uv * (resolution - 1))` is the cell's lower-left
+    // vertex coord. Clamp to `resolution - 2` so the upper-right
+    // corner stays within the grid even for the edge fragment.
+    let resolution = textureDimensions(heightmap_tex).x;
+    if (resolution < 2u) {
+        return false;
+    }
+    let cells = f32(resolution - 1u);
+    let vx_f = floor(lookup.tile_uv.x * cells);
+    let vy_f = floor(lookup.tile_uv.y * cells);
+    let vx = clamp(u32(max(vx_f, 0.0)), 0u, resolution - 2u);
+    let vy = clamp(u32(max(vy_f, 0.0)), 0u, resolution - 2u);
+    return fragment_vertex_is_hole(slot, vx, vy, resolution)
+        || fragment_vertex_is_hole(slot, vx + 1u, vy, resolution)
+        || fragment_vertex_is_hole(slot, vx, vy + 1u, resolution)
+        || fragment_vertex_is_hole(slot, vx + 1u, vy + 1u, resolution);
+}
+
 // World-space surface normal at `world_xz`, computed from the
 // heightmap central-difference gradient. Spec §5 "Normal
 // Computation"; mirrors `crate::query::sample_normal_central_difference`
@@ -159,11 +235,19 @@ fn compute_world_normal(world_xz: vec2<f32>, texel_size: f32) -> vec3<f32> {
 
 @fragment
 fn fs_main(in: VertexOutput) -> GBufferOutput {
+    let world_xz = in.world_position.xz;
+    // Hole discard (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`). A
+    // fragment lands on a hole when any of its enclosing cell's four
+    // vertices is flagged in the per-tile hole mask. Discard exits
+    // the fragment before any further sampling so the gpu does not
+    // pay for layer blending on a pixel we are about to throw away.
+    if (fragment_is_hole(world_xz)) {
+        discard;
+    }
     // World-space surface normal from the heightmap central-difference
     // gradient (spec §5). Falls back to `+Y` for fragments outside
     // the loaded terrain footprint, matching `sample_normal_world_xz`
     // on the CPU side.
-    let world_xz = in.world_position.xz;
     var world_normal: vec3<f32>;
     if (fragment_tile_loaded(world_xz)) {
         // `textureDimensions` on `texture_2d_array<f32>` returns the

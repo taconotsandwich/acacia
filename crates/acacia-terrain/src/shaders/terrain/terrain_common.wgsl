@@ -25,6 +25,13 @@
 //                                      each entry is the heightmap array-layer
 //                                      slot for tile (idx % grid_w, idx / grid_w),
 //                                      or SLOT_MAP_UNLOADED for unloaded tiles)
+//   Group 2 binding 8 : hole-mask buffer (array<u32>, length =
+//                                         tile_capacity * hole_mask_words_per_slot;
+//                                         packed per-vertex hole bits, row-major
+//                                         within each tile slot. Bit i for vertex
+//                                         (i % res, i / res) is the high-order
+//                                         bit when set. Fragment-only — vertex
+//                                         displacement does not consume this.)
 //
 // The exact group/binding numbers are mirrored in `pipeline.rs` so a
 // drift in either file causes the shader_parse test to fail.
@@ -51,7 +58,12 @@ struct TerrainFrameUniform {
     // bounds-checks `tile_coord = floor((world_xz - origin) /
     // tile_world_size)` against this before indexing the slot map.
     grid_size: vec2<u32>,
-    _grid_pad: vec2<u32>,
+    // Number of u32 words in the hole-mask storage buffer per tile
+    // slot. Equal to `ceil(heightmap_resolution^2 / 32)`. The
+    // fragment shader uses `slot * hole_mask_words_per_slot` as the
+    // base offset for the tile's hole bits.
+    hole_mask_words_per_slot: u32,
+    _frame_pad: u32,
 };
 
 // Sentinel value in the slot map for "no tile loaded here". The
@@ -125,5 +137,8 @@ fn snap_to_grid_2(v: vec2<f32>, cell_scale: f32) -> vec2<f32> {
 // NOTE: the hole-mask read helper is intentionally NOT a function.
 // WGSL function arguments cannot take `ptr<storage, ..., read>` (naga
 // rejects this with InvalidArgumentPointerSpace). The fragment shader
-// inlines the bit check at the use site once slice 5b wires the
-// hole-mask buffer binding and adds `discard` support.
+// inlines the bit check at the use site against the `hole_mask_buffer`
+// binding (group 2 binding 8). The bit-packing layout mirrors
+// `crate::hole_mask::HoleMask`: vertex `(vx, vy)` -> linear index
+// `vy * resolution + vx`, word `index / 32`, bit `index % 32`. The
+// per-slot base offset is `slot * frame.hole_mask_words_per_slot`.
