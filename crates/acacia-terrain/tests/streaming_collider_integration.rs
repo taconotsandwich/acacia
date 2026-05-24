@@ -65,6 +65,7 @@ fn register_components(world: &mut World) {
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider>("Collider");
+    world.register_component::<acacia_ecs::transform::LocalTransform>("LocalTransform");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
 }

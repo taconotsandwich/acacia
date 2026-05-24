@@ -6,6 +6,7 @@
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
+use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics::Collider;
@@ -22,6 +23,7 @@ fn register_components(world: &mut World) {
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider>("Collider");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+    world.register_component::<LocalTransform>("LocalTransform");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
 }
@@ -136,11 +138,7 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
         .get_component::<Children>(b)
         .map(|c| {
             c.0.iter()
-                .filter_map(|child| {
-                    world
-                        .get_component::<TerrainTile>(*child)
-                        .map(|t| t.coord)
-                })
+                .filter_map(|child| world.get_component::<TerrainTile>(*child).map(|t| t.coord))
                 .collect()
         })
         .unwrap_or_default();
@@ -165,15 +163,36 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
             .get_component::<Children>(parent)
             .map(|c| {
                 c.0.iter()
-                    .filter(|child| {
-                        world.get_component::<TerrainCollider>(**child).is_some()
-                    })
+                    .filter(|child| world.get_component::<TerrainCollider>(**child).is_some())
                     .count() as u32
             })
             .unwrap_or(0)
     };
     assert_eq!(collider_count(a), 4, "A should have 4 colliders");
     assert_eq!(collider_count(b), 4, "B should have 4 colliders");
+
+    // Each tile entity should also have a LocalTransform whose
+    // position matches `world_origin + (tile_coord * tile_world_size)`.
+    // Terrain A is at world (0, 0); tile (1, 0) sits at world
+    // (64, 0, 0). Terrain B is at world (1000, 1000); its tile
+    // (1, 0) sits at world (1064, 0, 1000).
+    let find_transform_for = |parent: Entity, coord: UVec2| -> Option<LocalTransform> {
+        world
+            .get_component::<Children>(parent)?
+            .0
+            .iter()
+            .find_map(|child| {
+                let tile = world.get_component::<TerrainTile>(*child)?;
+                if tile.coord != coord {
+                    return None;
+                }
+                world.get_component::<LocalTransform>(*child).copied()
+            })
+    };
+    let a_10 = find_transform_for(a, UVec2::new(1, 0)).expect("A tile (1, 0) has transform");
+    assert_eq!(a_10.position, Vec3::new(64.0, 0.0, 0.0));
+    let b_10 = find_transform_for(b, UVec2::new(1, 0)).expect("B tile (1, 0) has transform");
+    assert_eq!(b_10.position, Vec3::new(1064.0, 0.0, 1000.0));
 }
 
 /// Spawn a terrain, transition tiles to Active, then despawn the

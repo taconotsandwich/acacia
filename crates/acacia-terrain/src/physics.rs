@@ -32,10 +32,11 @@
 //! `all_holes_produces_all_sentinel_heights_without_panic` test.
 
 use acacia_core::Entity;
+use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::world::World;
 use acacia_ecs::Component;
 use acacia_physics::Collider;
-use glam::{UVec2, Vec3};
+use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Terrain, TerrainTile, TileState};
@@ -148,7 +149,13 @@ struct ColliderAction {
 }
 
 enum ColliderActionKind {
-    Insert(Collider),
+    /// New collider plus the tile's world-space XZ origin (the
+    /// `(0, 0)` corner of its heightfield), used to position the
+    /// `LocalTransform` so Rapier sees the tile at the right
+    /// world location. Without the transform every tile collider
+    /// would sit at world origin — fine for a 1-tile terrain, broken
+    /// for anything else.
+    Insert(Collider, Vec3),
     Remove,
 }
 
@@ -166,10 +173,10 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
             let has_marker = world.get_component::<TerrainCollider>(*entity).is_some();
             let should_have_collider = tile.state == TileState::Active;
             if should_have_collider && !has_marker {
-                if let Some(collider) = build_collider_for_tile(world, *entity, tile) {
+                if let Some((collider, origin)) = build_collider_for_tile(world, *entity, tile) {
                     work.push(ColliderAction {
                         entity: *entity,
-                        kind: ColliderActionKind::Insert(collider),
+                        kind: ColliderActionKind::Insert(collider, origin),
                     });
                 }
             } else if !should_have_collider && has_marker {
@@ -187,7 +194,7 @@ fn build_collider_for_tile(
     world: &World,
     tile_entity: Entity,
     tile: &TerrainTile,
-) -> Option<Collider> {
+) -> Option<(Collider, Vec3)> {
     // Walk up to the parent Terrain to get tile_world_size + format.
     let parent_entity = world
         .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
@@ -195,8 +202,15 @@ fn build_collider_for_tile(
     let terrain = world.get_component::<Terrain>(parent_entity)?;
     let terrain_data = terrain.terrain_data.get()?;
     let tile_data = tile.tile_data.as_ref().and_then(|h| h.get())?;
-    let _ = (tile, terrain);
-    Some(create_terrain_collider_from_arcs(&tile_data, &terrain_data))
+    let world_origin = terrain.world_origin_xz;
+    let tile_world_size = terrain.tile_world_size;
+    let collider = create_terrain_collider_from_arcs(&tile_data, &terrain_data);
+    // Position the tile entity at its world-space `(0, 0)` corner
+    // plus the parent terrain's `world_origin_xz`. Rapier's
+    // `HeightField` is sized to one tile, so this LocalTransform
+    // is what places it correctly in the physics world.
+    let origin = tile_collider_origin(tile.coord, tile_world_size, world_origin);
+    Some((collider, origin))
 }
 
 fn create_terrain_collider_from_arcs(
@@ -213,13 +227,26 @@ fn create_terrain_collider_from_arcs(
 
 fn apply_collider_action(world: &mut World, action: ColliderAction) {
     match action.kind {
-        ColliderActionKind::Insert(collider) => {
+        ColliderActionKind::Insert(collider, origin) => {
             world.add_component(action.entity, collider);
+            world.add_component(
+                action.entity,
+                LocalTransform {
+                    position: origin,
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+            );
             world.add_component(action.entity, TerrainCollider);
         }
         ColliderActionKind::Remove => {
             let _ = world.remove_component::<Collider>(action.entity);
             let _ = world.remove_component::<TerrainCollider>(action.entity);
+            // LocalTransform stays — it's a generic position
+            // component the scene system may have wired elsewhere.
+            // Removing it would risk breaking tile entities that
+            // serve other purposes after they leave the Active
+            // state.
         }
     }
 }
