@@ -15,31 +15,6 @@ public class UiApiValidationTests
     }
 
     [Fact]
-    public void Element_RejectsInvalidHandleAndStringsBeforeFfi()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Element(0));
-
-        var element = new Element(1);
-        Assert.Throws<ArgumentNullException>(() => element.TextContent = null!);
-        Assert.Throws<ArgumentException>(() => element.SetAttribute("", "value"));
-        Assert.Throws<ArgumentNullException>(() => element.SetAttribute("data-id", null!));
-        Assert.Throws<ArgumentException>(() => element.GetAttribute(" "));
-        Assert.Throws<ArgumentException>(() => element.AddClass(""));
-        Assert.Throws<ArgumentException>(() => element.RemoveClass(" "));
-        Assert.Throws<ArgumentException>(() => element.HasClass(""));
-    }
-
-    [Fact]
-    public void ElementStyle_RejectsInvalidPropertiesBeforeFfi()
-    {
-        var style = new Element(1).Style;
-
-        Assert.Throws<ArgumentException>(() => style.GetProperty(""));
-        Assert.Throws<ArgumentException>(() => style.SetProperty(" ", "block"));
-        Assert.Throws<ArgumentException>(() => style[" "] = null);
-    }
-
-    [Fact]
     public void UICanvas_RejectsInvalidValuesBeforeFfi()
     {
         Assert.Throws<ArgumentException>(

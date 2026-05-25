@@ -107,6 +107,15 @@ fn css_extraction_from_style_tag() {
 }
 
 #[test]
+fn document_loader_accepts_html_and_uxml_extensions() {
+    use acacia_loader::loader::AssetLoader;
+
+    let loader = UIDocumentLoader;
+
+    assert_eq!(loader.extensions(), &["html", "uxml"]);
+}
+
+#[test]
 fn plugin_registers_resources() {
     let mut app = App::new();
     app.add_plugin(UiPlugin);

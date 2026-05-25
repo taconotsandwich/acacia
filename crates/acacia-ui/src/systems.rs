@@ -153,7 +153,7 @@ fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
     state.geometry_cache.clear();
 }
 
-fn build_canvas_state_from_doc(
+pub fn build_canvas_state_from_doc(
     doc: &crate::document::UIDocument,
     mode: crate::canvas::RenderMode,
     sort_order: i32,

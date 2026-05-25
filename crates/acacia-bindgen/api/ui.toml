@@ -73,6 +73,16 @@ params = [
 doc = "Remove the UICanvas component from an entity."
 
 [[functions]]
+name = "acacia_ui_canvas_set_markup"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "markup_ptr", type = "*const u8" },
+    { name = "markup_len", type = "i32" },
+]
+doc = "Replace a canvas document with UTF-8 UI markup."
+
+[[functions]]
 name = "acacia_ui_query"
 returns = "StatusCode"
 params = [

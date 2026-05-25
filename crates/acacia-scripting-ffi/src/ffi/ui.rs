@@ -165,6 +165,31 @@ fn sync_class_attribute(node: &mut acacia_ui::DomNode) {
     }
 }
 
+fn push_ui_event(
+    event_queue: *mut acacia_ui::UiEventQueue,
+    event_type: acacia_ui::UiEventType,
+    canvas: acacia_core::Entity,
+    dom_index: u32,
+    position: [f32; 2],
+    delta: [f32; 2],
+    button: u8,
+) {
+    if event_queue.is_null() {
+        return;
+    }
+
+    unsafe {
+        (*event_queue).push(acacia_ui::UiEvent {
+            event_type,
+            canvas,
+            dom_index,
+            position,
+            delta,
+            button,
+        });
+    }
+}
+
 /// Read a UTF-8 string from a raw pointer + length.
 ///
 /// Returns `None` and sets the last error on failure.
@@ -396,6 +421,92 @@ pub unsafe extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCod
             set_last_error("entity has no UICanvas");
             StatusCode::ComponentNotFound
         }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `markup_ptr` must point to `markup_len` bytes of valid UTF-8 markup.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
+    entity: FfiEntity,
+    markup_ptr: *const u8,
+    markup_len: i32,
+) -> StatusCode {
+    let markup = match unsafe { read_str(markup_ptr, markup_len) } {
+        Some(s) => s,
+        None => return StatusCode::InvalidArgument,
+    };
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        let Some(canvas) = world.get_component::<acacia_ui::UICanvas>(e) else {
+            set_last_error("entity does not have a UICanvas");
+            return StatusCode::ComponentNotFound;
+        };
+
+        let mode = canvas.mode;
+        let sort_order = canvas.sort_order;
+        let target_camera = canvas.target_camera;
+        let pixels_per_unit = canvas.pixels_per_unit;
+        let world_size = canvas.world_size;
+        let depth_test = canvas.depth_test;
+        let face_camera = canvas.face_camera;
+
+        let doc = acacia_ui::parse_ui_document(&markup);
+        let new_state = acacia_ui::systems::build_canvas_state_from_doc(
+            &doc,
+            mode,
+            sort_order,
+            target_camera,
+            pixels_per_unit,
+            world_size,
+            depth_test,
+            face_camera,
+        );
+
+        let event_queue_ptr = world
+            .get_resource_mut::<acacia_ui::UiEventQueue>()
+            .map(|queue| queue as *mut acacia_ui::UiEventQueue)
+            .unwrap_or(std::ptr::null_mut());
+        let store = match world.get_resource_mut::<acacia_ui::UiDocumentStore>() {
+            Some(s) => s,
+            None => {
+                set_last_error("UiDocumentStore resource not found");
+                return StatusCode::InternalError;
+            }
+        };
+
+        if let Some(old_state) = store.remove(e) {
+            push_ui_event(
+                event_queue_ptr,
+                acacia_ui::UiEventType::Unmounted,
+                e,
+                old_state.dom.root,
+                [0.0, 0.0],
+                [0.0, 0.0],
+                0,
+            );
+        }
+
+        let root = new_state.dom.root;
+        store.insert(e, new_state);
+        push_ui_event(
+            event_queue_ptr,
+            acacia_ui::UiEventType::Mounted,
+            e,
+            root,
+            [0.0, 0.0],
+            [0.0, 0.0],
+            0,
+        );
+        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {
@@ -1524,6 +1635,43 @@ mod tests {
         let ffi_e = FfiEntity::from(e);
         let status = unsafe { acacia_ui_canvas_remove(ffi_e) };
         assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn canvas_set_markup_replaces_dom_and_queues_lifecycle_events() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let (ffi_e, _) = setup_with_canvas(&mut world);
+        let markup = br#"<Panel><Button id="save">Save</Button></Panel>"#;
+        let status =
+            unsafe { acacia_ui_canvas_set_markup(ffi_e, markup.as_ptr(), markup.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let selector = b"#save";
+        let mut handle: u64 = 0;
+        let status = unsafe {
+            acacia_ui_query(ffi_e, selector.as_ptr(), selector.len() as i32, &mut handle)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_ne!(handle, 0);
+
+        let mut out = [FfiUiEvent {
+            event_type: 0,
+            canvas_entity: 0,
+            element_handle: 0,
+            x: 0.0,
+            y: 0.0,
+            dx: 0.0,
+            dy: 0.0,
+            button: 0,
+        }; 4];
+        let count = unsafe { acacia_ui_events_read(out.as_mut_ptr(), out.len() as i32) };
+        assert_eq!(count, 2);
+        assert_eq!(out[0].event_type, acacia_ui::UiEventType::Unmounted as u8);
+        assert_eq!(out[1].event_type, acacia_ui::UiEventType::Mounted as u8);
 
         clear_world_ptr();
     }

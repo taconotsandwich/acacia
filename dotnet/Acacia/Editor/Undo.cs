@@ -1,8 +1,8 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Scene;
-using Acacia.Editor.UI;
 using Acacia.Engine;
+using Acacia.UI;
 
 namespace Acacia.Editor.Undo;
 
@@ -195,7 +195,7 @@ public sealed record SetAssetLabelsOperation(
 
 public sealed record SetUiTextOperation(
     string Label,
-    UiElementRef Element,
+    VisualElement Element,
     string PreviousText,
     string NewText) : EditorOperation(Label)
 {
@@ -204,7 +204,7 @@ public sealed record SetUiTextOperation(
 
 public sealed record SetUiAttributeOperation(
     string Label,
-    UiElementRef Element,
+    VisualElement Element,
     string Name,
     string? PreviousValue,
     string? NewValue) : EditorOperation(Label)
@@ -214,7 +214,7 @@ public sealed record SetUiAttributeOperation(
 
 public sealed record SetUiStyleOperation(
     string Label,
-    UiElementRef Element,
+    VisualElement Element,
     string Property,
     string? PreviousValue,
     string? NewValue) : EditorOperation(Label)
@@ -224,7 +224,7 @@ public sealed record SetUiStyleOperation(
 
 public sealed record AddUiClassOperation(
     string Label,
-    UiElementRef Element,
+    VisualElement Element,
     string ClassName) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.AddUiClass;
@@ -232,7 +232,7 @@ public sealed record AddUiClassOperation(
 
 public sealed record RemoveUiClassOperation(
     string Label,
-    UiElementRef Element,
+    VisualElement Element,
     string ClassName) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.RemoveUiClass;

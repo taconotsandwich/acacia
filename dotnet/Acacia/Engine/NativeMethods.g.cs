@@ -2892,6 +2892,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_ui_canvas_remove(Entity entity);
 
+    /// <summary>Replace a canvas document with UTF-8 UI markup.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_ui_canvas_set_markup(Entity entity, IntPtr markup_ptr, int markup_len);
+
     /// <summary>Query the UI DOM of a canvas by CSS selector. Returns an opaque element handle.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_ui_query(Entity entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle);

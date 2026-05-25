@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-/// <summary>Provides a typed event system for sending and reading struct-based events each frame.</summary>
+/// <summary>Provides a typed event system for sending and reading events each frame.</summary>
 public static class Events
 {
     private static readonly List<Action> _swapActions = new();
@@ -12,15 +12,15 @@ public static class Events
     /// Queues a broadcast event. It is not visible immediately; it becomes readable and is dispatched
     /// to <see cref="IHandle{TEvent}"/> implementations when the engine swaps event buffers.
     /// </summary>
-    /// <typeparam name="T">The event struct type.</typeparam>
+    /// <typeparam name="T">The event type.</typeparam>
     /// <param name="value">The event data to send.</param>
-    public static void Send<T>(T value) where T : struct
+    public static void Send<T>(T value)
     {
         RegisterType<T>();
         EventBus<T>.Send(value);
     }
 
-    public static void SendTo<T>(Node target, T value) where T : struct
+    public static void SendTo<T>(Node target, T value)
     {
         if (!target.IsAlive)
             throw new InvalidEntityException(
@@ -31,7 +31,7 @@ public static class Events
         EventBus<T>.SendTo(target, value);
     }
 
-    public static void SendTo<T>(AcaciaScript target, T value) where T : struct
+    public static void SendTo<T>(AcaciaScript target, T value)
     {
         ArgumentNullException.ThrowIfNull(target);
         RegisterType<T>();
@@ -39,11 +39,11 @@ public static class Events
     }
 
     /// <summary>Returns events of type <typeparamref name="T"/> from the last completed event-buffer swap.</summary>
-    /// <typeparam name="T">The event struct type.</typeparam>
+    /// <typeparam name="T">The event type.</typeparam>
     /// <returns>A read-only stream of events from the previous frame.</returns>
-    public static EventStream<T> Read<T>() where T : struct => EventBus<T>.Read();
+    public static EventStream<T> Read<T>() => EventBus<T>.Read();
 
-    public static int Read<T>(Span<T> buffer) where T : struct => EventBus<T>.CopyTo(buffer);
+    public static int Read<T>(Span<T> buffer) => EventBus<T>.CopyTo(buffer);
 
     internal static void Track(AcaciaScript script)
     {
@@ -66,7 +66,7 @@ public static class Events
             action();
     }
 
-    internal static void Dispatch<T>(IReadOnlyList<T> events) where T : struct
+    internal static void Dispatch<T>(IReadOnlyList<T> events)
     {
         if (events.Count == 0)
             return;
@@ -102,12 +102,12 @@ public static class Events
         ManagedComponentStore.ClearForTests();
     }
 
-    private static class EventTypeSlot<T> where T : struct
+    private static class EventTypeSlot<T>
     {
         internal static int Generation;
     }
 
-    private static void RegisterType<T>() where T : struct
+    private static void RegisterType<T>()
     {
         lock (_gate)
         {

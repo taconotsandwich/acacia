@@ -17,7 +17,7 @@ pub use canvas_state::{
     UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
 };
 pub use document::UIDocument;
-pub use document_loader::UIDocumentLoader;
+pub use document_loader::{parse_ui_document, UIDocumentLoader};
 pub use dom::{DomNode, DomTree};
 pub use html_parser::parse_html;
 pub use plugin::UiPlugin;

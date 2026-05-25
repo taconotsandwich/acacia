@@ -59,7 +59,7 @@ namespace Acacia.Engine
     public interface IOnDestroy { void OnDestroy(); }
     public interface IOnEnable { void OnEnable(); }
     public interface IOnDisable { void OnDisable(); }
-    public interface IHandle<TEvent> where TEvent : struct { void Handle(TEvent e); }
+    public interface IHandle<TEvent> { void Handle(TEvent e); }
 }
 ";
 

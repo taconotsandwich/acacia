@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine;
+using Acacia.UI;
 
 namespace Acacia.Editor.Viewports;
 
@@ -93,7 +94,7 @@ public abstract class EditorOverlay
     {
     }
 
-    public abstract void OnGUI(SceneGuiContext context);
+    public abstract VisualElement CreateOverlay(SceneGuiContext context);
 }
 
 /// <summary>Base class for editor gizmo and scene-handle tools.</summary>

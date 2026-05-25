@@ -17,6 +17,8 @@ internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport transport;
     private readonly ManagedAssetExtensionRegistry managedAssetExtensions = new();
+    private readonly ManagedEditorUiHost editorUi = new();
+    private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly NativeEditorHostEntityMap entities = new();
 
     public NativeEditorHost(IEditorHostTransport transport)
@@ -29,6 +31,16 @@ internal sealed class NativeEditorHost : IEditorHost
         if (managedAssetExtensions.TryDispatch(request, out var managedResponse))
         {
             return managedResponse;
+        }
+
+        if (editorUi.TryDispatch(request, out var editorUiResponse))
+        {
+            return editorUiResponse;
+        }
+
+        if (editorWindows.TryDispatch(request, out var editorWindowResponse))
+        {
+            return editorWindowResponse;
         }
 
         if (request.Api == "Acacia.Editor.Assets.EditorAssets.Import"

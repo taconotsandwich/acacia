@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Acacia.UI;
 
 namespace Acacia.Engine;
 
@@ -20,6 +21,8 @@ public enum RenderMode : byte
 /// </summary>
 public sealed class UICanvas : Component
 {
+    private UiPanel? panel;
+
     internal UICanvas(EntityRef entity)
     {
         Entity = entity;
@@ -60,6 +63,8 @@ public sealed class UICanvas : Component
         }
         return new UICanvas(entity);
     }
+
+    public UiPanel Panel => panel ??= UiPanel.ForCanvas(Entity);
 
     /// <summary>Remove the UICanvas component from an entity.</summary>
     public static void Remove(EntityRef entity)
