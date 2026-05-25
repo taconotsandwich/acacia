@@ -42,7 +42,7 @@ use crate::stored::{
     StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
 };
 use crate::tile_loader::MAX_RESOLUTION;
-use crate::MAX_GRID_AXIS;
+use crate::{is_power_of_two_plus_one_resolution, MAX_GRID_AXIS};
 
 /// File-name suffix that marks a directory as a terrain composite
 /// asset (spec §9.1).
@@ -187,9 +187,8 @@ impl TerrainDataLoader {
                 path.display(),
             )));
         }
-        let metadata = std::fs::metadata(path).map_err(|e| {
-            AssetError::NotFound(format!("cannot stat `{}`: {e}", path.display()))
-        })?;
+        let metadata = std::fs::metadata(path)
+            .map_err(|e| AssetError::NotFound(format!("cannot stat `{}`: {e}", path.display())))?;
         if !metadata.is_dir() {
             return Err(AssetError::NotFound(format!(
                 "directory composite path is not a directory: {}",
@@ -295,6 +294,12 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
                 "{label} must be in 1..={MAX_RESOLUTION}, got {res}",
             )));
         }
+    }
+    if !is_power_of_two_plus_one_resolution(header.heightmap_resolution) {
+        return Err(fail(format!(
+            "heightmap_resolution must be a power of two plus one, got {}",
+            header.heightmap_resolution
+        )));
     }
     // `collision_resolution = 0` means "auto" — the physics layer
     // resolves it at collider-build time. Any positive value must
@@ -741,6 +746,19 @@ mod tests {
             .expect_err("invalid heightmap resolution must fail");
             assert!(matches!(err, AssetError::Deserialize(_)));
         }
+    }
+
+    #[test]
+    fn loader_rejects_heightmap_resolution_not_power_of_two_plus_one() {
+        let mut header = header_fixture();
+        header.heightmap_resolution = 512;
+        let err = load(&StoredTerrainData {
+            terrain: header,
+            layers: Vec::new(),
+            physics: physics_fixture(),
+        })
+        .expect_err("non power-of-two-plus-one heightmap resolution must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
     }
 
     #[test]

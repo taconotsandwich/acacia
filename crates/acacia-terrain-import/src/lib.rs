@@ -14,7 +14,9 @@
 //!   sources are promoted to 16-bit (`v * 257` so `0` -> `0`,
 //!   `255` -> `65_535`). RGB(A) sources read the red channel only;
 //!   this matches the convention used by every standard heightmap
-//!   editor (World Machine, Gaea, Krita's terrain plugins).
+//!   editor (World Machine, Gaea, Krita's terrain plugins). `R32Float`
+//!   output stores absolute `f32` heights; use an explicit R32 range
+//!   when importing normalized source images.
 //! - **Splatmap**: RGBA8 — each channel is one material layer weight.
 //!   The runtime renormalises across channels per pixel so input
 //!   sums other than 255 are accepted.
@@ -27,7 +29,8 @@ use std::path::Path;
 
 use acacia_terrain::tile_loader::encode_tile;
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, HoleMaskOutOfBounds, TerrainTileData, TileBlobError, MAX_RESOLUTION,
+    is_power_of_two_plus_one_resolution, HeightmapFormat, HoleMask, HoleMaskOutOfBounds,
+    TerrainTileData, TileBlobError, MAX_RESOLUTION,
 };
 use glam::UVec2;
 use image::{DynamicImage, GenericImageView};
@@ -55,6 +58,12 @@ pub enum ImportError {
     ResolutionTooLarge(u32),
     #[error("resolution {0} is zero or below the minimum (2)")]
     ResolutionTooSmall(u32),
+    #[error("heightmap resolution {0} must be a power of two plus one")]
+    ResolutionNotPowerOfTwoPlusOne(u32),
+    #[error(
+        "--r32-min-height and --r32-max-height must be finite with max >= min (got {min}..{max})"
+    )]
+    InvalidR32HeightRange { min: f32, max: f32 },
     #[error("splatmap chunk index {index} exceeds the 4-chunk maximum")]
     TooManySplatmaps { index: usize },
     #[error("encode failed: {0}")]
@@ -81,6 +90,11 @@ pub enum ImportError {
 /// the target [`HeightmapFormat`]. Read from the red channel for any
 /// RGB(A) source; promote 8-bit sources to 16-bit via `v * 257`.
 ///
+/// For [`HeightmapFormat::R32Float`], the converted 16-bit source
+/// values are written as absolute `f32` heights. Use
+/// [`encode_heightmap_image_with_r32_range`] when the source image is
+/// normalized and needs an explicit metres range.
+///
 /// `resolution` is checked against the image's `(width, height)`;
 /// non-square or mismatched inputs are rejected.
 pub fn encode_heightmap_image(
@@ -88,7 +102,25 @@ pub fn encode_heightmap_image(
     resolution: u32,
     format: HeightmapFormat,
 ) -> Result<Vec<u8>, ImportError> {
+    encode_heightmap_image_with_r32_range(image, resolution, format, None)
+}
+
+/// Convert a heightmap image, optionally mapping `R32Float` source
+/// luminance from `[0, 65535]` into the provided absolute-height
+/// range. The range is ignored for [`HeightmapFormat::R16Unorm`],
+/// where runtime sampling applies [`TerrainData::height_range`].
+///
+/// [`TerrainData::height_range`]: acacia_terrain::TerrainData::height_range
+pub fn encode_heightmap_image_with_r32_range(
+    image: &DynamicImage,
+    resolution: u32,
+    format: HeightmapFormat,
+    r32_height_range: Option<(f32, f32)>,
+) -> Result<Vec<u8>, ImportError> {
     check_resolution("heightmap", image, resolution)?;
+    if format == HeightmapFormat::R32Float {
+        validate_r32_height_range(r32_height_range)?;
+    }
 
     let pixel_count = (resolution as usize) * (resolution as usize);
     match format {
@@ -107,8 +139,12 @@ pub fn encode_heightmap_image(
             let mut out = Vec::with_capacity(pixel_count * 4);
             let luma16 = image.to_luma16();
             for px in luma16.pixels() {
-                let normalised = (px[0] as f32) / 65_535.0;
-                out.extend_from_slice(&normalised.to_le_bytes());
+                let source = px[0] as f32;
+                let height = match r32_height_range {
+                    Some((min, max)) => min + (source / 65_535.0) * (max - min),
+                    None => source,
+                };
+                out.extend_from_slice(&height.to_le_bytes());
             }
             Ok(out)
         }
@@ -177,8 +213,16 @@ pub fn import_tile(input: TileImportInput) -> Result<Vec<u8>, ImportError> {
     if resolution > MAX_RESOLUTION {
         return Err(ImportError::ResolutionTooLarge(resolution));
     }
+    if !is_power_of_two_plus_one_resolution(resolution) {
+        return Err(ImportError::ResolutionNotPowerOfTwoPlusOne(resolution));
+    }
 
-    let heightmap = encode_heightmap_image(&input.heightmap, resolution, input.heightmap_format)?;
+    let heightmap = encode_heightmap_image_with_r32_range(
+        &input.heightmap,
+        resolution,
+        input.heightmap_format,
+        input.r32_height_range,
+    )?;
 
     let mut splatmaps: Vec<Vec<u8>> = Vec::with_capacity(input.splatmaps.len());
     for (i, splat_img) in input.splatmaps.iter().enumerate() {
@@ -227,6 +271,11 @@ pub struct TileImportInput {
     pub coord: UVec2,
     pub resolution: u32,
     pub heightmap_format: HeightmapFormat,
+    /// Optional absolute-height range for `R32Float` image imports.
+    /// When present, source luminance `[0, 65535]` maps to
+    /// `[min, max]`. When absent, source values are written as
+    /// absolute `f32` heights. Ignored for `R16Unorm`.
+    pub r32_height_range: Option<(f32, f32)>,
     pub heightmap: DynamicImage,
     pub splatmaps: Vec<DynamicImage>,
     pub hole_mask: Option<DynamicImage>,
@@ -301,6 +350,16 @@ fn check_resolution(
     Ok(())
 }
 
+fn validate_r32_height_range(range: Option<(f32, f32)>) -> Result<(), ImportError> {
+    let Some((min, max)) = range else {
+        return Ok(());
+    };
+    if !min.is_finite() || !max.is_finite() || max < min {
+        return Err(ImportError::InvalidR32HeightRange { min, max });
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -365,13 +424,29 @@ mod tests {
     }
 
     #[test]
-    fn encode_heightmap_r32float_normalises_to_unit_range() {
-        let img = solid_grayscale16(0xFFFF, 4);
+    fn encode_heightmap_r32float_writes_absolute_source_values() {
+        let img = solid_grayscale16(0xBEEF, 4);
         let bytes = encode_heightmap_image(&img, 4, HeightmapFormat::R32Float).unwrap();
         assert_eq!(bytes.len(), 4 * 4 * 4);
         for chunk in bytes.chunks_exact(4) {
             let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-            assert!((v - 1.0).abs() < 1e-6, "expected 1.0 got {v}");
+            assert!((v - 0xBEEF as f32).abs() < 1e-3, "expected 0xBEEF got {v}");
+        }
+    }
+
+    #[test]
+    fn encode_heightmap_r32float_maps_normalized_source_to_absolute_range() {
+        let img = solid_grayscale16(0xFFFF, 4);
+        let bytes = encode_heightmap_image_with_r32_range(
+            &img,
+            4,
+            HeightmapFormat::R32Float,
+            Some((-10.0, 90.0)),
+        )
+        .unwrap();
+        for chunk in bytes.chunks_exact(4) {
+            let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            assert!((v - 90.0).abs() < 1e-5, "expected 90.0 got {v}");
         }
     }
 
@@ -430,11 +505,12 @@ mod tests {
     fn import_tile_minimal_path_decodes_back() {
         // Build a minimal tile (heightmap only) and verify it
         // round-trips through the runtime decoder.
-        let resolution = 8;
+        let resolution = 9;
         let input = TileImportInput {
             coord: UVec2::new(0, 0),
             resolution,
             heightmap_format: HeightmapFormat::R16Unorm,
+            r32_height_range: None,
             heightmap: solid_grayscale16(0x1234, resolution),
             splatmaps: Vec::new(),
             hole_mask: None,
@@ -443,15 +519,15 @@ mod tests {
         };
         let bytes = import_tile(input).unwrap();
         let tile_data = acacia_terrain::tile_loader::decode_tile(&bytes).unwrap();
-        assert_eq!(tile_data.heightmap.len(), 8 * 8 * 2);
+        assert_eq!(tile_data.heightmap.len(), 9 * 9 * 2);
         assert_eq!(tile_data.splatmaps.len(), 0);
         assert_eq!(tile_data.coord, UVec2::new(0, 0));
-        assert_eq!(tile_data.hole_mask.resolution(), 8);
+        assert_eq!(tile_data.hole_mask.resolution(), 9);
     }
 
     #[test]
     fn import_tile_with_splatmap_and_hole_mask() {
-        let resolution = 4;
+        let resolution = 5;
         let splatmap: RgbaImage = ImageBuffer::from_fn(resolution, resolution, |x, y| {
             // Each pixel a different color so the round-trip is
             // detectable.
@@ -461,6 +537,7 @@ mod tests {
             coord: UVec2::new(3, 7),
             resolution,
             heightmap_format: HeightmapFormat::R16Unorm,
+            r32_height_range: None,
             heightmap: solid_grayscale16(0xABCD, resolution),
             splatmaps: vec![DynamicImage::ImageRgba8(splatmap)],
             hole_mask: Some(solid_grayscale(255, resolution)),
@@ -486,6 +563,7 @@ mod tests {
             coord: UVec2::ZERO,
             resolution: 0,
             heightmap_format: HeightmapFormat::R16Unorm,
+            r32_height_range: None,
             heightmap: solid_grayscale(0, 1),
             splatmaps: Vec::new(),
             hole_mask: None,
@@ -507,6 +585,7 @@ mod tests {
             coord: UVec2::ZERO,
             resolution,
             heightmap_format: HeightmapFormat::R16Unorm,
+            r32_height_range: None,
             heightmap: solid_grayscale(0, 1), // mismatched but never reached
             splatmaps: Vec::new(),
             hole_mask: None,
@@ -516,6 +595,26 @@ mod tests {
         assert!(matches!(
             import_tile(input).unwrap_err(),
             ImportError::ResolutionTooLarge(_)
+        ));
+    }
+
+    #[test]
+    fn import_tile_rejects_non_power_of_two_plus_one_resolution() {
+        let resolution = 8;
+        let input = TileImportInput {
+            coord: UVec2::ZERO,
+            resolution,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            r32_height_range: None,
+            heightmap: solid_grayscale(0, resolution),
+            splatmaps: Vec::new(),
+            hole_mask: None,
+            hole_threshold: 127,
+            detail_density: None,
+        };
+        assert!(matches!(
+            import_tile(input).unwrap_err(),
+            ImportError::ResolutionNotPowerOfTwoPlusOne(8)
         ));
     }
 
@@ -563,12 +662,13 @@ mod tests {
 
     #[test]
     fn import_tile_rejects_more_than_four_splatmaps() {
-        let resolution = 4;
+        let resolution = 5;
         let splat_img = solid_rgba(0, 0, 0, 255, resolution);
         let input = TileImportInput {
             coord: UVec2::ZERO,
             resolution,
             heightmap_format: HeightmapFormat::R16Unorm,
+            r32_height_range: None,
             heightmap: solid_grayscale16(0, resolution),
             splatmaps: vec![
                 splat_img.clone(),

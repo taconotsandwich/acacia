@@ -100,6 +100,8 @@ public sealed class TerrainData
             throw new ArgumentException("height_range min must be strictly less than max");
         if (heightmapResolution <= 0)
             throw new ArgumentException("heightmap_resolution must be positive");
+        if (!IsPowerOfTwoPlusOne(heightmapResolution))
+            throw new ArgumentException("heightmap_resolution must be a power of two plus one");
         if (splatmapResolution <= 0)
             throw new ArgumentException("splatmap_resolution must be positive");
         layers ??= Array.Empty<TerrainLayer>();
@@ -118,5 +120,13 @@ public sealed class TerrainData
             HeightmapFormat = heightmapFormat,
             Layers = layers.ToArray(),
         };
+    }
+
+    private static bool IsPowerOfTwoPlusOne(int resolution)
+    {
+        if (resolution < 2)
+            return false;
+        int minusOne = resolution - 1;
+        return (minusOne & (minusOne - 1)) == 0;
     }
 }

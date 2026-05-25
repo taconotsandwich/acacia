@@ -43,6 +43,14 @@ pub const MAX_GRID_AXIS: u32 = 1024;
 /// `level >= 32` would overflow the shift. The spec defaults to 6.
 pub const MAX_CLIPMAP_LEVELS: u32 = 16;
 
+/// Returns `true` for terrain heightmap resolutions of the form
+/// `2^n + 1`, e.g. 129, 257, 513, or 1025. This is the authored
+/// asset shape required by the spec so neighboring tiles can share
+/// edge vertices exactly.
+pub fn is_power_of_two_plus_one_resolution(resolution: u32) -> bool {
+    resolution >= 2 && (resolution - 1).is_power_of_two()
+}
+
 pub mod authoring;
 pub mod blend;
 pub mod clipmap;

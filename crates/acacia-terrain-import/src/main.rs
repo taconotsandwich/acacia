@@ -65,6 +65,16 @@ struct Cli {
     #[arg(long, value_enum, default_value_t = CliHeightmapFormat::R16Unorm)]
     format: CliHeightmapFormat,
 
+    /// Optional absolute height for source value 0 when importing
+    /// `--format r32-float`. Must be paired with `--r32-max-height`.
+    #[arg(long)]
+    r32_min_height: Option<f32>,
+
+    /// Optional absolute height for source value 65535 when importing
+    /// `--format r32-float`. Must be paired with `--r32-min-height`.
+    #[arg(long)]
+    r32_max_height: Option<f32>,
+
     /// Output `.terrain-tile` blob path.
     #[arg(long, value_name = "PATH")]
     out: PathBuf,
@@ -147,6 +157,7 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
         .as_ref()
         .map(|p| load_image(p, "detail_density"))
         .transpose()?;
+    let r32_height_range = r32_height_range(&cli)?;
 
     if let Some(split) = cli.split {
         // Split-mode: divide every source image into NxN sub-tiles
@@ -183,6 +194,7 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
                 coord: UVec2::new(x, y),
                 resolution: cli.resolution,
                 heightmap_format: cli.format.into(),
+                r32_height_range,
                 heightmap: tile_height,
                 splatmaps: tile_splatmaps,
                 hole_mask: tile_hole,
@@ -205,6 +217,7 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
         coord: UVec2::new(cli.tile_x, cli.tile_y),
         resolution: cli.resolution,
         heightmap_format: cli.format.into(),
+        r32_height_range,
         heightmap,
         splatmaps,
         hole_mask,
@@ -218,6 +231,21 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
         tile_count: 1,
         total_bytes: bytes.len(),
     })
+}
+
+fn r32_height_range(cli: &Cli) -> Result<Option<(f32, f32)>, ImportError> {
+    match (cli.r32_min_height, cli.r32_max_height) {
+        (Some(min), Some(max)) => {
+            if min.is_finite() && max.is_finite() && max >= min {
+                Ok(Some((min, max)))
+            } else {
+                Err(ImportError::InvalidR32HeightRange { min, max })
+            }
+        }
+        (None, None) => Ok(None),
+        (Some(min), None) => Err(ImportError::InvalidR32HeightRange { min, max: f32::NAN }),
+        (None, Some(max)) => Err(ImportError::InvalidR32HeightRange { min: f32::NAN, max }),
+    }
 }
 
 /// Produce the per-tile output path for `--split` mode. Given a

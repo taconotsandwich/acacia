@@ -23,8 +23,6 @@
 //! reuse it. The system batches the release pass at the end so the
 //! slot bookkeeping is consistent with the texture-array state.
 
-use std::collections::HashMap;
-
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::world::World;
@@ -64,9 +62,6 @@ struct UploadPlan {
     /// (terrain_entity, tile_coord) pairs for tiles whose slot
     /// should be released because they are no longer Active.
     releases: Vec<(Entity, UVec2)>,
-    /// Per-tile slot assignments made during planning. The apply
-    /// pass writes these back into each terrain's storage.
-    slot_writes: HashMap<(Entity, UVec2), u32>,
 }
 
 impl UploadPlan {
@@ -81,6 +76,7 @@ struct UploadJob {
     tile_entity: Entity,
     coord: UVec2,
     slot: u32,
+    new_slot: bool,
     dirty_region: Option<TexelRect>,
     heightmap: Vec<u8>,
     /// Optional precomputed mip chain. `heightmap_mips[i]` is mip
@@ -149,16 +145,17 @@ fn build_upload_plan(world: &mut World) -> UploadPlan {
 }
 
 fn schedule_upload(
-    world: &World,
+    world: &mut World,
     plan: &mut UploadPlan,
     terrain_entity: Entity,
     tile_entity: Entity,
     tile: &TerrainTile,
 ) {
-    let Some(terrain) = world.get_component::<Terrain>(terrain_entity) else {
-        return;
-    };
-    let Some(terrain_data) = terrain.terrain_data.get() else {
+    let Some(heightmap_format) = world
+        .get_component::<Terrain>(terrain_entity)
+        .and_then(|terrain| terrain.terrain_data.get())
+        .map(|terrain_data| terrain_data.heightmap_format)
+    else {
         return;
     };
     let Some(tile_data_handle) = tile.tile_data.as_ref() else {
@@ -194,32 +191,24 @@ fn schedule_upload(
         return;
     }
 
-    // Reserve a slot. If the storage is full this tick, log and
-    // skip — the streaming evictor or a subsequent tick will free
-    // a slot.
-    let slot = match existing_slot {
-        Some(s) => s,
+    // Reserve the actual slot before cloning upload payloads. The
+    // upload pass writes into this same slot, and the render path
+    // reads it through `slot_for`.
+    let (slot, new_slot) = match existing_slot {
+        Some(s) => (s, false),
         None => {
-            let key = (terrain_entity, tile.coord);
-            if let Some(prev) = plan.slot_writes.get(&key) {
-                // Already planned this tile within the same tick
-                // (defensive — should not happen given one entry per
-                // (entity, coord) above).
-                *prev
-            } else {
-                match find_free_slot(storage, &plan.slot_writes, terrain_entity) {
-                    Some(s) => {
-                        plan.slot_writes.insert(key, s);
-                        s
-                    }
-                    None => {
-                        tracing::warn!(
-                            "upload_active_tiles_system: out of slots for terrain {terrain_entity:?} \
-                             tile {coord:?}; deferring",
-                            coord = tile.coord,
-                        );
-                        return;
-                    }
+            let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) else {
+                return;
+            };
+            match storage.assign_slot(tile.coord) {
+                Ok(s) => (s, true),
+                Err(err) => {
+                    tracing::warn!(
+                        "upload_active_tiles_system: could not reserve slot for terrain {terrain_entity:?} \
+                         tile {coord:?}: {err}; deferring",
+                        coord = tile.coord,
+                    );
+                    return;
                 }
             }
         }
@@ -229,6 +218,7 @@ fn schedule_upload(
         tile_entity,
         coord: tile.coord,
         slot,
+        new_slot,
         dirty_region: dirty,
         heightmap: tile_data.heightmap.clone(),
         heightmap_mips: tile_data.heightmap_mips.clone(),
@@ -236,48 +226,8 @@ fn schedule_upload(
         splatmaps: tile_data.splatmaps.clone(),
         hole_bits: tile_data.hole_mask.bits().to_vec(),
         normal_map: tile_data.normal_map.clone(),
-        heightmap_format: terrain_data.heightmap_format,
+        heightmap_format,
     });
-}
-
-fn find_free_slot(
-    storage: &TerrainGpuStorage,
-    pending: &HashMap<(Entity, UVec2), u32>,
-    terrain_entity: Entity,
-) -> Option<u32> {
-    let capacity = storage.textures()?.tile_capacity;
-    let mut used: std::collections::HashSet<u32> = (0..capacity)
-        .filter(|s| storage_uses_slot(storage, *s))
-        .collect();
-    for ((entity, _coord), slot) in pending {
-        if *entity == terrain_entity {
-            used.insert(*slot);
-        }
-    }
-    (0..capacity).find(|s| !used.contains(s))
-}
-
-fn storage_uses_slot(storage: &TerrainGpuStorage, slot: u32) -> bool {
-    // `TerrainGpuStorage::tile_slots` is private; iterate via the
-    // public slot_for query. For capacities in the low hundreds
-    // this O(n) is cheap, and avoids exposing internal state.
-    for tile_coord_x in 0..crate::MAX_GRID_AXIS {
-        for tile_coord_y in 0..crate::MAX_GRID_AXIS {
-            let coord = UVec2::new(tile_coord_x, tile_coord_y);
-            if storage.slot_for(coord) == Some(slot) {
-                return true;
-            }
-            if tile_coord_y > 64 {
-                // Hard bound: we never have more than 64*64 tiles
-                // in practice; bail early to keep this cheap.
-                break;
-            }
-        }
-        if tile_coord_x > 64 {
-            break;
-        }
-    }
-    false
 }
 
 fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
@@ -316,13 +266,26 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // wrote a TNRM payload so the post-pass can flip the storage's
     // per-slot bit (drives `frame.use_precomputed_normals`).
     let mut normal_map_writes: Vec<(Entity, u32)> = Vec::new();
+    // Tile uploads that completed all critical texture writes. Only
+    // these clear `dirty_region`; failed writes must retry next tick.
+    let mut successful_tile_uploads: Vec<Entity> = Vec::new();
+    // If the scheduler had to reserve a new slot for a job that then
+    // failed, drop the mapping before rebuilding the GPU slot map so
+    // render never sees an uninitialized tile slot.
+    let mut failed_new_slots: Vec<(Entity, UVec2)> = Vec::new();
 
     // Run the uploads (immutable borrow of GpuStorage).
     for job in &plan.uploads {
         let Some(storage) = world.get_component::<TerrainGpuStorage>(job.terrain_entity) else {
+            if job.new_slot {
+                failed_new_slots.push((job.terrain_entity, job.coord));
+            }
             continue;
         };
         let Some(textures) = storage.textures() else {
+            if job.new_slot {
+                failed_new_slots.push((job.terrain_entity, job.coord));
+            }
             continue;
         };
         // Heightmap upload. Three paths:
@@ -359,12 +322,12 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 job.coord,
                 effective_mip,
             );
+            if job.new_slot {
+                failed_new_slots.push((job.terrain_entity, job.coord));
+            }
             continue;
         }
-        // Record the mip we actually wrote so the next-tick scheduler
-        // can skip re-issuing the same upload until the target
-        // changes (camera movement) or the slot rebinds.
-        mip_writes.push((job.terrain_entity, job.slot, effective_mip));
+        let mut critical_upload_failed = false;
         // Splatmap upload. Up to 4 chunks per tile (16 layers
         // total). The GPU storage reserves `SPLATMAP_CHUNKS_PER_TILE`
         // array layers per tile slot so every chunk has a
@@ -387,6 +350,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 upload_tile_splatmap_chunk(queue, textures, job.slot, chunk_idx, chunk)
             };
             if let Err(err) = splat_result {
+                critical_upload_failed = true;
                 tracing::warn!(
                     "upload_active_tiles_system: splatmap upload (chunk {chunk_idx}) failed for \
                      tile {:?}: {err}",
@@ -402,6 +366,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         // rather than panicked — the streaming layer should already
         // have caught a stale tile blob.
         if let Err(err) = storage.write_hole_mask_slot(queue, job.slot, &job.hole_bits) {
+            critical_upload_failed = true;
             tracing::warn!(
                 "upload_active_tiles_system: hole-mask upload failed for tile {:?}: {err}",
                 job.coord,
@@ -425,30 +390,26 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 ),
             }
         }
+        if critical_upload_failed {
+            if job.new_slot {
+                failed_new_slots.push((job.terrain_entity, job.coord));
+            }
+        } else {
+            // Record the mip we actually wrote so the next-tick
+            // scheduler can skip re-issuing the same upload until the
+            // target changes (camera movement) or the slot rebinds.
+            mip_writes.push((job.terrain_entity, job.slot, effective_mip));
+            successful_tile_uploads.push(job.tile_entity);
+        }
         let _ = job.heightmap_format;
         let _ = job.tile_entity;
     }
 
-    // Mutate the world (slot map writes, dirty_region clears,
-    // released slots) in a second pass so the immutable
-    // borrows above are dropped first.
-    for ((terrain_entity, coord), slot) in plan.slot_writes.drain() {
+    // Mutate the world (dirty_region clears, released slots) in a
+    // second pass so the immutable borrows above are dropped first.
+    for (terrain_entity, coord) in failed_new_slots {
         if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
-            // Insert the slot via assign_slot — if a parallel tick
-            // already grabbed the same slot, this branch is a
-            // no-op (slot_for returns existing slot).
-            let assigned = storage.slot_for(coord).unwrap_or_else(|| {
-                // We picked this slot in build_upload_plan and the
-                // storage didn't have it then; assign_slot will pick
-                // the next free slot, which may or may not equal the
-                // one we planned. The render feature reads
-                // slot_for, not our planned value, so either is
-                // fine. This branch only fires under a very
-                // adversarial race that the single-threaded
-                // PreRender ordering rules out.
-                storage.assign_slot(coord).ok().unwrap_or(slot)
-            });
-            let _ = assigned;
+            storage.release_slot(coord);
         }
     }
     for (terrain_entity, coord) in plan.releases.drain(..) {
@@ -480,6 +441,9 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // (line ~717): the collider is "rebuilt from the modified
     // heightmap on mouse-up".
     for job in plan.uploads.drain(..) {
+        if !successful_tile_uploads.contains(&job.tile_entity) {
+            continue;
+        }
         if let Some(mut tile) = world.get_component::<TerrainTile>(job.tile_entity).cloned() {
             if job.dirty_region.is_some() {
                 tile.pending_collider_rebuild = true;
@@ -682,6 +646,215 @@ mod tests {
             HoleMask::word_count(resolution),
             "word count must match the heightmap resolution",
         );
+    }
+
+    #[test]
+    fn planning_reserves_distinct_slot_when_existing_coord_is_above_64() {
+        use crate::components::StreamingConfig;
+        use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+        use crate::hole_mask::HoleMask;
+        use acacia_core::AssetId;
+        use acacia_loader::Handle;
+
+        let Some((device, _queue)) = try_device_with_queue() else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let resolution: u32 = 17;
+        let mut world = World::new();
+        register_components(&mut world);
+
+        let terrain_data = TerrainData {
+            grid_size: UVec2::new(128, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let terrain_handle = Handle::<TerrainData>::new(AssetId::new());
+        terrain_handle.set_loading();
+        terrain_handle.set_loaded(terrain_data);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: terrain_handle,
+                grid_size: UVec2::new(128, 1),
+                tile_world_size: 64.0,
+                world_origin_xz: glam::Vec2::ZERO,
+                streaming_config: StreamingConfig::default(),
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+            },
+        );
+
+        let alloc = crate::upload::TerrainGpuAllocation {
+            tile_capacity: 4,
+            heightmap_resolution: resolution,
+            splatmap_resolution: resolution,
+            layer_resolution: 64,
+            layer_capacity: 4,
+            heightmap_format: HeightmapFormat::R32Float,
+            heightmap_mip_levels: 1,
+        };
+        let textures = crate::upload::allocate_terrain_textures(&device, alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        let occupied_slot = storage.assign_slot(UVec2::new(100, 0)).unwrap();
+        world.add_component(terrain_entity, storage);
+
+        let pixels = (resolution * resolution) as usize;
+        let tile_data = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: vec![0u8; pixels * 4],
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+            normal_map: Vec::new(),
+        };
+        let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+        tile_handle.set_loading();
+        tile_handle.set_loaded(tile_data);
+        let tile_entity = world.spawn();
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                state: TileState::Active,
+                coord: UVec2::ZERO,
+                tile_data: Some(tile_handle),
+                dirty_region: None,
+                pending_collider_rebuild: false,
+                target_mip: 0,
+            },
+        );
+        world.add_component(tile_entity, Parent(terrain_entity));
+
+        let plan = build_upload_plan(&mut world);
+        assert_eq!(plan.uploads.len(), 1);
+        assert_ne!(
+            plan.uploads[0].slot, occupied_slot,
+            "new upload must not overwrite an existing high-coordinate tile slot",
+        );
+        let storage = world
+            .get_component::<TerrainGpuStorage>(terrain_entity)
+            .unwrap();
+        assert_eq!(storage.slot_for(UVec2::new(100, 0)), Some(occupied_slot));
+        assert_eq!(storage.slot_for(UVec2::ZERO), Some(plan.uploads[0].slot));
+    }
+
+    #[test]
+    fn failed_new_slot_upload_keeps_dirty_region_and_releases_slot() {
+        use crate::components::StreamingConfig;
+        use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+        use crate::hole_mask::HoleMask;
+        use acacia_core::AssetId;
+        use acacia_loader::Handle;
+
+        let Ok(gpu) = GpuDevice::new(None) else {
+            eprintln!("skipping: no wgpu adapter");
+            return;
+        };
+        let resolution: u32 = 17;
+        let mut world = World::new();
+        register_components(&mut world);
+
+        let terrain_data = TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let terrain_handle = Handle::<TerrainData>::new(AssetId::new());
+        terrain_handle.set_loading();
+        terrain_handle.set_loaded(terrain_data);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: terrain_handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 64.0,
+                world_origin_xz: glam::Vec2::ZERO,
+                streaming_config: StreamingConfig::default(),
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+            },
+        );
+
+        let alloc = crate::upload::TerrainGpuAllocation {
+            tile_capacity: 4,
+            heightmap_resolution: resolution,
+            splatmap_resolution: resolution,
+            layer_resolution: 64,
+            layer_capacity: 4,
+            heightmap_format: HeightmapFormat::R32Float,
+            heightmap_mip_levels: 1,
+        };
+        let textures = crate::upload::allocate_terrain_textures(gpu.device(), alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(textures, alloc);
+        world.add_component(terrain_entity, storage);
+
+        let tile_data = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: vec![0u8; 4],
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+            normal_map: Vec::new(),
+        };
+        let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+        tile_handle.set_loading();
+        tile_handle.set_loaded(tile_data);
+        let tile_entity = world.spawn();
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                state: TileState::Active,
+                coord: UVec2::ZERO,
+                tile_data: Some(tile_handle),
+                dirty_region: Some(TexelRect::full(resolution)),
+                pending_collider_rebuild: false,
+                target_mip: 0,
+            },
+        );
+        world.add_component(tile_entity, Parent(terrain_entity));
+        world.insert_resource(gpu);
+
+        upload_active_tiles_system(&mut world);
+
+        let storage = world
+            .get_component::<TerrainGpuStorage>(terrain_entity)
+            .unwrap();
+        assert_eq!(
+            storage.slot_for(UVec2::ZERO),
+            None,
+            "failed first upload must not expose a slot to render",
+        );
+        let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert_eq!(tile.dirty_region, Some(TexelRect::full(resolution)));
+        assert!(!tile.pending_collider_rebuild);
     }
 
     /// End-to-end integration: spawn a terrain with a tile whose

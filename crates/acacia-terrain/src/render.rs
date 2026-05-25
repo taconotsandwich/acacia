@@ -424,13 +424,14 @@ fn draw_terrain_passes(
         // `frame.use_precomputed_normals` (set elsewhere in this
         // function based on whether any slot has uploaded data), so
         // sampling the zero-init memory never happens.
-        let terrain_normal_view = textures
-            .terrain_normal
-            .create_view(&wgpu::TextureViewDescriptor {
-                label: Some("acacia.terrain.terrain_normal.view"),
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
+        let terrain_normal_view =
+            textures
+                .terrain_normal
+                .create_view(&wgpu::TextureViewDescriptor {
+                    label: Some("acacia.terrain.terrain_normal.view"),
+                    dimension: Some(wgpu::TextureViewDimension::D2Array),
+                    ..Default::default()
+                });
         // The slot map buffer must exist (rebuilt by the upload
         // system after slot writes). If it's missing, skip this
         // terrain — the BGL binding 7 has no fallback.
@@ -694,23 +695,15 @@ fn draw_terrain_shadow(
     gpu: &GpuDevice,
 ) {
     let shadow_state = world.get_resource::<acacia_render::ShadowState>();
-    let cascades: &[acacia_render::CascadeData] = shadow_state
-        .map(|s| s.cascades.as_slice())
-        .unwrap_or(&[]);
+    let cascades: &[acacia_render::CascadeData] =
+        shadow_state.map(|s| s.cascades.as_slice()).unwrap_or(&[]);
 
     if cascades.is_empty() {
         // Fallback: no cascades computed yet (no directional light, or
         // `prepare_shadows` hasn't run). Draw once with the camera's
         // view-projection — same as the original single-cascade path
         // so headless / editor scenes don't regress.
-        draw_terrain_passes(
-            pass,
-            world,
-            resources,
-            gpu,
-            TerrainPassKind::Shadow,
-            None,
-        );
+        draw_terrain_passes(pass, world, resources, gpu, TerrainPassKind::Shadow, None);
         return;
     }
 
@@ -839,8 +832,26 @@ impl RenderFeature for TerrainDebugLodFeature {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::components::{StreamingConfig, TerrainTile, TileState};
+    use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+    use crate::gpu_storage::TerrainGpuStorage;
+    use crate::hole_mask::HoleMask;
+    use crate::render_resources::TerrainRenderResources;
+    use crate::upload::{allocate_terrain_textures, TerrainGpuAllocation};
+    use crate::upload_system::upload_active_tiles_system;
+    use crate::view_buffer::prepare_terrain_view_uniform_system;
+    use acacia_core::AssetId;
+    use acacia_ecs::hierarchy::Parent;
+    use acacia_ecs::GlobalTransform;
     use acacia_ecs::World;
+    use acacia_gpu::{
+        BindGroupStore, BufferStore, PipelineCache, SamplerCache, TextureDescriptor, TexturePool,
+        TextureStore,
+    };
+    use acacia_loader::Handle;
+    use acacia_render::camera::{Camera, CameraRenderType, Projection};
     use acacia_render::graph::RenderGraph;
+    use glam::UVec2;
 
     #[test]
     fn gbuffer_feature_advertises_correct_pipeline_slots() {
@@ -994,6 +1005,261 @@ mod tests {
         );
     }
 
+    #[test]
+    fn gbuffer_render_writes_visible_terrain_pixels_on_real_adapter() {
+        let Some(gpu) = try_gpu_device() else {
+            eprintln!("skipping terrain gbuffer pixel test: no wgpu adapter available");
+            return;
+        };
+
+        let width = 128;
+        let height = 128;
+        let resolution = 17;
+        let mut textures = TextureStore::new();
+        let albedo = textures.create(
+            &gpu,
+            &TextureDescriptor {
+                label: "terrain_gbuffer_pixel_albedo",
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                format: TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::COPY_SRC
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+            },
+        );
+
+        let mut world = World::new();
+        world.register_component::<Terrain>("Terrain");
+        world.register_component::<TerrainTile>("TerrainTile");
+        world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+        world.register_component::<Parent>("Parent");
+        world.register_component::<Camera>("Camera");
+        world.register_component::<GlobalTransform>("GlobalTransform");
+
+        let settings = RenderTargetSettings::default();
+        let mut render_resources = TerrainRenderResources::from_device(
+            gpu.device(),
+            &settings,
+            TextureFormat::Rgba8UnormSrgb,
+        );
+        let _ = render_resources.grid_mesh_for(gpu.device(), 16);
+
+        let alloc = TerrainGpuAllocation {
+            tile_capacity: 4,
+            heightmap_resolution: resolution,
+            splatmap_resolution: resolution,
+            layer_resolution: 64,
+            layer_capacity: 4,
+            heightmap_format: HeightmapFormat::R32Float,
+            heightmap_mip_levels: 1,
+        };
+        let terrain_textures = allocate_terrain_textures(gpu.device(), alloc).unwrap();
+        let mut storage = TerrainGpuStorage::new();
+        storage.replace_with(terrain_textures, alloc);
+
+        let terrain_data = TerrainData {
+            grid_size: glam::UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 8.0),
+            heightmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let terrain_handle = Handle::<TerrainData>::new(AssetId::new());
+        terrain_handle.set_loading();
+        terrain_handle.set_loaded(terrain_data);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: terrain_handle,
+                grid_size: glam::UVec2::new(1, 1),
+                tile_world_size: 64.0,
+                world_origin_xz: Vec2::ZERO,
+                streaming_config: StreamingConfig::default(),
+                clipmap_levels: 1,
+                clipmap_base_resolution: 16,
+                collision_resolution: 0,
+            },
+        );
+        world.add_component(terrain_entity, storage);
+
+        let mut heightmap = Vec::with_capacity((resolution * resolution * 4) as usize);
+        for _ in 0..(resolution * resolution) {
+            heightmap.extend_from_slice(&0.0f32.to_le_bytes());
+        }
+        let tile_data = TerrainTileData {
+            coord: glam::UVec2::ZERO,
+            heightmap,
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: Vec::new(),
+            normal_map: Vec::new(),
+        };
+        let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+        tile_handle.set_loading();
+        tile_handle.set_loaded(tile_data);
+        let tile_entity = world.spawn();
+        world.add_component(
+            tile_entity,
+            TerrainTile {
+                state: TileState::Active,
+                coord: glam::UVec2::ZERO,
+                tile_data: Some(tile_handle),
+                dirty_region: None,
+                pending_collider_rebuild: false,
+                target_mip: 0,
+            },
+        );
+        world.add_component(tile_entity, Parent(terrain_entity));
+
+        let camera_entity = world.spawn();
+        world.add_component(
+            camera_entity,
+            Camera {
+                projection: Projection::Orthographic {
+                    left: -40.0,
+                    right: 40.0,
+                    bottom: -40.0,
+                    top: 40.0,
+                    near: 0.1,
+                    far: 120.0,
+                },
+                priority: 0,
+                enabled: true,
+                render_type: CameraRenderType::Base,
+                ..Camera::default()
+            },
+        );
+        world.add_component(
+            camera_entity,
+            GlobalTransform {
+                position: glam::Vec3::new(32.0, 64.0, 32.0),
+                rotation: glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+                scale: glam::Vec3::ONE,
+            },
+        );
+
+        world.insert_resource(gpu);
+        world.insert_resource(settings);
+        world.insert_resource(render_resources);
+        upload_active_tiles_system(&mut world);
+        prepare_terrain_view_uniform_system(&mut world);
+
+        let mut graph = RenderGraph::new(width, height);
+        graph.import_texture(resources::ALBEDO, albedo);
+        TerrainGBufferFeature.build(&mut graph, &world);
+        graph.set_output(resources::ALBEDO);
+
+        let mut pool = TexturePool::new();
+        let mut buffers = BufferStore::new();
+        let pipelines = PipelineCache::new();
+        let bind_groups = BindGroupStore::new();
+        let samplers = SamplerCache::new();
+        {
+            let gpu_ref = world.get_resource::<GpuDevice>().unwrap();
+            graph
+                .execute_with_world(
+                    gpu_ref,
+                    &mut pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipelines,
+                    &bind_groups,
+                    &samplers,
+                    &world,
+                )
+                .unwrap();
+        }
+
+        let pixels = read_rgba8_texture(
+            world.get_resource::<GpuDevice>().unwrap(),
+            &textures,
+            albedo,
+            width,
+            height,
+        );
+        let visible_pixels = pixels
+            .chunks_exact(4)
+            .filter(|px| px[0] > 16 || px[1] > 16 || px[2] > 16)
+            .count();
+        assert!(
+            visible_pixels > (width * height / 8) as usize,
+            "expected terrain draw to write visible albedo pixels, got {visible_pixels}",
+        );
+    }
+
+    fn read_rgba8_texture(
+        gpu: &GpuDevice,
+        textures: &TextureStore,
+        handle: acacia_gpu::TextureHandle,
+        width: u32,
+        height: u32,
+    ) -> Vec<u8> {
+        let bytes_per_row = width * 4;
+        let total_bytes = (bytes_per_row * height) as u64;
+        let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("terrain_gbuffer_pixel_readback"),
+            size: total_bytes,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let texture = textures.texture(handle).unwrap();
+        let mut encoder = gpu
+            .device()
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("terrain_gbuffer_pixel_readback_encoder"),
+            });
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &staging,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(bytes_per_row),
+                    rows_per_image: None,
+                },
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        gpu.submit(encoder.finish());
+
+        let slice = staging.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            tx.send(result).unwrap();
+        });
+        gpu.device().poll(wgpu::Maintain::Wait);
+        rx.recv().unwrap().unwrap();
+        let data = slice.get_mapped_range().to_vec();
+        staging.unmap();
+        data
+    }
+
     // ----------------------------------------------------------------
     // Real-adapter tests for the cascade view-bind-group construction.
     // ----------------------------------------------------------------
@@ -1070,13 +1336,6 @@ mod tests {
     // ----------------------------------------------------------------
     // `TerrainRenderSettings` → `TerrainFrameUniform` mapping.
     // ----------------------------------------------------------------
-
-    use crate::components::StreamingConfig;
-    use crate::data::{HeightmapFormat, TerrainData};
-    use crate::gpu_storage::TerrainGpuStorage;
-    use acacia_core::AssetId;
-    use acacia_loader::Handle;
-    use glam::UVec2;
 
     /// Build a minimal `Terrain` with a loaded `TerrainData` handle so
     /// `build_frame_uniform` has everything it needs without touching

@@ -251,6 +251,8 @@ impl GpuDevice {
         let supported = adapter.features();
         for feature in [
             wgpu::Features::TIMESTAMP_QUERY,
+            wgpu::Features::FLOAT32_FILTERABLE,
+            wgpu::Features::TEXTURE_FORMAT_16BIT_NORM,
             wgpu::Features::TEXTURE_COMPRESSION_BC,
             wgpu::Features::TEXTURE_COMPRESSION_ETC2,
             wgpu::Features::TEXTURE_COMPRESSION_ASTC,
@@ -334,5 +336,22 @@ mod tests {
             gpu.features()
                 .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT),
         );
+    }
+
+    #[test]
+    fn terrain_texture_features_are_requested_when_available() {
+        let Some(gpu) = try_init_gpu() else { return };
+        let supported = gpu.adapter().features();
+        for feature in [
+            wgpu::Features::FLOAT32_FILTERABLE,
+            wgpu::Features::TEXTURE_FORMAT_16BIT_NORM,
+        ] {
+            if supported.contains(feature) {
+                assert!(
+                    gpu.features().contains(feature),
+                    "GpuDevice must request terrain texture feature {feature:?} when supported",
+                );
+            }
+        }
     }
 }

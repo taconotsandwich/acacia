@@ -625,10 +625,16 @@ pub extern "C" fn acacia_terrain_editor_set_height(
         return StatusCode::InvalidArgument;
     }
     let brush = build_brush(brush_radius, falloff, 1.0);
-    apply_tool_to_overlapping_tiles(entity, world_x, world_z, brush_radius, |tile_data, terrain| {
-        let hit = Vec3::new(world_x, target_height, world_z);
-        FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
-    })
+    apply_tool_to_overlapping_tiles(
+        entity,
+        world_x,
+        world_z,
+        brush_radius,
+        |tile_data, terrain, local_x, local_z| {
+            let hit = Vec3::new(local_x, target_height, local_z);
+            FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
+        },
+    )
 }
 
 /// Add a height delta inside the brush footprint. Positive
@@ -662,17 +668,23 @@ pub extern "C" fn acacia_terrain_editor_add_height(
     // `strength = |delta_height / (max - min)|` so the resulting
     // peak per-vertex delta at the brush centre matches the C# user
     // input. The sign picks the tool.
-    apply_tool_to_overlapping_tiles(entity, world_x, world_z, brush_radius, |tile_data, terrain| {
-        let span = (terrain.height_range.1 - terrain.height_range.0).max(f32::EPSILON);
-        let strength = (delta_height.abs() / span).clamp(0.0, 1.0);
-        let brush = build_brush(brush_radius, falloff, strength);
-        let hit = Vec3::new(world_x, 0.0, world_z);
-        if delta_height >= 0.0 {
-            RaiseTool.apply(&brush, hit, tile_data, terrain, 1.0)
-        } else {
-            LowerTool.apply(&brush, hit, tile_data, terrain, 1.0)
-        }
-    })
+    apply_tool_to_overlapping_tiles(
+        entity,
+        world_x,
+        world_z,
+        brush_radius,
+        |tile_data, terrain, local_x, local_z| {
+            let span = (terrain.height_range.1 - terrain.height_range.0).max(f32::EPSILON);
+            let strength = (delta_height.abs() / span).clamp(0.0, 1.0);
+            let brush = build_brush(brush_radius, falloff, strength);
+            let hit = Vec3::new(local_x, 0.0, local_z);
+            if delta_height >= 0.0 {
+                RaiseTool.apply(&brush, hit, tile_data, terrain, 1.0)
+            } else {
+                LowerTool.apply(&brush, hit, tile_data, terrain, 1.0)
+            }
+        },
+    )
 }
 
 /// Smooth terrain heights inside the brush footprint. Pulls each
@@ -703,10 +715,16 @@ pub extern "C" fn acacia_terrain_editor_smooth(
         return StatusCode::InvalidArgument;
     }
     let brush = build_brush(brush_radius, falloff, strength);
-    apply_tool_to_overlapping_tiles(entity, world_x, world_z, brush_radius, |tile_data, terrain| {
-        let hit = Vec3::new(world_x, 0.0, world_z);
-        SmoothTool.apply(&brush, hit, tile_data, terrain, 1.0)
-    })
+    apply_tool_to_overlapping_tiles(
+        entity,
+        world_x,
+        world_z,
+        brush_radius,
+        |tile_data, terrain, local_x, local_z| {
+            let hit = Vec3::new(local_x, 0.0, local_z);
+            SmoothTool.apply(&brush, hit, tile_data, terrain, 1.0)
+        },
+    )
 }
 
 /// Flatten terrain to `target_height` inside the brush footprint.
@@ -736,10 +754,16 @@ pub extern "C" fn acacia_terrain_editor_flatten(
         return StatusCode::InvalidArgument;
     }
     let brush = build_brush(brush_radius, falloff, 1.0);
-    apply_tool_to_overlapping_tiles(entity, world_x, world_z, brush_radius, |tile_data, terrain| {
-        let hit = Vec3::new(world_x, target_height, world_z);
-        FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
-    })
+    apply_tool_to_overlapping_tiles(
+        entity,
+        world_x,
+        world_z,
+        brush_radius,
+        |tile_data, terrain, local_x, local_z| {
+            let hit = Vec3::new(local_x, target_height, local_z);
+            FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
+        },
+    )
 }
 
 /// Paint a single material layer's splatmap weight inside the brush
@@ -787,10 +811,16 @@ pub extern "C" fn acacia_terrain_editor_paint(
     }
     let layer = layer_index as u8;
     let brush = build_brush(brush_radius, falloff, strength);
-    apply_tool_to_overlapping_tiles(entity, world_x, world_z, brush_radius, |tile_data, terrain| {
-        let hit = Vec3::new(world_x, 0.0, world_z);
-        PaintTool::new(layer).apply(&brush, hit, tile_data, terrain, 1.0)
-    })
+    apply_tool_to_overlapping_tiles(
+        entity,
+        world_x,
+        world_z,
+        brush_radius,
+        |tile_data, terrain, local_x, local_z| {
+            let hit = Vec3::new(local_x, 0.0, local_z);
+            PaintTool::new(layer).apply(&brush, hit, tile_data, terrain, 1.0)
+        },
+    )
 }
 
 /// Toggle the hole bit at every vertex inside the brush footprint.
@@ -824,18 +854,24 @@ pub extern "C" fn acacia_terrain_editor_set_hole(
         strength: 1.0,
         shape: BrushShape::Circle,
     };
-    apply_tool_to_overlapping_tiles(entity, world_x, world_z, brush_radius, |tile_data, terrain| {
-        let hit = Vec3::new(world_x, 0.0, world_z);
-        let tool = HoleTool {
-            action: if punch {
-                HoleAction::Set
-            } else {
-                HoleAction::Clear
-            },
-            threshold: 0.0,
-        };
-        tool.apply(&brush, hit, tile_data, terrain, 1.0)
-    })
+    apply_tool_to_overlapping_tiles(
+        entity,
+        world_x,
+        world_z,
+        brush_radius,
+        |tile_data, terrain, local_x, local_z| {
+            let hit = Vec3::new(local_x, 0.0, local_z);
+            let tool = HoleTool {
+                action: if punch {
+                    HoleAction::Set
+                } else {
+                    HoleAction::Clear
+                },
+                threshold: 0.0,
+            };
+            tool.apply(&brush, hit, tile_data, terrain, 1.0)
+        },
+    )
 }
 
 /// Construct a [`TerrainBrush`] from the C# `(radius, falloff,
@@ -881,6 +917,8 @@ fn apply_tool_to_overlapping_tiles(
     mut apply: impl FnMut(
         &mut acacia_terrain::TerrainTileData,
         &acacia_terrain::TerrainData,
+        f32,
+        f32,
     ) -> Option<TexelRect>,
 ) -> StatusCode {
     let Some(status) = with_world_mut(|world| {
@@ -957,11 +995,9 @@ fn apply_tool_to_overlapping_tiles(
             // tile is loaded from a generic blob. Override with the
             // ECS-side coord so the world-to-texel math lines up.
             working_copy.coord = candidate.coord;
-            // Construct the tool's local-space hit point: tools
-            // expect world coordinates in the terrain's local frame
-            // (i.e. without the `world_origin_xz` offset) because
-            // tile coords are already local.
-            let dirty = apply(&mut working_copy, &terrain_data);
+            // Tools expect positions in the terrain's local frame
+            // because tile coords are already local.
+            let dirty = apply(&mut working_copy, &terrain_data, local_x, local_z);
             // Swap the modified copy back in. `reload_with` only
             // succeeds when the handle is in the `Loaded` state; if
             // another thread reloaded the asset between our `get`
@@ -1633,6 +1669,13 @@ mod tests {
     }
 
     fn spawn_editor_terrain(world: &mut World) -> (Entity, Handle<TerrainTileData>) {
+        spawn_editor_terrain_at(world, glam::Vec2::ZERO)
+    }
+
+    fn spawn_editor_terrain_at(
+        world: &mut World,
+        world_origin_xz: glam::Vec2,
+    ) -> (Entity, Handle<TerrainTileData>) {
         let data_handle = Handle::<TerrainData>::new(AssetId::new());
         data_handle.set_loading();
         data_handle.set_loaded(editor_terrain_data());
@@ -1643,7 +1686,7 @@ mod tests {
                 terrain_data: data_handle,
                 grid_size: UVec2::new(1, 1),
                 tile_world_size: 64.0,
-                world_origin_xz: glam::Vec2::ZERO,
+                world_origin_xz,
                 streaming_config: StreamingConfig {
                     load_distance: 1_000.0,
                     hysteresis_margin: 100.0,
@@ -1705,6 +1748,32 @@ mod tests {
             (after - 10.0).abs() < 1.5,
             "set_height should hit target within bilinear slop: {after}",
         );
+    }
+
+    #[test]
+    fn set_height_respects_terrain_world_origin() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let (terrain_entity, _) = spawn_editor_terrain_at(&mut world, glam::Vec2::new(100.0, 50.0));
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let before = acacia_terrain_sample_height(entity, 132.0, 82.0);
+        assert!(
+            (before - 50.0).abs() < 0.1,
+            "baseline midpoint at world-origin offset: {before}",
+        );
+
+        let status = acacia_terrain_editor_set_height(entity, 132.0, 82.0, 32.0, 10.0, 0.0);
+        assert_eq!(status, StatusCode::Ok);
+
+        let after = acacia_terrain_sample_height(entity, 132.0, 82.0);
+        assert!(
+            (after - 10.0).abs() < 1.5,
+            "set_height should edit the world-offset terrain centre: {after}",
+        );
+        let old_origin_probe = acacia_terrain_sample_height(entity, 32.0, 32.0);
+        assert_eq!(old_origin_probe, HOLE_SENTINEL_HEIGHT);
     }
 
     /// Two AddHeight strokes of equal sign should produce a strictly
@@ -1772,8 +1841,7 @@ mod tests {
         // Sample weights — layer 1 should now have non-zero weight,
         // layer 0 should have less than its starting full weight.
         let mut weights = [0.0_f32; 4];
-        let n =
-            unsafe { acacia_terrain_sample_splat(entity, 32.0, 32.0, weights.as_mut_ptr(), 4) };
+        let n = unsafe { acacia_terrain_sample_splat(entity, 32.0, 32.0, weights.as_mut_ptr(), 4) };
         assert_eq!(n, 4, "expected 4 weights");
         assert!(
             weights[1] > 0.1,
@@ -1830,10 +1898,7 @@ mod tests {
         register_components(&mut world);
         let (terrain_entity, _) = spawn_editor_terrain(&mut world);
         // Pre-condition: no dirty region.
-        let child = world
-            .get_component::<Children>(terrain_entity)
-            .unwrap()
-            .0[0];
+        let child = world.get_component::<Children>(terrain_entity).unwrap().0[0];
         assert!(world
             .get_component::<TerrainTile>(child)
             .unwrap()
@@ -1889,15 +1954,8 @@ mod tests {
         let status = acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, 17, 1.0, 0.0);
         assert_eq!(status, StatusCode::InvalidArgument);
         // The boundary case (index == MAX_LAYERS) is also rejected.
-        let status = acacia_terrain_editor_paint(
-            entity,
-            32.0,
-            32.0,
-            32.0,
-            MAX_LAYERS as i32,
-            1.0,
-            0.0,
-        );
+        let status =
+            acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, MAX_LAYERS as i32, 1.0, 0.0);
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
