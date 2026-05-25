@@ -28,14 +28,11 @@ use crate::sprite_asset::AlphaMode;
 /// `AssetId(Image) → TextureHandle` map for sprite normal-map images that
 /// already have a GPU texture allocated.
 ///
-/// Populated externally (the sprite-asset GPU upload pipeline lands in a
-/// follow-up phase; tests and tooling can also populate this map directly
-/// to drive the lit pass without a real importer). The frame-prep step
-/// consults this map to convert each sprite's authored `normal_map`
-/// `Handle<Image>` into the GPU `TextureHandle` the render feature binds.
-///
-/// TODO(Phase4+): wire an asset-driven upload system that fills this map
-/// from `Sprite::normal_map` handles automatically.
+/// Populated by `upload_sprite_atlas_textures_system` as it walks rendered
+/// sprites, and directly by tests/tooling that drive the lit pass without a
+/// real importer. The frame-prep step consults this map to convert each
+/// sprite's authored `normal_map` `Handle<Image>` into the GPU
+/// `TextureHandle` the render feature binds.
 ///
 /// Absent entries are not an error — the render feature falls back to the
 /// 1×1 neutral default normal stored on `SpriteRenderResources`.
@@ -160,17 +157,9 @@ pub struct PreparedAtlas {
     /// `None` means "use the renderer's default neutral 1×1 normal map"; this
     /// happens when no sprite within the batch has a `normal_map` set, or
     /// when the normal map's GPU upload hasn't completed yet.
-    ///
-    /// Batching dimension stays atlas-based (matching the pre-Phase-3 model)
-    /// — one normal atlas per color atlas, the most recent sprite to claim
-    /// the batch wins. Sprites within the same color atlas that author
-    /// different normal maps will land in the same batch but only one
-    /// normal map is sampled. Live with the limitation in Phase 3; mixed
-    /// normal maps within a single color atlas would need either per-
-    /// instance normal indexing or atlas-side normal-page allocation.
-    ///
-    /// TODO: revisit per-instance normal indexing or atlas-side normal-page
-    /// allocation if users report mixed-normal-author atlases as a problem.
+    /// The render feature also carries a per-sprite resolved normal texture
+    /// and splits lit batches by `(atlas, normal_texture)`, so this atlas-level
+    /// value is only a compatibility fallback for older test setup paths.
     pub normal_texture: Option<TextureHandle>,
 }
 
@@ -191,9 +180,10 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     }
 
     // Phase 1: collect sprites (CPU-side; reads world immutably).
-    let collected = collect_sprites(world);
-    let instances: Vec<SpriteInstance> = collected.sprites.iter().map(|s| s.instance).collect();
+    let mut collected = collect_sprites(world);
     let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
+    resolve_sprite_normal_textures(&mut collected.sprites, normal_bindings);
+    let instances: Vec<SpriteInstance> = collected.sprites.iter().map(|s| s.instance).collect();
     let prepared_atlases =
         build_prepared_atlases(&collected.sprites, &collected.atlases, normal_bindings);
 
@@ -302,11 +292,11 @@ fn build_prepared_atlases(
         // wins. Subsequent sprites in the same batch don't override even if
         // they author different normal maps — see PreparedAtlas comment.
         if entry.normal_texture.is_none() {
-            if let (Some(handle), Some(bindings)) = (sprite.normal_map.as_ref(), normal_bindings) {
-                if let Some(gpu_handle) = bindings.get(handle.id()) {
-                    entry.normal_texture = Some(gpu_handle);
-                }
-            }
+            entry.normal_texture = sprite.normal_texture.or_else(|| {
+                let handle = sprite.normal_map.as_ref()?;
+                let bindings = normal_bindings?;
+                bindings.get(handle.id())
+            });
         }
     }
     atlas_list
@@ -325,6 +315,18 @@ fn build_prepared_atlases(
             }
         })
         .collect()
+}
+
+fn resolve_sprite_normal_textures(
+    sprites: &mut [CollectedSprite],
+    normal_bindings: Option<&SpriteNormalMapBindings>,
+) {
+    for sprite in sprites {
+        sprite.normal_texture = sprite
+            .normal_map
+            .as_ref()
+            .and_then(|handle| normal_bindings.and_then(|bindings| bindings.get(handle.id())));
+    }
 }
 
 /// Helper to register the prepare system.
@@ -396,6 +398,7 @@ mod tests {
             atlas_texture: texture,
             atlas_alpha_mode: AlphaMode::Premultiplied,
             normal_map: None,
+            normal_texture: None,
         };
 
         // Sprites: A, B, A, B, A — multiple references to each atlas.
@@ -435,6 +438,7 @@ mod tests {
             atlas_texture: None, // GPU upload hasn't completed
             atlas_alpha_mode: AlphaMode::Straight,
             normal_map: None,
+            normal_texture: None,
         };
         let prepared = build_prepared_atlases(&[sprite], &[atlas], None);
         assert_eq!(prepared.len(), 1);
@@ -469,6 +473,7 @@ mod tests {
             atlas_texture: Some(TextureHandle::PLACEHOLDER),
             atlas_alpha_mode: AlphaMode::Premultiplied,
             normal_map: Some(normal_handle),
+            normal_texture: None,
         };
 
         let mut bindings = SpriteNormalMapBindings::new();
@@ -503,6 +508,7 @@ mod tests {
             atlas_texture: Some(TextureHandle::PLACEHOLDER),
             atlas_alpha_mode: AlphaMode::Premultiplied,
             normal_map: None,
+            normal_texture: None,
         };
 
         let bindings = SpriteNormalMapBindings::new();

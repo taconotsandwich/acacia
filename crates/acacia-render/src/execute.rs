@@ -314,9 +314,7 @@ impl RenderGraph {
                         };
                         let view_index = depth_views.len();
                         depth_views.push(view);
-                        let load = if pass_desc.reads.contains(&res_id) {
-                            wgpu::LoadOp::Load
-                        } else if !self.clear_depth {
+                        let load = if pass_desc.reads.contains(&res_id) || !self.clear_depth {
                             wgpu::LoadOp::Load
                         } else {
                             wgpu::LoadOp::Clear(1.0)

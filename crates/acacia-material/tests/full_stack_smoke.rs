@@ -751,7 +751,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     // --- World population ------------------------------------------------------
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<acacia_ecs::GlobalTransform>("GlobalTransform");
+    world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let camera_entity = world.spawn();
     world.add_component(
         camera_entity,
@@ -769,7 +769,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     );
     world.add_component(
         camera_entity,
-        acacia_ecs::GlobalTransform {
+        acacia_ecs::GlobalTransform3D {
             position: cam_pos,
             rotation: cam_rot,
             scale: Vec3::ONE,
@@ -933,4 +933,3 @@ fn full_stack_pbr_scene_ssim_snapshot() {
         baseline_path.display(),
     );
 }
-

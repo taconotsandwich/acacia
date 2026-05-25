@@ -934,6 +934,7 @@ dependencies = [
  "acacia-shader",
  "bytemuck",
  "glam 0.30.10",
+ "half",
  "insta",
  "proptest",
  "serde",

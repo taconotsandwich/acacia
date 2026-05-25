@@ -451,14 +451,12 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
     });
     gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
 
-    let camera_entity;
-    let canvas_entity;
     let mut world_list = UiWorldSpaceDrawList::new();
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    camera_entity = world.spawn();
-    canvas_entity = world.spawn();
+    let camera_entity = world.spawn();
+    let canvas_entity = world.spawn();
     world_list.entries.push(UiCanvasDrawEntry {
         entity: canvas_entity,
         sort_order: 0,

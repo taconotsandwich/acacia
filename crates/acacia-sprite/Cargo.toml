@@ -26,3 +26,4 @@ bytemuck.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 insta.workspace = true
+half.workspace = true

@@ -10,9 +10,6 @@
 // because that shader does not run through `acacia-shader`'s `#ifdef`
 // preprocessor today; any change to the vertex layout must touch both files.
 //
-// TODO: rotated sprites with normal maps need a per-instance TBN matrix.
-// Phase 3 assumes axis-aligned sprite quads (tangent = +X, bitangent = +Y).
-//
 // Vertex slot 0 = shared unit quad (positions in [0, 1], uv in [0, 1]).
 // Vertex slot 1 = per-instance SpriteInstance (see src/instance.rs).
 //
@@ -54,6 +51,8 @@ struct VertexOutput {
     @location(1) tint: vec4<f32>,
     @location(2) region_min: vec2<f32>,
     @location(3) region_max: vec2<f32>,
+    @location(4) tangent: vec3<f32>,
+    @location(5) bitangent: vec3<f32>,
 };
 
 struct FragmentOutput {
@@ -76,6 +75,15 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
 }
 
 override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
+
+fn safe_normalize(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
+    let len_sq = dot(v, v);
+    if (len_sq <= 0.00000001) {
+        return fallback;
+    }
+    return v * inverseSqrt(len_sq);
+}
+
 
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
@@ -112,6 +120,13 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.tint = in.color;
     out.region_min = region_min;
     out.region_max = region_max;
+
+    let flip_sign_x = select(1.0, -1.0, flip_x);
+    let flip_sign_y = select(1.0, -1.0, flip_y);
+    let tangent_xy = vec2<f32>(in.affine_row0.x, in.affine_row1.x) * flip_sign_x;
+    let bitangent_xy = vec2<f32>(in.affine_row0.y, in.affine_row1.y) * flip_sign_y;
+    out.tangent = safe_normalize(vec3<f32>(tangent_xy, 0.0), vec3<f32>(1.0, 0.0, 0.0));
+    out.bitangent = safe_normalize(vec3<f32>(bitangent_xy, 0.0), vec3<f32>(0.0, 1.0, 0.0));
     return out;
 }
 
@@ -136,16 +151,24 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     let normal_sample = textureSample(normal_texture, normal_sampler, uv);
     let tangent_space_normal = normalize(normal_sample.rgb * 2.0 - vec3<f32>(1.0));
 
-    // Sprite tangent basis is axis-aligned (tangent = +X, bitangent = +Y,
-    // surface normal = +Z), so the tangent-space normal IS the view-space
-    // normal for a sprite facing +Z. This holds while the camera looks down
-    // the -Z axis (the default 2D camera convention). The `Rgba16Float`
+    // Build a per-instance tangent basis from the affine transform. This keeps
+    // normal maps coherent for rotated, scaled, and UV-flipped sprites. The
     // attachment stores the floats directly (no encoding); the downstream
     // `light2d` pass samples and uses them without an unpack step.
+    let tangent = safe_normalize(in.tangent, vec3<f32>(1.0, 0.0, 0.0));
+    let bitangent = safe_normalize(in.bitangent, vec3<f32>(0.0, 1.0, 0.0));
+    let surface_normal = safe_normalize(cross(tangent, bitangent), vec3<f32>(0.0, 0.0, 1.0));
+    let view_normal = safe_normalize(
+        tangent * tangent_space_normal.x +
+        bitangent * tangent_space_normal.y +
+        surface_normal * tangent_space_normal.z,
+        surface_normal
+    );
+
     var out: FragmentOutput;
     let color = sampled.rgb * tint_linear.rgb;
     let encoded = select(color, linear_to_srgb(color), TARGET_NEEDS_SRGB_ENCODE > 0.5);
     out.color = vec4<f32>(encoded, sampled.a * tint_linear.a);
-    out.normal = vec4<f32>(tangent_space_normal, 1.0);
+    out.normal = vec4<f32>(view_normal, 1.0);
     return out;
 }

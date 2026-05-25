@@ -53,13 +53,13 @@ impl Plugin for SpritePlugin {
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
         // that don't need .node round-trip).
-        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_camera2d_descriptor(&mut registry);
-            register_ysort_descriptor(&mut registry);
-            register_isometric_sort_descriptor(&mut registry);
-            register_parallax_layer_descriptor(&mut registry);
-            register_sprite_renderer_descriptor(&mut registry);
-            register_animator2d_descriptor(&mut registry);
+        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_camera2d_descriptor(registry);
+            register_ysort_descriptor(registry);
+            register_isometric_sort_descriptor(registry);
+            register_parallax_layer_descriptor(registry);
+            register_sprite_renderer_descriptor(registry);
+            register_animator2d_descriptor(registry);
         }
 
         // Resource defaults.

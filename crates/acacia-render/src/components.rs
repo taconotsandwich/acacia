@@ -200,7 +200,7 @@ impl Default for SkinInfluence {
 ///
 /// Mesh asset selection still comes from `MeshFilter`; material, visibility,
 /// sorting, and shadow flags still come from the companion `MeshRenderer`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct SkinnedMeshRenderer {
     pub skin_matrices: Vec<Mat4>,
     pub influences: Vec<SkinInfluence>,
@@ -269,17 +269,6 @@ impl SkinnedMeshRenderer {
         }
 
         Some(bytes)
-    }
-}
-
-impl Default for SkinnedMeshRenderer {
-    fn default() -> Self {
-        Self {
-            skin_matrices: Vec::new(),
-            influences: Vec::new(),
-            morph_position_deltas: Vec::new(),
-            morph_normal_deltas: Vec::new(),
-        }
     }
 }
 

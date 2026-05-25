@@ -23,6 +23,7 @@ use std::collections::HashMap;
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
+use acacia_gpu::TextureHandle;
 use acacia_loader::Handle;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -68,11 +69,14 @@ pub struct CollectedSprite {
     /// blend pipeline.
     pub atlas_alpha_mode: crate::sprite_asset::AlphaMode,
     /// Asset-layer handle to this sprite's optional companion normal map.
-    /// Phase 3: the frame-prep step resolves the handle's GPU texture and
-    /// stuffs it into the matching `PreparedAtlas.normal_texture`. The
-    /// resolver lives in `frame_prep` so the collect path stays pure-CPU
-    /// without depending on the asset's GPU upload state.
+    /// The frame-prep step resolves the handle's GPU texture into
+    /// `normal_texture`. The resolver lives in `frame_prep` so the collect
+    /// path stays pure-CPU without depending on the asset's GPU upload state.
     pub normal_map: Option<acacia_loader::Handle<acacia_image::Image>>,
+    /// Resolved GPU normal-map texture for this sprite. Filled during frame
+    /// prep from `normal_map` + `SpriteNormalMapBindings`; `None` means the
+    /// draw path should use the renderer's default neutral normal.
+    pub normal_texture: Option<TextureHandle>,
 }
 
 /// Collect output: sprites sorted ascending by `sort_key`, plus the per-
@@ -387,6 +391,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
                 atlas_texture,
                 atlas_alpha_mode: atlas.alpha_mode,
                 normal_map: sprite.normal_map.clone(),
+                normal_texture: None,
             },
         ));
     }
@@ -562,6 +567,15 @@ fn light2d_active(world: &World) -> bool {
         .is_some()
 }
 
+fn sprite_matches_batch(
+    sprite: &CollectedSprite,
+    atlas_asset: AssetId,
+    normal_texture: Option<TextureHandle>,
+    lit: bool,
+) -> bool {
+    sprite.atlas_asset == atlas_asset && (!lit || sprite.normal_texture == normal_texture)
+}
+
 impl RenderFeature for SpriteRenderFeature {
     fn id(&self) -> &'static str {
         "acacia::sprite"
@@ -693,9 +707,15 @@ impl RenderFeature for SpriteRenderFeature {
                 let mut batch_start = 0usize;
                 while batch_start < sprites.len() {
                     let current_atlas = sprites[batch_start].atlas_asset;
+                    let current_normal = sprites[batch_start].normal_texture;
                     let mut batch_end = batch_start + 1;
                     while batch_end < sprites.len()
-                        && sprites[batch_end].atlas_asset == current_atlas
+                        && sprite_matches_batch(
+                            &sprites[batch_end],
+                            current_atlas,
+                            current_normal,
+                            lit,
+                        )
                     {
                         batch_end += 1;
                     }
@@ -738,8 +758,8 @@ impl RenderFeature for SpriteRenderFeature {
                         // sprite asset has no normal map. If even that's
                         // missing (e.g. lazy init not complete), fall
                         // through to the SpriteRenderResources default.
-                        let normal_handle = prepared_atlas
-                            .normal_texture
+                        let normal_handle = current_normal
+                            .or(prepared_atlas.normal_texture)
                             .unwrap_or(resources.default_normal_texture);
                         let Ok(normal_view) = res.textures.view(normal_handle) else {
                             batch_start = batch_end;
@@ -863,6 +883,35 @@ mod tests {
         let frame = collect_sprites(&world);
         assert!(frame.sprites.is_empty());
         assert!(frame.atlases.is_empty());
+    }
+
+    #[test]
+    fn lit_batching_splits_same_atlas_by_normal_texture() {
+        let atlas = AssetId::new();
+        let normal_a = TextureHandle::PLACEHOLDER;
+        // SAFETY: This test only compares handle bits and never dereferences
+        // the synthetic handle through a TextureStore.
+        let normal_b = unsafe { TextureHandle::from_bits(0x0000_0001_0000_0007) };
+        let sprite = CollectedSprite {
+            sort_key: 0,
+            instance: SpriteInstance {
+                affine2_row0: [0.0; 3],
+                affine2_row1: [0.0; 3],
+                region_uv: [0; 4],
+                pivot: [0; 2],
+                color: [0; 4],
+                flags_atlas: 0,
+            },
+            atlas_asset: atlas,
+            atlas_texture: None,
+            atlas_alpha_mode: AlphaMode::Premultiplied,
+            normal_map: None,
+            normal_texture: Some(normal_b),
+        };
+
+        assert!(sprite_matches_batch(&sprite, atlas, Some(normal_a), false));
+        assert!(!sprite_matches_batch(&sprite, atlas, Some(normal_a), true));
+        assert!(sprite_matches_batch(&sprite, atlas, Some(normal_b), true));
     }
 
     #[test]

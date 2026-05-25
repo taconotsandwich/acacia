@@ -296,6 +296,7 @@ impl StylizedMaterial {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn create_bind_group(
         &self,
         gpu: &GpuDevice,

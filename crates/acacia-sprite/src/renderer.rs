@@ -47,19 +47,14 @@ impl SpriteRendererFlags {
 }
 
 /// How the renderer picks the sprite pivot for rendering.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum PivotMode {
     /// Use the pivot baked into the `Sprite` asset (default).
+    #[default]
     Asset,
     /// Override the asset's pivot with a runtime value. `Vec2` is normalized
     /// to `[0, 1]` over the sprite's rect, where `(0.5, 0.5)` is centered.
     Override(Vec2),
-}
-
-impl Default for PivotMode {
-    fn default() -> Self {
-        Self::Asset
-    }
 }
 
 /// Per-entity sprite renderer.

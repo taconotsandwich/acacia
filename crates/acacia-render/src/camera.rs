@@ -24,31 +24,21 @@ pub enum Projection {
 }
 
 /// How a camera initializes its render target before scene rendering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraClearMode {
+    #[default]
     Skybox,
     SolidColor,
     DepthOnly,
     DontClear,
 }
 
-impl Default for CameraClearMode {
-    fn default() -> Self {
-        Self::Skybox
-    }
-}
-
 /// How a camera participates in a camera stack.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraRenderType {
+    #[default]
     Base,
     Overlay,
-}
-
-impl Default for CameraRenderType {
-    fn default() -> Self {
-        Self::Base
-    }
 }
 
 /// Normalized viewport rectangle for a camera.

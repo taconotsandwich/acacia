@@ -84,6 +84,7 @@ fn frame_prep_resolves_normal_handle_via_bindings_resource() {
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
         atlas_alpha_mode: AlphaMode::Premultiplied,
         normal_map: Some(normal_handle),
+        normal_texture: None,
     };
 
     let sprite_without_normal = CollectedSprite {
@@ -100,10 +101,11 @@ fn frame_prep_resolves_normal_handle_via_bindings_resource() {
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
         atlas_alpha_mode: AlphaMode::Premultiplied,
         normal_map: None,
+        normal_texture: None,
     };
 
-    // Bindings carries the Image → TextureHandle mapping. Phase 4+ adds the
-    // upload system; the test populates the map directly.
+    // Bindings carries the Image → TextureHandle mapping. The test populates
+    // the map directly instead of running the GPU upload system.
     let mut bindings = SpriteNormalMapBindings::new();
     let known_normal_texture = TextureHandle::PLACEHOLDER;
     bindings.insert(normal_image_id, known_normal_texture);
@@ -202,6 +204,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
         atlas_alpha_mode: AlphaMode::Premultiplied,
         normal_map: Some(Handle::<Image>::new(normal_id)),
+        normal_texture: None,
     };
     let without_n = CollectedSprite {
         sort_key: 1,
@@ -217,6 +220,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
         atlas_alpha_mode: AlphaMode::Premultiplied,
         normal_map: None,
+        normal_texture: None,
     };
 
     let mut bindings = SpriteNormalMapBindings::new();

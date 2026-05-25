@@ -63,7 +63,7 @@ const SHADOW_UNIFORMS_BYTES: usize = 5488;
 ///   - `inv_proj: mat4x4<f32>` at offsets 32..96.
 ///   - `viewport_size: vec2<f32>` at offset 96.
 ///   - `_padding: vec2<f32>` at offset 104.
-/// Total: 112 bytes.
+///   - Total: 112 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct FroxelParamsGpu {

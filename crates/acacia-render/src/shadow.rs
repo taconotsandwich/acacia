@@ -288,11 +288,21 @@ pub fn shadow_tile_uv_rect(layout: ShadowAtlasLayout, tile_index: u32) -> [f32; 
 }
 
 fn ceil_sqrt_u32(value: u32) -> u32 {
-    let root = (value as f32).sqrt().ceil() as u32;
-    while root.saturating_mul(root) < value {
-        return root + 1;
+    if value <= 1 {
+        return value;
     }
-    root
+
+    let mut low = 1;
+    let mut high = value.min(65_536);
+    while low < high {
+        let mid = low + (high - low) / 2;
+        if mid.saturating_mul(mid) < value {
+            low = mid + 1;
+        } else {
+            high = mid;
+        }
+    }
+    low
 }
 
 /// Compute cascade split depths using a log/uniform blend.

@@ -14,18 +14,23 @@
 //! `render_feature::collect_sprites` reads through the resource as a fallback
 //! when the atlas's own `gpu_texture` field is `None`, preserving the existing
 //! test fixtures that hand-populate the atlas.
+//!
+//! The same pass also uploads sprite-authored normal maps into
+//! `SpriteNormalMapBindings` using linear GPU formats so the lit sprite shader
+//! samples normals without sRGB gamma conversion.
 
 use acacia_app::{App, Plugin};
 use acacia_core::{AssetId, ComponentTypeId, Resource};
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{Image, ImageFormat};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::Handle;
 use std::collections::HashMap;
 
-use crate::animation::Animator2D;
 use crate::renderer::SpriteRenderer2D;
-use crate::sprite_asset::{Sprite, TextureAtlas};
+use crate::animation::Animator2D;
+use crate::frame_prep::SpriteNormalMapBindings;
+use crate::sprite_asset::Sprite;
 
 /// Side-table cache mapping `AssetId(TextureAtlas)` to the GPU texture handle
 /// produced by the upload bridge. Populated by
@@ -90,15 +95,28 @@ fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> wgp
     }
 }
 
-fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
-    match format {
-        ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
-        ImageFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
-        ImageFormat::Astc4x4 => wgpu::TextureFormat::Astc {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UploadColorSpace {
+    Srgb,
+    Linear,
+}
+
+fn image_wgpu_format(format: ImageFormat, color_space: UploadColorSpace) -> wgpu::TextureFormat {
+    match (format, color_space) {
+        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => wgpu::TextureFormat::Rgba8UnormSrgb,
+        (ImageFormat::Rgba8, UploadColorSpace::Linear) => wgpu::TextureFormat::Rgba8Unorm,
+        (ImageFormat::Bc7, UploadColorSpace::Srgb) => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
+        (ImageFormat::Bc7, UploadColorSpace::Linear) => wgpu::TextureFormat::Bc7RgbaUnorm,
+        (ImageFormat::Astc4x4, UploadColorSpace::Srgb) => wgpu::TextureFormat::Astc {
             block: wgpu::AstcBlock::B4x4,
             channel: wgpu::AstcChannel::UnormSrgb,
         },
-        ImageFormat::Etc2 => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
+        (ImageFormat::Astc4x4, UploadColorSpace::Linear) => wgpu::TextureFormat::Astc {
+            block: wgpu::AstcBlock::B4x4,
+            channel: wgpu::AstcChannel::Unorm,
+        },
+        (ImageFormat::Etc2, UploadColorSpace::Srgb) => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
+        (ImageFormat::Etc2, UploadColorSpace::Linear) => wgpu::TextureFormat::Etc2Rgba8Unorm,
     }
 }
 
@@ -113,16 +131,40 @@ pub fn upload_image(
     textures: &mut TextureStore,
     image: &Image,
 ) -> Option<TextureHandle> {
+    upload_image_inner(gpu, textures, image, UploadColorSpace::Srgb, "sprite_atlas")
+}
+
+fn upload_normal_image(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    image: &Image,
+) -> Option<TextureHandle> {
+    upload_image_inner(
+        gpu,
+        textures,
+        image,
+        UploadColorSpace::Linear,
+        "sprite_normal",
+    )
+}
+
+fn upload_image_inner(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    image: &Image,
+    color_space: UploadColorSpace,
+    label_prefix: &str,
+) -> Option<TextureHandle> {
     if !image.is_data_complete() {
         return None;
     }
 
-    let texture_format = image_wgpu_format(image.format);
+    let texture_format = image_wgpu_format(image.format, color_space);
     if !gpu.features().contains(texture_format.required_features()) {
         return None;
     }
 
-    let label = format!("sprite_atlas_{}x{}", image.width, image.height);
+    let label = format!("{label_prefix}_{}x{}", image.width, image.height);
     let handle = textures.create(
         gpu,
         &acacia_gpu::TextureDescriptor {
@@ -166,6 +208,18 @@ pub fn upload_image(
     Some(handle)
 }
 
+fn canonical_handle<T: acacia_core::Asset + 'static>(
+    server: Option<&acacia_loader::AssetServer>,
+    handle: &Handle<T>,
+) -> Handle<T> {
+    match server {
+        Some(server) => server
+            .get_handle::<T>(handle.id())
+            .unwrap_or_else(|| server.load::<T>(handle.id())),
+        None => handle.clone(),
+    }
+}
+
 /// `Phase::PreRender` system: walk every entity with a `SpriteRenderer2D`,
 /// resolve each sprite's atlas, and upload its image to the GPU if not
 /// already cached. Idempotent — once an atlas has a `TextureHandle` in the
@@ -189,8 +243,10 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // in `acacia-material`).
     let renderer_tid = ComponentTypeId::of::<SpriteRenderer2D>();
     let animator_tid = ComponentTypeId::of::<Animator2D>();
-    let mut pending: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
-    let cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
+    let mut pending_atlases: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
+    let mut pending_normals: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
+    let atlas_cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
+    let normal_cache_present = world.get_resource::<SpriteNormalMapBindings>().is_some();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(renderer_tid) {
             continue;
@@ -200,17 +256,16 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
             let Some(renderer) = world.get_component::<SpriteRenderer2D>(entity) else {
                 continue;
             };
-            let authored_sprite = renderer.sprite.clone();
-            let sprite_handle = if has_animator {
+            let authored_sprite = if has_animator {
                 world
                     .get_component::<Animator2D>(entity)
-                    .and_then(|animator| animator.current_sprite())
-                    .unwrap_or(authored_sprite)
+                    .and_then(|p| p.current_sprite())
+                    .unwrap_or_else(|| renderer.sprite.clone())
             } else {
-                authored_sprite
+                renderer.sprite.clone()
             };
-            let server = world.get_resource::<AssetServer>();
-            let sprite_handle = canonical_sprite_handle(server, &sprite_handle);
+            let server = world.get_resource::<acacia_loader::AssetServer>();
+            let sprite_handle = canonical_handle(server, &authored_sprite);
             let Some(sprite) = sprite_handle.get() else {
                 continue;
             };
@@ -218,56 +273,68 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
             if atlas_id == AssetId::NIL {
                 continue;
             }
-            if cache_present {
+            if atlas_cache_present {
                 if let Some(cache) = world.get_resource::<SpriteAtlasTextures>() {
                     if cache.entries.contains_key(&atlas_id) {
+                        upload_sprite_normal_map(
+                            server,
+                            &sprite,
+                            normal_cache_present,
+                            world,
+                            &mut pending_normals,
+                        );
                         continue;
                     }
                 }
             }
-            if pending.iter().any(|(id, _)| *id == atlas_id) {
-                continue;
-            }
-            let atlas_handle = match server {
-                Some(server) => server
-                    .get_handle::<TextureAtlas>(atlas_id)
-                    .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id)),
-                None => sprite.atlas.clone(),
-            };
+            let atlas_already_pending = pending_atlases.iter().any(|(id, _)| *id == atlas_id);
+            let atlas_handle = canonical_handle(server, &sprite.atlas);
             let Some(atlas) = atlas_handle.get() else {
+                upload_sprite_normal_map(
+                    server,
+                    &sprite,
+                    normal_cache_present,
+                    world,
+                    &mut pending_normals,
+                );
                 continue;
             };
-            if atlas.gpu_texture.is_some() {
-                continue;
+            if !atlas_already_pending && atlas.gpu_texture.is_none() {
+                if let Some(texture_handle) = atlas.texture.as_ref() {
+                    let image_id = texture_handle.id();
+                    if image_id != AssetId::NIL {
+                        let image_handle = canonical_handle(server, texture_handle);
+                        if let Some(image) = image_handle.get() {
+                            pending_atlases.push((atlas_id, image));
+                        }
+                    }
+                }
             }
-            let Some(texture_handle) = atlas.texture.as_ref() else {
-                continue;
-            };
-            let image_id = texture_handle.id();
-            if image_id == AssetId::NIL {
-                continue;
-            }
-            let image_handle = match server {
-                Some(server) => server
-                    .get_handle::<Image>(image_id)
-                    .unwrap_or_else(|| server.load::<Image>(image_id)),
-                None => texture_handle.clone(),
-            };
-            let Some(image) = image_handle.get() else {
-                continue;
-            };
-            pending.push((atlas_id, image));
+            upload_sprite_normal_map(
+                server,
+                &sprite,
+                normal_cache_present,
+                world,
+                &mut pending_normals,
+            );
         }
     }
 
-    if pending.is_empty() {
+    if pending_atlases.is_empty() && pending_normals.is_empty() {
         return;
     }
-    tracing::info!("sprite atlas upload: uploading {} atlas(es)", pending.len());
+    tracing::info!(
+        "sprite atlas upload: uploading {} atlas(es), {} normal map(s)",
+        pending_atlases.len(),
+        pending_normals.len()
+    );
 
     // Ensure the cache resource exists before we start writing into it.
     if world.get_resource::<SpriteAtlasTextures>().is_none() {
         world.insert_resource(SpriteAtlasTextures::new());
+    }
+    if world.get_resource::<SpriteNormalMapBindings>().is_none() {
+        world.insert_resource(SpriteNormalMapBindings::new());
     }
 
     // Pull the gpu+texture-store resources out so we can call into them
@@ -279,27 +346,54 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     let mut cache = world
         .remove_resource::<SpriteAtlasTextures>()
         .expect("cache inserted above");
+    let mut normal_cache = world
+        .remove_resource::<SpriteNormalMapBindings>()
+        .expect("normal cache inserted above");
 
-    for (atlas_id, image) in pending {
+    for (atlas_id, image) in pending_atlases {
         if let Some(handle) = upload_image(&gpu, &mut textures, &image) {
             cache.entries.insert(atlas_id, handle);
+        }
+    }
+    for (image_id, image) in pending_normals {
+        if let Some(handle) = upload_normal_image(&gpu, &mut textures, &image) {
+            normal_cache.insert(image_id, handle);
         }
     }
 
     world.insert_resource(gpu);
     world.insert_resource(textures);
     world.insert_resource(cache);
+    world.insert_resource(normal_cache);
 }
 
-fn canonical_sprite_handle(
-    server: Option<&AssetServer>,
-    handle: &Handle<Sprite>,
-) -> Handle<Sprite> {
-    match server {
-        Some(server) => server
-            .get_handle::<Sprite>(handle.id())
-            .unwrap_or_else(|| server.load::<Sprite>(handle.id())),
-        None => handle.clone(),
+fn upload_sprite_normal_map(
+    server: Option<&acacia_loader::AssetServer>,
+    sprite: &Sprite,
+    normal_cache_present: bool,
+    world: &acacia_ecs::world::World,
+    pending_normals: &mut Vec<(AssetId, std::sync::Arc<Image>)>,
+) {
+    let Some(normal_handle) = sprite.normal_map.as_ref() else {
+        return;
+    };
+    let image_id = normal_handle.id();
+    if image_id == AssetId::NIL {
+        return;
+    }
+    if normal_cache_present {
+        if let Some(cache) = world.get_resource::<SpriteNormalMapBindings>() {
+            if cache.get(image_id).is_some() {
+                return;
+            }
+        }
+    }
+    if pending_normals.iter().any(|(id, _)| *id == image_id) {
+        return;
+    }
+    let image_handle = canonical_handle(server, normal_handle);
+    if let Some(image) = image_handle.get() {
+        pending_normals.push((image_id, image));
     }
 }
 
@@ -307,6 +401,13 @@ fn canonical_sprite_handle(
 pub(crate) fn register_atlas_upload_system(app: &mut App) {
     if app.world.get_resource::<SpriteAtlasTextures>().is_none() {
         app.add_resource(SpriteAtlasTextures::new());
+    }
+    if app
+        .world
+        .get_resource::<SpriteNormalMapBindings>()
+        .is_none()
+    {
+        app.add_resource(SpriteNormalMapBindings::new());
     }
     app.add_exclusive_system(Phase::PreRender, upload_sprite_atlas_textures_system);
 }
@@ -325,48 +426,6 @@ impl Plugin for SpriteAtlasUploadPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_core::AssetId;
-    use acacia_loader::loader::{AssetLoader, LoadContext};
-    use glam::Vec2;
-
-    struct TestSpriteLoader;
-
-    impl AssetLoader for TestSpriteLoader {
-        type Asset = Sprite;
-
-        fn load(
-            &self,
-            _bytes: &[u8],
-            _ctx: &mut LoadContext,
-        ) -> Result<Sprite, acacia_loader::AssetError> {
-            Ok(Sprite::from_atlas(
-                Handle::<TextureAtlas>::new(AssetId::new()),
-                crate::Rect2::new(Vec2::ZERO, Vec2::ONE),
-                Vec2::splat(0.5),
-                100.0,
-            ))
-        }
-
-        fn extensions(&self) -> &[&str] {
-            &["test-sprite"]
-        }
-    }
-
-    #[test]
-    fn canonical_sprite_handle_resolves_bare_handle_from_asset_server() {
-        let id = AssetId::new();
-        let mut server = AssetServer::new();
-        server.register_loader(TestSpriteLoader);
-        let loaded = server.load_from_bytes::<Sprite>(id, b"sprite");
-        assert!(loaded.get().is_some());
-
-        let bare = Handle::<Sprite>::new(id);
-        assert!(bare.get().is_none());
-
-        let resolved = canonical_sprite_handle(Some(&server), &bare);
-        assert_eq!(resolved.id(), id);
-        assert!(resolved.get().is_some());
-    }
 
     #[test]
     fn rgba8_copy_extent_passes_through_unchanged() {
@@ -374,6 +433,29 @@ mod tests {
         assert_eq!(extent.width, 1090);
         assert_eq!(extent.height, 1806);
         assert_eq!(extent.depth_or_array_layers, 1);
+    }
+
+    #[test]
+    fn normal_upload_uses_linear_texture_formats() {
+        assert_eq!(
+            image_wgpu_format(ImageFormat::Rgba8, UploadColorSpace::Linear),
+            wgpu::TextureFormat::Rgba8Unorm
+        );
+        assert_eq!(
+            image_wgpu_format(ImageFormat::Rgba8, UploadColorSpace::Srgb),
+            wgpu::TextureFormat::Rgba8UnormSrgb
+        );
+    }
+
+    #[test]
+    fn atlas_upload_registration_initializes_normal_bindings() {
+        let mut app = App::new();
+        register_atlas_upload_system(&mut app);
+        assert!(app.world.get_resource::<SpriteAtlasTextures>().is_some());
+        assert!(app
+            .world
+            .get_resource::<SpriteNormalMapBindings>()
+            .is_some());
     }
 
     #[test]

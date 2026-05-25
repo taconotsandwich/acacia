@@ -205,6 +205,7 @@ impl Default for InstanceBuffer {
 /// - they fail the [`VisibilityBitset`] frustum-cull test,
 /// - they have no [`MeshFilter`] component (enforced by the query),
 /// - their mesh handle is not yet loaded (no usable bounding sphere).
+#[allow(clippy::type_complexity)]
 pub fn extract_instance_buffer_system(
     renderables: Query<
         '_,

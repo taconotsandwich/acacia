@@ -7,13 +7,12 @@
 //!
 //! - `layer`         — `SpriteRenderer2D.sort_layer` (0..=255).
 //! - `translucency`  — `1` for translucent, `0` for opaque / alpha-tested.
-//!                     Translucents sort after opaques within a layer (MSB-first).
+//!   Translucents sort after opaques within a layer (MSB-first).
 //! - `order_biased`  — `i16` order biased into `u16`: `i16::MIN → 0`, `0 → 0x8000`,
-//!                     `i16::MAX → 0xFFFF`. So negative orders sort before positive.
+//!   `i16::MAX → 0xFFFF`. So negative orders sort before positive.
 //! - `atlas_index`   — per-frame dense index assigned by the collect step,
-//!                     keyed by `AssetId(TextureAtlas)`. Stable within one
-//!                     frame; deterministic across runs given the same atlas
-//!                     set (no hot-reload flicker).
+//!   keyed by `AssetId(TextureAtlas)`. Stable within one frame; deterministic
+//!   across runs given the same atlas set (no hot-reload flicker).
 //! - `tag`           — reserved for future use (debug pins, additional buckets).
 //!
 //! Sort with `sort_unstable_by_key(|i| i.sort_key)`. A larger u64 sorts later,
@@ -172,7 +171,7 @@ mod tests {
     fn sort_stability_across_typical_scene() {
         // A handful of mixed sprites should sort: by layer asc, opaque first,
         // then by order asc, then by atlas index asc.
-        let mut keys = vec![
+        let mut keys = [
             encode(1, false, 0, 0, 0),  // UI layer
             encode(0, true, -10, 0, 0), // translucent before order 0
             encode(0, false, 0, 1, 0),  // default layer, opaque, order 0, atlas 1

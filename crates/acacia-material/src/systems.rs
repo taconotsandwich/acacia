@@ -420,6 +420,7 @@ fn is_pbr_material_asset(server: &AssetServer, id: AssetId) -> bool {
 ///
 /// Routes known material types to their draw lists. Entities without a loaded
 /// mesh, GPU mesh, or known material are skipped.
+#[allow(clippy::type_complexity)]
 pub fn collect_draw_lists(
     renderables: Query<
         '_,
@@ -969,7 +970,7 @@ fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     let frustum = job.camera.frustum(&job.transform);
     let mut visibility = world
         .remove_resource::<VisibilityBitset>()
-        .unwrap_or_else(VisibilityBitset::new);
+        .unwrap_or_default();
     visibility.clear();
 
     let entities = world.all_entities().collect::<Vec<_>>();
@@ -1024,9 +1025,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     let mut mesh_gpu_store = world.remove_resource::<MeshGpuStore>().unwrap();
     let mut model_bind_groups = world.remove_resource::<ModelBindGroupStore>().unwrap();
     let mut material_bind_groups = world.remove_resource::<MaterialBindGroupStore>().unwrap();
-    let mut draw_lists = world
-        .remove_resource::<DrawLists>()
-        .unwrap_or_else(DrawLists::new);
+    let mut draw_lists = world.remove_resource::<DrawLists>().unwrap_or_default();
     let mut skinned_gpu_store = world.remove_resource::<SkinnedMeshGpuStore>();
     let mut billboard_quad = world
         .remove_resource::<BillboardQuadGpuMesh>()

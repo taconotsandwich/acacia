@@ -694,6 +694,7 @@ fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
 
 /// System that runs in `Phase::PreRender` after camera uniforms are uploaded.
 /// Computes cascade data from the active camera and primary directional light.
+#[allow(clippy::too_many_arguments)]
 pub fn prepare_shadows(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
     directional_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D)>,

@@ -396,16 +396,17 @@ fn render_feature_through_graph_paints_centre_pixel() {
 
     // Skip `prepare_sprite_frame_system` (it needs `GpuDevice` in the World).
     // Build the same end state inline via `SpriteInstanceBuffer::from_buffer`
-    // and `SpritePreparedFrame::default()` + field assignment.
+    // and `SpritePreparedFrame`.
     let written = instances.len();
     world.insert_resource(acacia_sprite::SpriteInstanceBuffer::from_buffer(
         instance_buf,
         written.max(64),
         written,
     ));
-    let mut frame = acacia_sprite::SpritePreparedFrame::default();
-    frame.sprites = collected.sprites;
-    frame.atlases = prepared_atlases;
+    let frame = acacia_sprite::SpritePreparedFrame {
+        sprites: collected.sprites,
+        atlases: prepared_atlases,
+    };
     world.insert_resource(frame);
 
     // Build the render graph: import the output texture, let the sprite
