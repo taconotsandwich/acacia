@@ -8,6 +8,9 @@ ACACIA003 | Acacia.Usage | Warning | Complex field type is not supported by Nati
 ACACIA004 | Acacia.Usage | Error | Serialized script fields require a partial script class
 ACACIA005 | Acacia.Usage | Error | Script class must be top-level and non-generic
 ACACIA_TWEEN_001 | Acacia.Usage | Error | TweenBinding selector must target a float or Vector4 field
+ACAPERSIST001 | Acacia.Persistence | Error | Unsupported persistence field type
+ACAPERSIST002 | Acacia.Persistence | Error | Persistence type must be accessible to generated codecs
+ACAPERSIST003 | Acacia.Persistence | Error | Nested persistence field type must be marked Serializable
 ACACIA101 | Acacia.Networking | Error | Unsupported [NetMessage] field type
 ACACIA102 | Acacia.Networking | Error | [ServerRpc] / [ClientRpc] methods must return void
 ACACIA103 | Acacia.Networking | Warning | [ServerOnly] / [ClientOnly] requires AcaciaScript

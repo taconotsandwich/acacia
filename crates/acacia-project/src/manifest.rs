@@ -40,6 +40,9 @@ pub struct ProjectManifest {
     pub editor: EditorSection,
 
     #[serde(default)]
+    pub persistence: PersistenceSection,
+
+    #[serde(default)]
     pub native_plugins: HashMap<String, NativePluginDep>,
 
     #[serde(default)]
@@ -319,6 +322,32 @@ impl Default for EditorSection {
     }
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PersistenceSection {
+    #[serde(default = "default_max_save_slots")]
+    pub max_save_slots: u32,
+
+    #[serde(default = "default_persistence_encryption")]
+    pub encryption: String,
+
+    #[serde(default = "default_persistence_integrity")]
+    pub integrity: String,
+
+    #[serde(default)]
+    pub secret_key_env: Option<String>,
+}
+
+impl Default for PersistenceSection {
+    fn default() -> Self {
+        Self {
+            max_save_slots: default_max_save_slots(),
+            encryption: default_persistence_encryption(),
+            integrity: default_persistence_integrity(),
+            secret_key_env: None,
+        }
+    }
+}
+
 fn default_project_name() -> String {
     "untitled".to_string()
 }
@@ -371,6 +400,18 @@ fn default_camera_fov_degrees() -> f32 {
     60.0
 }
 
+fn default_max_save_slots() -> u32 {
+    10
+}
+
+fn default_persistence_encryption() -> String {
+    "none".to_string()
+}
+
+fn default_persistence_integrity() -> String {
+    "none".to_string()
+}
+
 impl ProjectManifest {
     pub fn from_toml(s: &str) -> Result<Self, ManifestError> {
         Ok(toml::from_str(s)?)
@@ -401,6 +442,10 @@ version = "0.1.0"
         assert_eq!(manifest.project.name, "untitled");
         assert_eq!(manifest.audio.backend, "builtin");
         assert_eq!(manifest.scripting.runtime, "coreclr");
+        assert_eq!(manifest.persistence.max_save_slots, 10);
+        assert_eq!(manifest.persistence.encryption, "none");
+        assert_eq!(manifest.persistence.integrity, "none");
+        assert_eq!(manifest.persistence.secret_key_env, None);
     }
 
     #[test]
@@ -427,6 +472,12 @@ entry_assembly = "GameAssembly"
 
 [editor]
 auto_save_interval_seconds = 120
+
+[persistence]
+max_save_slots = 12
+encryption = "aes-256-gcm"
+integrity = "hmac-sha256"
+secret_key_env = "ACACIA_SAVE_KEY"
 "#;
         let manifest = ProjectManifest::from_toml(toml).unwrap();
         assert_eq!(manifest.project.name, "my-game");
@@ -445,6 +496,13 @@ auto_save_interval_seconds = 120
             Some("GameAssembly")
         );
         assert_eq!(manifest.editor.auto_save_interval_seconds, 120);
+        assert_eq!(manifest.persistence.max_save_slots, 12);
+        assert_eq!(manifest.persistence.encryption, "aes-256-gcm");
+        assert_eq!(manifest.persistence.integrity, "hmac-sha256");
+        assert_eq!(
+            manifest.persistence.secret_key_env.as_deref(),
+            Some("ACACIA_SAVE_KEY")
+        );
     }
 
     #[test]
@@ -458,6 +516,10 @@ auto_save_interval_seconds = 120
         assert_eq!(manifest.audio.backend, "builtin");
         assert_eq!(manifest.scripting.runtime, "coreclr");
         assert_eq!(manifest.editor.auto_save_interval_seconds, 60);
+        assert_eq!(manifest.persistence.max_save_slots, 10);
+        assert_eq!(manifest.persistence.encryption, "none");
+        assert_eq!(manifest.persistence.integrity, "none");
+        assert_eq!(manifest.persistence.secret_key_env, None);
     }
 
     #[test]

@@ -85,6 +85,9 @@ fn rust_type_to_c(ty: &str) -> String {
     if crate::schema::parse_asset_ref(ty).is_some() {
         return "acacia_asset_ref_t".to_owned();
     }
+    if let Some(inner) = ty.strip_prefix("*const *const ") {
+        return format!("const {}* const*", rust_type_to_c(inner));
+    }
     if let Some(inner) = ty.strip_prefix("*const ") {
         return format!("const {}*", rust_type_to_c(inner));
     }
@@ -205,5 +208,10 @@ mod tests {
     fn void_params_in_c() {
         let output = emit_c_header(&test_model());
         assert!(output.contains("acacia_entity_create(void)"));
+    }
+
+    #[test]
+    fn const_pointer_to_const_pointer_has_valid_c_type() {
+        assert_eq!(rust_type_to_c("*const *const u8"), "const uint8_t* const*");
     }
 }

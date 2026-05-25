@@ -1888,6 +1888,70 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_node_asset_validate_overrides(ulong handle, IntPtr overrides_ptr, int overrides_len, IntPtr out_ptr, int out_len);
 
+    /// <summary>Load persisted options for a generated options type.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_options_load(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);
+
+    /// <summary>Persist options for a generated options type.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_options_save(uint type_id, IntPtr data, uint data_len);
+
+    /// <summary>Remove persisted options for a generated options type.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_options_reset(uint type_id);
+
+    /// <summary>Write a typed save payload to a save slot.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_save_write(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+
+    /// <summary>Read a typed save payload from a save slot.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_save_read(uint slot_index, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version);
+
+    /// <summary>List occupied save slots as UTF-8 JSON.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_save_list_slots(IntPtr out_buf, uint buf_len, IntPtr out_written);
+
+    /// <summary>Delete a save slot if present.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_save_delete(uint slot_index);
+
+    /// <summary>Check whether a save slot exists.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_save_exists(uint slot_index, IntPtr out_exists);
+
+    /// <summary>Start an asynchronous save slot write and return an operation handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_save_write_async(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+
+    /// <summary>Start an asynchronous save slot read and return an operation handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_save_read_async(uint slot_index);
+
+    /// <summary>Start an asynchronous save slot listing and return an operation handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_save_list_slots_async();
+
+    /// <summary>Start an asynchronous save slot deletion and return an operation handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_save_delete_async(uint slot_index);
+
+    /// <summary>Start an asynchronous save slot existence check and return an operation handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_save_exists_async(uint slot_index);
+
+    /// <summary>Return non-zero when a save async operation has completed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_save_async_is_complete(ulong handle);
+
+    /// <summary>Dispose a save async operation handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_save_async_dispose(ulong handle);
+
+    /// <summary>Take a completed save async operation result.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_save_async_take(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version, IntPtr out_bool);
+
     /// <summary>Get the current physics gravity vector.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_physics_get_gravity(IntPtr out_gravity);

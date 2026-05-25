@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
@@ -274,6 +275,147 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void PersistenceGenerator_EmitsDirectCodecsWithoutRuntimeReflection()
+    {
+        const string userCode = """
+            using Acacia.Engine.Persistence;
+
+            namespace MyGame
+            {
+                [Options]
+                public partial class GameOptions
+                {
+                    public float MasterVolume { get; set; } = 1.0f;
+                    public int QualityLevel { get; set; } = 2;
+                }
+
+                [System.Serializable]
+                public class PlayerStats
+                {
+                    public int Health { get; set; } = 100;
+                    public double Xp { get; set; }
+                }
+
+                public class PlayerSave
+                {
+                    public string CurrentLevel { get; set; } = "";
+                    public int[] UnlockedAchievements { get; set; } = System.Array.Empty<int>();
+                    public PlayerStats Stats { get; set; } = new PlayerStats();
+                }
+
+                public static class Boot
+                {
+                    public static void Register() => SaveSystem.Register<PlayerSave>(2);
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "PersistenceGeneratorTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new PersistenceGenerator());
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
+        string source = generated.SourceText.ToString();
+
+        Assert.Contains("PersistenceRegistry.RegisterOptions<global::MyGame.GameOptions>", source);
+        Assert.Contains("PersistenceRegistry.RegisterSave<global::MyGame.PlayerSave>", source);
+        Assert.Contains("new PersistenceTypeSchema(", source);
+        Assert.Contains("PersistenceFieldKind.Float32", source);
+        Assert.Contains("\"master_volume\"", source);
+        Assert.Contains("\"unlocked_achievements\"", source);
+        Assert.Contains("value.MasterVolume", source);
+        Assert.Contains("value.Stats", source);
+        Assert.DoesNotContain("System.Reflection", source);
+        Assert.DoesNotContain("GetProperties", source);
+        Assert.DoesNotContain("GetFields", source);
+        Assert.DoesNotContain("GetProperty", source);
+        Assert.DoesNotContain("GetField", source);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_ReportsUnsupportedFields()
+    {
+        const string userCode = """
+            using System.Collections.Generic;
+            using Acacia.Engine.Persistence;
+
+            namespace MyGame
+            {
+                [Options]
+                public partial class BadOptions
+                {
+                    public Dictionary<string, int> Values { get; set; } = new Dictionary<string, int>();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACAPERSIST001");
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_RequiresSerializableNestedObjects()
+    {
+        const string userCode = """
+            using Acacia.Engine.Persistence;
+
+            namespace MyGame
+            {
+                public class Nested
+                {
+                    public int Value { get; set; }
+                }
+
+                [Options]
+                public partial class BadOptions
+                {
+                    public Nested Nested { get; set; } = new Nested();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACAPERSIST003");
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_ReportsInaccessibleOptionsTypes()
+    {
+        const string userCode = """
+            using Acacia.Engine.Persistence;
+
+            public static class Container
+            {
+                [Options]
+                private sealed class HiddenOptions
+                {
+                    public int Value { get; set; }
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACAPERSIST002");
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
     public void Bincode_RoundTripPrimitivesMatchesByteSequence()
     {
         // The encoder must produce byte-identical output to Rust's
@@ -328,6 +470,24 @@ value = "HandJoint"
         public override string Path { get; }
 
         public override SourceText GetText(CancellationToken cancellationToken = default) => _text;
+    }
+
+    private static GeneratorRunResult RunPersistenceGenerator(
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "PersistenceGeneratorDiagnosticTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new PersistenceGenerator());
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
     }
 
     private static MetadataReference[] PlatformReferences()
