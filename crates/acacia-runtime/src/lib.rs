@@ -53,6 +53,22 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::script::acacia_script_set_required_components);
     retain!(acacia_scripting::ffi::script::acacia_script_set_disallow_multiple);
     retain!(acacia_scripting::ffi::data_asset::acacia_data_register_type);
+    retain!(acacia_scripting::ffi::persistence::acacia_options_load);
+    retain!(acacia_scripting::ffi::persistence::acacia_options_save);
+    retain!(acacia_scripting::ffi::persistence::acacia_options_reset);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_write);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_read);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_list_slots);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_delete);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_exists);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_write_async);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_read_async);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_list_slots_async);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_delete_async);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_exists_async);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_async_is_complete);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_async_dispose);
+    retain!(acacia_scripting::ffi::persistence::acacia_save_async_take);
 
     retain!(acacia_scripting::ffi::debug::acacia_debug_log);
     retain!(acacia_scripting::ffi::time::acacia_time_get_elapsed);
@@ -420,6 +436,7 @@ fn boot_project(app: &mut App) {
         }
     }
 
+    configure_persistence(app, &config);
     mount_asset_data(app, &data_dir);
     load_managed_scripts(app, &data_dir);
     load_startup_node(app, &data_dir, &config);
@@ -431,7 +448,7 @@ fn boot_project(app: &mut App) {
 fn boot_project(_app: &mut App) {}
 
 #[cfg(not(target_arch = "wasm32"))]
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(Debug, serde::Deserialize)]
 struct RuntimeConfig {
     #[serde(default)]
     project_name: String,
@@ -450,6 +467,31 @@ struct RuntimeConfig {
     /// `SpritePlugin` runs when the `"2D"` group is enabled.
     #[serde(default)]
     isometric_angle: Option<f32>,
+    #[serde(default = "default_max_save_slots")]
+    max_save_slots: u32,
+    #[serde(default = "default_persistence_encryption")]
+    persistence_encryption: String,
+    #[serde(default = "default_persistence_integrity")]
+    persistence_integrity: String,
+    #[serde(default)]
+    persistence_secret_key_env: Option<String>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for RuntimeConfig {
+    fn default() -> Self {
+        Self {
+            project_name: String::new(),
+            startup_scene: None,
+            startup_node_bin: None,
+            plugins: Vec::new(),
+            isometric_angle: None,
+            max_save_slots: default_max_save_slots(),
+            persistence_encryption: default_persistence_encryption(),
+            persistence_integrity: default_persistence_integrity(),
+            persistence_secret_key_env: None,
+        }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -462,6 +504,73 @@ impl RuntimeConfig {
         let text = std::fs::read_to_string(&path)?;
         Ok(toml::from_str(&text)?)
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn default_max_save_slots() -> u32 {
+    10
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn default_persistence_encryption() -> String {
+    "none".to_string()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn default_persistence_integrity() -> String {
+    "none".to_string()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
+    let app_name = if config.project_name.is_empty() {
+        "acacia"
+    } else {
+        config.project_name.as_str()
+    };
+
+    let manager = match persistence_protection_from_config(config) {
+        Ok(Some(protection)) => acacia_asset::PersistenceManager::desktop_with_protection(
+            app_name,
+            config.max_save_slots,
+            protection,
+        ),
+        Ok(None) => acacia_asset::PersistenceManager::desktop(app_name, config.max_save_slots),
+        Err(err) => {
+            tracing::warn!("failed to configure persistence protection: {err}");
+            return;
+        }
+    };
+
+    match manager {
+        Ok(manager) => app.world.insert_resource(manager),
+        Err(err) => tracing::warn!("failed to configure persistence backend: {err}"),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn persistence_protection_from_config(
+    config: &RuntimeConfig,
+) -> Result<Option<acacia_asset::persistence::PersistenceProtection>, acacia_asset::PersistenceError>
+{
+    let encryption = config
+        .persistence_encryption
+        .parse::<acacia_asset::persistence::PersistenceEncryption>()?;
+    let integrity = config
+        .persistence_integrity
+        .parse::<acacia_asset::persistence::PersistenceIntegrity>()?;
+    if encryption == acacia_asset::persistence::PersistenceEncryption::None
+        && integrity == acacia_asset::persistence::PersistenceIntegrity::None
+    {
+        return Ok(None);
+    }
+
+    acacia_asset::persistence::PersistenceProtection::from_env(
+        encryption,
+        integrity,
+        config.persistence_secret_key_env.as_deref(),
+    )
+    .map(Some)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1193,5 +1302,40 @@ mod tests {
             tilemap < sprite,
             "runtime 2D group must render tilemaps before sprites; features: {features:?}"
         );
+    }
+
+    #[test]
+    fn persistence_protection_defaults_to_disabled() {
+        let config = RuntimeConfig::default();
+        let protection = persistence_protection_from_config(&config).unwrap();
+        assert!(protection.is_none());
+    }
+
+    #[test]
+    fn persistence_protection_requires_configured_secret() {
+        let config = RuntimeConfig {
+            persistence_encryption: "aes-256-gcm".to_string(),
+            persistence_integrity: "hmac-sha256".to_string(),
+            persistence_secret_key_env: Some("ACACIA_TEST_MISSING_SAVE_KEY".to_string()),
+            ..RuntimeConfig::default()
+        };
+
+        let err = persistence_protection_from_config(&config).unwrap_err();
+        assert!(err.to_string().contains("is not set"));
+    }
+
+    #[test]
+    fn persistence_protection_accepts_env_secret() {
+        std::env::set_var("ACACIA_TEST_PRESENT_SAVE_KEY", "test-secret");
+        let config = RuntimeConfig {
+            persistence_encryption: "aes_256_gcm".to_string(),
+            persistence_integrity: "hmac_sha256".to_string(),
+            persistence_secret_key_env: Some("ACACIA_TEST_PRESENT_SAVE_KEY".to_string()),
+            ..RuntimeConfig::default()
+        };
+
+        let protection = persistence_protection_from_config(&config).unwrap();
+        assert!(protection.is_some());
+        std::env::remove_var("ACACIA_TEST_PRESENT_SAVE_KEY");
     }
 }

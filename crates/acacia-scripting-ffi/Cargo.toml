@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-asset = { path = "../acacia-asset" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-core = { path = "../acacia-core" }
 acacia-animation = { path = "../acacia-animation" }
@@ -46,3 +47,4 @@ serde_json.workspace = true
 [dev-dependencies]
 crossbeam-channel.workspace = true
 rapier3d.workspace = true
+tempfile.workspace = true

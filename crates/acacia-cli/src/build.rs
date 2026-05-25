@@ -335,6 +335,13 @@ struct RuntimeManifest {
     project_name: String,
     startup_scene: Option<String>,
     startup_node_bin: Option<String>,
+    max_save_slots: u32,
+    #[serde(default = "default_persistence_encryption")]
+    persistence_encryption: String,
+    #[serde(default = "default_persistence_integrity")]
+    persistence_integrity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    persistence_secret_key_env: Option<String>,
     #[serde(default)]
     plugins: Vec<String>,
     /// Project-configured isometric sort angle in degrees. When `Some`,
@@ -354,11 +361,43 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
     let startup_node_bin = startup_scene
         .as_deref()
         .and_then(packed_node_path_for_startup_scene);
+    let persistence_encryption = ctx
+        .manifest
+        .persistence
+        .encryption
+        .parse::<acacia_asset::persistence::PersistenceEncryption>()
+        .map_err(|err| CliError::Other(err.to_string()))?;
+    let persistence_integrity = ctx
+        .manifest
+        .persistence
+        .integrity
+        .parse::<acacia_asset::persistence::PersistenceIntegrity>()
+        .map_err(|err| CliError::Other(err.to_string()))?;
+    let persistence_secret_key_env = ctx
+        .manifest
+        .persistence
+        .secret_key_env
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    if (persistence_encryption != acacia_asset::persistence::PersistenceEncryption::None
+        || persistence_integrity != acacia_asset::persistence::PersistenceIntegrity::None)
+        && persistence_secret_key_env.is_none()
+    {
+        return Err(CliError::Other(
+            "persistence protection requires secret_key_env".to_string(),
+        ));
+    }
 
     let manifest = RuntimeManifest {
         project_name: ctx.manifest.project.name.clone(),
         startup_scene,
         startup_node_bin,
+        max_save_slots: ctx.manifest.persistence.max_save_slots,
+        persistence_encryption: persistence_encryption.as_str().to_string(),
+        persistence_integrity: persistence_integrity.as_str().to_string(),
+        persistence_secret_key_env,
         plugins: ctx.manifest.plugins.resolved(),
         isometric_angle: ctx.manifest.rendering_2d.isometric_angle,
     };
@@ -387,6 +426,14 @@ fn packed_node_path_for_startup_scene(path: &str) -> Option<String> {
     let mut packed = PathBuf::from("scenes").join(relative);
     packed.set_extension("bin");
     Some(packed.to_string_lossy().replace('\\', "/"))
+}
+
+fn default_persistence_encryption() -> String {
+    "none".to_string()
+}
+
+fn default_persistence_integrity() -> String {
+    "none".to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -1961,6 +2008,10 @@ format_version = 1
             manifest.startup_node_bin.as_deref(),
             Some("scenes/levels/start.bin")
         );
+        assert_eq!(manifest.max_save_slots, 10);
+        assert_eq!(manifest.persistence_encryption, "none");
+        assert_eq!(manifest.persistence_integrity, "none");
+        assert_eq!(manifest.persistence_secret_key_env, None);
     }
 
     #[test]
@@ -1977,6 +2028,9 @@ name = "iso-game"
 version = "0.1.0"
 [rendering_2d]
 isometric_angle = 30.0
+
+[persistence]
+max_save_slots = 7
 "#,
         )
         .unwrap();
@@ -1992,6 +2046,9 @@ isometric_angle = 30.0
         );
         let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
         assert_eq!(manifest.isometric_angle, Some(30.0));
+        assert_eq!(manifest.max_save_slots, 7);
+        assert_eq!(manifest.persistence_encryption, "none");
+        assert_eq!(manifest.persistence_integrity, "none");
     }
 
     #[test]
@@ -2021,6 +2078,91 @@ version = "0.1.0"
         );
         let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
         assert_eq!(manifest.isometric_angle, None);
+    }
+
+    #[test]
+    fn runtime_manifest_serialises_persistence_protection() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "protected-game"
+[engine]
+version = "0.1.0"
+
+[persistence]
+max_save_slots = 5
+encryption = "aes_256_gcm"
+integrity = "hmac_sha256"
+secret_key_env = "ACACIA_SAVE_KEY"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_write_runtime_manifest(&ctx).unwrap();
+
+        let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+            .expect("runtime manifest should exist");
+        let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+        assert_eq!(manifest.max_save_slots, 5);
+        assert_eq!(manifest.persistence_encryption, "aes-256-gcm");
+        assert_eq!(manifest.persistence_integrity, "hmac-sha256");
+        assert_eq!(
+            manifest.persistence_secret_key_env.as_deref(),
+            Some("ACACIA_SAVE_KEY")
+        );
+    }
+
+    #[test]
+    fn runtime_manifest_rejects_unknown_persistence_protection() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "bad-protection-game"
+[engine]
+version = "0.1.0"
+
+[persistence]
+encryption = "rot13"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let err = step_write_runtime_manifest(&ctx).unwrap_err();
+        assert!(err.to_string().contains("unknown persistence encryption"));
+    }
+
+    #[test]
+    fn runtime_manifest_rejects_protection_without_secret_env() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "missing-secret-game"
+[engine]
+version = "0.1.0"
+
+[persistence]
+integrity = "hmac-sha256"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let err = step_write_runtime_manifest(&ctx).unwrap_err();
+        assert!(err.to_string().contains("requires secret_key_env"));
     }
 
     #[test]

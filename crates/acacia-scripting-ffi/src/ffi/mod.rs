@@ -25,6 +25,7 @@ pub mod material;
 pub mod mesh_renderer;
 pub mod node;
 pub mod node_asset;
+pub mod persistence;
 pub mod physics_debug;
 pub mod physics_query;
 pub mod profiler;

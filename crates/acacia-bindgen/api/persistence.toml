@@ -1,0 +1,154 @@
+[[functions]]
+name = "acacia_options_load"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "u32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+    { name = "out_written", type = "*mut u32" },
+]
+doc = "Load persisted options for a generated options type."
+
+[[functions]]
+name = "acacia_options_save"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "u32" },
+    { name = "data", type = "*const u8" },
+    { name = "data_len", type = "u32" },
+]
+doc = "Persist options for a generated options type."
+
+[[functions]]
+name = "acacia_options_reset"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "u32" },
+]
+doc = "Remove persisted options for a generated options type."
+
+[[functions]]
+name = "acacia_save_write"
+returns = "StatusCode"
+params = [
+    { name = "slot_index", type = "u32" },
+    { name = "schema_version", type = "u32" },
+    { name = "data", type = "*const u8" },
+    { name = "data_len", type = "u32" },
+    { name = "metadata_keys", type = "*const *const u8" },
+    { name = "metadata_values", type = "*const *const u8" },
+    { name = "metadata_count", type = "u32" },
+]
+doc = "Write a typed save payload to a save slot."
+
+[[functions]]
+name = "acacia_save_read"
+returns = "StatusCode"
+params = [
+    { name = "slot_index", type = "u32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+    { name = "out_written", type = "*mut u32" },
+    { name = "out_schema_version", type = "*mut u32" },
+]
+doc = "Read a typed save payload from a save slot."
+
+[[functions]]
+name = "acacia_save_list_slots"
+returns = "StatusCode"
+params = [
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+    { name = "out_written", type = "*mut u32" },
+]
+doc = "List occupied save slots as UTF-8 JSON."
+
+[[functions]]
+name = "acacia_save_delete"
+returns = "StatusCode"
+params = [
+    { name = "slot_index", type = "u32" },
+]
+doc = "Delete a save slot if present."
+
+[[functions]]
+name = "acacia_save_exists"
+returns = "StatusCode"
+params = [
+    { name = "slot_index", type = "u32" },
+    { name = "out_exists", type = "*mut u8" },
+]
+doc = "Check whether a save slot exists."
+
+[[functions]]
+name = "acacia_save_write_async"
+returns = "u64"
+params = [
+    { name = "slot_index", type = "u32" },
+    { name = "schema_version", type = "u32" },
+    { name = "data", type = "*const u8" },
+    { name = "data_len", type = "u32" },
+    { name = "metadata_keys", type = "*const *const u8" },
+    { name = "metadata_values", type = "*const *const u8" },
+    { name = "metadata_count", type = "u32" },
+]
+doc = "Start an asynchronous save slot write and return an operation handle."
+
+[[functions]]
+name = "acacia_save_read_async"
+returns = "u64"
+params = [
+    { name = "slot_index", type = "u32" },
+]
+doc = "Start an asynchronous save slot read and return an operation handle."
+
+[[functions]]
+name = "acacia_save_list_slots_async"
+returns = "u64"
+params = []
+doc = "Start an asynchronous save slot listing and return an operation handle."
+
+[[functions]]
+name = "acacia_save_delete_async"
+returns = "u64"
+params = [
+    { name = "slot_index", type = "u32" },
+]
+doc = "Start an asynchronous save slot deletion and return an operation handle."
+
+[[functions]]
+name = "acacia_save_exists_async"
+returns = "u64"
+params = [
+    { name = "slot_index", type = "u32" },
+]
+doc = "Start an asynchronous save slot existence check and return an operation handle."
+
+[[functions]]
+name = "acacia_save_async_is_complete"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Return non-zero when a save async operation has completed."
+
+[[functions]]
+name = "acacia_save_async_dispose"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Dispose a save async operation handle."
+
+[[functions]]
+name = "acacia_save_async_take"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+    { name = "out_written", type = "*mut u32" },
+    { name = "out_schema_version", type = "*mut u32" },
+    { name = "out_bool", type = "*mut u8" },
+]
+doc = "Take a completed save async operation result."

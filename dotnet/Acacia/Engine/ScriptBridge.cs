@@ -309,6 +309,8 @@ public static class ScriptBridge
         InputCallbackDispatcher.DrainAndDispatch();
         SchemeChangedDispatcher.DrainAndDispatch();
         NetPump.Tick();
+        Persistence.SaveSystem.TickAsyncOperations();
+        Persistence.SaveSystem.TickAutoSave(Time.DeltaTime);
         ContinuationScheduler.Tick();
     }
 
