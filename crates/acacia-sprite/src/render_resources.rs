@@ -197,9 +197,9 @@ impl SpriteRenderResources {
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("acacia.sprite.sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::FilterMode::Nearest,
             ..Default::default()
         });
 

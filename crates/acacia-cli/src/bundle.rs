@@ -276,7 +276,12 @@ fn web_loader_js(app_name: &str) -> String {
 // every asset the catalog references, and hands the bundle to the
 // runtime's `acacia_runtime_start_web` export.
 
-import init, {{ acacia_runtime_start_web }} from "./acacia_runtime.js";
+import init, {{
+  acacia_runtime_start_web,
+  acacia_runtime_set_node_enabled,
+  acacia_runtime_set_node_position_2d,
+  acacia_runtime_set_sprite_renderer_sprite,
+}} from "./acacia_runtime.js";
 
 const APP_NAME = "{app_name}";
 const statusEl = document.getElementById("status");
@@ -368,6 +373,12 @@ async function start() {{
   setStatus(`Starting ${{APP_NAME}}...`);
   try {{
     await acacia_runtime_start_web(bundle);
+    window.acaciaRuntime = {{
+      setNodeEnabled: acacia_runtime_set_node_enabled,
+      setNodePosition2D: acacia_runtime_set_node_position_2d,
+      setSpriteRendererSprite: acacia_runtime_set_sprite_renderer_sprite,
+    }};
+    window.dispatchEvent(new CustomEvent("acacia:runtime-ready"));
     setStatus(`${{APP_NAME}} running.`);
   }} catch (err) {{
     console.error(err);

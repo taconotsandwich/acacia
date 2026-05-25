@@ -22,6 +22,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_gpu::device::GpuDevice;
@@ -31,7 +32,7 @@ use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{WindowDescriptor, WindowState};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
-use web_sys::HtmlCanvasElement;
+use web_sys::{HtmlCanvasElement, KeyboardEvent, MouseEvent, WheelEvent};
 
 const DEFAULT_CANVAS_ID: &str = "acacia-canvas";
 
@@ -71,7 +72,7 @@ pub async fn acacia_runtime_start_web(bundle: JsValue) -> Result<(), JsValue> {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     install_runtime_resources(&mut app, gpu, canvas_size);
-    install_plugins(&mut app);
+    install_plugins(&mut app, &canvas)?;
     let runtime_config = bootstrap_assets(&mut app, &preloaded)
         .map_err(|e| JsValue::from_str(&format!("asset bootstrap failed: {e}")))?;
     apply_runtime_config(&mut app, &runtime_config);
@@ -93,6 +94,95 @@ pub async fn acacia_runtime_start_web(bundle: JsValue) -> Result<(), JsValue> {
 
     schedule_next_frame();
     Ok(())
+}
+
+#[wasm_bindgen]
+pub fn acacia_runtime_set_node_position_2d(name: &str, x: f32, y: f32) -> Result<(), JsValue> {
+    with_engine_mut(|state| {
+        let entity = find_entity_by_name(&state.app.world, name)
+            .ok_or_else(|| JsValue::from_str(&format!("node not found: {name}")))?;
+        let Some(transform) = state
+            .app
+            .world
+            .get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+        else {
+            return Err(JsValue::from_str(&format!(
+                "node has no LocalTransform2D: {name}"
+            )));
+        };
+        transform.position = glam::Vec2::new(x, y);
+        Ok(())
+    })
+}
+
+#[wasm_bindgen]
+pub fn acacia_runtime_set_node_enabled(name: &str, enabled: bool) -> Result<(), JsValue> {
+    with_engine_mut(|state| {
+        let entity = find_entity_by_name(&state.app.world, name)
+            .ok_or_else(|| JsValue::from_str(&format!("node not found: {name}")))?;
+        state.app.world.set_active(entity, enabled);
+        Ok(())
+    })
+}
+
+#[wasm_bindgen]
+pub fn acacia_runtime_set_sprite_renderer_sprite(
+    name: &str,
+    sprite_id: &str,
+    flip_x: bool,
+) -> Result<(), JsValue> {
+    with_engine_mut(|state| {
+        let entity = find_entity_by_name(&state.app.world, name)
+            .ok_or_else(|| JsValue::from_str(&format!("node not found: {name}")))?;
+        let asset_id = sprite_id
+            .parse::<acacia_core::AssetId>()
+            .map_err(|err| JsValue::from_str(&format!("invalid sprite id {sprite_id}: {err}")))?;
+        let sprite = state
+            .app
+            .world
+            .get_resource::<acacia_loader::AssetServer>()
+            .ok_or_else(|| JsValue::from_str("AssetServer missing"))?
+            .load::<acacia_sprite::Sprite>(asset_id);
+        let Some(renderer) = state
+            .app
+            .world
+            .get_component_mut::<acacia_sprite::SpriteRenderer>(entity)
+        else {
+            return Err(JsValue::from_str(&format!(
+                "node has no SpriteRenderer: {name}"
+            )));
+        };
+        renderer.sprite = sprite;
+        renderer
+            .flags
+            .set(acacia_sprite::renderer::FLAG_FLIP_X, flip_x);
+        Ok(())
+    })
+}
+
+fn with_engine_mut<F>(f: F) -> Result<(), JsValue>
+where
+    F: FnOnce(&mut EngineState) -> Result<(), JsValue>,
+{
+    ENGINE.with(|engine| {
+        let engine = engine.borrow();
+        let state = engine
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("Acacia runtime is not running"))?;
+        let mut state = state
+            .try_borrow_mut()
+            .map_err(|_| JsValue::from_str("Acacia runtime is busy"))?;
+        f(&mut state)
+    })
+}
+
+fn find_entity_by_name(world: &acacia_ecs::World, name: &str) -> Option<acacia_core::Entity> {
+    world.all_entities().find(|entity| {
+        world
+            .get_component::<acacia_ecs::tags::Name>(*entity)
+            .map(|node_name| node_name.as_str() == name)
+            .unwrap_or(false)
+    })
 }
 
 fn schedule_next_frame() {
@@ -245,11 +335,13 @@ fn install_gpu_stores(app: &mut App) {
     app.add_system(Phase::PreRender, texture_pool_evict_system);
 }
 
-fn install_plugins(app: &mut App) {
+fn install_plugins(app: &mut App, canvas: &HtmlCanvasElement) -> Result<(), JsValue> {
     use acacia_ecs::Phase;
 
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    app.add_plugin(acacia_input::InputPlugin);
+    install_web_input_provider(app, canvas)?;
     app.add_plugin(acacia_mesh::MeshPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
     app.add_plugin(acacia_animation::AnimationPlugin);
@@ -264,6 +356,375 @@ fn install_plugins(app: &mut App) {
     app.add_plugin(acacia_sprite::SpriteRenderPlugin);
 
     app.add_exclusive_system(Phase::EarlyUpdate, sync_screen_size_from_window);
+    Ok(())
+}
+
+struct WebInputProvider {
+    queue: Arc<Mutex<Vec<acacia_input::RawInputEvent>>>,
+    devices: Vec<acacia_input::provider::DeviceInfo>,
+}
+
+impl WebInputProvider {
+    fn new(queue: Arc<Mutex<Vec<acacia_input::RawInputEvent>>>) -> Self {
+        use acacia_input::provider::{ControlInfo, DeviceInfo};
+        use acacia_input::ControlBindingKind;
+
+        Self {
+            queue,
+            devices: vec![
+                DeviceInfo {
+                    id: acacia_input::DeviceId(1),
+                    device_type: "Mouse",
+                    name: "Mouse".to_string(),
+                    controls: vec![
+                        ControlInfo::new("Position", ControlBindingKind::Vector2),
+                        ControlInfo::new("Delta", ControlBindingKind::Vector2),
+                        ControlInfo::new("ScrollDelta", ControlBindingKind::Vector2),
+                        ControlInfo::new("LeftButton", ControlBindingKind::Button),
+                        ControlInfo::new("RightButton", ControlBindingKind::Button),
+                        ControlInfo::new("MiddleButton", ControlBindingKind::Button),
+                    ],
+                },
+                DeviceInfo {
+                    id: acacia_input::DeviceId(2),
+                    device_type: "Keyboard",
+                    name: "Keyboard".to_string(),
+                    controls: keyboard_device_controls(),
+                },
+            ],
+        }
+    }
+}
+
+impl acacia_input::InputProvider for WebInputProvider {
+    fn poll(&mut self, events: &mut Vec<acacia_input::RawInputEvent>) {
+        if let Ok(mut queue) = self.queue.lock() {
+            events.extend(queue.drain(..));
+        }
+    }
+
+    fn devices(&self) -> &[acacia_input::provider::DeviceInfo] {
+        &self.devices
+    }
+
+    fn set_haptics(
+        &mut self,
+        _device_id: acacia_input::DeviceId,
+        _low: f32,
+        _high: f32,
+        _duration_secs: f32,
+    ) {
+    }
+
+    fn stop_haptics(&mut self, _device_id: acacia_input::DeviceId) {}
+}
+
+fn keyboard_device_controls() -> Vec<acacia_input::provider::ControlInfo> {
+    use acacia_input::provider::ControlInfo;
+    use acacia_input::ControlBindingKind;
+
+    [
+        "Space",
+        "Enter",
+        "Escape",
+        "Tab",
+        "Backspace",
+        "LeftShift",
+        "RightShift",
+        "LeftCtrl",
+        "RightCtrl",
+        "LeftAlt",
+        "RightAlt",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "I",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "O",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V",
+        "W",
+        "X",
+        "Y",
+        "Z",
+        "Alpha0",
+        "Alpha1",
+        "Alpha2",
+        "Alpha3",
+        "Alpha4",
+        "Alpha5",
+        "Alpha6",
+        "Alpha7",
+        "Alpha8",
+        "Alpha9",
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5",
+        "F6",
+        "F7",
+        "F8",
+        "F9",
+        "F10",
+        "F11",
+        "F12",
+    ]
+    .into_iter()
+    .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
+    .collect()
+}
+
+fn install_web_input_provider(app: &mut App, canvas: &HtmlCanvasElement) -> Result<(), JsValue> {
+    let queue = Arc::new(Mutex::new(Vec::new()));
+    if let Some(input) = app.world.get_resource_mut::<acacia_input::InputResource>() {
+        input.add_provider(Box::new(WebInputProvider::new(queue.clone())));
+    }
+
+    let canvas_target: &web_sys::EventTarget = canvas.as_ref();
+    {
+        let queue = queue.clone();
+        let canvas = canvas.clone();
+        let closure = Closure::wrap(Box::new(move |event: MouseEvent| {
+            event.prevent_default();
+            push_mouse_position(&queue, &canvas, &event);
+        }) as Box<dyn FnMut(MouseEvent)>);
+        canvas_target
+            .add_event_listener_with_callback("mousemove", closure.as_ref().unchecked_ref())?;
+        closure.forget();
+    }
+    {
+        let queue = queue.clone();
+        let canvas = canvas.clone();
+        let closure = Closure::wrap(Box::new(move |event: MouseEvent| {
+            event.prevent_default();
+            push_mouse_position(&queue, &canvas, &event);
+            if let Some(control) = mouse_button_control(event.button()) {
+                push_input_event(
+                    &queue,
+                    1,
+                    format!("Mouse/{control}"),
+                    acacia_input::ActionValue::Bool(true),
+                );
+            }
+        }) as Box<dyn FnMut(MouseEvent)>);
+        canvas_target
+            .add_event_listener_with_callback("mousedown", closure.as_ref().unchecked_ref())?;
+        closure.forget();
+    }
+    {
+        let queue = queue.clone();
+        let canvas = canvas.clone();
+        let closure = Closure::wrap(Box::new(move |event: MouseEvent| {
+            event.prevent_default();
+            push_mouse_position(&queue, &canvas, &event);
+            if let Some(control) = mouse_button_control(event.button()) {
+                push_input_event(
+                    &queue,
+                    1,
+                    format!("Mouse/{control}"),
+                    acacia_input::ActionValue::Bool(false),
+                );
+            }
+        }) as Box<dyn FnMut(MouseEvent)>);
+        canvas_target
+            .add_event_listener_with_callback("mouseup", closure.as_ref().unchecked_ref())?;
+        closure.forget();
+    }
+    {
+        let queue = queue.clone();
+        let closure = Closure::wrap(Box::new(move |event: WheelEvent| {
+            event.prevent_default();
+            push_input_event(
+                &queue,
+                1,
+                "Mouse/ScrollDelta".to_string(),
+                acacia_input::ActionValue::Vector2([
+                    event.delta_x() as f32,
+                    event.delta_y() as f32,
+                ]),
+            );
+        }) as Box<dyn FnMut(WheelEvent)>);
+        canvas_target
+            .add_event_listener_with_callback("wheel", closure.as_ref().unchecked_ref())?;
+        closure.forget();
+    }
+
+    let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
+    let window_target: &web_sys::EventTarget = window.as_ref();
+    {
+        let queue = queue.clone();
+        let closure = Closure::wrap(Box::new(move |event: KeyboardEvent| {
+            if let Some(control) = keyboard_code_control(&event.code()) {
+                event.prevent_default();
+                push_input_event(
+                    &queue,
+                    2,
+                    format!("Keyboard/{control}"),
+                    acacia_input::ActionValue::Bool(true),
+                );
+            }
+        }) as Box<dyn FnMut(KeyboardEvent)>);
+        window_target
+            .add_event_listener_with_callback("keydown", closure.as_ref().unchecked_ref())?;
+        closure.forget();
+    }
+    {
+        let queue = queue.clone();
+        let closure = Closure::wrap(Box::new(move |event: KeyboardEvent| {
+            if let Some(control) = keyboard_code_control(&event.code()) {
+                event.prevent_default();
+                push_input_event(
+                    &queue,
+                    2,
+                    format!("Keyboard/{control}"),
+                    acacia_input::ActionValue::Bool(false),
+                );
+            }
+        }) as Box<dyn FnMut(KeyboardEvent)>);
+        window_target
+            .add_event_listener_with_callback("keyup", closure.as_ref().unchecked_ref())?;
+        closure.forget();
+    }
+
+    Ok(())
+}
+
+fn push_mouse_position(
+    queue: &Arc<Mutex<Vec<acacia_input::RawInputEvent>>>,
+    canvas: &HtmlCanvasElement,
+    event: &MouseEvent,
+) {
+    let rect = canvas.get_bounding_client_rect();
+    let scale_x = if rect.width() > 0.0 {
+        canvas.width() as f32 / rect.width() as f32
+    } else {
+        1.0
+    };
+    let scale_y = if rect.height() > 0.0 {
+        canvas.height() as f32 / rect.height() as f32
+    } else {
+        1.0
+    };
+    let x = (event.client_x() as f32 - rect.left() as f32) * scale_x;
+    let y = (event.client_y() as f32 - rect.top() as f32) * scale_y;
+    push_input_event(
+        queue,
+        1,
+        "Mouse/Position".to_string(),
+        acacia_input::ActionValue::Vector2([x, y]),
+    );
+}
+
+fn push_input_event(
+    queue: &Arc<Mutex<Vec<acacia_input::RawInputEvent>>>,
+    device_id: u32,
+    control_path: String,
+    value: acacia_input::ActionValue,
+) {
+    if let Ok(mut queue) = queue.lock() {
+        queue.push(acacia_input::RawInputEvent {
+            device_id: acacia_input::DeviceId(device_id),
+            control_path,
+            value,
+        });
+    }
+}
+
+fn mouse_button_control(button: i16) -> Option<&'static str> {
+    match button {
+        0 => Some("LeftButton"),
+        1 => Some("MiddleButton"),
+        2 => Some("RightButton"),
+        _ => None,
+    }
+}
+
+fn keyboard_code_control(code: &str) -> Option<&'static str> {
+    match code {
+        "KeyA" => Some("A"),
+        "KeyB" => Some("B"),
+        "KeyC" => Some("C"),
+        "KeyD" => Some("D"),
+        "KeyE" => Some("E"),
+        "KeyF" => Some("F"),
+        "KeyG" => Some("G"),
+        "KeyH" => Some("H"),
+        "KeyI" => Some("I"),
+        "KeyJ" => Some("J"),
+        "KeyK" => Some("K"),
+        "KeyL" => Some("L"),
+        "KeyM" => Some("M"),
+        "KeyN" => Some("N"),
+        "KeyO" => Some("O"),
+        "KeyP" => Some("P"),
+        "KeyQ" => Some("Q"),
+        "KeyR" => Some("R"),
+        "KeyS" => Some("S"),
+        "KeyT" => Some("T"),
+        "KeyU" => Some("U"),
+        "KeyV" => Some("V"),
+        "KeyW" => Some("W"),
+        "KeyX" => Some("X"),
+        "KeyY" => Some("Y"),
+        "KeyZ" => Some("Z"),
+        "Digit0" => Some("Alpha0"),
+        "Digit1" => Some("Alpha1"),
+        "Digit2" => Some("Alpha2"),
+        "Digit3" => Some("Alpha3"),
+        "Digit4" => Some("Alpha4"),
+        "Digit5" => Some("Alpha5"),
+        "Digit6" => Some("Alpha6"),
+        "Digit7" => Some("Alpha7"),
+        "Digit8" => Some("Alpha8"),
+        "Digit9" => Some("Alpha9"),
+        "Space" => Some("Space"),
+        "Enter" | "NumpadEnter" => Some("Enter"),
+        "Escape" => Some("Escape"),
+        "Backspace" => Some("Backspace"),
+        "Tab" => Some("Tab"),
+        "ShiftLeft" => Some("LeftShift"),
+        "ShiftRight" => Some("RightShift"),
+        "ControlLeft" => Some("LeftCtrl"),
+        "ControlRight" => Some("RightCtrl"),
+        "AltLeft" => Some("LeftAlt"),
+        "AltRight" => Some("RightAlt"),
+        "ArrowUp" => Some("ArrowUp"),
+        "ArrowDown" => Some("ArrowDown"),
+        "ArrowLeft" => Some("ArrowLeft"),
+        "ArrowRight" => Some("ArrowRight"),
+        "F1" => Some("F1"),
+        "F2" => Some("F2"),
+        "F3" => Some("F3"),
+        "F4" => Some("F4"),
+        "F5" => Some("F5"),
+        "F6" => Some("F6"),
+        "F7" => Some("F7"),
+        "F8" => Some("F8"),
+        "F9" => Some("F9"),
+        "F10" => Some("F10"),
+        "F11" => Some("F11"),
+        "F12" => Some("F12"),
+        _ => None,
+    }
 }
 
 fn install_web_2d_render_pipeline(app: &mut App) {
