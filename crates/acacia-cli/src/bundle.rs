@@ -311,16 +311,62 @@ async function maybeFetchBytes(path) {{
   }}
 }}
 
-// Minimal TOML inspector: extract every `file = "..."` line. The catalog's
-// group descriptors expose the file path verbatim, which is exactly what we
-// need to fetch.
-function parseCatalogToml(text) {{
-  const files = new Set();
-  for (const line of text.split(/\r?\n/)) {{
-    const m = line.match(/^\s*file\s*=\s*"([^"]+)"/);
-    if (m) files.add(m[1]);
+// Walk the binary catalog (acacia-loader/src/binary_catalog.rs) and return
+// the list of group file paths. We only need the group descriptors; entries
+// are skipped past. Format is little-endian throughout, magic b"ACAT",
+// version 1.
+function parseCatalogBin(bytes) {{
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder("utf-8");
+  let pos = 0;
+  function need(n) {{
+    if (pos + n > bytes.length) {{
+      throw new Error("catalog.bin: truncated at offset " + pos);
+    }}
   }}
-  return [...files];
+  function readU16() {{ need(2); const v = view.getUint16(pos, true); pos += 2; return v; }}
+  function readU32() {{ need(4); const v = view.getUint32(pos, true); pos += 4; return v; }}
+  function skip(n) {{ need(n); pos += n; }}
+  function readStr() {{
+    const len = readU16();
+    need(len);
+    const s = decoder.decode(bytes.subarray(pos, pos + len));
+    pos += len;
+    return s;
+  }}
+
+  if (bytes.length < 4
+      || bytes[0] !== 0x41 || bytes[1] !== 0x43
+      || bytes[2] !== 0x41 || bytes[3] !== 0x54) {{
+    throw new Error("catalog.bin: invalid magic");
+  }}
+  pos = 4;
+  const version = readU32();
+  if (version !== 1) {{
+    throw new Error("catalog.bin: unsupported version " + version);
+  }}
+
+  const entryCount = readU32();
+  for (let i = 0; i < entryCount; i++) {{
+    skip(16);            // asset_id (uuid)
+    readStr();           // type_name
+    skip(4 + 8 + 4 + 4); // content_group + offset + compressed_size + uncompressed_size
+    const depCount = readU16();
+    skip(depCount * 16);
+    const keyCount = readU16();
+    for (let k = 0; k < keyCount; k++) readStr();
+    const labelCount = readU16();
+    for (let l = 0; l < labelCount; l++) readStr();
+  }}
+
+  const groupCount = readU32();
+  const files = [];
+  for (let g = 0; g < groupCount; g++) {{
+    skip(4);             // group id
+    files.push(readStr());
+    skip(1);             // compression byte
+  }}
+  return files;
 }}
 
 function parseRuntimeToml(text) {{
@@ -349,11 +395,7 @@ async function start() {{
 
   const catalogBin = await maybeFetchBytes("data/catalog.bin");
   if (catalogBin) bundle["data/catalog.bin"] = catalogBin;
-
-  const catalogTomlBytes = await maybeFetchBytes("data/catalog.toml");
-  const groupFiles = catalogTomlBytes
-    ? parseCatalogToml(new TextDecoder().decode(catalogTomlBytes))
-    : [];
+  const groupFiles = catalogBin ? parseCatalogBin(catalogBin) : [];
 
   await Promise.all(
     groupFiles.map(async (rel) => {{
@@ -967,5 +1009,30 @@ mod tests {
         let exe = dir.path().join("nonexistent");
         let result = bundle_linux(dir.path(), "TestGame", &exe);
         assert!(result.is_err());
+    }
+
+    /// The web loader must enumerate group blobs from `catalog.bin`, not the
+    /// debug-only `catalog.toml`. If a future refactor reintroduces a
+    /// `catalog.toml` dependency, release builds will silently fetch zero
+    /// asset groups again.
+    #[test]
+    fn web_loader_enumerates_groups_from_catalog_bin() {
+        let js = web_loader_js("TestGame");
+        assert!(
+            js.contains("function parseCatalogBin("),
+            "loader.js should define parseCatalogBin"
+        );
+        assert!(
+            js.contains("parseCatalogBin(catalogBin)"),
+            "loader.js should derive groupFiles from catalog.bin"
+        );
+        assert!(
+            !js.contains("catalog.toml"),
+            "loader.js should not reference catalog.toml (release builds don't emit it)"
+        );
+        assert!(
+            !js.contains("parseCatalogToml"),
+            "loader.js should no longer use the TOML parser"
+        );
     }
 }

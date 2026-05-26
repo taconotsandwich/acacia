@@ -2834,6 +2834,73 @@ compression = ""
         );
     }
 
+    /// Release builds must emit a `catalog.bin` whose group descriptors list
+    /// the on-disk `.group` files, because the web loader fetches the group
+    /// blobs by reading those filenames out of `catalog.bin`. If this
+    /// regresses (e.g. groups disappear from `catalog.bin` in release, or the
+    /// release catalog stops being emitted at all), the browser loader boots
+    /// with no playable content.
+    #[test]
+    fn generate_catalog_release_bin_lists_group_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        let id = AssetId::new();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            format!(
+                r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[assets.labels]
+all = ["{id}"]
+
+[assets.content_groups.main]
+labels = ["all"]
+compression = ""
+"#,
+            ),
+        )
+        .unwrap();
+
+        std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+
+        let cache_dir = project_dir.join(".acacia-cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(cache_dir.join(format!("{id}.bin")), b"data").unwrap();
+
+        let registry_toml = write_registry_toml(&[(id, "models/hero.glb")]);
+        std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+
+        let ctx =
+            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+        step_pack_content_groups(&ctx).unwrap();
+        step_generate_catalog(&ctx).unwrap();
+
+        let catalog_path = ctx.build_dir.join("data/catalog.bin");
+        let catalog_bytes = std::fs::read(&catalog_path).expect("catalog.bin should exist");
+        let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("catalog.bin should decode");
+
+        let entry = catalog.resolve_id(id).expect("asset should be cataloged");
+        let group = catalog
+            .group_descriptor(entry.content_group)
+            .expect("group descriptor should be present");
+        assert!(
+            group.file.ends_with(".group"),
+            "group file should be a .group blob, got {:?}",
+            group.file
+        );
+        assert!(
+            ctx.build_dir.join("data").join(&group.file).exists(),
+            "group blob {} should exist on disk for the loader to fetch",
+            group.file
+        );
+    }
+
     #[test]
     fn pack_content_groups_empty_project() {
         let dir = tempfile::tempdir().unwrap();
