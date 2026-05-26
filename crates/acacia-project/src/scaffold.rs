@@ -214,7 +214,9 @@ Priority = 0
 
 const DEFAULT_SLN: &str = "\u{feff}\r\nMicrosoft Visual Studio Solution File, Format Version 12.00\r\n# Visual Studio Version 17\r\nVisualStudioVersion = 17.0.31903.59\r\nMinimumVisualStudioVersion = 10.0.40219.1\r\nProject(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"{project_name}\", \"assets\\scripts\\{project_name}.csproj\", \"{project_guid}\"\r\nEndProject\r\nGlobal\r\n\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\r\n\t\tDebug|Any CPU = Debug|Any CPU\r\n\t\tRelease|Any CPU = Release|Any CPU\r\n\tEndGlobalSection\r\n\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\r\n\t\t{project_guid}.Debug|Any CPU.ActiveCfg = Debug|Any CPU\r\n\t\t{project_guid}.Debug|Any CPU.Build.0 = Debug|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.ActiveCfg = Release|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.Build.0 = Release|Any CPU\r\n\tEndGlobalSection\r\nEndGlobal\r\n";
 
-const DEFAULT_MATERIAL: &str = r#"base_color = [1.0, 1.0, 1.0, 1.0]
+const DEFAULT_MATERIAL: &str = r#"type = "acacia.material.unlit"
+
+base_color = [1.0, 1.0, 1.0, 1.0]
 alpha_mode = "opaque"
 "#;
 
@@ -612,12 +614,12 @@ pub fn ensure_sln(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectErro
     Ok(sln_path)
 }
 
-/// Ensure `assets/materials/default.acacia-material` exists in the project.
+/// Ensure `assets/materials/default.acaciadata` exists in the project.
 /// Creates it from the default template if missing. Used at editor load time
 /// so existing projects get the default material automatically.
 pub fn ensure_default_material(project_dir: &Path) -> Result<PathBuf, ProjectError> {
     let mat_dir = project_dir.join("assets/materials");
-    let mat_path = mat_dir.join("default.acacia-material");
+    let mat_path = mat_dir.join("default.acaciadata");
     if mat_path.exists() {
         return Ok(mat_path);
     }
@@ -827,7 +829,7 @@ pub fn create_project(
     )?;
 
     std::fs::write(
-        project_dir.join("assets/materials/default.acacia-material"),
+        project_dir.join("assets/materials/default.acaciadata"),
         DEFAULT_MATERIAL,
     )?;
     let feature_assets = [
@@ -1079,7 +1081,7 @@ mod tests {
         assert!(project_path.join(".acacia/hooks/pre-commit").exists());
         assert!(project_path.join("assets/scenes/main.acacia").exists());
         assert!(project_path
-            .join("assets/materials/default.acacia-material")
+            .join("assets/materials/default.acaciadata")
             .exists());
         assert!(project_path
             .join("assets/rendering/default_renderer.acaciadata")

@@ -520,9 +520,9 @@ mod tests {
             }
             fs::write(&primary_path, primary_bytes)?;
 
-            let fragment = "material/0.acacia-material";
+            let fragment = "material/0.acaciadata";
             let material_id = ctx.subasset_id(fragment);
-            let material_bytes = b"base_color = [1.0, 1.0, 1.0, 1.0]";
+            let material_bytes = b"type = \"acacia.material.unlit\"\nbase_color = [1.0, 1.0, 1.0, 1.0]";
             let material_path = ctx.cache_path(material_id);
             fs::write(&material_path, material_bytes)?;
 
@@ -702,7 +702,7 @@ mod tests {
 
         let material_entry = pipeline
             .registry()
-            .lookup_by_path("hero.multi#material/0.acacia-material")
+            .lookup_by_path("hero.multi#material/0.acaciadata")
             .expect("material subasset registry entry");
         assert_eq!(material_entry.type_name.as_deref(), Some("Material"));
 

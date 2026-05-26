@@ -618,7 +618,6 @@ pub unsafe extern "C" fn acacia_asset_db_get_type(
         "glb" | "gltf" | "fbx" | "obj" => "Model",
         "cs" => "Script",
         "acacia" => "Node",
-        "acacia-material" => "Material",
         "wav" | "mp3" | "ogg" | "flac" => "Audio",
         _ => "Unknown",
     };

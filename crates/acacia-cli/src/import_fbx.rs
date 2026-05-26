@@ -498,7 +498,7 @@ albedo_texture = "textures/hair.png"
 
         assert!(registry_after.contains("#skin/0.acskin"));
         assert!(registry_after.contains("#morph/0.acmorph"));
-        assert!(registry_after.contains("#material/0.acacia-material"));
+        assert!(registry_after.contains("#material/0.acaciadata"));
     }
 
     fn prepare_lapwing_dogfood_source(work: &Path) -> PathBuf {
