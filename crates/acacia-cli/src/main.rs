@@ -6,7 +6,7 @@ use acacia_cli::build::cmd_build;
 use acacia_cli::import::cmd_import;
 use acacia_cli::import_fbx::cmd_import_fbx;
 use acacia_cli::merge_tool::cmd_merge_tool;
-use acacia_cli::migrate::cmd_migrate_settings;
+use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
 use acacia_cli::platform::TargetPlatform;
@@ -92,6 +92,15 @@ enum Commands {
 
     /// Migrate subsystem settings from acacia.toml to ProjectSettings/.
     MigrateSettings {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
+    /// Rewrite legacy material/morph asset files into the `.acaciadata`
+    /// envelope with the appropriate `type = "..."` header. Walks
+    /// `<project>/assets/` recursively. Idempotent.
+    MigrateRenameMaterials {
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
         project: PathBuf,
@@ -265,6 +274,7 @@ fn main() {
         } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
 
         Commands::MigrateSettings { project } => cmd_migrate_settings(&project),
+        Commands::MigrateRenameMaterials { project } => cmd_migrate_rename_materials(&project),
 
         Commands::Import { project, profile } => cmd_import(&project, &profile),
 

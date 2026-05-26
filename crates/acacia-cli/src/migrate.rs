@@ -1,6 +1,19 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use acacia_asset::parse_acaciadata_type_header;
 
 use crate::error::CliError;
+
+/// Maps legacy material/morph extensions to their new `.acaciadata` type
+/// header. The migration rewrites each old-extension file as
+/// `<basename>.acaciadata` with `type = "<value>"` prepended to the body.
+const LEGACY_DATA_EXTENSIONS: &[(&str, &str)] = &[
+    ("acacia-material", "acacia.material.unlit"),
+    ("acacia-pbr-material", "acacia.material.pbr"),
+    ("acacia-stylized-material", "acacia.material.stylized"),
+    ("acmorph", "acacia.morph.target"),
+    ("morph", "acacia.morph.target"),
+];
 
 const KNOWN_SETTINGS_SECTIONS: &[(&str, &str)] = &[
     ("physics", "PhysicsSettings"),
@@ -65,6 +78,159 @@ pub fn cmd_migrate_settings(project_dir: &Path) -> Result<(), CliError> {
     }
 
     Ok(())
+}
+
+/// Walk `<project>/assets/` and rewrite every legacy material/morph file
+/// (`.acacia-material`, `.acacia-pbr-material`, `.acacia-stylized-material`,
+/// `.acmorph`, `.morph`) as `.acaciadata` with the appropriate
+/// `type = "..."` header prepended.
+///
+/// Idempotent: re-running on already-migrated files is a no-op (the
+/// existing header is detected via [`parse_acaciadata_type_header`] and
+/// the file is left alone).
+///
+/// Errors if a target `.acaciadata` filename collision would happen (e.g.
+/// both `foo.acacia-material` and `foo.acmorph` mapped to `foo.acaciadata`);
+/// the user must resolve manually.
+pub fn cmd_migrate_rename_materials(project_dir: &Path) -> Result<(), CliError> {
+    let assets_dir = project_dir.join("assets");
+    if !assets_dir.exists() {
+        return Err(CliError::Other(format!(
+            "{} does not exist; nothing to migrate",
+            assets_dir.display()
+        )));
+    }
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    collect_legacy_files(&assets_dir, &mut candidates)?;
+
+    if candidates.is_empty() {
+        eprintln!("no legacy material/morph files found under assets/");
+        return Ok(());
+    }
+
+    let mut renamed = 0usize;
+    let mut skipped = 0usize;
+    for source in &candidates {
+        let outcome = migrate_single_file(source)?;
+        match outcome {
+            MigrateOutcome::Renamed(new_path) => {
+                eprintln!(
+                    "renamed: {} -> {}",
+                    relative_display(project_dir, source),
+                    relative_display(project_dir, &new_path)
+                );
+                renamed += 1;
+            }
+            MigrateOutcome::AlreadyMigrated => {
+                skipped += 1;
+            }
+        }
+    }
+
+    eprintln!("renamed {renamed} file(s), skipped {skipped} already-migrated file(s)");
+    Ok(())
+}
+
+enum MigrateOutcome {
+    Renamed(PathBuf),
+    AlreadyMigrated,
+}
+
+fn migrate_single_file(source: &Path) -> Result<MigrateOutcome, CliError> {
+    let extension = source
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("");
+
+    // A `.acaciadata` file with the right header is the migrated state;
+    // skip without touching it.
+    if extension == "acaciadata" {
+        let body = std::fs::read_to_string(source)?;
+        if parse_acaciadata_type_header(&body).is_some() {
+            return Ok(MigrateOutcome::AlreadyMigrated);
+        }
+        // `.acaciadata` without a header is malformed but not our problem
+        // to fix in this migration — leave it for a future repair pass.
+        return Ok(MigrateOutcome::AlreadyMigrated);
+    }
+
+    let Some(type_name) = LEGACY_DATA_EXTENSIONS
+        .iter()
+        .find(|(ext, _)| *ext == extension)
+        .map(|(_, ty)| *ty)
+    else {
+        // Caller (collect_legacy_files) should have filtered this out,
+        // but be defensive.
+        return Ok(MigrateOutcome::AlreadyMigrated);
+    };
+
+    let body = std::fs::read_to_string(source)?;
+
+    // If the file already has a `type =` header that matches, just
+    // rename the extension. If it has a *different* type, refuse —
+    // mismatched type+extension is a real authoring error and we
+    // shouldn't silently override it.
+    if let Some(existing) = parse_acaciadata_type_header(&body) {
+        if existing != type_name {
+            return Err(CliError::Other(format!(
+                "{} has type = {:?} in its body but its extension implies {:?}; \
+                 resolve the mismatch manually before re-running migrate",
+                source.display(),
+                existing,
+                type_name
+            )));
+        }
+    }
+
+    let new_path = source.with_extension("acaciadata");
+    if new_path != *source && new_path.exists() {
+        return Err(CliError::Other(format!(
+            "cannot rename {} to {} — destination already exists",
+            source.display(),
+            new_path.display()
+        )));
+    }
+
+    let new_body = if parse_acaciadata_type_header(&body).is_some() {
+        // Already has the header (verified to match above); just rename.
+        body
+    } else {
+        format!("type = \"{type_name}\"\n\n{body}")
+    };
+
+    std::fs::write(&new_path, new_body)?;
+    if new_path != *source {
+        std::fs::remove_file(source)?;
+    }
+    Ok(MigrateOutcome::Renamed(new_path))
+}
+
+fn collect_legacy_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), CliError> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_legacy_files(&path, out)?;
+            continue;
+        }
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            continue;
+        };
+        if LEGACY_DATA_EXTENSIONS
+            .iter()
+            .any(|(legacy, _)| *legacy == ext)
+        {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn relative_display(project_dir: &Path, path: &Path) -> String {
+    path.strip_prefix(project_dir)
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| path.display().to_string())
 }
 
 #[cfg(test)]
@@ -164,5 +330,129 @@ grid_size_x = 8
         let dir = tempfile::tempdir().unwrap();
         let result = cmd_migrate_settings(dir.path());
         assert!(result.is_err());
+    }
+
+    // ---------- rename-materials migration ----------
+
+    fn make_project_with_assets(files: &[(&str, &str)]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+        let assets_dir = project_dir.join("assets");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        for (rel_path, body) in files {
+            let full = assets_dir.join(rel_path);
+            if let Some(parent) = full.parent() {
+                std::fs::create_dir_all(parent).unwrap();
+            }
+            std::fs::write(full, body).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn rename_materials_rewrites_unlit_material() {
+        let dir = make_project_with_assets(&[(
+            "red.acacia-material",
+            "base_color = [1.0, 0.0, 0.0, 1.0]\n",
+        )]);
+        cmd_migrate_rename_materials(dir.path()).unwrap();
+
+        let new_path = dir.path().join("assets/red.acaciadata");
+        let old_path = dir.path().join("assets/red.acacia-material");
+        assert!(new_path.exists(), "renamed file should exist");
+        assert!(!old_path.exists(), "old file should be removed");
+
+        let body = std::fs::read_to_string(&new_path).unwrap();
+        assert!(
+            body.starts_with("type = \"acacia.material.unlit\""),
+            "expected type header at top, got: {body:?}"
+        );
+        assert!(body.contains("base_color"), "original body preserved");
+        assert_eq!(
+            parse_acaciadata_type_header(&body).as_deref(),
+            Some("acacia.material.unlit")
+        );
+    }
+
+    #[test]
+    fn rename_materials_maps_each_legacy_extension() {
+        let dir = make_project_with_assets(&[
+            ("a.acacia-pbr-material", "metallic = 1.0\n"),
+            (
+                "b.acacia-stylized-material",
+                "shade_color = [0.5, 0.5, 0.5]\n",
+            ),
+            ("c.acmorph", "frames = 12\n"),
+        ]);
+        cmd_migrate_rename_materials(dir.path()).unwrap();
+
+        let cases = [
+            ("a.acaciadata", "acacia.material.pbr"),
+            ("b.acaciadata", "acacia.material.stylized"),
+            ("c.acaciadata", "acacia.morph.target"),
+        ];
+        for (filename, expected_type) in cases {
+            let body = std::fs::read_to_string(dir.path().join("assets").join(filename)).unwrap();
+            assert_eq!(
+                parse_acaciadata_type_header(&body).as_deref(),
+                Some(expected_type),
+                "{filename} should have type {expected_type}"
+            );
+        }
+    }
+
+    #[test]
+    fn rename_materials_walks_subdirectories() {
+        let dir = make_project_with_assets(&[(
+            "nested/dir/m.acacia-material",
+            "base_color = [0.0, 1.0, 0.0, 1.0]\n",
+        )]);
+        cmd_migrate_rename_materials(dir.path()).unwrap();
+
+        assert!(dir.path().join("assets/nested/dir/m.acaciadata").exists());
+    }
+
+    #[test]
+    fn rename_materials_is_idempotent() {
+        let dir = make_project_with_assets(&[(
+            "ready.acaciadata",
+            "type = \"acacia.material.unlit\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
+        )]);
+        cmd_migrate_rename_materials(dir.path()).unwrap();
+        // Second run: no error, file unchanged.
+        cmd_migrate_rename_materials(dir.path()).unwrap();
+
+        let body = std::fs::read_to_string(dir.path().join("assets/ready.acaciadata")).unwrap();
+        // No duplicated headers, no rewrite.
+        assert_eq!(body.matches("type =").count(), 1);
+    }
+
+    #[test]
+    fn rename_materials_refuses_mismatched_type() {
+        let dir = make_project_with_assets(&[(
+            "weird.acacia-material",
+            "type = \"acacia.material.pbr\"\nmetallic = 0.5\n",
+        )]);
+        let err = cmd_migrate_rename_materials(dir.path()).unwrap_err();
+        assert!(
+            err.to_string().contains("resolve the mismatch"),
+            "expected mismatch error, got: {err}"
+        );
+        // File preserved as-is.
+        assert!(dir.path().join("assets/weird.acacia-material").exists());
+    }
+
+    #[test]
+    fn rename_materials_no_assets_dir_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = cmd_migrate_rename_materials(dir.path()).unwrap_err();
+        assert!(err.to_string().contains("does not exist"));
+    }
+
+    #[test]
+    fn rename_materials_no_legacy_files_is_noop() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("assets")).unwrap();
+        cmd_migrate_rename_materials(dir.path()).unwrap();
     }
 }
