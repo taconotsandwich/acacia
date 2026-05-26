@@ -148,7 +148,18 @@ namespace Acacia.SourceGenerator
                 spc.AddSource("ScriptFieldAccessors.g.cs", SourceText.From(BuildFieldAccessors(behaviours), Encoding.UTF8));
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
-                spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
+                // Only the user (game) assembly should emit FFI/JSExport entry
+                // points. Acacia.Engine references this generator too and would
+                // emit a parallel copy of the runtime bootstrap, producing
+                // duplicate [UnmanagedCallersOnly] EntryPoint symbols in
+                // browser-wasm publish ("Two callbacks with the same symbol
+                // managed_data_evict are not supported"). Gating on the
+                // presence of at least one AcaciaScript subclass tells us
+                // we're in a game assembly, not the engine library.
+                if (behaviours.Count > 0)
+                {
+                    spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
+                }
                 string? generatedScriptFields = BuildGeneratedScriptOverrideFields(behaviours);
                 if (generatedScriptFields != null)
                     spc.AddSource("GeneratedScriptOverrideFields.g.cs", SourceText.From(generatedScriptFields, Encoding.UTF8));
@@ -1440,6 +1451,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            InitializeManagedOnly();");
             sb.AppendLine("        }");
             sb.AppendLine();
+            // Native AOT FFI exports use named EntryPoints. In browser-wasm
+            // builds every referenced assembly that runs this generator emits
+            // the same EntryPoint names, which collide once the WASM SDK
+            // links them ("Two callbacks with the same symbol …"). Guard the
+            // whole block out for browser-wasm; the [JSExport] block below
+            // replaces them.
+            sb.AppendLine("#if !ACACIA_BROWSER_WASM");
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"acacia_managed_init\")]");
             sb.AppendLine("        public static int NativeInit()");
             sb.AppendLine("        {");
@@ -1508,6 +1526,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_reload\")]");
             sb.AppendLine("        public static int NativeDataReload(nint assetIdPtr, int assetIdLen, nint tomlPtr, int tomlLen) => DataBridge.InvokeReloadDataAsset(assetIdPtr, assetIdLen, tomlPtr, tomlLen);");
+            sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("#if ACACIA_BROWSER_WASM");
             sb.AppendLine("        [JSExport]");
@@ -1574,11 +1593,15 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public static int BrowserDataReload(int assetIdPtr, int assetIdLen, int tomlPtr, int tomlLen) => DataBridge.InvokeReloadDataAsset((nint)assetIdPtr, assetIdLen, (nint)tomlPtr, tomlLen);");
             sb.AppendLine("#endif");
             sb.AppendLine();
+            // Native AOT host entry (called from crates/acacia-scripting/src/hosting/bridge.rs).
+            // Browser-wasm uses BrowserInit via [JSExport] instead.
+            sb.AppendLine("#if !ACACIA_BROWSER_WASM");
             sb.AppendLine("        [UnmanagedCallersOnly]");
             sb.AppendLine("        public static int InitializeForAcaciaHost()");
             sb.AppendLine("        {");
             sb.AppendLine("            return InitializeForAcaciaHostManaged();");
             sb.AppendLine("        }");
+            sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("        private static int InitializeForAcaciaHostManaged()");
             sb.AppendLine("        {");
