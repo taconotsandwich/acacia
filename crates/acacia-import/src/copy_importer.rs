@@ -15,10 +15,11 @@ impl Importer for CopyImporter {
             "json",
             "toml",
             "yaml",
-            "acacia-material",
-            "acacia-pbr-material",
-            "acacia-stylized-material",
+            // Material assets and project settings all use the
+            // `.acaciadata` TOML envelope with a `type = "..."` header.
+            // See acacia_asset::acaciadata for the format.
             "acaciadata",
+            // .acmorph is bincode-binary, kept separate from .acaciadata.
             "acmorph",
             "morph",
         ]
@@ -41,11 +42,14 @@ impl Importer for CopyImporter {
             .and_then(|ext| ext.to_str())
             .unwrap_or("");
         let type_name = match extension {
-            "acacia-material" => "Material".to_string(),
-            "acacia-pbr-material" => "PbrMaterial".to_string(),
-            "acacia-stylized-material" => "StylizedMaterial".to_string(),
             "acmorph" | "morph" => "MorphTargetData".to_string(),
             "acaciadata" => {
+                // Material/data-asset type is encoded in the file's
+                // `type = "..."` header. Material loaders register
+                // `"acacia.material.unlit"`, `"acacia.material.pbr"`, and
+                // `"acacia.material.stylized"` as type-name aliases (see
+                // `acacia_loader::server::catalog_type_aliases`), so the
+                // header value can be stored verbatim in the registry.
                 read_acaciadata_type_header(source).unwrap_or_else(|| "TextAsset".to_string())
             }
             "txt" | "json" | "toml" | "yaml" => "TextAsset".to_string(),

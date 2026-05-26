@@ -459,11 +459,13 @@ fn type_name_from_path(path: &str) -> &str {
         | "tiff" => "Texture",
         "glb" | "gltf" | "obj" | "fbx" => "Mesh",
         "wav" | "ogg" | "mp3" | "flac" => "AudioClip",
-        "acacia-material" | "material" => "Material",
-        "acacia-pbr-material" => "PbrMaterial",
         "acmorph" | "morph" => "MorphTargetData",
         "acacia" => "Node",
-        "txt" | "json" | "toml" | "yaml" => "TextAsset",
+        // `.acaciadata` carries its type in a `type = "..."` header, not
+        // the extension. Fall through to `TextAsset` here — the registry
+        // entry written by `copy_importer.rs` reads the header and
+        // overrides this best-guess.
+        "acaciadata" | "txt" | "json" | "toml" | "yaml" => "TextAsset",
         _ => "BinaryAsset",
     }
 }
@@ -3030,14 +3032,13 @@ version = "0.1.0"
         assert_eq!(type_name_from_path("hero.fbx"), "Mesh");
         assert_eq!(type_name_from_path("click.wav"), "AudioClip");
         assert_eq!(type_name_from_path("click.ogg"), "AudioClip");
-        assert_eq!(type_name_from_path("metal.acacia-material"), "Material");
-        assert_eq!(
-            type_name_from_path("metal.acacia-pbr-material"),
-            "PbrMaterial"
-        );
         assert_eq!(type_name_from_path("face.acmorph"), "MorphTargetData");
         assert_eq!(type_name_from_path("main.acacia"), "Node");
         assert_eq!(type_name_from_path("data.json"), "TextAsset");
+        // `.acaciadata` is the unified envelope; the actual type comes
+        // from the file's `type = "..."` header, which is read by
+        // copy_importer.rs. This path fallback returns TextAsset.
+        assert_eq!(type_name_from_path("project.acaciadata"), "TextAsset");
         assert_eq!(type_name_from_path("unknown.xyz"), "BinaryAsset");
     }
 

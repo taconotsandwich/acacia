@@ -440,40 +440,21 @@ fn bind_pbr_material_dependencies(server: &AssetServer, material: &mut PbrMateri
 }
 
 fn is_stylized_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    if matches!(
+    // Material variants are distinguished by their registered type name
+    // (set by the importer from the `.acaciadata` `type = "..."` header).
+    // Both the short Rust name (`StylizedMaterial`) and the namespaced
+    // alias (`acacia.material.stylized`) are recognized.
+    matches!(
         server.type_name_for_id(id).as_deref(),
-        Some("StylizedMaterial")
-    ) {
-        return true;
-    }
-
-    server
-        .id_to_path(id)
-        .as_deref()
-        .and_then(|path| {
-            path.split_once('#')
-                .map(|(_, fragment)| fragment)
-                .or(Some(path))
-        })
-        .and_then(|path| path.rsplit_once('.').map(|(_, ext)| ext))
-        == Some("acacia-stylized-material")
+        Some("StylizedMaterial" | "acacia.material.stylized")
+    )
 }
 
 fn is_pbr_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    if matches!(server.type_name_for_id(id).as_deref(), Some("PbrMaterial")) {
-        return true;
-    }
-
-    server
-        .id_to_path(id)
-        .as_deref()
-        .and_then(|path| {
-            path.split_once('#')
-                .map(|(_, fragment)| fragment)
-                .or(Some(path))
-        })
-        .and_then(|path| path.rsplit_once('.').map(|(_, ext)| ext))
-        == Some("acacia-pbr-material")
+    matches!(
+        server.type_name_for_id(id).as_deref(),
+        Some("PbrMaterial" | "acacia.material.pbr")
+    )
 }
 
 /// Runs in PreRender after frustum culling. Iterates visible entities, checks

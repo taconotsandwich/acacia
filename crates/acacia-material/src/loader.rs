@@ -187,7 +187,8 @@ fn parse_texture_handle(
     Ok(Some(Handle::<Image>::new(id)))
 }
 
-/// Loads `.acacia-material` TOML files into `UnlitMaterial`.
+/// Loads `.acaciadata` files with header `type = "acacia.material.unlit"`
+/// into [`UnlitMaterial`].
 pub struct MaterialLoader;
 
 impl AssetLoader for MaterialLoader {
@@ -197,6 +198,8 @@ impl AssetLoader for MaterialLoader {
         let text =
             std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
 
+        // The `type = "..."` envelope key is allowed via the
+        // implicit-ignore behavior of serde (no `deny_unknown_fields`).
         let def: MaterialDef =
             toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
 
@@ -215,11 +218,12 @@ impl AssetLoader for MaterialLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acacia-material"]
+        &["acaciadata"]
     }
 }
 
-/// Loads `.acacia-pbr-material` TOML files into `PbrMaterial`.
+/// Loads `.acaciadata` files with header `type = "acacia.material.pbr"`
+/// into [`PbrMaterial`].
 pub struct PbrMaterialLoader;
 
 impl AssetLoader for PbrMaterialLoader {
@@ -257,11 +261,12 @@ impl AssetLoader for PbrMaterialLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acacia-pbr-material"]
+        &["acaciadata"]
     }
 }
 
-/// Loads `.acacia-stylized-material` TOML files into `StylizedMaterial`.
+/// Loads `.acaciadata` files with header `type = "acacia.material.stylized"`
+/// into [`StylizedMaterial`].
 pub struct StylizedMaterialLoader;
 
 impl AssetLoader for StylizedMaterialLoader {
@@ -301,7 +306,7 @@ impl AssetLoader for StylizedMaterialLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acacia-stylized-material"]
+        &["acaciadata"]
     }
 }
 

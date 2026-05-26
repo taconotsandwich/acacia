@@ -1508,7 +1508,15 @@ fn catalog_type_aliases(short_type_name: &str) -> &'static [&'static str] {
     match short_type_name {
         "Image" => &["Texture"],
         "NodeAsset" => &["Node"],
-        "UnlitMaterial" | "LitMaterial" | "PbrMaterial" => &["Material"],
+        // Materials: the legacy alias `"Material"` is kept for back-compat
+        // with catalog entries written before the `.acaciadata` rename;
+        // the namespaced `"acacia.material.<variant>"` aliases are the
+        // new canonical type strings emitted by importers reading the
+        // `.acaciadata` envelope's `type = "..."` header.
+        "UnlitMaterial" => &["Material", "acacia.material.unlit"],
+        "LitMaterial" => &["Material"],
+        "PbrMaterial" => &["Material", "acacia.material.pbr"],
+        "StylizedMaterial" => &["acacia.material.stylized"],
         _ => &[],
     }
 }

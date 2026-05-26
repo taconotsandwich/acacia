@@ -2416,16 +2416,25 @@ fn material_to_output(
     }
     dependencies.sort_by_key(|asset_id| asset_id.to_string());
     dependencies.dedup();
-    let (extension, type_name) = match settings.material_pipeline {
-        FbxMaterialPipeline::Pbr => ("acacia-pbr-material", "PbrMaterial"),
-        FbxMaterialPipeline::Unlit => ("acacia-material", "Material"),
-        FbxMaterialPipeline::Stylized => ("acacia-stylized-material", "StylizedMaterial"),
+    // Material files use the unified `.acaciadata` envelope; the variant
+    // is encoded in a `type = "..."` header so JSImportGenerator-style
+    // type dispatch can pick the right loader (see
+    // acacia_loader::server::catalog_type_aliases).
+    let (header_type, type_name) = match settings.material_pipeline {
+        FbxMaterialPipeline::Pbr => ("acacia.material.pbr", "PbrMaterial"),
+        FbxMaterialPipeline::Unlit => ("acacia.material.unlit", "Material"),
+        FbxMaterialPipeline::Stylized => ("acacia.material.stylized", "StylizedMaterial"),
     };
+    let mut envelope = String::with_capacity(out.len() + 32);
+    envelope.push_str("type = \"");
+    envelope.push_str(header_type);
+    envelope.push_str("\"\n\n");
+    envelope.push_str(&out);
     ExtractedMaterial {
         object_id: material.object_id(),
-        extension,
+        extension: "acaciadata",
         type_name,
-        toml: out,
+        toml: envelope,
         dependencies,
     }
 }

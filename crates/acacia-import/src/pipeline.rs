@@ -1200,14 +1200,18 @@ dependencies = []
         let asset_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
 
-        let mat_content = r#"
+        // After the rename, material files use the unified `.acaciadata`
+        // envelope with a `type = "..."` header. See `acacia migrate
+        // rename-materials` for migrating older projects.
+        let mat_content = r#"type = "acacia.material.unlit"
+
 [material]
 shader = "unlit"
 
 [properties]
 base_color = [1.0, 0.0, 0.0, 1.0]
 "#;
-        let source_path = asset_dir.join("red.acacia-material");
+        let source_path = asset_dir.join("red.acaciadata");
         fs::write(&source_path, mat_content).expect("write material");
 
         let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);

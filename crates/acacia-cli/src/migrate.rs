@@ -4,15 +4,17 @@ use acacia_asset::parse_acaciadata_type_header;
 
 use crate::error::CliError;
 
-/// Maps legacy material/morph extensions to their new `.acaciadata` type
+/// Maps legacy material extensions to their new `.acaciadata` type
 /// header. The migration rewrites each old-extension file as
 /// `<basename>.acaciadata` with `type = "<value>"` prepended to the body.
+///
+/// `.acmorph` is intentionally NOT included — it's a bincode-encoded
+/// binary blob, not TOML, so it doesn't fit the `.acaciadata` envelope.
+/// It stays as-is.
 const LEGACY_DATA_EXTENSIONS: &[(&str, &str)] = &[
     ("acacia-material", "acacia.material.unlit"),
     ("acacia-pbr-material", "acacia.material.pbr"),
     ("acacia-stylized-material", "acacia.material.stylized"),
-    ("acmorph", "acacia.morph.target"),
-    ("morph", "acacia.morph.target"),
 ];
 
 const KNOWN_SETTINGS_SECTIONS: &[(&str, &str)] = &[
@@ -80,10 +82,11 @@ pub fn cmd_migrate_settings(project_dir: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Walk `<project>/assets/` and rewrite every legacy material/morph file
-/// (`.acacia-material`, `.acacia-pbr-material`, `.acacia-stylized-material`,
-/// `.acmorph`, `.morph`) as `.acaciadata` with the appropriate
-/// `type = "..."` header prepended.
+/// Walk `<project>/assets/` and rewrite every legacy material file
+/// (`.acacia-material`, `.acacia-pbr-material`, `.acacia-stylized-material`)
+/// as `.acaciadata` with the appropriate `type = "..."` header prepended.
+/// `.acmorph` is intentionally left alone — it's a binary format and
+/// doesn't fit the TOML envelope.
 ///
 /// Idempotent: re-running on already-migrated files is a no-op (the
 /// existing header is detected via [`parse_acaciadata_type_header`] and
@@ -382,14 +385,12 @@ grid_size_x = 8
                 "b.acacia-stylized-material",
                 "shade_color = [0.5, 0.5, 0.5]\n",
             ),
-            ("c.acmorph", "frames = 12\n"),
         ]);
         cmd_migrate_rename_materials(dir.path()).unwrap();
 
         let cases = [
             ("a.acaciadata", "acacia.material.pbr"),
             ("b.acaciadata", "acacia.material.stylized"),
-            ("c.acaciadata", "acacia.morph.target"),
         ];
         for (filename, expected_type) in cases {
             let body = std::fs::read_to_string(dir.path().join("assets").join(filename)).unwrap();
@@ -399,6 +400,15 @@ grid_size_x = 8
                 "{filename} should have type {expected_type}"
             );
         }
+    }
+
+    #[test]
+    fn rename_materials_leaves_acmorph_untouched() {
+        // .acmorph is bincode-encoded binary, not TOML; the rename must skip it.
+        let dir = make_project_with_assets(&[("anim.acmorph", "fake-binary-bytes")]);
+        cmd_migrate_rename_materials(dir.path()).unwrap();
+        assert!(dir.path().join("assets/anim.acmorph").exists());
+        assert!(!dir.path().join("assets/anim.acaciadata").exists());
     }
 
     #[test]
