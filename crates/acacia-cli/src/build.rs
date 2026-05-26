@@ -846,6 +846,7 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         )?;
         eprintln!("  CoreCLR script build complete");
     } else if ctx.target.is_web() {
+        ensure_source_generator_dll_for_browser_wasm()?;
         let injected_targets = inject_source_generator_targets(&csproj)?;
         let builder = acacia_scripting_build::WasmAotBuilder::new(&csproj)
             .output_dir(&output_dir)
@@ -1005,6 +1006,45 @@ impl InjectedTargets {
 /// csproj that injects the Acacia source generator as an analyzer. This
 /// matches what `Acacia.FieldScanner/TestFixtures.csproj` does explicitly
 /// and unblocks user projects that only reference the engine.
+/// Ensure the Roslyn analyzer DLL we reference from the WASM AOT
+/// `Directory.Build.targets` is built and current. The WASM AOT path uses a
+/// prebuilt `<Analyzer Include="…dll" />` rather than a `<ProjectReference>`
+/// because the ProjectReference graph trips `PublishTrimmed=true` against
+/// the netstandard2.0 generator csproj (NETSDK1124). That means the source
+/// generator output ships only as fresh as the last manual build of the
+/// SourceGenerator csproj. Run `dotnet build -c Release` once per build so
+/// edits to `BehaviourRegistrationGenerator.cs` actually surface. The build
+/// is incremental (~1s when up-to-date).
+fn ensure_source_generator_dll_for_browser_wasm() -> Result<(), CliError> {
+    let csproj =
+        workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
+    let output = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(&csproj)
+        .arg("-c")
+        .arg("Release")
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .output()
+        .map_err(|err| {
+            CliError::Other(format!(
+                "failed to invoke `dotnet build` for the Acacia source generator: {err}"
+            ))
+        })?;
+    if !output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(CliError::Other(format!(
+            "Acacia source generator build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            stdout,
+            stderr,
+        )));
+    }
+    Ok(())
+}
+
 ///
 /// If the user already supplied a `Directory.Build.targets`, leave it
 /// alone -- their project knows what it's doing.
