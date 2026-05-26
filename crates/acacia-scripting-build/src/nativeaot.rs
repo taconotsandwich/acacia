@@ -78,6 +78,10 @@ impl NativeAotBuilder {
             .arg("-r")
             .arg(&self.runtime_identifier)
             .arg("-p:PublishAot=true")
+            // Activate the AcaciaNativeAot-gated PropertyGroup/ItemGroup in the
+            // injected Directory.Build.targets (NativeLib=Shared + TrimmerRootAssembly
+            // for the user game and Acacia.Engine).
+            .arg("-p:AcaciaNativeAot=true")
             .arg("-o")
             .arg(&self.output_dir);
         configure_nativeaot_env(&mut command);
