@@ -1384,33 +1384,6 @@ fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), std::
     Ok(())
 }
 
-fn first_file_with_ext(dir: &Path, ext: &str) -> Option<PathBuf> {
-    collect_files(dir).ok().and_then(|files| {
-        files
-            .into_iter()
-            .find(|path| path.extension().and_then(|value| value.to_str()) == Some(ext))
-    })
-}
-
-fn web_relative_path(root: &Path, path: &Path) -> Option<String> {
-    let rel = path.strip_prefix(root).ok()?;
-    let mut out = String::new();
-    for component in rel.components() {
-        let std::path::Component::Normal(part) = component else {
-            return None;
-        };
-        if !out.is_empty() {
-            out.push('/');
-        }
-        out.push_str(part.to_str()?);
-    }
-    if out.is_empty() {
-        None
-    } else {
-        Some(out)
-    }
-}
-
 fn js_string_or_null(value: Option<&str>) -> String {
     value
         .map(js_string_literal)
@@ -1789,16 +1762,6 @@ mod tests {
         assert!(
             !js.contains("parseCatalogToml"),
             "loader.js should no longer use the TOML parser"
-        );
-    }
-
-    #[test]
-    fn web_relative_path_uses_url_separators() {
-        let root = PathBuf::from("/tmp/acacia/bundle");
-        let path = root.join("scripts").join("game.wasm");
-        assert_eq!(
-            web_relative_path(&root, &path).as_deref(),
-            Some("scripts/game.wasm")
         );
     }
 }
