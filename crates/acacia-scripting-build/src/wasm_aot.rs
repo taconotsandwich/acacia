@@ -65,11 +65,22 @@ impl WasmAotBuilder {
             ));
         }
 
-        let main_js_path = self
-            .output_dir
+        // Resolve to absolute paths so MSBuild's relative-path resolution
+        // (relative to the csproj dir, not the process cwd) doesn't lose the
+        // outputs. Before B.3 the BaseOutputPath redirect happened to keep
+        // these inside .acacia-cache regardless of relativity; once the
+        // redirect is gated off for browser-wasm, MSBuild starts following
+        // its natural resolution and `-p:WasmMainJSPath=./build/...` ends up
+        // looking in `<csproj-dir>/build/...` which doesn't exist.
+        let output_dir = std::fs::canonicalize(&self.output_dir)
+            .or_else(|_| {
+                std::fs::create_dir_all(&self.output_dir)?;
+                std::fs::canonicalize(&self.output_dir)
+            })?;
+        let main_js_path = output_dir
             .parent()
             .map(|dir| dir.join("acacia-browser-main.mjs"))
-            .unwrap_or_else(|| PathBuf::from("acacia-browser-main.mjs"));
+            .unwrap_or_else(|| output_dir.join("acacia-browser-main.mjs"));
         if let Some(parent) = main_js_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -77,8 +88,13 @@ impl WasmAotBuilder {
             &main_js_path,
             "import { dotnet } from './_framework/dotnet.js';\n\nconst { runMainAndExit } = await dotnet\n    .withDiagnosticTracing(false)\n    .create();\n\nawait runMainAndExit();\n",
         )?;
-        let publish_dir = self.output_dir.join("publish");
 
+        // Don't pass `-o`. The WASM AOT pipeline needs the SDK's natural publish
+        // layout (PublishDir under bin/Release/net10.0/browser-wasm/publish/) so
+        // WasmAppBuilder + WebcilConverter can find the IL DLLs they convert to
+        // webcil and copy into the final $(WasmAppDir)/_framework/. An explicit
+        // `-o` previously hijacked PublishDir and broke that chain. WasmAppDir
+        // is enough to direct the final bundle to our target dir.
         let output = Command::new("dotnet")
             .arg("publish")
             .arg(&self.project_path)
@@ -91,10 +107,17 @@ impl WasmAotBuilder {
             .arg("-p:PublishTrimmed=true")
             .arg("-p:OutputType=Exe")
             .arg("-p:AcaciaBrowserWasm=true")
-            .arg(format!("-p:WasmAppDir={}", self.output_dir.display()))
+            // The acacia_* PInvoke targets in Acacia.Engine.dll (acacia_mesh_renderer_set,
+            // acacia_input_drain_events_with_payloads, etc.) bind at runtime via the
+            // __acaciaManagedImports table that loader.js installs as a JS import
+            // bridge -- wasm-ld cannot statically resolve them at link time. Pre-B.2
+            // the bridge was generator-emitted and trim-dead so wasm-ld never saw
+            // the PInvoke sites; post-B.2 the [JSExport] forwarders are trim roots
+            // and the PInvoke call chain stays alive, so we need to tell wasm-ld
+            // these are runtime-resolved.
+            .arg("-p:WasmAllowUndefinedSymbols=true")
+            .arg(format!("-p:WasmAppDir={}", output_dir.display()))
             .arg(format!("-p:WasmMainJSPath={}", main_js_path.display()))
-            .arg("-o")
-            .arg(&publish_dir)
             .output()?;
 
         let _ = std::fs::remove_file(&main_js_path);
