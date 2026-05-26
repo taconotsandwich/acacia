@@ -1,3 +1,4 @@
+pub mod acaciadata;
 pub mod error;
 pub mod group;
 pub mod hash;
@@ -8,6 +9,10 @@ pub mod profile;
 pub mod registry;
 pub mod uri;
 
+pub use acaciadata::{
+    parse_type_header as parse_acaciadata_type_header,
+    read_type_header as read_acaciadata_type_header,
+};
 pub use error::AssetRegistryError;
 pub use group::{AssetRecord, GroupCompression, GroupFile, GroupPacker};
 pub use hash::{hash_bytes, hash_file};
