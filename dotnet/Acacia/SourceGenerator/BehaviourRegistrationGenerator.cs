@@ -130,10 +130,26 @@ namespace Acacia.SourceGenerator
             IncrementalValueProvider<ImmutableArray<BehaviourInfo?>> collected =
                 behaviourProvider.Collect();
 
-            context.RegisterSourceOutput(collected, static (spc, items) =>
+            // MSBuild surfaces <CompilerVisibleProperty Include="AcaciaGameAssembly" />
+            // as the analyzer config key build_property.AcaciaGameAssembly. The acacia
+            // CLI injects <AcaciaGameAssembly>true</AcaciaGameAssembly> into the user
+            // game csproj only; Acacia.Engine.csproj and Acacia.Engine.Tests.csproj
+            // don't set it, so they don't get the FFI bootstrap class.
+            IncrementalValueProvider<bool> isGameAssemblyProvider =
+                context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
+                {
+                    provider.GlobalOptions.TryGetValue("build_property.AcaciaGameAssembly", out string? value);
+                    return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+                });
+
+            IncrementalValueProvider<(ImmutableArray<BehaviourInfo?> Behaviours, bool IsGameAssembly)> combined =
+                collected.Combine(isGameAssemblyProvider)
+                    .Select(static (tuple, _) => (tuple.Left, tuple.Right));
+
+            context.RegisterSourceOutput(combined, static (spc, input) =>
             {
                 List<BehaviourInfo> behaviours = new List<BehaviourInfo>();
-                foreach (BehaviourInfo? item in items)
+                foreach (BehaviourInfo? item in input.Behaviours)
                 {
                     if (item != null)
                     {
@@ -148,7 +164,10 @@ namespace Acacia.SourceGenerator
                 spc.AddSource("ScriptFieldAccessors.g.cs", SourceText.From(BuildFieldAccessors(behaviours), Encoding.UTF8));
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
-                spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
+                if (input.IsGameAssembly)
+                {
+                    spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
+                }
                 string? generatedScriptFields = BuildGeneratedScriptOverrideFields(behaviours);
                 if (generatedScriptFields != null)
                     spc.AddSource("GeneratedScriptOverrideFields.g.cs", SourceText.From(generatedScriptFields, Encoding.UTF8));

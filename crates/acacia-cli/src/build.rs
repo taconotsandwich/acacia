@@ -1086,7 +1086,15 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     <!-- The generated ScriptSync.g.cs uses `fixed` pointers; user csproj
          may omit AllowUnsafeBlocks, so enable it here. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Marks this assembly as the game's leaf assembly. The Acacia source
+         generator emits GeneratedRuntimeBootstrap (FFI surface) only in
+         assemblies that set this. Acacia.Engine.csproj does not set it,
+         so the engine library stops emitting duplicate FFI symbols. -->
+    <AcaciaGameAssembly>true</AcaciaGameAssembly>
   </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="AcaciaGameAssembly" />
+  </ItemGroup>
   <PropertyGroup Condition="'$(AcaciaBrowserWasm)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_BROWSER_WASM</DefineConstants>
     <!-- StartupObject is only valid when producing an Exe (the WASM AOT
