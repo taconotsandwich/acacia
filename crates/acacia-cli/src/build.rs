@@ -1047,7 +1047,10 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
   </PropertyGroup>
   <PropertyGroup Condition="'$(AcaciaBrowserWasm)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_BROWSER_WASM</DefineConstants>
-    <StartupObject>Acacia.Engine.AcaciaBrowserProgram</StartupObject>
+    <!-- StartupObject is only valid when producing an Exe (the WASM AOT
+         publish sets -p:OutputType=Exe). Plain `dotnet build` against the
+         user csproj keeps OutputType=Library, so suppress it there. -->
+    <StartupObject Condition="'$(OutputType)' == 'Exe'">Acacia.Engine.AcaciaBrowserProgram</StartupObject>
   </PropertyGroup>
   <ItemGroup Condition="'$(AcaciaBrowserWasm)' != 'true'">
     <ProjectReference Include="{generator_csproj}"
