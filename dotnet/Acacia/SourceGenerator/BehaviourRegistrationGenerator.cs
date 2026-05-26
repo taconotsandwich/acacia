@@ -148,18 +148,7 @@ namespace Acacia.SourceGenerator
                 spc.AddSource("ScriptFieldAccessors.g.cs", SourceText.From(BuildFieldAccessors(behaviours), Encoding.UTF8));
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
-                // Only the user (game) assembly should emit FFI/JSExport entry
-                // points. Acacia.Engine references this generator too and would
-                // emit a parallel copy of the runtime bootstrap, producing
-                // duplicate [UnmanagedCallersOnly] EntryPoint symbols in
-                // browser-wasm publish ("Two callbacks with the same symbol
-                // managed_data_evict are not supported"). Gating on the
-                // presence of at least one AcaciaScript subclass tells us
-                // we're in a game assembly, not the engine library.
-                if (behaviours.Count > 0)
-                {
-                    spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
-                }
+                spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
                 string? generatedScriptFields = BuildGeneratedScriptOverrideFields(behaviours);
                 if (generatedScriptFields != null)
                     spc.AddSource("GeneratedScriptOverrideFields.g.cs", SourceText.From(generatedScriptFields, Encoding.UTF8));
