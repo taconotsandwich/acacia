@@ -64,11 +64,12 @@ acacia-ui = { path = "../acacia-ui" }
 acacia-window = { path = "../acacia-window" }
 acacia-winit = { path = "../acacia-winit" }
 
-# On wasm32 we ship the renderer, input, and 2D plugin groups. Audio, scripting,
-# physics3d, and UI are not yet wired up for the web — the runtime treats the
-# missing modules as no-ops at boot.
+# On wasm32 we ship the renderer, input, scripting, persistence, and 2D plugin
+# groups. Audio, physics3d, and UI are not yet wired up for the web; the
+# runtime treats those missing modules as no-ops at boot.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 acacia-animation = { path = "../acacia-animation" }
+acacia-asset = { path = "../acacia-asset" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-image = { path = "../acacia-image" }
 acacia-input = { path = "../acacia-input", default-features = false }
@@ -78,6 +79,7 @@ acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
+acacia-scripting = { path = "../acacia-scripting" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-window = { path = "../acacia-window" }

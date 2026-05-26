@@ -100,6 +100,7 @@ pub const EXPECTED_EXPORTS: &[&str] = &[
 
 /// Describes the WASM import surface (callbacks from engine into managed code).
 pub const EXPECTED_IMPORTS: &[&str] = &[
+    "acacia_managed_init",
     "managed_on_start",
     "managed_on_update",
     "managed_on_fixed_update",
@@ -108,11 +109,23 @@ pub const EXPECTED_IMPORTS: &[&str] = &[
     "managed_on_awake",
     "managed_on_enable",
     "managed_on_disable",
+    "managed_on_collision",
+    "managed_on_trigger",
+    "managed_sync_from_ecs",
+    "managed_sync_to_ecs",
+    "managed_swap_events",
+    "managed_play_enter",
+    "managed_play_exit",
+    "managed_play_free",
+    "managed_data_load",
+    "managed_data_evict",
+    "managed_data_reload",
 ];
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "acacia_managed")]
 extern "C" {
+    fn acacia_managed_init() -> i32;
     fn managed_on_start(gc_handle: u64, entity_bits: u64);
     fn managed_on_update(gc_handle: u64, entity_bits: u64, delta_time: f32);
     fn managed_on_fixed_update(gc_handle: u64, entity_bits: u64, fixed_delta_time: f32);
@@ -121,6 +134,51 @@ extern "C" {
     fn managed_on_awake(gc_handle: u64, entity_bits: u64);
     fn managed_on_enable(gc_handle: u64, entity_bits: u64);
     fn managed_on_disable(gc_handle: u64, entity_bits: u64);
+    fn managed_on_collision(
+        gc_handle: u64,
+        entity_bits: u64,
+        other_entity_bits: u64,
+        kind: u8,
+        contacts_ptr: *const u8,
+        contacts_len: i32,
+        total_impulse: f32,
+    );
+    fn managed_on_trigger(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
+    fn managed_sync_from_ecs(
+        gc_handle: u64,
+        blob_ptr: *const u8,
+        blob_size: u32,
+        builtin_offset: u32,
+    );
+    fn managed_sync_to_ecs(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32, builtin_offset: u32);
+    fn managed_swap_events();
+    fn managed_play_enter(
+        buf_ptr: *const u8,
+        buf_len: i32,
+        out_buf_ptr: *mut *mut u8,
+        out_buf_len: *mut i32,
+    ) -> i32;
+    fn managed_play_exit();
+    fn managed_play_free(ptr: *mut u8);
+    fn managed_data_load(
+        asset_id_ptr: *const u8,
+        asset_id_len: i32,
+        type_id: u64,
+        toml_ptr: *const u8,
+        toml_len: i32,
+    ) -> i32;
+    fn managed_data_evict(asset_id_ptr: *const u8, asset_id_len: i32) -> i32;
+    fn managed_data_reload(
+        asset_id_ptr: *const u8,
+        asset_id_len: i32,
+        toml_ptr: *const u8,
+        toml_len: i32,
+    ) -> i32;
+}
+
+#[cfg(target_arch = "wasm32")]
+pub unsafe fn initialize_managed() -> i32 {
+    acacia_managed_init()
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -134,11 +192,34 @@ pub fn wasm_dispatcher() -> crate::dispatch::ScriptDispatcher {
         on_awake: Some(managed_on_awake),
         on_enable: Some(managed_on_enable),
         on_disable: Some(managed_on_disable),
-        on_collision: None,
-        on_trigger: None,
-        on_sync_from_ecs: None,
-        on_sync_to_ecs: None,
+        on_collision: Some(managed_on_collision),
+        on_trigger: Some(managed_on_trigger),
+        on_sync_from_ecs: Some(managed_sync_from_ecs),
+        on_sync_to_ecs: Some(managed_sync_to_ecs),
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn wasm_data_dispatcher() -> crate::data_dispatch::DataDispatcher {
+    crate::data_dispatch::DataDispatcher {
+        load: Some(managed_data_load),
+        evict: Some(managed_data_evict),
+        reload: Some(managed_data_reload),
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn wasm_play_dispatcher() -> crate::dispatch::ManagedPlayDispatcher {
+    crate::dispatch::ManagedPlayDispatcher {
+        enter: managed_play_enter,
+        exit: Some(managed_play_exit),
+        free: managed_play_free,
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub unsafe fn swap_managed_events() {
+    managed_swap_events();
 }
 
 #[cfg(test)]
@@ -206,6 +287,6 @@ mod tests {
 
     #[test]
     fn expected_imports_count() {
-        assert_eq!(EXPECTED_IMPORTS.len(), 8, "import count mismatch");
+        assert_eq!(EXPECTED_IMPORTS.len(), 20, "import count mismatch");
     }
 }

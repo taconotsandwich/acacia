@@ -871,7 +871,6 @@ fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &Runtime
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 struct PendingManagedScriptEntry {
     entity_bits: u64,
@@ -879,7 +878,6 @@ struct PendingManagedScriptEntry {
     field_toml: Vec<u8>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn attach_pending_managed_scripts(app: &mut App) {
     let Some(play) = app
         .world
@@ -979,7 +977,6 @@ fn attach_pending_managed_scripts(app: &mut App) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
 ) -> Vec<PendingManagedScriptEntry> {
@@ -1006,7 +1003,6 @@ fn collect_pending_managed_script_entries(
     entries
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) -> Vec<u8> {
     let mut buffer = Vec::new();
     for entry in entries {

@@ -76,8 +76,11 @@ pub async fn acacia_runtime_start_web(bundle: JsValue) -> Result<(), JsValue> {
     let runtime_config = bootstrap_assets(&mut app, &preloaded)
         .map_err(|e| JsValue::from_str(&format!("asset bootstrap failed: {e}")))?;
     apply_runtime_config(&mut app, &runtime_config);
+    configure_web_persistence(&mut app, &runtime_config);
+    install_wasm_managed_runtime(&mut app)?;
     load_startup_node(&mut app, &preloaded, &runtime_config)
         .map_err(|e| JsValue::from_str(&format!("startup node load failed: {e}")))?;
+    crate::attach_pending_managed_scripts(&mut app);
     ensure_visible_scene(&mut app);
 
     app.schedule.initialize(&mut app.world);
@@ -341,6 +344,7 @@ fn install_plugins(app: &mut App, canvas: &HtmlCanvasElement) -> Result<(), JsVa
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_input::InputPlugin);
+    app.add_plugin(acacia_scripting::ScriptingPlugin);
     install_web_input_provider(app, canvas)?;
     app.add_plugin(acacia_mesh::MeshPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
@@ -573,6 +577,9 @@ fn install_web_input_provider(app: &mut App, canvas: &HtmlCanvasElement) -> Resu
     {
         let queue = queue.clone();
         let closure = Closure::wrap(Box::new(move |event: KeyboardEvent| {
+            if event_target_accepts_text(&event) {
+                return;
+            }
             if let Some(control) = keyboard_code_control(&event.code()) {
                 event.prevent_default();
                 push_input_event(
@@ -590,6 +597,9 @@ fn install_web_input_provider(app: &mut App, canvas: &HtmlCanvasElement) -> Resu
     {
         let queue = queue.clone();
         let closure = Closure::wrap(Box::new(move |event: KeyboardEvent| {
+            if event_target_accepts_text(&event) {
+                return;
+            }
             if let Some(control) = keyboard_code_control(&event.code()) {
                 event.prevent_default();
                 push_input_event(
@@ -606,6 +616,22 @@ fn install_web_input_provider(app: &mut App, canvas: &HtmlCanvasElement) -> Resu
     }
 
     Ok(())
+}
+
+fn event_target_accepts_text(event: &KeyboardEvent) -> bool {
+    let Some(target) = event.target() else {
+        return false;
+    };
+    let Ok(element) = target.dyn_into::<web_sys::Element>() else {
+        return false;
+    };
+    let tag = element.tag_name().to_ascii_lowercase();
+    if matches!(tag.as_str(), "input" | "textarea" | "select") {
+        return true;
+    }
+    element
+        .get_attribute("contenteditable")
+        .is_some_and(|value| value.eq_ignore_ascii_case("true") || value.is_empty())
 }
 
 fn push_mouse_position(
@@ -782,6 +808,26 @@ struct WebRuntimeConfig {
     plugins: Vec<String>,
     #[serde(default)]
     isometric_angle: Option<f32>,
+    #[serde(default = "default_max_save_slots")]
+    max_save_slots: u32,
+    #[serde(default = "default_persistence_encryption")]
+    persistence_encryption: String,
+    #[serde(default = "default_persistence_integrity")]
+    persistence_integrity: String,
+    #[serde(default)]
+    persistence_secret_key_env: Option<String>,
+}
+
+fn default_max_save_slots() -> u32 {
+    10
+}
+
+fn default_persistence_encryption() -> String {
+    "none".to_string()
+}
+
+fn default_persistence_integrity() -> String {
+    "none".to_string()
 }
 
 struct PreloadedBundle {
@@ -879,12 +925,99 @@ fn apply_runtime_config(app: &mut App, config: &WebRuntimeConfig) {
     }
 }
 
+fn configure_web_persistence(app: &mut App, config: &WebRuntimeConfig) {
+    let app_name = if config.project_name.is_empty() {
+        "acacia"
+    } else {
+        config.project_name.as_str()
+    };
+
+    let encryption = match config
+        .persistence_encryption
+        .parse::<acacia_asset::persistence::PersistenceEncryption>()
+    {
+        Ok(value) => value,
+        Err(err) => {
+            tracing::warn!("failed to parse persistence encryption: {err}");
+            return;
+        }
+    };
+    let integrity = match config
+        .persistence_integrity
+        .parse::<acacia_asset::persistence::PersistenceIntegrity>()
+    {
+        Ok(value) => value,
+        Err(err) => {
+            tracing::warn!("failed to parse persistence integrity: {err}");
+            return;
+        }
+    };
+
+    let manager = if encryption == acacia_asset::persistence::PersistenceEncryption::None
+        && integrity == acacia_asset::persistence::PersistenceIntegrity::None
+    {
+        acacia_asset::PersistenceManager::local_storage(app_name, config.max_save_slots)
+    } else {
+        let protection = acacia_asset::persistence::PersistenceProtection::from_env(
+            encryption,
+            integrity,
+            config.persistence_secret_key_env.as_deref(),
+        );
+        match protection {
+            Ok(protection) => acacia_asset::PersistenceManager::local_storage_with_protection(
+                app_name,
+                config.max_save_slots,
+                protection,
+            ),
+            Err(err) => {
+                tracing::warn!(
+                    "failed to configure web persistence protection; using unprotected localStorage: {err}"
+                );
+                acacia_asset::PersistenceManager::local_storage(app_name, config.max_save_slots)
+            }
+        }
+    };
+
+    match manager {
+        Ok(manager) => app.world.insert_resource(manager),
+        Err(err) => tracing::warn!("failed to configure web persistence backend: {err}"),
+    }
+}
+
+fn install_wasm_managed_runtime(app: &mut App) -> Result<(), JsValue> {
+    app.world
+        .insert_resource(acacia_scripting::wasm_ffi::wasm_dispatcher());
+    app.world
+        .insert_resource(acacia_scripting::wasm_ffi::wasm_data_dispatcher());
+    app.world
+        .insert_resource(acacia_scripting::wasm_ffi::wasm_play_dispatcher());
+
+    let init_result = {
+        let Some(_world_guard) =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut _)
+        else {
+            return Err(JsValue::from_str(
+                "failed to enter world pointer while initializing managed scripts",
+            ));
+        };
+        unsafe { acacia_scripting::wasm_ffi::initialize_managed() }
+    };
+    if init_result != 0 {
+        tracing::warn!("managed WASM runtime initialization returned {init_result}");
+    }
+    Ok(())
+}
+
 fn load_startup_node(
     app: &mut App,
     bundle: &PreloadedBundle,
     config: &WebRuntimeConfig,
 ) -> Result<(), String> {
-    let Some(node_path) = config.startup_node_bin.as_deref() else {
+    let Some(node_path) = config
+        .startup_node_bin
+        .as_deref()
+        .or(config.startup_scene.as_deref())
+    else {
         tracing::info!("no startup node configured; running default scene");
         return Ok(());
     };

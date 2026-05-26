@@ -65,6 +65,20 @@ impl WasmAotBuilder {
             ));
         }
 
+        let main_js_path = self
+            .output_dir
+            .parent()
+            .map(|dir| dir.join("acacia-browser-main.mjs"))
+            .unwrap_or_else(|| PathBuf::from("acacia-browser-main.mjs"));
+        if let Some(parent) = main_js_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(
+            &main_js_path,
+            "import { dotnet } from './_framework/dotnet.js';\n\nconst { runMainAndExit } = await dotnet\n    .withDiagnosticTracing(false)\n    .create();\n\nawait runMainAndExit();\n",
+        )?;
+        let publish_dir = self.output_dir.join("publish");
+
         let output = Command::new("dotnet")
             .arg("publish")
             .arg(&self.project_path)
@@ -72,10 +86,18 @@ impl WasmAotBuilder {
             .arg(&self.configuration)
             .arg("-r")
             .arg("browser-wasm")
-            .arg("-p:PublishAot=true")
+            .arg("-p:UsingBrowserRuntimeWorkload=true")
+            .arg("-p:RunAOTCompilation=true")
+            .arg("-p:PublishTrimmed=true")
+            .arg("-p:OutputType=Exe")
+            .arg("-p:AcaciaBrowserWasm=true")
+            .arg(format!("-p:WasmAppDir={}", self.output_dir.display()))
+            .arg(format!("-p:WasmMainJSPath={}", main_js_path.display()))
             .arg("-o")
-            .arg(&self.output_dir)
+            .arg(&publish_dir)
             .output()?;
+
+        let _ = std::fs::remove_file(&main_js_path);
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);

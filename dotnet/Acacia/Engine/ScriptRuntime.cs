@@ -292,6 +292,14 @@ public static class ScriptRuntime
         if (_fieldMapLoaded)
             return;
 
+        if (OperatingSystem.IsBrowser())
+        {
+            if (!LoadFieldMap("field_map.bin"))
+                throw new InvalidOperationException("Failed to initialize browser ECS field map.");
+            _fieldMapLoaded = true;
+            return;
+        }
+
         var candidates = GetFieldMapCandidatePaths();
         foreach (var path in candidates)
         {
