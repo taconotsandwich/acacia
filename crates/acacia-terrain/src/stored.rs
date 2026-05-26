@@ -191,7 +191,7 @@ pub struct StoredTerrainLayer {
 /// The directory layout is:
 ///
 /// ```text
-/// MyTerrain.acacia-terrain/
+/// MyTerrain.acaciadata/
 /// |-- terrain.toml
 /// |-- tiles/
 /// |   |-- tile-x0-y0.terrain-tile
@@ -225,7 +225,7 @@ pub struct StoredDirectoryTerrainData {
 
 /// Path-based variant of [`StoredTerrainLayer`] used by the directory
 /// composite form. Each texture field carries a relative path (forward
-/// slashes, resolved against the parent `.acacia-terrain/` directory)
+/// slashes, resolved against the parent `.acaciadata/` directory)
 /// rather than a pre-resolved [`AssetId`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

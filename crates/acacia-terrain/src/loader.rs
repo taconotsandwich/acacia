@@ -13,7 +13,7 @@
 //! - **Single-file `*.terrain`** — TOML descriptor where every layer
 //!   carries a pre-resolved [`AssetId`] UUID. Loaded through the
 //!   standard [`AssetLoader::load`] byte interface.
-//! - **Directory `*.acacia-terrain/`** — composite asset (spec §9)
+//! - **Directory `*.acaciadata/`** — composite asset (spec §9)
 //!   where `terrain.toml` references layer textures by relative path
 //!   and `tiles/*.terrain-tile` blobs live alongside. Loaded through
 //!   [`TerrainDataLoader::load_directory`] because the `AssetLoader`
@@ -46,9 +46,9 @@ use crate::{is_power_of_two_plus_one_resolution, MAX_GRID_AXIS};
 
 /// File-name suffix that marks a directory as a terrain composite
 /// asset (spec §9.1).
-pub const ACACIA_TERRAIN_DIR_SUFFIX: &str = ".acacia-terrain";
+pub const ACACIA_TERRAIN_DIR_SUFFIX: &str = ".acaciadata";
 
-/// Base name of the TOML header file inside a `.acacia-terrain/`
+/// Base name of the TOML header file inside a `.acaciadata/`
 /// directory.
 pub const ACACIA_TERRAIN_HEADER_FILE: &str = "terrain.toml";
 
@@ -149,7 +149,7 @@ impl AssetLoader for TerrainDataLoader {
 }
 
 impl TerrainDataLoader {
-    /// Load a `.acacia-terrain/` directory composite (spec §9).
+    /// Load a `.acaciadata/` directory composite (spec §9).
     ///
     /// `path` must end with [`ACACIA_TERRAIN_DIR_SUFFIX`] and be a
     /// directory containing [`ACACIA_TERRAIN_HEADER_FILE`]. The
@@ -169,7 +169,7 @@ impl TerrainDataLoader {
     /// This keeps authoring iteration fast for an in-progress terrain.
     ///
     /// Errors:
-    /// - `path` doesn't end with `.acacia-terrain` or isn't a
+    /// - `path` doesn't end with `.acaciadata` or isn't a
     ///   directory → [`AssetError::NotFound`].
     /// - `terrain.toml` is missing → [`AssetError::NotFound`].
     /// - `terrain.toml` is unreadable → [`AssetError::Io`].

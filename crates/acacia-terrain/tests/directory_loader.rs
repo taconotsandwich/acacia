@@ -1,4 +1,4 @@
-//! Integration tests for the `.acacia-terrain/` directory composite
+//! Integration tests for the `.acaciadata/` directory composite
 //! loader (spec §9.1 "Asset Pipeline").
 //!
 //! Closes the gap where the loader unit tests cover only the single-
@@ -62,7 +62,7 @@ restitution = 0.1
 "#;
 
 fn write_fixture_dir(tmp: &Path, name: &str) -> PathBuf {
-    let dir = tmp.join(format!("{name}.acacia-terrain"));
+    let dir = tmp.join(format!("{name}.acaciadata"));
     fs::create_dir_all(&dir).expect("create composite dir");
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), FIXTURE_TOML).expect("write terrain.toml");
     dir
@@ -136,7 +136,7 @@ fn directory_loader_rejects_path_without_suffix() {
 #[test]
 fn directory_loader_rejects_missing_terrain_toml() {
     let tmp = tempdir("missing_toml");
-    let dir = tmp.join("Empty.acacia-terrain");
+    let dir = tmp.join("Empty.acaciadata");
     fs::create_dir_all(&dir).unwrap();
     // No terrain.toml inside.
 
@@ -159,7 +159,7 @@ fn directory_loader_rejects_missing_terrain_toml() {
 fn directory_loader_rejects_non_existent_path() {
     // load_directory should NOT panic when handed a path that does
     // not exist at all (e.g. user typo).
-    let bogus = std::env::temp_dir().join("acacia_terrain_no_such_dir.acacia-terrain");
+    let bogus = std::env::temp_dir().join("acacia_terrain_no_such_dir.acaciadata");
     let _ = fs::remove_dir_all(&bogus);
     let err = TerrainDataLoader::load_directory(&bogus)
         .expect_err("non-existent path must fail cleanly");
@@ -168,10 +168,10 @@ fn directory_loader_rejects_non_existent_path() {
 
 #[test]
 fn directory_loader_rejects_file_with_dir_suffix() {
-    // A plain file whose name ends with `.acacia-terrain` must not
+    // A plain file whose name ends with `.acaciadata` must not
     // be silently treated as a directory composite.
     let tmp = tempdir("file_not_dir");
-    let path = tmp.join("Imposter.acacia-terrain");
+    let path = tmp.join("Imposter.acaciadata");
     fs::write(&path, b"not a directory").unwrap();
 
     let err = TerrainDataLoader::load_directory(&path)
@@ -231,7 +231,7 @@ fn directory_loader_produces_deterministic_layer_ids() {
 #[test]
 fn directory_loader_rejects_invalid_layer_path_with_backslashes() {
     let tmp = tempdir("backslash");
-    let dir = tmp.join("WrongSlash.acacia-terrain");
+    let dir = tmp.join("WrongSlash.acaciadata");
     fs::create_dir_all(&dir).unwrap();
     let toml = r#"
 [terrain]
@@ -270,7 +270,7 @@ fn directory_loader_rejects_invalid_header_field() {
     // zero `tile_world_size` must fail the same way it does for the
     // single-file loader.
     let tmp = tempdir("bad_header");
-    let dir = tmp.join("BadHeader.acacia-terrain");
+    let dir = tmp.join("BadHeader.acaciadata");
     fs::create_dir_all(&dir).unwrap();
     let toml = r#"
 [terrain]

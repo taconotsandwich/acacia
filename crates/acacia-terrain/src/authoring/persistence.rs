@@ -30,7 +30,7 @@
 //! The write path mirrors the load path in `loader.rs::load_directory`:
 //! for a prefix `<dir>/tiles/tile`, tile `(x, y)` is written to
 //! `<dir>/tiles/tile-x{X}-y{Y}.terrain-tile`. Both the single-file
-//! `.terrain` and the directory composite `.acacia-terrain/` layouts
+//! `.terrain` and the directory composite `.acaciadata/` layouts
 //! work — the `tile_path_prefix` already abstracts over the two.
 //!
 //! ## Concurrency
