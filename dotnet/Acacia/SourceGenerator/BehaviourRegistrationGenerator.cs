@@ -148,13 +148,19 @@ namespace Acacia.SourceGenerator
 
             context.RegisterSourceOutput(combined, static (spc, input) =>
             {
+                // A `partial class` declared across multiple files reaches the
+                // syntax provider once per declaration but resolves to a single
+                // symbol — keep the first hit per fully qualified name so we
+                // don't emit duplicate Deserialize/Sync/Factory members.
                 List<BehaviourInfo> behaviours = new List<BehaviourInfo>();
+                HashSet<string> seenFqn = new HashSet<string>(StringComparer.Ordinal);
                 foreach (BehaviourInfo? item in input.Behaviours)
                 {
-                    if (item != null)
-                    {
-                        behaviours.Add(item);
-                    }
+                    if (item == null)
+                        continue;
+                    if (!seenFqn.Add(item.FullyQualifiedName))
+                        continue;
+                    behaviours.Add(item);
                 }
 
                 spc.AddSource("ScriptRegistration.g.cs", SourceText.From(BuildRegistration(behaviours), Encoding.UTF8));
