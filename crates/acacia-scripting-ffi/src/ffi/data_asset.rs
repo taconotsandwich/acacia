@@ -4,6 +4,7 @@ use acacia_input::InputResource;
 use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::data_store::{DataAssetEntry, DataAssetStore};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::read_world as with_world_read;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::asset_database;
 use acacia_scripting_core::StatusCode;
@@ -181,35 +182,56 @@ pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> Status
     }
 
     let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    let id = uuid::Uuid::from_bytes(bytes.try_into().unwrap()).to_string();
+    let uuid = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+    let id_string = uuid.to_string();
+    let asset_id = acacia_core::AssetId::from_uuid(uuid);
 
-    let Some(path) = asset_database::path_for_asset_id(&id) else {
-        set_last_error(&format!("data asset id not found: {id}"));
-        return StatusCode::InternalError;
-    };
-
-    let full_path = if std::path::Path::new(&path).is_absolute() {
-        std::path::PathBuf::from(&path)
-    } else if let Some(root) = asset_database::get_project_assets_path() {
-        root.join(&path)
-    } else {
-        std::path::PathBuf::from(&path)
-    };
-
-    let toml = match std::fs::read_to_string(&full_path) {
-        Ok(toml) => toml,
-        Err(err) => {
-            set_last_error(&format!("failed to read data asset file: {err}"));
+    // Route through the live AssetServer so native and browser-wasm
+    // hit the same path: catalog lookup -> provider fetch. Read-only
+    // borrow — fetch_raw_bytes only consults the catalog and provider.
+    // Falls back to filesystem read when no AssetServer is registered
+    // (e.g. unit tests that drive the FFI directly without the runtime).
+    let toml_bytes: Vec<u8> = match with_world_read(|world| {
+        world
+            .get_resource::<acacia_loader::AssetServer>()
+            .map(|server| server.fetch_raw_bytes(asset_id))
+    }) {
+        Some(Some(Ok(bytes))) => bytes,
+        Some(Some(Err(err))) => {
+            set_last_error(&format!("data asset fetch failed for {id_string}: {err}"));
             return StatusCode::InternalError;
+        }
+        _ => {
+            // No live AssetServer — fall back to filesystem path lookup so
+            // headless test fixtures keep working. Browser-wasm always has
+            // an AssetServer, so this branch is never taken on the web.
+            let Some(path) = asset_database::path_for_asset_id(&id_string) else {
+                set_last_error(&format!("data asset id not found: {id_string}"));
+                return StatusCode::InternalError;
+            };
+            let full_path = if std::path::Path::new(&path).is_absolute() {
+                std::path::PathBuf::from(&path)
+            } else if let Some(root) = asset_database::get_project_assets_path() {
+                root.join(&path)
+            } else {
+                std::path::PathBuf::from(&path)
+            };
+            match std::fs::read(&full_path) {
+                Ok(bytes) => bytes,
+                Err(err) => {
+                    set_last_error(&format!("failed to read data asset file: {err}"));
+                    return StatusCode::InternalError;
+                }
+            }
         }
     };
 
     unsafe {
         acacia_data_load(
-            id.as_ptr(),
-            id.len() as i32,
-            toml.as_ptr(),
-            toml.len() as i32,
+            id_string.as_ptr(),
+            id_string.len() as i32,
+            toml_bytes.as_ptr(),
+            toml_bytes.len() as i32,
         )
     }
 }

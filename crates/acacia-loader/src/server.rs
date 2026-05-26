@@ -355,6 +355,35 @@ impl AssetServer {
         self.catalogs.resolve_id(id).is_some()
     }
 
+    /// Resolve an asset by ID and fetch its raw bytes from the catalog's
+    /// provider, synchronously on both native and wasm32. Bypasses the typed
+    /// loader pipeline — useful for managed-side asset types (e.g.
+    /// `AcaciaData` subclasses) whose deserialization happens in C#/.NET
+    /// and only needs the raw TOML or binary blob. Both targets reach the
+    /// same code path so behavior matches across platforms.
+    pub fn fetch_raw_bytes(&self, id: AssetId) -> Result<Vec<u8>, AssetError> {
+        let entry = self
+            .catalogs
+            .resolve_id(id)
+            .ok_or_else(|| AssetError::NotFound(format!("asset id not found: {id}")))?;
+        let group = self
+            .catalogs
+            .group_descriptor(entry.content_group)
+            .ok_or_else(|| {
+                AssetError::NotFound(format!(
+                    "group descriptor not found for asset {id} (group {:?})",
+                    entry.content_group
+                ))
+            })?;
+        let provider = self.find_provider(group).ok_or_else(|| {
+            AssetError::Provider(format!(
+                "no provider can serve group {} for asset {id}",
+                group.file
+            ))
+        })?;
+        provider.fetch(group, entry)
+    }
+
     /// Look up the first catalog key (typically a file path) for the given asset ID.
     pub fn id_to_path(&self, id: AssetId) -> Option<String> {
         let entry = self.catalogs.resolve_id(id)?;
