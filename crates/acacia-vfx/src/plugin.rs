@@ -28,11 +28,17 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 
+use crate::budget::VfxBudget;
 use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
-use crate::simulate::{particle_simulate_2d, particle_simulate_3d};
+use crate::events::ParticleDeathEvent;
+use crate::simulate::{particle_simulate_2d, particle_simulate_3d, vfx_budget_begin_frame};
 
 /// System-set label for the particle simulation systems within `Update`.
 pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
+
+/// System-set label for the per-frame budget reset, ordered before
+/// [`PARTICLE_SIMULATE_SET`].
+pub const PARTICLE_BUDGET_SET: &str = "ParticleBudgetReset";
 
 /// Plugin that wires the CPU particle subsystem into the engine.
 #[derive(Debug, Clone, Copy, Default)]
@@ -59,6 +65,18 @@ impl Plugin for VfxPlugin {
             app.add_resource(AssetServer::new());
         }
 
+        // Global particle budget, shared by all emitters (spec default 100k).
+        if app.world.get_resource::<VfxBudget>().is_none() {
+            app.add_resource(VfxBudget::default());
+        }
+
+        // Death events flow through the engine event bus.
+        app.add_event::<ParticleDeathEvent>();
+
+        // Reset the frame budget before any emitter is stepped.
+        app.schedule
+            .add_system_to_set(Phase::Update, PARTICLE_BUDGET_SET, vfx_budget_begin_frame);
+
         // CPU simulation runs in Update under the ParticleSimulate set, after
         // script Update() (see module docs). 3D and 2D operate on disjoint
         // archetypes, so they never conflict.
@@ -66,6 +84,10 @@ impl Plugin for VfxPlugin {
             .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, particle_simulate_3d);
         app.schedule
             .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, particle_simulate_2d);
+
+        // The budget reset must run before the simulate systems draw it down.
+        app.schedule
+            .configure_set_order(Phase::Update, PARTICLE_BUDGET_SET, PARTICLE_SIMULATE_SET);
     }
 }
 
@@ -93,5 +115,52 @@ mod tests {
         app.add_resource(AssetServer::new());
         app.add_plugin(VfxPlugin);
         assert!(app.world.get_resource::<AssetServer>().is_some());
+    }
+
+    #[test]
+    fn plugin_registers_default_budget() {
+        let mut app = App::new();
+        app.add_plugin(VfxPlugin);
+        let budget = app
+            .world
+            .get_resource::<VfxBudget>()
+            .expect("VfxBudget registered");
+        assert_eq!(
+            budget.global_particle_budget,
+            crate::budget::DEFAULT_GLOBAL_PARTICLE_BUDGET
+        );
+    }
+
+    #[test]
+    fn plugin_keeps_existing_budget() {
+        // A pre-existing budget (e.g. set by a platform profile) is not clobbered.
+        let mut app = App::new();
+        app.add_resource(VfxBudget::with_global_budget(20_000));
+        app.add_plugin(VfxPlugin);
+        assert_eq!(
+            app.world
+                .get_resource::<VfxBudget>()
+                .unwrap()
+                .global_particle_budget,
+            20_000
+        );
+    }
+
+    #[test]
+    fn plugin_runs_update_without_panicking() {
+        // Smoke test: with the budget reset + simulate systems scheduled and the
+        // death event registered, an Update tick runs cleanly even with no
+        // emitters present.
+        let mut app = App::new();
+        app.add_plugin(VfxPlugin);
+        app.update();
+        // Budget was reset to full for the frame.
+        assert_eq!(
+            app.world
+                .get_resource::<VfxBudget>()
+                .unwrap()
+                .frame_remaining(),
+            crate::budget::DEFAULT_GLOBAL_PARTICLE_BUDGET
+        );
     }
 }

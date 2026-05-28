@@ -41,8 +41,11 @@ use acacia_mesh::Mesh;
 use glam::{UVec2, Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
+use crate::budget::CullingConfig;
 use crate::buffer::ParticleVec;
 use crate::curve::{Curve, Gradient, Lerp};
+use crate::events::EventConfig;
+use crate::lod::LodConfig;
 use crate::modifier::{InheritMode, Modifier, SubEmitterEvent};
 use crate::shape::{EmitterShape2D, EmitterShape3D};
 
@@ -473,6 +476,19 @@ pub struct ParticleEffect {
     /// unit resolves this id into a real texture handle.
     #[serde(default)]
     pub texture: Option<AssetId>,
+    /// Optional distance LOD configuration. `None` (default) disables LOD: the
+    /// emitter always spawns at the full rate. See [`LodConfig`] and
+    /// [`crate::lod::lod_spawn_scale`].
+    #[serde(default)]
+    pub lod: Option<LodConfig>,
+    /// Per-emitter particle event opt-in (death / collision). Defaults to
+    /// all-off (zero overhead). See [`EventConfig`].
+    #[serde(default)]
+    pub events: EventConfig,
+    /// Frustum-culling behavior (off-screen simulation toggle). Defaults to
+    /// simulating while culled. See [`CullingConfig`].
+    #[serde(default)]
+    pub culling: CullingConfig,
 }
 
 impl Default for ParticleEffect {
@@ -489,6 +505,9 @@ impl Default for ParticleEffect {
             bursts: Vec::new(),
             soft_distance: None,
             texture: None,
+            lod: None,
+            events: EventConfig::default(),
+            culling: CullingConfig::default(),
         }
     }
 }
@@ -808,6 +827,19 @@ mod tests {
             }],
             soft_distance: Some(0.5),
             texture: Some(AssetId::new()),
+            lod: Some(LodConfig {
+                near: 20.0,
+                far: 50.0,
+                factor: 0.5,
+            }),
+            events: EventConfig {
+                death: true,
+                collision: true,
+                collision_layers: 0xFF,
+            },
+            culling: CullingConfig {
+                simulate_off_screen: false,
+            },
         }
     }
 

@@ -121,6 +121,12 @@ macro_rules! define_emitter {
             /// inherited-velocity modifiers. `None` until the first step.
             #[serde(skip)]
             last_world_pos: Option<$vec>,
+            /// Death events captured during the most recent simulate step
+            /// (runtime-only). Populated only when the effect enables death
+            /// events; drained by [`take_death_events`](Self::take_death_events)
+            /// (the ECS system forwards them to an `EventWriter`).
+            #[serde(skip)]
+            death_events: Vec<crate::events::ParticleDeathEvent>,
         }
 
         impl Default for $name {
@@ -137,6 +143,7 @@ macro_rules! define_emitter {
                     state: EmitterState::Playing,
                     pending_emit: 0,
                     last_world_pos: None,
+                    death_events: Vec::new(),
                 }
             }
         }
@@ -267,6 +274,12 @@ macro_rules! define_emitter {
             /// identity). `world_pos` is the emitter's world-space position this
             /// frame.
             ///
+            /// This is the simple entry point: no camera distance (full LOD),
+            /// always visible, and no global budget. Use
+            /// [`simulate_step_with`](Self::simulate_step_with) to supply LOD
+            /// distance, frustum visibility, and a shared
+            /// [`VfxBudget`](crate::budget::VfxBudget).
+            ///
             /// No-op unless the emitter is [`Playing`](EmitterState::Playing) on
             /// the [`Cpu`](ParticleBackend::Cpu) backend (the GPU path is a
             /// later unit).
@@ -280,9 +293,55 @@ macro_rules! define_emitter {
             where
                 R: Fn($vec) -> $vec,
             {
+                self.simulate_step_with(effect, dt, world_pos, rotate, None, true, None);
+            }
+
+            /// Advance this emitter's simulation by `dt`, with LOD distance,
+            /// frustum visibility, and an optional shared particle budget.
+            ///
+            /// - `distance`: camera-to-emitter distance for distance LOD
+            ///   (`None` = full LOD).
+            /// - `visible`: whether the emitter is in the view frustum; combined
+            ///   with the effect's culling config to decide off-screen
+            ///   simulation.
+            /// - `budget`: the frame-scoped [`VfxBudget`](crate::budget::VfxBudget)
+            ///   shared across emitters; spawns are clamped to its remaining
+            ///   headroom (existing particles are never killed).
+            ///
+            /// Death events (when the effect enables them) are captured into the
+            /// emitter's internal buffer; drain them with
+            /// [`take_death_events`](Self::take_death_events).
+            // The inputs (distance / visibility / budget) are each independent
+            // simulation drivers; bundling them into a struct would only move the
+            // boilerplate to call sites (mirrors the spawn.rs `#[allow]`).
+            #[allow(clippy::too_many_arguments)]
+            pub fn simulate_step_with<R>(
+                &mut self,
+                effect: &ParticleEffect,
+                dt: f32,
+                world_pos: $vec,
+                rotate: R,
+                distance: Option<f32>,
+                visible: bool,
+                budget: Option<&mut crate::budget::VfxBudget>,
+            )
+            where
+                R: Fn($vec) -> $vec,
+            {
                 let shape = effect.shape.$shape_method();
                 let modifiers = effect.$modifiers_method();
                 let sample = $sampler(shape);
+
+                // Only allocate/collect death events when the effect opts in.
+                let want_death = effect.events.death;
+                if want_death {
+                    self.death_events.clear();
+                }
+                let death_events = if want_death {
+                    Some(&mut self.death_events)
+                } else {
+                    None
+                };
 
                 let state = crate::simulate::SimulateState {
                     particles: &mut self.particles,
@@ -290,6 +349,7 @@ macro_rules! define_emitter {
                     elapsed: &mut self.elapsed,
                     pending_emit: &mut self.pending_emit,
                     last_world_pos: &mut self.last_world_pos,
+                    death_events,
                 };
                 let inputs = crate::simulate::EmitterInputs {
                     effect,
@@ -301,8 +361,27 @@ macro_rules! define_emitter {
                     state: self.state,
                     seed: self.seed,
                     world_pos,
+                    distance,
+                    visible,
+                    budget,
                 };
                 crate::simulate::simulate_emitter(state, inputs, dt);
+            }
+
+            /// Read the death events captured by the most recent simulate step
+            /// (empty unless the effect enables death events).
+            pub fn death_events(&self) -> &[crate::events::ParticleDeathEvent] {
+                &self.death_events
+            }
+
+            /// Take (drain) the death events captured by the most recent
+            /// simulate step, leaving the internal buffer empty.
+            ///
+            /// The ECS systems call this and forward the events into an
+            /// [`EventWriter`](acacia_ecs::EventWriter); call it once per frame
+            /// after simulation.
+            pub fn take_death_events(&mut self) -> Vec<crate::events::ParticleDeathEvent> {
+                std::mem::take(&mut self.death_events)
             }
         }
     };

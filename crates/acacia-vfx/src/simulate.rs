@@ -32,15 +32,18 @@ use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform, GlobalTransform2D, Query, Res};
+use acacia_ecs::{EventWriter, GlobalTransform, GlobalTransform2D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 use glam::{Vec2, Vec3};
 
+use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
 use crate::effect::ParticleEffect;
 use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
-use crate::kill::kill_expired;
+use crate::events::ParticleDeathEvent;
+use crate::kill::{kill_expired, kill_expired_with_events};
+use crate::lod::lod_spawn_scale;
 use crate::modifier::{Modifier, ModifierContext};
 use crate::rng::Rng;
 use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTransform};
@@ -61,6 +64,13 @@ pub struct SimulateState<'a, V: ParticleVec + Lerp> {
     pub pending_emit: &'a mut u32,
     /// Emitter world position at the end of the previous step; updated here.
     pub last_world_pos: &'a mut Option<V>,
+    /// Drain target for [`ParticleDeathEvent`]s captured this step.
+    ///
+    /// `Some` only when the effect's [`EventConfig::death`](crate::events::EventConfig::death)
+    /// is set; the ECS system then forwards these into an
+    /// [`EventWriter`](acacia_ecs::EventWriter). `None` (the common case) keeps
+    /// the allocation-free kill path.
+    pub death_events: Option<&'a mut Vec<ParticleDeathEvent>>,
 }
 
 /// Per-emitter immutable inputs for one simulate step.
@@ -87,21 +97,36 @@ where
     pub seed: u64,
     /// Emitter world position this frame.
     pub world_pos: V,
+    /// Distance from the camera to the emitter, if known. Drives distance LOD
+    /// when the effect has an [`lod`](ParticleEffect::lod) config; `None` means
+    /// "no camera info" and is treated as full LOD (scale `1.0`).
+    pub distance: Option<f32>,
+    /// Whether the emitter is inside the view frustum this frame. Combined with
+    /// the effect's [`culling`](ParticleEffect::culling) config to decide
+    /// whether to advance simulation while off-screen. Defaults to `true` until
+    /// a frustum-culling unit supplies real visibility (see module docs).
+    pub visible: bool,
+    /// Frame-scoped global particle budget, if present. When `Some`, spawns are
+    /// clamped so the combined live count across emitters never exceeds the
+    /// budget; existing particles are never killed to make room.
+    pub budget: Option<&'a mut VfxBudget>,
 }
 
 /// Advance one emitter by `dt`, returning early for non-simulating emitters.
 ///
 /// Steps (matching the module-level ordering):
-/// 1. Skip unless `Playing` on the `Cpu` backend.
+/// 1. Skip unless `Playing` on the `Cpu` backend, and (when culled) unless the
+///    effect's culling config keeps simulating off-screen.
 /// 2. Ensure buffer capacity == `max_particles` (lazy first-run sizing).
 /// 3. Advance `elapsed` and derive this frame's emitter velocity from the
 ///    world-position delta (`(pos - last_pos) / dt`), then record `last_pos`.
 /// 4. Spawn: continuous rate (fractional accumulator) + scheduled bursts +
-///    drained pending emits.
+///    drained pending emits, scaled by distance LOD and clamped to the global
+///    particle budget.
 /// 5. `age += dt` for all live particles.
 /// 6. Apply each modifier in author order.
 /// 7. `pos += vel * dt`.
-/// 8. Kill expired particles.
+/// 8. Kill expired particles (capturing death events when enabled).
 pub fn simulate_emitter<V, S, R>(
     state: SimulateState<'_, V>,
     mut inputs: EmitterInputs<'_, V, S, R>,
@@ -113,9 +138,16 @@ pub fn simulate_emitter<V, S, R>(
 {
     // 1. Only CPU-backed, Playing emitters simulate here. The GPU backend is a
     //    later unit; Paused/Stopped emitters retain their buffers untouched.
-    if inputs.backend == ParticleBackend::Gpu || inputs.state != EmitterState::Playing {
+    //    Frustum-culled emitters also skip the step when the effect opts out of
+    //    off-screen simulation (`simulate_off_screen = false`): elapsed is
+    //    frozen and the buffer is left as-is until the emitter re-enters view.
+    let frozen_by_culling = !should_simulate_while_culled(inputs.visible, &inputs.effect.culling);
+    if inputs.backend == ParticleBackend::Gpu
+        || inputs.state != EmitterState::Playing
+        || frozen_by_culling
+    {
         // Keep last_world_pos current so velocity doesn't spike when the
-        // emitter resumes after a pause/teleport.
+        // emitter resumes after a pause/teleport/cull.
         *state.last_world_pos = Some(inputs.world_pos);
         return;
     }
@@ -154,6 +186,35 @@ pub fn simulate_emitter<V, S, R>(
     };
 
     // 4. Spawn from all three sources. The sampler is borrowed per call.
+    //
+    // Distance LOD scales the continuous spawn rate before the accumulator, so
+    // a Reduced-band emitter spawns `factor`x as many over time (bursts and
+    // scripted emits keep their authored counts). With no LOD config or no
+    // camera distance, the scale is 1.0.
+    let lod_scale = match (&inputs.effect.lod, inputs.distance) {
+        (Some(lod), Some(distance)) => lod_spawn_scale(distance, lod),
+        _ => 1.0,
+    };
+    let effective_spawn_rate = inputs.effect.spawn_rate * lod_scale;
+
+    // Global budget: clamp the effective cap so new spawns cannot push the
+    // combined live count past the budget. The frame headroom
+    // (`frame_remaining`) already has *every* simulatable emitter's existing
+    // particles subtracted (done once, before any emitter spawns, by
+    // `vfx_budget_begin_frame`), so spawns reserved here are the only thing that
+    // can consume it — existing particles are never killed to make room. With no
+    // budget resource, the per-emitter `max_particles` is the only cap.
+    let live_now = state.particles.count();
+    let effective_max = match inputs.budget.as_deref_mut() {
+        Some(budget) => {
+            let spawn_room = budget.frame_remaining();
+            inputs
+                .max_particles
+                .min(live_now.saturating_add(spawn_room))
+        }
+        None => inputs.max_particles,
+    };
+
     {
         let mut params = SpawnParams {
             speed_range: inputs.effect.speed_range,
@@ -164,8 +225,8 @@ pub fn simulate_emitter<V, S, R>(
         spawn_rate(
             state.particles,
             state.accumulator,
-            inputs.effect.spawn_rate,
-            inputs.max_particles,
+            effective_spawn_rate,
+            effective_max,
             dt,
             &mut params,
             &transform,
@@ -182,7 +243,7 @@ pub fn simulate_emitter<V, S, R>(
         spawn_bursts(
             state.particles,
             &inputs.effect.bursts,
-            inputs.max_particles,
+            effective_max,
             elapsed_prev,
             elapsed_now,
             include_burst_start,
@@ -201,12 +262,20 @@ pub fn simulate_emitter<V, S, R>(
         spawn_pending(
             state.particles,
             *state.pending_emit,
-            inputs.max_particles,
+            effective_max,
             &mut params,
             &transform,
             &mut rng,
         );
         *state.pending_emit = 0;
+    }
+
+    // Reserve the particles we actually added from the global budget so later
+    // emitters in this frame see the reduced headroom. (Existing particles were
+    // already accounted above.)
+    if let Some(budget) = inputs.budget.as_deref_mut() {
+        let added = state.particles.count().saturating_sub(live_now);
+        budget.reserve(added);
     }
 
     // 5. Age every live particle.
@@ -234,8 +303,17 @@ pub fn simulate_emitter<V, S, R>(
         state.particles.positions_mut()[i] = p + v * dt;
     }
 
-    // 8. Kill expired particles.
-    kill_expired(state.particles);
+    // 8. Kill expired particles. When death events are enabled, capture each
+    //    dying particle's final state before the swap-remove; otherwise use the
+    //    allocation-free fast path.
+    match state.death_events {
+        Some(out) => {
+            kill_expired_with_events(state.particles, out);
+        }
+        None => {
+            kill_expired(state.particles);
+        }
+    }
 }
 
 /// Fold an `elapsed` time into an RNG stream offset.
@@ -302,16 +380,68 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 // ECS systems
 // ---------------------------------------------------------------------------
 
+/// `Update`-phase system: reset the global particle budget for the new frame
+/// and account every emitter's existing live particles against it.
+///
+/// Runs before the 3D/2D simulate systems (ordered in [`VfxPlugin`]). Resetting
+/// to the full [`VfxBudget::global_particle_budget`] and then subtracting *all*
+/// emitters' current live counts up front is what makes the global cap correct:
+/// by the time any emitter spawns, `frame_remaining` already reflects every
+/// existing particle, so a later emitter's large population can never be
+/// "spent" by an earlier emitter's spawns. Existing particles are never killed;
+/// only the leftover headroom is available for new spawns. No-op when no budget
+/// resource is registered.
+///
+/// Only emitters that the simulate systems will actually step (those with a
+/// matching transform) are accounted, so the accounting set matches the spawn
+/// set exactly.
+///
+/// [`VfxPlugin`]: crate::plugin::VfxPlugin
+pub fn vfx_budget_begin_frame(
+    budget: Option<ResMut<'_, VfxBudget>>,
+    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform)>,
+    emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D)>,
+) {
+    let Some(mut budget) = budget else {
+        return;
+    };
+    budget.begin_frame();
+    for (emitter, _) in emitters_3d.iter() {
+        budget.account(emitter.particle_count());
+    }
+    for (emitter, _) in emitters_2d.iter() {
+        budget.account(emitter.particle_count());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Frustum culling: see module docs. The vfx crate does not depend on
+// `acacia-render`, so the `VisibilityBitset` test against each emitter's
+// bounding sphere is not wired here. The *decision* logic lives in
+// `budget::should_simulate_while_culled` and is applied inside
+// `simulate_emitter`; until a render-integration unit supplies real visibility,
+// the systems below pass `visible = true` (emitters always simulate and the LOD
+// `far` band is the only distance-based cull).
+//
+// TODO(render-integration): take `Res<VisibilityBitset>` here, compute each
+// emitter's bounding sphere (center = world_pos, radius = max particle
+// distance), and pass the tested visibility into `simulate_step_with`.
+// ---------------------------------------------------------------------------
+
 /// `Update`-phase system: simulate every 3D CPU particle emitter.
 ///
 /// Reads `Res<Time>` for the frame delta and `Res<AssetServer>` to resolve each
 /// emitter's [`ParticleEffect`]; reads `&GlobalTransform` for the emitter world
-/// position (and rotation, applied to spawned particles). Emitters with an
-/// unloaded effect are skipped.
+/// position (and rotation, applied to spawned particles). Threads the shared
+/// [`VfxBudget`] through each emitter so spawns are globally clamped, and
+/// forwards captured [`ParticleDeathEvent`]s to the `EventWriter`. Emitters with
+/// an unloaded effect are skipped.
 pub fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform)>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
+    mut budget: Option<ResMut<'_, VfxBudget>>,
+    mut death_writer: EventWriter<'_, ParticleDeathEvent>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
@@ -322,7 +452,22 @@ pub fn particle_simulate_3d(
             continue;
         };
         let rotation = transform.rotation;
-        emitter.simulate_step(&effect, dt, transform.position, move |v: Vec3| rotation * v);
+        // Visibility/distance wiring is a render-integration TODO (see above):
+        // always visible, no LOD distance, for now.
+        emitter.simulate_step_with(
+            &effect,
+            dt,
+            transform.position,
+            move |v: Vec3| rotation * v,
+            None,
+            true,
+            budget.as_deref_mut(),
+        );
+        if effect.events.death {
+            for event in emitter.take_death_events() {
+                death_writer.send(event);
+            }
+        }
     }
 }
 
@@ -335,6 +480,8 @@ pub fn particle_simulate_2d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D)>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
+    mut budget: Option<ResMut<'_, VfxBudget>>,
+    mut death_writer: EventWriter<'_, ParticleDeathEvent>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
@@ -345,9 +492,20 @@ pub fn particle_simulate_2d(
             continue;
         };
         let (sin, cos) = transform.rotation.sin_cos();
-        emitter.simulate_step(&effect, dt, transform.position, move |v: Vec2| {
-            Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
-        });
+        emitter.simulate_step_with(
+            &effect,
+            dt,
+            transform.position,
+            move |v: Vec2| Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos),
+            None,
+            true,
+            budget.as_deref_mut(),
+        );
+        if effect.events.death {
+            for event in emitter.take_death_events() {
+                death_writer.send(event);
+            }
+        }
     }
 }
 
@@ -543,5 +701,298 @@ mod tests {
             py <= analytic + 1e-2 && py >= analytic - bias - 1e-2,
             "py = {py}, analytic = {analytic}, bias = {bias}"
         );
+    }
+
+    // -----------------------------------------------------------------------
+    // LOD
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn lod_reduced_band_halves_spawn_count() {
+        // Same effect + interval; one emitter at full LOD (near band), one in the
+        // reduced band (factor 0.5). The reduced emitter spawns ~half as many.
+        let lod = crate::lod::LodConfig {
+            near: 20.0,
+            far: 50.0,
+            factor: 0.5,
+        };
+        let mut effect = point_effect(100.0, 1000.0);
+        effect.lod = Some(lod);
+
+        let mut full = ParticleEmitter::new(Handle::new(AssetId::new()));
+        full.max_particles = 10_000;
+        let mut reduced = ParticleEmitter::new(Handle::new(AssetId::new()));
+        reduced.max_particles = 10_000;
+
+        for _ in 0..100 {
+            // distance 10 => Full (scale 1.0); distance 35 => Reduced (0.5).
+            full.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, Some(10.0), true, None);
+            reduced.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, Some(35.0), true, None);
+        }
+        // Full = 100, Reduced ~= 50 (accumulator may carry a sub-1 fraction).
+        assert_eq!(full.particle_count(), 100);
+        assert_eq!(reduced.particle_count(), 50);
+    }
+
+    #[test]
+    fn lod_culled_band_spawns_nothing() {
+        let lod = crate::lod::LodConfig {
+            near: 20.0,
+            far: 50.0,
+            factor: 0.5,
+        };
+        let mut effect = point_effect(100.0, 1000.0);
+        effect.lod = Some(lod);
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        for _ in 0..50 {
+            // distance 100 => beyond far => scale 0.0.
+            emitter.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, Some(100.0), true, None);
+        }
+        assert_eq!(emitter.particle_count(), 0);
+    }
+
+    #[test]
+    fn lod_absent_distance_uses_full_rate() {
+        // An effect with LOD but no camera distance falls back to full rate.
+        let mut effect = point_effect(100.0, 1000.0);
+        effect.lod = Some(crate::lod::LodConfig::default());
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        for _ in 0..100 {
+            emitter.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, None, true, None);
+        }
+        assert_eq!(emitter.particle_count(), 100);
+    }
+
+    // -----------------------------------------------------------------------
+    // Global budget
+    // -----------------------------------------------------------------------
+
+    /// Mirror the `vfx_budget_begin_frame` system: reset the budget and account
+    /// every emitter's existing live count before any of them spawn.
+    fn budget_begin_frame_3d(budget: &mut crate::budget::VfxBudget, emitters: &[&ParticleEmitter]) {
+        budget.begin_frame();
+        for e in emitters {
+            budget.account(e.particle_count());
+        }
+    }
+
+    #[test]
+    fn global_budget_caps_combined_live_count() {
+        // Two emitters each demand 100/frame * many frames, but the shared budget
+        // caps the combined live total at 120. Neither loses existing particles.
+        let effect = point_effect(100.0, 1000.0);
+        let mut a = ParticleEmitter::new(Handle::new(AssetId::new()));
+        a.max_particles = 1000;
+        let mut b = ParticleEmitter::new(Handle::new(AssetId::new()));
+        b.max_particles = 1000;
+
+        let mut budget = crate::budget::VfxBudget::with_global_budget(120);
+
+        let mut max_combined = 0;
+        for _ in 0..10 {
+            // Pre-account both emitters' existing particles (as the ECS
+            // begin-frame system does) before either spawns.
+            budget_begin_frame_3d(&mut budget, &[&a, &b]);
+            a.simulate_step_with(
+                &effect,
+                0.1,
+                Vec3::ZERO,
+                |v| v,
+                None,
+                true,
+                Some(&mut budget),
+            );
+            b.simulate_step_with(
+                &effect,
+                0.1,
+                Vec3::ZERO,
+                |v| v,
+                None,
+                true,
+                Some(&mut budget),
+            );
+            let combined = a.particle_count() + b.particle_count();
+            max_combined = max_combined.max(combined);
+            // Invariant every frame: combined live never exceeds the budget.
+            assert!(combined <= 120, "combined {combined} exceeded budget 120");
+        }
+        // The budget is actually reached (not just trivially under).
+        assert_eq!(max_combined, 120);
+    }
+
+    #[test]
+    fn global_budget_never_kills_existing_particles() {
+        // Fill emitter A to 100 with a generous budget, then run a frame whose
+        // budget is smaller than A's live count: A keeps all 100, and B (sharing
+        // the now-tight budget) spawns nothing.
+        let effect = point_effect(100.0, 1000.0);
+        let mut a = ParticleEmitter::new(Handle::new(AssetId::new()));
+        a.max_particles = 1000;
+        let mut b = ParticleEmitter::new(Handle::new(AssetId::new()));
+        b.max_particles = 1000;
+
+        let mut budget = crate::budget::VfxBudget::with_global_budget(100);
+        // 10/frame (rate 100 * dt 0.1); 12 frames saturates A at the budget 100.
+        for _ in 0..12 {
+            budget_begin_frame_3d(&mut budget, &[&a, &b]);
+            a.simulate_step_with(
+                &effect,
+                0.1,
+                Vec3::ZERO,
+                |v| v,
+                None,
+                true,
+                Some(&mut budget),
+            );
+        }
+        assert_eq!(a.particle_count(), 100);
+
+        // Now the budget (80) is smaller than A's live count (100).
+        let mut tight = crate::budget::VfxBudget::with_global_budget(80);
+        budget_begin_frame_3d(&mut tight, &[&a, &b]);
+        a.simulate_step_with(
+            &effect,
+            0.1,
+            Vec3::ZERO,
+            |v| v,
+            None,
+            true,
+            Some(&mut tight),
+        );
+        b.simulate_step_with(
+            &effect,
+            0.1,
+            Vec3::ZERO,
+            |v| v,
+            None,
+            true,
+            Some(&mut tight),
+        );
+        // A is never trimmed; B is throttled to zero (remaining headroom is 0).
+        assert_eq!(a.particle_count(), 100);
+        assert_eq!(b.particle_count(), 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // Death events
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn death_events_emitted_one_per_killed_particle() {
+        // Burst 10 particles with a short lifetime; once they age out, one death
+        // event per particle is captured with the particle's last position.
+        let mut effect = point_effect(0.0, 0.05);
+        effect.events.death = true;
+        effect.bursts = vec![Burst {
+            time: 0.0,
+            count: 10,
+            cycles: 0,
+            interval: 0.0,
+        }];
+
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 100;
+
+        // Frame 1: burst spawns 10 (none die yet at age 0 < 0.05).
+        emitter.simulate_step_with(
+            &effect,
+            0.01,
+            Vec3::new(1.0, 2.0, 3.0),
+            |v| v,
+            None,
+            true,
+            None,
+        );
+        assert_eq!(emitter.particle_count(), 10);
+        assert!(emitter.death_events().is_empty());
+
+        // Step until all 10 have aged past their lifetime, collecting events.
+        let mut total = 0;
+        for _ in 0..20 {
+            emitter.simulate_step_with(
+                &effect,
+                0.02,
+                Vec3::new(1.0, 2.0, 3.0),
+                |v| v,
+                None,
+                true,
+                None,
+            );
+            let drained = emitter.take_death_events();
+            for e in &drained {
+                // Point shape, zero speed => particle never moves from the
+                // emitter world position.
+                assert_eq!(e.position, Vec3::new(1.0, 2.0, 3.0));
+                assert_eq!(e.lifetime, 0.05);
+            }
+            total += drained.len();
+        }
+        assert_eq!(total, 10);
+        assert_eq!(emitter.particle_count(), 0);
+    }
+
+    #[test]
+    fn death_events_not_captured_when_disabled() {
+        // Default effect (events.death = false): the fast kill path runs and no
+        // events accumulate even as particles die.
+        let mut effect = point_effect(0.0, 0.05);
+        effect.bursts = vec![Burst {
+            time: 0.0,
+            count: 5,
+            cycles: 0,
+            interval: 0.0,
+        }];
+        assert!(!effect.events.death);
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 100;
+        for _ in 0..20 {
+            step_3d(&mut emitter, &effect, 0.02, Vec3::ZERO);
+            assert!(emitter.death_events().is_empty());
+        }
+        assert_eq!(emitter.particle_count(), 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // Off-screen culling toggle
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn culled_emitter_keeps_simulating_when_off_screen_enabled() {
+        // simulate_off_screen = true (default): a culled (visible = false)
+        // emitter still advances elapsed and spawns.
+        let effect = point_effect(100.0, 1000.0); // culling default = true
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        for _ in 0..10 {
+            emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None);
+        }
+        assert!(
+            (emitter.elapsed() - 1.0).abs() < 1e-5,
+            "elapsed = {}",
+            emitter.elapsed()
+        );
+        assert!(emitter.particle_count() > 0);
+    }
+
+    #[test]
+    fn culled_emitter_freezes_when_off_screen_disabled() {
+        // simulate_off_screen = false: a culled emitter freezes — elapsed stays
+        // 0 and nothing spawns.
+        let mut effect = point_effect(100.0, 1000.0);
+        effect.culling.simulate_off_screen = false;
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        for _ in 0..10 {
+            emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None);
+        }
+        assert_eq!(emitter.elapsed(), 0.0);
+        assert_eq!(emitter.particle_count(), 0);
+
+        // When visible again, it resumes (elapsed advances, particles spawn).
+        emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, true, None);
+        assert!(emitter.elapsed() > 0.0);
+        assert!(emitter.particle_count() > 0);
     }
 }
