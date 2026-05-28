@@ -13,6 +13,11 @@ use crate::dispatch::{
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
 pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
 
+/// Function pointer types for the managed native-plugin library registration
+/// entry points. `nint` maps to a raw pointer and `int` to `i32`.
+pub type RegisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
+pub type UnregisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32);
+
 /// A NativeAOT runtime loaded from a pre-compiled shared library.
 pub struct NativeAotRuntime {
     _library: libloading::Library,
@@ -37,6 +42,8 @@ pub struct NativeAotRuntime {
     pub play_enter: ManagedPlayEnterFn,
     pub play_exit: ManagedPlayExitFn,
     pub play_free: ManagedPlayFreeFn,
+    pub register_plugin_library: Option<RegisterPluginLibraryFn>,
+    pub unregister_plugin_library: Option<UnregisterPluginLibraryFn>,
 }
 
 impl NativeAotRuntime {
@@ -248,6 +255,23 @@ impl NativeAotRuntime {
                 })?
         };
 
+        // Safety: These plugin-registration exports are optional. A managed
+        // library built before they existed (or a stripped test host) must still
+        // load successfully, so resolve them with `.ok()` instead of erroring.
+        let register_plugin_library: Option<RegisterPluginLibraryFn> = unsafe {
+            library
+                .get(b"managed_register_plugin_library\0")
+                .ok()
+                .map(|s: libloading::Symbol<RegisterPluginLibraryFn>| *s)
+        };
+
+        let unregister_plugin_library: Option<UnregisterPluginLibraryFn> = unsafe {
+            library
+                .get(b"managed_unregister_plugin_library\0")
+                .ok()
+                .map(|s: libloading::Symbol<UnregisterPluginLibraryFn>| *s)
+        };
+
         Ok(Self {
             _library: library,
             init,
@@ -271,7 +295,20 @@ impl NativeAotRuntime {
             play_enter,
             play_exit,
             play_free,
+            register_plugin_library,
+            unregister_plugin_library,
         })
+    }
+
+    /// Return the optional managed plugin-library registration hooks resolved
+    /// at load time. Both are `None` when the managed library predates them.
+    pub fn plugin_library_hooks(
+        &self,
+    ) -> (
+        Option<RegisterPluginLibraryFn>,
+        Option<UnregisterPluginLibraryFn>,
+    ) {
+        (self.register_plugin_library, self.unregister_plugin_library)
     }
 
     pub fn play_dispatcher(&self) -> ManagedPlayDispatcher {
