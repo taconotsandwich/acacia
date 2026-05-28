@@ -29,6 +29,20 @@ pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = S
     /// component of a sample point.
     fn splat(value: f32) -> Self;
 
+    /// Project a [`Vec3`] down to this dimension.
+    ///
+    /// This is the bridge used by the serializable [`crate::effect::ModifierDesc`]
+    /// (which always stores vector-valued fields as `Vec3`) to build a runtime
+    /// [`crate::modifier::Modifier<V>`] for either dimension. For `Vec3` this is
+    /// the identity; for `Vec2` it keeps the `xy` components and drops `z`.
+    fn from_vec3(value: Vec3) -> Self;
+
+    /// Widen this vector back to a [`Vec3`].
+    ///
+    /// The inverse direction of [`from_vec3`](ParticleVec::from_vec3): `Vec3`
+    /// is the identity, and `Vec2` extends with `z = 0`.
+    fn to_vec3(self) -> Vec3;
+
     /// A divergence-free ("curl") noise vector sampled at `sample_point`.
     ///
     /// Used by the `Noise` particle modifier to push particles along smooth,
@@ -65,6 +79,16 @@ impl ParticleVec for Vec3 {
     #[inline]
     fn splat(value: f32) -> Self {
         Vec3::splat(value)
+    }
+
+    #[inline]
+    fn from_vec3(value: Vec3) -> Self {
+        value
+    }
+
+    #[inline]
+    fn to_vec3(self) -> Vec3 {
+        self
     }
 
     fn curl_noise(sample_point: Self, octaves: u32) -> Self {
@@ -127,6 +151,16 @@ impl ParticleVec for Vec2 {
     #[inline]
     fn splat(value: f32) -> Self {
         Vec2::splat(value)
+    }
+
+    #[inline]
+    fn from_vec3(value: Vec3) -> Self {
+        value.truncate()
+    }
+
+    #[inline]
+    fn to_vec3(self) -> Vec3 {
+        self.extend(0.0)
     }
 
     fn curl_noise(sample_point: Self, octaves: u32) -> Self {
