@@ -3,6 +3,7 @@ using System.Text;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
 
@@ -275,6 +276,61 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_GameAssemblyBootstrap_InstallsPluginResolver()
+    {
+        const string userCode = """
+            namespace Acacia.Engine
+            {
+                public abstract class AcaciaScript { }
+            }
+
+            namespace MyGame
+            {
+                public class Player : Acacia.Engine.AcaciaScript { }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorBootstrapTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        // The acacia CLI injects <AcaciaGameAssembly>true</AcaciaGameAssembly>
+        // into the user game csproj, which surfaces to the generator as the
+        // analyzer config key build_property.AcaciaGameAssembly. Only then is
+        // GeneratedRuntimeBootstrap emitted.
+        var optionsProvider = new TestAnalyzerConfigOptionsProvider(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["build_property.AcaciaGameAssembly"] = "true",
+            });
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
+            optionsProvider: optionsProvider);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult bootstrap = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
+        string source = bootstrap.SourceText.ToString();
+
+        // The module initializer installs the per-assembly plugin DllImport
+        // resolver on the user game assembly, guarded out for browser-wasm.
+        Assert.Contains("[System.Runtime.CompilerServices.ModuleInitializer]", source);
+        Assert.Contains("#if !ACACIA_BROWSER_WASM", source);
+        Assert.Contains(
+            "ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);",
+            source);
+    }
+
+    [Fact]
     public void PersistenceGenerator_EmitsDirectCodecsWithoutRuntimeReflection()
     {
         const string userCode = """
@@ -455,6 +511,33 @@ value = "HandJoint"
         Assert.True(r.ReadOptionTag());
         Assert.Equal(-1, r.ReadI32());
         Assert.True(r.IsExhausted);
+    }
+
+    private sealed class TestAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
+    {
+        public TestAnalyzerConfigOptionsProvider(Dictionary<string, string> globalOptions)
+        {
+            GlobalOptions = new TestAnalyzerConfigOptions(globalOptions);
+        }
+
+        public override AnalyzerConfigOptions GlobalOptions { get; }
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
+    }
+
+    private sealed class TestAnalyzerConfigOptions : AnalyzerConfigOptions
+    {
+        private readonly Dictionary<string, string> _options;
+
+        public TestAnalyzerConfigOptions(Dictionary<string, string> options)
+        {
+            _options = options;
+        }
+
+        public override bool TryGetValue(string key, out string value)
+            => _options.TryGetValue(key, out value!);
     }
 
     private sealed class InMemoryAdditionalText : AdditionalText

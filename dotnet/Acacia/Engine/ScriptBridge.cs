@@ -359,6 +359,18 @@ public static class ScriptBridge
         }
     }
 
+    /// <summary>
+    /// Install the native-plugin DllImport resolver on <paramref name="assembly"/>.
+    /// Required because NativeLibrary.SetDllImportResolver is per-assembly, so each
+    /// assembly that declares [DllImport] against a native plugin must opt in. The
+    /// generated GeneratedRuntimeBootstrap module initializer calls this for the
+    /// user game assembly.
+    /// </summary>
+    public static void InstallPluginResolver(System.Reflection.Assembly assembly)
+    {
+        NativeLibraryResolver.EnsureInstalledFor(assembly);
+    }
+
     // -----------------------------------------------------------------------
     // Play mode lifecycle is handled by PlayModeRuntime.cs (unified dispatch)
     // -----------------------------------------------------------------------
