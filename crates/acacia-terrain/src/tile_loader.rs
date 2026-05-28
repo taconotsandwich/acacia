@@ -328,12 +328,7 @@ pub fn encode_tile(
     write_hole_mask_chunk(&mut out, &tile.hole_mask);
     write_detail_chunk(&mut out, resolution, &tile.detail_density);
     if !tile.heightmap_mips.is_empty() {
-        write_heightmap_mips_chunk(
-            &mut out,
-            resolution,
-            heightmap_format,
-            &tile.heightmap_mips,
-        );
+        write_heightmap_mips_chunk(&mut out, resolution, heightmap_format, &tile.heightmap_mips);
     }
     if !tile.normal_map.is_empty() {
         write_normal_map_chunk(&mut out, resolution, &tile.normal_map);
@@ -1739,8 +1734,7 @@ mod tests {
         let mut tile = small_tile_with_mips();
         let bytes_with = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode with mips");
         tile.heightmap_mips.clear();
-        let bytes_without =
-            encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode without");
+        let bytes_without = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode without");
         assert!(
             bytes_with.len() > bytes_without.len(),
             "with-mips must be larger",
@@ -1913,7 +1907,8 @@ mod tests {
         // without-normals blob must be a strict prefix of the
         // with-normals blob.
         let mut tile = small_tile_with_normals();
-        let bytes_with = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode with normals");
+        let bytes_with =
+            encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode with normals");
         tile.normal_map.clear();
         let bytes_without =
             encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode without normals");

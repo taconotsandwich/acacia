@@ -474,8 +474,7 @@ impl TerrainGpuStorage {
         let Some(buf) = self.hole_mask_buffer.as_ref() else {
             return Err(HoleMaskUploadError::NotAllocated);
         };
-        let byte_offset =
-            (slot as u64) * (expected as u64) * (std::mem::size_of::<u32>() as u64);
+        let byte_offset = (slot as u64) * (expected as u64) * (std::mem::size_of::<u32>() as u64);
         queue.write_buffer(buf, byte_offset, bytemuck::cast_slice(bits));
         Ok(())
     }

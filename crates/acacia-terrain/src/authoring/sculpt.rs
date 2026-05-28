@@ -497,8 +497,8 @@ impl TerrainTool for StampTool {
             tile_data.coord.x as f32 * terrain.tile_world_size,
             tile_data.coord.y as f32 * terrain.tile_world_size,
         );
-        let texel_size =
-            terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+        let texel_size = terrain.tile_world_size
+            / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
         if texel_size <= 0.0 || !texel_size.is_finite() {
             return None;
         }
@@ -622,8 +622,8 @@ impl TerrainTool for NoiseTool {
             tile_data.coord.x as f32 * terrain.tile_world_size,
             tile_data.coord.y as f32 * terrain.tile_world_size,
         );
-        let texel_size =
-            terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+        let texel_size = terrain.tile_world_size
+            / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
         if texel_size <= 0.0 || !texel_size.is_finite() {
             return None;
         }
@@ -1308,8 +1308,7 @@ mod tests {
         // brush centre and confirm the average |delta| trends down.
         // (Single-sample variance can flip individual texels — we
         // average several to keep the test deterministic.)
-        let texel_size =
-            terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
+        let texel_size = terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
         let centre_local = (centre_xz.x / texel_size) as u32;
         // Centre region: a 3x3 cluster around the cursor.
         let mut centre_sum = 0.0f32;
@@ -1381,8 +1380,7 @@ mod tests {
             .expect("stamp should affect the tile");
         assert!(!rect.is_empty());
 
-        let texel_size =
-            terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
+        let texel_size = terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
         let centre_x = (centre.x / texel_size) as u32;
         let centre_y = (centre.z / texel_size) as u32;
         let h = sample_height_nearest(
@@ -1416,8 +1414,7 @@ mod tests {
 
         // Texel far outside the brush: 10x the brush radius from the
         // cursor. Should still be the flat starting value.
-        let texel_size =
-            terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
+        let texel_size = terrain.tile_world_size / (terrain.heightmap_resolution - 1) as f32;
         let far_offset = ((brush.radius * 4.0) / texel_size) as u32;
         let centre_x = (centre.x / texel_size) as u32;
         let centre_y = (centre.z / texel_size) as u32;
@@ -1462,7 +1459,10 @@ mod tests {
         );
         assert!(matches!(
             StampPattern::new(vec![1.0; 5], 2).unwrap_err(),
-            StampError::LengthMismatch { got: 5, resolution: 2 }
+            StampError::LengthMismatch {
+                got: 5,
+                resolution: 2
+            }
         ));
         assert!(matches!(
             StampPattern::new(vec![f32::NAN, 0.0, 0.0, 0.0], 2).unwrap_err(),

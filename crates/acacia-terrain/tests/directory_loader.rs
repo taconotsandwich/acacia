@@ -14,8 +14,8 @@ use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::{
-    HeightmapFormat, TerrainDataLoader, ACACIA_TERRAIN_HEADER_FILE,
-    ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
+    HeightmapFormat, TerrainDataLoader, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILES_DIR,
+    ACACIA_TERRAIN_TILE_STEM,
 };
 use glam::UVec2;
 
@@ -126,8 +126,7 @@ fn directory_loader_rejects_path_without_suffix() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), FIXTURE_TOML).unwrap();
 
-    let err =
-        TerrainDataLoader::load_directory(&dir).expect_err("missing suffix must fail");
+    let err = TerrainDataLoader::load_directory(&dir).expect_err("missing suffix must fail");
     assert!(matches!(err, AssetError::NotFound(_)), "got {err:?}");
 
     let _ = fs::remove_dir_all(&tmp);
@@ -140,8 +139,7 @@ fn directory_loader_rejects_missing_terrain_toml() {
     fs::create_dir_all(&dir).unwrap();
     // No terrain.toml inside.
 
-    let err =
-        TerrainDataLoader::load_directory(&dir).expect_err("missing toml must fail");
+    let err = TerrainDataLoader::load_directory(&dir).expect_err("missing toml must fail");
     match err {
         AssetError::NotFound(msg) => {
             assert!(
@@ -161,8 +159,8 @@ fn directory_loader_rejects_non_existent_path() {
     // not exist at all (e.g. user typo).
     let bogus = std::env::temp_dir().join("acacia_terrain_no_such_dir.acaciadata");
     let _ = fs::remove_dir_all(&bogus);
-    let err = TerrainDataLoader::load_directory(&bogus)
-        .expect_err("non-existent path must fail cleanly");
+    let err =
+        TerrainDataLoader::load_directory(&bogus).expect_err("non-existent path must fail cleanly");
     assert!(matches!(err, AssetError::NotFound(_)), "got {err:?}");
 }
 
@@ -251,8 +249,7 @@ height_scale = 0.5
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 
-    let err = TerrainDataLoader::load_directory(&dir)
-        .expect_err("backslash path must be rejected");
+    let err = TerrainDataLoader::load_directory(&dir).expect_err("backslash path must be rejected");
     match err {
         AssetError::Deserialize(msg) => assert!(
             msg.contains("forward slashes"),
@@ -283,8 +280,7 @@ splatmap_resolution = 17
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 
-    let err =
-        TerrainDataLoader::load_directory(&dir).expect_err("zero tile size must fail");
+    let err = TerrainDataLoader::load_directory(&dir).expect_err("zero tile size must fail");
     assert!(matches!(err, AssetError::Deserialize(_)), "got {err:?}");
 
     let _ = fs::remove_dir_all(&tmp);

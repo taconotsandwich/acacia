@@ -1143,8 +1143,7 @@ mod tests {
             textures.heightmap_mip_count,
         );
         assert_eq!(
-            textures.heightmap_mip_count,
-            alloc.heightmap_mip_levels,
+            textures.heightmap_mip_count, alloc.heightmap_mip_levels,
             "allocation must preserve the requested mip count when within the natural limit",
         );
     }
@@ -1216,7 +1215,10 @@ mod tests {
         let textures = allocate_terrain_textures(&device, alloc).unwrap();
         // Normal map sits in the same per-tile array-layer scheme as the
         // heightmap: one slot per tile, sized like the heightmap.
-        assert_eq!(textures.terrain_normal.depth_or_array_layers(), alloc.tile_capacity);
+        assert_eq!(
+            textures.terrain_normal.depth_or_array_layers(),
+            alloc.tile_capacity
+        );
         assert_eq!(textures.terrain_normal.width(), alloc.heightmap_resolution);
         assert_eq!(textures.terrain_normal.height(), alloc.heightmap_resolution);
         assert_eq!(textures.terrain_normal.format(), TextureFormat::Rgba8Unorm);
