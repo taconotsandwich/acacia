@@ -78,6 +78,12 @@ pub async fn acacia_runtime_start_web(bundle: JsValue) -> Result<(), JsValue> {
     apply_runtime_config(&mut app, &runtime_config);
     configure_web_persistence(&mut app, &runtime_config);
     install_wasm_managed_runtime(&mut app)?;
+    // Pre-populate DataBridge with every .acaciadata before scripts run so
+    // Assets.Load<T : AcaciaData> from inside Update short-circuits at
+    // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
+    // Same ordering as native: after managed-runtime init, before startup
+    // node load and script attach.
+    acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
     load_startup_node(&mut app, &preloaded, &runtime_config)
         .map_err(|e| JsValue::from_str(&format!("startup node load failed: {e}")))?;
     crate::attach_pending_managed_scripts(&mut app);

@@ -439,6 +439,12 @@ fn boot_project(app: &mut App) {
     configure_persistence(app, &config);
     mount_asset_data(app, &data_dir);
     load_managed_scripts(app, &data_dir);
+    // Pre-populate DataBridge with every .acaciadata before scripts run so
+    // Assets.Load<T : AcaciaData> from inside Update short-circuits at
+    // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
+    // Ordering: must run after load_managed_scripts (DataBridge needs its
+    // RegisterDataType calls) and before load_startup_node / script attach.
+    acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
     load_startup_node(app, &data_dir, &config);
     attach_pending_managed_scripts(app);
     ensure_visible_scene(app);
