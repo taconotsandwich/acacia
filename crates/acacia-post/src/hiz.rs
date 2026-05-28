@@ -5,6 +5,7 @@
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use wgpu::util::DeviceExt;
 
 /// Configuration for the HiZ pyramid builder.
 #[derive(Debug, Clone)]
@@ -36,11 +37,41 @@ fn mip_level_count(width: u32, height: u32, max_levels: u32) -> u32 {
 fn pyramid_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
     let mut total: u64 = 0;
     for level in 0..levels {
-        let w = (width >> level).max(1) as u64;
-        let h = (height >> level).max(1) as u64;
-        total += w * h * 4; // 4 bytes per f32
+        let (w, h) = mip_dims(width, height, level);
+        total += w as u64 * h as u64 * 4; // 4 bytes per f32
     }
     total
+}
+
+/// Dimensions of a single mip level. Mirrors `max(base >> level, 1u)` in
+/// `sample_hiz()` (shaders/cull/gpu_cull.wgsl) so the layout the build writes
+/// matches the layout the cull pass reads.
+fn mip_dims(width: u32, height: u32, level: u32) -> (u32, u32) {
+    ((width >> level).max(1), (height >> level).max(1))
+}
+
+/// Offset (in f32 elements) of a mip level within the flattened pyramid:
+/// the summed element count of all preceding mips. Matches the `offset`
+/// accumulator in `sample_hiz()`.
+fn mip_offset_elements(width: u32, height: u32, level: u32) -> u32 {
+    let mut offset = 0u32;
+    for i in 0..level {
+        let (w, h) = mip_dims(width, height, i);
+        offset += w * h;
+    }
+    offset
+}
+
+/// GPU-side uniform matching `HiZParams` in `shaders/post/hiz_build.wgsl`.
+/// Padded to 32 bytes for uniform-buffer alignment.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct HiZParamsGpu {
+    src_offset: u32,
+    dst_offset: u32,
+    src_dims: [u32; 2],
+    dst_dims: [u32; 2],
+    _pad: [u32; 2],
 }
 
 /// Builds a min-depth hierarchical Z-buffer pyramid from the linear depth
@@ -119,89 +150,167 @@ impl RenderFeature for HiZBuildFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
-
-                // Bind group layout: source texture (read) + destination storage buffer (write)
-                let bind_group_layout =
-                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                        label: Some("hiz_build_bgl"),
-                        entries: &[
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 0,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Float {
-                                        filterable: false,
-                                    },
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                    multisampled: false,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 1,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::StorageTexture {
-                                    access: wgpu::StorageTextureAccess::WriteOnly,
-                                    format: wgpu::TextureFormat::R32Float,
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                },
-                                count: None,
-                            },
-                        ],
-                    });
-
-                let pipeline_layout =
-                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                        label: Some("hiz_build_layout"),
-                        bind_group_layouts: &[&bind_group_layout],
-                        immediate_size: 0,
-                    });
-
-                let shader_source = include_str!("../../../shaders/post/hiz_build.wgsl");
-                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("hiz_build_shader"),
-                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-                });
-
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some("hiz_build_pipeline"),
-                    layout: Some(&pipeline_layout),
-                    module: &shader_module,
-                    entry_point: Some("cs_main"),
-                    compilation_options: Default::default(),
-                    cache: None,
-                });
-
-                // For the initial implementation, only the first mip level
-                // dispatch is wired (reading depth_linear into the HiZ buffer).
-                // Subsequent mip levels require per-mip texture views which will
-                // be implemented when the full HiZ chain is needed.
                 if levels == 0 {
                     return;
                 }
 
-                let wg_x = vp_width.div_ceil(8);
-                let wg_y = vp_height.div_ceil(8);
+                let Some(pyramid_buffer) = res
+                    .resource_names
+                    .get("hiz_pyramid")
+                    .and_then(|&id| res.allocations.buffer_handle(id))
+                    .and_then(|h| res.buffers.get(h).ok())
+                else {
+                    tracing::warn!("hiz_build: hiz_pyramid buffer not found");
+                    return;
+                };
 
-                // Bind depth_linear as input for mip 0 generation.
-                // NOTE: Full multi-mip dispatch requires creating intermediate
-                // texture views per mip level. This initial pass writes mip 0
-                // to demonstrate the pipeline wiring.
-                let _ = depth_view;
-                let _ = &bind_group_layout;
+                let device = res.gpu.device();
+                let (layout, mip0_pipeline, down_pipeline) = build_hiz_pipelines(device);
+
+                // One bind group per mip keeps each dispatch pinned to its own
+                // params uniform; wgpu retains them for the pass duration.
+                let mut bind_groups = Vec::with_capacity(levels as usize);
+                for level in 0..levels {
+                    let (dst_w, dst_h) = mip_dims(vp_width, vp_height, level);
+                    let (src_w, src_h) = if level == 0 {
+                        (dst_w, dst_h)
+                    } else {
+                        mip_dims(vp_width, vp_height, level - 1)
+                    };
+                    let params = HiZParamsGpu {
+                        src_offset: if level == 0 {
+                            0
+                        } else {
+                            mip_offset_elements(vp_width, vp_height, level - 1)
+                        },
+                        dst_offset: mip_offset_elements(vp_width, vp_height, level),
+                        src_dims: [src_w, src_h],
+                        dst_dims: [dst_w, dst_h],
+                        _pad: [0; 2],
+                    };
+                    let params_buffer =
+                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("hiz_build_params"),
+                            contents: bytemuck::bytes_of(&params),
+                            usage: wgpu::BufferUsages::UNIFORM,
+                        });
+                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("hiz_build_bg"),
+                        layout: &layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: params_buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: pyramid_buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::TextureView(depth_view),
+                            },
+                        ],
+                    });
+                    bind_groups.push((bind_group, dst_w.div_ceil(8), dst_h.div_ceil(8)));
+                }
 
                 let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline);
-                pass.dispatch_workgroups(wg_x, wg_y, 1);
+                for (level, (bind_group, wg_x, wg_y)) in bind_groups.iter().enumerate() {
+                    if level == 0 {
+                        pass.set_pipeline(&mip0_pipeline);
+                    } else if level == 1 {
+                        pass.set_pipeline(&down_pipeline);
+                    }
+                    pass.set_bind_group(0, bind_group, &[]);
+                    pass.dispatch_workgroups(*wg_x, *wg_y, 1);
+                }
 
                 tracing::trace!(
-                    "hiz_build: dispatched mip 0 ({vp_width}x{vp_height}), {} total levels",
+                    "hiz_build: dispatched {} mips ({vp_width}x{vp_height})",
                     levels,
                 );
             });
         });
     }
+}
+
+/// Create the shared bind group layout and the two compute pipelines (mip-0
+/// seed from the depth texture, and 2x2 min downsample) for the HiZ build.
+fn build_hiz_pipelines(
+    device: &wgpu::Device,
+) -> (
+    wgpu::BindGroupLayout,
+    wgpu::ComputePipeline,
+    wgpu::ComputePipeline,
+) {
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("hiz_build_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: false },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    });
+
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("hiz_build_layout"),
+        bind_group_layouts: &[&layout],
+        immediate_size: 0,
+    });
+
+    let shader_source = include_str!("../../../shaders/post/hiz_build.wgsl");
+    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("hiz_build_shader"),
+        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+    });
+
+    let mip0_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("hiz_build_mip0"),
+        layout: Some(&pipeline_layout),
+        module: &shader_module,
+        entry_point: Some("cs_mip0"),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+
+    let down_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("hiz_build_down"),
+        layout: Some(&pipeline_layout),
+        module: &shader_module,
+        entry_point: Some("cs_down"),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+
+    (layout, mip0_pipeline, down_pipeline)
 }
 
 #[cfg(test)]
