@@ -15,9 +15,10 @@ use acacia_render::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
     SkinnedMeshRenderer,
 };
+use acacia_render::gpu_mesh::GpuMesh;
 use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_render::{
-    IndirectDrawBuffer, InstanceBuffer, LodCrossfade, MaterialId, MeshGpuStore,
+    IndirectDrawBuffer, InstanceBuffer, LodCrossfade, LodIndex, MaterialId, MeshGpuStore,
     MeshVertexOverrideStore,
 };
 use glam::{Mat4, Vec2, Vec3};
@@ -153,6 +154,32 @@ fn prepare_material_draw(
         list,
         is_transparent,
     })
+}
+
+/// Resolve the GPU mesh for `mesh_filter` at the selected LOD `level`,
+/// uploading on demand. Falls back to the primary mesh when the selected LOD
+/// mesh asset is not yet loaded/uploaded (the no-LOD case already resolves to
+/// the primary via `MeshFilter::lod_mesh`).
+fn resolve_lod_gpu_mesh(
+    mesh_filter: &MeshFilter,
+    level: u8,
+    mesh_gpu_store: &mut MeshGpuStore,
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+) -> Option<GpuMesh> {
+    let selected = mesh_filter.lod_mesh(level);
+    if let Some(mesh) = mesh_gpu_store
+        .get_or_upload(selected, gpu, buffers)
+        .cloned()
+    {
+        return Some(mesh);
+    }
+    if selected.id() == mesh_filter.mesh.id() {
+        return None;
+    }
+    mesh_gpu_store
+        .get_or_upload(&mesh_filter.mesh, gpu, buffers)
+        .cloned()
 }
 
 fn safe_normalize(value: Vec3, fallback: Vec3) -> Vec3 {
@@ -431,6 +458,7 @@ pub fn collect_draw_lists(
             &MeshRenderer,
             Option<&SkinnedMeshRenderer>,
             Option<&LodCrossfade>,
+            Option<&LodIndex>,
         ),
     >,
     skinned_renderables: Query<
@@ -494,7 +522,7 @@ pub fn collect_draw_lists(
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
 
-    for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in
+    for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade, lod_index) in
         renderables.iter()
     {
         if skinned_renderer.is_some() {
@@ -552,14 +580,20 @@ pub fn collect_draw_lists(
         let material_bind_groups =
             MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group);
 
-        let Some(mesh) = mesh_filter.mesh.get() else {
+        let lod_level = lod_index.map(|l| l.0).unwrap_or(0);
+        let selected_mesh = mesh_filter.lod_mesh(lod_level);
+        let bounds_mesh = selected_mesh.get().or_else(|| mesh_filter.mesh.get());
+        let Some(bounds_mesh) = bounds_mesh else {
             continue;
         };
-        let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
-        let Some(gpu_mesh) = mesh_gpu_store
-            .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
-            .cloned()
-        else {
+        let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, transform);
+        let Some(gpu_mesh) = resolve_lod_gpu_mesh(
+            mesh_filter,
+            lod_level,
+            &mut mesh_gpu_store,
+            &gpu,
+            &mut buffers,
+        ) else {
             continue;
         };
         let model_matrix = Mat4::from_scale_rotation_translation(
@@ -1101,14 +1135,23 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             let material_bind_groups =
                 MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group);
 
-            let Some(mesh) = mesh_filter.mesh.get() else {
+            let lod_level = world
+                .get_component::<LodIndex>(entity)
+                .map(|l| l.0)
+                .unwrap_or(0);
+            let selected_mesh = mesh_filter.lod_mesh(lod_level);
+            let bounds_mesh = selected_mesh.get().or_else(|| mesh_filter.mesh.get());
+            let Some(bounds_mesh) = bounds_mesh else {
                 continue;
             };
-            let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
-            let Some(gpu_mesh) = mesh_gpu_store
-                .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
-                .cloned()
-            else {
+            let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, transform);
+            let Some(gpu_mesh) = resolve_lod_gpu_mesh(
+                mesh_filter,
+                lod_level,
+                &mut mesh_gpu_store,
+                &gpu,
+                &mut buffers,
+            ) else {
                 continue;
             };
             let model_matrix = Mat4::from_scale_rotation_translation(
@@ -2042,6 +2085,107 @@ mod tests {
         assert!((right - Vec3::X * 2.0).length() < 1e-5);
         assert!((up - Vec3::Y * 2.0).length() < 1e-5);
         assert!((normal.normalize() - Vec3::Z).length() < 1e-5);
+    }
+
+    /// A loaded mesh handle whose `index_count` equals `index_count`, so the
+    /// resolved `GpuMesh` is identifiable by its index count.
+    #[cfg(test)]
+    fn loaded_mesh_handle(index_count: usize) -> acacia_loader::Handle<acacia_mesh::Mesh> {
+        use acacia_core::AssetId;
+        use acacia_loader::Handle;
+        use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+
+        let mesh = Mesh {
+            positions: vec![[0.0, 0.0, 0.0]],
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: vec![0; index_count],
+            bounds: BoundingBox {
+                min: [0.0, 0.0, 0.0],
+                max: [0.0, 0.0, 0.0],
+            },
+            vertex_format: VertexFormat::Position,
+        };
+        let handle = Handle::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(mesh);
+        handle
+    }
+
+    /// The draw-build mesh resolution must return the GPU mesh for the selected
+    /// LOD level (distinct `index_count`), fall back to the primary mesh at
+    /// LOD 0 / when `lod_meshes` is empty, and fall back to the primary mesh
+    /// when the selected LOD asset is not yet loaded. Runs on a real adapter so
+    /// the upload path (and resulting `index_count`) is exercised end to end.
+    #[test]
+    fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
+        use acacia_core::AssetId;
+        use acacia_gpu::{BufferStore, GpuDevice};
+        use acacia_loader::Handle;
+        use acacia_mesh::Mesh;
+
+        let Ok(gpu) = GpuDevice::new(None) else {
+            eprintln!("skipping GPU test: no adapter");
+            return;
+        };
+        let mut buffers = BufferStore::new();
+        let mut store = MeshGpuStore::new();
+
+        let multi_lod = MeshFilter {
+            mesh: loaded_mesh_handle(3),
+            lod_meshes: vec![
+                loaded_mesh_handle(30),
+                loaded_mesh_handle(60),
+                loaded_mesh_handle(90),
+            ],
+        };
+
+        // Forced LOD index picks the matching LOD mesh's index_count.
+        let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers)
+            .expect("LOD 1 mesh resolves");
+        assert_eq!(lod1.index_count, 60, "LOD 1 mesh selected by index");
+        let lod2 = resolve_lod_gpu_mesh(&multi_lod, 2, &mut store, &gpu, &mut buffers)
+            .expect("LOD 2 mesh resolves");
+        assert_eq!(lod2.index_count, 90, "LOD 2 mesh selected by index");
+
+        // LOD 0 maps to the first LOD slot (highest detail), not the primary.
+        let lod0 = resolve_lod_gpu_mesh(&multi_lod, 0, &mut store, &gpu, &mut buffers)
+            .expect("LOD 0 mesh resolves");
+        assert_eq!(lod0.index_count, 30, "LOD 0 maps to lod_meshes[0]");
+
+        // Out-of-range index falls back to the primary mesh.
+        let oob = resolve_lod_gpu_mesh(&multi_lod, 7, &mut store, &gpu, &mut buffers)
+            .expect("out-of-range LOD falls back to primary");
+        assert_eq!(oob.index_count, 3, "out-of-range index uses primary mesh");
+
+        // Common case: no LOD meshes authored -> primary mesh at any level.
+        let no_lod = MeshFilter {
+            mesh: loaded_mesh_handle(12),
+            lod_meshes: Vec::new(),
+        };
+        let primary = resolve_lod_gpu_mesh(&no_lod, 3, &mut store, &gpu, &mut buffers)
+            .expect("no-LOD entity resolves primary mesh");
+        assert_eq!(
+            primary.index_count, 12,
+            "empty lod_meshes uses primary mesh"
+        );
+
+        // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
+        let loading: Handle<Mesh> = Handle::new(AssetId::new());
+        loading.set_loading();
+        let pending_lod = MeshFilter {
+            mesh: loaded_mesh_handle(7),
+            lod_meshes: vec![loading],
+        };
+        let fallback = resolve_lod_gpu_mesh(&pending_lod, 0, &mut store, &gpu, &mut buffers)
+            .expect("unloaded LOD mesh falls back to primary");
+        assert_eq!(
+            fallback.index_count, 7,
+            "not-yet-loaded LOD mesh must fall back to the primary mesh"
+        );
     }
 }
 
