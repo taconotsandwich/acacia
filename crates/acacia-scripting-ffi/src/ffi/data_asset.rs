@@ -7,6 +7,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world_read;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::asset_database;
+use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::StatusCode;
 
 const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
@@ -413,6 +414,89 @@ fn extract_type_name(toml: &str) -> Option<String> {
     None
 }
 
+/// Pre-cache every `.acaciadata` catalog entry into the managed
+/// `DataBridge._cache` before any script callback can run.
+///
+/// Scripts that call `Assets.Load<T : AcaciaData>` from inside an `Update`
+/// callback would otherwise hit the nested-FFI re-entrance path: the
+/// dispatch holds a parent borrow on `&mut World`, and the managed
+/// load_fn callback can deadlock if it tries to re-enter while
+/// `acacia_data_load` already holds `with_world_mut`. Pre-caching at
+/// boot side-steps the whole shape: scripts find the data already in
+/// `DataBridge.GetCached` and never re-enter FFI.
+///
+/// Must be invoked from the runtime bootstrap *after* the managed
+/// runtime is initialized (so `DataBridge._typesByName` is populated by
+/// the source-generated `RegisterDataType` calls) and *before*
+/// `attach_pending_managed_scripts` or startup-node load.
+///
+/// `label` filters by `CatalogEntry::labels`; `None` means every
+/// `.acaciadata` entry across all registered catalogs.
+///
+/// Returns the number of assets successfully cached. Entries with a
+/// `.acaciadata` extension whose `type` header isn't a registered
+/// AcaciaData subclass are logged at debug and skipped; fetch failures
+/// are also debug-logged and skipped. The loop never aborts early.
+pub fn pre_cache_acaciadata(world: &mut acacia_ecs::World, label: Option<&str>) -> usize {
+    let ids: Vec<acacia_core::AssetId> = match world.get_resource::<acacia_loader::AssetServer>() {
+        Some(server) => server
+            .iter_entries()
+            .into_iter()
+            .filter(is_acaciadata_entry)
+            .filter(|entry| match label {
+                Some(l) => entry.labels.iter().any(|x| x == l),
+                None => true,
+            })
+            .map(|entry| entry.asset_id)
+            .collect(),
+        None => {
+            tracing::debug!("pre_cache_acaciadata: no AssetServer in world; skipping");
+            return 0;
+        }
+    };
+
+    if ids.is_empty() {
+        return 0;
+    }
+
+    let world_raw = world as *mut acacia_ecs::World;
+    let Some(_guard) = world_ptr::enter_world_ptr(world_raw) else {
+        tracing::error!(
+            "pre_cache_acaciadata: world pointer already active; \
+             call this outside any script dispatch window"
+        );
+        return 0;
+    };
+
+    let total = ids.len();
+    let mut count = 0;
+    for id in ids {
+        let bytes = id.uuid().into_bytes();
+        let status = unsafe { acacia_data_load_ref(bytes.as_ptr()) };
+        if status == StatusCode::Ok {
+            count += 1;
+        } else {
+            tracing::debug!("pre_cache_acaciadata: load failed for {id}: {status:?}");
+        }
+    }
+
+    tracing::info!(
+        "pre_cache_acaciadata: cached {count}/{total} .acaciadata asset(s){}",
+        match label {
+            Some(l) => format!(" (label='{l}')"),
+            None => String::new(),
+        }
+    );
+    count
+}
+
+fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
+    entry.keys.iter().any(|key| {
+        let path = key.split_once('#').map_or(key.as_str(), |(p, _)| p);
+        path.ends_with(".acaciadata")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -526,5 +610,246 @@ mod tests {
         let stripped = strip_type_line(toml);
         assert!(stripped.contains("foo = 1"));
         assert!(stripped.contains("bar = 2"));
+    }
+
+    // ---------------------------------------------------------------
+    // pre_cache_acaciadata
+    // ---------------------------------------------------------------
+
+    use std::sync::Mutex;
+
+    // Tests share global state (thread-local world pointer + global
+    // borrow tracker + LOAD_CALLS sink), so they must not run in
+    // parallel. Acquiring this mutex on entry serializes them.
+    static PRE_CACHE_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    static LOAD_CALLS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+    unsafe extern "C" fn test_load_fn(
+        asset_id_ptr: *const u8,
+        asset_id_len: i32,
+        _type_id: u64,
+        toml_ptr: *const u8,
+        toml_len: i32,
+    ) -> i32 {
+        let id = std::str::from_utf8(std::slice::from_raw_parts(
+            asset_id_ptr,
+            asset_id_len as usize,
+        ))
+        .unwrap()
+        .to_owned();
+        let toml = std::str::from_utf8(std::slice::from_raw_parts(toml_ptr, toml_len as usize))
+            .unwrap()
+            .to_owned();
+        LOAD_CALLS.lock().unwrap().push((id, toml));
+        0
+    }
+
+    fn build_server_with(
+        entries: &[(acacia_core::AssetId, &str, Vec<u8>, Vec<&str>)],
+    ) -> acacia_loader::AssetServer {
+        use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId, TomlCatalog};
+        use acacia_loader::{AssetServer, MemoryProvider};
+
+        let group = GroupDescriptor {
+            id: GroupId(1),
+            file: "test.bin".to_string(),
+            compression: acacia_loader::Compression::None,
+            always_loaded: false,
+        };
+
+        let toml_entries: Vec<CatalogEntry> = entries
+            .iter()
+            .map(|(id, key, bytes, labels)| CatalogEntry {
+                asset_id: *id,
+                type_name: "MobStatsData".to_string(),
+                content_group: GroupId(1),
+                offset: 0,
+                compressed_size: bytes.len() as u32,
+                uncompressed_size: bytes.len() as u32,
+                dependencies: Vec::new(),
+                keys: vec![key.to_string()],
+                labels: labels.iter().map(|l| l.to_string()).collect(),
+            })
+            .collect();
+
+        let toml_string = build_toml_catalog_string(&[group.clone()], &toml_entries);
+        let catalog = TomlCatalog::from_toml(&toml_string).expect("test catalog parses");
+
+        let mut provider = MemoryProvider::new();
+        for (id, _, bytes, _) in entries {
+            provider.insert(*id, bytes.clone());
+        }
+
+        let mut server = AssetServer::new();
+        server.add_catalog(catalog);
+        server.add_provider(provider);
+        server
+    }
+
+    fn build_toml_catalog_string(
+        groups: &[acacia_loader::catalog::GroupDescriptor],
+        entries: &[acacia_loader::catalog::CatalogEntry],
+    ) -> String {
+        let mut out = String::new();
+        for g in groups {
+            out.push_str(&format!(
+                "[[groups]]\nid = {}\nfile = \"{}\"\ncompression = \"none\"\n\n",
+                g.id.0, g.file
+            ));
+        }
+        for e in entries {
+            out.push_str(&format!(
+                "[[entries]]\nasset_id = \"{}\"\ntype_name = \"{}\"\ncontent_group = {}\noffset = {}\ncompressed_size = {}\nuncompressed_size = {}\nkeys = [{}]\nlabels = [{}]\n\n",
+                e.asset_id,
+                e.type_name,
+                e.content_group.0,
+                e.offset,
+                e.compressed_size,
+                e.uncompressed_size,
+                e.keys.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(", "),
+                e.labels.iter().map(|l| format!("\"{l}\"")).collect::<Vec<_>>().join(", "),
+            ));
+        }
+        out
+    }
+
+    fn reset_for_test() {
+        acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
+        LOAD_CALLS.lock().unwrap().clear();
+    }
+
+    #[test]
+    fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
+        let _guard = PRE_CACHE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reset_for_test();
+
+        let id_data = acacia_core::AssetId::new();
+        let id_other = acacia_core::AssetId::new();
+
+        let mut server = build_server_with(&[
+            (
+                id_data,
+                "mobs/rat.acaciadata",
+                b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
+                vec!["startup"],
+            ),
+            (
+                id_other,
+                "sprites/rat.png",
+                b"\x89PNG".to_vec(),
+                vec!["startup"],
+            ),
+        ]);
+        // Drop and rebuild without provider check; the server above is fine.
+        let _ = &mut server;
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(server);
+        world.insert_resource(DataDispatcher {
+            load: Some(test_load_fn),
+            evict: None,
+            reload: None,
+        });
+
+        let count = pre_cache_acaciadata(&mut world, None);
+        assert_eq!(count, 1, "only the .acaciadata entry should pre-cache");
+
+        let calls = LOAD_CALLS.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, id_data.to_string());
+        assert!(calls[0].1.contains("MobStatsData"));
+        assert!(calls[0].1.contains("hp = 25"));
+    }
+
+    #[test]
+    fn pre_cache_label_filter_skips_unmatched_entries() {
+        let _guard = PRE_CACHE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reset_for_test();
+
+        let id_a = acacia_core::AssetId::new();
+        let id_b = acacia_core::AssetId::new();
+
+        let server = build_server_with(&[
+            (
+                id_a,
+                "mobs/rat.acaciadata",
+                b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
+                vec!["startup"],
+            ),
+            (
+                id_b,
+                "mobs/wolf.acaciadata",
+                b"type = \"MobStatsData\"\nhp = 40\n".to_vec(),
+                vec!["level_2"],
+            ),
+        ]);
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(server);
+        world.insert_resource(DataDispatcher {
+            load: Some(test_load_fn),
+            evict: None,
+            reload: None,
+        });
+
+        let count = pre_cache_acaciadata(&mut world, Some("startup"));
+        assert_eq!(count, 1);
+
+        let calls = LOAD_CALLS.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, id_a.to_string());
+    }
+
+    #[test]
+    fn pre_cache_with_no_assetserver_is_noop() {
+        let _guard = PRE_CACHE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reset_for_test();
+
+        let mut world = acacia_ecs::World::new();
+        let count = pre_cache_acaciadata(&mut world, None);
+        assert_eq!(count, 0);
+        assert!(LOAD_CALLS.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn pre_cache_refuses_to_clobber_active_world_pointer() {
+        let _guard = PRE_CACHE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reset_for_test();
+
+        let id = acacia_core::AssetId::new();
+        let server = build_server_with(&[(
+            id,
+            "mobs/rat.acaciadata",
+            b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
+            vec![],
+        )]);
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(server);
+        world.insert_resource(DataDispatcher {
+            load: Some(test_load_fn),
+            evict: None,
+            reload: None,
+        });
+
+        let outer_world_ptr = &mut world as *mut acacia_ecs::World;
+        assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(
+            outer_world_ptr
+        ));
+
+        let count = pre_cache_acaciadata(&mut world, None);
+        assert_eq!(count, 0, "pre_cache must refuse when world ptr already set");
+        assert!(LOAD_CALLS.lock().unwrap().is_empty());
+
+        acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     }
 }
