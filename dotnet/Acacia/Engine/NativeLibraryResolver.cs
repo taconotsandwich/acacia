@@ -6,7 +6,14 @@ internal static class NativeLibraryResolver
 {
     private static readonly object Gate = new();
     private static readonly Dictionary<string, string> PluginLibraryMap = new(StringComparer.Ordinal);
-    private static bool _installed;
+
+    // Assemblies that already have the plugin `Resolve` callback installed.
+    //
+    // `NativeLibrary.SetDllImportResolver` is PER-ASSEMBLY: a resolver set on
+    // assembly A does not cover a `[DllImport("plugin")]` declared in assembly
+    // B. It also throws if called twice for the same assembly, so we track the
+    // set of installed assemblies and only register once each.
+    private static readonly HashSet<System.Reflection.Assembly> _installed = new();
     private static IntPtr _acaciaFfiHandle;
 
     // Cached "is the host process the acacia FFI provider?" probe.
@@ -55,15 +62,29 @@ internal static class NativeLibraryResolver
 
     internal static void EnsureInstalled()
     {
+        EnsureInstalledFor(typeof(NativeMethods).Assembly);
+    }
+
+    /// <summary>
+    /// Installs the plugin <see cref="Resolve"/> callback on <paramref name="assembly"/>,
+    /// idempotently. Because <c>NativeLibrary.SetDllImportResolver</c> is scoped per
+    /// assembly, this MUST be called from EACH assembly that declares a
+    /// <c>[DllImport]</c> against a native plugin -- the engine assembly's resolver
+    /// does not cover <c>[DllImport]</c>s in test or user game/script assemblies.
+    /// User game/script assemblies wire this through a source-generated module
+    /// initializer (a follow-up).
+    /// </summary>
+    internal static void EnsureInstalledFor(System.Reflection.Assembly assembly)
+    {
         lock (Gate)
         {
-            if (_installed)
+            if (_installed.Contains(assembly))
                 return;
 
             NativeLibrary.SetDllImportResolver(
-                typeof(NativeMethods).Assembly,
+                assembly,
                 static (libraryName, _, searchPath) => Resolve(libraryName, searchPath));
-            _installed = true;
+            _installed.Add(assembly);
         }
     }
 
