@@ -63,10 +63,11 @@ const _: () = assert!(
 pub const PARTICLE_ALIVE: u32 = 1;
 
 /// Size of the `indirect_args` (DrawIndexedIndirect) buffer: 5 × u32 = 20 bytes.
+///
+/// The `instance_count` field (index 1) doubles as the atomic alive counter the
+/// compact kernel increments, so there is no separate `alive_count` buffer (that
+/// keeps the compact pass within the downlevel 4-storage-buffer limit).
 pub const INDIRECT_ARGS_SIZE: u64 = 20;
-
-/// Size of the `alive_count` atomic buffer: a single u32.
-pub const ALIVE_COUNT_SIZE: u64 = 4;
 
 /// Byte size of a particle buffer holding `max_particles` slots.
 #[inline]
@@ -107,9 +108,11 @@ pub fn indirect_args_usage() -> wgpu::BufferUsages {
 /// The full set of GPU buffers backing one GPU-simulated emitter.
 ///
 /// Two particle buffers (`buffer_a`/`buffer_b`) form the ping-pong pair, plus
-/// the bookkeeping buffers from the spec table (alive_count, dead_indices,
-/// alive_indices, indirect_args). Buffers are persistent across frames; only
-/// `SimParams` is re-uploaded each frame.
+/// the bookkeeping buffers from the spec table (dead_indices, alive_indices,
+/// indirect_args). Buffers are persistent across frames; only `SimParams` is
+/// re-uploaded each frame. The alive count lives in `indirect_args.instance_count`
+/// (no separate buffer) so the compact pass stays within the 4-storage-buffer
+/// downlevel limit.
 ///
 /// COMPILE-VERIFIED ONLY: allocation requires a [`wgpu::Device`]; the dispatch
 /// that consumes these buffers cannot run without a GPU.
@@ -118,13 +121,12 @@ pub struct ParticleGpuBuffers {
     pub buffer_a: Arc<wgpu::Buffer>,
     /// Pong particle buffer (write target for simulate).
     pub buffer_b: Arc<wgpu::Buffer>,
-    /// Atomic live-particle counter (4 bytes), written by compact.
-    pub alive_count: Arc<wgpu::Buffer>,
     /// Free-list of dead slots for the spawn pass to reclaim.
     pub dead_indices: Arc<wgpu::Buffer>,
     /// Compacted alive-slot index list (instance N -> alive_indices[N]).
     pub alive_indices: Arc<wgpu::Buffer>,
-    /// `DrawIndexedIndirect` args (20 bytes); instance_count written by compact.
+    /// `DrawIndexedIndirect` args (20 bytes); `instance_count` (field 1) is the
+    /// atomic alive counter written by compact.
     pub indirect_args: Arc<wgpu::Buffer>,
     /// Slot capacity these buffers were sized for (== emitter max_particles).
     pub capacity: u32,
@@ -144,12 +146,6 @@ impl ParticleGpuBuffers {
         Self {
             buffer_a: pool.acquire(device, pbytes, usage, "acacia.vfx.gpu.particles_a"),
             buffer_b: pool.acquire(device, pbytes, usage, "acacia.vfx.gpu.particles_b"),
-            alive_count: pool.acquire(
-                device,
-                ALIVE_COUNT_SIZE,
-                usage,
-                "acacia.vfx.gpu.alive_count",
-            ),
             dead_indices: pool.acquire(
                 device,
                 dead_indices_size(cap),
@@ -183,7 +179,6 @@ impl ParticleGpuBuffers {
         let pbytes = particle_buffer_size(cap);
         pool.release(pbytes, usage, self.buffer_a);
         pool.release(pbytes, usage, self.buffer_b);
-        pool.release(ALIVE_COUNT_SIZE, usage, self.alive_count);
         pool.release(dead_indices_size(cap), usage, self.dead_indices);
         pool.release(alive_indices_size(cap), usage, self.alive_indices);
         pool.release(
@@ -213,7 +208,6 @@ impl ParticleGpuBuffers {
     pub fn byte_size(&self) -> u64 {
         let cap = self.capacity;
         particle_buffer_size(cap) * 2
-            + ALIVE_COUNT_SIZE
             + dead_indices_size(cap)
             + alive_indices_size(cap)
             + INDIRECT_ARGS_SIZE
@@ -389,7 +383,6 @@ mod tests {
         assert_eq!(dead_indices_size(10), 44);
         assert_eq!(alive_indices_size(10), 40);
         assert_eq!(INDIRECT_ARGS_SIZE, 20);
-        assert_eq!(ALIVE_COUNT_SIZE, 4);
     }
 
     /// Try to bring up a real GPU device; `None` in headless CI (no hardware).
@@ -481,10 +474,10 @@ mod tests {
         let device = gpu.device();
         let mut pool = BufferPool::default();
         let buffers = ParticleGpuBuffers::acquire(device, &mut pool, 100);
-        // 2 particle buffers + alive_count + dead_indices + alive_indices +
-        // indirect_args.
+        // 2 particle buffers + dead_indices + alive_indices + indirect_args
+        // (the alive count lives in indirect_args.instance_count, no separate
+        // buffer).
         let expected = particle_buffer_size(100) * 2
-            + ALIVE_COUNT_SIZE
             + dead_indices_size(100)
             + alive_indices_size(100)
             + INDIRECT_ARGS_SIZE;

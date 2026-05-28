@@ -1,15 +1,20 @@
 // GPU particle compaction kernel (Phase 2).
 //
-// COMPILE-VERIFIED ONLY (no GPU in CI; validated via the naga parse test).
+// HARDWARE-VERIFIED: the compaction property (instance_count after compact ==
+// live particles) is asserted on a real device by the
+// `crates/acacia-vfx/tests/gpu_compute.rs` integration test; the base WGSL is
+// also validated by the naga parse test (no device needed).
 //
-// One thread per particle slot. Implements the spec §10 atomic-append pattern:
-//   1. Alive particles atomically increment `alive_count` and write their slot
-//      index into the compacted `alive_indices` list (the indirect draw reads
-//      this list; instance N pulls alive_indices[N]).
+// One thread per particle slot. Implements the spec §10 atomic-append pattern,
+// folding the alive counter directly into the indirect draw args so the pass
+// fits the downlevel `maxStorageBuffersPerShaderStage = 4` limit (particles,
+// alive_indices, dead_indices, indirect_args — no separate alive_count buffer):
+//   1. Alive particles atomically increment `indirect_args.instance_count`
+//      (field index 1) — this IS the alive count — and write their slot index
+//      into the compacted `alive_indices` list (the indirect draw reads this
+//      list; instance N pulls alive_indices[N]).
 //   2. Dead slots atomically push their index onto the `dead_indices` free-list
 //      for reuse by next frame's spawn kernel.
-//   3. The final alive count is mirrored into indirect_args.instance_count via
-//      a single-thread write (thread 0).
 //
 // Free-list protocol (shared with particle_spawn.wgsl):
 //   dead_indices[0]     = atomic free-slot count
@@ -18,15 +23,31 @@
 // DrawIndexedIndirect args layout (indices into the u32 array):
 //   [0] index_count  [1] instance_count  [2] first_index
 //   [3] base_vertex  [4] first_instance
+//
+// Pass ordering (recorded by render_gpu.rs):
+//   cs_reset (1 thread)  -> zero instance_count + set the fixed draw fields
+//   cs_main  (per slot)  -> atomic-append alive/dead, incrementing instance_count
 
 #import "particle_common.wgsl"
 
 @group(0) @binding(0) var<uniform> params: SimParams;
 @group(0) @binding(1) var<storage, read> particles: array<Particle>;
-@group(0) @binding(2) var<storage, read_write> alive_count: atomic<u32>;
-@group(0) @binding(3) var<storage, read_write> alive_indices: array<u32>;
-@group(0) @binding(4) var<storage, read_write> dead_indices: array<atomic<u32>>;
-@group(0) @binding(5) var<storage, read_write> indirect_args: array<atomic<u32>, 5>;
+@group(0) @binding(2) var<storage, read_write> alive_indices: array<u32>;
+@group(0) @binding(3) var<storage, read_write> dead_indices: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read_write> indirect_args: array<atomic<u32>, 5>;
+
+// Single-thread pass: reset the indirect draw args before the per-slot append.
+// Zeroes `instance_count` (the atomic alive counter that `cs_main` increments)
+// and writes the fixed DrawIndexedIndirect fields (6 indices per quad). Must be
+// dispatched as one workgroup of one thread *before* `cs_main`.
+@compute @workgroup_size(1)
+fn cs_reset() {
+    atomicStore(&indirect_args[0], 6u);  // index_count (quad = 2 tris)
+    atomicStore(&indirect_args[1], 0u);  // instance_count (alive count, reset)
+    atomicStore(&indirect_args[2], 0u);  // first_index
+    atomicStore(&indirect_args[3], 0u);  // base_vertex
+    atomicStore(&indirect_args[4], 0u);  // first_instance
+}
 
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -37,8 +58,9 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let alive = (particles[idx].flags & PARTICLE_ALIVE) != 0u;
     if (alive) {
-        // Append this slot to the compacted alive list.
-        let dst = atomicAdd(&alive_count, 1u);
+        // Append this slot to the compacted alive list. The indirect draw's
+        // instance_count IS the alive count, so increment it directly.
+        let dst = atomicAdd(&indirect_args[1], 1u);
         if (dst < params.capacity) {
             alive_indices[dst] = idx;
         }
@@ -49,16 +71,4 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
             atomicStore(&dead_indices[pos + 1u], idx);
         }
     }
-}
-
-// Single-thread pass: copy the compacted alive count into the indirect draw
-// args' instance_count slot, and set the fixed index_count (6 indices per quad).
-// Dispatched with one workgroup of one thread after `cs_main` completes.
-@compute @workgroup_size(1)
-fn cs_finalize() {
-    atomicStore(&indirect_args[0], 6u);            // index_count (quad = 2 tris)
-    atomicStore(&indirect_args[1], atomicLoad(&alive_count)); // instance_count
-    atomicStore(&indirect_args[2], 0u);            // first_index
-    atomicStore(&indirect_args[3], 0u);            // base_vertex
-    atomicStore(&indirect_args[4], 0u);            // first_instance
 }

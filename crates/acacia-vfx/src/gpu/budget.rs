@@ -16,8 +16,7 @@
 //! emitter to CPU), and is itself compile-verified only.
 
 use super::buffers::{
-    alive_indices_size, dead_indices_size, particle_buffer_size, ALIVE_COUNT_SIZE,
-    INDIRECT_ARGS_SIZE,
+    alive_indices_size, dead_indices_size, particle_buffer_size, INDIRECT_ARGS_SIZE,
 };
 
 /// Total GPU bytes one emitter's buffer set occupies at `max_particles`.
@@ -28,7 +27,6 @@ use super::buffers::{
 #[inline]
 pub fn emitter_byte_size(max_particles: u32) -> u64 {
     particle_buffer_size(max_particles) * 2
-        + ALIVE_COUNT_SIZE
         + dead_indices_size(max_particles)
         + alive_indices_size(max_particles)
         + INDIRECT_ARGS_SIZE
@@ -39,11 +37,12 @@ pub fn emitter_byte_size(max_particles: u32) -> u64 {
 /// Inverts [`emitter_byte_size`]. Returns `0` when even a single particle's
 /// fixed overhead exceeds the budget.
 pub fn max_particles_for_budget(budget_bytes: u64) -> u32 {
-    // Fixed (capacity-independent) overhead: alive_count + dead header +
-    // indirect args. Per-particle cost: 2 * stride (ping-pong) + dead slot +
-    // alive slot = 2*64 + 4 + 4 = 136 bytes.
+    // Fixed (capacity-independent) overhead: dead header + indirect args (the
+    // alive count rides in indirect_args.instance_count, no separate buffer).
+    // Per-particle cost: 2 * stride (ping-pong) + dead slot + alive slot =
+    // 2*64 + 4 + 4 = 136 bytes.
     const PER_PARTICLE: u64 = 136;
-    let fixed = ALIVE_COUNT_SIZE + 4 /* dead header */ + INDIRECT_ARGS_SIZE;
+    let fixed = 4 /* dead header */ + INDIRECT_ARGS_SIZE;
     if budget_bytes <= fixed {
         return 0;
     }
@@ -137,11 +136,8 @@ mod tests {
 
     #[test]
     fn byte_size_grows_with_capacity() {
-        // capacity 0 is just the fixed overhead.
-        assert_eq!(
-            emitter_byte_size(0),
-            ALIVE_COUNT_SIZE + 4 + INDIRECT_ARGS_SIZE
-        );
+        // capacity 0 is just the fixed overhead (dead header + indirect args).
+        assert_eq!(emitter_byte_size(0), 4 + INDIRECT_ARGS_SIZE);
         // capacity 1 adds exactly the per-particle cost (136 bytes).
         assert_eq!(emitter_byte_size(1) - emitter_byte_size(0), 136);
     }
@@ -158,10 +154,7 @@ mod tests {
     #[test]
     fn tiny_budget_admits_zero() {
         assert_eq!(max_particles_for_budget(0), 0);
-        assert_eq!(
-            max_particles_for_budget(ALIVE_COUNT_SIZE + 4 + INDIRECT_ARGS_SIZE),
-            0
-        );
+        assert_eq!(max_particles_for_budget(4 + INDIRECT_ARGS_SIZE), 0);
     }
 
     #[test]

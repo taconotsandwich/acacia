@@ -67,14 +67,17 @@ pub struct VfxGpuPipelines {
     pub sim_pipelines: HashMap<ParticleVariantKey, wgpu::ComputePipeline>,
     /// Compaction pipeline (`cs_main`).
     pub compact_pipeline: wgpu::ComputePipeline,
-    /// Compaction finalize pipeline (`cs_finalize`, writes indirect args).
-    pub compact_finalize_pipeline: wgpu::ComputePipeline,
+    /// Compaction reset pipeline (`cs_reset`): zeroes the indirect args'
+    /// `instance_count` (the atomic alive counter) + sets the fixed draw fields
+    /// before the per-slot append.
+    pub compact_reset_pipeline: wgpu::ComputePipeline,
     /// Spawn bind-group layout (uniform, particles, dead_indices).
     pub spawn_layout: wgpu::BindGroupLayout,
     /// Simulate bind-group layout (uniform, particles).
     pub sim_layout: wgpu::BindGroupLayout,
-    /// Compact bind-group layout (uniform, particles, alive_count,
-    /// alive_indices, dead_indices, indirect_args).
+    /// Compact bind-group layout (uniform, particles, alive_indices,
+    /// dead_indices, indirect_args) — 4 storage buffers, within the downlevel
+    /// `maxStorageBuffersPerShaderStage = 4` limit.
     pub compact_layout: wgpu::BindGroupLayout,
 }
 
@@ -119,19 +122,19 @@ impl VfxGpuPipelines {
             &compact_module,
             "cs_main",
         );
-        let compact_finalize_pipeline = create_compute_pipeline(
+        let compact_reset_pipeline = create_compute_pipeline(
             device,
-            "acacia.vfx.gpu.compact_finalize",
+            "acacia.vfx.gpu.compact_reset",
             &compact_layout,
             &compact_module,
-            "cs_finalize",
+            "cs_reset",
         );
 
         let mut this = Self {
             spawn_pipeline,
             sim_pipelines: HashMap::new(),
             compact_pipeline,
-            compact_finalize_pipeline,
+            compact_reset_pipeline,
             spawn_layout,
             sim_layout,
             compact_layout,
@@ -259,15 +262,17 @@ fn sim_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 }
 
 fn compact_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    // Four storage buffers (particles, alive_indices, dead_indices,
+    // indirect_args) — within the downlevel maxStorageBuffersPerShaderStage = 4
+    // limit. The alive count is folded into indirect_args.instance_count.
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("acacia.vfx.gpu.compact_bgl"),
         entries: &[
             uniform_entry(0),        // params
             storage_entry(1, true),  // particles (read)
-            storage_entry(2, false), // alive_count
-            storage_entry(3, false), // alive_indices
-            storage_entry(4, false), // dead_indices
-            storage_entry(5, false), // indirect_args
+            storage_entry(2, false), // alive_indices
+            storage_entry(3, false), // dead_indices
+            storage_entry(4, false), // indirect_args (instance_count = alive count)
         ],
     })
 }
@@ -532,10 +537,9 @@ fn dispatch_emitter(
         entries: &[
             bind(0, &params_buffer),
             bind(1, &particle_buffer),
-            bind(2, &buffers.alive_count),
-            bind(3, &buffers.alive_indices),
-            bind(4, &buffers.dead_indices),
-            bind(5, &buffers.indirect_args),
+            bind(2, &buffers.alive_indices),
+            bind(3, &buffers.dead_indices),
+            bind(4, &buffers.indirect_args),
         ],
     });
 
@@ -557,15 +561,17 @@ fn dispatch_emitter(
             pass.set_bind_group(0, &sim_bg, &[]);
             pass.dispatch_workgroups(sim_groups, 1, 1);
         }
+        // Single-thread reset: zero indirect_args.instance_count (the atomic
+        // alive counter) + set the fixed draw fields, BEFORE the per-slot append
+        // increments it.
+        pass.set_pipeline(&pipelines.compact_reset_pipeline);
+        pass.set_bind_group(0, &compact_bg, &[]);
+        pass.dispatch_workgroups(1, 1, 1);
         if compact_groups > 0 {
             pass.set_pipeline(&pipelines.compact_pipeline);
             pass.set_bind_group(0, &compact_bg, &[]);
             pass.dispatch_workgroups(compact_groups, 1, 1);
         }
-        // Single-thread finalize: copy alive_count into indirect_args.
-        pass.set_pipeline(&pipelines.compact_finalize_pipeline);
-        pass.set_bind_group(0, &compact_bg, &[]);
-        pass.dispatch_workgroups(1, 1, 1);
     }
     gpu.submit(encoder.finish());
 

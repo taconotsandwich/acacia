@@ -9,10 +9,14 @@
 //!
 //! ## What is verified
 //!
-//! There is **no GPU in CI**, so compute-shader *execution* and indirect draw
-//! cannot be runtime-verified. Everything here is structured to mirror the
-//! engine's existing compute path (`acacia_render::gpu_cull`) and is split so
-//! the CPU-testable parts are isolated:
+//! The **compaction property** (the `instance_count` written by the compact pass
+//! equals the number of live particles, with `alive_indices` referencing them)
+//! is verified on a real device by `tests/gpu_compute.rs`, which also covers the
+//! 4-storage-buffer-limit fix (the pipeline would fail to create otherwise). The
+//! indirect draw and the full per-frame orchestration still cannot be runtime-
+//! verified in headless CI; everything here mirrors the engine's existing compute
+//! path (`acacia_render::gpu_cull`) and is split so the CPU-testable parts are
+//! isolated:
 //!
 //! - [`buffers`]: buffer sizing math, the warm/cool [`BufferPool`] reuse, and
 //!   the packed [`ParticleGpu`] stride — unit-tested.
@@ -40,8 +44,8 @@ pub use budget::{
     decide_admission, emitter_byte_size, max_particles_for_budget, AdmissionDecision, BudgetState,
 };
 pub use buffers::{
-    BufferPool, ParticleGpu, ParticleGpuBuffers, PoolKey, ALIVE_COUNT_SIZE, INDIRECT_ARGS_SIZE,
-    PARTICLE_ALIVE, PARTICLE_STRIDE,
+    BufferPool, ParticleGpu, ParticleGpuBuffers, PoolKey, INDIRECT_ARGS_SIZE, PARTICLE_ALIVE,
+    PARTICLE_STRIDE,
 };
 pub use variant::{dispatch_size, ParticleVariantKey, WORKGROUP_SIZE};
 
@@ -55,7 +59,7 @@ pub const PARTICLE_COMMON_SRC: &str = include_str!("../../../../shaders/vfx/part
 pub const PARTICLE_SPAWN_SRC: &str = include_str!("../../../../shaders/vfx/particle_spawn.wgsl");
 /// Simulation uber-shader source (`cs_main`, gated `MOD_*` blocks).
 pub const PARTICLE_SIM_SRC: &str = include_str!("../../../../shaders/vfx/particle_sim.wgsl");
-/// Compaction kernel source (`cs_main` + `cs_finalize`).
+/// Compaction kernel source (`cs_reset` + `cs_main`).
 pub const PARTICLE_COMPACT_SRC: &str =
     include_str!("../../../../shaders/vfx/particle_compact.wgsl");
 
