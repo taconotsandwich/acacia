@@ -530,6 +530,9 @@ fn boot_project(app: &mut App) {
     // so the directory that *contains* `ProjectSettings/` is `data_dir`.
     acacia_app::load_all_settings(&mut app.world, &data_dir);
     load_managed_scripts(app, &data_dir);
+    // Load native C-ABI plugin dylibs after the scripting host wired the
+    // `PluginLibraryNotifier`, so each load notifies the C# DllImport resolver.
+    load_native_plugins(app, &data_dir, &config.native_plugins);
     // Pre-populate DataBridge with every .acaciadata before scripts run so
     // Assets.Load<T : AcaciaData> from inside Update short-circuits at
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
@@ -568,6 +571,12 @@ struct RuntimeConfig {
     persistence_integrity: String,
     #[serde(default)]
     persistence_secret_key_env: Option<String>,
+    /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
+    /// Each value is a data-dir-relative path to the compiled dylib. Populated
+    /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
+    /// for hot-reload) by `load_native_plugins`.
+    #[serde(default)]
+    native_plugins: std::collections::HashMap<String, String>,
 }
 
 impl Default for RuntimeConfig {
@@ -582,6 +591,7 @@ impl Default for RuntimeConfig {
             persistence_encryption: default_persistence_encryption(),
             persistence_integrity: default_persistence_integrity(),
             persistence_secret_key_env: None,
+            native_plugins: std::collections::HashMap::new(),
         }
     }
 }
@@ -757,6 +767,17 @@ fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
         app.world.insert_resource(play_dispatcher);
+        // Wire the managed plugin-library (un)register hooks into the app so
+        // `load_dylib_plugin` can notify the C# DllImport resolver. The hook
+        // types are byte-identical aliases of `acacia_app`'s, so they assign
+        // without a cast. Only the NativeAOT host wires this; the CoreCLR path
+        // is out of scope for this commit.
+        let (register, unregister) = runtime.plugin_library_hooks();
+        app.world
+            .insert_resource(acacia_app::app::PluginLibraryNotifier {
+                register,
+                unregister,
+            });
         app.world
             .insert_resource(ManagedNativeRuntimeResource { _runtime: runtime });
         Ok(())
@@ -774,6 +795,62 @@ fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
     }
 }
 
+/// Load each configured native C-ABI plugin dylib from the data dir and, if a
+/// file watcher could be created, start watching it for hot-reload.
+///
+/// Each `load_dylib_plugin` call notifies the scripting host's DllImport
+/// resolver via the `PluginLibraryNotifier` resource installed by
+/// `load_native_scripts`. A failed watcher does not block plugin loading; the
+/// plugins are still loaded, just without hot-reload. The `DylibWatcher`
+/// resource is only inserted when at least one watcher exists, which is what
+/// makes `App::process_lib_reloads` live.
+#[cfg(not(target_arch = "wasm32"))]
+fn load_native_plugins(
+    app: &mut App,
+    data_dir: &std::path::Path,
+    plugins: &std::collections::HashMap<String, String>,
+) {
+    if plugins.is_empty() {
+        return;
+    }
+
+    let mut watcher = match acacia_dylib::LibWatcher::new() {
+        Ok(watcher) => Some(watcher),
+        Err(err) => {
+            tracing::warn!(
+                "failed to start native plugin watcher; loading without hot-reload: {err}"
+            );
+            None
+        }
+    };
+
+    for (name, rel_path) in plugins {
+        let path = data_dir.join(rel_path);
+        match app.load_dylib_plugin(&path) {
+            Ok(loaded) => {
+                tracing::info!("loaded native plugin '{loaded}' from {}", path.display());
+                if let Some(watcher) = watcher.as_mut() {
+                    if let Err(err) = watcher.watch(&loaded, &path) {
+                        tracing::warn!("failed to watch native plugin '{loaded}': {err}");
+                    }
+                }
+            }
+            Err(err) => {
+                tracing::warn!(
+                    "failed to load native plugin '{name}' from {}: {err}",
+                    path.display()
+                );
+            }
+        }
+    }
+
+    if let Some(watcher) = watcher {
+        app.world
+            .insert_resource(acacia_app::app::DylibWatcher(watcher));
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
     let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
         return;
@@ -1389,5 +1466,106 @@ mod tests {
         let protection = persistence_protection_from_config(&config).unwrap();
         assert!(protection.is_some());
         std::env::remove_var("ACACIA_TEST_PRESENT_SAVE_KEY");
+    }
+
+    #[test]
+    fn native_plugins_table_parses_into_map() {
+        let toml = "[native_plugins]\nfoo = \"plugins/libfoo.dylib\"\n";
+        let config: RuntimeConfig = toml::from_str(toml).expect("config should parse");
+        assert_eq!(
+            config.native_plugins.get("foo").map(String::as_str),
+            Some("plugins/libfoo.dylib")
+        );
+    }
+
+    // Builds the sibling acacia-dylib `test-plugin` fixture (manifest name
+    // `test_plugin`, exports `add`/`get_value`) and returns its compiled dylib
+    // path. Mirrors crates/acacia-dylib/tests/phase_gate.rs:5-27.
+    fn build_fixture() -> std::path::PathBuf {
+        let fixture_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../acacia-dylib/tests/fixtures/test-plugin");
+
+        let cargo = env!("CARGO");
+        let output = std::process::Command::new(cargo)
+            .arg("build")
+            .current_dir(&fixture_dir)
+            .output()
+            .expect("failed to run cargo build");
+
+        assert!(
+            output.status.success(),
+            "cargo build failed for test-plugin fixture:\nstdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+
+        acacia_dylib::dylib_output_path(&fixture_dir, "test-plugin", "debug")
+    }
+
+    static PLUGIN_REGISTER_LOG: std::sync::Mutex<Vec<(String, String)>> =
+        std::sync::Mutex::new(Vec::new());
+
+    // SAFETY: caller passes valid UTF-8 byte slices whose pointers live for the
+    // duration of the call (matches the real notifier contract).
+    unsafe extern "C" fn mock_register(
+        name_ptr: *const u8,
+        name_len: i32,
+        path_ptr: *const u8,
+        path_len: i32,
+    ) {
+        let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
+            .unwrap()
+            .to_string();
+        let path = std::str::from_utf8(std::slice::from_raw_parts(path_ptr, path_len as usize))
+            .unwrap()
+            .to_string();
+        PLUGIN_REGISTER_LOG.lock().unwrap().push((name, path));
+    }
+
+    #[test]
+    fn load_native_plugins_loads_and_notifies() {
+        let built = build_fixture();
+        let filename = acacia_dylib::dylib_filename("test-plugin");
+
+        let data_dir = tempfile::tempdir().expect("tempdir should be created");
+        let plugins_dir = data_dir.path().join("plugins");
+        std::fs::create_dir_all(&plugins_dir).expect("plugins dir should be created");
+        std::fs::copy(&built, plugins_dir.join(&filename)).expect("dylib copy should succeed");
+
+        let rel_path = format!("plugins/{filename}");
+        let mut map = std::collections::HashMap::new();
+        map.insert("test_plugin".to_string(), rel_path);
+
+        PLUGIN_REGISTER_LOG.lock().unwrap().clear();
+        let mut app = App::new();
+        app.world
+            .insert_resource(acacia_app::app::PluginLibraryNotifier {
+                register: Some(mock_register),
+                unregister: None,
+            });
+
+        load_native_plugins(&mut app, data_dir.path(), &map);
+
+        assert!(
+            app.world
+                .get_resource::<acacia_app::app::DylibRegistry>()
+                .expect("DylibRegistry should exist after loading")
+                .is_loaded("test_plugin"),
+            "test_plugin should be loaded in the registry"
+        );
+
+        let log = PLUGIN_REGISTER_LOG.lock().unwrap();
+        assert_eq!(log.len(), 1, "exactly one plugin should be registered");
+        assert_eq!(log[0].0, "test_plugin");
+        assert!(
+            log[0].1.ends_with(&filename),
+            "registered path should end with the dylib filename, got {:?}",
+            log[0].1
+        );
+        assert!(
+            std::path::Path::new(&log[0].1).is_absolute(),
+            "registered path should be absolute, got {:?}",
+            log[0].1
+        );
     }
 }

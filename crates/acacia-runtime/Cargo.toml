@@ -62,3 +62,9 @@ acacia-tween = { path = "../acacia-tween" }
 acacia-ui = { path = "../acacia-ui" }
 acacia-window = { path = "../acacia-window" }
 acacia-winit = { path = "../acacia-winit" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-dylib = { path = "../acacia-dylib" }
