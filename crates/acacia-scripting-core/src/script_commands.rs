@@ -267,28 +267,6 @@ pub struct PendingBillboardRenderer {
     pub sort_layer: u8,
 }
 
-/// Per-entity pending `ParticleSystem3D` write for the currently-dispatching
-/// script.
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub struct PendingParticleSystem {
-    pub material: [u8; 16],
-    pub duration: f32,
-    pub emission_rate: f32,
-    pub start_lifetime: f32,
-    pub start_speed: f32,
-    pub start_size_x: f32,
-    pub start_size_y: f32,
-    pub gravity_x: f32,
-    pub gravity_y: f32,
-    pub gravity_z: f32,
-    pub max_particles: u32,
-    pub sort_order: u16,
-    pub enabled: u8,
-    pub emitting: u8,
-    pub looping: u8,
-    pub sort_layer: u8,
-}
-
 thread_local! {
     /// Read-through overlay holding ONLY the currently-dispatching script's
     /// pending writes. Cleared at each script scope boundary so cross-script
@@ -349,8 +327,6 @@ thread_local! {
         RefCell::new(HashMap::new());
     static BILLBOARD_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingBillboardRenderer>> =
         RefCell::new(HashMap::new());
-    static PARTICLE_SYSTEM_OVERLAY: RefCell<HashMap<Entity, PendingParticleSystem>> =
-        RefCell::new(HashMap::new());
     static MESH_FILTER_OVERLAY: RefCell<HashMap<Entity, [u8; 16]>> = RefCell::new(HashMap::new());
     static BLEND_SHAPE_OVERLAY: RefCell<HashMap<Entity, HashMap<String, f32>>> =
         RefCell::new(HashMap::new());
@@ -377,7 +353,6 @@ pub fn begin_script_overlay() {
     MESH_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
     DECAL_OVERLAY.with(|o| o.borrow_mut().clear());
     BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    PARTICLE_SYSTEM_OVERLAY.with(|o| o.borrow_mut().clear());
     MESH_FILTER_OVERLAY.with(|o| o.borrow_mut().clear());
     BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
@@ -403,7 +378,6 @@ pub fn end_script_overlay() {
     MESH_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
     DECAL_OVERLAY.with(|o| o.borrow_mut().clear());
     BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    PARTICLE_SYSTEM_OVERLAY.with(|o| o.borrow_mut().clear());
     MESH_FILTER_OVERLAY.with(|o| o.borrow_mut().clear());
     BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
@@ -725,16 +699,6 @@ pub fn overlay_record_billboard_renderer(entity: Entity, renderer: PendingBillbo
 
 pub fn overlay_get_billboard_renderer(entity: Entity) -> Option<PendingBillboardRenderer> {
     BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
-}
-
-pub fn overlay_record_particle_system(entity: Entity, system: PendingParticleSystem) {
-    PARTICLE_SYSTEM_OVERLAY.with(|o| {
-        o.borrow_mut().insert(entity, system);
-    });
-}
-
-pub fn overlay_get_particle_system(entity: Entity) -> Option<PendingParticleSystem> {
-    PARTICLE_SYSTEM_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
 pub fn overlay_record_mesh_filter(entity: Entity, mesh: [u8; 16]) {

@@ -12,8 +12,8 @@ use acacia_render::camera::{
     CameraViewportPixels, CurrentRenderCameraOutput,
 };
 use acacia_render::components::{
-    BillboardQuadGpuMesh, BillboardRenderer, BillboardVertex, MeshFilter, MeshRenderer,
-    ParticleBillboardMeshStore, ParticleSystem, SkinnedMeshGpuStore, SkinnedMeshRenderer,
+    BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
+    SkinnedMeshRenderer,
 };
 use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_render::{
@@ -231,52 +231,6 @@ fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand, list: Dra
         DrawListKind::GBuffer => draw_lists.gbuffer.push(command),
         DrawListKind::Stylized => draw_lists.stylized.push(command),
     }
-}
-
-fn particle_world_center(transform: &GlobalTransform3D, local_position: Vec3) -> Vec3 {
-    transform.position + transform.rotation * (transform.scale * local_position)
-}
-
-fn particle_billboard_vertices(
-    system: &ParticleSystem,
-    transform: &GlobalTransform3D,
-    camera_transform: &GlobalTransform3D,
-) -> Vec<BillboardVertex> {
-    let mut particles = system.particles().iter().collect::<Vec<_>>();
-    particles.sort_by(|a, b| {
-        let a_center = particle_world_center(transform, a.position);
-        let b_center = particle_world_center(transform, b.position);
-        let a_distance = a_center.distance_squared(camera_transform.position);
-        let b_distance = b_center.distance_squared(camera_transform.position);
-        b_distance
-            .partial_cmp(&a_distance)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    let scale = Vec2::new(transform.scale.x.abs(), transform.scale.y.abs()).max(Vec2::splat(0.001));
-    let mut vertices = Vec::with_capacity(particles.len() * 4);
-    for particle in particles {
-        let center = particle_world_center(transform, particle.position);
-        let (right, up, normal) = billboard_basis(camera_transform, center);
-        let size = sanitized_size(particle.size) * scale;
-        let half_right = right * (size.x * 0.5);
-        let half_up = up * (size.y * 0.5);
-        let normal = normal.to_array();
-        let corners = [
-            (center - half_right - half_up, [0.0, 1.0]),
-            (center + half_right - half_up, [1.0, 1.0]),
-            (center + half_right + half_up, [1.0, 0.0]),
-            (center - half_right + half_up, [0.0, 0.0]),
-        ];
-        for (position, uv) in corners {
-            vertices.push(BillboardVertex {
-                position: position.to_array(),
-                normal,
-                uv,
-            });
-        }
-    }
-    vertices
 }
 
 fn camera_uniforms(camera: &Camera3D, transform: &GlobalTransform3D) -> CameraUniforms {
@@ -1070,9 +1024,6 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     let mut billboard_quad = world
         .remove_resource::<BillboardQuadGpuMesh>()
         .unwrap_or_else(BillboardQuadGpuMesh::new);
-    let mut particle_meshes = world
-        .remove_resource::<ParticleBillboardMeshStore>()
-        .unwrap_or_else(ParticleBillboardMeshStore::new);
     let mut instance_buffer = world.remove_resource::<InstanceBuffer>();
     let mut indirect_draws = world.remove_resource::<IndirectDrawBuffer>();
     draw_lists.clear();
@@ -1080,7 +1031,6 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
-    let mut live_particle_mesh_entities: HashSet<Entity> = HashSet::new();
     {
         let visibility = world.resource::<VisibilityBitset>();
         let unlit_pipeline = world.resource::<UnlitPipelineRes>();
@@ -1425,103 +1375,6 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             push_draw_command(&mut draw_lists, command, prepared.list);
         }
 
-        for entity in &entities {
-            let entity = *entity;
-            let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-                continue;
-            };
-            let Some(system) = world.get_component::<ParticleSystem>(entity) else {
-                continue;
-            };
-            if !system.enabled || system.particles().is_empty() {
-                continue;
-            }
-            let entity_layers = world
-                .get_component::<Layers>(entity)
-                .copied()
-                .unwrap_or_default();
-            if !entity_layers.intersects(job.camera.culling_mask) {
-                continue;
-            }
-            let mut radius = 0.0f32;
-            for particle in system.particles() {
-                let center = particle_world_center(transform, particle.position);
-                let particle_radius = center.distance(transform.position)
-                    + sanitized_size(particle.size).max_element()
-                        * transform.scale.length().max(1.0)
-                        * 0.5;
-                radius = radius.max(particle_radius);
-            }
-            if !frustum.contains_sphere(transform.position, radius) {
-                continue;
-            }
-
-            let Some(prepared) = prepare_material_draw(
-                "particle system",
-                entity,
-                system.material,
-                material_store,
-                &mut material_bind_groups,
-                &gpu,
-                &mut buffers,
-                &mut bind_groups,
-                &mut textures,
-                &mut runtime_textures,
-                &samplers,
-                default_materials,
-            ) else {
-                continue;
-            };
-            let vertices = particle_billboard_vertices(system, transform, &job.transform);
-            let Some(gpu_mesh) = particle_meshes.update(entity, &vertices, &gpu, &mut buffers)
-            else {
-                continue;
-            };
-            live_particle_mesh_entities.insert(entity);
-
-            let model_matrix = Mat4::IDENTITY;
-            let model_bind_group = model_bind_groups.get_or_update(
-                entity,
-                &gpu,
-                &mut buffers,
-                &mut bind_groups,
-                unlit_pipeline.model_bg_layout,
-                &model_matrix,
-            );
-            live_entities.insert(entity);
-            live_materials.insert(system.material);
-
-            let camera_distance = transform.position.distance(job.transform.position);
-            let command = DrawCommand {
-                entity_index: entity.index(),
-                material_id: system.material,
-                gpu_mesh,
-                vertex_buffer_override: None,
-                model_matrix,
-                bounds_center: transform.position,
-                bounds_radius: radius,
-                material_bind_groups: prepared.material_bind_groups,
-                model_bind_group,
-                alpha_mode: prepared.alpha_mode,
-                pipeline_kind: prepared.pipeline_kind,
-                material_passes: prepared.material_passes,
-                casts_shadows: false,
-                indirect_args_offset: None,
-                sort_key: if prepared.is_transparent {
-                    SortKey::encode_transparent(
-                        system.sort_layer,
-                        system.sort_order,
-                        camera_distance,
-                        entity.index(),
-                    )
-                } else {
-                    SortKey::encode(system.sort_layer, system.sort_order, 0, entity.index())
-                },
-            };
-            push_draw_command(&mut draw_lists, command, prepared.list);
-        }
-
-        particle_meshes.cleanup_stale(&live_particle_mesh_entities, &mut buffers);
     }
 
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
@@ -1547,7 +1400,6 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     world.insert_resource(material_bind_groups);
     world.insert_resource(draw_lists);
     world.insert_resource(billboard_quad);
-    world.insert_resource(particle_meshes);
     if let Some(instances) = instance_buffer {
         world.insert_resource(instances);
     }
@@ -2172,23 +2024,6 @@ mod tests {
         assert!((normal.normalize() - Vec3::Z).length() < 1e-5);
     }
 
-    #[test]
-    fn particle_billboard_vertices_expand_live_particles() {
-        let mut system = ParticleSystem::default();
-        system.emit(1);
-        let transform = GlobalTransform3D::identity();
-        let camera_transform = GlobalTransform3D {
-            position: Vec3::new(0.0, 0.0, 5.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        };
-
-        let vertices = particle_billboard_vertices(&system, &transform, &camera_transform);
-
-        assert_eq!(vertices.len(), 4);
-        assert_eq!(vertices[0].normal, [0.0, 0.0, 1.0]);
-        assert_eq!(vertices[0].uv, [0.0, 1.0]);
-    }
 }
 
 #[cfg(test)]

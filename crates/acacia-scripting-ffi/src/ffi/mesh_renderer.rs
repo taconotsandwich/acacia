@@ -1,8 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::script_commands::{
-    PendingBillboardRenderer, PendingDecal, PendingParticleSystem,
-};
+use acacia_scripting_core::script_commands::{PendingBillboardRenderer, PendingDecal};
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
@@ -12,8 +10,8 @@ use acacia_ecs::World;
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::Mesh;
 use acacia_render::{
-    BillboardRenderer, Decal, DecalChannels, MaterialId, MeshFilter, MeshRenderer, ParticleSystem,
-    SkinInfluence, SkinnedMeshRenderer,
+    BillboardRenderer, Decal, DecalChannels, MaterialId, MeshFilter, MeshRenderer, SkinInfluence,
+    SkinnedMeshRenderer,
 };
 
 /// FFI-safe mesh filter component.
@@ -374,122 +372,6 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
         size_y: pending.size_y,
         sort_order: pending.sort_order,
         enabled: pending.enabled,
-        sort_layer: pending.sort_layer,
-    }
-}
-
-/// FFI-safe particle system component.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiParticleSystem {
-    pub material: [u8; 16],
-    pub duration: f32,
-    pub emission_rate: f32,
-    pub start_lifetime: f32,
-    pub start_speed: f32,
-    pub start_size_x: f32,
-    pub start_size_y: f32,
-    pub gravity_x: f32,
-    pub gravity_y: f32,
-    pub gravity_z: f32,
-    pub max_particles: u32,
-    pub sort_order: u16,
-    pub enabled: u8,
-    pub emitting: u8,
-    pub looping: u8,
-    pub sort_layer: u8,
-}
-
-impl From<ParticleSystem> for FfiParticleSystem {
-    fn from(system: ParticleSystem) -> Self {
-        FfiParticleSystem {
-            material: *system.material.0.uuid().as_bytes(),
-            duration: system.duration,
-            emission_rate: system.emission_rate,
-            start_lifetime: system.start_lifetime,
-            start_speed: system.start_speed,
-            start_size_x: system.start_size.x,
-            start_size_y: system.start_size.y,
-            gravity_x: system.gravity.x,
-            gravity_y: system.gravity.y,
-            gravity_z: system.gravity.z,
-            max_particles: system.max_particles,
-            sort_order: system.sort_order,
-            enabled: if system.enabled { 1 } else { 0 },
-            emitting: if system.emitting { 1 } else { 0 },
-            looping: if system.looping { 1 } else { 0 },
-            sort_layer: system.sort_layer,
-        }
-    }
-}
-
-impl From<FfiParticleSystem> for ParticleSystem {
-    fn from(ffi: FfiParticleSystem) -> Self {
-        let mut system = ParticleSystem::with_material(MaterialId(AssetId::from_uuid(
-            uuid::Uuid::from_bytes(ffi.material),
-        )));
-        system.enabled = ffi.enabled != 0;
-        system.emitting = ffi.emitting != 0;
-        system.looping = ffi.looping != 0;
-        system.duration = ffi.duration.max(0.0);
-        system.max_particles = ffi.max_particles;
-        system.emission_rate = ffi.emission_rate.max(0.0);
-        system.start_lifetime = ffi.start_lifetime.max(0.0);
-        system.start_speed = ffi.start_speed;
-        system.start_size = glam::Vec2::new(ffi.start_size_x.max(0.0), ffi.start_size_y.max(0.0));
-        system.gravity = glam::Vec3::new(ffi.gravity_x, ffi.gravity_y, ffi.gravity_z);
-        system.sort_layer = ffi.sort_layer;
-        system.sort_order = ffi.sort_order;
-        system
-    }
-}
-
-pub(crate) fn write_particle_system(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    data: &FfiParticleSystem,
-) {
-    world.add_component(entity, ParticleSystem::from(*data));
-}
-
-fn pending_particle_system_from_ffi(ffi: &FfiParticleSystem) -> PendingParticleSystem {
-    PendingParticleSystem {
-        material: ffi.material,
-        duration: ffi.duration,
-        emission_rate: ffi.emission_rate,
-        start_lifetime: ffi.start_lifetime,
-        start_speed: ffi.start_speed,
-        start_size_x: ffi.start_size_x,
-        start_size_y: ffi.start_size_y,
-        gravity_x: ffi.gravity_x,
-        gravity_y: ffi.gravity_y,
-        gravity_z: ffi.gravity_z,
-        max_particles: ffi.max_particles,
-        sort_order: ffi.sort_order,
-        enabled: ffi.enabled,
-        emitting: ffi.emitting,
-        looping: ffi.looping,
-        sort_layer: ffi.sort_layer,
-    }
-}
-
-fn ffi_from_pending_particle_system(pending: &PendingParticleSystem) -> FfiParticleSystem {
-    FfiParticleSystem {
-        material: pending.material,
-        duration: pending.duration,
-        emission_rate: pending.emission_rate,
-        start_lifetime: pending.start_lifetime,
-        start_speed: pending.start_speed,
-        start_size_x: pending.start_size_x,
-        start_size_y: pending.start_size_y,
-        gravity_x: pending.gravity_x,
-        gravity_y: pending.gravity_y,
-        gravity_z: pending.gravity_z,
-        max_particles: pending.max_particles,
-        sort_order: pending.sort_order,
-        enabled: pending.enabled,
-        emitting: pending.emitting,
-        looping: pending.looping,
         sort_layer: pending.sort_layer,
     }
 }
@@ -1410,191 +1292,6 @@ pub unsafe extern "C" fn acacia_billboard_renderer_set(
     }
 }
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiParticleSystem`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_particle_system_get(
-    entity: FfiEntity,
-    out: *mut FfiParticleSystem,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if acacia_scripting_core::script_commands::is_deferred() {
-            if let Some(pending) =
-                acacia_scripting_core::script_commands::overlay_get_particle_system(e)
-            {
-                unsafe { *out = ffi_from_pending_particle_system(&pending) };
-                return StatusCode::Ok;
-            }
-        }
-        match world.get_component::<ParticleSystem>(e) {
-            Some(system) => {
-                unsafe { *out = FfiParticleSystem::from(system.clone()) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no ParticleSystem");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiParticleSystem`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_particle_system_set(
-    entity: FfiEntity,
-    data: *const FfiParticleSystem,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let ffi_system = unsafe { *data };
-
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            acacia_scripting_core::script_commands::overlay_record_particle_system(
-                e,
-                pending_particle_system_from_ffi(&ffi_system),
-            );
-            crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::SetParticleSystem {
-                    entity: e,
-                    data: ffi_system,
-                },
-            );
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        write_particle_system(world, e, &ffi_system);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_particle_system_emit(entity: FfiEntity, count: u32) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(system) = world.get_component_mut::<ParticleSystem>(e) else {
-            set_last_error("entity has no ParticleSystem");
-            return StatusCode::ComponentNotFound;
-        };
-        system.emit(count);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(system) = world.get_component_mut::<ParticleSystem>(e) else {
-            set_last_error("entity has no ParticleSystem");
-            return StatusCode::ComponentNotFound;
-        };
-        system.clear();
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// # Safety
-///
-/// `out_count` must point to a valid, writable `u32`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_particle_system_get_particle_count(
-    entity: FfiEntity,
-    out_count: *mut u32,
-) -> StatusCode {
-    if out_count.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(system) = world.get_component::<ParticleSystem>(e) else {
-            set_last_error("entity has no ParticleSystem");
-            return StatusCode::ComponentNotFound;
-        };
-        unsafe { *out_count = system.particle_count().min(u32::MAX as usize) as u32 };
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use acacia_ecs::world::World;
@@ -1611,7 +1308,6 @@ mod tests {
         world.register_component::<MeshRenderer>("MeshRenderer3D");
         world.register_component::<MorphTargetRef>("MorphTargetRef");
         world.register_component::<MorphWeights>("MorphWeights");
-        world.register_component::<ParticleSystem>("ParticleSystem3D");
         world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
         world
     }
@@ -2065,78 +1761,6 @@ mod tests {
         assert_eq!(out.sort_order, 9);
         assert_eq!(out.enabled, 1);
         assert_eq!(out.sort_layer, 4);
-
-        clear_world_ptr();
-    }
-
-    #[test]
-    fn particle_system_round_trip_emit_and_clear() {
-        let mut world = setup_world();
-        set_world_ptr(&mut world as *mut World);
-
-        let entity = acacia_entity_create();
-        let uuid = uuid::Uuid::new_v4();
-        let particles = FfiParticleSystem {
-            material: *uuid.as_bytes(),
-            duration: 4.0,
-            emission_rate: 12.0,
-            start_lifetime: 2.0,
-            start_speed: 1.5,
-            start_size_x: 0.5,
-            start_size_y: 0.75,
-            gravity_x: 0.0,
-            gravity_y: -9.8,
-            gravity_z: 0.0,
-            max_particles: 3,
-            sort_order: 6,
-            enabled: 1,
-            emitting: 1,
-            looping: 0,
-            sort_layer: 2,
-        };
-
-        let status =
-            unsafe { acacia_particle_system_set(entity, &particles as *const FfiParticleSystem) };
-        assert_eq!(status, StatusCode::Ok);
-
-        let mut out = FfiParticleSystem {
-            material: [0u8; 16],
-            duration: 0.0,
-            emission_rate: 0.0,
-            start_lifetime: 0.0,
-            start_speed: 0.0,
-            start_size_x: 0.0,
-            start_size_y: 0.0,
-            gravity_x: 0.0,
-            gravity_y: 0.0,
-            gravity_z: 0.0,
-            max_particles: 0,
-            sort_order: 0,
-            enabled: 0,
-            emitting: 0,
-            looping: 0,
-            sort_layer: 0,
-        };
-        let status =
-            unsafe { acacia_particle_system_get(entity, &mut out as *mut FfiParticleSystem) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out.material, *uuid.as_bytes());
-        assert_eq!(out.duration, 4.0);
-        assert_eq!(out.max_particles, 3);
-        assert_eq!(out.looping, 0);
-        assert_eq!(out.sort_layer, 2);
-
-        assert_eq!(acacia_particle_system_emit(entity, 5), StatusCode::Ok);
-        let mut count = 0u32;
-        let status =
-            unsafe { acacia_particle_system_get_particle_count(entity, &mut count as *mut u32) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(count, 3);
-        assert_eq!(acacia_particle_system_clear(entity), StatusCode::Ok);
-        let status =
-            unsafe { acacia_particle_system_get_particle_count(entity, &mut count as *mut u32) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(count, 0);
 
         clear_world_ptr();
     }

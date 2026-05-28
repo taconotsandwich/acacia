@@ -1,12 +1,7 @@
 use std::collections::{HashMap, HashSet};
-use std::f32::consts::TAU;
 
-use acacia_app::Time;
 use acacia_core::{AssetId, Entity, Resource};
-use acacia_ecs::{
-    system::param::{Query, Res},
-    Component,
-};
+use acacia_ecs::Component;
 use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, VertexFormat};
@@ -90,215 +85,6 @@ impl Default for BillboardRenderer {
     }
 }
 
-/// A live CPU-simulated particle rendered as a camera-facing quad.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct ParticleBillboard {
-    pub position: Vec3,
-    pub velocity: Vec3,
-    pub size: Vec2,
-    pub age: f32,
-    pub lifetime: f32,
-}
-
-impl ParticleBillboard {
-    pub fn alive_fraction(self) -> f32 {
-        if self.lifetime <= 0.0 {
-            return 1.0;
-        }
-        (self.age / self.lifetime).clamp(0.0, 1.0)
-    }
-}
-
-/// CPU-emitted 3D particles rendered through the billboard material path.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct ParticleSystem {
-    pub material: MaterialId,
-    pub enabled: bool,
-    pub emitting: bool,
-    pub looping: bool,
-    pub duration: f32,
-    pub max_particles: u32,
-    pub emission_rate: f32,
-    pub start_lifetime: f32,
-    pub start_speed: f32,
-    pub start_size: Vec2,
-    pub gravity: Vec3,
-    pub sort_layer: u8,
-    pub sort_order: u16,
-    #[serde(default = "default_particle_seed")]
-    seed: u32,
-    #[serde(skip)]
-    elapsed: f32,
-    #[serde(skip)]
-    emission_accumulator: f32,
-    #[serde(skip)]
-    spawn_cursor: u32,
-    #[serde(skip)]
-    particles: Vec<ParticleBillboard>,
-}
-
-impl Component for ParticleSystem {
-    fn name() -> &'static str {
-        "ParticleSystem3D"
-    }
-}
-
-const fn default_particle_seed() -> u32 {
-    1
-}
-
-impl Default for ParticleSystem {
-    fn default() -> Self {
-        Self {
-            material: MaterialId(AssetId::new()),
-            enabled: true,
-            emitting: true,
-            looping: true,
-            duration: 5.0,
-            max_particles: 256,
-            emission_rate: 16.0,
-            start_lifetime: 2.0,
-            start_speed: 0.0,
-            start_size: Vec2::splat(0.25),
-            gravity: Vec3::ZERO,
-            sort_layer: 0,
-            sort_order: 0,
-            seed: 1,
-            elapsed: 0.0,
-            emission_accumulator: 0.0,
-            spawn_cursor: 0,
-            particles: Vec::new(),
-        }
-    }
-}
-
-impl ParticleSystem {
-    pub fn with_material(material: MaterialId) -> Self {
-        Self {
-            material,
-            ..Default::default()
-        }
-    }
-
-    pub fn particles(&self) -> &[ParticleBillboard] {
-        &self.particles
-    }
-
-    pub fn particle_count(&self) -> usize {
-        self.particles.len()
-    }
-
-    pub fn clear(&mut self) {
-        self.particles.clear();
-        self.emission_accumulator = 0.0;
-    }
-
-    pub fn set_seed(&mut self, seed: u32) {
-        self.seed = seed.max(1);
-        self.spawn_cursor = 0;
-    }
-
-    pub fn emit(&mut self, count: u32) {
-        let capacity = self.capacity();
-        for _ in 0..count {
-            if self.particles.len() >= capacity {
-                break;
-            }
-            self.spawn_particle();
-        }
-    }
-
-    pub fn update(&mut self, delta_seconds: f32) {
-        if !self.enabled {
-            return;
-        }
-        let dt = if delta_seconds.is_finite() {
-            delta_seconds.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        if dt <= 0.0 {
-            return;
-        }
-
-        for particle in &mut self.particles {
-            particle.age += dt;
-            particle.velocity += self.gravity * dt;
-            particle.position += particle.velocity * dt;
-        }
-        self.particles
-            .retain(|particle| particle.age < particle.lifetime.max(0.0));
-
-        self.elapsed += dt;
-        let within_duration = self.looping || self.elapsed <= self.duration.max(0.0);
-        if !self.emitting || !within_duration {
-            return;
-        }
-
-        let emission_rate = if self.emission_rate.is_finite() {
-            self.emission_rate.max(0.0)
-        } else {
-            0.0
-        };
-        self.emission_accumulator += emission_rate * dt;
-        let capacity = self.capacity();
-        while self.emission_accumulator >= 1.0 && self.particles.len() < capacity {
-            self.spawn_particle();
-            self.emission_accumulator -= 1.0;
-        }
-    }
-
-    fn capacity(&self) -> usize {
-        self.max_particles.max(1) as usize
-    }
-
-    fn spawn_particle(&mut self) {
-        let lifetime = self.start_lifetime.max(0.001);
-        let speed = if self.start_speed.is_finite() {
-            self.start_speed.max(0.0)
-        } else {
-            0.0
-        };
-        let direction = random_unit_vector(self.seed, self.spawn_cursor);
-        self.spawn_cursor = self.spawn_cursor.wrapping_add(1);
-        self.particles.push(ParticleBillboard {
-            position: Vec3::ZERO,
-            velocity: direction * speed,
-            size: self.start_size.max(Vec2::splat(0.001)),
-            age: 0.0,
-            lifetime,
-        });
-    }
-}
-
-/// Advances all native particle systems once per frame.
-pub fn particle_system_update(
-    mut systems: Query<'_, &'static mut ParticleSystem>,
-    time: Option<Res<'_, Time>>,
-) {
-    let delta_seconds = time.map_or(0.0, |time| time.delta_secs());
-    for system in systems.iter_mut() {
-        system.update(delta_seconds);
-    }
-}
-
-fn random_unit_vector(seed: u32, index: u32) -> Vec3 {
-    let z = hash01(seed, index.wrapping_mul(2)) * 2.0 - 1.0;
-    let angle = hash01(seed, index.wrapping_mul(2).wrapping_add(1)) * TAU;
-    let radius = (1.0 - z * z).max(0.0).sqrt();
-    Vec3::new(radius * angle.cos(), z, radius * angle.sin())
-}
-
-fn hash01(seed: u32, value: u32) -> f32 {
-    let mut x = seed ^ value.wrapping_mul(0x9E37_79B9);
-    x ^= x >> 16;
-    x = x.wrapping_mul(0x7FEB_352D);
-    x ^= x >> 15;
-    x = x.wrapping_mul(0x846C_A68B);
-    x ^= x >> 16;
-    (x as f32) / (u32::MAX as f32)
-}
-
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct BillboardVertex {
@@ -329,65 +115,6 @@ impl BillboardQuadGpuMesh {
             self.mesh = Some(upload_billboard_mesh(gpu, buffers, &unit_quad_vertices()));
         }
         self.mesh.as_ref()
-    }
-}
-
-/// Per-system GPU cache for CPU particle billboard meshes.
-#[derive(Default)]
-pub struct ParticleBillboardMeshStore {
-    meshes: HashMap<Entity, GpuMesh>,
-}
-
-impl Resource for ParticleBillboardMeshStore {}
-
-impl ParticleBillboardMeshStore {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn update(
-        &mut self,
-        entity: Entity,
-        vertices: &[BillboardVertex],
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-    ) -> Option<GpuMesh> {
-        if vertices.is_empty() {
-            self.remove(entity, buffers);
-            return None;
-        }
-
-        self.remove(entity, buffers);
-        let mesh = upload_billboard_mesh(gpu, buffers, vertices);
-        self.meshes.insert(entity, mesh.clone());
-        Some(mesh)
-    }
-
-    pub fn cleanup_stale(
-        &mut self,
-        live_entities: &HashSet<Entity>,
-        buffers: &mut BufferStore,
-    ) -> usize {
-        let stale = self
-            .meshes
-            .keys()
-            .copied()
-            .filter(|entity| !live_entities.contains(entity))
-            .collect::<Vec<_>>();
-        let count = stale.len();
-        for entity in stale {
-            self.remove(entity, buffers);
-        }
-        count
-    }
-
-    fn remove(&mut self, entity: Entity, buffers: &mut BufferStore) -> bool {
-        let Some(mesh) = self.meshes.remove(&entity) else {
-            return false;
-        };
-        let _ = buffers.destroy(mesh.vertex_buffer);
-        let _ = buffers.destroy(mesh.index_buffer);
-        true
     }
 }
 
@@ -783,7 +510,6 @@ mod tests {
         assert_eq!(MeshFilter::name(), "MeshFilter3D");
         assert_eq!(MeshRenderer::name(), "MeshRenderer3D");
         assert_eq!(BillboardRenderer::name(), "BillboardRenderer3D");
-        assert_eq!(ParticleSystem::name(), "ParticleSystem3D");
         assert_eq!(SkinnedMeshRenderer::name(), "SkinnedMeshRenderer3D");
     }
 
@@ -872,36 +598,6 @@ mod tests {
         };
 
         assert!(renderer.build_vertex_bytes(&test_mesh()).is_none());
-    }
-
-    #[test]
-    fn particle_system_emits_and_expires_particles() {
-        let mut system = ParticleSystem {
-            emission_rate: 10.0,
-            start_lifetime: 0.25,
-            start_speed: 1.0,
-            max_particles: 8,
-            ..Default::default()
-        };
-
-        system.update(0.2);
-        assert_eq!(system.particle_count(), 2);
-
-        system.emitting = false;
-        system.update(0.3);
-        assert_eq!(system.particle_count(), 0);
-    }
-
-    #[test]
-    fn particle_system_honors_capacity() {
-        let mut system = ParticleSystem {
-            emission_rate: 100.0,
-            max_particles: 3,
-            ..Default::default()
-        };
-
-        system.update(1.0);
-        assert_eq!(system.particle_count(), 3);
     }
 
     #[test]

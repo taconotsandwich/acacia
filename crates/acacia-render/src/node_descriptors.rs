@@ -2,7 +2,7 @@ use acacia_api_desc as desc;
 use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::components::{BillboardRenderer, ParticleSystem, SkinnedMeshRenderer};
+use crate::components::{BillboardRenderer, SkinnedMeshRenderer};
 use crate::light::{DirectionalLight, PointLight, SpotLight};
 
 pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
@@ -51,32 +51,6 @@ pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegist
                 field("size", "Size", desc::FieldType::Vec2),
                 field("sort_layer", "Sort Layer", desc::FieldType::U32),
                 field("sort_order", "Sort Order", desc::FieldType::U32),
-            ],
-        ),
-    );
-}
-
-pub fn register_particle_system_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<ParticleSystem>(
-        "ParticleSystem3D",
-        render_descriptor(
-            "ParticleSystem3D",
-            "Particle System",
-            vec![
-                asset_ref_field("material", "Material"),
-                field("enabled", "Enabled", desc::FieldType::Bool),
-                field("emitting", "Emitting", desc::FieldType::Bool),
-                field("looping", "Looping", desc::FieldType::Bool),
-                field("duration", "Duration", desc::FieldType::F32),
-                field("max_particles", "Max Particles", desc::FieldType::U32),
-                field("emission_rate", "Emission Rate", desc::FieldType::F32),
-                field("start_lifetime", "Start Lifetime", desc::FieldType::F32),
-                field("start_speed", "Start Speed", desc::FieldType::F32),
-                field("start_size", "Start Size", desc::FieldType::Vec2),
-                field("gravity", "Gravity", desc::FieldType::Vec3),
-                field("sort_layer", "Sort Layer", desc::FieldType::U32),
-                field("sort_order", "Sort Order", desc::FieldType::U32),
-                field("seed", "Seed", desc::FieldType::U32),
             ],
         ),
     );

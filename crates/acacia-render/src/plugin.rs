@@ -8,8 +8,8 @@ use acacia_node::NodeComponentRegistry;
 use crate::camera::{Camera3D, CameraOverlayStack, Projection};
 use crate::camera_serde::register_camera_descriptor;
 use crate::components::{
-    particle_system_update, BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer,
-    ParticleBillboardMeshStore, ParticleSystem, SkinnedMeshGpuStore, SkinnedMeshRenderer,
+    BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
+    SkinnedMeshRenderer,
 };
 use crate::decal::Decal;
 use crate::frame_target::FrameTarget;
@@ -22,8 +22,8 @@ use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_directional_light_descriptor,
-    register_particle_system_descriptor, register_point_light_descriptor,
-    register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
+    register_point_light_descriptor, register_skinned_mesh_renderer_descriptor,
+    register_spot_light_descriptor,
 };
 use crate::systems::frustum_cull_system;
 use crate::systems::sync_referenced_mesh_assets;
@@ -49,14 +49,6 @@ impl Plugin for RenderGraphPlugin {
         if app.world.get_resource::<BillboardQuadGpuMesh>().is_none() {
             app.add_resource(BillboardQuadGpuMesh::new());
         }
-        if app
-            .world
-            .get_resource::<ParticleBillboardMeshStore>()
-            .is_none()
-        {
-            app.add_resource(ParticleBillboardMeshStore::new());
-        }
-
         app.world.register_component::<Camera3D>("Camera3D");
         app.world
             .register_component::<DirectionalLight>("DirectionalLight3D");
@@ -69,8 +61,6 @@ impl Plugin for RenderGraphPlugin {
         app.world
             .register_component::<BillboardRenderer>("BillboardRenderer3D");
         app.world
-            .register_component::<ParticleSystem>("ParticleSystem3D");
-        app.world
             .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
         app.world.register_component::<Decal>("Decal3D");
         app.world.register_component::<LodIndex>("LodIndex");
@@ -82,17 +72,11 @@ impl Plugin for RenderGraphPlugin {
             register_mesh_renderer_descriptor(registry);
             register_billboard_renderer_descriptor(registry);
             register_skinned_mesh_renderer_descriptor(registry);
-            register_particle_system_descriptor(registry);
             register_directional_light_descriptor(registry);
             register_point_light_descriptor(registry);
             register_spot_light_descriptor(registry);
         }
 
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "ParticleSystemUpdate",
-            particle_system_update,
-        );
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "SyncMeshAssets",
@@ -111,8 +95,6 @@ impl Plugin for RenderGraphPlugin {
             .add_system_to_set(Phase::PreRender, "EvictMeshGpu", evict_unreferenced_meshes);
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "FrustumCull");
-        app.schedule
-            .configure_set_order(Phase::PreRender, "ParticleSystemUpdate", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "SyncMeshAssets", "FrustumCull");
         app.schedule
@@ -183,7 +165,6 @@ mod tests {
         assert_eq!(graph.pass_count(), 0);
         assert_eq!(graph.resource_count(), 0);
         app.world.resource::<BillboardQuadGpuMesh>();
-        app.world.resource::<ParticleBillboardMeshStore>();
     }
 
     #[test]
@@ -224,10 +205,6 @@ mod tests {
                 sort_order: 5,
             },
         );
-        let mut particles = ParticleSystem::with_material(MaterialId(material));
-        particles.max_particles = 64;
-        particles.gravity = Vec3::new(0.0, -9.8, 0.0);
-        app.world.add_component(entity, particles);
         app.world.add_component(
             entity,
             DirectionalLight {
@@ -300,10 +277,6 @@ mod tests {
         assert!(loaded_app
             .world
             .get_component::<BillboardRenderer>(loaded)
-            .is_some());
-        assert!(loaded_app
-            .world
-            .get_component::<ParticleSystem>(loaded)
             .is_some());
         assert!(loaded_app
             .world

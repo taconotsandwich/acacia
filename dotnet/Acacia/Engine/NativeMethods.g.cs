@@ -1768,26 +1768,6 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_billboard_renderer_set(Entity entity, IntPtr data);
 
-    /// <summary>Read the ParticleSystem component from an entity.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_particle_system_get(Entity entity, IntPtr @out);
-
-    /// <summary>Write the ParticleSystem component on an entity.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_particle_system_set(Entity entity, IntPtr data);
-
-    /// <summary>Emit particles from a ParticleSystem immediately.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_particle_system_emit(Entity entity, uint count);
-
-    /// <summary>Clear live particles from a ParticleSystem.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_particle_system_clear(Entity entity);
-
-    /// <summary>Read the live particle count from a ParticleSystem.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_particle_system_get_particle_count(Entity entity, IntPtr out_count);
-
     /// <summary>Read the entity's name into the caller-provided buffer. Returns bytes written.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_entity_get_name(Entity entity, IntPtr out_buf, int buf_len);

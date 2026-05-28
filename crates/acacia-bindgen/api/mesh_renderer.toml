@@ -62,30 +62,6 @@ fields = [
     { name = "sort_layer", type = "u8" },
 ]
 
-[[types]]
-name = "ParticleSystem"
-kind = "struct"
-generate_ffi = true
-csharp_name = "FfiParticleSystem"
-fields = [
-    { name = "material", type = "AssetRef<Material>" },
-    { name = "duration", type = "f32" },
-    { name = "emission_rate", type = "f32" },
-    { name = "start_lifetime", type = "f32" },
-    { name = "start_speed", type = "f32" },
-    { name = "start_size_x", type = "f32" },
-    { name = "start_size_y", type = "f32" },
-    { name = "gravity_x", type = "f32" },
-    { name = "gravity_y", type = "f32" },
-    { name = "gravity_z", type = "f32" },
-    { name = "max_particles", type = "u32" },
-    { name = "sort_order", type = "u16" },
-    { name = "enabled", type = "u8" },
-    { name = "emitting", type = "u8" },
-    { name = "looping", type = "u8" },
-    { name = "sort_layer", type = "u8" },
-]
-
 [[functions]]
 name = "acacia_mesh_renderer_get"
 returns = "StatusCode"
@@ -288,47 +264,3 @@ params = [
     { name = "data", type = "*const BillboardRenderer" },
 ]
 doc = "Write the BillboardRenderer component on an entity."
-
-[[functions]]
-name = "acacia_particle_system_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut ParticleSystem" },
-]
-doc = "Read the ParticleSystem component from an entity."
-
-[[functions]]
-name = "acacia_particle_system_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const ParticleSystem" },
-]
-doc = "Write the ParticleSystem component on an entity."
-
-[[functions]]
-name = "acacia_particle_system_emit"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "count", type = "u32" },
-]
-doc = "Emit particles from a ParticleSystem immediately."
-
-[[functions]]
-name = "acacia_particle_system_clear"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-]
-doc = "Clear live particles from a ParticleSystem."
-
-[[functions]]
-name = "acacia_particle_system_get_particle_count"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out_count", type = "*mut u32" },
-]
-doc = "Read the live particle count from a ParticleSystem."

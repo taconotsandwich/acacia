@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use crate::ffi::camera::FfiCamera3D;
 use crate::ffi::mesh_renderer::{
-    FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer, FfiParticleSystem,
+    FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer,
 };
 use acacia_animation::root_motion::RootMotionMode;
 use acacia_core::{AssetId, Entity};
@@ -94,10 +94,6 @@ pub enum DomainCommand {
     SetDecal {
         entity: Entity,
         data: FfiDecal,
-    },
-    SetParticleSystem {
-        entity: Entity,
-        data: FfiParticleSystem,
     },
     SetRigidbody3D {
         entity: Entity,
@@ -395,11 +391,6 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             DomainCommand::SetDecal { entity, data } => {
                 if world.is_alive(entity) {
                     crate::ffi::mesh_renderer::write_decal(world, entity, &data);
-                }
-            }
-            DomainCommand::SetParticleSystem { entity, data } => {
-                if world.is_alive(entity) {
-                    crate::ffi::mesh_renderer::write_particle_system(world, entity, &data);
                 }
             }
             DomainCommand::SetRigidbody3D { entity, data } => {

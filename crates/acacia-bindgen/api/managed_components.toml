@@ -286,13 +286,6 @@ csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()"
 
 [[managed_components]]
-id = 31
-name = "ParticleSystem3D"
-csharp_type = "ParticleSystem3D"
-csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render::ParticleSystem>(entity).is_some()"
-
-[[managed_components]]
 id = 19
 name = "Rigidbody3D"
 csharp_type = "Rigidbody3D"
