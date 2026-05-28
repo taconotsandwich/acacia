@@ -21,6 +21,7 @@ use glam::Mat4;
 use wgpu::util::DeviceExt;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::ssr_temporal::{SsrTemporalState, DISOCCLUSION_TOLERANCE};
 use crate::SsrConfig;
 
 /// Build-once GPU pipelines for the SSR compute and SSR-composite render passes.
@@ -318,6 +319,110 @@ fn ssr_hiz_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
 /// Cap on SSR HiZ mip levels. Matches the default `HiZConfig::max_mip_levels`.
 const SSR_HIZ_MAX_MIPS: u32 = 10;
 
+/// GPU-side uniform layout matching `SsrTemporalParams` in `ssr_temporal.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SsrTemporalParamsGpu {
+    view_proj: [f32; 16],
+    inv_view_proj: [f32; 16],
+    prev_view_proj: [f32; 16],
+    inv_prev_view_proj: [f32; 16],
+    viewport_size: [f32; 2],
+    history_weight: f32,
+    depth_reject: f32,
+}
+
+/// A non-filtering `Float` `texture_2d` bind-group-layout entry at `binding`,
+/// for the four sampled inputs of the temporal-resolve pass.
+fn sampled_tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+/// Record a dispatch that copies a `src` view into a same-`(width, height)`
+/// storage `dst` view of `format` onto the supplied compute pass, using the
+/// `shader` (a verbatim channel copy whose storage binding matches `format`).
+///
+/// Used to populate the persistent SSR history textures (resolved SSR ->
+/// `ssr_history` via `ssr_history_copy.wgsl`, current depth -> `prev_depth` via
+/// `ssao_history_copy.wgsl`). The copy writes only the persistent destination,
+/// so folding it into the existing `ssr` passes never perturbs `ssr_result` or
+/// the composite.
+fn run_texture_copy(
+    device: &wgpu::Device,
+    pass: &mut wgpu::ComputePass<'_>,
+    src: &wgpu::TextureView,
+    dst: &wgpu::TextureView,
+    width: u32,
+    height: u32,
+    format: wgpu::TextureFormat,
+    shader_source: &str,
+) {
+    let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("ssr_history_copy_bgl"),
+        entries: &[
+            sampled_tex_entry(0),
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::StorageTexture {
+                    access: wgpu::StorageTextureAccess::WriteOnly,
+                    format,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                },
+                count: None,
+            },
+        ],
+    });
+
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("ssr_history_copy_bg"),
+        layout: &bind_group_layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(src),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(dst),
+            },
+        ],
+    });
+
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("ssr_history_copy_layout"),
+        bind_group_layouts: &[&bind_group_layout],
+        immediate_size: 0,
+    });
+
+    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("ssr_history_copy_shader"),
+        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+    });
+
+    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("ssr_history_copy_pipeline"),
+        layout: Some(&pipeline_layout),
+        module: &shader_module,
+        entry_point: Some("cs_main"),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+
+    pass.set_pipeline(&pipeline);
+    pass.set_bind_group(0, &bind_group, &[]);
+    pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+}
+
 fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4, Mat4) {
     let mut selected: Option<(i32, Mat4, Mat4)> = None;
     world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
@@ -448,7 +553,7 @@ fn build_ssr_hiz_pipelines(
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("ssr_hiz_layout"),
         bind_group_layouts: &[&layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     let shader_source = include_str!("../../../shaders/post/hiz_build.wgsl");
@@ -544,12 +649,47 @@ impl RenderFeature for SsrFeature {
         vec![PipelineSlot::Color("ssr_result".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let max_steps = self.config.max_steps;
         let thickness = self.config.thickness;
         let max_distance = self.config.max_distance;
+        let history_weight = self.config.history_weight;
+
+        // Temporal accumulation is opt-in via the `SsrTemporalState` resource.
+        // When the resource is absent we emit exactly the legacy `ssr_hiz` ->
+        // `ssr` -> `ssr_composite` graph, byte-identical to the non-temporal
+        // pipeline — this is what keeps every existing single-frame test (and
+        // the `snapshot_ssr` FNV digest) passing without any snapshot
+        // regeneration.
+        //
+        // `has_state` gates history *population* (seeding next frame). It runs
+        // even on the very first frame, but only writes the persistent history
+        // textures, never `ssr_result`/`hdr`.
+        //
+        // `use_temporal` additionally gates the temporal-*resolve* pass, which
+        // only runs when a valid prior-frame history exists at the current
+        // viewport size. On the first frame (or after a resize) there is no
+        // valid history, so the resolve is skipped and the composite consumes
+        // `ssr_result` straight from the trace, exactly as before.
+        let has_state = world.get_resource::<SsrTemporalState>().is_some();
+        let use_temporal = world
+            .get_resource::<SsrTemporalState>()
+            .map(|state| {
+                let bs = state.build_state();
+                bs.has_history && bs.width == vp_width && bs.height == vp_height
+            })
+            .unwrap_or(false);
+
+        // Name of the resolved-SSR texture the composite consumes (and that the
+        // history copy snapshots for next frame): `ssr_result_temporal` when the
+        // temporal resolve runs, otherwise `ssr_result` (the legacy input).
+        let resolved_name = if use_temporal {
+            "ssr_result_temporal"
+        } else {
+            "ssr_result"
+        };
 
         // HiZ pyramid layout for this viewport. Shared by the build prepass
         // (which writes it) and the trace pass (which reports its level count
@@ -902,27 +1042,256 @@ impl RenderFeature for SsrFeature {
                     vp_width,
                     vp_height,
                 );
+
+                // First-frame / post-resize history population. When the
+                // temporal state exists but no resolve pass runs (no valid prior
+                // history), `ssr_result` IS the resolved SSR the composite
+                // consumes, so snapshot it here into the persistent history. The
+                // copy writes only the persistent textures, so `ssr_result` (and
+                // thus the snapshot test) stays byte-identical. When the resolve
+                // pass DOES run, it owns the snapshot instead (see below).
+                if has_state && !use_temporal {
+                    if let Some(state) = world.get_resource::<SsrTemporalState>() {
+                        store_ssr_history(
+                            state,
+                            device,
+                            ctx.wgpu_pass(),
+                            ssr_view,
+                            Some(depth_view),
+                            proj * view,
+                            vp_width,
+                            vp_height,
+                        );
+                    }
+                }
             });
         });
 
-        // Pass 2: SSR composite — alpha blend SSR result into HDR.
+        // Pass 3: Temporal resolve (only with valid prior-frame history).
+        // Reprojects last frame's resolved SSR via camera motion, blends it with
+        // this frame's `ssr_result`, and rejects history on disocclusion. Writes
+        // a full-res `ssr_result_temporal` that the composite then consumes. With
+        // the resource absent or on the first frame this pass is skipped, so the
+        // composite reads `ssr_result` directly (legacy, byte-identical).
+        if use_temporal {
+            graph.add_compute_pass("ssr_temporal", |b| {
+                b.read("ssr_result");
+                b.read("depth_linear");
+                b.write_color("ssr_result_temporal", wgpu::TextureFormat::Rgba16Float);
+                b.set_compute_execute_with_world(move |ctx, world, res| {
+                    let Some(state) = world.get_resource::<SsrTemporalState>() else {
+                        tracing::warn!("ssr_temporal: temporal state missing");
+                        return;
+                    };
+                    let Some(&ssr_id) = res.resource_names.get("ssr_result") else {
+                        tracing::warn!("ssr_temporal: ssr_result resource not found");
+                        return;
+                    };
+                    let Some(&depth_id) = res.resource_names.get("depth_linear") else {
+                        tracing::warn!("ssr_temporal: depth_linear resource not found");
+                        return;
+                    };
+                    let Some(&out_id) = res.resource_names.get("ssr_result_temporal") else {
+                        tracing::warn!("ssr_temporal: ssr_result_temporal resource not found");
+                        return;
+                    };
+                    let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
+                        tracing::warn!("ssr_temporal: ssr_result texture handle missing");
+                        return;
+                    };
+                    let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
+                        tracing::warn!("ssr_temporal: depth_linear texture handle missing");
+                        return;
+                    };
+                    let Some(out_handle) = res.allocations.texture_handle(out_id) else {
+                        tracing::warn!("ssr_temporal: ssr_result_temporal texture handle missing");
+                        return;
+                    };
+                    let Ok(ssr_view) = res.textures.view(ssr_handle) else {
+                        tracing::warn!("ssr_temporal: ssr_result texture view failed");
+                        return;
+                    };
+                    let Ok(depth_view) = res.textures.view(depth_handle) else {
+                        tracing::warn!("ssr_temporal: depth_linear texture view failed");
+                        return;
+                    };
+                    let Ok(out_view) = res.textures.view(out_handle) else {
+                        tracing::warn!("ssr_temporal: ssr_result_temporal texture view failed");
+                        return;
+                    };
+
+                    let device = res.gpu.device();
+                    let (ssr_history, prev_depth) = state.ensure_size(device, vp_width, vp_height);
+                    let history_view =
+                        ssr_history.create_view(&wgpu::TextureViewDescriptor::default());
+                    let prev_depth_view =
+                        prev_depth.create_view(&wgpu::TextureViewDescriptor::default());
+
+                    let (proj, _inv_proj, _inv_view, view) = active_camera_view_projection(world);
+                    let view_proj = proj * view;
+                    let inv_view_proj = view_proj.inverse();
+                    let prev_view_proj = state.prev_view_proj();
+                    let inv_prev_view_proj = prev_view_proj.inverse();
+
+                    let params = SsrTemporalParamsGpu {
+                        view_proj: view_proj.to_cols_array(),
+                        inv_view_proj: inv_view_proj.to_cols_array(),
+                        prev_view_proj: prev_view_proj.to_cols_array(),
+                        inv_prev_view_proj: inv_prev_view_proj.to_cols_array(),
+                        viewport_size: [vp_width as f32, vp_height as f32],
+                        history_weight,
+                        depth_reject: DISOCCLUSION_TOLERANCE,
+                    };
+                    let uniform_buffer =
+                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("ssr_temporal_params_buf"),
+                            contents: bytemuck::bytes_of(&params),
+                            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        });
+
+                    let bind_group_layout =
+                        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                            label: Some("ssr_temporal_bgl"),
+                            entries: &[
+                                sampled_tex_entry(0),
+                                sampled_tex_entry(1),
+                                sampled_tex_entry(2),
+                                sampled_tex_entry(3),
+                                wgpu::BindGroupLayoutEntry {
+                                    binding: 4,
+                                    visibility: wgpu::ShaderStages::COMPUTE,
+                                    ty: wgpu::BindingType::StorageTexture {
+                                        access: wgpu::StorageTextureAccess::WriteOnly,
+                                        format: wgpu::TextureFormat::Rgba16Float,
+                                        view_dimension: wgpu::TextureViewDimension::D2,
+                                    },
+                                    count: None,
+                                },
+                                wgpu::BindGroupLayoutEntry {
+                                    binding: 5,
+                                    visibility: wgpu::ShaderStages::COMPUTE,
+                                    ty: wgpu::BindingType::Buffer {
+                                        ty: wgpu::BufferBindingType::Uniform,
+                                        has_dynamic_offset: false,
+                                        min_binding_size: None,
+                                    },
+                                    count: None,
+                                },
+                            ],
+                        });
+
+                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("ssr_temporal_bg"),
+                        layout: &bind_group_layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: wgpu::BindingResource::TextureView(ssr_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(depth_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::TextureView(&history_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 3,
+                                resource: wgpu::BindingResource::TextureView(&prev_depth_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 4,
+                                resource: wgpu::BindingResource::TextureView(&out_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 5,
+                                resource: uniform_buffer.as_entire_binding(),
+                            },
+                        ],
+                    });
+
+                    let pipeline_layout =
+                        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                            label: Some("ssr_temporal_layout"),
+                            bind_group_layouts: &[&bind_group_layout],
+                            immediate_size: 0,
+                        });
+
+                    let shader_source = include_str!("../../../shaders/post/ssr_temporal.wgsl");
+                    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                        label: Some("ssr_temporal_shader"),
+                        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+                    });
+
+                    let pipeline =
+                        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                            label: Some("ssr_temporal_pipeline"),
+                            layout: Some(&pipeline_layout),
+                            module: &shader_module,
+                            entry_point: Some("cs_main"),
+                            compilation_options: Default::default(),
+                            cache: None,
+                        });
+
+                    let wg_x = vp_width.div_ceil(8);
+                    let wg_y = vp_height.div_ceil(8);
+
+                    let pass = ctx.wgpu_pass();
+                    pass.set_pipeline(&pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(wg_x, wg_y, 1);
+
+                    tracing::trace!(
+                        "ssr_temporal: dispatched {}x{} workgroups ({}x{} pixels)",
+                        wg_x,
+                        wg_y,
+                        vp_width,
+                        vp_height,
+                    );
+
+                    // History population for next frame. This runs AFTER the
+                    // resolve dispatch above (which already consumed last frame's
+                    // `ssr_history`/`prev_depth`), so it is safe to overwrite them
+                    // now: the just-resolved `ssr_result_temporal` (`out_view`)
+                    // becomes the new `ssr_history`, and this frame's depth the
+                    // new `prev_depth`. Both copies write only the persistent
+                    // textures, never `ssr_result_temporal`/`hdr`.
+                    store_ssr_history(
+                        state,
+                        device,
+                        ctx.wgpu_pass(),
+                        &out_view,
+                        Some(depth_view),
+                        view_proj,
+                        vp_width,
+                        vp_height,
+                    );
+                });
+            });
+        }
+
+        // Pass 4: SSR composite — alpha blend the resolved SSR result into HDR.
+        // Reads `ssr_result_temporal` when the temporal resolve ran, otherwise
+        // `ssr_result` (legacy). The composite itself is unchanged aside from the
+        // input name swap, so single-frame composite output stays byte-identical.
         let composite_cell = Arc::clone(&self.pipelines);
         graph.add_pass("ssr_composite", move |b| {
-            b.read("ssr_result");
+            b.read(resolved_name);
             b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
-            b.set_execute_with_world(move |ctx, _world, res| {
-                let Some(&ssr_id) = res.resource_names.get("ssr_result") else {
-                    tracing::warn!("ssr_composite: ssr_result resource not found");
+            b.set_execute(move |ctx, res| {
+                let Some(&ssr_id) = res.resource_names.get(resolved_name) else {
+                    tracing::warn!("ssr_composite: {resolved_name} resource not found");
                     return;
                 };
 
                 let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
-                    tracing::warn!("ssr_composite: ssr_result texture handle missing");
+                    tracing::warn!("ssr_composite: {resolved_name} texture handle missing");
                     return;
                 };
 
                 let Ok(ssr_view) = res.textures.view(ssr_handle) else {
-                    tracing::warn!("ssr_composite: ssr_result texture view failed");
+                    tracing::warn!("ssr_composite: {resolved_name} texture view failed");
                     return;
                 };
 
@@ -975,6 +1344,63 @@ impl RenderFeature for SsrFeature {
     fn is_active(&self) -> bool {
         self.config.enabled
     }
+}
+
+/// Copy the resolved SSR (`resolved_view`, the texture the composite consumes)
+/// into the persistent `ssr_history`, this frame's `depth_view` into
+/// `prev_depth`, and record the current view-projection — seeding next frame's
+/// reprojection.
+///
+/// Folded into whichever live compute pass produced the resolved SSR (the `ssr`
+/// trace pass on the first frame, or the `ssr_temporal` resolve pass once
+/// history exists), so it is never dead-eliminated. It runs AFTER that pass's
+/// own dispatch, so on the temporal path it overwrites `ssr_history` only after
+/// the resolve already consumed last frame's copy. Both copies write ONLY the
+/// persistent textures, never `ssr_result`/`ssr_result_temporal`/`hdr`, so
+/// single-frame output stays byte-identical.
+#[allow(clippy::too_many_arguments)]
+fn store_ssr_history(
+    state: &SsrTemporalState,
+    device: &wgpu::Device,
+    pass: &mut wgpu::ComputePass<'_>,
+    resolved_view: &wgpu::TextureView,
+    depth_view: Option<&wgpu::TextureView>,
+    view_proj: Mat4,
+    vp_width: u32,
+    vp_height: u32,
+) {
+    let (ssr_history, prev_depth) = state.ensure_size(device, vp_width, vp_height);
+
+    // Resolved SSR -> ssr_history (Rgba16Float, full-res).
+    let history_view = ssr_history.create_view(&wgpu::TextureViewDescriptor::default());
+    run_texture_copy(
+        device,
+        pass,
+        resolved_view,
+        &history_view,
+        vp_width,
+        vp_height,
+        wgpu::TextureFormat::Rgba16Float,
+        include_str!("../../../shaders/post/ssr_history_copy.wgsl"),
+    );
+
+    // This frame's depth -> prev_depth (R32Float, full-res), reusing the SSAO
+    // R32 copy shader.
+    if let Some(depth_view) = depth_view {
+        let prev_depth_view = prev_depth.create_view(&wgpu::TextureViewDescriptor::default());
+        run_texture_copy(
+            device,
+            pass,
+            depth_view,
+            &prev_depth_view,
+            vp_width,
+            vp_height,
+            wgpu::TextureFormat::R32Float,
+            include_str!("../../../shaders/post/ssao_history_copy.wgsl"),
+        );
+    }
+
+    state.record_history(view_proj);
 }
 
 #[cfg(test)]

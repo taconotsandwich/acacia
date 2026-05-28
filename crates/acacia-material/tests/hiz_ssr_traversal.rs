@@ -617,6 +617,7 @@ fn hiz_trace_skips_empty_space_and_finds_known_reflector() {
         thickness,
         max_distance,
         enabled: true,
+        history_weight: 0.85,
     })
     .build(&mut graph, &world);
     graph.set_output("hdr");

@@ -13,6 +13,7 @@ pub mod ssao_config;
 pub mod ssao_temporal;
 pub mod ssr;
 pub mod ssr_config;
+pub mod ssr_temporal;
 pub mod volumetric;
 pub mod volumetric_config;
 
@@ -28,5 +29,6 @@ pub use ssao_temporal::{
 };
 pub use ssr::SsrFeature;
 pub use ssr_config::SsrConfig;
+pub use ssr_temporal::SsrTemporalState;
 pub use volumetric::VolumetricFeature;
 pub use volumetric_config::VolumetricConfig;

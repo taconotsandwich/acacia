@@ -1,0 +1,259 @@
+//! Persistent cross-frame state for screen-space-reflection (SSR) temporal
+//! accumulation.
+//!
+//! Like the SSAO temporal pipeline, the render graph is rebuilt and its
+//! transient textures are reallocated every frame, so the previous frame's
+//! resolved reflection colour and depth must be parked outside the graph.
+//! [`SsrTemporalState`] is an optional ECS resource that owns those persistent
+//! textures plus the previous view-projection matrix.
+//!
+//! The resource uses interior mutability ([`std::sync::Mutex`]) because the
+//! render-graph pass closures only receive a shared `&World`: the SSR passes
+//! lazily allocate the persistent textures (they need `res.gpu` at execution
+//! time) and write next-frame history into them through this resource.
+//!
+//! When the resource is absent the SSR feature behaves exactly as the
+//! non-temporal pipeline (`ssr_hiz` -> `ssr` -> `ssr_composite`). That is what
+//! keeps every existing single-frame test byte-identical: those tests never
+//! insert the resource, so they never see a temporal-resolve or
+//! history-population pass.
+//!
+//! The CPU reprojection math (`reproject_to_prev_uv`, `unproject_to_world`,
+//! [`Reprojection`]) is shared verbatim with the SSAO temporal module rather
+//! than duplicated here; the SSR temporal shader uses the identical NDC<->UV
+//! convention.
+
+use std::sync::Mutex;
+
+use acacia_core::Resource;
+use glam::Mat4;
+
+/// Disocclusion rejection tolerance for the SSR temporal resolve, expressed as
+/// a fraction of the reprojected point's distance from the camera. Shared with
+/// the SSAO temporal pass: history is rejected when the reprojected and stored
+/// previous world positions disagree by more than this. 10% comfortably accepts
+/// sub-pixel reprojection error while rejecting genuine depth discontinuities.
+pub(crate) use crate::ssao_temporal::DISOCCLUSION_TOLERANCE;
+
+/// Mutable interior of [`SsrTemporalState`].
+struct SsrTemporalInner {
+    /// Previous frame's resolved reflection colour, full-resolution
+    /// `Rgba16Float` (RGB = reflected colour, A = confidence/fade).
+    ssr_history: Option<wgpu::Texture>,
+    /// Previous frame's linear depth, full-resolution `R32Float`.
+    prev_depth: Option<wgpu::Texture>,
+    /// Previous frame's `view * projection` matrix.
+    prev_view_proj: Mat4,
+    /// Whether `ssr_history`/`prev_depth`/`prev_view_proj` hold a valid prior
+    /// frame at the recorded `(width, height)`.
+    has_history: bool,
+    /// Full-resolution dimensions the persistent textures were allocated for.
+    /// A viewport-size change invalidates history (see [`Self::ensure_size`]).
+    width: u32,
+    height: u32,
+}
+
+impl SsrTemporalInner {
+    fn new() -> Self {
+        Self {
+            ssr_history: None,
+            prev_depth: None,
+            prev_view_proj: Mat4::IDENTITY,
+            has_history: false,
+            width: 0,
+            height: 0,
+        }
+    }
+}
+
+/// Snapshot of the temporal state taken at graph-build time.
+///
+/// `build` runs before `execute`, so the feature reads this snapshot to decide
+/// whether to wire the temporal-resolve pass, then the pass closures mutate the
+/// live state during execution.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TemporalBuildState {
+    /// A valid prior-frame history exists at `(width, height)`.
+    pub has_history: bool,
+    /// Full-resolution dimensions the persistent textures were last allocated
+    /// for (0 when never allocated).
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Optional ECS resource holding the SSR temporal-accumulation state.
+///
+/// Register this in the world (e.g. when SSR is enabled) to turn on temporal
+/// accumulation. Its absence is a hard "no history" signal that preserves the
+/// legacy single-frame pipeline.
+pub struct SsrTemporalState {
+    inner: Mutex<SsrTemporalInner>,
+}
+
+impl Resource for SsrTemporalState {}
+
+impl Default for SsrTemporalState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SsrTemporalState {
+    pub fn new() -> Self {
+        Self {
+            inner: Mutex::new(SsrTemporalInner::new()),
+        }
+    }
+
+    /// Read the build-time snapshot used to decide the per-frame graph shape.
+    pub(crate) fn build_state(&self) -> TemporalBuildState {
+        let inner = self.inner.lock().expect("ssr temporal state poisoned");
+        TemporalBuildState {
+            has_history: inner.has_history,
+            width: inner.width,
+            height: inner.height,
+        }
+    }
+
+    /// Ensure the persistent textures exist at the requested full-resolution
+    /// size, reallocating (and invalidating history) on a size change. Returns
+    /// clones of the `ssr_history` (`Rgba16Float`) and `prev_depth` (`R32Float`)
+    /// textures for binding this frame; both are full-resolution.
+    ///
+    /// Allocation happens here rather than at build time because only the pass
+    /// execution context exposes the GPU device.
+    pub(crate) fn ensure_size(
+        &self,
+        device: &wgpu::Device,
+        full_width: u32,
+        full_height: u32,
+    ) -> (wgpu::Texture, wgpu::Texture) {
+        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
+
+        let size_changed = inner.width != full_width || inner.height != full_height;
+        if size_changed || inner.ssr_history.is_none() || inner.prev_depth.is_none() {
+            inner.ssr_history = Some(create_rgba16f(
+                device,
+                "ssr_history",
+                full_width,
+                full_height,
+            ));
+            inner.prev_depth = Some(create_r32(
+                device,
+                "ssr_prev_depth",
+                full_width,
+                full_height,
+            ));
+            inner.width = full_width;
+            inner.height = full_height;
+            // Freshly (re)allocated textures contain no valid prior frame.
+            inner.has_history = false;
+        }
+
+        (
+            inner.ssr_history.as_ref().unwrap().clone(),
+            inner.prev_depth.as_ref().unwrap().clone(),
+        )
+    }
+
+    /// Record that a full frame of history has been populated: store the
+    /// current frame's `view * projection` and flag history as valid for the
+    /// next frame's reprojection.
+    pub(crate) fn record_history(&self, view_proj: Mat4) {
+        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
+        inner.prev_view_proj = view_proj;
+        inner.has_history = true;
+    }
+
+    /// Previous frame's `view * projection`, for the temporal uniform.
+    pub(crate) fn prev_view_proj(&self) -> Mat4 {
+        self.inner
+            .lock()
+            .expect("ssr temporal state poisoned")
+            .prev_view_proj
+    }
+
+    /// A clone of the persistent `ssr_history` texture (the most recently
+    /// resolved reflection colour that the composite consumed, full-resolution
+    /// `Rgba16Float`), or `None` if no frame has been populated yet.
+    ///
+    /// The history copy is a verbatim copy of the resolved SSR result, so this
+    /// is the exact signal the composite blended — the data multi-frame tests
+    /// inspect to verify accumulation, blending, and disocclusion rejection.
+    /// The returned [`wgpu::Texture`] is created with `COPY_SRC`, so callers can
+    /// copy it to a staging buffer for readback.
+    pub fn history_texture(&self) -> Option<wgpu::Texture> {
+        self.inner
+            .lock()
+            .expect("ssr temporal state poisoned")
+            .ssr_history
+            .clone()
+    }
+}
+
+fn create_rgba16f(device: &wgpu::Device, label: &str, width: u32, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: width.max(1),
+            height: height.max(1),
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        // Sampled by the temporal-resolve pass and written by the
+        // history-population copy dispatch; COPY_DST lets tests seed it and
+        // COPY_SRC lets them read it back.
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::STORAGE_BINDING
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    })
+}
+
+fn create_r32(device: &wgpu::Device, label: &str, width: u32, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: width.max(1),
+            height: height.max(1),
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::R32Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::STORAGE_BINDING
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Vec3;
+
+    #[test]
+    fn build_state_defaults_to_no_history() {
+        let state = SsrTemporalState::new();
+        let bs = state.build_state();
+        assert!(!bs.has_history);
+        assert_eq!(bs.width, 0);
+        assert_eq!(bs.height, 0);
+    }
+
+    #[test]
+    fn record_history_sets_flag_and_matrix() {
+        let state = SsrTemporalState::new();
+        let m = Mat4::from_translation(Vec3::new(4.0, 5.0, 6.0));
+        state.record_history(m);
+        assert!(state.build_state().has_history);
+        assert_eq!(state.prev_view_proj(), m);
+    }
+}

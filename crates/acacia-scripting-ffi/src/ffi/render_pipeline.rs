@@ -72,6 +72,11 @@ fn builtin_feature(id: &str, settings: &toml::Table) -> Result<Box<dyn RenderFea
             thickness: setting_f32(settings, "thickness", SsrConfig::default().thickness)?,
             max_distance: setting_f32(settings, "max_distance", SsrConfig::default().max_distance)?,
             enabled: true,
+            history_weight: setting_f32(
+                settings,
+                "history_weight",
+                SsrConfig::default().history_weight,
+            )?,
         }))),
         "acacia::volumetric" => {
             let defaults = VolumetricConfig::default();

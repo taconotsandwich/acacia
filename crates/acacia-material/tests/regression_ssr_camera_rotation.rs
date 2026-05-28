@@ -465,6 +465,7 @@ fn ssr_uses_world_space_normals_with_camera_rotation() {
         thickness: 0.5,
         max_distance: 10.0,
         enabled: true,
+        history_weight: 0.85,
     })
     .build(&mut graph, &world);
     graph.set_output("hdr");
