@@ -5,6 +5,7 @@ pub mod draw;
 pub mod features;
 pub mod forward_plus;
 pub mod gpu_init;
+pub mod ibl_build;
 pub mod instance_gpu_buffer;
 pub mod light_buffer;
 pub mod lit;
@@ -36,6 +37,7 @@ pub use forward_plus::{
     ForwardPlusClusterGpu, ForwardPlusConfig, ForwardPlusLightingFeature, ForwardPlusParamsGpu,
 };
 pub use gpu_init::{init_gpu_pipeline_resources, GpuPipelineInit};
+pub use ibl_build::{build_ibl_from_skybox, IblBuildState};
 pub use instance_gpu_buffer::{
     prepare_instance_buffer, InstanceGpuBuffer, DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE,
 };
