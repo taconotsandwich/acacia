@@ -396,6 +396,15 @@ impl AssetServer {
         Some(entry.type_name.clone())
     }
 
+    /// Snapshot of every catalog entry across all registered catalogs.
+    ///
+    /// Returns owned entries (not references) so callers can drop the
+    /// `AssetServer` borrow before re-entering FFI or starting loads — both
+    /// of which would conflict with an outstanding borrow on `self`.
+    pub fn iter_entries(&self) -> Vec<crate::catalog::CatalogEntry> {
+        self.catalogs.all_entries().into_iter().cloned().collect()
+    }
+
     /// Return dependency IDs declared for this asset in the catalog.
     pub fn dependencies_of(&self, id: AssetId) -> Vec<AssetId> {
         self.catalogs
