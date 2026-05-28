@@ -53,27 +53,40 @@ fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
         .unwrap_or_else(|| (Frustum::from_view_proj(Mat4::IDENTITY), Mat4::IDENTITY))
 }
 
-/// Build the frustum-only cull shader by inlining the `instance.wgsl` import and
-/// stripping the `#ifdef HAS_HIZ` regions (and the `hiz_test.wgsl` import they
-/// depend on). Mirrors the `inline_imports` approach used by the volumetric
-/// feature -- acacia-render does not depend on the shader preprocessor crate.
-fn cull_shader_source() -> String {
+/// Build the cull shader by inlining its `#import`s. acacia-render does not
+/// depend on the shader preprocessor crate, so a minimal resolver handles the
+/// `#ifdef HAS_HIZ` / `#endif` / `#import` directives directly.
+///
+/// When `has_hiz` is false, the `#ifdef HAS_HIZ` regions (and the `hiz_test`
+/// import they depend on) are stripped, yielding the frustum-only variant.
+/// When `has_hiz` is true, the guarded lines are kept (only the directive
+/// lines are dropped) and `hiz_test.wgsl` is inlined alongside `instance.wgsl`.
+fn cull_shader_source(has_hiz: bool) -> String {
     let instance = include_str!("../../../shaders/common/instance.wgsl");
     let cull = include_str!("../../../shaders/cull/gpu_cull.wgsl");
 
     let mut out = String::new();
     out.push_str(instance);
     out.push('\n');
+    if has_hiz {
+        out.push_str(include_str!("../../../shaders/cull/hiz_test.wgsl"));
+        out.push('\n');
+    }
 
     let mut skip_depth = 0u32;
     for line in cull.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("#ifdef") {
-            skip_depth += 1;
+            // The only guarded regions are HAS_HIZ; keep them when has_hiz.
+            if !has_hiz {
+                skip_depth += 1;
+            }
             continue;
         }
         if trimmed == "#endif" {
-            skip_depth = skip_depth.saturating_sub(1);
+            if !has_hiz {
+                skip_depth = skip_depth.saturating_sub(1);
+            }
             continue;
         }
         if skip_depth > 0 || trimmed.starts_with("#import") {
@@ -83,6 +96,31 @@ fn cull_shader_source() -> String {
         out.push('\n');
     }
     out
+}
+
+/// Number of mip levels packed into a `hiz_pyramid` buffer of `byte_size`
+/// bytes built from a `vp_w` x `vp_h` base. Accumulates per-mip element counts
+/// using the same `max(base >> level, 1)` rule as `mip_dims` in
+/// `acacia-post::hiz` (and `sample_hiz` in the shader) until the cumulative
+/// byte count reaches `byte_size`. Deriving the count from the buffer the HiZ
+/// build actually produced makes `hiz_mip_count` match for any `HiZConfig`,
+/// avoiding a duplicated `max_mip_levels` that could drift out of sync.
+fn hiz_mip_count_from_buffer(vp_w: u32, vp_h: u32, byte_size: u64) -> u32 {
+    if vp_w == 0 || vp_h == 0 || byte_size == 0 {
+        return 0;
+    }
+    let mut acc: u64 = 0;
+    let mut levels = 0u32;
+    loop {
+        let w = (vp_w >> levels).max(1) as u64;
+        let h = (vp_h >> levels).max(1) as u64;
+        acc += w * h * 4;
+        levels += 1;
+        if acc >= byte_size || (w == 1 && h == 1) {
+            break;
+        }
+    }
+    levels
 }
 
 /// GPU-driven culling feature.
@@ -183,6 +221,10 @@ impl RenderFeature for GpuCullFeature {
         let indirect_args_size = self.indirect_args_size();
         let visible_instances_size = self.visible_instances_size();
         let hiz_enabled = self.hiz_enabled;
+        // Same source the HiZ build uses for its base dims (acacia-post::hiz),
+        // so viewport_size and the derived mip count agree with the pyramid.
+        let vp_width = graph.viewport_width();
+        let vp_height = graph.viewport_height();
 
         // Pass 1: Upload instance data from CPU to GPU storage buffer.
         graph.add_compute_pass("upload_instances", |b| {
@@ -230,10 +272,6 @@ impl RenderFeature for GpuCullFeature {
             }
 
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                // Frustum-only variant. HiZ occlusion is a separate task; the
-                // `has_hiz` dependency is declared above but not yet consumed.
-                let _ = has_hiz;
-
                 // Resolve the graph-allocated buffers. A missing resource means
                 // the graph was built without this pass's outputs, in which case
                 // there is nothing to dispatch.
@@ -250,6 +288,15 @@ impl RenderFeature for GpuCullFeature {
                 ) else {
                     return;
                 };
+
+                // The HiZ occlusion path is active only when the dependency was
+                // declared at build time AND the pyramid buffer is resolvable.
+                let hiz_buffer = if has_hiz {
+                    resolve("hiz_pyramid")
+                } else {
+                    None
+                };
+                let use_hiz = hiz_buffer.is_some();
 
                 let device = res.gpu.device();
                 let queue = res.gpu.queue();
@@ -285,12 +332,19 @@ impl RenderFeature for GpuCullFeature {
                 for (i, plane) in frustum.planes.iter().enumerate() {
                     frustum_planes[i] = plane.to_array();
                 }
+                // viewport_size must be the base dims the pyramid was built
+                // from (sample_hiz derives its per-mip offsets from these), and
+                // hiz_mip_count must not exceed the pyramid's actual level count
+                // (the shader clamps the selected mip to hiz_mip_count - 1).
+                let hiz_mip_count = hiz_buffer
+                    .map(|b| hiz_mip_count_from_buffer(vp_width, vp_height, b.size()))
+                    .unwrap_or(0);
                 let params = CullParamsGpu {
                     frustum_planes,
                     view_proj: view_proj.to_cols_array(),
-                    viewport_size: [1.0, 1.0],
+                    viewport_size: [vp_width as f32, vp_height as f32],
                     instance_count,
-                    hiz_mip_count: 0,
+                    hiz_mip_count,
                 };
                 let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("gpu_cull_params"),
@@ -298,74 +352,98 @@ impl RenderFeature for GpuCullFeature {
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
 
+                // Bindings 0-3 are always present; binding 4 (the HiZ pyramid,
+                // read-only storage) is added only on the HiZ path so the
+                // frustum-only layout stays byte-for-byte unchanged and matches
+                // the shader variant compiled without HAS_HIZ.
+                let mut layout_entries = vec![
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ];
+                if use_hiz {
+                    layout_entries.push(wgpu::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    });
+                }
                 let bind_group_layout =
                     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                         label: Some("gpu_cull_bgl"),
-                        entries: &[
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 0,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Uniform,
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 1,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 2,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: false },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 3,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: false },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                        ],
+                        entries: &layout_entries,
                     });
 
+                let mut bind_entries = vec![
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: params_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: instance_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: indirect_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: visible_buffer.as_entire_binding(),
+                    },
+                ];
+                if let Some(hiz) = hiz_buffer {
+                    bind_entries.push(wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: hiz.as_entire_binding(),
+                    });
+                }
                 let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("gpu_cull_bg"),
                     layout: &bind_group_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: params_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: instance_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: indirect_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: visible_buffer.as_entire_binding(),
-                        },
-                    ],
+                    entries: &bind_entries,
                 });
 
                 let pipeline_layout =
@@ -375,7 +453,7 @@ impl RenderFeature for GpuCullFeature {
                         push_constant_ranges: &[],
                     });
 
-                let shader_source = cull_shader_source();
+                let shader_source = cull_shader_source(use_hiz);
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("gpu_cull_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_source.into()),
