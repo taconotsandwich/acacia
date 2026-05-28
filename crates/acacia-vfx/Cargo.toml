@@ -25,3 +25,5 @@ toml = { workspace = true }
 # Parse-only WGSL validation in tests (no GPU device required). Pinned to the
 # same major as the workspace `wgpu = "24"`, which re-exports this exact naga.
 naga = { version = "24", features = ["wgsl-in"] }
+# PNG artifact output for the GPU render-to-texture test (human inspection).
+image = { workspace = true }
