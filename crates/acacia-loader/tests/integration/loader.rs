@@ -29,6 +29,7 @@ fn sample_mesh() -> Mesh {
             max: [1.0, 1.0, 0.0],
         },
         vertex_format: VertexFormat::PositionNormalUv,
+        lods: Vec::new(),
     }
 }
 

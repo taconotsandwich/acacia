@@ -108,6 +108,7 @@ fn facing_quad(half: f32) -> Mesh {
             max: [half, half, 0.0],
         },
         vertex_format: VertexFormat::PositionNormalUv,
+        lods: Vec::new(),
     }
 }
 

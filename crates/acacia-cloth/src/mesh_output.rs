@@ -437,6 +437,7 @@ mod tests {
                 max: [0.0, 0.0, 0.0],
             },
             vertex_format: VertexFormat::Position,
+            lods: Vec::new(),
         };
 
         let bytes = build_cloth_vertex_bytes(&[[1.0, 2.0, 3.0]], &mesh).unwrap();
@@ -492,6 +493,7 @@ mod tests {
                 max: [0.0, 0.0, 0.0],
             },
             vertex_format: VertexFormat::PositionNormalUv,
+            lods: Vec::new(),
         }
     }
 }

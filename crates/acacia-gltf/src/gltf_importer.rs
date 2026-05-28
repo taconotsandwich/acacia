@@ -2,7 +2,9 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
-use acacia_mesh::{encode_mesh, generate_tangents, BoundingBox, Mesh, VertexFormat};
+use acacia_mesh::{
+    encode_mesh, generate_lods, generate_tangents, BoundingBox, LodGenConfig, Mesh, VertexFormat,
+};
 
 pub struct GltfImporter;
 
@@ -16,7 +18,16 @@ impl Importer for GltfImporter {
         let (document, buffers, _images) = gltf::import(source)
             .map_err(|e| AssetRegistryError::Import(format!("glTF import error: {e}")))?;
 
-        let mesh_data = extract_first_mesh(&document, &buffers)?;
+        let mut mesh_data = extract_first_mesh(&document, &buffers)?;
+
+        // Generate decimated LOD levels at import time and persist them in the
+        // mesh asset. Generation is gated on the (default-enabled) config, so it
+        // can be turned off; meshes too coarse to simplify yield no levels.
+        let lod_config = LodGenConfig::default();
+        if lod_config.enabled {
+            let group = generate_lods(&mesh_data, &lod_config);
+            mesh_data.lods = group.levels;
+        }
 
         let encoded = encode_mesh(&mesh_data);
 
@@ -124,6 +135,7 @@ fn extract_first_mesh(
         indices,
         bounds: BoundingBox { min, max },
         vertex_format,
+        lods: Vec::new(),
     })
 }
 
@@ -229,6 +241,93 @@ mod tests {
         glb
     }
 
+    // Build a GLB containing an N x N tessellated plane (in the XZ plane).
+    // Produces (n+1)^2 vertices and n*n*2 triangles, enough geometry for the
+    // simplifier to generate LOD levels. Indices are u16 (fits while
+    // (n+1)^2 <= 65536).
+    //
+    // Binary buffer layout:
+    //   [indices as u16 LE]            (n*n*6 * 2 bytes)
+    //   [padding to 4-byte alignment]
+    //   [positions as f32 LE]          ((n+1)^2 * 3 * 4 bytes)
+    fn build_grid_glb(n: usize) -> Vec<u8> {
+        let stride = n + 1;
+        let vertex_count = stride * stride;
+
+        // positions
+        let mut positions: Vec<[f32; 3]> = Vec::with_capacity(vertex_count);
+        for z in 0..=n {
+            for x in 0..=n {
+                positions.push([x as f32 / n as f32, 0.0, z as f32 / n as f32]);
+            }
+        }
+
+        // indices (two triangles per cell)
+        let mut indices: Vec<u16> = Vec::with_capacity(n * n * 6);
+        for z in 0..n {
+            for x in 0..n {
+                let i0 = (z * stride + x) as u16;
+                let i1 = (z * stride + x + 1) as u16;
+                let i2 = ((z + 1) * stride + x) as u16;
+                let i3 = ((z + 1) * stride + x + 1) as u16;
+                indices.extend_from_slice(&[i0, i2, i1, i1, i2, i3]);
+            }
+        }
+
+        let mut bin: Vec<u8> = Vec::new();
+        for idx in &indices {
+            bin.extend_from_slice(&idx.to_le_bytes());
+        }
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let positions_offset = bin.len();
+        for p in &positions {
+            for f in p {
+                bin.extend_from_slice(&f.to_le_bytes());
+            }
+        }
+
+        let indices_byte_len = indices.len() * 2;
+        let positions_byte_len = positions.len() * 12;
+        let bin_len = bin.len() as u32;
+        let index_count = indices.len();
+
+        let json_str = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":1}},"indices":0}}]}}],"bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":{indices_byte_len}}},{{"buffer":0,"byteOffset":{positions_offset},"byteLength":{positions_byte_len}}}],"accessors":[{{"bufferView":0,"componentType":5123,"type":"SCALAR","count":{index_count}}},{{"bufferView":1,"componentType":5126,"type":"VEC3","count":{vertex_count},"min":[0.0,0.0,0.0],"max":[1.0,0.0,1.0]}}],"buffers":[{{"byteLength":{bin_len}}}]}}"#
+        );
+
+        let json_bytes = json_str.as_bytes();
+        let json_padded_len = (json_bytes.len() + 3) & !3;
+        let mut json_chunk: Vec<u8> = json_bytes.to_vec();
+        while json_chunk.len() < json_padded_len {
+            json_chunk.push(0x20);
+        }
+
+        let bin_padded_len = (bin.len() + 3) & !3;
+        let mut bin_chunk = bin.clone();
+        while bin_chunk.len() < bin_padded_len {
+            bin_chunk.push(0x00);
+        }
+
+        let total_len = 12 + 8 + json_padded_len + 8 + bin_padded_len;
+
+        let mut glb: Vec<u8> = Vec::with_capacity(total_len);
+        glb.extend_from_slice(b"glTF");
+        glb.extend_from_slice(&2u32.to_le_bytes());
+        glb.extend_from_slice(&(total_len as u32).to_le_bytes());
+
+        glb.extend_from_slice(&(json_padded_len as u32).to_le_bytes());
+        glb.extend_from_slice(&0x4E4F534Au32.to_le_bytes());
+        glb.extend_from_slice(&json_chunk);
+
+        glb.extend_from_slice(&(bin_padded_len as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin_chunk);
+
+        glb
+    }
+
     fn make_temp_dir(suffix: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!(
             "acacia-gltf-test-{}-{}",
@@ -292,6 +391,70 @@ mod tests {
         assert_eq!(mesh.bounds.min, [0.0, 0.0, 0.0]);
         assert_eq!(mesh.bounds.max, [1.0, 1.0, 0.0]);
         assert_eq!(mesh.vertex_format, VertexFormat::Position);
+
+        fs::remove_dir_all(&test_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn gltf_importer_generates_lods_for_dense_mesh() {
+        let test_dir = make_temp_dir("grid");
+        let cache_dir = make_temp_dir("grid-cache");
+        fs::create_dir_all(&test_dir).unwrap();
+
+        let glb_path = test_dir.join("grid.glb");
+        // 16 x 16 grid -> 289 vertices, 512 triangles.
+        let glb_bytes = build_grid_glb(16);
+        fs::write(&glb_path, &glb_bytes).unwrap();
+
+        let asset_id = AssetId::new();
+        let mut ctx = ImportContext::new(
+            asset_id,
+            glb_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let importer = GltfImporter;
+        let result = importer.import(&mut ctx).expect("import should succeed");
+
+        let encoded = fs::read(&result.output_path).unwrap();
+        let loader = acacia_mesh::MeshLoader;
+        use acacia_loader::{AssetLoader, LoadContext};
+        let mut load_ctx = LoadContext::new(asset_id);
+        let mesh = loader
+            .load(&encoded, &mut load_ctx)
+            .expect("mesh must decode");
+
+        let base_tris = mesh.indices.len() / 3;
+        assert_eq!(base_tris, 512, "grid base triangle count");
+        assert!(
+            !mesh.lods.is_empty(),
+            "dense imported mesh must carry generated LODs"
+        );
+
+        // Strictly decreasing, non-degenerate, in-range levels.
+        let mut prev_tris = base_tris;
+        for (i, level) in mesh.lods.iter().enumerate() {
+            let tris = level.mesh.indices.len() / 3;
+            assert!(tris > 0, "level {i} must have triangles");
+            assert!(
+                tris < prev_tris,
+                "level {i} triangles {tris} must be < previous {prev_tris}"
+            );
+            prev_tris = tris;
+
+            let verts = level.mesh.positions.len() as u32;
+            assert!(verts > 0, "level {i} must have vertices");
+            for &idx in &level.mesh.indices {
+                assert!(idx < verts, "level {i} index {idx} out of range");
+            }
+            for p in &level.mesh.positions {
+                for c in p {
+                    assert!(c.is_finite(), "level {i} non-finite position");
+                }
+            }
+            assert!(level.mesh.lods.is_empty(), "levels must not nest LODs");
+        }
 
         fs::remove_dir_all(&test_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();

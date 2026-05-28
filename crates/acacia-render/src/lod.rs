@@ -456,6 +456,7 @@ mod tests {
                     min: [-1.0, -1.0, -1.0],
                     max: [1.0, 1.0, 1.0],
                 },
+                lods: Vec::new(),
             };
             let handle = Handle::new(AssetId::new());
             handle.set_loading();
@@ -578,6 +579,7 @@ mod tests {
             indices: Vec::new(),
             vertex_format: VertexFormat::Position,
             bounds: BoundingBox { min, max },
+            lods: Vec::new(),
         };
         let handle = Handle::new(AssetId::new());
         handle.set_loading();

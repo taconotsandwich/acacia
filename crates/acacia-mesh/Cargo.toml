@@ -10,3 +10,4 @@ acacia-app = { path = "../acacia-app" }
 bytemuck.workspace = true
 serde.workspace = true
 wgpu.workspace = true
+meshopt.workspace = true

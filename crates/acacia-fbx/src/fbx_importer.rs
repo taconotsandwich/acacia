@@ -1307,6 +1307,7 @@ fn extract_mesh_geometry(
                 indices: deduped.indices,
                 bounds: BoundingBox { min, max },
                 vertex_format,
+                lods: Vec::new(),
             },
             vertex_control_points: deduped.control_points,
         });

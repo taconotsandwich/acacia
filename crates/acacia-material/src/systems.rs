@@ -2108,6 +2108,7 @@ mod tests {
                 max: [0.0, 0.0, 0.0],
             },
             vertex_format: VertexFormat::Position,
+            lods: Vec::new(),
         };
         let handle = Handle::new(AssetId::new());
         handle.set_loading();

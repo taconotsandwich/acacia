@@ -108,6 +108,7 @@ pub fn cube_mesh() -> Mesh {
             max: [s, s, s],
         },
         vertex_format: VertexFormat::PositionNormalUv,
+        lods: Vec::new(),
     }
 }
 
@@ -178,6 +179,7 @@ pub fn sphere_mesh(sectors: u32, rings: u32) -> Mesh {
             max: [radius, radius, radius],
         },
         vertex_format: VertexFormat::PositionNormalUv,
+        lods: Vec::new(),
     }
 }
 
@@ -209,6 +211,7 @@ pub fn plane_mesh() -> Mesh {
             max: [s, 0.0, s],
         },
         vertex_format: VertexFormat::PositionNormalUv,
+        lods: Vec::new(),
     }
 }
 
@@ -378,6 +381,7 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
             max: [radius, max_y, radius],
         },
         vertex_format: VertexFormat::PositionNormalUv,
+        lods: Vec::new(),
     }
 }
 
