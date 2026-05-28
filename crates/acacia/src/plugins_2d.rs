@@ -20,6 +20,11 @@
 //! - `SpriteRenderPlugin` — registers the GPU sprite render feature into the
 //!   active `RenderPipeline` resource. Added after tilemap rendering so
 //!   sprites composite over map layers when both write the same 2D target.
+//! - `VfxPlugin` — registers the particle emitter components + CPU simulation.
+//! - `VfxRenderPlugin` — registers the CPU particle billboard render feature
+//!   into the active `RenderPipeline` resource (no-op when absent). Added
+//!   alongside the sprite render plugin so particle effects are active by
+//!   default. Coexists with the legacy `acacia-render` particle prototype.
 //!
 //! `Light2DPlugin` is **intentionally excluded**: 2D lighting is an opt-in
 //! plugin that games include only when they need it.
@@ -35,6 +40,10 @@ impl PluginGroup for Plugins2D {
         app.add_plugin(acacia_tilemap::TilemapPlugin);
         app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
         app.add_plugin(acacia_sprite::SpriteRenderPlugin);
+        // CPU particle VFX: simulation foundation + billboard renderer. The
+        // render plugin is a no-op without a RenderPipeline (headless/server).
+        app.add_plugin(acacia_vfx::VfxPlugin);
+        app.add_plugin(acacia_vfx::VfxRenderPlugin);
         // Light2DPlugin intentionally NOT included — opt-in per spec.
     }
 }

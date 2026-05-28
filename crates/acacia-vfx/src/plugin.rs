@@ -27,10 +27,12 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
 use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
 use crate::events::ParticleDeathEvent;
+use crate::render::{register_vfx_render_systems, VfxBillboardFeature};
 use crate::simulate::{particle_simulate_2d, particle_simulate_3d, vfx_budget_begin_frame};
 
 /// System-set label for the particle simulation systems within `Update`.
@@ -88,6 +90,41 @@ impl Plugin for VfxPlugin {
         // The budget reset must run before the simulate systems draw it down.
         app.schedule
             .configure_set_order(Phase::Update, PARTICLE_BUDGET_SET, PARTICLE_SIMULATE_SET);
+    }
+}
+
+/// Plugin that wires the CPU particle *rendering* path into the engine.
+///
+/// Mirrors `acacia_sprite::SpriteRenderPlugin`: it adds
+/// [`VfxBillboardFeature`](crate::render::VfxBillboardFeature) to the active
+/// [`RenderPipeline`] resource (if present) and registers the lazy-init + per-
+/// frame prep systems that build the cached GPU resources, view uniform, and
+/// per-emitter instance buffers. All of these are no-ops when their
+/// prerequisites are missing (no `RenderPipeline`, no `GpuDevice`), so the
+/// plugin is safe to bundle into headless / server builds unconditionally.
+///
+/// Kept separate from [`VfxPlugin`] (the data + simulation foundation) so a
+/// headless build can bundle only [`VfxPlugin`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct VfxRenderPlugin;
+
+impl VfxRenderPlugin {
+    /// Create a new [`VfxRenderPlugin`].
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Plugin for VfxRenderPlugin {
+    fn build(&self, app: &mut App) {
+        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+            pipeline.add_feature(Box::new(VfxBillboardFeature::new()));
+        } else {
+            tracing::warn!(
+                "VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered"
+            );
+        }
+        register_vfx_render_systems(app);
     }
 }
 

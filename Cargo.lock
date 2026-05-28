@@ -39,6 +39,7 @@ dependencies = [
  "acacia-render",
  "acacia-sprite",
  "acacia-tilemap",
+ "acacia-vfx",
  "acacia-window",
  "glam 0.30.10",
  "uuid",
@@ -1071,13 +1072,21 @@ dependencies = [
 name = "acacia-vfx"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-render",
+ "bytemuck",
  "glam 0.30.10",
  "proptest",
  "serde",
  "serde_json",
+ "toml",
+ "tracing",
+ "wgpu",
 ]
 
 [[package]]

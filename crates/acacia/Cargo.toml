@@ -17,6 +17,7 @@ acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
+acacia-vfx = { path = "../acacia-vfx" }
 acacia-window = { path = "../acacia-window" }
 
 [dev-dependencies]

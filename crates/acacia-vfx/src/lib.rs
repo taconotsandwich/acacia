@@ -6,10 +6,12 @@ pub mod curve;
 pub mod effect;
 pub mod emitter;
 pub mod events;
+pub mod instance;
 pub mod kill;
 pub mod lod;
 pub mod modifier;
 pub mod plugin;
+pub mod render;
 pub mod rng;
 pub mod shape;
 pub mod simulate;
@@ -29,10 +31,15 @@ pub use emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitte
 pub use events::{
     CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent, ParticleDeathEvent,
 };
+pub use instance::{
+    build_instances, pack_color, uv_rect_for_frame, ParticleInstance3D, DEFAULT_PARTICLE_COLOR,
+    DEFAULT_PARTICLE_SIZE, FULL_UV_RECT,
+};
 pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
 pub use lod::{lod_spawn_scale, LodConfig};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
-pub use plugin::{VfxPlugin, PARTICLE_SIMULATE_SET};
+pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
+pub use render::{VfxBillboardFeature, VfxRenderResources};
 pub use rng::Rng;
 pub use shape::{EmitterShape2D, EmitterShape3D, MeshSampleData};
 pub use simulate::{
