@@ -131,6 +131,18 @@ internal static class NativeLibraryResolver
         }
     }
 
+    // Looks up the absolute dylib path registered for a plugin via
+    // `RegisterPluginLibrary`. Lets callers (e.g. `PluginError`) load the
+    // plugin cdylib directly to read its thread-local error symbol without
+    // going through the `[DllImport]` resolver.
+    internal static bool TryGetPluginPath(string name, out string? path)
+    {
+        lock (Gate)
+        {
+            return PluginLibraryMap.TryGetValue(name, out path);
+        }
+    }
+
     private static IntPtr Resolve(string libraryName, DllImportSearchPath? searchPath)
     {
         // W7: network FFI ships as its own cdylib (`libacacia_net.so` /
