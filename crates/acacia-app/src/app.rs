@@ -197,6 +197,37 @@ impl App {
         }
     }
 
+    /// Register a RELEASE static-linked native plugin with the scripting host.
+    ///
+    /// In release builds the CLI compiles each native plugin as a `staticlib`
+    /// and force-links it into the host executable, so there is no dylib to
+    /// load or canonicalize. Instead we register the plugin under the `@main`
+    /// sentinel path: the C# DllImport resolver maps that to
+    /// `NativeLibrary.GetMainProgramHandle()`, resolving the plugin's symbols
+    /// straight out of the host process. No-op if no notifier/hook is
+    /// registered.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn register_static_native_plugin(&self, name: &str) {
+        let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
+            return;
+        };
+        let Some(register) = notifier.register else {
+            return;
+        };
+        let path = "@main";
+        // SAFETY: `register` is a valid C-ABI hook supplied by the runtime. The
+        // managed callee copies the UTF-8 bytes during the call, so the `name`
+        // and `path` pointers remain valid for the entire call.
+        unsafe {
+            register(
+                name.as_ptr(),
+                name.len() as i32,
+                path.as_ptr(),
+                path.len() as i32,
+            );
+        }
+    }
+
     /// Notify the scripting host that a plugin library is no longer resolvable.
     /// No-op if no notifier/hook is registered.
     #[cfg(not(target_arch = "wasm32"))]

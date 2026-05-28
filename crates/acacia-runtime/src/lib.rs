@@ -533,6 +533,10 @@ fn boot_project(app: &mut App) {
     // Load native C-ABI plugin dylibs after the scripting host wired the
     // `PluginLibraryNotifier`, so each load notifies the C# DllImport resolver.
     load_native_plugins(app, &data_dir, &config.native_plugins);
+    // RELEASE static linking: plugins force-linked into the host executable
+    // have no dylib to load -- register them with the C# resolver under the
+    // `@main` sentinel so `[DllImport("plugin")]` resolves to this process.
+    register_static_native_plugins(app, &config.static_native_plugins);
     // Pre-populate DataBridge with every .acaciadata before scripts run so
     // Assets.Load<T : AcaciaData> from inside Update short-circuits at
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
@@ -571,6 +575,14 @@ struct RuntimeConfig {
     persistence_integrity: String,
     #[serde(default)]
     persistence_secret_key_env: Option<String>,
+    /// RELEASE static-linked native plugin names. In release builds the CLI
+    /// compiles each native plugin as a `staticlib` and force-links it into the
+    /// host executable instead of shipping a dylib, so these have no path:
+    /// they are registered with the C# DllImport resolver under the `@main`
+    /// sentinel. Populated by the CLI from `acacia.toml`'s `[native_plugins]`
+    /// on release builds; empty for dev builds.
+    #[serde(default)]
+    static_native_plugins: Vec<String>,
     /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
     /// Each value is a data-dir-relative path to the compiled dylib. Populated
     /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
@@ -591,6 +603,7 @@ impl Default for RuntimeConfig {
             persistence_encryption: default_persistence_encryption(),
             persistence_integrity: default_persistence_integrity(),
             persistence_secret_key_env: None,
+            static_native_plugins: Vec::new(),
             native_plugins: std::collections::HashMap::new(),
         }
     }
@@ -847,6 +860,20 @@ fn load_native_plugins(
     if let Some(watcher) = watcher {
         app.world
             .insert_resource(acacia_app::app::DylibWatcher(watcher));
+    }
+}
+
+/// Register RELEASE static-linked native plugins with the scripting host.
+///
+/// Unlike `load_native_plugins`, there is nothing to `dlopen`: the plugin
+/// archives were force-linked into the host executable by the CLI, so each
+/// name is registered under the `@main` sentinel and resolved out of the host
+/// process by the C# DllImport resolver.
+#[cfg(not(target_arch = "wasm32"))]
+fn register_static_native_plugins(app: &App, names: &[String]) {
+    for name in names {
+        app.register_static_native_plugin(name);
+        tracing::info!("registered static native plugin '{name}'");
     }
 }
 

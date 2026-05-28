@@ -28,6 +28,15 @@ pub struct BuildContext {
     /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
     /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
     pub native_plugin_outputs: std::collections::HashMap<String, String>,
+    /// RELEASE static linking (the design notes): absolute paths to the
+    /// `staticlib` archives produced by `step_build_native_plugins` in release
+    /// builds. Passed to the runtime link via `ACACIA_PLUGIN_STATICLIBS` so the
+    /// archives are force-loaded into the host executable. Empty for dev.
+    pub native_plugin_staticlibs: Vec<PathBuf>,
+    /// RELEASE static linking: names (the `[native_plugins]` keys) of the
+    /// statically linked plugins, written to `RuntimeManifest::static_native_plugins`
+    /// so the runtime registers them with the C# resolver under `@main`.
+    pub native_plugin_statics: Vec<String>,
 }
 
 impl BuildContext {
@@ -64,6 +73,8 @@ impl BuildContext {
             package_dirs: Vec::new(),
             headless,
             native_plugin_outputs: std::collections::HashMap::new(),
+            native_plugin_staticlibs: Vec::new(),
+            native_plugin_statics: Vec::new(),
         })
     }
 }
@@ -357,6 +368,13 @@ struct RuntimeManifest {
     /// the default `x + y` formula.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     isometric_angle: Option<f32>,
+    /// RELEASE static linking (the design notes): names of native plugins
+    /// force-linked into the host executable. The runtime registers each with
+    /// the C# DllImport resolver under the `@main` sentinel. Empty for dev
+    /// builds (which use the `native_plugins` dylib map instead). Listed before
+    /// the `native_plugins` table so the table stays last in the TOML.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    static_native_plugins: Vec<String>,
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     native_plugins: std::collections::HashMap<String, String>,
 }
@@ -374,10 +392,35 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
         ctx.profile.cargo_profile()
     };
 
+    // RELEASE static linking (the design notes "Release Builds: Static Linking"):
+    // in release builds each plugin is compiled as a `staticlib` and force-linked
+    // into the host executable by `step_compile_runtime` + the runtime build
+    // script, rather than shipped as a dylib and loaded at boot. DEV builds keep
+    // the cdylib + copy-to-`data/plugins/` + dynamic-load path unchanged.
+    let release = ctx.profile.cargo_profile() == "release";
+    let target_triple = ctx.target.rust_target();
+
+    // Static linking force-retains a single shared `_acacia_manifest` anchor, so
+    // it can only pull ONE plugin's objects into the host binary (the C-ABI flat
+    // namespace also means cross-plugin symbol collisions). With more than one
+    // plugin, fall back to dynamic dylib loading, which has no such constraint
+    // (each plugin is an independent library).
+    let use_static = release && ctx.manifest.native_plugins.len() == 1;
+    if release && !use_static {
+        eprintln!(
+            "  note: static linking supports a single native plugin; {} declared, loading dynamically",
+            ctx.manifest.native_plugins.len()
+        );
+    }
+
     let plugins_out = ctx.build_dir.join("data").join("plugins");
-    std::fs::create_dir_all(&plugins_out)?;
+    if !use_static {
+        std::fs::create_dir_all(&plugins_out)?;
+    }
 
     let mut outputs = std::collections::HashMap::new();
+    let mut staticlibs = Vec::new();
+    let mut statics = Vec::new();
     for (key, dep) in &ctx.manifest.native_plugins {
         let crate_dir = ctx.project_dir.join(&dep.path);
 
@@ -396,13 +439,38 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
             })?;
 
         let mut command = std::process::Command::new("cargo");
-        command.arg("build").current_dir(&crate_dir);
-        if ctx.profile.cargo_profile() == "release" {
-            command.arg("--release");
+        if use_static {
+            // `cargo rustc --crate-type staticlib` overrides the crate's
+            // declared `[lib] crate-type` for this build. Pass `--target` so
+            // the archive matches the runtime's target (cargo then nests the
+            // output under the triple, i.e. `target/<triple>/release/`).
+            //
+            // `-C codegen-units=1` co-locates ALL of the plugin's `#[no_mangle]`
+            // exports in a single object alongside `_acacia_manifest`. The
+            // runtime build script force-retains that one entry symbol (`-u`),
+            // which then pulls in every export; with >1 codegen unit rustc could
+            // scatter exports across objects and `-u` would miss the ones not
+            // referenced from the manifest's object. See
+            // `acacia-runtime/build.rs` `link_static_native_plugins`.
+            command
+                .arg("rustc")
+                .arg("--release")
+                .arg("--target")
+                .arg(target_triple)
+                .arg("--crate-type")
+                .arg("staticlib")
+                .arg("--")
+                .arg("-Ccodegen-units=1")
+                .current_dir(&crate_dir);
+        } else {
+            command.arg("build").current_dir(&crate_dir);
+            if release {
+                command.arg("--release");
+            }
         }
         let output = command.output().map_err(|e| {
             CliError::Other(format!(
-                "native plugin '{key}': failed to run cargo build: {e}"
+                "native plugin '{key}': failed to run cargo: {e}"
             ))
         })?;
         if !output.status.success() {
@@ -412,20 +480,53 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
             )));
         }
 
-        let src = acacia_dylib::dylib_output_path(&crate_dir, pkg_name, profile_subdir);
-        let filename = acacia_dylib::dylib_filename(pkg_name);
-        std::fs::copy(&src, plugins_out.join(&filename)).map_err(|e| {
-            CliError::Other(format!(
-                "native plugin '{key}': failed to copy {} -> plugins/{filename}: {e}",
-                src.display()
-            ))
-        })?;
-        outputs.insert(key.clone(), format!("plugins/{filename}"));
-        eprintln!("  built native plugin '{key}' -> plugins/{filename}");
+        if use_static {
+            let filename = staticlib_filename(pkg_name);
+            let archive = crate_dir
+                .join("target")
+                .join(target_triple)
+                .join("release")
+                .join(&filename);
+            if !archive.exists() {
+                return Err(CliError::Other(format!(
+                    "native plugin '{key}': expected staticlib at {} after build",
+                    archive.display()
+                )));
+            }
+            let abs = std::fs::canonicalize(&archive).unwrap_or(archive);
+            staticlibs.push(abs);
+            statics.push(key.clone());
+            eprintln!("  built native plugin '{key}' as staticlib ({filename})");
+        } else {
+            let src = acacia_dylib::dylib_output_path(&crate_dir, pkg_name, profile_subdir);
+            let filename = acacia_dylib::dylib_filename(pkg_name);
+            std::fs::copy(&src, plugins_out.join(&filename)).map_err(|e| {
+                CliError::Other(format!(
+                    "native plugin '{key}': failed to copy {} -> plugins/{filename}: {e}",
+                    src.display()
+                ))
+            })?;
+            outputs.insert(key.clone(), format!("plugins/{filename}"));
+            eprintln!("  built native plugin '{key}' -> plugins/{filename}");
+        }
     }
 
     ctx.native_plugin_outputs = outputs;
+    ctx.native_plugin_staticlibs = staticlibs;
+    ctx.native_plugin_statics = statics;
     Ok(())
+}
+
+/// Platform-specific filename of a Rust `staticlib` archive for `crate_name`.
+/// `cargo rustc --crate-type staticlib` writes `lib<name>.a` on Unix and
+/// `<name>.lib` on Windows (MSVC), with `-` replaced by `_` in the crate name.
+fn staticlib_filename(crate_name: &str) -> String {
+    let lib_name = crate_name.replace('-', "_");
+    if cfg!(target_os = "windows") {
+        format!("{lib_name}.lib")
+    } else {
+        format!("lib{lib_name}.a")
+    }
 }
 
 fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
@@ -476,6 +577,7 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
         persistence_secret_key_env,
         plugins: ctx.manifest.plugins.resolved(),
         isometric_angle: ctx.manifest.rendering_2d.isometric_angle,
+        static_native_plugins: ctx.native_plugin_statics.clone(),
         native_plugins: ctx.native_plugin_outputs.clone(),
     };
     let toml = toml::to_string_pretty(&manifest)
@@ -1423,6 +1525,15 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     // `#[cfg(not(feature = "server"))]`.
     if ctx.headless {
         command.arg("--features").arg("server");
+    }
+    // RELEASE static linking (the design notes): hand the native-plugin staticlib
+    // archives to `acacia-runtime/build.rs`, which force-loads each whole
+    // archive into the host bin so the plugin's symbols land in the executable.
+    // The list is empty for dev builds (plugins load dynamically there).
+    if !ctx.native_plugin_staticlibs.is_empty() {
+        let joined = std::env::join_paths(&ctx.native_plugin_staticlibs)
+            .map_err(|e| CliError::Other(format!("failed to join plugin staticlib paths: {e}")))?;
+        command.env("ACACIA_PLUGIN_STATICLIBS", joined.to_string_lossy().to_string());
     }
     configure_runtime_build_env(ctx.target, &mut command)?;
 
@@ -3040,8 +3151,43 @@ version = "0.1.0"
             persistence_secret_key_env: None,
             plugins: Vec::new(),
             isometric_angle: None,
+            static_native_plugins: Vec::new(),
             native_plugins,
         }
+    }
+
+    #[test]
+    fn runtime_manifest_serialises_static_native_plugins() {
+        let mut manifest = runtime_manifest_with_native_plugins(std::collections::HashMap::new());
+        manifest.static_native_plugins = vec!["pathfinding".to_string(), "physics".to_string()];
+
+        let toml = toml::to_string_pretty(&manifest).unwrap();
+        assert!(
+            toml.contains("static_native_plugins = [")
+                && toml.contains("\"pathfinding\"")
+                && toml.contains("\"physics\""),
+            "runtime.toml should list static_native_plugins, got:\n{toml}"
+        );
+
+        let round_tripped: RuntimeManifest = toml::from_str(&toml).unwrap();
+        assert_eq!(
+            round_tripped.static_native_plugins,
+            vec!["pathfinding".to_string(), "physics".to_string()]
+        );
+    }
+
+    #[test]
+    fn runtime_manifest_omits_empty_static_native_plugins() {
+        let manifest = runtime_manifest_with_native_plugins(std::collections::HashMap::new());
+
+        let toml = toml::to_string_pretty(&manifest).unwrap();
+        assert!(
+            !toml.contains("static_native_plugins"),
+            "empty static_native_plugins should be skipped, got:\n{toml}"
+        );
+
+        let round_tripped: RuntimeManifest = toml::from_str(&toml).unwrap();
+        assert!(round_tripped.static_native_plugins.is_empty());
     }
 
     #[test]
