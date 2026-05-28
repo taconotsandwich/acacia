@@ -26,6 +26,37 @@ impl std::ops::DerefMut for DylibRegistry {
 pub struct DylibWatcher(pub acacia_dylib::LibWatcher);
 impl Resource for DylibWatcher {}
 
+/// C-ABI hook invoked when a native plugin library is registered.
+///
+/// Arguments are `(name_ptr, name_len, path_ptr, path_len)` as raw UTF-8 byte
+/// slices. The managed callee copies the bytes during the call, so the pointers
+/// only need to remain valid for the duration of the call.
+///
+/// Structurally identical to `acacia-scripting`'s `RegisterPluginLibraryFn` so
+/// the runtime can assign the scripting host's pointer directly without a cast.
+#[cfg(not(target_arch = "wasm32"))]
+pub type PluginRegisterFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
+
+/// C-ABI hook invoked when a native plugin library is unregistered.
+///
+/// Arguments are `(name_ptr, name_len)` as a raw UTF-8 byte slice. Structurally
+/// identical to `acacia-scripting`'s `UnregisterPluginLibraryFn`.
+#[cfg(not(target_arch = "wasm32"))]
+pub type PluginUnregisterFn = unsafe extern "C" fn(*const u8, i32);
+
+/// Seam connecting native dylib (un)loading to the scripting host's DllImport
+/// resolver. `acacia-app` does not depend on `acacia-scripting`, so the hooks
+/// are stored as plain C-ABI function pointers. The runtime (which depends on
+/// both crates) wires the scripting host's pointers into this resource.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub struct PluginLibraryNotifier {
+    pub register: Option<PluginRegisterFn>,
+    pub unregister: Option<PluginUnregisterFn>,
+}
+#[cfg(not(target_arch = "wasm32"))]
+impl Resource for PluginLibraryNotifier {}
+
 /// The root engine object. Owns the World and Schedule, provides a builder
 /// API for adding plugins, systems, resources, and events.
 pub struct App {
@@ -118,9 +149,70 @@ impl App {
             self.world
                 .insert_resource(DylibRegistry(acacia_dylib::FunctionRegistry::new()));
         }
+        let name = {
+            let registry = self.world.resource_mut::<DylibRegistry>();
+            registry.load(path)?.name.clone()
+        };
+        self.notify_plugin_registered(&name, path);
+        Ok(name)
+    }
+
+    /// Unload a native plugin dylib by name and notify the scripting host so it
+    /// stops resolving symbols against it before the handle is closed.
+    ///
+    /// No-op (returns `Ok`) if no `DylibRegistry` resource is present.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn unload_native_plugin(&mut self, name: &str) -> Result<(), acacia_dylib::DylibError> {
+        self.notify_plugin_unregistered(name);
+        if self.world.get_resource::<DylibRegistry>().is_none() {
+            return Ok(());
+        }
         let registry = self.world.resource_mut::<DylibRegistry>();
-        let meta = registry.load(path)?;
-        Ok(meta.name.clone())
+        registry.unload(name)
+    }
+
+    /// Notify the scripting host that a plugin library is now resolvable at
+    /// `path`, passing the canonicalized absolute path so the C# DllImport
+    /// resolver can locate it. No-op if no notifier/hook is registered.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn notify_plugin_registered(&self, name: &str, path: &Path) {
+        let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
+            return;
+        };
+        let Some(register) = notifier.register else {
+            return;
+        };
+        let abs = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let abs_str = abs.to_string_lossy();
+        // SAFETY: `register` is a valid C-ABI hook supplied by the runtime. The
+        // managed callee copies the UTF-8 bytes during the call, so the `name`
+        // and `abs_str` pointers remain valid for the entire call.
+        unsafe {
+            register(
+                name.as_ptr(),
+                name.len() as i32,
+                abs_str.as_ptr(),
+                abs_str.len() as i32,
+            );
+        }
+    }
+
+    /// Notify the scripting host that a plugin library is no longer resolvable.
+    /// No-op if no notifier/hook is registered.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn notify_plugin_unregistered(&self, name: &str) {
+        let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
+            return;
+        };
+        let Some(unregister) = notifier.unregister else {
+            return;
+        };
+        // SAFETY: `unregister` is a valid C-ABI hook supplied by the runtime.
+        // The managed callee copies the UTF-8 bytes during the call, so the
+        // `name` pointer remains valid for the entire call.
+        unsafe {
+            unregister(name.as_ptr(), name.len() as i32);
+        }
     }
 
     /// Scan `[native_plugins]` entries from a project config and load each
@@ -175,6 +267,7 @@ impl App {
             Some(r) => &mut r.0 as *mut acacia_dylib::FunctionRegistry,
             None => return,
         };
+        let mut reloaded: Vec<(String, std::path::PathBuf)> = Vec::new();
         for event in events {
             // SAFETY: DylibWatcher and DylibRegistry are disjoint resources.
             let reg = unsafe { &mut *registry };
@@ -185,11 +278,17 @@ impl App {
                         meta.name,
                         meta.version
                     );
+                    reloaded.push((meta.name.clone(), event.path.clone()));
                 }
                 Err(e) => {
                     tracing::warn!("Failed to hot-reload '{}': {}", event.name, e);
                 }
             }
+        }
+        // Notify outside the raw-pointer/registry-borrow region to avoid
+        // conflicting borrows of `self`.
+        for (name, path) in reloaded {
+            self.notify_plugin_registered(&name, &path);
         }
     }
 
@@ -411,5 +510,101 @@ mod tests {
         // Schedule runs against the world
         schedule.run_once(&mut world);
         assert_eq!(world.resource::<Counter>().value, 20);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    mod plugin_notifier {
+        use std::path::Path;
+        use std::sync::Mutex;
+
+        use super::super::{App, PluginLibraryNotifier};
+
+        static REGISTER_LOG: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+        static UNREGISTER_LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+        // SAFETY: caller passes valid UTF-8 byte slices whose pointers live for
+        // the duration of the call (matches the real notifier contract).
+        unsafe extern "C" fn mock_register(
+            name_ptr: *const u8,
+            name_len: i32,
+            path_ptr: *const u8,
+            path_len: i32,
+        ) {
+            let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
+                .unwrap()
+                .to_string();
+            let path = std::str::from_utf8(std::slice::from_raw_parts(path_ptr, path_len as usize))
+                .unwrap()
+                .to_string();
+            REGISTER_LOG.lock().unwrap().push((name, path));
+        }
+
+        // SAFETY: see `mock_register`.
+        unsafe extern "C" fn mock_unregister(name_ptr: *const u8, name_len: i32) {
+            let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
+                .unwrap()
+                .to_string();
+            UNREGISTER_LOG.lock().unwrap().push(name);
+        }
+
+        #[test]
+        fn notify_registered_marshals_name_and_path() {
+            REGISTER_LOG.lock().unwrap().clear();
+
+            let mut app = App::new();
+            app.add_resource(PluginLibraryNotifier {
+                register: Some(mock_register),
+                unregister: Some(mock_unregister),
+            });
+
+            app.notify_plugin_registered("pathfinding", Path::new("/tmp/x"));
+
+            let log = REGISTER_LOG.lock().unwrap();
+            assert_eq!(log.len(), 1);
+            assert_eq!(log[0].0, "pathfinding");
+            // canonicalize of a nonexistent path falls back to the input.
+            assert!(
+                log[0].1.ends_with("/tmp/x"),
+                "expected path to end with input, got {:?}",
+                log[0].1
+            );
+        }
+
+        #[test]
+        fn notify_unregistered_marshals_name() {
+            UNREGISTER_LOG.lock().unwrap().clear();
+
+            let mut app = App::new();
+            app.add_resource(PluginLibraryNotifier {
+                register: Some(mock_register),
+                unregister: Some(mock_unregister),
+            });
+
+            app.notify_plugin_unregistered("pathfinding");
+
+            let log = UNREGISTER_LOG.lock().unwrap();
+            assert_eq!(log.len(), 1);
+            assert_eq!(log[0], "pathfinding");
+        }
+
+        #[test]
+        fn notify_is_noop_without_resource() {
+            let app = App::new();
+            // Must not panic when no PluginLibraryNotifier resource is present.
+            app.notify_plugin_registered("x", Path::new("/tmp/y"));
+            app.notify_plugin_unregistered("x");
+        }
+
+        #[test]
+        fn notify_is_noop_with_none_hooks() {
+            let mut app = App::new();
+            app.add_resource(PluginLibraryNotifier {
+                register: None,
+                unregister: None,
+            });
+            // Must not panic when hooks are None.
+            app.notify_plugin_registered("x", Path::new("/tmp/y"));
+            app.notify_plugin_unregistered("x");
+        }
     }
 }
