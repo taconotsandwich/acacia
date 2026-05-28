@@ -5,6 +5,7 @@ pub use acacia_scripting_core::dispatch;
 pub use acacia_scripting_core::error_buffer;
 pub use acacia_scripting_core::field_map;
 pub use acacia_scripting_core::generated;
+pub use acacia_scripting_core::host_marker;
 pub use acacia_scripting_core::script_commands;
 pub use acacia_scripting_core::status;
 pub use acacia_scripting_core::time;
@@ -12,6 +13,7 @@ pub use acacia_scripting_core::types;
 pub use acacia_scripting_core::wasm_ffi;
 
 // Key type re-exports (these were in the old lib.rs)
+pub use acacia_scripting_core::acacia_ffi_main_program_marker;
 pub use acacia_scripting_core::types::*;
 pub use acacia_scripting_core::ScriptDispatcher;
 pub use acacia_scripting_core::StatusCode;

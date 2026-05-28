@@ -80,6 +80,15 @@ fn retain_managed_pinvoke_exports() {
     type FfiVec3 = acacia_scripting::types::FfiVec3;
     type StatusCode = acacia_scripting::StatusCode;
 
+    // Sentinel probed by the managed NativeLibraryResolver to confirm this
+    // process image carries the live FFI surface (the one whose
+    // WORLD_CONTEXT the test binary's script_update sets). Without it the
+    // resolver falls back to libacacia_net.dylib in target/debug/, whose
+    // independent WORLD_CONTEXT is never set, and every FFI call that
+    // needs the world returns "not alive."
+    std::hint::black_box(
+        acacia_scripting::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
+    );
     std::hint::black_box(
         acacia_scripting::ffi::entity::acacia_entity_is_alive
             as extern "C" fn(FfiEntity) -> FfiBool,

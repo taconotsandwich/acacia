@@ -42,6 +42,10 @@ fn retain_managed_pinvoke_exports() {
         };
     }
 
+    // Sentinel probed by the managed NativeLibraryResolver to confirm the
+    // current process image carries the live FFI surface. Must stay in the
+    // dynamic symbol table; see crates/acacia-scripting-core/src/host_marker.rs.
+    retain!(acacia_scripting::acacia_ffi_main_program_marker);
     retain!(acacia_scripting::acacia_clear_error);
     retain!(acacia_scripting::acacia_get_last_error);
     retain!(acacia_scripting::ffi::script::acacia_field_map_load);

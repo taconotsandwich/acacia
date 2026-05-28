@@ -8,19 +8,31 @@ internal static class NativeLibraryResolver
     private static readonly Dictionary<string, string> PluginLibraryMap = new(StringComparer.Ordinal);
     private static bool _installed;
 
-    // W7: cached "is the host process the acacia runtime?" probe. We use the
-    // presence of `acacia_get_last_error` on the main program handle as the
-    // signal -- it's a primitive shipped by `acacia-scripting-core` that
-    // every runtime FFI bundle exports. When this is false (e.g. running
-    // under `dotnet test`), `acacia_ffi` requests resolve to the
-    // `libacacia_net.so` cdylib instead, which statically links
-    // `acacia-scripting-core` and carries the same primitive plus the
-    // network ABI.
+    // Cached "is the host process the acacia FFI provider?" probe.
+    //
+    // We probe for `acacia_ffi_main_program_marker`, a sentinel function
+    // defined in `acacia-scripting-core` whose only job is to be probed.
+    // Hosts that own the live FFI surface (the one whose WORLD_CONTEXT the
+    // Rust runtime drives) must explicitly retain this symbol from their
+    // `retain_managed_pinvoke_exports` so the linker keeps it in the
+    // dynamic symbol table. See crates/acacia-scripting-core/src/host_marker.rs.
+    //
+    // Previously we probed `acacia_get_last_error`, which worked for the
+    // production runtime binary but failed for Rust integration tests:
+    // the test binary statically linked the FFI but did not reference
+    // `acacia_get_last_error` from any retained code path, so the linker
+    // DCE'd it. The resolver then fell back to `libacacia_net.dylib` in
+    // `target/debug/`, which has its own copy of `WORLD_CONTEXT` that the
+    // test never sets. Every FFI call needing the world returned
+    // "Entity X is not alive."
+    //
+    // The dedicated sentinel cannot be DCE'd from any host that has the
+    // single-line retain, so the probe is now load-bearing and explicit.
     private static readonly Lazy<bool> _mainProgramHasFfi = new(() =>
     {
         return NativeLibrary.TryGetExport(
             NativeLibrary.GetMainProgramHandle(),
-            "acacia_get_last_error",
+            "acacia_ffi_main_program_marker",
             out _);
     });
 
