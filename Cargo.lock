@@ -1071,9 +1071,13 @@ dependencies = [
 name = "acacia-vfx"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
+ "acacia-loader",
+ "acacia-mesh",
  "glam 0.30.10",
  "proptest",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

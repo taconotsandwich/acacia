@@ -4,8 +4,12 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+acacia-loader = { path = "../acacia-loader" }
+acacia-mesh = { path = "../acacia-mesh" }
 glam = { workspace = true }
 serde = { workspace = true }
 
 [dev-dependencies]
+acacia-core = { path = "../acacia-core" }
 proptest = { workspace = true }
+serde_json = { workspace = true }
