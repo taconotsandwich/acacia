@@ -52,6 +52,11 @@ fn builtin_feature(id: &str, settings: &toml::Table) -> Result<Box<dyn RenderFea
                 SsaoConfig::default().sample_count,
             )?,
             enabled: true,
+            history_weight: setting_f32(
+                settings,
+                "history_weight",
+                SsaoConfig::default().history_weight,
+            )?,
         }))),
         "acacia::deferred_lighting" => Ok(Box::new(DeferredLightingFeature)),
         "acacia::skybox" => Ok(Box::new(SkyboxFeature)),

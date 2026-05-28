@@ -22,3 +22,4 @@ bytemuck.workspace = true
 
 [dev-dependencies]
 acacia-material = { path = "../acacia-material" }
+half.workspace = true

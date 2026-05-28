@@ -10,6 +10,7 @@ pub mod pipeline_cache;
 pub mod precision;
 pub mod ssao;
 pub mod ssao_config;
+pub mod ssao_temporal;
 pub mod ssr;
 pub mod ssr_config;
 pub mod volumetric;
@@ -22,6 +23,9 @@ pub use depth_copy::DepthCopyFeature;
 pub use hiz::{HiZBuildFeature, HiZConfig};
 pub use ssao::SsaoFeature;
 pub use ssao_config::SsaoConfig;
+pub use ssao_temporal::{
+    reproject_to_prev_uv, unproject_to_world, Reprojection, SsaoTemporalState,
+};
 pub use ssr::SsrFeature;
 pub use ssr_config::SsrConfig;
 pub use volumetric::VolumetricFeature;

@@ -362,6 +362,7 @@ fn render_ssao(gpu: &GpuDevice, width: u32, height: u32, rotation: Quat) -> Vec<
         bias: 0.001,
         sample_count: 32,
         enabled: true,
+        history_weight: 0.9,
     })
     .build(&mut graph, &world);
 
