@@ -37,6 +37,7 @@ internal enum ManagedComponentKind : uint
     Decal3D = 28,
     SkinnedMeshRenderer3D = 29,
     BillboardRenderer3D = 30,
+    ParticleEmitter = 31,
     SpriteRenderer2D = 32,
     Transform3D = 33,
     Camera2D = 34,
@@ -121,6 +122,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Decal3D>(ManagedComponentKind.Decal3D);
         RegisterNativeKind<SkinnedMeshRenderer3D>(ManagedComponentKind.SkinnedMeshRenderer3D);
         RegisterNativeKind<BillboardRenderer3D>(ManagedComponentKind.BillboardRenderer3D);
+        RegisterNativeKind<ParticleSystem>(ManagedComponentKind.ParticleEmitter);
         RegisterNativeKind<SpriteRenderer2D>(ManagedComponentKind.SpriteRenderer2D);
         RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
         RegisterNativeKind<Camera2D>(ManagedComponentKind.Camera2D);
@@ -218,6 +220,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Decal3D => new Decal3D(entityRef),
             ManagedComponentKind.SkinnedMeshRenderer3D => new SkinnedMeshRenderer3D(entityRef),
             ManagedComponentKind.BillboardRenderer3D => new BillboardRenderer3D(entityRef),
+            ManagedComponentKind.ParticleEmitter => new ParticleSystem(entityRef),
             ManagedComponentKind.SpriteRenderer2D => new SpriteRenderer2D(entityRef),
             ManagedComponentKind.Transform3D => new Transform3D(entityRef),
             ManagedComponentKind.Camera2D => new Camera2D(entityRef),

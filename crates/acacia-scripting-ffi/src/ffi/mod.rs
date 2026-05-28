@@ -31,6 +31,7 @@ pub mod navigation_debug;
 pub mod navigation_tiled;
 pub mod node;
 pub mod node_asset;
+pub mod particle_emitter;
 pub mod persistence;
 pub mod physics_debug;
 pub mod physics_query;

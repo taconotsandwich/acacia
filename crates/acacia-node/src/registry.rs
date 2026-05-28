@@ -525,6 +525,8 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "MeshFilter3D" => "acacia.render.MeshFilter3D".to_string(),
         "MeshRenderer3D" => "acacia.render.MeshRenderer3D".to_string(),
         "BillboardRenderer3D" => "acacia.render.BillboardRenderer3D".to_string(),
+        "ParticleEmitter" => "acacia.vfx.ParticleEmitter".to_string(),
+        "ParticleEmitter2D" => "acacia.vfx.ParticleEmitter2D".to_string(),
         "DirectionalLight3D" => "acacia.render.DirectionalLight3D".to_string(),
         "PointLight3D" => "acacia.render.PointLight3D".to_string(),
         "SpotLight3D" => "acacia.render.SpotLight3D".to_string(),

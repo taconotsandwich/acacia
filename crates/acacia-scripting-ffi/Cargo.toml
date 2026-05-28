@@ -37,6 +37,7 @@ acacia-window = { path = "../acacia-window" }
 acacia-shader = { path = "../acacia-shader" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tween = { path = "../acacia-tween" }
+acacia-vfx = { path = "../acacia-vfx" }
 dashmap.workspace = true
 glam.workspace = true
 uuid.workspace = true

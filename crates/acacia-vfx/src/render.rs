@@ -62,7 +62,7 @@ use std::collections::HashMap;
 use acacia_app::App;
 use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform, Phase};
+use acacia_ecs::{GlobalTransform3D, Phase};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -577,8 +577,8 @@ impl VfxViewBuffer {
 
 /// Pick the camera to render particles against: the `CurrentRenderCamera` if
 /// the render pipeline set one, otherwise the highest-priority enabled
-/// `Camera` with a `GlobalTransform`. Returns `(Camera, GlobalTransform)`.
-fn active_camera(world: &World) -> Option<(Camera, GlobalTransform)> {
+/// `Camera` with a `GlobalTransform3D`. Returns `(Camera, GlobalTransform3D)`.
+fn active_camera(world: &World) -> Option<(Camera, GlobalTransform3D)> {
     // Prefer the camera the pipeline is actively rendering (set by the
     // material/render systems each frame), matching how decals resolve it.
     if let Some(entity) = world
@@ -586,7 +586,7 @@ fn active_camera(world: &World) -> Option<(Camera, GlobalTransform)> {
         .and_then(|c| c.entity)
     {
         let cam = world.get_component::<Camera>(entity).cloned();
-        let xf = world.get_component::<GlobalTransform>(entity).copied();
+        let xf = world.get_component::<GlobalTransform3D>(entity).copied();
         if let (Some(cam), Some(xf)) = (cam, xf) {
             return Some((cam, xf));
         }
@@ -595,8 +595,8 @@ fn active_camera(world: &World) -> Option<(Camera, GlobalTransform)> {
     // Fallback: highest-priority enabled camera (used by standalone / test
     // setups that haven't run the camera-stack systems).
     let camera_tid = ComponentTypeId::of::<Camera>();
-    let transform_tid = ComponentTypeId::of::<GlobalTransform>();
-    let mut best: Option<(Camera, GlobalTransform)> = None;
+    let transform_tid = ComponentTypeId::of::<GlobalTransform3D>();
+    let mut best: Option<(Camera, GlobalTransform3D)> = None;
     for table in world.archetypes().tables_iter() {
         if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
             continue;
@@ -608,7 +608,7 @@ fn active_camera(world: &World) -> Option<(Camera, GlobalTransform)> {
             if !cam.enabled {
                 continue;
             }
-            let Some(xf) = world.get_component::<GlobalTransform>(entity).copied() else {
+            let Some(xf) = world.get_component::<GlobalTransform3D>(entity).copied() else {
                 continue;
             };
             if best
@@ -628,7 +628,7 @@ fn active_camera(world: &World) -> Option<(Camera, GlobalTransform)> {
 /// faces the camera by spanning these axes).
 pub fn build_view_uniform(
     camera: &Camera,
-    transform: &GlobalTransform,
+    transform: &GlobalTransform3D,
     stretch: f32,
 ) -> VfxViewUniform {
     let vp = camera.projection_matrix() * camera.view_matrix(transform);
@@ -643,7 +643,7 @@ pub fn build_view_uniform(
 }
 
 /// Extract the camera world-space position for back-to-front sorting.
-fn camera_world_position(transform: &GlobalTransform) -> Vec3 {
+fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
     transform.position
 }
 
@@ -1051,7 +1051,7 @@ mod tests {
     fn build_view_uniform_identity_camera_basis() {
         // Identity transform: right = +X, up = +Y.
         let cam = test_camera();
-        let xf = GlobalTransform::identity();
+        let xf = GlobalTransform3D::identity();
         let u = build_view_uniform(&cam, &xf, 0.0);
         assert!((u.camera_right[0] - 1.0).abs() < 1e-5);
         assert!(u.camera_right[1].abs() < 1e-5);
@@ -1063,7 +1063,7 @@ mod tests {
     fn build_view_uniform_rotated_camera_basis() {
         // Rotate the camera 90 deg about +Y: world right (+X) maps to -Z.
         let cam = test_camera();
-        let xf = GlobalTransform {
+        let xf = GlobalTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
             scale: Vec3::ONE,
@@ -1079,7 +1079,7 @@ mod tests {
     #[test]
     fn build_view_uniform_passes_stretch_param() {
         let cam = test_camera();
-        let xf = GlobalTransform::identity();
+        let xf = GlobalTransform3D::identity();
         let u = build_view_uniform(&cam, &xf, 2.5);
         assert_eq!(u.params[0], 2.5);
         // Negative clamps to 0.
@@ -1205,7 +1205,7 @@ mod tests {
     fn active_camera_picks_highest_priority() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let low = world.spawn();
         world.add_component(
@@ -1215,7 +1215,7 @@ mod tests {
                 ..test_camera()
             },
         );
-        world.add_component(low, GlobalTransform::identity());
+        world.add_component(low, GlobalTransform3D::identity());
 
         let high = world.spawn();
         world.add_component(
@@ -1225,7 +1225,7 @@ mod tests {
                 ..test_camera()
             },
         );
-        world.add_component(high, GlobalTransform::identity());
+        world.add_component(high, GlobalTransform3D::identity());
 
         let (cam, _) = active_camera(&world).expect("a camera");
         assert_eq!(cam.priority, 10);
@@ -1235,7 +1235,7 @@ mod tests {
     fn active_camera_skips_disabled() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         let e = world.spawn();
         world.add_component(
             e,
@@ -1244,7 +1244,7 @@ mod tests {
                 ..test_camera()
             },
         );
-        world.add_component(e, GlobalTransform::identity());
+        world.add_component(e, GlobalTransform3D::identity());
         assert!(active_camera(&world).is_none());
     }
 }

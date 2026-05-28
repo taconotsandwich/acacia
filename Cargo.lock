@@ -857,6 +857,7 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-layout",
  "acacia-ui-paint",
+ "acacia-vfx",
  "acacia-window",
  "crossbeam-channel",
  "dashmap",

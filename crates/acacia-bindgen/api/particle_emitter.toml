@@ -1,0 +1,97 @@
+[[types]]
+name = "ParticleEmitter"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleEmitter"
+fields = [
+    { name = "effect", type = "AssetRef<ParticleEffect>" },
+    { name = "seed", type = "u64" },
+    { name = "max_particles", type = "u32" },
+    { name = "backend", type = "u8" },
+    { name = "auto_play", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_particle_emitter_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ParticleEmitter" },
+]
+doc = "Read the ParticleEmitter component from an entity."
+
+[[functions]]
+name = "acacia_particle_emitter_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ParticleEmitter" },
+]
+doc = "Write the ParticleEmitter component on an entity."
+
+[[functions]]
+name = "acacia_particle_emitter_play"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Transition a ParticleEmitter to the playing state."
+
+[[functions]]
+name = "acacia_particle_emitter_pause"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Pause a ParticleEmitter, retaining its live particles."
+
+[[functions]]
+name = "acacia_particle_emitter_stop"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Stop a ParticleEmitter and clear all live particles."
+
+[[functions]]
+name = "acacia_particle_emitter_restart"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear particles, reset playback time, and start a ParticleEmitter playing again."
+
+[[functions]]
+name = "acacia_particle_emitter_emit"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "u32" },
+]
+doc = "Queue particles to spawn from a ParticleEmitter on the next simulate step."
+
+[[functions]]
+name = "acacia_particle_emitter_clear"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all live particles from a ParticleEmitter."
+
+[[functions]]
+name = "acacia_particle_emitter_is_playing"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_playing", type = "*mut bool" },
+]
+doc = "Read whether a ParticleEmitter is currently playing."
+
+[[functions]]
+name = "acacia_particle_emitter_get_particle_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the live particle count from a ParticleEmitter."

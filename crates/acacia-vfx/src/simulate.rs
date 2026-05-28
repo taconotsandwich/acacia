@@ -32,7 +32,7 @@ use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::AssetId;
-use acacia_ecs::{EventWriter, GlobalTransform, GlobalTransform2D, Query, Res, ResMut};
+use acacia_ecs::{EventWriter, GlobalTransform3D, GlobalTransform2D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 use glam::{Vec2, Vec3};
 
@@ -399,7 +399,7 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
-    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform)>,
+    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D)>,
     emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D)>,
 ) {
     let Some(mut budget) = budget else {
@@ -431,13 +431,13 @@ pub fn vfx_budget_begin_frame(
 /// `Update`-phase system: simulate every 3D CPU particle emitter.
 ///
 /// Reads `Res<Time>` for the frame delta and `Res<AssetServer>` to resolve each
-/// emitter's [`ParticleEffect`]; reads `&GlobalTransform` for the emitter world
+/// emitter's [`ParticleEffect`]; reads `&GlobalTransform3D` for the emitter world
 /// position (and rotation, applied to spawned particles). Threads the shared
 /// [`VfxBudget`] through each emitter so spawns are globally clamped, and
 /// forwards captured [`ParticleDeathEvent`]s to the `EventWriter`. Emitters with
 /// an unloaded effect are skipped.
 pub fn particle_simulate_3d(
-    mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform)>,
+    mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D)>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,

@@ -426,6 +426,72 @@ internal struct FfiBillboardRenderer
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshHit
+{
+    public Vec3 Position;
+    public Vec3 Normal;
+    public float Distance;
+    public uint PolygonIndex;
+    public uint Area;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiOffMeshLinkData
+{
+    public Vec3 Start;
+    public Vec3 End;
+    public byte Bidirectional;
+    public byte Area;
+    public byte Pad0;
+    public byte Pad1;
+    public float Width;
+    public uint TagLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct FfiNavMeshBakeSettings
+{
+    public float CellSize;
+    public float CellHeight;
+    public uint MinRegionArea;
+    public uint MergeRegionArea;
+    public float MaxEdgeLength;
+    public float MaxSimplificationError;
+    public byte MaxVertsPerPoly;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public float DetailSampleDistance;
+    public float DetailSampleMaxError;
+    public byte TwoSidedSurfaces;
+    public byte Pad3;
+    public byte Pad4;
+    public byte Pad5;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshStats
+{
+    public ulong EstimatedBytes;
+    public uint VertexCount;
+    public uint PolygonCount;
+    public uint OffMeshLinkCount;
+    public uint Padding;
+    public Vec3 BoundsMin;
+    public Vec3 BoundsMax;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticleEmitter
+{
+    public FfiAssetRef Effect;
+    public ulong Seed;
+    public uint MaxParticles;
+    public byte Backend;
+    public byte AutoPlay;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery
 {
     public uint LayerMask;

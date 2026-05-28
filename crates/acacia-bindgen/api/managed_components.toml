@@ -130,6 +130,12 @@ csharp_bases = ["Renderer", "Renderer2D"]
 rust_probe = "world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_some()"
 
 [[managed_components]]
+id = 31
+name = "ParticleEmitter"
+csharp_type = "ParticleSystem"
+rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
+
+[[managed_components]]
 id = 33
 name = "Transform3D"
 csharp_type = "Transform3D"

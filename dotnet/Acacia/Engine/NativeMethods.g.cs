@@ -2140,6 +2140,46 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform);
 
+    /// <summary>Read the ParticleEmitter component from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the ParticleEmitter component on an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_set(Entity entity, IntPtr data);
+
+    /// <summary>Transition a ParticleEmitter to the playing state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_play(Entity entity);
+
+    /// <summary>Pause a ParticleEmitter, retaining its live particles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_pause(Entity entity);
+
+    /// <summary>Stop a ParticleEmitter and clear all live particles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_stop(Entity entity);
+
+    /// <summary>Clear particles, reset playback time, and start a ParticleEmitter playing again.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_restart(Entity entity);
+
+    /// <summary>Queue particles to spawn from a ParticleEmitter on the next simulate step.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_emit(Entity entity, uint count);
+
+    /// <summary>Clear all live particles from a ParticleEmitter.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_clear(Entity entity);
+
+    /// <summary>Read whether a ParticleEmitter is currently playing.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_is_playing(Entity entity, IntPtr out_playing);
+
+    /// <summary>Read the live particle count from a ParticleEmitter.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_get_particle_count(Entity entity, IntPtr out_count);
+
     /// <summary>Load persisted options for a generated options type.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_options_load(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);
