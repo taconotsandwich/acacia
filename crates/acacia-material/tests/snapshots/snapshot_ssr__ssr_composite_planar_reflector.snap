@@ -1,22 +1,21 @@
 ---
 source: crates/acacia-material/tests/snapshot_ssr.rs
-assertion_line: 492
 expression: "&serde_json::json!({\n    \"size\": [width, height], \"format\": \"Rgba16Float\",\n    \"rgb_magnitude_quantised_2dp\":\n    {\n        \"min\": quantise(rgb_min), \"max\": quantise(rgb_max), \"mean\":\n        quantise(rgb_mean), \"std_dev\": quantise(rgb_std),\n    }, \"alpha_quantised_2dp\":\n    {\n        \"min\": quantise(a_min), \"max\": quantise(a_max), \"mean\":\n        quantise(a_mean), \"std_dev\": quantise(a_std),\n    }, \"fnv1a_64_hex\": format!(\"{digest:016x}\"),\n})"
 ---
 {
   "alpha_quantised_2dp": {
     "max": 1.0,
-    "mean": 0.9700000286102295,
-    "min": 0.0,
-    "std_dev": 0.14000000059604645
+    "mean": 1.0,
+    "min": 1.0,
+    "std_dev": 0.0
   },
-  "fnv1a_64_hex": "fd3b103e7afaa125",
+  "fnv1a_64_hex": "d9afce1ef2362325",
   "format": "Rgba16Float",
   "rgb_magnitude_quantised_2dp": {
     "max": 1.0,
-    "mean": 0.9700000286102295,
-    "min": 0.0,
-    "std_dev": 0.14000000059604645
+    "mean": 1.0,
+    "min": 1.0,
+    "std_dev": 0.0
   },
   "size": [
     64,

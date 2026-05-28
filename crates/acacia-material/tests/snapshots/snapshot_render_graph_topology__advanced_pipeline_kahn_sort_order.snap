@@ -10,6 +10,7 @@ expression: names
   "volumetric_integrate",
   "ssao",
   "decals",
+  "ssr_hiz",
   "ssao_blur",
   "ssr",
   "ssr_composite",

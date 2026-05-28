@@ -1,6 +1,13 @@
 //! Screen-Space Reflections (SSR) feature. Computes reflections via
-//! hierarchical ray marching in screen space, then composites the result
-//! back into the HDR buffer.
+//! hierarchical-Z (HiZ) traversal of a min-depth screen-space pyramid, then
+//! composites the result back into the HDR buffer.
+//!
+//! SSR is self-contained: it builds its OWN min-depth pyramid from
+//! `depth_linear` in an SSR-owned `ssr_hiz` prepass (reusing the shared
+//! `hiz_build.wgsl` shader and the `acacia-post::hiz` mip layout), so HiZ
+//! traversal works whether or not the occlusion-culling `HiZBuildFeature` is
+//! registered. If the pyramid is unavailable (degenerate viewport), the trace
+//! shader falls back to a uniform linear march.
 
 use std::sync::Arc;
 
@@ -116,6 +123,17 @@ impl SsrPipelines {
                     binding: 7,
                     visibility: wgpu::ShaderStages::COMPUTE,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                // binding 8: hiz_pyramid (SSR-owned, read-only)
+                wgpu::BindGroupLayoutEntry {
+                    binding: 8,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
                     count: None,
                 },
             ],
@@ -240,8 +258,65 @@ struct SsrParamsGpu {
     // mip 0 -- exactly the pre-IBL behavior -- which is what happens
     // when only a raw skybox cube is bound.
     env_mip_max: f32,
-    _padding: f32,
+    // Number of mip levels in the bound HiZ pyramid. 0 disables HiZ
+    // traversal and selects the linear-march fallback in the shader.
+    hiz_mip_count: u32,
 }
+
+/// GPU-side uniform matching `HiZParams` in `shaders/post/hiz_build.wgsl`.
+/// Padded to 32 bytes for uniform-buffer alignment. Mirrors the layout in
+/// `acacia-post::hiz`; duplicated here so SSR owns its pyramid build without
+/// depending on that module's private items.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SsrHiZParamsGpu {
+    src_offset: u32,
+    dst_offset: u32,
+    src_dims: [u32; 2],
+    dst_dims: [u32; 2],
+    _pad: [u32; 2],
+}
+
+/// Number of HiZ mip levels for a viewport, capped to a sane maximum. Matches
+/// `acacia-post::hiz::mip_level_count` (the `sample_hiz`/`hiz_build` layout).
+fn ssr_hiz_mip_count(width: u32, height: u32) -> u32 {
+    let max_dim = width.max(height);
+    if max_dim == 0 {
+        return 0;
+    }
+    let natural = (max_dim as f32).log2().floor() as u32 + 1;
+    natural.min(SSR_HIZ_MAX_MIPS)
+}
+
+/// Dimensions of HiZ mip `level`: `max(base >> level, 1)`. Matches
+/// `mip_dims`/`sample_hiz`.
+fn ssr_hiz_mip_dims(width: u32, height: u32, level: u32) -> (u32, u32) {
+    ((width >> level).max(1), (height >> level).max(1))
+}
+
+/// Element offset of mip `level` in the flat pyramid: summed element count of
+/// preceding mips. Matches `mip_offset_elements`/`sample_hiz`.
+fn ssr_hiz_mip_offset(width: u32, height: u32, level: u32) -> u32 {
+    let mut offset = 0u32;
+    for i in 0..level {
+        let (w, h) = ssr_hiz_mip_dims(width, height, i);
+        offset += w * h;
+    }
+    offset
+}
+
+/// Total flat-pyramid byte size for `levels` mips (4 bytes per f32 texel).
+fn ssr_hiz_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
+    let mut total = 0u64;
+    for level in 0..levels {
+        let (w, h) = ssr_hiz_mip_dims(width, height, level);
+        total += w as u64 * h as u64 * 4;
+    }
+    total
+}
+
+/// Cap on SSR HiZ mip levels. Matches the default `HiZConfig::max_mip_levels`.
+const SSR_HIZ_MAX_MIPS: u32 = 10;
 
 fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4, Mat4) {
     let mut selected: Option<(i32, Mat4, Mat4)> = None;
@@ -322,13 +397,97 @@ fn create_default_env_cubemap(device: &wgpu::Device, queue: &wgpu::Queue) -> wgp
     texture
 }
 
-/// Screen-Space Reflections via hierarchical ray marching.
+/// Create the shared bind group layout and the two compute pipelines (mip-0
+/// seed from the depth texture, and 2x2 min downsample) for the SSR-owned HiZ
+/// pyramid build. Reuses `shaders/post/hiz_build.wgsl` -- the same shader the
+/// occlusion-culling `HiZBuildFeature` uses -- so the layout matches the
+/// traversal indexing in `ssr.wgsl`.
+fn build_ssr_hiz_pipelines(
+    device: &wgpu::Device,
+) -> (
+    wgpu::BindGroupLayout,
+    wgpu::ComputePipeline,
+    wgpu::ComputePipeline,
+) {
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("ssr_hiz_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: false },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    });
+
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("ssr_hiz_layout"),
+        bind_group_layouts: &[&layout],
+        push_constant_ranges: &[],
+    });
+
+    let shader_source = include_str!("../../../shaders/post/hiz_build.wgsl");
+    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("ssr_hiz_shader"),
+        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+    });
+
+    let mip0_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("ssr_hiz_mip0"),
+        layout: Some(&pipeline_layout),
+        module: &shader_module,
+        entry_point: Some("cs_mip0"),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+
+    let down_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("ssr_hiz_down"),
+        layout: Some(&pipeline_layout),
+        module: &shader_module,
+        entry_point: Some("cs_down"),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+
+    (layout, mip0_pipeline, down_pipeline)
+}
+
+/// Screen-Space Reflections via hierarchical-Z traversal.
 ///
-/// Creates two passes:
-/// 1. `"ssr"` (compute): ray-marches depth buffer to find reflection hits,
+/// Creates three passes:
+/// 1. `"ssr_hiz"` (compute): builds a min-depth HiZ pyramid from
+///    `"depth_linear"` into the `"ssr_hiz_pyramid"` storage buffer, so SSR has
+///    its own depth mip chain independent of occlusion culling.
+/// 2. `"ssr"` (compute): HiZ-traverses the pyramid to find reflection hits,
 ///    writing an Rgba16Float `"ssr_result"` texture (RGB = reflected colour,
-///    A = confidence/fade).
-/// 2. `"ssr_composite"` (render): fullscreen pass that alpha-blends
+///    A = confidence/fade). Misses sample the env cubemap.
+/// 3. `"ssr_composite"` (render): fullscreen pass that alpha-blends
 ///    `"ssr_result"` over the existing `"hdr"` colour buffer.
 pub struct SsrFeature {
     config: SsrConfig,
@@ -369,7 +528,7 @@ impl RenderFeature for SsrFeature {
     }
 
     fn description(&self) -> &str {
-        "Computes screen-space reflections via hierarchical ray marching"
+        "Computes screen-space reflections via hierarchical-Z depth traversal"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -392,12 +551,112 @@ impl RenderFeature for SsrFeature {
         let thickness = self.config.thickness;
         let max_distance = self.config.max_distance;
 
-        // Pass 1: SSR compute — ray march to find reflection hits.
+        // HiZ pyramid layout for this viewport. Shared by the build prepass
+        // (which writes it) and the trace pass (which reports its level count
+        // to the shader). `levels == 0` only for a degenerate viewport, in
+        // which case the trace shader takes the linear-march fallback.
+        let hiz_levels = ssr_hiz_mip_count(vp_width, vp_height);
+        let hiz_buf_size = ssr_hiz_buffer_size(vp_width, vp_height, hiz_levels).max(4);
+
+        // Pass 1: SSR HiZ build — min-depth pyramid from depth_linear. Owned by
+        // SSR so HiZ traversal works without the occlusion-culling feature.
+        graph.add_compute_pass("ssr_hiz", |b| {
+            b.read("depth_linear");
+            b.write_buffer("ssr_hiz_pyramid", wgpu::BufferUsages::STORAGE, hiz_buf_size);
+            b.set_compute_execute(move |ctx, res| {
+                if hiz_levels == 0 {
+                    return;
+                }
+                let Some(depth_view) = res
+                    .resource_names
+                    .get("depth_linear")
+                    .and_then(|&id| res.allocations.texture_handle(id))
+                    .and_then(|h| res.textures.view(h).ok())
+                else {
+                    tracing::warn!("ssr_hiz: depth_linear unavailable");
+                    return;
+                };
+                let Some(pyramid_buffer) = res
+                    .resource_names
+                    .get("ssr_hiz_pyramid")
+                    .and_then(|&id| res.allocations.buffer_handle(id))
+                    .and_then(|h| res.buffers.get(h).ok())
+                else {
+                    tracing::warn!("ssr_hiz: ssr_hiz_pyramid buffer not found");
+                    return;
+                };
+
+                let device = res.gpu.device();
+                let (layout, mip0_pipeline, down_pipeline) = build_ssr_hiz_pipelines(device);
+
+                let mut bind_groups = Vec::with_capacity(hiz_levels as usize);
+                for level in 0..hiz_levels {
+                    let (dst_w, dst_h) = ssr_hiz_mip_dims(vp_width, vp_height, level);
+                    let (src_w, src_h) = if level == 0 {
+                        (dst_w, dst_h)
+                    } else {
+                        ssr_hiz_mip_dims(vp_width, vp_height, level - 1)
+                    };
+                    let params = SsrHiZParamsGpu {
+                        src_offset: if level == 0 {
+                            0
+                        } else {
+                            ssr_hiz_mip_offset(vp_width, vp_height, level - 1)
+                        },
+                        dst_offset: ssr_hiz_mip_offset(vp_width, vp_height, level),
+                        src_dims: [src_w, src_h],
+                        dst_dims: [dst_w, dst_h],
+                        _pad: [0; 2],
+                    };
+                    let params_buffer =
+                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("ssr_hiz_params"),
+                            contents: bytemuck::bytes_of(&params),
+                            usage: wgpu::BufferUsages::UNIFORM,
+                        });
+                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("ssr_hiz_bg"),
+                        layout: &layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: params_buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: pyramid_buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::TextureView(depth_view),
+                            },
+                        ],
+                    });
+                    bind_groups.push((bind_group, dst_w.div_ceil(8), dst_h.div_ceil(8)));
+                }
+
+                let pass = ctx.wgpu_pass();
+                for (level, (bind_group, wg_x, wg_y)) in bind_groups.iter().enumerate() {
+                    if level == 0 {
+                        pass.set_pipeline(&mip0_pipeline);
+                    } else if level == 1 {
+                        pass.set_pipeline(&down_pipeline);
+                    }
+                    pass.set_bind_group(0, bind_group, &[]);
+                    pass.dispatch_workgroups(*wg_x, *wg_y, 1);
+                }
+
+                tracing::trace!("ssr_hiz: built {hiz_levels} mips ({vp_width}x{vp_height})");
+            });
+        });
+
+        // Pass 2: SSR compute — HiZ traversal to find reflection hits.
         let ssr_cell = Arc::clone(&self.pipelines);
         graph.add_compute_pass("ssr", move |b| {
             b.read("depth_linear");
             b.read("normal");
             b.read("metallic_roughness");
+            b.read_buffer("ssr_hiz_pyramid");
             // Note: hdr is accessed in the execute callback but NOT declared as
             // an explicit graph read.  Declaring it would create a cycle because
             // ssr_composite later overwrites hdr (write_color) which makes
@@ -471,6 +730,21 @@ impl RenderFeature for SsrFeature {
                     return;
                 };
 
+                // SSR-owned HiZ pyramid (built by the ssr_hiz prepass). Its
+                // level count drives HiZ traversal in the shader; 0 selects the
+                // linear-march fallback. Required by the bind group layout, so
+                // a missing buffer is fatal for this dispatch.
+                let Some(hiz_buffer) = res
+                    .resource_names
+                    .get("ssr_hiz_pyramid")
+                    .and_then(|&id| res.allocations.buffer_handle(id))
+                    .and_then(|h| res.buffers.get(h).ok())
+                else {
+                    tracing::warn!("ssr: ssr_hiz_pyramid buffer not found");
+                    return;
+                };
+                let hiz_mip_count = hiz_levels;
+
                 let device = res.gpu.device();
                 let queue = res.gpu.queue();
                 let (proj, inv_proj, inv_view, view) = active_camera_view_projection(world);
@@ -541,8 +815,8 @@ impl RenderFeature for SsrFeature {
 
                 // Uniform buffer for SSR parameters.
                 // WGSL uniform layout rounds struct size to 16-byte alignment:
-                // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32 * 4 (16)
-                // + padding f32 (4) = 288 bytes.
+                // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32*3 (12)
+                // + u32 hiz_mip_count (4) = 288 bytes.
                 let params = SsrParamsGpu {
                     proj: proj.to_cols_array(),
                     inv_proj: inv_proj.to_cols_array(),
@@ -554,7 +828,7 @@ impl RenderFeature for SsrFeature {
                     max_distance,
                     env_intensity,
                     env_mip_max,
-                    _padding: 0.0,
+                    hiz_mip_count,
                 };
                 let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("ssr_params_buffer"),
@@ -605,6 +879,10 @@ impl RenderFeature for SsrFeature {
                         wgpu::BindGroupEntry {
                             binding: 7,
                             resource: wgpu::BindingResource::Sampler(&env_sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 8,
+                            resource: hiz_buffer.as_entire_binding(),
                         },
                     ],
                 });
@@ -735,10 +1013,10 @@ mod tests {
 
     #[test]
     fn ssr_params_gpu_layout_matches_shader() {
-        // 4x mat4x4 (256) + vec2 (8) + u32 (4) + f32*4 (16) + padding f32 (4)
+        // 4x mat4x4 (256) + vec2 (8) + u32 (4) + f32*3 (12) + u32 (4)
         // = 288 bytes, 16-byte aligned for std140 / WGSL uniform layout.
-        // The env_mip_max field replaces one of the original padding f32s,
-        // and a single trailing f32 padding keeps the struct vec4-aligned.
+        // The trailing u32 hiz_mip_count replaces the former f32 padding,
+        // keeping the struct size and vec4 alignment unchanged.
         assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 288);
         assert_eq!(std::mem::size_of::<SsrParamsGpu>() % 16, 0);
     }
@@ -759,7 +1037,7 @@ mod tests {
     }
 
     #[test]
-    fn ssr_builds_two_passes() {
+    fn ssr_builds_three_passes() {
         let mut graph = RenderGraph::new(1920, 1080);
         let world = World::new();
 
@@ -777,7 +1055,8 @@ mod tests {
 
         let before = graph.pass_count();
         SsrFeature::new().build(&mut graph, &world);
-        assert_eq!(graph.pass_count(), before + 2);
+        // ssr_hiz (pyramid build) + ssr (trace) + ssr_composite.
+        assert_eq!(graph.pass_count(), before + 3);
     }
 
     #[test]
@@ -824,17 +1103,23 @@ mod tests {
 
         let compiled = graph.compile().expect("graph should compile");
         let names = compiled_pass_names(&graph, &compiled);
+        assert!(names.contains(&"ssr_hiz"));
         assert!(names.contains(&"ssr"));
         assert!(names.contains(&"ssr_composite"));
 
-        // Verify ordering: deferred_lighting before ssr, ssr before ssr_composite
+        // Verify ordering: deferred_lighting before ssr, depth_copy -> ssr_hiz
+        // -> ssr -> ssr_composite.
         let dl_pos = names
             .iter()
             .position(|&n| n == "deferred_lighting")
             .unwrap();
+        let dc_pos = names.iter().position(|&n| n == "depth_copy").unwrap();
+        let hiz_pos = names.iter().position(|&n| n == "ssr_hiz").unwrap();
         let ssr_pos = names.iter().position(|&n| n == "ssr").unwrap();
         let comp_pos = names.iter().position(|&n| n == "ssr_composite").unwrap();
         assert!(dl_pos < ssr_pos, "deferred_lighting must come before ssr");
+        assert!(dc_pos < hiz_pos, "depth_copy must come before ssr_hiz");
+        assert!(hiz_pos < ssr_pos, "ssr_hiz must come before ssr");
         assert!(ssr_pos < comp_pos, "ssr must come before ssr_composite");
     }
 }
