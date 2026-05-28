@@ -383,8 +383,124 @@ macro_rules! define_emitter {
             pub fn take_death_events(&mut self) -> Vec<crate::events::ParticleDeathEvent> {
                 std::mem::take(&mut self.death_events)
             }
+
+            /// Advance the **GPU** emitter's CPU-side bookkeeping by `dt` and
+            /// return how many particles the GPU spawn kernel should emit this
+            /// frame.
+            ///
+            /// The CPU still owns spawn-count math, bursts, and emitter
+            /// lifecycle on the GPU backend (spec §10); only the per-particle
+            /// work runs on the GPU. This reuses the exact same accumulator and
+            /// burst-window arithmetic as the CPU path
+            /// ([`spawn::rate_spawn_count`](crate::spawn::rate_spawn_count) /
+            /// [`spawn::burst_spawn_count`](crate::spawn::burst_spawn_count)), so
+            /// both backends release identical counts for a given timeline.
+            ///
+            /// Advances `elapsed`, the rate `accumulator`, and drains
+            /// `pending_emit`; returns [`None`] for a non-simulating emitter
+            /// (not `Playing`, not `Gpu`, or frozen by off-screen culling). The
+            /// returned count is clamped by distance LOD and the optional global
+            /// [`budget`](crate::budget::VfxBudget) (existing GPU particles are
+            /// never killed to make room), then the caller clamps it again to
+            /// the GPU buffer's free slots.
+            #[allow(clippy::too_many_arguments)]
+            pub fn gpu_spawn_step(
+                &mut self,
+                effect: &ParticleEffect,
+                dt: f32,
+                world_pos: $vec,
+                distance: Option<f32>,
+                visible: bool,
+                budget: Option<&mut crate::budget::VfxBudget>,
+            ) -> Option<GpuSpawnStep<$vec>> {
+                let frozen = !crate::budget::should_simulate_while_culled(
+                    visible,
+                    &effect.culling,
+                );
+                if self.backend != ParticleBackend::Gpu
+                    || self.state != EmitterState::Playing
+                    || frozen
+                {
+                    // Keep last position current so emitter velocity doesn't
+                    // spike on resume (mirrors the CPU path).
+                    self.last_world_pos = Some(world_pos);
+                    return None;
+                }
+
+                let elapsed_prev = self.elapsed;
+                self.elapsed += dt;
+                let elapsed_now = self.elapsed;
+                let include_burst_start = elapsed_prev == 0.0;
+
+                let world_vel = match (self.last_world_pos, dt > 0.0) {
+                    (Some(last), true) => {
+                        (world_pos + last * -1.0) * (1.0 / dt)
+                    }
+                    _ => <$vec as crate::buffer::ParticleVec>::zero(),
+                };
+                self.last_world_pos = Some(world_pos);
+
+                // Continuous rate (LOD-scaled) + bursts + drained scripted emits.
+                let lod_scale = match (&effect.lod, distance) {
+                    (Some(lod), Some(distance)) => {
+                        crate::lod::lod_spawn_scale(distance, lod)
+                    }
+                    _ => 1.0,
+                };
+                let rate = crate::spawn::rate_spawn_count(
+                    &mut self.accumulator,
+                    effect.spawn_rate * lod_scale,
+                    dt,
+                );
+                let bursts = crate::spawn::burst_spawn_count(
+                    &effect.bursts,
+                    elapsed_prev,
+                    elapsed_now,
+                    include_burst_start,
+                );
+                let pending = self.pending_emit;
+                self.pending_emit = 0;
+
+                let mut want = rate
+                    .saturating_add(bursts)
+                    .saturating_add(pending);
+
+                // Global budget clamp (spawns only; never kills existing).
+                if let Some(budget) = budget {
+                    want = budget.reserve(want);
+                }
+
+                Some(GpuSpawnStep {
+                    spawn_count: want,
+                    world_pos,
+                    world_vel,
+                    elapsed: elapsed_now,
+                    seed: self.seed,
+                })
+            }
         }
     };
+}
+
+/// Result of [`ParticleEmitter::gpu_spawn_step`] (and the 2D analogue): the
+/// CPU-computed inputs the GPU spawn/simulate kernels need this frame.
+///
+/// Bundles the spawn count with the emitter transform/velocity and timeline so
+/// the orchestrator can fill the GPU `SimParams` uniform without re-reading the
+/// emitter's private runtime state.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GpuSpawnStep<V> {
+    /// Particles the GPU spawn kernel should emit this frame (pre-clamped to the
+    /// LOD/global budget; the caller still clamps to GPU free slots).
+    pub spawn_count: u32,
+    /// Emitter world position this frame (spawn origin).
+    pub world_pos: V,
+    /// Emitter velocity this frame (for inherited-velocity).
+    pub world_vel: V,
+    /// Total seconds the emitter has been alive (drives time-scrolling noise).
+    pub elapsed: f32,
+    /// Deterministic RNG seed for spawn streams.
+    pub seed: u64,
 }
 
 const fn default_true() -> bool {
@@ -538,5 +654,121 @@ mod tests {
         // Runtime-only fields rebuild to defaults.
         assert_eq!(parsed.particle_count(), 0);
         assert!(parsed.is_playing());
+    }
+
+    // -----------------------------------------------------------------------
+    // GPU spawn step (CPU-side spawn-count bookkeeping for the GPU backend)
+    // -----------------------------------------------------------------------
+
+    fn gpu_point_effect(spawn_rate: f32) -> ParticleEffect {
+        ParticleEffect {
+            spawn_rate,
+            speed_range: (1.0, 1.0),
+            lifetime_range: (1000.0, 1000.0),
+            max_particles: 1000,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn gpu_spawn_step_none_for_cpu_backend() {
+        // The GPU spawn step only drives Gpu-backed emitters.
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        assert_eq!(emitter.backend, ParticleBackend::Cpu);
+        let effect = gpu_point_effect(100.0);
+        assert!(emitter
+            .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, true, None)
+            .is_none());
+    }
+
+    #[test]
+    fn gpu_spawn_step_counts_match_cpu_rate() {
+        // rate 100, dt 0.01 => exactly 1 spawn per step (same arithmetic as the
+        // CPU spawn_rate accumulator), so 100 steps request 100 total.
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        let effect = gpu_point_effect(100.0);
+
+        let mut total = 0u32;
+        for _ in 0..100 {
+            let step = emitter
+                .gpu_spawn_step(&effect, 0.01, Vec3::ZERO, None, true, None)
+                .expect("gpu emitter yields a step");
+            total += step.spawn_count;
+        }
+        assert_eq!(total, 100);
+    }
+
+    #[test]
+    fn gpu_spawn_step_includes_bursts_and_pending() {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        emitter.emit(7); // scripted pending
+        let mut effect = gpu_point_effect(0.0);
+        effect.bursts = vec![crate::effect::Burst {
+            time: 0.0,
+            count: 50,
+            cycles: 0,
+            interval: 0.0,
+        }];
+        // First step: burst (50) at t=0 + drained pending (7) = 57.
+        let step = emitter
+            .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
+            .unwrap();
+        assert_eq!(step.spawn_count, 57);
+        assert_eq!(emitter.pending_emit(), 0);
+        // Next step: no rate, burst already fired -> 0.
+        let step2 = emitter
+            .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
+            .unwrap();
+        assert_eq!(step2.spawn_count, 0);
+    }
+
+    #[test]
+    fn gpu_spawn_step_clamped_by_budget() {
+        // A tight global budget caps the GPU spawn count (existing particles are
+        // never killed; only spawns are throttled — same rule as the CPU path).
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        let effect = gpu_point_effect(1000.0); // wants 100 at dt 0.1
+
+        let mut budget = crate::budget::VfxBudget::with_global_budget(30);
+        budget.begin_frame();
+        let step = emitter
+            .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, true, Some(&mut budget))
+            .unwrap();
+        // Clamped to the 30 the budget allows.
+        assert_eq!(step.spawn_count, 30);
+        assert_eq!(budget.frame_remaining(), 0);
+    }
+
+    #[test]
+    fn gpu_spawn_step_paused_returns_none() {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        emitter.pause();
+        let effect = gpu_point_effect(100.0);
+        assert!(emitter
+            .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, true, None)
+            .is_none());
+    }
+
+    #[test]
+    fn gpu_spawn_step_frozen_when_culled_offscreen_disabled() {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        let mut effect = gpu_point_effect(100.0);
+        effect.culling.simulate_off_screen = false;
+        // Culled (visible = false) + off-screen sim disabled -> frozen (None).
+        assert!(emitter
+            .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, false, None)
+            .is_none());
+        assert_eq!(emitter.elapsed(), 0.0);
     }
 }

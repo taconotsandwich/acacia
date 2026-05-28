@@ -33,6 +33,7 @@ use crate::budget::VfxBudget;
 use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
 use crate::events::ParticleDeathEvent;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature};
+use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
 use crate::simulate::{particle_simulate_2d, particle_simulate_3d, vfx_budget_begin_frame};
 
 /// System-set label for the particle simulation systems within `Update`.
@@ -119,12 +120,17 @@ impl Plugin for VfxRenderPlugin {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             pipeline.add_feature(Box::new(VfxBillboardFeature::new()));
+            // GPU indirect particle pass, parallel to the CPU billboard pass
+            // (compile-verified only; draws only `backend == Gpu` emitters).
+            pipeline.add_feature(Box::new(VfxGpuRenderFeature::new()));
         } else {
             tracing::warn!(
                 "VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered"
             );
         }
         register_vfx_render_systems(app);
+        // GPU particle simulation orchestration (PreRender). No-op without a GPU.
+        register_vfx_gpu_systems(app);
     }
 }
 

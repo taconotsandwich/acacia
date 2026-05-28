@@ -6,12 +6,14 @@ pub mod curve;
 pub mod effect;
 pub mod emitter;
 pub mod events;
+pub mod gpu;
 pub mod instance;
 pub mod kill;
 pub mod lod;
 pub mod modifier;
 pub mod plugin;
 pub mod render;
+pub mod render_gpu;
 pub mod rng;
 pub mod shape;
 pub mod simulate;
@@ -27,9 +29,15 @@ pub use effect::{
     Burst, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
     SubEmitterEventDesc,
 };
-pub use emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
+pub use emitter::{
+    EmitterState, GpuSpawnStep, ParticleBackend, ParticleEmitter, ParticleEmitter2D,
+};
 pub use events::{
     CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent, ParticleDeathEvent,
+};
+pub use gpu::{
+    dispatch_size, AdmissionDecision, BudgetState, BufferPool, GpuParticleState, ParticleGpu,
+    ParticleGpuBuffers, ParticleVariantKey, SimParams,
 };
 pub use instance::{
     build_instances, pack_color, uv_rect_for_frame, ParticleInstance3D, DEFAULT_PARTICLE_COLOR,
@@ -40,8 +48,10 @@ pub use lod::{lod_spawn_scale, LodConfig};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
 pub use render::{VfxBillboardFeature, VfxRenderResources};
+pub use render_gpu::VfxGpuRenderFeature;
 pub use rng::Rng;
 pub use shape::{EmitterShape2D, EmitterShape3D, MeshSampleData};
 pub use simulate::{
     particle_simulate_2d, particle_simulate_3d, simulate_emitter, vfx_budget_begin_frame,
 };
+pub use spawn::{burst_spawn_count, rate_spawn_count};

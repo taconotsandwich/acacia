@@ -1,0 +1,179 @@
+// Shared definitions for the GPU particle compute pipeline (Phase 2).
+//
+// COMPILE-VERIFIED ONLY: these compute kernels cannot be executed in CI (no
+// GPU). They are validated by a naga parse test (`gpu::shaders` tests) which
+// catches WGSL syntax/type errors without a device. The Rust orchestration that
+// dispatches them is likewise compile-verified only.
+//
+// This file is `#import`ed by particle_spawn / particle_sim / particle_compact.
+// It defines the packed per-particle struct and the SimParams uniform shared by
+// every stage. A *packed* (AoS) layout is used rather than SoA: it keeps a
+// single storage binding per particle buffer (simpler bind groups) and matches
+// the `ParticleGpu` Rust struct in `gpu/buffers.rs` byte-for-byte.
+//
+// Packed particle layout (64 bytes, 16-byte aligned):
+//   offset  0  position : vec3<f32>
+//   offset 12  age      : f32
+//   offset 16  velocity : vec3<f32>
+//   offset 28  lifetime : f32
+//   offset 32  color    : vec4<f32>   (linear RGBA)
+//   offset 48  size     : f32
+//   offset 52  rotation : f32         (screen-space roll, radians)
+//   offset 56  seed     : u32         (per-particle RNG stream)
+//   offset 60  flags    : u32         (bit 0 = alive)
+
+struct Particle {
+    position: vec3<f32>,
+    age: f32,
+    velocity: vec3<f32>,
+    lifetime: f32,
+    color: vec4<f32>,
+    size: f32,
+    rotation: f32,
+    seed: u32,
+    flags: u32,
+};
+
+// Bit set in `Particle.flags` while a slot holds a live particle.
+const PARTICLE_ALIVE: u32 = 1u;
+
+// Per-frame simulation parameters, uploaded by the CPU each frame. The CPU still
+// owns spawn-count math, bursts, and emitter lifecycle (spec §10); only the
+// per-particle work runs here.
+struct SimParams {
+    // Seconds since the previous step.
+    delta_time: f32,
+    // Total seconds the emitter has been alive (drives time-scrolling noise).
+    elapsed: f32,
+    // Number of particles the spawn kernel should emit this frame (already
+    // clamped to free slots + the global/GPU budget on the CPU).
+    spawn_count: u32,
+    // Total slot capacity of the particle buffer (== max_particles).
+    capacity: u32,
+
+    // Spawn shape / range parameters (mirrors the CPU spawn path inputs).
+    emitter_position: vec3<f32>,
+    spawn_base_seed: u32,
+    emitter_velocity: vec3<f32>,
+    // x = speed min, y = speed max, z = lifetime min, w = lifetime max.
+    speed_lifetime_range: vec4<f32>,
+
+    // --- Modifier uniforms (only the active ones are referenced by a variant) ---
+    // Gravity / constant acceleration.
+    gravity: vec3<f32>,
+    drag: f32,
+    // Curl-noise turbulence.
+    noise_frequency: f32,
+    noise_amplitude: f32,
+    noise_scroll: f32,
+    noise_octaves: u32,
+    // LimitVelocity.
+    max_speed: f32,
+    velocity_damping: f32,
+    // InheritVelocity (Current mode) factor.
+    inherit_factor: f32,
+    _pad0: f32,
+};
+
+// Hash-based RNG (matches the spirit of the CPU `rng` module: deterministic,
+// finite). A 32-bit avalanche finalizer turns a counter into a well-mixed u32.
+fn hash_u32(x_in: u32) -> u32 {
+    var x = x_in;
+    x ^= x >> 16u;
+    x = x * 0x7feb352du;
+    x ^= x >> 15u;
+    x = x * 0x846ca68bu;
+    x ^= x >> 16u;
+    return x;
+}
+
+// Map a u32 to a float in [0, 1).
+fn rand_unit(x: u32) -> f32 {
+    return f32(x >> 8u) * (1.0 / 16777216.0);
+}
+
+// A value-noise sample in roughly [-1, 1] from an integer lattice point.
+fn lattice_value(ix: i32, iy: i32, iz: i32) -> f32 {
+    let h = hash_u32(
+        u32(ix) * 0x8da6b343u ^ u32(iy) * 0xd8163841u ^ u32(iz) * 0xcb1ab31fu
+    );
+    return rand_unit(h) * 2.0 - 1.0;
+}
+
+fn fade(t: f32) -> f32 {
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+// A single octave of 3D value noise in roughly [-1, 1].
+fn value_noise3(p: vec3<f32>) -> f32 {
+    let pf = floor(p);
+    let i = vec3<i32>(pf);
+    let f = p - pf;
+    let u = vec3<f32>(fade(f.x), fade(f.y), fade(f.z));
+
+    let c000 = lattice_value(i.x, i.y, i.z);
+    let c100 = lattice_value(i.x + 1, i.y, i.z);
+    let c010 = lattice_value(i.x, i.y + 1, i.z);
+    let c110 = lattice_value(i.x + 1, i.y + 1, i.z);
+    let c001 = lattice_value(i.x, i.y, i.z + 1);
+    let c101 = lattice_value(i.x + 1, i.y, i.z + 1);
+    let c011 = lattice_value(i.x, i.y + 1, i.z + 1);
+    let c111 = lattice_value(i.x + 1, i.y + 1, i.z + 1);
+
+    let x00 = mix(c000, c100, u.x);
+    let x10 = mix(c010, c110, u.x);
+    let x01 = mix(c001, c101, u.x);
+    let x11 = mix(c011, c111, u.x);
+    let y0 = mix(x00, x10, u.y);
+    let y1 = mix(x01, x11, u.y);
+    return mix(y0, y1, u.z);
+}
+
+// Fractional Brownian motion: summed octaves, normalized to ~[-1, 1].
+fn fbm3(p: vec3<f32>, octaves: u32) -> f32 {
+    let oct = clamp(octaves, 1u, 8u);
+    var freq = 1.0;
+    var amp = 1.0;
+    var sum = 0.0;
+    var total = 0.0;
+    for (var i = 0u; i < oct; i = i + 1u) {
+        sum = sum + value_noise3(p * freq) * amp;
+        total = total + amp;
+        freq = freq * 2.0;
+        amp = amp * 0.5;
+    }
+    return sum / total;
+}
+
+// Curl of a 3-component value-noise potential -> a divergence-free flow vector.
+// Mirrors `ParticleVec::curl_noise` for Vec3 on the CPU (central differences).
+fn curl_noise3(p: vec3<f32>, octaves: u32) -> vec3<f32> {
+    let eps = 1.0e-3;
+    let off1 = vec3<f32>(31.41, 27.18, 16.18);
+    let off2 = vec3<f32>(58.20, 99.13, 41.42);
+
+    let p0_y1 = fbm3(p + vec3<f32>(0.0, eps, 0.0), octaves);
+    let p0_y0 = fbm3(p - vec3<f32>(0.0, eps, 0.0), octaves);
+    let p0_z1 = fbm3(p + vec3<f32>(0.0, 0.0, eps), octaves);
+    let p0_z0 = fbm3(p - vec3<f32>(0.0, 0.0, eps), octaves);
+
+    let p1_x1 = fbm3(p + vec3<f32>(eps, 0.0, 0.0) + off1, octaves);
+    let p1_x0 = fbm3(p - vec3<f32>(eps, 0.0, 0.0) + off1, octaves);
+    let p1_z1 = fbm3(p + vec3<f32>(0.0, 0.0, eps) + off1, octaves);
+    let p1_z0 = fbm3(p - vec3<f32>(0.0, 0.0, eps) + off1, octaves);
+
+    let p2_x1 = fbm3(p + vec3<f32>(eps, 0.0, 0.0) + off2, octaves);
+    let p2_x0 = fbm3(p - vec3<f32>(eps, 0.0, 0.0) + off2, octaves);
+    let p2_y1 = fbm3(p + vec3<f32>(0.0, eps, 0.0) + off2, octaves);
+    let p2_y0 = fbm3(p - vec3<f32>(0.0, eps, 0.0) + off2, octaves);
+
+    let inv = 1.0 / (2.0 * eps);
+    let dp0_dy = (p0_y1 - p0_y0) * inv;
+    let dp0_dz = (p0_z1 - p0_z0) * inv;
+    let dp1_dx = (p1_x1 - p1_x0) * inv;
+    let dp1_dz = (p1_z1 - p1_z0) * inv;
+    let dp2_dx = (p2_x1 - p2_x0) * inv;
+    let dp2_dy = (p2_y1 - p2_y0) * inv;
+
+    return vec3<f32>(dp2_dy - dp1_dz, dp0_dz - dp2_dx, dp1_dx - dp0_dy);
+}

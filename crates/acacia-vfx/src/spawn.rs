@@ -117,6 +117,43 @@ fn initial_inherited_velocity<V: ParticleVec + Lerp>(
     sum
 }
 
+/// Advance the continuous-rate accumulator and return how many whole particles
+/// it releases this frame (the integer part), leaving the sub-1 fraction in
+/// `accumulator` for the next frame.
+///
+/// This is the single source of truth for the rate accumulator arithmetic,
+/// shared by the CPU [`spawn_rate`] path and the GPU spawn-count path
+/// (`crate::gpu`), so the two backends release identical counts for the same
+/// timeline.
+pub fn rate_spawn_count(accumulator: &mut f32, spawn_rate: f32, dt: f32) -> u32 {
+    *accumulator += spawn_rate * dt;
+    if *accumulator < 1.0 {
+        return 0;
+    }
+    let whole = accumulator.floor();
+    *accumulator -= whole;
+    whole as u32
+}
+
+/// Total particles all `bursts` release in the window `(prev, now]` (lower bound
+/// inclusive when `include_start`), summing each burst's fires × its count.
+///
+/// The CPU-vs-GPU shared count path for bursts; uses the same
+/// [`burst_fires_in_window`] kernel the CPU spawner uses.
+pub fn burst_spawn_count(
+    bursts: &[Burst],
+    elapsed_prev: f32,
+    elapsed_now: f32,
+    include_start: bool,
+) -> u32 {
+    let mut total = 0u32;
+    for burst in bursts {
+        let fires = burst_fires_in_window(burst, elapsed_prev, elapsed_now, include_start);
+        total = total.saturating_add(fires.saturating_mul(burst.count));
+    }
+    total
+}
+
 /// Spawn from the continuous rate accumulator, capacity-clamped.
 ///
 /// Advances `accumulator` by `spawn_rate * dt`, spawns the integer part (capped
@@ -138,14 +175,10 @@ where
     S: FnMut(&mut Rng) -> (V, V),
     R: Fn(V) -> V,
 {
-    *accumulator += spawn_rate * dt;
-    if *accumulator < 1.0 {
+    let requested = rate_spawn_count(accumulator, spawn_rate, dt);
+    if requested == 0 {
         return 0;
     }
-    let whole = accumulator.floor();
-    // Carry the fractional remainder; the integer part is consumed below.
-    *accumulator -= whole;
-    let requested = whole as u32;
     let capacity_left = max_particles.saturating_sub(particles.count());
     let to_spawn = requested.min(capacity_left);
 
@@ -519,5 +552,52 @@ mod tests {
         }];
         let inherited = initial_inherited_velocity(&mods, Vec3::new(9.0, 9.0, 9.0));
         assert_eq!(inherited, Vec3::ZERO);
+    }
+
+    // -- Shared count helpers (used by both CPU and GPU spawn paths) --
+
+    #[test]
+    fn rate_spawn_count_matches_accumulator() {
+        // rate 100, dt 0.01 => 1 per step (carry never reaches a second whole).
+        let mut acc = 0.0;
+        let mut total = 0u32;
+        for _ in 0..100 {
+            total += rate_spawn_count(&mut acc, 100.0, 0.01);
+        }
+        assert_eq!(total, 100);
+        assert!(acc.abs() < 1e-4);
+    }
+
+    #[test]
+    fn rate_spawn_count_carries_fraction() {
+        // rate 0.5, dt 1.0 => 0 then 1 (carry crosses 1.0 on the second call).
+        let mut acc = 0.0;
+        assert_eq!(rate_spawn_count(&mut acc, 0.5, 1.0), 0);
+        assert!((acc - 0.5).abs() < 1e-6);
+        assert_eq!(rate_spawn_count(&mut acc, 0.5, 1.0), 1);
+        assert!(acc.abs() < 1e-6);
+    }
+
+    #[test]
+    fn burst_spawn_count_sums_fires_times_count() {
+        // One burst of 50 at t=0 fires once in the inclusive-start first window.
+        let bursts = [Burst {
+            time: 0.0,
+            count: 50,
+            cycles: 0,
+            interval: 0.0,
+        }];
+        assert_eq!(burst_spawn_count(&bursts, 0.0, 0.016, true), 50);
+        // Half-open windows past t=0 fire nothing.
+        assert_eq!(burst_spawn_count(&bursts, 0.016, 1.0, false), 0);
+
+        // Repeating burst (3 fires of 10) all caught in a wide window = 30.
+        let repeating = [Burst {
+            time: 1.0,
+            count: 10,
+            cycles: 2,
+            interval: 1.0,
+        }];
+        assert_eq!(burst_spawn_count(&repeating, -1.0, 10.0, false), 30);
     }
 }

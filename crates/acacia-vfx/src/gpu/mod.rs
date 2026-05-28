@@ -1,0 +1,496 @@
+//! GPU compute backend for particle simulation (spec §10, "GPU Phase").
+//!
+//! This module is the Phase-2 analogue of the CPU path: instead of running
+//! modifiers in Rust and uploading an instance buffer each frame, it keeps each
+//! GPU-backed emitter's particles in persistent storage buffers and runs three
+//! compute passes per frame — **spawn -> simulate -> compact** — then draws via
+//! `draw_indexed_indirect` from a GPU-written args buffer (so the CPU never
+//! reads back the alive count).
+//!
+//! ## What is verified
+//!
+//! There is **no GPU in CI**, so compute-shader *execution* and indirect draw
+//! cannot be runtime-verified. Everything here is structured to mirror the
+//! engine's existing compute path (`acacia_render::gpu_cull`) and is split so
+//! the CPU-testable parts are isolated:
+//!
+//! - [`buffers`]: buffer sizing math, the warm/cool [`BufferPool`] reuse, and
+//!   the packed [`ParticleGpu`] stride — unit-tested.
+//! - [`budget`]: the graceful-degradation decision order — unit-tested.
+//! - [`variant`]: [`ParticleVariantKey`] -> `MOD_*` defines and
+//!   [`dispatch_size`] — unit-tested.
+//! - The WGSL kernels — validated by a **naga parse test** (no device).
+//! - The orchestration system + indirect render feature below — **compile-
+//!   verified only** (marked inline); they are no-ops without a `GpuDevice`.
+//!
+//! Submodules are re-exported flatly so callers use `gpu::ParticleGpuBuffers`,
+//! `gpu::dispatch_size`, etc.
+
+pub mod budget;
+pub mod buffers;
+pub mod variant;
+
+use std::collections::HashMap;
+
+use acacia_core::Entity;
+use acacia_ecs::Resource;
+use bytemuck::{Pod, Zeroable};
+
+pub use budget::{
+    decide_admission, emitter_byte_size, max_particles_for_budget, AdmissionDecision, BudgetState,
+};
+pub use buffers::{
+    BufferPool, ParticleGpu, ParticleGpuBuffers, PoolKey, ALIVE_COUNT_SIZE, INDIRECT_ARGS_SIZE,
+    PARTICLE_ALIVE, PARTICLE_STRIDE,
+};
+pub use variant::{dispatch_size, ParticleVariantKey, WORKGROUP_SIZE};
+
+// ---------------------------------------------------------------------------
+// Shader sources (embedded so the pipeline builds without filesystem access)
+// ---------------------------------------------------------------------------
+
+/// Shared compute definitions (`#import`ed by the three kernels).
+pub const PARTICLE_COMMON_SRC: &str = include_str!("../../../../shaders/vfx/particle_common.wgsl");
+/// Spawn kernel source (`cs_main`).
+pub const PARTICLE_SPAWN_SRC: &str = include_str!("../../../../shaders/vfx/particle_spawn.wgsl");
+/// Simulation uber-shader source (`cs_main`, gated `MOD_*` blocks).
+pub const PARTICLE_SIM_SRC: &str = include_str!("../../../../shaders/vfx/particle_sim.wgsl");
+/// Compaction kernel source (`cs_main` + `cs_finalize`).
+pub const PARTICLE_COMPACT_SRC: &str =
+    include_str!("../../../../shaders/vfx/particle_compact.wgsl");
+
+/// Canonical import path the kernels use for the shared file, registered with
+/// the preprocessor's source provider.
+pub const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
+
+// ---------------------------------------------------------------------------
+// SimParams GPU uniform (must match `struct SimParams` in particle_common.wgsl)
+// ---------------------------------------------------------------------------
+
+/// Per-frame simulation parameters uploaded to every GPU compute pass.
+///
+/// Layout is std140 (uniform) and must match `struct SimParams` in
+/// `shaders/vfx/particle_common.wgsl` byte-for-byte. Explicit padding fields
+/// (`_pad_*`) reproduce WGSL's vec3/vec4 16-byte alignment; the compile-time
+/// assertion below locks the total size to 112 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub struct SimParams {
+    /// Seconds since the previous step.
+    pub delta_time: f32,
+    /// Total seconds the emitter has been alive.
+    pub elapsed: f32,
+    /// Particles the spawn kernel should emit this frame.
+    pub spawn_count: u32,
+    /// Total slot capacity (== max_particles).
+    pub capacity: u32,
+
+    /// Emitter world position (spawn origin). [`[f32;3]`] at offset 16.
+    pub emitter_position: [f32; 3],
+    /// Base RNG seed for spawn streams. Offset 28.
+    pub spawn_base_seed: u32,
+
+    /// Emitter velocity. [`[f32;3]`] at offset 32.
+    pub emitter_velocity: [f32; 3],
+    /// Padding so `speed_lifetime_range` lands at the vec4-aligned offset 48.
+    pub _pad_vel: u32,
+
+    /// `(speed_min, speed_max, lifetime_min, lifetime_max)`. Offset 48.
+    pub speed_lifetime_range: [f32; 4],
+
+    /// Constant acceleration (gravity). [`[f32;3]`] at offset 64.
+    pub gravity: [f32; 3],
+    /// Linear drag coefficient. Offset 76.
+    pub drag: f32,
+
+    /// Curl-noise spatial frequency. Offset 80.
+    pub noise_frequency: f32,
+    /// Curl-noise peak amplitude. Offset 84.
+    pub noise_amplitude: f32,
+    /// Curl-noise scroll speed. Offset 88.
+    pub noise_scroll: f32,
+    /// Curl-noise octave count. Offset 92.
+    pub noise_octaves: u32,
+
+    /// Speed cap for LimitVelocity. Offset 96.
+    pub max_speed: f32,
+    /// Blend toward the clamped speed for LimitVelocity. Offset 100.
+    pub velocity_damping: f32,
+    /// Per-frame inherited-velocity factor (Current mode). Offset 104.
+    pub inherit_factor: f32,
+    /// Tail padding to a 16-byte multiple. Offset 108.
+    pub _pad0: f32,
+}
+
+const _: () = assert!(
+    std::mem::size_of::<SimParams>() == 112,
+    "SimParams must be 112 bytes to match the WGSL std140 layout"
+);
+
+impl SimParams {
+    /// Build the uniform from a [`GpuSpawnStep`](crate::emitter::GpuSpawnStep)'s
+    /// transform/timeline plus the resolved effect's spawn ranges and modifier
+    /// parameters. The caller has already clamped `spawn_count` to GPU free
+    /// slots. Modifier fields default to zero when the effect lacks that
+    /// modifier (the corresponding `MOD_*` block is then not compiled in).
+    // Each parameter is an independent per-frame input the GPU uniform needs;
+    // bundling them into a struct would just move the boilerplate to the call
+    // site (mirrors the `simulate_step_with` / `spawn_rate` `#[allow]`s).
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_effect(
+        effect: &crate::effect::ParticleEffect,
+        capacity: u32,
+        spawn_count: u32,
+        delta_time: f32,
+        elapsed: f32,
+        emitter_position: glam::Vec3,
+        emitter_velocity: glam::Vec3,
+        seed: u64,
+    ) -> Self {
+        use crate::effect::{InheritModeDesc, ModifierDesc};
+        let mut p = SimParams {
+            delta_time,
+            elapsed,
+            spawn_count,
+            capacity,
+            emitter_position: emitter_position.to_array(),
+            spawn_base_seed: (seed as u32) ^ ((seed >> 32) as u32),
+            emitter_velocity: emitter_velocity.to_array(),
+            speed_lifetime_range: [
+                effect.speed_range.0,
+                effect.speed_range.1,
+                effect.lifetime_range.0,
+                effect.lifetime_range.1,
+            ],
+            inherit_factor: 1.0,
+            ..Default::default()
+        };
+        for m in &effect.modifiers {
+            match m {
+                ModifierDesc::Gravity { acceleration } => {
+                    p.gravity = acceleration.to_array();
+                }
+                ModifierDesc::LinearDrag { drag } => p.drag = *drag,
+                ModifierDesc::Noise {
+                    frequency,
+                    amplitude,
+                    octaves,
+                    scroll_speed,
+                } => {
+                    p.noise_frequency = *frequency;
+                    p.noise_amplitude = *amplitude;
+                    p.noise_octaves = *octaves;
+                    p.noise_scroll = *scroll_speed;
+                }
+                ModifierDesc::LimitVelocity { max_speed, damping } => {
+                    p.max_speed = *max_speed;
+                    p.velocity_damping = *damping;
+                }
+                ModifierDesc::InheritVelocity {
+                    factor,
+                    mode: InheritModeDesc::Current,
+                } => {
+                    p.inherit_factor = *factor;
+                }
+                _ => {}
+            }
+        }
+        p
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Per-emitter GPU state registry (resource)
+// ---------------------------------------------------------------------------
+
+/// Owns every GPU emitter's persistent buffers, the shared [`BufferPool`], and
+/// the running GPU memory budget. Inserted lazily once a `GpuDevice` exists, the
+/// same way [`VfxRenderResources`](crate::render::VfxRenderResources) is.
+///
+/// COMPILE-VERIFIED ONLY for anything that allocates / dispatches.
+pub struct GpuParticleState {
+    /// Persistent buffer set per GPU emitter entity.
+    emitters: HashMap<Entity, ParticleGpuBuffers>,
+    /// Warm/cool buffer pool shared across emitters.
+    pool: BufferPool,
+    /// Hard cap on total GPU bytes across all GPU emitters.
+    budget_bytes: u64,
+    /// Bytes currently committed to live emitter buffers (excludes the pool).
+    used_bytes: u64,
+}
+
+impl Resource for GpuParticleState {}
+
+impl Default for GpuParticleState {
+    fn default() -> Self {
+        Self::new(DEFAULT_GPU_BUDGET_BYTES)
+    }
+}
+
+/// Default GPU particle memory budget (256 MiB) when none is configured.
+pub const DEFAULT_GPU_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
+
+impl GpuParticleState {
+    /// Create state with the given GPU memory budget.
+    pub fn new(budget_bytes: u64) -> Self {
+        Self {
+            emitters: HashMap::new(),
+            pool: BufferPool::default(),
+            budget_bytes,
+            used_bytes: 0,
+        }
+    }
+
+    /// Current GPU memory budget in bytes.
+    pub fn budget_bytes(&self) -> u64 {
+        self.budget_bytes
+    }
+
+    /// Bytes committed to live emitter buffers (excludes the reclaimable pool).
+    pub fn used_bytes(&self) -> u64 {
+        self.used_bytes
+    }
+
+    /// Number of emitters with live GPU buffers.
+    pub fn emitter_count(&self) -> usize {
+        self.emitters.len()
+    }
+
+    /// Whether an emitter already has GPU buffers allocated.
+    pub fn has_emitter(&self, entity: Entity) -> bool {
+        self.emitters.contains_key(&entity)
+    }
+
+    /// Snapshot the budget state for an admission decision.
+    pub fn budget_state(&self) -> BudgetState {
+        BudgetState {
+            budget_bytes: self.budget_bytes,
+            used_bytes: self.used_bytes,
+            reclaimable_bytes: self.pool.warm_bytes(),
+        }
+    }
+
+    /// Free a GPU emitter's buffers back to the pool (e.g. on a GPU->CPU flip or
+    /// despawn). Returns `true` if the emitter had buffers. COMPILE-VERIFIED
+    /// ONLY for the pool side effects.
+    pub fn release_emitter(&mut self, entity: Entity) -> bool {
+        if let Some(buffers) = self.emitters.remove(&entity) {
+            self.used_bytes = self.used_bytes.saturating_sub(buffers.byte_size());
+            buffers.release(&mut self.pool);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Age the warm pool by a frame, dropping buffers idle past the cool
+    /// threshold. Call once per frame in the orchestrator.
+    pub fn tick_pool(&mut self) -> u64 {
+        self.pool.tick_idle()
+    }
+
+    /// Reclaim (drop) the entire warm pool, returning the bytes freed. Used by
+    /// the budget's first degradation step.
+    pub fn reclaim_pool(&mut self) -> u64 {
+        self.pool.drain_warm()
+    }
+
+    /// Decide how (or whether) to admit a GPU emitter at `requested_max`
+    /// particles, then perform the staged side effects and allocate.
+    ///
+    /// Returns:
+    /// - `Some(granted_max)` when the emitter was admitted (possibly with a
+    ///   reduced capacity), with buffers now allocated.
+    /// - `None` when the emitter must fall back to CPU (no buffers allocated).
+    ///
+    /// COMPILE-VERIFIED ONLY (allocates GPU buffers).
+    pub fn admit_emitter(
+        &mut self,
+        device: &wgpu::Device,
+        entity: Entity,
+        requested_max: u32,
+    ) -> Option<u32> {
+        let decision = decide_admission(self.budget_state(), requested_max);
+        let granted = match decision {
+            AdmissionDecision::Admit { max_particles } => max_particles,
+            AdmissionDecision::ReclaimThenAdmit { max_particles } => {
+                self.reclaim_pool();
+                max_particles
+            }
+            AdmissionDecision::ReclaimAndReduce { max_particles } => {
+                self.reclaim_pool();
+                max_particles
+            }
+            AdmissionDecision::FallBackToCpu => return None,
+        };
+        let buffers = ParticleGpuBuffers::acquire(device, &mut self.pool, granted);
+        self.used_bytes = self.used_bytes.saturating_add(buffers.byte_size());
+        self.emitters.insert(entity, buffers);
+        Some(granted)
+    }
+
+    /// Mutable access to an emitter's buffers (for binding/dispatch).
+    pub fn emitter_buffers_mut(&mut self, entity: Entity) -> Option<&mut ParticleGpuBuffers> {
+        self.emitters.get_mut(&entity)
+    }
+
+    /// Immutable access to an emitter's buffers.
+    pub fn emitter_buffers(&self, entity: Entity) -> Option<&ParticleGpuBuffers> {
+        self.emitters.get(&entity)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::effect::{ModifierDesc, ParticleEffect};
+    use glam::Vec3;
+    use std::collections::BTreeSet;
+
+    // -- SimParams layout --
+
+    #[test]
+    fn sim_params_is_112_bytes() {
+        assert_eq!(std::mem::size_of::<SimParams>(), 112);
+        // 16-byte alignment is satisfied by the field grouping.
+        assert_eq!(std::mem::size_of::<SimParams>() % 16, 0);
+    }
+
+    #[test]
+    fn sim_params_from_effect_pulls_modifier_fields() {
+        let effect = ParticleEffect {
+            speed_range: (1.0, 4.0),
+            lifetime_range: (2.0, 3.0),
+            modifiers: vec![
+                ModifierDesc::Gravity {
+                    acceleration: Vec3::new(0.0, -9.81, 0.0),
+                },
+                ModifierDesc::LinearDrag { drag: 0.25 },
+                ModifierDesc::Noise {
+                    frequency: 2.0,
+                    amplitude: 5.0,
+                    octaves: 4,
+                    scroll_speed: 0.5,
+                },
+            ],
+            ..Default::default()
+        };
+        let p = SimParams::from_effect(
+            &effect,
+            1000,
+            12,
+            0.016,
+            1.5,
+            Vec3::new(1.0, 2.0, 3.0),
+            Vec3::new(0.0, 1.0, 0.0),
+            42,
+        );
+        assert_eq!(p.capacity, 1000);
+        assert_eq!(p.spawn_count, 12);
+        assert_eq!(p.emitter_position, [1.0, 2.0, 3.0]);
+        assert_eq!(p.speed_lifetime_range, [1.0, 4.0, 2.0, 3.0]);
+        assert_eq!(p.gravity, [0.0, -9.81, 0.0]);
+        assert_eq!(p.drag, 0.25);
+        assert_eq!(p.noise_frequency, 2.0);
+        assert_eq!(p.noise_octaves, 4);
+    }
+
+    // -- GpuParticleState budget bookkeeping (no GPU needed) --
+
+    #[test]
+    fn budget_state_reflects_used_and_pool() {
+        let state = GpuParticleState::new(1 << 20);
+        let bs = state.budget_state();
+        assert_eq!(bs.budget_bytes, 1 << 20);
+        assert_eq!(bs.used_bytes, 0);
+        assert_eq!(bs.reclaimable_bytes, 0);
+        assert_eq!(state.emitter_count(), 0);
+    }
+
+    #[test]
+    fn release_unknown_emitter_is_false() {
+        let mut state = GpuParticleState::new(1 << 20);
+        assert!(!state.release_emitter(Entity::new(7, 0)));
+    }
+
+    // -- naga parse test: the WGSL kernels compile-check without a GPU --
+
+    /// Minimal in-memory source provider so the preprocessor can resolve the
+    /// `#import "vfx/particle_common.wgsl"` line in each kernel.
+    fn shader_provider() -> acacia_shader::InMemorySourceProvider {
+        let mut p = acacia_shader::InMemorySourceProvider::new();
+        p.insert(PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC);
+        p
+    }
+
+    /// Preprocess a kernel for a given define set and parse it with naga. Panics
+    /// with the naga diagnostic if either step fails.
+    fn parse_kernel(name: &str, src: &str, defines: &BTreeSet<String>) {
+        let provider = shader_provider();
+        let out = acacia_shader::preprocess(name, src, defines, &provider)
+            .unwrap_or_else(|e| panic!("preprocess {name} failed: {e}"));
+        if let Err(e) = naga::front::wgsl::parse_str(&out.wgsl) {
+            panic!("naga parse {name} failed:\n{}", e.emit_to_string(&out.wgsl));
+        }
+    }
+
+    #[test]
+    fn wgsl_spawn_kernel_parses() {
+        parse_kernel(
+            "vfx/particle_spawn.wgsl",
+            PARTICLE_SPAWN_SRC,
+            &BTreeSet::new(),
+        );
+    }
+
+    #[test]
+    fn wgsl_compact_kernel_parses() {
+        parse_kernel(
+            "vfx/particle_compact.wgsl",
+            PARTICLE_COMPACT_SRC,
+            &BTreeSet::new(),
+        );
+    }
+
+    #[test]
+    fn wgsl_sim_base_variant_parses() {
+        // No MOD_* defines: the base age+integrate variant.
+        parse_kernel("vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, &BTreeSet::new());
+    }
+
+    #[test]
+    fn wgsl_sim_all_modifier_variants_parse() {
+        // Every modifier block enabled at once is the densest variant; if it
+        // parses, each individual block does too.
+        let defines: BTreeSet<String> = [
+            variant::MOD_GRAVITY,
+            variant::MOD_DRAG,
+            variant::MOD_NOISE,
+            variant::MOD_LIMIT_VELOCITY,
+            variant::MOD_INHERIT_VELOCITY,
+            variant::MOD_COLOR_OVER_LIFETIME,
+            variant::MOD_SIZE_OVER_LIFETIME,
+            variant::MOD_ROTATION_OVER_LIFETIME,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        parse_kernel("vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, &defines);
+    }
+
+    #[test]
+    fn wgsl_sim_variant_key_drives_a_parsing_variant() {
+        // A realistic effect's variant key preprocesses + parses end to end.
+        let effect = ParticleEffect {
+            modifiers: vec![
+                ModifierDesc::Gravity {
+                    acceleration: Vec3::Y,
+                },
+                ModifierDesc::LinearDrag { drag: 0.1 },
+            ],
+            ..Default::default()
+        };
+        let key = ParticleVariantKey::from_modifiers(&effect.modifiers);
+        parse_kernel("vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, key.defines());
+    }
+}
