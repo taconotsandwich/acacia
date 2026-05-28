@@ -255,6 +255,21 @@ impl App {
     }
 
     /// Poll for library hot-reload events and reload changed plugins.
+    ///
+    /// This reloads the dylib on the Rust side -- engine code immediately sees
+    /// the new plugin through `FunctionRegistry`'s refreshed pointers -- and
+    /// re-registers the new path with the C# DllImport resolver. C# scripts that
+    /// already P/Invoked the plugin do NOT observe the new code, however: .NET
+    /// caches a `[DllImport]` handle per library name for the process lifetime,
+    /// and the production NativeAOT host has no unloadable `AssemblyLoadContext`.
+    /// So managed code picks up reloaded plugin code only after a managed reload
+    /// (play-mode restart / editor domain reload) -- the same constraint Unity
+    /// has for native plugins. The editor/CoreCLR path could close this gap via
+    /// its collectible-ALC reload infrastructure (GameplayAssemblyLoader /
+    /// ReloadBridge) by wiring the CoreCLR plugin notifier and triggering a full
+    /// ALC reload here; left for when the editor runtime lands.
+    ///
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn process_lib_reloads(&mut self) {
         let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() else {
             return;
