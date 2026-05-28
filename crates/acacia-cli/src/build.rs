@@ -872,9 +872,17 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         let result = builder.build();
         injected_targets.cleanup()?;
         result?;
-        run_field_scanner_if_assembly_exists(
+        // The NativeAOT publish emits only the native GameAssembly.dylib into
+        // `output_dir`; there is no IL assembly there for Acacia.FieldScanner to
+        // reflect over. Produce one with a lightweight CoreCLR build of the same
+        // csproj (mirroring `build_coreclr_project`) and scan it so `field_map.bin`
+        // lands in `output_dir` for step_link to stage. Unlike the browser path,
+        // the NativeAOT runtime loader hard-requires field_map.bin, so this is
+        // required, not best-effort.
+        generate_field_map_for_nativeaot(
             &csproj,
             &output_dir,
+            &ctx.cache_dir.join("field-scanner/il"),
             &ctx.cache_dir.join("field-scanner/project"),
         )?;
         eprintln!("  NativeAOT compilation complete");
@@ -1317,6 +1325,70 @@ fn run_field_scanner(
     )))
 }
 
+/// Generate `field_map.bin` for a NativeAOT build.
+///
+/// The NativeAOT publish only emits the native shared library into
+/// `output_dir`; the IL assembly that `Acacia.FieldScanner` reflects over lives
+/// transiently in the project's redirected `obj` tree and never alongside its
+/// `Acacia.Engine` dependency. Rather than guess the obj sub-path
+/// (configuration/TFM/RID-dependent), do a lightweight CoreCLR `dotnet build`
+/// of the same csproj into a temp directory — exactly what
+/// `build_coreclr_project` does for the dev profile — which produces an IL
+/// `GameAssembly.dll` next to `Acacia.Engine.dll`, then point the scanner at it
+/// with `--bin-output` set to `output_dir` so `field_map.bin` lands where
+/// `step_link` stages it.
+fn generate_field_map_for_nativeaot(
+    csproj: &Path,
+    output_dir: &Path,
+    il_build_dir: &Path,
+    field_scan_output_dir: &Path,
+) -> Result<(), CliError> {
+    std::fs::create_dir_all(il_build_dir)?;
+
+    // Attach the Acacia source generator (without AcaciaNativeAot/PublishAot, so
+    // it stays a plain Library IL build) so the generated EcsFieldManifest the
+    // scanner reads is present, matching `build_coreclr_project`.
+    let injected_targets = inject_source_generator_targets(csproj)?;
+
+    let build_status = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(csproj)
+        .arg("-c")
+        .arg("Release")
+        .arg("-o")
+        .arg(il_build_dir)
+        .output();
+
+    let _ = injected_targets.cleanup();
+
+    let output =
+        build_status.map_err(|e| CliError::Other(format!("failed to run dotnet build: {e}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return Err(CliError::Other(format!(
+            "dotnet build (field map IL) failed: stdout: {}\nstderr: {}",
+            stdout.trim(),
+            stderr.trim()
+        )));
+    }
+
+    // Scan the freshly-built IL assembly and write field_map.bin into the
+    // NativeAOT output dir (scripts-native) so step_link stages it. Required:
+    // the NativeAOT runtime loader throws if field_map.bin is missing.
+    run_field_scanner(csproj, il_build_dir, field_scan_output_dir, true)?;
+    let generated = il_build_dir.join("field_map.bin");
+    if !generated.exists() {
+        return Err(CliError::Other(format!(
+            "Acacia.FieldScanner did not produce {}",
+            generated.display()
+        )));
+    }
+    std::fs::copy(&generated, output_dir.join("field_map.bin"))?;
+    Ok(())
+}
+
 fn managed_assembly_name(csproj: &Path) -> String {
     let stem = csproj
         .file_stem()
@@ -1428,6 +1500,17 @@ fn step_link(
     copy_payload_dir(&ctx.build_dir.join("data"), &output_dir.join("data"))?;
     copy_payload_dir(scripts_dir, &output_dir.join("scripts"))?;
     prune_non_runtime_script_artifacts(&output_dir.join("scripts"))?;
+
+    // Stage field_map.bin next to the executable as well as under scripts/.
+    // Under NativeAOT single-file, ScriptRuntime's Assembly.Location is empty,
+    // so the loader relies on AppContext.BaseDirectory (the executable dir).
+    // Belt-and-braces with the loader's `scripts/field_map.bin` candidate.
+    if !ctx.target.is_web() {
+        let staged_field_map = output_dir.join("scripts").join("field_map.bin");
+        if staged_field_map.exists() {
+            std::fs::copy(&staged_field_map, output_dir.join("field_map.bin"))?;
+        }
+    }
 
     match ctx.target {
         TargetPlatform::Windows => {
