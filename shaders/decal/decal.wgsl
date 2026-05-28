@@ -19,7 +19,10 @@ struct VertexOutput {
 struct DecalOutput {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
-    @location(2) metallic_roughness: vec2<f32>,
+    // .rg carry metallic/roughness; .a carries decal coverage so the
+    // Rg8Unorm target's ALPHA_BLENDING uses opacity as SrcAlpha. write_mask
+    // GREEN keeps metallic untouched, but the blend math still reads .a.
+    @location(2) metallic_roughness: vec4<f32>,
 };
 
 fn cube_position(index: u32) -> vec3<f32> {
@@ -86,6 +89,6 @@ fn fs_main(in: VertexOutput) -> DecalOutput {
     var out: DecalOutput;
     out.albedo = decal.base_color;
     out.normal = vec4<f32>(normalize(decal.projection_normal.xyz), opacity);
-    out.metallic_roughness = vec2<f32>(decal.material.x, decal.material.y);
+    out.metallic_roughness = vec4<f32>(decal.material.x, decal.material.y, 0.0, opacity);
     return out;
 }

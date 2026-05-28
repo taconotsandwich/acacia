@@ -435,8 +435,11 @@ fn create_decal_pipeline(
                     },
                 }),
                 Some(wgpu::ColorTargetState {
+                    // Rg8Unorm: R=metallic, G=roughness. Alpha-blend (decal
+                    // coverage in fragment .a) so decals modulate roughness by
+                    // coverage like albedo/normal. GREEN keeps metallic intact.
                     format: wgpu::TextureFormat::Rg8Unorm,
-                    blend: None,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: if channels.contains(DecalChannels::ROUGHNESS) {
                         wgpu::ColorWrites::GREEN
                     } else {
