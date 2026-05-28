@@ -155,32 +155,84 @@ fn active_camera_view(world: &World) -> Mat4 {
 
 /// Build the scatter shader source by inlining the `#import` directives so
 /// `wgpu::ShaderSource::Wgsl` can compile it without a preprocessor crate.
-fn scatter_shader_source() -> String {
+///
+/// When `clustered` is true the `CLUSTERED_LIGHTS` define is set, which keeps
+/// the Forward+ cluster bindings and selects the clustered local-light path.
+fn scatter_shader_source(clustered: bool) -> String {
     let constants = include_str!("../../../shaders/common/constants.wgsl");
     let froxel = include_str!("../../../shaders/common/froxel.wgsl");
     let scatter = include_str!("../../../shaders/post/volumetric_scatter.wgsl");
-    inline_imports(scatter, &[constants, froxel])
+    let defines: &[&str] = if clustered {
+        &["CLUSTERED_LIGHTS"]
+    } else {
+        &[]
+    };
+    inline_imports(scatter, &[constants, froxel], defines)
 }
 
 /// Build the integrate shader source by inlining the `#import` directives.
 fn integrate_shader_source() -> String {
     let froxel = include_str!("../../../shaders/common/froxel.wgsl");
     let integrate = include_str!("../../../shaders/post/volumetric_integrate.wgsl");
-    inline_imports(integrate, &[froxel])
+    inline_imports(integrate, &[froxel], &[])
 }
 
-/// Strip `#import` lines from `root` and prepend the imported sources. Each
-/// import is only included once (the WGSL preprocessor uses include-guards,
-/// but our manual inlining only adds each helper file once here so this is
-/// equivalent for our two-shader setup).
-fn inline_imports(root: &str, imports: &[&str]) -> String {
+/// Source for the prepass that copies the Forward+ params storage buffer into a
+/// uniform-capable buffer. No imports/ifdefs to resolve.
+fn cluster_params_shader_source() -> String {
+    include_str!("../../../shaders/post/volumetric_cluster_params.wgsl").to_string()
+}
+
+/// Byte size of the WGSL `ForwardPlusParams` struct (12 * u32 = 48 bytes),
+/// matching `ForwardPlusParamsGpu` in `acacia-material::forward_plus`.
+const FORWARD_PLUS_PARAMS_BYTES: u64 = 48;
+
+/// Strip `#import` lines from `root`, prepend the imported sources, and resolve
+/// `#ifdef`/`#else`/`#endif` blocks against `defines`. Each import is only
+/// included once (the WGSL preprocessor uses include-guards, but our manual
+/// inlining only adds each helper file once here so this is equivalent for our
+/// two-shader setup). Only the simple single-symbol `#ifdef` form used by these
+/// shaders is supported; nested conditionals are handled via a boolean stack.
+fn inline_imports(root: &str, imports: &[&str], defines: &[&str]) -> String {
     let mut out = String::new();
     for src in imports {
         out.push_str(src);
         out.push('\n');
     }
+    // Per-#ifdef frame: `symbol_matched` records whether the guarded symbol is
+    // defined; `active` is the live flag for the current branch. `#else` flips
+    // `active` to the negation of `symbol_matched`. Nesting is handled by AND-ing
+    // all frames' `active` flags.
+    struct Frame {
+        symbol_matched: bool,
+        active: bool,
+    }
+    let mut stack: Vec<Frame> = Vec::new();
+    let parents_active = |stack: &[Frame]| stack.iter().all(|f| f.active);
     for line in root.lines() {
-        if line.trim_start().starts_with("#import") {
+        let trimmed = line.trim_start();
+        if let Some(symbol) = trimmed.strip_prefix("#ifdef ") {
+            let matched = defines.contains(&symbol.trim());
+            stack.push(Frame {
+                symbol_matched: matched,
+                active: matched,
+            });
+            continue;
+        }
+        if trimmed == "#else" {
+            if let Some(frame) = stack.last_mut() {
+                frame.active = !frame.symbol_matched;
+            }
+            continue;
+        }
+        if trimmed == "#endif" {
+            stack.pop();
+            continue;
+        }
+        if !parents_active(&stack) {
+            continue;
+        }
+        if trimmed.starts_with("#import") {
             continue;
         }
         out.push_str(line);
@@ -227,6 +279,119 @@ impl RenderFeature for VolumetricFeature {
         let grid_cells = u64::from(grid_x) * u64::from(grid_y) * u64::from(grid_z);
         let buffer_size = grid_cells * BYTES_PER_CELL;
 
+        // Forward+ clustered light lists. When all three cluster resources are
+        // present we restrict local (point/spot) lights per froxel to its
+        // cluster's list; otherwise we fall back to the flat light-buffer loop.
+        // All three must exist together (the clustering pass produces them as a
+        // unit).
+        let clustered = graph.has_resource("forward_plus_clusters")
+            && graph.has_resource("forward_plus_light_indices")
+            && graph.has_resource("forward_plus_params");
+
+        // Pass 0 (clustered only): copy `forward_plus_params` (storage) into a
+        // uniform-capable buffer. The clustered scatter shader already binds
+        // four storage buffers (light_buffer, froxel_grid, clusters,
+        // light_indices) which is the device's downlevel limit, so the params
+        // must come through a uniform binding rather than a fifth storage
+        // buffer.
+        if clustered {
+            graph.add_compute_pass("volumetric_cluster_params", |b| {
+                b.read_buffer("forward_plus_params");
+                b.write_buffer(
+                    "volumetric_cluster_params",
+                    wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::UNIFORM
+                        | wgpu::BufferUsages::COPY_DST,
+                    FORWARD_PLUS_PARAMS_BYTES,
+                );
+                b.set_compute_execute(move |ctx, res| {
+                    let Some(src) = res
+                        .resource_names
+                        .get("forward_plus_params")
+                        .and_then(|&id| res.allocations.buffer_handle(id))
+                        .and_then(|h| res.buffers.get(h).ok())
+                    else {
+                        tracing::warn!("volumetric_cluster_params: source params unavailable");
+                        return;
+                    };
+                    let Some(dst) = res
+                        .resource_names
+                        .get("volumetric_cluster_params")
+                        .and_then(|&id| res.allocations.buffer_handle(id))
+                        .and_then(|h| res.buffers.get(h).ok())
+                    else {
+                        tracing::warn!("volumetric_cluster_params: dest params unavailable");
+                        return;
+                    };
+
+                    let device = res.gpu.device();
+                    let layout =
+                        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                            label: Some("volumetric_cluster_params_bgl"),
+                            entries: &[
+                                wgpu::BindGroupLayoutEntry {
+                                    binding: 0,
+                                    visibility: wgpu::ShaderStages::COMPUTE,
+                                    ty: wgpu::BindingType::Buffer {
+                                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                        has_dynamic_offset: false,
+                                        min_binding_size: None,
+                                    },
+                                    count: None,
+                                },
+                                wgpu::BindGroupLayoutEntry {
+                                    binding: 1,
+                                    visibility: wgpu::ShaderStages::COMPUTE,
+                                    ty: wgpu::BindingType::Buffer {
+                                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                                        has_dynamic_offset: false,
+                                        min_binding_size: None,
+                                    },
+                                    count: None,
+                                },
+                            ],
+                        });
+                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("volumetric_cluster_params_bg"),
+                        layout: &layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: src.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: dst.as_entire_binding(),
+                            },
+                        ],
+                    });
+                    let pipeline_layout =
+                        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                            label: Some("volumetric_cluster_params_layout"),
+                            bind_group_layouts: &[&layout],
+                            push_constant_ranges: &[],
+                        });
+                    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                        label: Some("volumetric_cluster_params_shader"),
+                        source: wgpu::ShaderSource::Wgsl(cluster_params_shader_source().into()),
+                    });
+                    let pipeline =
+                        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                            label: Some("volumetric_cluster_params_pipeline"),
+                            layout: Some(&pipeline_layout),
+                            module: &shader,
+                            entry_point: Some("cs_main"),
+                            compilation_options: Default::default(),
+                            cache: None,
+                        });
+                    let pass = ctx.wgpu_pass();
+                    pass.set_pipeline(&pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(1, 1, 1);
+                });
+            });
+        }
+
         // Pass 1: Scatter – write light contributions into froxel grid.
         graph.add_compute_pass("volumetric_scatter", |b| {
             b.read_buffer("light_buffer");
@@ -237,6 +402,11 @@ impl RenderFeature for VolumetricFeature {
             let has_shadow_atlas = b.has_resource("shadow_atlas");
             if has_shadow_atlas {
                 b.read("shadow_atlas");
+            }
+            if clustered {
+                b.read_buffer("volumetric_cluster_params");
+                b.read_buffer("forward_plus_clusters");
+                b.read_buffer("forward_plus_light_indices");
             }
             b.write_buffer("froxel_grid", wgpu::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
@@ -269,6 +439,45 @@ impl RenderFeature for VolumetricFeature {
                     tracing::warn!("volumetric_scatter: froxel buffer lookup failed");
                     return;
                 };
+
+                // Resolve the Forward+ cluster buffers when the build step wired
+                // them in. If any handle is missing at runtime (e.g. the
+                // clustering pass did not execute) we drop back to the flat path
+                // so the shader variant, layout and bind group stay consistent.
+                // `params` is the uniform copy produced by the
+                // `volumetric_cluster_params` prepass (bound as a uniform);
+                // `clusters` and `indices` are the Forward+ storage buffers.
+                let cluster_buffers: Option<(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer)> =
+                    if clustered {
+                        let fp_params = res
+                            .resource_names
+                            .get("volumetric_cluster_params")
+                            .and_then(|&id| res.allocations.buffer_handle(id))
+                            .and_then(|h| res.buffers.get(h).ok());
+                        let fp_clusters = res
+                            .resource_names
+                            .get("forward_plus_clusters")
+                            .and_then(|&id| res.allocations.buffer_handle(id))
+                            .and_then(|h| res.buffers.get(h).ok());
+                        let fp_indices = res
+                            .resource_names
+                            .get("forward_plus_light_indices")
+                            .and_then(|&id| res.allocations.buffer_handle(id))
+                            .and_then(|h| res.buffers.get(h).ok());
+                        match (fp_params, fp_clusters, fp_indices) {
+                            (Some(p), Some(c), Some(i)) => Some((p, c, i)),
+                            _ => {
+                                tracing::warn!(
+                                    "volumetric_scatter: cluster buffers wired but unavailable; \
+                                     falling back to flat light loop"
+                                );
+                                None
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                let clustered_active = cluster_buffers.is_some();
 
                 let device = res.gpu.device();
                 let (proj, near, far) = active_camera_projection(world);
@@ -357,106 +566,147 @@ impl RenderFeature for VolumetricFeature {
                     None => dummy_shadow_uniforms.as_entire_binding(),
                 };
 
+                // Base bindings 0..5 (params, lights, froxel grid, shadow atlas,
+                // shadow sampler, shadow uniforms). Bindings 6..8 (Forward+
+                // cluster buffers) are appended only for the clustered variant so
+                // the layout matches the compiled shader exactly.
+                let storage_read = wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                };
+                let mut layout_entries = vec![
+                    // binding 0: VolumetricParams uniform
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    // binding 1: LightBuffer storage (read)
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: storage_read,
+                        count: None,
+                    },
+                    // binding 2: froxel_grid storage (read_write)
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    // binding 3: shadow_atlas depth texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Depth,
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 4: shadow_sampler (comparison)
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                        count: None,
+                    },
+                    // binding 5: shadow_uniforms (matches `ShadowBuffer`)
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ];
+                if clustered_active {
+                    // binding 6: forward_plus_params (uniform copy from prepass)
+                    layout_entries.push(wgpu::BindGroupLayoutEntry {
+                        binding: 6,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    });
+                    // bindings 7/8: forward_plus_clusters / light_indices (storage)
+                    for binding in 7u32..=8 {
+                        layout_entries.push(wgpu::BindGroupLayoutEntry {
+                            binding,
+                            visibility: wgpu::ShaderStages::COMPUTE,
+                            ty: storage_read,
+                            count: None,
+                        });
+                    }
+                }
                 let bind_group_layout =
                     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                         label: Some("volumetric_scatter_bgl"),
-                        entries: &[
-                            // binding 0: VolumetricParams uniform
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 0,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Uniform,
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            // binding 1: LightBuffer storage (read)
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 1,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            // binding 2: froxel_grid storage (read_write)
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 2,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: false },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            // binding 3: shadow_atlas depth texture
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 3,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Depth,
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                    multisampled: false,
-                                },
-                                count: None,
-                            },
-                            // binding 4: shadow_sampler (comparison)
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 4,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Sampler(
-                                    wgpu::SamplerBindingType::Comparison,
-                                ),
-                                count: None,
-                            },
-                            // binding 5: shadow_uniforms (matches `ShadowBuffer`)
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 5,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Uniform,
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                        ],
+                        entries: &layout_entries,
                     });
 
+                let mut bind_group_entries = vec![
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: params_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: light_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: froxel_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(atlas_view_ref),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::Sampler(&shadow_sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: shadow_uniform_binding,
+                    },
+                ];
+                if let Some((fp_params, fp_clusters, fp_indices)) = cluster_buffers {
+                    bind_group_entries.push(wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: fp_params.as_entire_binding(),
+                    });
+                    bind_group_entries.push(wgpu::BindGroupEntry {
+                        binding: 7,
+                        resource: fp_clusters.as_entire_binding(),
+                    });
+                    bind_group_entries.push(wgpu::BindGroupEntry {
+                        binding: 8,
+                        resource: fp_indices.as_entire_binding(),
+                    });
+                }
                 let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("volumetric_scatter_bg"),
                     layout: &bind_group_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: params_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: light_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: froxel_buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::TextureView(atlas_view_ref),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 4,
-                            resource: wgpu::BindingResource::Sampler(&shadow_sampler),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 5,
-                            resource: shadow_uniform_binding,
-                        },
-                    ],
+                    entries: &bind_group_entries,
                 });
 
                 let pipeline_layout =
@@ -466,7 +716,7 @@ impl RenderFeature for VolumetricFeature {
                         push_constant_ranges: &[],
                     });
 
-                let shader_source = scatter_shader_source();
+                let shader_source = scatter_shader_source(clustered_active);
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("volumetric_scatter_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_source.into()),

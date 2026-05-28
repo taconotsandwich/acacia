@@ -52,6 +52,72 @@ struct ShadowUniforms {
 @group(0) @binding(4) var shadow_sampler: sampler_comparison;
 @group(0) @binding(5) var<uniform> shadow_uniforms: ShadowUniforms;
 
+#ifdef CLUSTERED_LIGHTS
+// Forward+ clustered light lists. Bound only when the clustering pass produced
+// them. Layout mirrors `shaders/light/forward_plus_cluster.wgsl` and the
+// consumer in `shaders/lit/forward.wgsl`.
+struct ForwardPlusParams {
+    tile_size: u32,
+    tile_count_x: u32,
+    tile_count_y: u32,
+    cluster_count_z: u32,
+    max_lights_per_cluster: u32,
+    light_count: u32,
+    viewport_width: u32,
+    viewport_height: u32,
+    near_plane: f32,
+    far_plane: f32,
+    _pad0: u32,
+    _pad1: u32,
+};
+
+struct ForwardPlusCluster {
+    offset: u32,
+    count: u32,
+    _pad0: u32,
+    _pad1: u32,
+};
+
+// `forward_plus_params` is bound as a UNIFORM (not storage): the clustered
+// scatter shader already uses four storage buffers (light_buffer, froxel_grid,
+// forward_plus_clusters, forward_plus_light_indices), which is the device's
+// downlevel limit. A prepass copies the Forward+ params storage buffer into a
+// uniform-capable buffer (`shaders/post/volumetric_cluster_params.wgsl`).
+@group(0) @binding(6) var<uniform> forward_plus_params: ForwardPlusParams;
+@group(0) @binding(7) var<storage, read> forward_plus_clusters: array<ForwardPlusCluster>;
+@group(0) @binding(8) var<storage, read> forward_plus_light_indices: array<u32>;
+
+// Map a froxel cell's screen-space pixel and view-space depth to the Forward+
+// cluster index. Mirrors `forward_plus_cluster_index` in
+// `shaders/lit/forward.wgsl` exactly (linear depth slicing over the Forward+
+// near/far planes), so the same lights land in the same cluster. The froxel
+// grid and cluster grid dimensions differ, so we map via position, never by
+// reusing the froxel index.
+fn volumetric_cluster_index(pixel_xy: vec2<f32>, view_z: f32) -> u32 {
+    let tile_x = min(
+        u32(pixel_xy.x) / forward_plus_params.tile_size,
+        forward_plus_params.tile_count_x - 1u,
+    );
+    let tile_y = min(
+        u32(pixel_xy.y) / forward_plus_params.tile_size,
+        forward_plus_params.tile_count_y - 1u,
+    );
+
+    let near_plane = max(forward_plus_params.near_plane, 0.0001);
+    let far_plane = max(forward_plus_params.far_plane, near_plane + 0.0001);
+    let depth = clamp(-view_z, near_plane, far_plane);
+    let z_norm = clamp((depth - near_plane) / (far_plane - near_plane), 0.0, 0.99999);
+    let z_slice = min(
+        u32(z_norm * f32(forward_plus_params.cluster_count_z)),
+        forward_plus_params.cluster_count_z - 1u,
+    );
+
+    return (z_slice * forward_plus_params.tile_count_y + tile_y)
+        * forward_plus_params.tile_count_x
+        + tile_x;
+}
+#endif
+
 // Henyey-Greenstein phase function
 fn henyey_greenstein(cos_theta: f32, g: f32) -> f32 {
     let g2 = g * g;
@@ -136,6 +202,61 @@ fn sample_local_shadow_slot_v(world_pos: vec3<f32>, slot_idx: u32) -> f32 {
     return sample_projected_shadow_volumetric(light_clip, shadow_uniforms.local_uv_rects[slot_idx]);
 }
 
+// Single-light inscatter contribution for one froxel cell. Holds the directional
+// vs point/spot branching, attenuation, shadow sampling and phase function. Used
+// by both the flat-buffer fallback and the clustered path so the math stays
+// identical between them.
+fn scatter_light(light: GpuLight, world_pos: vec3<f32>, view_depth: f32, shadows_on: bool) -> vec3<f32> {
+    let light_type = light.direction_type.w;
+    let light_color = light.color_intensity.xyz * light.color_intensity.w;
+
+    var light_dir: vec3<f32>;
+    var attenuation: f32 = 1.0;
+    var visibility: f32 = 1.0;
+
+    if light_type < 0.5 {
+        // Directional light. Cascade shadows live in `shadow_uniforms.light_vp`.
+        light_dir = normalize(-light.direction_type.xyz);
+        if shadows_on && light.spot_angles.z >= 0.0 {
+            visibility = sample_directional_shadow(world_pos, view_depth);
+        }
+    } else {
+        // Point/Spot light
+        let to_light = light.position_range.xyz - world_pos;
+        let dist = length(to_light);
+        light_dir = to_light / max(dist, 0.001);
+        let range = light.position_range.w;
+        if range > 0.0 {
+            let ratio = dist / range;
+            let ratio2 = ratio * ratio;
+            let ratio4 = ratio2 * ratio2;
+            let falloff = clamp(1.0 - ratio4, 0.0, 1.0);
+            attenuation = (falloff * falloff) / max(dist * dist, 0.001);
+        }
+        if shadows_on && light.spot_angles.z >= 0.0 {
+            let slot_start = u32(max(light.spot_angles.z, 0.0));
+            let slot_count = u32(max(light.spot_angles.w, 0.0));
+            if light_type > 1.5 {
+                // Spot: one slot.
+                if slot_count >= 1u {
+                    visibility = sample_local_shadow_slot_v(world_pos, slot_start);
+                }
+            } else {
+                // Point: six slots, pick by major axis of light→fragment.
+                if slot_count >= 6u {
+                    let face = point_shadow_face_index_v(world_pos - light.position_range.xyz);
+                    visibility = sample_local_shadow_slot_v(world_pos, slot_start + face);
+                }
+            }
+        }
+    }
+
+    // Simple isotropic phase function (g=0 for uniform fog)
+    let phase = henyey_greenstein(0.0, 0.0); // 1/(4*PI) for isotropic
+
+    return light_color * attenuation * visibility * phase * params.scattering * params.density;
+}
+
 @compute @workgroup_size(4, 4, 4)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let grid_size = params.froxel.grid_size;
@@ -153,58 +274,37 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let extinction = params.absorption + params.scattering;
     let shadows_on = params.shadow_enabled > 0.5;
 
+#ifdef CLUSTERED_LIGHTS
+    // Directional lights are global (not clustered): scan the flat buffer and
+    // accumulate only directional entries.
+    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
+        let light = light_buffer.lights[i];
+        if light.direction_type.w < 0.5 {
+            inscatter += scatter_light(light, world_pos, view_depth, shadows_on);
+        }
+    }
+
+    // Local (point/spot) lights: only those assigned to this froxel's Forward+
+    // cluster. Reconstruct the screen-space pixel from the froxel XY (the same
+    // mapping `froxel_to_world` uses for screen UV) and clamp the cluster lookup
+    // to in-bounds tiles/slices via `volumetric_cluster_index`.
+    let pixel_xy = (vec2<f32>(gid.xy) + 0.5) / vec2<f32>(grid_size.xy)
+        * params.froxel.viewport_size;
+    let cluster = forward_plus_clusters[volumetric_cluster_index(pixel_xy, view_depth)];
+    for (var i = 0u; i < cluster.count; i = i + 1u) {
+        let light_index = forward_plus_light_indices[cluster.offset + i];
+        let light = light_buffer.lights[light_index];
+        if light.direction_type.w >= 0.5 {
+            inscatter += scatter_light(light, world_pos, view_depth, shadows_on);
+        }
+    }
+#else
     // Accumulate light contributions
     for (var i = 0u; i < light_buffer.count; i = i + 1u) {
         let light = light_buffer.lights[i];
-        let light_type = light.direction_type.w;
-        let light_color = light.color_intensity.xyz * light.color_intensity.w;
-
-        var light_dir: vec3<f32>;
-        var attenuation: f32 = 1.0;
-        var visibility: f32 = 1.0;
-
-        if light_type < 0.5 {
-            // Directional light. Cascade shadows live in `shadow_uniforms.light_vp`.
-            light_dir = normalize(-light.direction_type.xyz);
-            if shadows_on && light.spot_angles.z >= 0.0 {
-                visibility = sample_directional_shadow(world_pos, view_depth);
-            }
-        } else {
-            // Point/Spot light
-            let to_light = light.position_range.xyz - world_pos;
-            let dist = length(to_light);
-            light_dir = to_light / max(dist, 0.001);
-            let range = light.position_range.w;
-            if range > 0.0 {
-                let ratio = dist / range;
-                let ratio2 = ratio * ratio;
-                let ratio4 = ratio2 * ratio2;
-                let falloff = clamp(1.0 - ratio4, 0.0, 1.0);
-                attenuation = (falloff * falloff) / max(dist * dist, 0.001);
-            }
-            if shadows_on && light.spot_angles.z >= 0.0 {
-                let slot_start = u32(max(light.spot_angles.z, 0.0));
-                let slot_count = u32(max(light.spot_angles.w, 0.0));
-                if light_type > 1.5 {
-                    // Spot: one slot.
-                    if slot_count >= 1u {
-                        visibility = sample_local_shadow_slot_v(world_pos, slot_start);
-                    }
-                } else {
-                    // Point: six slots, pick by major axis of light→fragment.
-                    if slot_count >= 6u {
-                        let face = point_shadow_face_index_v(world_pos - light.position_range.xyz);
-                        visibility = sample_local_shadow_slot_v(world_pos, slot_start + face);
-                    }
-                }
-            }
-        }
-
-        // Simple isotropic phase function (g=0 for uniform fog)
-        let phase = henyey_greenstein(0.0, 0.0); // 1/(4*PI) for isotropic
-
-        inscatter += light_color * attenuation * visibility * phase * params.scattering * params.density;
+        inscatter += scatter_light(light, world_pos, view_depth, shadows_on);
     }
+#endif
 
     // Store inscattered light and extinction
     froxel_grid[idx] = vec4<f32>(inscatter, extinction * params.density);
