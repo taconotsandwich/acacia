@@ -71,7 +71,10 @@ pub enum ParticleBackend {
 macro_rules! define_emitter {
     (
         $(#[$meta:meta])*
-        $name:ident, $vec:ty, $doc_dim:literal
+        $name:ident, $vec:ty, $doc_dim:literal,
+        shape_method = $shape_method:ident,
+        modifiers_method = $modifiers_method:ident,
+        sampler = $sampler:path
     ) => {
         $(#[$meta])*
         #[doc = concat!("A ", $doc_dim, " particle emitter component.")]
@@ -108,6 +111,16 @@ macro_rules! define_emitter {
             /// Current playback state (runtime-only).
             #[serde(skip)]
             state: EmitterState,
+            /// Particles queued by [`emit`](Self::emit) for the next simulate
+            /// step to spawn (runtime-only). Drained to zero each step.
+            #[serde(skip)]
+            pending_emit: u32,
+            /// Emitter world position recorded at the end of the previous
+            /// simulate step (runtime-only). Used to derive the per-frame
+            /// emitter velocity (`(pos - last_pos) / dt`) that drives
+            /// inherited-velocity modifiers. `None` until the first step.
+            #[serde(skip)]
+            last_world_pos: Option<$vec>,
         }
 
         impl Default for $name {
@@ -122,6 +135,8 @@ macro_rules! define_emitter {
                     accumulator: 0.0,
                     elapsed: 0.0,
                     state: EmitterState::Playing,
+                    pending_emit: 0,
+                    last_world_pos: None,
                 }
             }
         }
@@ -205,49 +220,89 @@ macro_rules! define_emitter {
             pub fn clear(&mut self) {
                 self.particles.clear();
                 self.accumulator = 0.0;
+                self.pending_emit = 0;
             }
 
-            /// Immediately spawn up to `count` particles.
+            /// Queue `count` particles to be spawned on the next simulate step.
             ///
-            /// Minimal placeholder: pushes zero-initialized particles (origin
-            /// position, zero velocity, unit lifetime) up to the buffer
-            /// capacity. The simulate unit replaces this with shape sampling,
-            /// the effect's speed/lifetime ranges, and seeded RNG. Spawning is
-            /// skipped while [`EmitterState::Stopped`].
+            /// This is the script-facing entry point (`emitter.Emit(n)`): the
+            /// count is accumulated into a pending counter that the
+            /// `ParticleSimulate` system drains, so emission uses the same shape
+            /// sampling, speed/lifetime ranges, and seeded RNG as the continuous
+            /// spawn rate. Queuing is skipped while [`EmitterState::Stopped`].
             ///
-            /// The backing [`ParticleBuffer`] is lazily sized to
-            /// [`max_particles`](Self::max_particles) on first use (the default
-            /// buffer has zero capacity). Reallocation only happens while the
-            /// buffer is empty, so no live particles are lost.
+            /// Repeated calls in one frame add up. Nothing spawns here directly
+            /// — the next simulate step does the work (and respects
+            /// [`max_particles`](Self::max_particles)).
             pub fn emit(&mut self, count: u32) {
                 if self.state == EmitterState::Stopped {
                     return;
                 }
-                self.ensure_capacity();
-                for _ in 0..count {
-                    if self
-                        .particles
-                        .push(<$vec>::default(), <$vec>::default(), 1.0)
-                        .is_none()
-                    {
-                        // Buffer full.
-                        break;
-                    }
-                }
+                self.pending_emit = self.pending_emit.saturating_add(count);
             }
 
-            /// Ensure the particle buffer can hold up to `max_particles`.
+            /// Number of particles queued by [`emit`](Self::emit) and not yet
+            /// drained by a simulate step.
+            pub fn pending_emit(&self) -> u32 {
+                self.pending_emit
+            }
+
+            /// Seconds the emitter has been playing.
+            pub fn elapsed(&self) -> f32 {
+                self.elapsed
+            }
+
+            /// The fractional spawn accumulator carried between steps.
+            pub fn accumulator(&self) -> f32 {
+                self.accumulator
+            }
+
+            /// Advance this emitter's simulation by `dt`.
             ///
-            /// Only reallocates when the buffer is empty and undersized, so it
-            /// never discards live particles. A `max_particles` of zero leaves
-            /// the buffer untouched (nothing can spawn).
-            fn ensure_capacity(&mut self) {
-                if self.max_particles == 0 {
-                    return;
-                }
-                if self.particles.is_empty() && self.particles.capacity() < self.max_particles {
-                    self.particles = ParticleBuffer::with_capacity(self.max_particles);
-                }
+            /// Builds the dimension-specific shape sampler and runtime modifier
+            /// list from `effect`, then forwards every runtime field to
+            /// [`simulate_emitter`](crate::simulate::simulate_emitter). `rotate`
+            /// maps a local-space vector into world space (it receives the
+            /// emitter's world rotation from the ECS system; tests pass
+            /// identity). `world_pos` is the emitter's world-space position this
+            /// frame.
+            ///
+            /// No-op unless the emitter is [`Playing`](EmitterState::Playing) on
+            /// the [`Cpu`](ParticleBackend::Cpu) backend (the GPU path is a
+            /// later unit).
+            pub fn simulate_step<R>(
+                &mut self,
+                effect: &ParticleEffect,
+                dt: f32,
+                world_pos: $vec,
+                rotate: R,
+            )
+            where
+                R: Fn($vec) -> $vec,
+            {
+                let shape = effect.shape.$shape_method();
+                let modifiers = effect.$modifiers_method();
+                let sample = $sampler(shape);
+
+                let state = crate::simulate::SimulateState {
+                    particles: &mut self.particles,
+                    accumulator: &mut self.accumulator,
+                    elapsed: &mut self.elapsed,
+                    pending_emit: &mut self.pending_emit,
+                    last_world_pos: &mut self.last_world_pos,
+                };
+                let inputs = crate::simulate::EmitterInputs {
+                    effect,
+                    modifiers: &modifiers,
+                    sample,
+                    rotate,
+                    max_particles: self.max_particles,
+                    backend: self.backend,
+                    state: self.state,
+                    seed: self.seed,
+                    world_pos,
+                };
+                crate::simulate::simulate_emitter(state, inputs, dt);
             }
         }
     };
@@ -259,12 +314,18 @@ const fn default_true() -> bool {
 
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec3>`] and runs in the 3D particle phases.
-    ParticleEmitter, Vec3, "3D"
+    ParticleEmitter, Vec3, "3D",
+    shape_method = to_shape_3d,
+    modifiers_method = modifiers_3d,
+    sampler = crate::simulate::sample_shape_3d
 }
 
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec2>`] and runs in the 2D particle phases.
-    ParticleEmitter2D, Vec2, "2D"
+    ParticleEmitter2D, Vec2, "2D",
+    shape_method = to_shape_2d,
+    modifiers_method = modifiers_2d,
+    sampler = crate::simulate::sample_shape_2d
 }
 
 // Marker impls so emitter buffers/effects can satisfy resource bounds in later
@@ -311,57 +372,64 @@ mod tests {
         // new -> playing
         assert!(emitter.is_playing());
 
-        // emit some particles, then pause -> paused, particles retained
+        // emit queues particles for the next simulate step (no immediate spawn).
         emitter.emit(4);
-        assert_eq!(emitter.particle_count(), 4);
+        assert_eq!(emitter.pending_emit(), 4);
         emitter.pause();
         assert!(emitter.is_paused());
         assert!(!emitter.is_playing());
-        assert_eq!(emitter.particle_count(), 4);
+        // Pause retains both live particles and the pending queue.
+        assert_eq!(emitter.pending_emit(), 4);
 
-        // stop -> not playing, particle count 0
+        // stop -> not playing, particles cleared and pending queue reset.
         emitter.stop();
         assert!(!emitter.is_playing());
         assert_eq!(emitter.state(), EmitterState::Stopped);
         assert_eq!(emitter.particle_count(), 0);
+        assert_eq!(emitter.pending_emit(), 0);
 
-        // emit while stopped is a no-op
+        // emit while stopped is a no-op.
         emitter.emit(4);
-        assert_eq!(emitter.particle_count(), 0);
+        assert_eq!(emitter.pending_emit(), 0);
 
-        // restart -> playing again
+        // restart -> playing again.
         emitter.restart();
         assert!(emitter.is_playing());
         assert_eq!(emitter.particle_count(), 0);
         emitter.emit(2);
-        assert_eq!(emitter.particle_count(), 2);
+        assert_eq!(emitter.pending_emit(), 2);
     }
 
     #[test]
-    fn emit_respects_buffer_capacity() {
+    fn emit_queues_pending_and_accumulates() {
         let mut emitter = ParticleEmitter2D::new(Handle::new(AssetId::new()));
-        // The buffer is lazily sized to `max_particles` on first emit; spawning
-        // beyond the cap is dropped.
         emitter.max_particles = 5;
+        // emit no longer spawns directly; it accumulates a pending count that
+        // the simulate step drains (and caps at max_particles).
         emitter.emit(10);
-        assert_eq!(emitter.particle_count(), 5);
-    }
-
-    #[test]
-    fn emit_with_zero_max_particles_spawns_nothing() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
-        emitter.max_particles = 0;
-        emitter.emit(4);
         assert_eq!(emitter.particle_count(), 0);
+        assert_eq!(emitter.pending_emit(), 10);
+        // Repeated calls in one frame add up.
+        emitter.emit(3);
+        assert_eq!(emitter.pending_emit(), 13);
     }
 
     #[test]
-    fn clear_resets_particles_and_accumulator() {
+    fn emit_while_stopped_queues_nothing() {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.stop();
+        emitter.emit(4);
+        assert_eq!(emitter.pending_emit(), 0);
+    }
+
+    #[test]
+    fn clear_resets_particles_accumulator_and_pending() {
         let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
         emitter.max_particles = 8;
         emitter.emit(3);
         emitter.clear();
         assert_eq!(emitter.particle_count(), 0);
+        assert_eq!(emitter.pending_emit(), 0);
     }
 
     #[test]

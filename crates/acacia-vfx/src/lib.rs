@@ -4,10 +4,13 @@ pub mod buffer;
 pub mod curve;
 pub mod effect;
 pub mod emitter;
+pub mod kill;
 pub mod modifier;
 pub mod plugin;
 pub mod rng;
 pub mod shape;
+pub mod simulate;
+pub mod spawn;
 
 pub use buffer::{ParticleBuffer, ParticleVec};
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
@@ -16,6 +19,9 @@ pub use effect::{
     SubEmitterEventDesc,
 };
 pub use emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
+pub use kill::{kill_distant, kill_expired};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
+pub use plugin::{VfxPlugin, PARTICLE_SIMULATE_SET};
 pub use rng::Rng;
 pub use shape::{EmitterShape2D, EmitterShape3D, MeshSampleData};
+pub use simulate::{particle_simulate_2d, particle_simulate_3d, simulate_emitter};
