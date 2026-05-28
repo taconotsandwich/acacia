@@ -9,7 +9,10 @@
 use std::sync::OnceLock;
 
 use acacia_gpu::GpuDevice;
-use acacia_light::{IblBrdfLut, IblPrefilteredEnv, BRDF_LUT_SIZE, PREFILTER_MIP_COUNT};
+use acacia_light::{
+    IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, BRDF_LUT_SIZE, IRRADIANCE_FACE_SIZE,
+    PREFILTER_MIP_COUNT,
+};
 
 fn try_init_gpu() -> Option<&'static GpuDevice> {
     static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
@@ -247,4 +250,220 @@ fn prefilter_chain_has_full_mip_count() {
     let prefilter = IblPrefilteredEnv::build_from(gpu, &source_view);
     assert_eq!(prefilter.texture.mip_level_count(), PREFILTER_MIP_COUNT);
     assert_eq!(prefilter.texture.depth_or_array_layers(), 6);
+}
+
+/// Build a 4x4x6 cube texture whose every texel on every face is `color`
+/// (an Rgba16Float quad). Returned with a Cube view ready for `build_from`.
+fn make_constant_source_cube(
+    gpu: &GpuDevice,
+    color: [f32; 4],
+) -> (wgpu::Texture, wgpu::TextureView) {
+    let texture = gpu.device().create_texture(&wgpu::TextureDescriptor {
+        label: Some("ibl_irradiance_test_source"),
+        size: wgpu::Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 6,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let texel: [u16; 4] = [
+        half::f16::from_f32(color[0]).to_bits(),
+        half::f16::from_f32(color[1]).to_bits(),
+        half::f16::from_f32(color[2]).to_bits(),
+        half::f16::from_f32(color[3]).to_bits(),
+    ];
+    let mut data = Vec::with_capacity(4 * 4 * 8);
+    for _ in 0..(4 * 4) {
+        for h in &texel {
+            data.extend_from_slice(&h.to_le_bytes());
+        }
+    }
+    for face in 0..6 {
+        gpu.queue().write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: 0,
+                    z: face,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * 8),
+                rows_per_image: Some(4),
+            },
+            wgpu::Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+        label: Some("ibl_irradiance_test_source_view"),
+        dimension: Some(wgpu::TextureViewDimension::Cube),
+        array_layer_count: Some(6),
+        ..Default::default()
+    });
+    (texture, view)
+}
+
+/// Read back every texel of every face of the irradiance cube as RGB
+/// triples, ordered `[face][y * SIZE + x]`. Strips wgpu copy row padding.
+fn read_irradiance_faces(gpu: &GpuDevice, irr: &IblDiffuseIrradiance) -> Vec<Vec<[f32; 3]>> {
+    let size = IRRADIANCE_FACE_SIZE;
+    let unpadded_bytes_per_row = size * 8; // Rgba16Float = 8 bytes/texel
+    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
+    // 6 faces stacked as array layers; rows_per_image groups each layer.
+    let total_bytes = (padded_bytes_per_row * size * 6) as u64;
+
+    let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("ibl_irradiance_readback"),
+        size: total_bytes,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    let mut encoder = gpu
+        .device()
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture: &irr.texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded_bytes_per_row),
+                rows_per_image: Some(size),
+            },
+        },
+        wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 6,
+        },
+    );
+    gpu.submit(encoder.finish());
+
+    let slice = staging.slice(..);
+    let (tx, rx) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        tx.send(result).unwrap();
+    });
+    gpu.device().poll(wgpu::Maintain::Wait);
+    rx.recv().unwrap().unwrap();
+
+    let mapped = slice.get_mapped_range();
+    let layer_stride = (padded_bytes_per_row * size) as usize;
+    let mut faces = Vec::with_capacity(6);
+    for face in 0..6usize {
+        let mut texels = Vec::with_capacity((size * size) as usize);
+        for y in 0..size as usize {
+            let row = face * layer_stride + y * padded_bytes_per_row as usize;
+            for x in 0..size as usize {
+                let off = row + x * 8;
+                let r = half::f16::from_bits(u16::from_le_bytes([mapped[off], mapped[off + 1]]))
+                    .to_f32();
+                let g =
+                    half::f16::from_bits(u16::from_le_bytes([mapped[off + 2], mapped[off + 3]]))
+                        .to_f32();
+                let b =
+                    half::f16::from_bits(u16::from_le_bytes([mapped[off + 4], mapped[off + 5]]))
+                        .to_f32();
+                texels.push([r, g, b]);
+            }
+        }
+        faces.push(texels);
+    }
+    faces
+}
+
+/// Property: convolving a constant-color environment must yield that same
+/// color back. The `PI * avg(L cosTheta sinTheta)` normalization makes the
+/// solid-angle `1/PI` and the Lambert `PI` cancel, so a uniform white env
+/// (intensity 1) integrates to ~1, NOT 0 and NOT PI. This catches a
+/// dropped/extra PI factor, a missing `sinTheta` measure, or a normalization
+/// that divides by the wrong sample count -- the classic irradiance bugs.
+#[test]
+fn irradiance_constant_env_returns_same_constant() {
+    let Some(gpu) = try_init_gpu() else { return };
+
+    // A non-trivial constant color so a per-channel scale bug can't hide
+    // behind a symmetric grey. Alpha 1.0.
+    let color = [0.4_f32, 0.6, 0.8, 1.0];
+    let (_source, source_view) = make_constant_source_cube(gpu, color);
+    let irr = IblDiffuseIrradiance::build_from(gpu, &source_view);
+
+    assert_eq!(irr.texture.depth_or_array_layers(), 6);
+    assert_eq!(irr.texture.size().width, IRRADIANCE_FACE_SIZE);
+
+    let faces = read_irradiance_faces(gpu, &irr);
+    let size = IRRADIANCE_FACE_SIZE as usize;
+    // Center texel of each face -- away from face-edge seams where the
+    // clamped source sampler and texel-center quantization are least kind.
+    let center = (size / 2) * size + (size / 2);
+
+    for (face, texels) in faces.iter().enumerate() {
+        for (i, rgb) in texels.iter().enumerate() {
+            for (c, v) in rgb.iter().enumerate() {
+                assert!(
+                    v.is_finite(),
+                    "irradiance non-finite at face {face} texel {i} channel {c}: {v}"
+                );
+                assert!(
+                    *v >= 0.0,
+                    "irradiance negative at face {face} texel {i} channel {c}: {v}"
+                );
+            }
+        }
+        let c = texels[center];
+        // Normalization correctness: constant env in == same constant out.
+        // Tolerance covers the finite-step Riemann sum, fp16 storage, and
+        // the coarse 4x4 source cube's clamp-sampled seams.
+        for ch in 0..3 {
+            assert!(
+                (c[ch] - color[ch]).abs() < 0.05,
+                "face {face} center channel {ch}: expected ~{}, got {} (constant-env normalization off)",
+                color[ch],
+                c[ch]
+            );
+        }
+    }
+}
+
+/// Property: a black environment convolves to exactly zero irradiance --
+/// a sanity floor that an additive bias or uninitialized accumulator bug
+/// would violate.
+#[test]
+fn irradiance_black_env_is_zero() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let (_source, source_view) = make_constant_source_cube(gpu, [0.0, 0.0, 0.0, 1.0]);
+    let irr = IblDiffuseIrradiance::build_from(gpu, &source_view);
+    let faces = read_irradiance_faces(gpu, &irr);
+    for (face, texels) in faces.iter().enumerate() {
+        for (i, rgb) in texels.iter().enumerate() {
+            for (c, v) in rgb.iter().enumerate() {
+                assert!(
+                    v.abs() < 1e-3,
+                    "black env produced non-zero irradiance at face {face} texel {i} channel {c}: {v}"
+                );
+            }
+        }
+    }
 }

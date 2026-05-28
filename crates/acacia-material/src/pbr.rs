@@ -1203,6 +1203,8 @@ impl DeferredLightingPipelineRes {
         //   2: brdf LUT texture (filterable Float, 2D)
         //   3: brdf LUT sampler (filtering)
         //   4: IblParams uniform
+        //   5: diffuse irradiance cube texture (filterable Float, Cube)
+        //   6: irradiance sampler (filtering)
         let ibl_bg_layout =
             gpu.device()
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1248,6 +1250,22 @@ impl DeferredLightingPipelineRes {
                                 has_dynamic_offset: false,
                                 min_binding_size: None,
                             },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 5,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::Cube,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 6,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                             count: None,
                         },
                     ],

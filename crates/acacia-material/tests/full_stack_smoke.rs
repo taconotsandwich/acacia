@@ -48,7 +48,7 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
 };
-use acacia_light::{IblBrdfLut, IblPrefilteredEnv};
+use acacia_light::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_material::{
     create_model_bind_group_layout, AdvancedRenderingConfig, AdvancedRenderingPlugin,
     CameraUniformBuffer, CameraUniforms, CompositeFeature, DeferredLightingFeature,
@@ -716,6 +716,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     let (skybox_cube_handle, skybox_cube_view) = build_skybox_cube(gpu, &mut textures);
     let ibl_brdf = IblBrdfLut::new(gpu);
     let ibl_prefilter = IblPrefilteredEnv::build_from(gpu, &skybox_cube_view);
+    let ibl_irradiance = IblDiffuseIrradiance::build_from(gpu, &skybox_cube_view);
 
     let skybox_pipeline = SkyboxPipelineRes::new(
         gpu,
@@ -792,6 +793,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     });
     world.insert_resource(ibl_brdf);
     world.insert_resource(ibl_prefilter);
+    world.insert_resource(ibl_irradiance);
     world.insert_resource(Skybox {
         cubemap: skybox_cube_handle,
         intensity: 1.0,

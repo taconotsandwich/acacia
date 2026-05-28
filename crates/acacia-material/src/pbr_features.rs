@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_light::{IblBrdfLut, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
+use acacia_light::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::skybox::Skybox;
@@ -604,12 +604,14 @@ impl RenderFeature for DeferredLightingFeature {
                     )
                 });
 
-                // Build the IBL bind group when both the prefiltered env
-                // cube and the BRDF LUT are present. Either resource
-                // missing falls back to the non-IBL pipeline (flat 0.03
-                // ambient), so partial-setup worlds still render.
+                // Build the IBL bind group when the prefiltered env cube,
+                // the BRDF LUT, and the diffuse irradiance cube are all
+                // present. Any one missing falls back to the non-IBL
+                // pipeline (flat 0.03 ambient), so partial-setup worlds
+                // still render.
                 let ibl_bg = world.get_resource::<IblPrefilteredEnv>().and_then(|env| {
                     let brdf = world.get_resource::<IblBrdfLut>()?;
+                    let irradiance = world.get_resource::<IblDiffuseIrradiance>()?;
                     let intensity = world
                         .get_resource::<Skybox>()
                         .map(|s| s.intensity)
@@ -657,6 +659,18 @@ impl RenderFeature for DeferredLightingFeature {
                                     wgpu::BindGroupEntry {
                                         binding: 4,
                                         resource: params_buf.as_entire_binding(),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 5,
+                                        resource: wgpu::BindingResource::TextureView(
+                                            &irradiance.view,
+                                        ),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 6,
+                                        resource: wgpu::BindingResource::Sampler(
+                                            &irradiance.sampler,
+                                        ),
                                     },
                                 ],
                             }),

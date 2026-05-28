@@ -86,6 +86,10 @@ struct IblParams {
 @group(6) @binding(2) var ibl_brdf_lut: texture_2d<f32>;
 @group(6) @binding(3) var ibl_brdf_lut_sampler: sampler;
 @group(6) @binding(4) var<uniform> ibl_params: IblParams;
+// Cosine-convolved diffuse irradiance cube (stored as E/PI; sample in the
+// surface normal direction). Built by `shaders/ibl/irradiance.wgsl`.
+@group(6) @binding(5) var ibl_irradiance: texture_cube<f32>;
+@group(6) @binding(6) var ibl_irradiance_sampler: sampler;
 #endif
 
 // Shadow data - group 3
@@ -602,17 +606,14 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     ).rg;
     let ibl_specular = prefilter_color * (f0 * brdf.x + vec3<f32>(brdf.y));
 
-    // Diffuse IBL: sample the blurriest mip as an irradiance proxy and
-    // scale by Lambertian albedo with energy-conserving (1 - F) factor.
-    // Strictly this should be a separate diffuse-prefiltered cube, but
-    // the prefilter's max-roughness mip is a workable approximation
-    // good enough for the spec gate (and standard in tight-VRAM IBL
-    // implementations).
-    let diffuse_irradiance = textureSampleLevel(
-        ibl_prefilter,
-        ibl_prefilter_sampler,
+    // Diffuse IBL: sample the cosine-convolved irradiance cube in the
+    // surface normal direction. The cube already stores E/PI, so the
+    // Lambertian outgoing radiance is just irradiance * albedo with the
+    // energy-conserving (1 - F) factor.
+    let diffuse_irradiance = textureSample(
+        ibl_irradiance,
+        ibl_irradiance_sampler,
         normal,
-        ibl_params.mip_max,
     ).rgb;
     let f_ibl = fresnel_schlick(n_dot_v, f0);
     let kd_ibl = (vec3<f32>(1.0) - f_ibl) * (1.0 - metallic);
