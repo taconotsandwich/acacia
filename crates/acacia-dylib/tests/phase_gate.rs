@@ -249,6 +249,36 @@ fn test_unload_not_loaded() {
 }
 
 #[test]
+fn test_plugin_last_error_across_dylib_boundary() {
+    use std::ffi::CStr;
+
+    let dylib_path = build_fixture("error-plugin");
+
+    // The macro-emitted getter is not a declared export, so loading still
+    // validates cleanly against the manifest's `exports` list.
+    let mut registry = FunctionRegistry::new();
+    let meta = registry.load(&dylib_path).expect("load should succeed");
+    assert_eq!(meta.name, "error_plugin");
+
+    unsafe {
+        let lib = libloading::Library::new(&dylib_path).expect("library should load");
+
+        let trigger: libloading::Symbol<unsafe extern "C" fn() -> i32> = lib
+            .get(b"trigger_error\0")
+            .expect("trigger_error should exist");
+        let get_last_error: libloading::Symbol<unsafe extern "C" fn() -> *const u8> = lib
+            .get(b"acacia_plugin_get_last_error\0")
+            .expect("acacia_plugin_get_last_error should exist");
+
+        assert_eq!(trigger(), -1);
+
+        let ptr = get_last_error();
+        let msg = CStr::from_ptr(ptr as *const std::ffi::c_char);
+        assert_eq!(msg.to_str().unwrap(), "error-plugin failure: boom");
+    }
+}
+
+#[test]
 fn test_manifest_size_snapshot() {
     insta::assert_json_snapshot!("lib_manifest_size", std::mem::size_of::<LibManifest>());
 }

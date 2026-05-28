@@ -1,15 +1,23 @@
 pub mod abi;
 pub mod error;
+pub mod last_error;
 pub(crate) mod loader;
 pub mod registry;
 pub mod watcher;
 
 pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_VERSION};
 pub use error::DylibError;
+pub use last_error::{get_last_error, set_last_error};
 pub use registry::FunctionRegistry;
 pub use watcher::{LibWatcher, WatchEvent};
 
 /// Declares the plugin manifest and validates that all listed exports exist as symbols.
+///
+/// In addition to `_acacia_manifest`, this also emits an
+/// `acacia_plugin_get_last_error` C symbol so a C# caller can read the
+/// per-thread error message set by [`set_last_error`] after a failed plugin
+/// call. It is a dlsym-able symbol, not a declared export, so it does not
+/// appear in the manifest's `exports` list.
 ///
 /// # Example
 ///
@@ -55,6 +63,16 @@ macro_rules! export_lib {
                 exports: _ACACIA_EXPORT_ENTRIES.as_ptr(),
                 export_count: _ACACIA_EXPORT_ENTRIES.len(),
             }
+        }
+
+        /// Per-thread last-error getter. Called by the engine (via C#) after a
+        /// failed plugin call to read the message set by `set_last_error`.
+        ///
+        /// Returns a pointer to a NUL-terminated UTF-8 string, or an empty
+        /// string if no error has been set on the calling thread.
+        #[no_mangle]
+        pub extern "C" fn acacia_plugin_get_last_error() -> *const u8 {
+            $crate::get_last_error()
         }
 
         // Compile-time verification that each listed name is a function item.
