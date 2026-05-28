@@ -469,9 +469,7 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
             }
         }
         let output = command.output().map_err(|e| {
-            CliError::Other(format!(
-                "native plugin '{key}': failed to run cargo: {e}"
-            ))
+            CliError::Other(format!("native plugin '{key}': failed to run cargo: {e}"))
         })?;
         if !output.status.success() {
             return Err(CliError::Other(format!(
@@ -1533,7 +1531,10 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     if !ctx.native_plugin_staticlibs.is_empty() {
         let joined = std::env::join_paths(&ctx.native_plugin_staticlibs)
             .map_err(|e| CliError::Other(format!("failed to join plugin staticlib paths: {e}")))?;
-        command.env("ACACIA_PLUGIN_STATICLIBS", joined.to_string_lossy().to_string());
+        command.env(
+            "ACACIA_PLUGIN_STATICLIBS",
+            joined.to_string_lossy().to_string(),
+        );
     }
     configure_runtime_build_env(ctx.target, &mut command)?;
 
