@@ -46,6 +46,7 @@ members = [
     "crates/acacia-skybox",
     "crates/acacia-gizmos",
     "crates/acacia-line",
+    "crates/acacia-vfx",
     "crates/acacia-animation",
     "crates/acacia-cloth",
     "crates/acacia-tween",
