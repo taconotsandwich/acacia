@@ -24,6 +24,10 @@ pub struct BuildContext {
     /// invocation that builds the Rust runtime. Set by the `--headless`
     /// CLI flag. See the design notes Build and Deployment.
     pub headless: bool,
+    /// Output paths (data-dir-relative) for native plugin dylibs produced
+    /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
+    /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
+    pub native_plugin_outputs: std::collections::HashMap<String, String>,
 }
 
 impl BuildContext {
@@ -59,6 +63,7 @@ impl BuildContext {
             asset_dir,
             package_dirs: Vec::new(),
             headless,
+            native_plugin_outputs: std::collections::HashMap::new(),
         })
     }
 }
@@ -85,6 +90,7 @@ pub fn cmd_build(
     step_pack_nodes(&ctx)?;
     step_pack_content_groups(&ctx)?;
     step_generate_catalog(&ctx)?;
+    step_build_native_plugins(&mut ctx)?;
     step_write_runtime_manifest(&ctx)?;
     step_copy_project_settings(&ctx)?;
     step_generate_project_audio_buses(&ctx)?;
@@ -351,6 +357,75 @@ struct RuntimeManifest {
     /// the default `x + y` formula.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     isometric_angle: Option<f32>,
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    native_plugins: std::collections::HashMap<String, String>,
+}
+
+fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2.6: building native plugins...");
+    if ctx.manifest.native_plugins.is_empty() {
+        eprintln!("  no native plugins declared, skipping");
+        return Ok(());
+    }
+
+    let profile_subdir = if ctx.profile.cargo_profile() == "dev" {
+        "debug"
+    } else {
+        ctx.profile.cargo_profile()
+    };
+
+    let plugins_out = ctx.build_dir.join("data").join("plugins");
+    std::fs::create_dir_all(&plugins_out)?;
+
+    let mut outputs = std::collections::HashMap::new();
+    for (key, dep) in &ctx.manifest.native_plugins {
+        let crate_dir = ctx.project_dir.join(&dep.path);
+
+        let cargo_toml = std::fs::read_to_string(crate_dir.join("Cargo.toml"))?;
+        let parsed: toml::Value = toml::from_str(&cargo_toml)
+            .map_err(|e| CliError::Other(format!("native plugin '{key}': {e}")))?;
+        let pkg_name = parsed
+            .get("package")
+            .and_then(|package| package.get("name"))
+            .and_then(|name| name.as_str())
+            .ok_or_else(|| {
+                CliError::Other(format!(
+                    "native plugin '{key}': {} missing [package].name",
+                    crate_dir.display()
+                ))
+            })?;
+
+        let mut command = std::process::Command::new("cargo");
+        command.arg("build").current_dir(&crate_dir);
+        if ctx.profile.cargo_profile() == "release" {
+            command.arg("--release");
+        }
+        let output = command.output().map_err(|e| {
+            CliError::Other(format!(
+                "native plugin '{key}': failed to run cargo build: {e}"
+            ))
+        })?;
+        if !output.status.success() {
+            return Err(CliError::Other(format!(
+                "native plugin '{key}' failed to build:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            )));
+        }
+
+        let src = acacia_dylib::dylib_output_path(&crate_dir, pkg_name, profile_subdir);
+        let filename = acacia_dylib::dylib_filename(pkg_name);
+        std::fs::copy(&src, plugins_out.join(&filename)).map_err(|e| {
+            CliError::Other(format!(
+                "native plugin '{key}': failed to copy {} -> plugins/{filename}: {e}",
+                src.display()
+            ))
+        })?;
+        outputs.insert(key.clone(), format!("plugins/{filename}"));
+        eprintln!("  built native plugin '{key}' -> plugins/{filename}");
+    }
+
+    ctx.native_plugin_outputs = outputs;
+    Ok(())
 }
 
 fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
@@ -401,6 +476,7 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
         persistence_secret_key_env,
         plugins: ctx.manifest.plugins.resolved(),
         isometric_angle: ctx.manifest.rendering_2d.isometric_angle,
+        native_plugins: ctx.native_plugin_outputs.clone(),
     };
     let toml = toml::to_string_pretty(&manifest)
         .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
@@ -2949,5 +3025,65 @@ version = "0.1.0"
         assert_eq!(parse_compression("none"), Compression::None);
         assert_eq!(parse_compression(""), Compression::Lz4);
         assert_eq!(parse_compression("invalid"), Compression::Lz4);
+    }
+
+    fn runtime_manifest_with_native_plugins(
+        native_plugins: std::collections::HashMap<String, String>,
+    ) -> RuntimeManifest {
+        RuntimeManifest {
+            project_name: "plugin-game".to_string(),
+            startup_scene: None,
+            startup_node_bin: None,
+            max_save_slots: 1,
+            persistence_encryption: "none".to_string(),
+            persistence_integrity: "none".to_string(),
+            persistence_secret_key_env: None,
+            plugins: Vec::new(),
+            isometric_angle: None,
+            native_plugins,
+        }
+    }
+
+    #[test]
+    fn runtime_manifest_serialises_native_plugins_table() {
+        let mut native_plugins = std::collections::HashMap::new();
+        native_plugins.insert(
+            "pathfinding".to_string(),
+            "plugins/libpathfinding.so".to_string(),
+        );
+        let manifest = runtime_manifest_with_native_plugins(native_plugins);
+
+        let toml = toml::to_string_pretty(&manifest).unwrap();
+        assert!(
+            toml.contains("[native_plugins]"),
+            "runtime.toml should contain a [native_plugins] table, got:\n{toml}"
+        );
+        assert!(
+            toml.contains(r#"pathfinding = "plugins/libpathfinding.so""#),
+            "runtime.toml should contain the plugin entry, got:\n{toml}"
+        );
+
+        let round_tripped: RuntimeManifest = toml::from_str(&toml).unwrap();
+        assert_eq!(
+            round_tripped
+                .native_plugins
+                .get("pathfinding")
+                .map(String::as_str),
+            Some("plugins/libpathfinding.so")
+        );
+    }
+
+    #[test]
+    fn runtime_manifest_omits_empty_native_plugins_table() {
+        let manifest = runtime_manifest_with_native_plugins(std::collections::HashMap::new());
+
+        let toml = toml::to_string_pretty(&manifest).unwrap();
+        assert!(
+            !toml.contains("[native_plugins]"),
+            "empty native_plugins should be skipped, got:\n{toml}"
+        );
+
+        let round_tripped: RuntimeManifest = toml::from_str(&toml).unwrap();
+        assert!(round_tripped.native_plugins.is_empty());
     }
 }
