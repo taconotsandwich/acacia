@@ -75,9 +75,17 @@ impl FfiParticleEmitter {
 
 impl From<FfiParticleEmitter> for ParticleEmitter {
     fn from(ffi: FfiParticleEmitter) -> Self {
-        let mut emitter = ParticleEmitter::from_ref(AssetRef::from_bytes(ffi.effect));
-        ffi.apply_to(&mut emitter);
-        emitter
+        // Construct through `from_authored` so the initial playback state is
+        // derived from `auto_play` (a fresh emitter authored with
+        // `auto_play = 0` must start Stopped, not Playing). The live-update path
+        // (`apply_to`) deliberately preserves runtime state and is unaffected.
+        ParticleEmitter::from_authored(
+            AssetRef::from_bytes(ffi.effect),
+            backend_from_u8(ffi.backend),
+            ffi.seed,
+            ffi.max_particles,
+            ffi.auto_play != 0,
+        )
     }
 }
 
@@ -366,6 +374,7 @@ mod tests {
         let entity = acacia_entity_create();
         let mut emitter = empty_ffi();
         emitter.max_particles = 16;
+        emitter.auto_play = 1; // start playing so the state machine has somewhere to go.
         let status =
             unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) };
         assert_eq!(status, StatusCode::Ok);
@@ -412,6 +421,7 @@ mod tests {
         let entity = acacia_entity_create();
         let mut emitter = empty_ffi();
         emitter.max_particles = 8;
+        emitter.auto_play = 1; // playing so emit() queues (it's a no-op while Stopped).
         let status =
             unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) };
         assert_eq!(status, StatusCode::Ok);
@@ -448,13 +458,17 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let emitter = empty_ffi();
+        let mut emitter = empty_ffi();
+        emitter.auto_play = 1; // playing so the emit() below queues.
         assert_eq!(
             unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) },
             StatusCode::Ok
         );
         // Queue some pending emission, then update an authored field via set.
         assert_eq!(acacia_particle_emitter_emit(entity, 3), StatusCode::Ok);
+        // A live update (existing component) preserves runtime state, so the
+        // emitter stays Playing and the pending queue survives even though the
+        // updated FFI struct carries auto_play = 0.
         let mut updated = empty_ffi();
         updated.seed = 99;
         assert_eq!(
@@ -526,7 +540,27 @@ mod tests {
         assert_eq!(emitter.max_particles, 64);
         assert_eq!(emitter.backend, ParticleBackend::Gpu);
         assert!(emitter.auto_play);
+        // auto_play = 1 -> the fresh emitter starts playing.
+        assert!(emitter.is_playing());
         let back = FfiParticleEmitter::from(&emitter);
         assert_eq!(back, ffi);
+    }
+
+    #[test]
+    fn from_ffi_auto_play_false_starts_not_playing() {
+        // A fresh emitter converted from an FFI struct with auto_play = 0 must
+        // NOT auto-start (regression: the conversion used to leave it Playing).
+        let id = AssetId::new();
+        let ffi = FfiParticleEmitter {
+            effect: *id.uuid().as_bytes(),
+            seed: 0,
+            max_particles: 64,
+            backend: 0,
+            auto_play: 0,
+        };
+        let emitter: ParticleEmitter = ffi.into();
+        assert!(!emitter.auto_play);
+        assert!(!emitter.is_playing());
+        assert_eq!(emitter.state(), acacia_vfx::EmitterState::Stopped);
     }
 }

@@ -45,6 +45,24 @@ pub enum EmitterState {
     Stopped,
 }
 
+impl EmitterState {
+    /// The initial playback state implied by an emitter's `auto_play` field.
+    ///
+    /// `auto_play = true` begins [`Playing`](EmitterState::Playing) (the
+    /// default); `auto_play = false` begins [`Stopped`](EmitterState::Stopped)
+    /// so the emitter sits idle and emits nothing until `Play()` (or
+    /// `restart()`) is called. Centralizing this mapping keeps every emitter
+    /// construction path (Default, `from_ref`, FFI `into`, deserialized node
+    /// data) from silently ignoring `auto_play`.
+    pub const fn from_auto_play(auto_play: bool) -> Self {
+        if auto_play {
+            EmitterState::Playing
+        } else {
+            EmitterState::Stopped
+        }
+    }
+}
+
 /// Which simulation backend an emitter uses.
 ///
 /// Set per-emitter so the same [`ParticleEffect`] asset can drive either path.
@@ -72,13 +90,49 @@ macro_rules! define_emitter {
     (
         $(#[$meta:meta])*
         $name:ident, $vec:ty, $doc_dim:literal,
+        shadow = $shadow:ident = $shadow_str:literal,
         shape_method = $shape_method:ident,
         modifiers_method = $modifiers_method:ident,
         sampler = $sampler:path
     ) => {
+        /// Authored (serde-visible) fields of the emitter, used purely as the
+        /// `#[serde(from)]` source so deserialization runs through the same
+        /// `auto_play` -> [`EmitterState`] initialization as every other
+        /// constructor (the runtime `state` field is `#[serde(skip)]`, so a
+        /// derived `Deserialize` would otherwise always reset it to `Playing`
+        /// and ignore a deserialized `auto_play = false`).
+        #[derive(serde::Deserialize)]
+        struct $shadow {
+            effect: AssetRef<ParticleEffect>,
+            #[serde(default)]
+            backend: ParticleBackend,
+            #[serde(default)]
+            seed: u64,
+            #[serde(default)]
+            max_particles: u32,
+            #[serde(default = "default_true")]
+            auto_play: bool,
+        }
+
+        impl From<$shadow> for $name {
+            fn from(shadow: $shadow) -> Self {
+                Self::from_authored(
+                    shadow.effect,
+                    shadow.backend,
+                    shadow.seed,
+                    shadow.max_particles,
+                    shadow.auto_play,
+                )
+            }
+        }
+
         $(#[$meta])*
         #[doc = concat!("A ", $doc_dim, " particle emitter component.")]
         #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+        // Deserialize routes through the authored-fields shadow so `auto_play`
+        // initializes `state` (see `$shadow`). Serialize stays derived (it skips
+        // the runtime fields), so the on-disk format is unchanged.
+        #[serde(from = $shadow_str)]
         pub struct $name {
             /// Reference to the effect asset describing this emitter's behavior.
             ///
@@ -131,24 +185,50 @@ macro_rules! define_emitter {
 
         impl Default for $name {
             fn default() -> Self {
+                Self::from_authored(
+                    AssetRef::nil(),
+                    ParticleBackend::Cpu,
+                    0,
+                    1000,
+                    true,
+                )
+            }
+        }
+
+        impl $name {
+            /// Build an emitter from its authored fields, deriving the initial
+            /// playback [`state`](EmitterState) from `auto_play`
+            /// (`true` -> [`Playing`](EmitterState::Playing),
+            /// `false` -> [`Stopped`](EmitterState::Stopped)).
+            ///
+            /// This is the single construction chokepoint: `Default`, the serde
+            /// `#[serde(from)]` path, and the FFI `into` conversion all funnel
+            /// through here so `auto_play` can never be silently ignored. The
+            /// runtime fields (particles, accumulator, elapsed, pending emit,
+            /// death events) start empty.
+            pub fn from_authored(
+                effect: AssetRef<ParticleEffect>,
+                backend: ParticleBackend,
+                seed: u64,
+                max_particles: u32,
+                auto_play: bool,
+            ) -> Self {
                 Self {
-                    effect: AssetRef::nil(),
-                    backend: ParticleBackend::Cpu,
-                    seed: 0,
-                    max_particles: 1000,
-                    auto_play: true,
+                    effect,
+                    backend,
+                    seed,
+                    max_particles,
+                    auto_play,
                     particles: ParticleBuffer::default(),
                     accumulator: 0.0,
                     elapsed: 0.0,
-                    state: EmitterState::Playing,
+                    state: EmitterState::from_auto_play(auto_play),
                     pending_emit: 0,
                     last_world_pos: None,
                     death_events: Vec::new(),
                 }
             }
-        }
 
-        impl $name {
             /// Create an emitter referencing `effect`.
             ///
             /// The handle's [`AssetId`](acacia_core::AssetId) is recorded as the
@@ -510,6 +590,7 @@ const fn default_true() -> bool {
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec3>`] and runs in the 3D particle phases.
     ParticleEmitter, Vec3, "3D",
+    shadow = ParticleEmitterAuthored = "ParticleEmitterAuthored",
     shape_method = to_shape_3d,
     modifiers_method = modifiers_3d,
     sampler = crate::simulate::sample_shape_3d
@@ -518,6 +599,7 @@ define_emitter! {
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec2>`] and runs in the 2D particle phases.
     ParticleEmitter2D, Vec2, "2D",
+    shadow = ParticleEmitter2DAuthored = "ParticleEmitter2DAuthored",
     shape_method = to_shape_2d,
     modifiers_method = modifiers_2d,
     sampler = crate::simulate::sample_shape_2d
@@ -651,9 +733,86 @@ mod tests {
         assert_eq!(parsed.seed, 42);
         assert_eq!(parsed.max_particles, 512);
         assert!(!parsed.auto_play);
-        // Runtime-only fields rebuild to defaults.
+        // Runtime-only fields rebuild from the authored data: `auto_play = false`
+        // deserializes to a Stopped (non-playing) emitter, not Playing.
         assert_eq!(parsed.particle_count(), 0);
-        assert!(parsed.is_playing());
+        assert!(!parsed.is_playing());
+        assert_eq!(parsed.state(), EmitterState::Stopped);
+    }
+
+    #[test]
+    fn auto_play_true_default_starts_playing() {
+        // The default (and `new`/`from_ref`) keep auto_play = true -> Playing.
+        let emitter = ParticleEmitter::default();
+        assert!(emitter.auto_play);
+        assert!(emitter.is_playing());
+        assert_eq!(emitter.state(), EmitterState::Playing);
+    }
+
+    /// Round-trip an emitter through JSON with `auto_play` set as requested.
+    /// Serializing a real emitter avoids hardcoding the (Uuid-string) `effect`
+    /// wire format; the runtime `state` is rebuilt from `auto_play` on the way
+    /// back in.
+    fn deserialize_emitter_with_auto_play(auto_play: bool) -> ParticleEmitter {
+        let mut emitter = ParticleEmitter::default();
+        emitter.auto_play = auto_play;
+        let json = serde_json::to_string(&emitter).expect("serialize");
+        serde_json::from_str(&json).expect("deserialize")
+    }
+
+    #[test]
+    fn auto_play_false_deserializes_to_non_playing() {
+        // A node/asset authored with auto_play = false must NOT auto-start: it
+        // deserializes straight into a non-playing (Stopped) state.
+        let emitter = deserialize_emitter_with_auto_play(false);
+        assert!(!emitter.auto_play);
+        assert!(!emitter.is_playing());
+        assert_eq!(emitter.state(), EmitterState::Stopped);
+    }
+
+    #[test]
+    fn auto_play_false_emits_nothing_until_play() {
+        // Build an auto_play = false emitter (via the serialized path) and an
+        // effect that would spawn briskly. Until Play() is called the simulate
+        // step is gated off, so no particles appear; after Play() it emits.
+        let mut emitter = deserialize_emitter_with_auto_play(false);
+        emitter.max_particles = 64;
+        let effect = ParticleEffect {
+            spawn_rate: 100.0,
+            speed_range: (1.0, 1.0),
+            lifetime_range: (1000.0, 1000.0),
+            max_particles: 64,
+            ..Default::default()
+        };
+
+        // Not playing -> simulate is a no-op, nothing spawns.
+        assert!(!emitter.is_playing());
+        emitter.simulate_step(&effect, 0.1, Vec3::ZERO, |v| v);
+        assert_eq!(emitter.particle_count(), 0);
+
+        // After Play() the emitter spawns on the next step.
+        emitter.play();
+        assert!(emitter.is_playing());
+        emitter.simulate_step(&effect, 0.1, Vec3::ZERO, |v| v);
+        assert!(emitter.particle_count() > 0);
+    }
+
+    #[test]
+    fn auto_play_true_emits_immediately() {
+        // The default auto_play = true emitter spawns on the first step without
+        // any explicit Play() call.
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 64;
+        assert!(emitter.is_playing());
+        let effect = ParticleEffect {
+            spawn_rate: 100.0,
+            speed_range: (1.0, 1.0),
+            lifetime_range: (1000.0, 1000.0),
+            max_particles: 64,
+            ..Default::default()
+        };
+        emitter.simulate_step(&effect, 0.1, Vec3::ZERO, |v| v);
+        assert!(emitter.particle_count() > 0);
     }
 
     // -----------------------------------------------------------------------
