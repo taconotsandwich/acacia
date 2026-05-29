@@ -1511,10 +1511,10 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public static void NativeOnTrigger(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.InvokeTrigger(gcHandle, entityBits, otherEntityBits, kind);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_sync_to_ecs\")]");
-            sb.AppendLine("        public static void NativeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset) => ScriptBridge.InvokeSyncToEcs(gcHandle, blobPtr, blobSize, builtinOffset);");
+            sb.AppendLine("        public static void NativeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.InvokeSyncToEcs(gcHandle, blobPtr, blobSize);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_sync_from_ecs\")]");
-            sb.AppendLine("        public static void NativeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset) => ScriptBridge.InvokeSyncFromEcs(gcHandle, blobPtr, blobSize, builtinOffset);");
+            sb.AppendLine("        public static void NativeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.InvokeSyncFromEcs(gcHandle, blobPtr, blobSize);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_swap_events\")]");
             sb.AppendLine("        public static void NativeSwapEvents() => ScriptBridge.InvokeSwapEvents();");

@@ -20,7 +20,6 @@ pub use acacia_scripting_core::StatusCode;
 pub use acacia_scripting_core::{acacia_clear_error, acacia_get_last_error};
 
 // --- Domain FFI re-exports ---
-pub use acacia_scripting_ffi::builtin_sync;
 pub use acacia_scripting_ffi::domain_commands;
 pub use acacia_scripting_ffi::plugin;
 pub use acacia_scripting_ffi::systems;

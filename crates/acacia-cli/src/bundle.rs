@@ -789,7 +789,7 @@ function invokeManagedCollision(gcHandle, entityBits, otherEntityBits, kind, con
   }
 }
 
-function invokeManagedSyncToEcs(gcHandle, blobPtr, blobSize, builtinOffset) {
+function invokeManagedSyncToEcs(gcHandle, blobPtr, blobSize) {
   const byteLength = Math.max(0, Number(blobSize));
   const dotnetBlob = copyEngineToDotnetAlloc(blobPtr, byteLength);
   try {
@@ -797,7 +797,6 @@ function invokeManagedSyncToEcs(gcHandle, blobPtr, blobSize, builtinOffset) {
       gcHandle,
       dotnetBlob,
       byteLength,
-      Number(builtinOffset),
     ]);
     copyDotnetToEngine(dotnetBlob, blobPtr, byteLength);
   } finally {
@@ -805,7 +804,7 @@ function invokeManagedSyncToEcs(gcHandle, blobPtr, blobSize, builtinOffset) {
   }
 }
 
-function invokeManagedSyncFromEcs(gcHandle, blobPtr, blobSize, builtinOffset) {
+function invokeManagedSyncFromEcs(gcHandle, blobPtr, blobSize) {
   const byteLength = Math.max(0, Number(blobSize));
   const dotnetBlob = copyEngineToDotnetAlloc(blobPtr, byteLength);
   try {
@@ -813,7 +812,6 @@ function invokeManagedSyncFromEcs(gcHandle, blobPtr, blobSize, builtinOffset) {
       gcHandle,
       dotnetBlob,
       byteLength,
-      Number(builtinOffset),
     ]);
   } finally {
     dotnetFree(dotnetBlob);
@@ -968,8 +966,8 @@ function bindManagedExports(browser) {
     managed_on_destroy: (gcHandle, entityBits) => browser.BrowserOnDestroy(gcHandle, entityBits),
     managed_on_collision: (gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse) => browser.BrowserOnCollision(gcHandle, entityBits, otherEntityBits, Number(kind), Number(contactsPtr), Number(contactsLen), Number(totalImpulse)),
     managed_on_trigger: (gcHandle, entityBits, otherEntityBits, kind) => browser.BrowserOnTrigger(gcHandle, entityBits, otherEntityBits, Number(kind)),
-    managed_sync_to_ecs: (gcHandle, blobPtr, blobSize, builtinOffset) => browser.BrowserSyncToEcs(gcHandle, Number(blobPtr), Number(blobSize), Number(builtinOffset)),
-    managed_sync_from_ecs: (gcHandle, blobPtr, blobSize, builtinOffset) => browser.BrowserSyncFromEcs(gcHandle, Number(blobPtr), Number(blobSize), Number(builtinOffset)),
+    managed_sync_to_ecs: (gcHandle, blobPtr, blobSize) => browser.BrowserSyncToEcs(gcHandle, Number(blobPtr), Number(blobSize)),
+    managed_sync_from_ecs: (gcHandle, blobPtr, blobSize) => browser.BrowserSyncFromEcs(gcHandle, Number(blobPtr), Number(blobSize)),
     managed_swap_events: () => browser.BrowserSwapEvents(),
     managed_play_enter: (bufPtr, bufLen, outBufPtrPtr, outBufLenPtr) => browser.BrowserPlayEnter(Number(bufPtr), Number(bufLen), Number(outBufPtrPtr), Number(outBufLenPtr)),
     managed_play_exit: () => browser.BrowserPlayExit(),

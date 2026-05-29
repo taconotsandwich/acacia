@@ -144,13 +144,8 @@ extern "C" {
         total_impulse: f32,
     );
     fn managed_on_trigger(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
-    fn managed_sync_from_ecs(
-        gc_handle: u64,
-        blob_ptr: *const u8,
-        blob_size: u32,
-        builtin_offset: u32,
-    );
-    fn managed_sync_to_ecs(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32, builtin_offset: u32);
+    fn managed_sync_from_ecs(gc_handle: u64, blob_ptr: *const u8, blob_size: u32);
+    fn managed_sync_to_ecs(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32);
     fn managed_swap_events();
     fn managed_play_enter(
         buf_ptr: *const u8,

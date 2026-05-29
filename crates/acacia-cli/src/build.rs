@@ -1232,10 +1232,10 @@ namespace Acacia.Engine
         public static void BrowserOnTrigger([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, [JSMarshalAs<JSType.BigInt>] long otherEntityBits, int kind) => ScriptBridge.InvokeTrigger(unchecked((ulong)gcHandle), unchecked((ulong)entityBits), unchecked((ulong)otherEntityBits), checked((byte)kind));
 
         [JSExport]
-        public static void BrowserSyncToEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize, int builtinOffset) => ScriptBridge.InvokeSyncToEcs(unchecked((ulong)gcHandle), (nint)blobPtr, checked((uint)blobSize), checked((uint)builtinOffset));
+        public static void BrowserSyncToEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) => ScriptBridge.InvokeSyncToEcs(unchecked((ulong)gcHandle), (nint)blobPtr, checked((uint)blobSize));
 
         [JSExport]
-        public static void BrowserSyncFromEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize, int builtinOffset) => ScriptBridge.InvokeSyncFromEcs(unchecked((ulong)gcHandle), (nint)blobPtr, checked((uint)blobSize), checked((uint)builtinOffset));
+        public static void BrowserSyncFromEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) => ScriptBridge.InvokeSyncFromEcs(unchecked((ulong)gcHandle), (nint)blobPtr, checked((uint)blobSize));
 
         [JSExport]
         public static void BrowserSwapEvents() => ScriptBridge.InvokeSwapEvents();

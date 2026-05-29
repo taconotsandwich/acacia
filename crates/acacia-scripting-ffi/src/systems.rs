@@ -4,7 +4,6 @@ use acacia_ecs::script_slot::ScriptSlot;
 use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
 
-use crate::builtin_sync;
 use acacia_scripting_core::dispatch::{OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDispatcher};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::script_commands;
@@ -46,8 +45,6 @@ struct SlotSnapshot {
     field_blob_component_id: Option<ComponentTypeId>,
     /// Total size of the field blob in bytes. Zero when no field blob.
     field_blob_size: u32,
-    /// Padded offset of the builtin sync section.
-    builtin_sync_offset: u32,
 }
 
 /// Collect all script slots from ECS archetype storage, sorted by execution order.
@@ -66,18 +63,14 @@ fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
         let stm = world.get_resource::<ScriptTypeMap>();
         let execution_order = stm.map_or(0, |m| m.execution_order(*script_type_id));
         let field_blob_component_id = stm.and_then(|m| m.field_blob_component_id(*script_type_id));
-        let (field_blob_size, builtin_sync_offset) = match stm {
+        let field_blob_size = match stm {
             Some(m) => {
                 let Ok(field_blob_size) = u32::try_from(m.field_blob_size(*script_type_id)) else {
                     continue;
                 };
-                let Ok(builtin_sync_offset) = u32::try_from(m.builtin_sync_offset(*script_type_id))
-                else {
-                    continue;
-                };
-                (field_blob_size, builtin_sync_offset)
+                field_blob_size
             }
-            None => (0, 0),
+            None => 0,
         };
 
         for (entity, ptr) in world.iter_component_by_id(*comp_id) {
@@ -93,7 +86,6 @@ fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
                 execution_order,
                 field_blob_component_id,
                 field_blob_size,
-                builtin_sync_offset,
             });
         }
     }
@@ -439,9 +431,8 @@ fn dispatch_slots_tick(
 
 /// Sync ECS field blob -> managed fields for a single slot.
 ///
-/// 1. Copies Transform/Camera/Rigidbody ECS data into the builtin sync section
-///    of the blob (at the padded builtin sync offset).
-/// 2. Invokes the C# `OnSyncFromEcs` callback so managed fields read the blob.
+/// Invokes the C# `OnSyncFromEcs` callback so managed serialized fields read
+/// the user-field blob.
 fn sync_one_from_ecs(
     world: &mut World,
     s: &SlotSnapshot,
@@ -450,13 +441,8 @@ fn sync_one_from_ecs(
     if let Some(blob_cid) = s.field_blob_component_id {
         unsafe {
             if let Some(ptr) = world.get_component_ptr_mut_by_id(s.entity, blob_cid) {
-                // Write builtin component data into the blob's builtin section.
-                let builtin_ptr = ptr.add(s.builtin_sync_offset as usize);
-                builtin_sync::write_ecs_to_builtin(world, s.entity, builtin_ptr);
-
-                // Let C# read the full blob (user fields + builtin section).
                 if let Some(sync_fn) = on_sync_from_ecs {
-                    sync_fn(s.gc_handle, ptr, s.field_blob_size, s.builtin_sync_offset);
+                    sync_fn(s.gc_handle, ptr, s.field_blob_size);
                 }
             }
         }
@@ -465,21 +451,15 @@ fn sync_one_from_ecs(
 
 /// Sync managed fields -> ECS field blob for a single slot.
 ///
-/// 1. Invokes the C# `OnSyncToEcs` callback so managed field writes land in the blob.
-/// 2. Reads dirty bits from the builtin sync section and applies changes back to
-///    Transform/Camera/Rigidbody ECS components.
+/// Invokes the C# `OnSyncToEcs` callback so managed serialized field writes
+/// land in the user-field blob.
 fn sync_one_to_ecs(world: &mut World, s: &SlotSnapshot, on_sync_to_ecs: Option<OnSyncToEcsFn>) {
     if let Some(blob_cid) = s.field_blob_component_id {
         unsafe {
             if let Some(ptr) = world.get_component_ptr_mut_by_id(s.entity, blob_cid) {
-                // Let C# write the full blob (user fields + builtin section).
                 if let Some(sync_fn) = on_sync_to_ecs {
-                    sync_fn(s.gc_handle, ptr, s.field_blob_size, s.builtin_sync_offset);
+                    sync_fn(s.gc_handle, ptr, s.field_blob_size);
                 }
-
-                // Read dirty builtin fields back into ECS components.
-                let builtin_ptr = ptr.add(s.builtin_sync_offset as usize);
-                builtin_sync::read_builtin_to_ecs(world, s.entity, builtin_ptr);
             }
         }
     }
@@ -499,11 +479,8 @@ unsafe fn sync_one_from_ecs_raw(
     if let Some(blob_cid) = s.field_blob_component_id {
         let world = &mut *world_raw;
         if let Some(ptr) = world.get_component_ptr_mut_by_id(s.entity, blob_cid) {
-            let builtin_ptr = ptr.add(s.builtin_sync_offset as usize);
-            builtin_sync::write_ecs_to_builtin(&*world_raw, s.entity, builtin_ptr);
-
             if let Some(sync_fn) = on_sync_from_ecs {
-                sync_fn(s.gc_handle, ptr, s.field_blob_size, s.builtin_sync_offset);
+                sync_fn(s.gc_handle, ptr, s.field_blob_size);
             }
         }
     }
@@ -524,11 +501,8 @@ unsafe fn sync_one_to_ecs_raw(
         let world = &mut *world_raw;
         if let Some(ptr) = world.get_component_ptr_mut_by_id(s.entity, blob_cid) {
             if let Some(sync_fn) = on_sync_to_ecs {
-                sync_fn(s.gc_handle, ptr, s.field_blob_size, s.builtin_sync_offset);
+                sync_fn(s.gc_handle, ptr, s.field_blob_size);
             }
-
-            let builtin_ptr = ptr.add(s.builtin_sync_offset as usize);
-            builtin_sync::read_builtin_to_ecs(&mut *world_raw, s.entity, builtin_ptr);
         }
     }
 }
@@ -1098,12 +1072,12 @@ mod tests {
         static SYNC_ORDER: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
-    unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32, _builtin_offset: u32) {
+    unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {
         SYNC_FROM_COUNT.with(|c| c.set(c.get() + 1));
         SYNC_ORDER.with(|v| v.borrow_mut().push("sync_from"));
     }
 
-    unsafe extern "C" fn mock_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32, _builtin_offset: u32) {
+    unsafe extern "C" fn mock_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32) {
         SYNC_TO_COUNT.with(|c| c.set(c.get() + 1));
         SYNC_ORDER.with(|v| v.borrow_mut().push("sync_to"));
     }
@@ -1165,19 +1139,15 @@ mod tests {
             (value + align - 1) & !(align - 1)
         }
 
-        use crate::builtin_sync::{BUILTIN_SYNC_ALIGN, BUILTIN_SYNC_SIZE};
-
         let blob_comp_id = ComponentTypeId::next_dynamic();
-        let requested_align = if user_field_size >= 8 {
+        let align = if user_field_size >= 8 {
             8
         } else if user_field_size >= 4 {
             4
         } else {
             1
         };
-        let builtin_sync_offset = align_up(user_field_size, BUILTIN_SYNC_ALIGN);
-        let align = requested_align.max(BUILTIN_SYNC_ALIGN);
-        let blob_size = align_up(builtin_sync_offset + BUILTIN_SYNC_SIZE, align);
+        let blob_size = align_up(user_field_size, align);
         world.component_registry_mut().register_by_id(
             blob_comp_id,
             Layout::from_size_align(blob_size, align).unwrap(),
@@ -1190,7 +1160,6 @@ mod tests {
             blob_comp_id,
             blob_size,
             user_field_size,
-            builtin_sync_offset,
         );
         blob_comp_id
     }

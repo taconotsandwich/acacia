@@ -26,41 +26,29 @@ fn register_field_blob_layout(
     user_field_size: usize,
     requested_alignment: usize,
 ) -> StatusCode {
-    use crate::builtin_sync::{BUILTIN_SYNC_ALIGN, BUILTIN_SYNC_SIZE};
-
     if requested_alignment == 0 || !requested_alignment.is_power_of_two() {
         set_last_error("blob_alignment must be a non-zero power of two");
         return StatusCode::InvalidArgument;
     }
 
-    let builtin_sync_offset = match align_up(user_field_size, BUILTIN_SYNC_ALIGN) {
-        Some(offset) => offset,
-        None => {
-            set_last_error("blob layout overflow");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    let builtin_end = match builtin_sync_offset.checked_add(BUILTIN_SYNC_SIZE) {
-        Some(end) => end,
-        None => {
-            set_last_error("blob layout overflow");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    let align = requested_alignment.max(BUILTIN_SYNC_ALIGN);
-    let total_blob_size = match align_up(builtin_end, align) {
+    let total_blob_size = match align_up(user_field_size, requested_alignment) {
         Some(size) => size,
         None => {
             set_last_error("blob layout overflow");
             return StatusCode::InvalidArgument;
         }
     };
-    if builtin_sync_offset > u32::MAX as usize || total_blob_size > u32::MAX as usize {
+    if total_blob_size > u32::MAX as usize {
         set_last_error("blob layout exceeds FFI size range");
         return StatusCode::InvalidArgument;
     }
 
-    let layout = match Layout::from_size_align(total_blob_size, align) {
+    // Scripts with no serialized user fields need no field blob component.
+    if total_blob_size == 0 {
+        return StatusCode::Ok;
+    }
+
+    let layout = match Layout::from_size_align(total_blob_size, requested_alignment) {
         Ok(l) => l,
         Err(_) => {
             set_last_error("invalid blob layout");
@@ -82,7 +70,6 @@ fn register_field_blob_layout(
         blob_comp_id,
         total_blob_size,
         user_field_size,
-        builtin_sync_offset,
     );
 
     StatusCode::Ok
@@ -101,7 +88,6 @@ struct AttachDispatch {
 struct AttachBlobSync {
     component_id: ComponentTypeId,
     size: usize,
-    builtin_offset: usize,
     sync_fn: acacia_scripting_core::dispatch::OnSyncFromEcsFn,
 }
 
@@ -196,12 +182,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
             Some((blob_size, blob_alignment)) => {
                 register_field_blob_layout(world, tid, blob_size as usize, blob_alignment as usize)
             }
-            None => register_field_blob_layout(
-                world,
-                tid,
-                0,
-                std::mem::align_of::<crate::builtin_sync::BuiltinSyncBlob>(),
-            ),
+            None => register_field_blob_layout(world, tid, 0, 1),
         };
         if status != StatusCode::Ok {
             return status;
@@ -253,7 +234,6 @@ pub extern "C" fn acacia_script_attach(
             comp_id,
             field_blob_comp_id,
             field_blob_size,
-            builtin_sync_offset,
             mask,
             disallow_multiple,
             required_comp_ids,
@@ -270,7 +250,6 @@ pub extern "C" fn acacia_script_attach(
                     cid,
                     stm.field_blob_component_id(tid),
                     stm.field_blob_size(tid),
-                    stm.builtin_sync_offset(tid),
                     stm.callback_mask(tid).unwrap_or(CallbackMask::ALL),
                     stm.disallow_multiple(tid),
                     stm.required_components(tid)
@@ -341,7 +320,6 @@ pub extern "C" fn acacia_script_attach(
                 on_sync_from_ecs.map(|sync_fn| AttachBlobSync {
                     component_id,
                     size: field_blob_size,
-                    builtin_offset: builtin_sync_offset,
                     sync_fn,
                 })
             }),
@@ -362,12 +340,7 @@ pub extern "C" fn acacia_script_attach(
     if let Some(blob) = dispatch.blob {
         let ptr = match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
-            unsafe {
-                let ptr = world.get_component_ptr_mut_by_id(e, blob.component_id)?;
-                let builtin_ptr = ptr.add(blob.builtin_offset);
-                crate::builtin_sync::write_ecs_to_builtin(world, e, builtin_ptr);
-                Some(ptr)
-            }
+            unsafe { world.get_component_ptr_mut_by_id(e, blob.component_id) }
         }) {
             Some(Some(ptr)) => ptr,
             _ => {
@@ -376,12 +349,7 @@ pub extern "C" fn acacia_script_attach(
             }
         };
         unsafe {
-            (blob.sync_fn)(
-                dispatch.gc,
-                ptr,
-                blob.size as u32,
-                blob.builtin_offset as u32,
-            );
+            (blob.sync_fn)(dispatch.gc, ptr, blob.size as u32);
         }
     }
 
@@ -497,11 +465,9 @@ pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptType
 ///
 /// Called during engine init after `field_map.bin` is loaded. Allocates a new
 /// dynamic `ComponentTypeId` for the blob and registers it with both the ECS
-/// `ComponentRegistry` and `ScriptTypeMap`.
-///
-/// The total blob size is extended by `BUILTIN_SYNC_SIZE` to include the builtin
-/// sync section (Transform, Camera, Rigidbody). `blob_size` is the user-field
-/// portion only.
+/// `ComponentRegistry` and `ScriptTypeMap`. `blob_size` is the user serialized
+/// field size; the registered blob is that size rounded up to `blob_alignment`.
+/// A `blob_size` of zero registers no component.
 #[no_mangle]
 pub extern "C" fn acacia_script_register_field_blob(
     type_id: FfiScriptTypeId,
@@ -1273,18 +1239,9 @@ mod tests {
         unsafe { acacia_field_map_load(bytes.as_ptr(), bytes.len() as i32) }
     }
 
-    fn field_map_layout(
-        user_field_size: usize,
-        requested_alignment: usize,
-    ) -> (usize, usize, usize) {
-        use crate::builtin_sync::{BUILTIN_SYNC_ALIGN, BUILTIN_SYNC_SIZE};
-
-        let builtin_sync_offset = align_up(user_field_size, BUILTIN_SYNC_ALIGN).unwrap();
-        let builtin_end = builtin_sync_offset + BUILTIN_SYNC_SIZE;
-        let align = requested_alignment.max(BUILTIN_SYNC_ALIGN);
-        let total_blob_size = align_up(builtin_end, align).unwrap();
-
-        (builtin_sync_offset, align, total_blob_size)
+    fn field_map_layout(user_field_size: usize, requested_alignment: usize) -> (usize, usize) {
+        let total_blob_size = align_up(user_field_size, requested_alignment).unwrap();
+        (requested_alignment, total_blob_size)
     }
 
     #[test]
@@ -1299,9 +1256,7 @@ mod tests {
     }
 
     #[test]
-    fn register_field_blob_pads_builtin_sync_offset() {
-        use crate::builtin_sync::{BUILTIN_SYNC_ALIGN, BUILTIN_SYNC_SIZE};
-
+    fn register_field_blob_aligns_user_field_size() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
 
@@ -1314,20 +1269,34 @@ mod tests {
         let blob_id = map
             .field_blob_component_id(tid)
             .expect("field blob should be registered");
-        let builtin_offset = map.builtin_sync_offset(tid);
         assert_eq!(map.user_field_size(tid), 1);
-        assert_eq!(builtin_offset % BUILTIN_SYNC_ALIGN, 0);
-        assert!(builtin_offset >= 1);
-        assert!(map.field_blob_size(tid) >= builtin_offset + BUILTIN_SYNC_SIZE);
-        assert!(map.field_blob_size(tid) > builtin_offset + BUILTIN_SYNC_SIZE);
+        // 1 user-field byte rounded up to the 16-byte requested alignment.
+        assert_eq!(map.field_blob_size(tid), 16);
 
         let layout = world
             .component_registry()
             .get(blob_id)
             .expect("blob component must exist")
             .layout;
-        assert_eq!(layout.size(), map.field_blob_size(tid));
+        assert_eq!(layout.size(), 16);
         assert_eq!(layout.align(), 16);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn register_field_blob_zero_size_registers_no_component() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+        let status = acacia_script_register_field_blob(TYPE_ID, 0, 16);
+        assert_eq!(status, StatusCode::Ok);
+
+        let tid = ScriptTypeId::from(TYPE_ID);
+        let map = world.resource::<ScriptTypeMap>();
+        assert_eq!(map.field_blob_component_id(tid), None);
+        assert_eq!(map.field_blob_size(tid), 0);
 
         clear_world_ptr();
     }
@@ -1375,7 +1344,7 @@ mod tests {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
         let tid = ScriptTypeId::from(TYPE_ID);
-        let (_, expected_align, expected_total) = field_map_layout(12, 16);
+        let (expected_align, expected_total) = field_map_layout(12, 16);
         let map = world.resource::<ScriptTypeMap>();
         assert_eq!(map.user_field_size(tid), 12);
         assert_eq!(map.field_blob_size(tid), expected_total);
@@ -1418,7 +1387,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         assert_eq!(status, StatusCode::Ok);
 
-        let (_, _, expected_total) = field_map_layout(7, 32);
+        let (_, expected_total) = field_map_layout(7, 32);
         let map = world.resource::<ScriptTypeMap>();
         assert_eq!(map.user_field_size(tid), 7);
         assert_eq!(map.field_blob_size(tid), expected_total);
@@ -1749,7 +1718,7 @@ mod tests {
         DESTROY_COUNT.with(|c| c.set(c.get() + 1));
     }
 
-    unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32, _builtin_offset: u32) {
+    unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {
         CALLBACK_ORDER.with(|c| c.borrow_mut().push("sync_from"));
     }
 

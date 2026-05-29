@@ -692,7 +692,7 @@ mod tests {
             CallbackMask::ALL,
             script_component_id,
         );
-        script_types.register_field_blob(script_type_id, blob_component_id, 4, 4, 4);
+        script_types.register_field_blob(script_type_id, blob_component_id, 4, 4);
         world.insert_resource(script_types);
 
         world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {

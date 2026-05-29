@@ -18,13 +18,11 @@ pub struct ScriptTypeInfo {
     /// Optional ECS `ComponentTypeId` for the [Sync] field blob. `None` if the
     /// script type has no `[Sync]` fields.
     pub field_blob_component_id: Option<ComponentTypeId>,
-    /// Total size in bytes of the field blob (user fields + builtin sync section).
+    /// Total size in bytes of the field blob (user serialized fields, aligned).
     /// Zero when `field_blob_component_id` is `None`.
     pub field_blob_size: usize,
-    /// Size in bytes of the user-defined fields only (excludes builtin sync section).
+    /// Size in bytes of the user-defined fields only (before alignment padding).
     pub user_field_size: usize,
-    /// Padded byte offset of the builtin sync section within the blob.
-    pub builtin_sync_offset: usize,
     /// Script types that must be present on an entity when this script is attached.
     /// Each entry is the `ScriptTypeId` of a required script type.
     pub required_components: Vec<ScriptTypeId>,
@@ -76,7 +74,6 @@ impl ScriptTypeMap {
                 field_blob_component_id: None,
                 field_blob_size: 0,
                 user_field_size: 0,
-                builtin_sync_offset: 0,
                 required_components: Vec::new(),
                 disallow_multiple: false,
             },
@@ -163,22 +160,19 @@ impl ScriptTypeMap {
 
     /// Register a field blob `ComponentTypeId` for a script type's fields.
     ///
-    /// `blob_size` is the total blob size (user fields + builtin sync section).
-    /// `user_field_size` is the user-defined field portion only.
-    /// `builtin_sync_offset` is the padded offset of the builtin sync section.
+    /// `blob_size` is the total (aligned) blob size holding the user serialized
+    /// fields. `user_field_size` is the user-defined field size before padding.
     pub fn register_field_blob(
         &mut self,
         script_type_id: ScriptTypeId,
         blob_component_id: ComponentTypeId,
         blob_size: usize,
         user_field_size: usize,
-        builtin_sync_offset: usize,
     ) {
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
             info.field_blob_component_id = Some(blob_component_id);
             info.field_blob_size = blob_size;
             info.user_field_size = user_field_size;
-            info.builtin_sync_offset = builtin_sync_offset;
         }
     }
 
@@ -201,13 +195,6 @@ impl ScriptTypeMap {
         self.type_map
             .get(&script_type_id)
             .map_or(0, |info| info.user_field_size)
-    }
-
-    /// Get the padded builtin sync section offset. Returns 0 if no blob is registered.
-    pub fn builtin_sync_offset(&self, script_type_id: ScriptTypeId) -> usize {
-        self.type_map
-            .get(&script_type_id)
-            .map_or(0, |info| info.builtin_sync_offset)
     }
 
     /// Iterate over all registered script type (ComponentTypeId, ScriptTypeId) pairs.
@@ -354,7 +341,7 @@ mod tests {
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
-        map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16, 16);
+        map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16);
 
         assert_eq!(
             map.field_blob_component_id(make_id(1)),
@@ -362,13 +349,12 @@ mod tests {
         );
         assert_eq!(map.field_blob_size(make_id(1)), 20);
         assert_eq!(map.user_field_size(make_id(1)), 16);
-        assert_eq!(map.builtin_sync_offset(make_id(1)), 16);
     }
 
     #[test]
     fn register_field_blob_ignores_unregistered() {
         let mut map = ScriptTypeMap::new();
-        map.register_field_blob(make_id(99), ComponentTypeId(200), 20, 16, 16);
+        map.register_field_blob(make_id(99), ComponentTypeId(200), 20, 16);
         assert_eq!(map.field_blob_component_id(make_id(99)), None);
         assert_eq!(map.field_blob_size(make_id(99)), 0);
     }
@@ -378,7 +364,7 @@ mod tests {
         let mut map = ScriptTypeMap::new();
         let comp_id = ComponentTypeId(1);
         map.register(make_id(1), "Old".to_owned(), CallbackMask::ALL, comp_id);
-        map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16, 16);
+        map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16);
 
         map.register(make_id(1), "New".to_owned(), CallbackMask::NONE, comp_id);
         // register() resets field_blob to None since it creates a new ScriptTypeInfo

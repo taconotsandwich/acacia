@@ -23,9 +23,9 @@ public static class ScriptBridge
         if (behaviour == null) return;
 
         BindScript(behaviour, entityBits);
-        BuiltinSync.CurrentScript = behaviour;
+        AcaciaScript.Current = behaviour;
         ((IAwake)behaviour).Awake();
-        BuiltinSync.CurrentScript = null;
+        AcaciaScript.Current = null;
     }
 
     /// <summary>Invokes OnEnable on a managed behaviour.</summary>
@@ -77,9 +77,9 @@ public static class ScriptBridge
         if (behaviour == null) return;
 
         BindScript(behaviour, entityBits);
-        BuiltinSync.CurrentScript = behaviour;
+        AcaciaScript.Current = behaviour;
         ((IStart)behaviour).Start();
-        BuiltinSync.CurrentScript = null;
+        AcaciaScript.Current = null;
     }
 
     /// <summary>Invokes Update on a managed behaviour with the current delta time.</summary>
@@ -97,9 +97,9 @@ public static class ScriptBridge
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.Update;
         Time.DeltaTime = deltaTime;
-        BuiltinSync.CurrentScript = behaviour;
+        AcaciaScript.Current = behaviour;
         ((IUpdate)behaviour).Update();
-        BuiltinSync.CurrentScript = null;
+        AcaciaScript.Current = null;
     }
 
     /// <summary>Invokes FixedUpdate on a managed behaviour with the fixed delta time.</summary>
@@ -117,9 +117,9 @@ public static class ScriptBridge
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.FixedUpdate;
         Time.FixedDeltaTime = fixedDeltaTime;
-        BuiltinSync.CurrentScript = behaviour;
+        AcaciaScript.Current = behaviour;
         ((IFixedUpdate)behaviour).FixedUpdate();
-        BuiltinSync.CurrentScript = null;
+        AcaciaScript.Current = null;
     }
 
     /// <summary>Invokes LateUpdate on a managed behaviour.</summary>
@@ -136,9 +136,9 @@ public static class ScriptBridge
 
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.LateUpdate;
-        BuiltinSync.CurrentScript = behaviour;
+        AcaciaScript.Current = behaviour;
         ((ILateUpdate)behaviour).LateUpdate();
-        BuiltinSync.CurrentScript = null;
+        AcaciaScript.Current = null;
     }
 
     /// <summary>Invokes OnDestroy on a managed behaviour and frees its GCHandle.</summary>
@@ -250,17 +250,15 @@ public static class ScriptBridge
 
     /// <summary>Copies managed serialized fields into the ECS blob (managed -> ECS).</summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_sync_to_ecs")]
-    public static void SyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    public static void SyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize)
     {
-        InvokeSyncToEcs(gcHandle, blobPtr, blobSize, builtinOffset);
+        InvokeSyncToEcs(gcHandle, blobPtr, blobSize);
     }
 
-    public static void InvokeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    public static void InvokeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize)
     {
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour == null) return;
-
-        behaviour.WriteBuiltinToBlob(blobPtr, blobSize, builtinOffset);
 
         if (SyncRegistry.TryGet(behaviour.ScriptTypeId, out var entry))
             entry.ToEcs(behaviour, blobPtr);
@@ -268,20 +266,18 @@ public static class ScriptBridge
 
     /// <summary>Copies ECS blob into managed serialized fields (ECS -> managed).</summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_sync_from_ecs")]
-    public static void SyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    public static void SyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize)
     {
-        InvokeSyncFromEcs(gcHandle, blobPtr, blobSize, builtinOffset);
+        InvokeSyncFromEcs(gcHandle, blobPtr, blobSize);
     }
 
-    public static void InvokeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize, uint builtinOffset)
+    public static void InvokeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize)
     {
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour == null) return;
 
         if (SyncRegistry.TryGet(behaviour.ScriptTypeId, out var entry))
             entry.FromEcs(blobPtr, behaviour);
-
-        behaviour.ReadBuiltinFromBlob(blobPtr, blobSize, builtinOffset);
     }
 
     private static void BindScript(AcaciaScript behaviour, ulong entityBits)

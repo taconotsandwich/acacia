@@ -46,17 +46,14 @@ pub type OnCollisionFn = unsafe extern "C" fn(
 pub type OnTriggerFn =
     unsafe extern "C" fn(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
 
-/// Callback invoked before a lifecycle callback to sync ECS blob -> managed fields.
-/// `builtin_offset` is the padded byte offset of the builtin sync section
-/// inside the full blob.
+/// Callback invoked before a lifecycle callback to sync the ECS field blob
+/// (user serialized fields) into managed fields.
 pub type OnSyncFromEcsFn =
-    unsafe extern "C" fn(gc_handle: u64, blob_ptr: *const u8, blob_size: u32, builtin_offset: u32);
+    unsafe extern "C" fn(gc_handle: u64, blob_ptr: *const u8, blob_size: u32);
 
-/// Callback invoked after a lifecycle callback to sync managed fields -> ECS blob.
-/// `builtin_offset` is the padded byte offset of the builtin sync section
-/// inside the full blob.
-pub type OnSyncToEcsFn =
-    unsafe extern "C" fn(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32, builtin_offset: u32);
+/// Callback invoked after a lifecycle callback to sync managed fields back into
+/// the ECS field blob (user serialized fields).
+pub type OnSyncToEcsFn = unsafe extern "C" fn(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32);
 
 /// Callback invoked once after node load to instantiate managed scripts authored
 /// in scene/node data.

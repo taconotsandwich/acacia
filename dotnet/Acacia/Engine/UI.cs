@@ -17,7 +17,7 @@ public static class UI
     /// </summary>
     public static Element? Query(string selector)
     {
-        var script = BuiltinSync.CurrentScript;
+        var script = AcaciaScript.Current;
         if (script == null)
             throw new InvalidOperationException("UI.Query() can only be called from within a script callback.");
 

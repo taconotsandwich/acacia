@@ -326,9 +326,8 @@ mod tests {
     ) {
     }
     unsafe extern "C" fn mock_trigger(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
-    unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32, _builtin_offset: u32) {
-    }
-    unsafe extern "C" fn mock_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32, _builtin_offset: u32) {}
+    unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {}
+    unsafe extern "C" fn mock_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32) {}
 
     #[test]
     fn dispatcher_from_mock_ptrs_all_some() {
