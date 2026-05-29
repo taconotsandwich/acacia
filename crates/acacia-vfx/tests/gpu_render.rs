@@ -57,6 +57,11 @@ const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// pipeline declares a depth-stencil state.
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
+/// Set to true by a chained panic hook when any test panics. The `atexit`
+/// teardown below hard-exits to dodge a wgpu teardown SIGSEGV, so it must
+/// consult this to avoid reporting a failed run as a success.
+static TEST_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Bring up a real GPU device once for the whole test binary, or `None` when no
 /// adapter is available. Mirrors `gpu_compute.rs`'s gate verbatim, including the
 /// `atexit` poll-and-destroy cleanup that avoids an intermittent exit SIGSEGV.
@@ -64,6 +69,14 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
     static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
     GPU.get_or_init(|| match GpuDevice::new(None) {
         Ok(device) => {
+            // A test failure surfaces as a panic; record it (chaining libtest's
+            // hook so output capture still works) so destroy_gpu can exit
+            // non-zero instead of masking the failure.
+            let prev = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| {
+                TEST_FAILED.store(true, std::sync::atomic::Ordering::SeqCst);
+                prev(info);
+            }));
             extern "C" {
                 fn atexit(f: extern "C" fn()) -> std::ffi::c_int;
                 fn _exit(status: std::ffi::c_int) -> !;
@@ -72,7 +85,12 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
                 if let Some(Some(dev)) = GPU.get() {
                     dev.poll_and_destroy();
                 }
-                unsafe { _exit(0) }
+                let status = if TEST_FAILED.load(std::sync::atomic::Ordering::SeqCst) {
+                    101
+                } else {
+                    0
+                };
+                unsafe { _exit(status) }
             }
             unsafe {
                 atexit(destroy_gpu);
