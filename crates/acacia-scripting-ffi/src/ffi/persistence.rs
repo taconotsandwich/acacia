@@ -12,17 +12,8 @@ use acacia_scripting_core::StatusCode;
 
 fn ensure_manager(world: &mut World) -> Result<&mut PersistenceManager, StatusCode> {
     if world.get_resource::<PersistenceManager>().is_none() {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let manager = PersistenceManager::desktop("acacia", 10).map_err(map_error)?;
-            world.insert_resource(manager);
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        {
-            let manager = PersistenceManager::local_storage("acacia", 10).map_err(map_error)?;
-            world.insert_resource(manager);
-        }
+        let manager = PersistenceManager::desktop("acacia", 10).map_err(map_error)?;
+        world.insert_resource(manager);
     }
 
     world
@@ -173,19 +164,10 @@ fn complete_save_async_op(handle: u64, result: SaveAsyncResult) {
 fn start_save_async_op(work: impl FnOnce() -> SaveAsyncResult + Send + 'static) -> u64 {
     let handle = insert_pending_save_async_op();
 
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        rayon::spawn(move || {
-            let result = work();
-            complete_save_async_op(handle, result);
-        });
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    {
+    rayon::spawn(move || {
         let result = work();
         complete_save_async_op(handle, result);
-    }
+    });
 
     handle
 }

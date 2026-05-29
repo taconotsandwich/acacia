@@ -855,8 +855,8 @@ impl AssetServer {
         let ctx_extension = catalog_entry_extension(&entry);
         let fetch_entry = entry.clone();
 
-        // Inner load step shared by the async (native) and synchronous (wasm32)
-        // paths. Decoded bytes go through the same handle + event plumbing.
+        // Inner load step that decodes bytes through the handle + event
+        // plumbing.
         let dispatch_loaded = move |bytes_result: Result<Vec<u8>, AssetError>| match bytes_result {
             Ok(bytes) => {
                 let mut ctx = LoadContext::new(id);
@@ -907,29 +907,16 @@ impl AssetServer {
             }
         };
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.runtime.spawn(async move {
-                let result =
-                    tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
-                        .await;
-                let bytes_result = match result {
-                    Ok(inner) => inner,
-                    Err(join_err) => {
-                        Err(AssetError::Provider(format!("task join error: {join_err}")))
-                    }
-                };
-                dispatch_loaded(bytes_result);
-            });
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            // Wasm32 has no thread pool; do the fetch on the calling thread.
-            // Providers like `MemoryProvider` resolve synchronously without
-            // blocking, which is what the web runtime relies on.
-            let bytes_result = provider.fetch(&group_desc, &fetch_entry);
+        self.runtime.spawn(async move {
+            let result =
+                tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
+                    .await;
+            let bytes_result = match result {
+                Ok(inner) => inner,
+                Err(join_err) => Err(AssetError::Provider(format!("task join error: {join_err}"))),
+            };
             dispatch_loaded(bytes_result);
-        }
+        });
     }
 
     fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {

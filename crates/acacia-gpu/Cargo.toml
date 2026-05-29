@@ -20,11 +20,6 @@ thiserror.workspace = true
 wgpu = { workspace = true, features = ["metal", "dx12", "webgpu"] }
 pollster.workspace = true
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { workspace = true, features = ["webgl", "webgpu", "fragile-send-sync-non-atomic-wasm"] }
-pollster.workspace = true
-wasm-bindgen-futures = { workspace = true }
-
 [dev-dependencies]
 insta.workspace = true
 serde_json.workspace = true

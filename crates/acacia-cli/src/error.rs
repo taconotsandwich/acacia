@@ -1,4 +1,3 @@
-use crate::bundle::WebBundleError;
 use crate::manifest::ManifestError;
 use crate::platform::PlatformError;
 
@@ -21,15 +20,6 @@ pub enum CliError {
 
     #[error(transparent)]
     NativeAot(#[from] acacia_scripting_build::NativeAotError),
-
-    #[error(transparent)]
-    WasmAot(#[from] acacia_scripting_build::WasmAotError),
-
-    #[error(transparent)]
-    WasmBundle(#[from] acacia_scripting_build::WasmBundleError),
-
-    #[error(transparent)]
-    WebBundle(#[from] WebBundleError),
 
     #[error(transparent)]
     Io(#[from] std::io::Error),

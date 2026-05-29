@@ -19,10 +19,6 @@ uuid.workspace = true
 dirs.workspace = true
 zstd.workspace = true
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["Storage", "Window"] }
-
 [dev-dependencies]
 insta = { workspace = true }
 tempfile.workspace = true

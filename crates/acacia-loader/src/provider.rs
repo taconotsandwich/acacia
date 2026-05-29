@@ -386,26 +386,16 @@ impl LocalProvider {
             )));
         }
 
-        // `std::fs::canonicalize` does not function on wasm32-unknown-unknown.
-        // The wasm runtime never uses `LocalProvider` directly (it relies on
-        // `MemoryProvider`), but the type still needs to compile.
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let root = std::fs::canonicalize(&self.root)?;
-            let path = std::fs::canonicalize(root.join(group_file))?;
-            if !path.starts_with(&root) {
-                return Err(AssetError::Provider(format!(
-                    "group path {} escapes provider root {}",
-                    group.file,
-                    root.display()
-                )));
-            }
-            Ok(path)
+        let root = std::fs::canonicalize(&self.root)?;
+        let path = std::fs::canonicalize(root.join(group_file))?;
+        if !path.starts_with(&root) {
+            return Err(AssetError::Provider(format!(
+                "group path {} escapes provider root {}",
+                group.file,
+                root.display()
+            )));
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            Ok(self.root.join(group_file))
-        }
+        Ok(path)
     }
 }
 
@@ -415,70 +405,9 @@ impl AssetProvider for LocalProvider {
     }
 
     fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let path = self.group_path(group)?;
-            let data = std::fs::read(&path)?;
-            extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (group, entry);
-            Err(AssetError::Provider(
-                "LocalProvider is not supported on wasm32; use MemoryProvider".to_string(),
-            ))
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// WebFetchProvider (wasm32)
-// ---------------------------------------------------------------------------
-
-/// Group-file provider backed by an in-memory bundle keyed by the catalog's
-/// `group.file` path. The wasm runtime populates this from JS-side `fetch`
-/// calls before starting the engine; `start_load` then resolves entries by
-/// extracting them from the cached group blob, the same way `LocalProvider`
-/// would on native.
-pub struct WebFetchProvider {
-    groups: HashMap<String, Vec<u8>>,
-}
-
-impl WebFetchProvider {
-    pub fn new() -> WebFetchProvider {
-        WebFetchProvider {
-            groups: HashMap::new(),
-        }
-    }
-
-    pub fn insert_group(&mut self, file: impl Into<String>, bytes: Vec<u8>) {
-        self.groups.insert(file.into(), bytes);
-    }
-
-    pub fn group_count(&self) -> usize {
-        self.groups.len()
-    }
-}
-
-impl Default for WebFetchProvider {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl AssetProvider for WebFetchProvider {
-    fn can_serve(&self, group: &GroupDescriptor) -> bool {
-        self.groups.contains_key(&group.file)
-    }
-
-    fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
-        let bytes = self.groups.get(&group.file).ok_or_else(|| {
-            AssetError::NotFound(format!(
-                "WebFetchProvider has no entry for group file {}",
-                group.file
-            ))
-        })?;
-        extract_group_entry_bytes(group, entry, bytes, &group.file)
+        let path = self.group_path(group)?;
+        let data = std::fs::read(&path)?;
+        extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
     }
 }
 

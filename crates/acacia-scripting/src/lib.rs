@@ -10,7 +10,6 @@ pub use acacia_scripting_core::script_commands;
 pub use acacia_scripting_core::status;
 pub use acacia_scripting_core::time;
 pub use acacia_scripting_core::types;
-pub use acacia_scripting_core::wasm_ffi;
 
 // Key type re-exports (these were in the old lib.rs)
 pub use acacia_scripting_core::acacia_ffi_main_program_marker;

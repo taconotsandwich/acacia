@@ -1,24 +1,11 @@
 use acacia_app::{App, MinimalPlugins};
 
-#[cfg(target_arch = "wasm32")]
-pub mod web;
-
-#[cfg(not(target_arch = "wasm32"))]
 pub fn init_logging() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
-        .try_init();
-}
-
-#[cfg(target_arch = "wasm32")]
-pub fn init_logging() {
-    let _ = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_env_filter(tracing_subscriber::EnvFilter::new("info"))
         .try_init();
 }
 
@@ -305,9 +292,6 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_net::ffi::acacia_net_replication_dump_full);
 }
 
-#[cfg(target_arch = "wasm32")]
-fn retain_managed_pinvoke_exports() {}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_node::NodePlugin);
@@ -327,9 +311,6 @@ fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_ui::UiPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
 }
-
-#[cfg(target_arch = "wasm32")]
-fn add_platform_plugins(_app: &mut App) {}
 
 /// Register optional `PluginGroup`s that the project opts into via
 /// `acacia.toml`'s `[plugins].groups`. Called between `add_platform_plugins`
@@ -412,9 +393,6 @@ fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn add_project_plugins(_app: &mut App) {}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn boot_project(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
@@ -453,9 +431,6 @@ fn boot_project(app: &mut App) {
     attach_pending_managed_scripts(app);
     ensure_visible_scene(app);
 }
-
-#[cfg(target_arch = "wasm32")]
-fn boot_project(_app: &mut App) {}
 
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, serde::Deserialize)]
@@ -1187,13 +1162,6 @@ fn collect_files_inner(
 pub fn run_native() -> Result<(), acacia_winit::WinitError> {
     init_logging();
     acacia_winit::run_winit(build_app())
-}
-
-#[cfg(target_arch = "wasm32")]
-pub fn run_webgpu() {
-    init_logging();
-    let mut app = build_app();
-    app.run_once();
 }
 
 #[no_mangle]

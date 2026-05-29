@@ -27,7 +27,7 @@ pub use loader::{
     AssetLoader, BinaryAsset, BinaryAssetLoader, LoadContext, TextAsset, TextAssetLoader,
 };
 pub use plugin::AssetLoaderPlugin;
-pub use provider::{AssetProvider, LocalProvider, MemoryProvider, WebFetchProvider};
+pub use provider::{AssetProvider, LocalProvider, MemoryProvider};
 #[cfg(not(target_arch = "wasm32"))]
 pub use provider::{AsyncAssetProvider, HttpProvider};
 pub use server::{AssetEvent, AssetServer};

@@ -11,7 +11,6 @@ pub mod script_commands;
 pub mod status;
 pub mod time;
 pub mod types;
-pub mod wasm_ffi;
 
 pub use dispatch::ScriptDispatcher;
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
