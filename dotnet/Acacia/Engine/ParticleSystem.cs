@@ -57,9 +57,14 @@ public sealed partial class ParticleSystem : Component3D
     }
 
     /// <summary>Per-emitter cap on simultaneously live particles.</summary>
+    /// <remarks>
+    /// The native cap is an unsigned 32-bit value; the getter saturates at
+    /// <see cref="int.MaxValue"/> so a cap above that range reads as the largest
+    /// positive <see cref="int"/> rather than overflowing to a negative number.
+    /// </remarks>
     public int MaxParticles
     {
-        get => (int)ReadData().MaxParticles;
+        get => (int)Math.Min(ReadData().MaxParticles, (uint)int.MaxValue);
         set
         {
             FfiParticleEmitter data = ReadData();
