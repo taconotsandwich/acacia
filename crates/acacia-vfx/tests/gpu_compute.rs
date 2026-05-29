@@ -1202,3 +1202,131 @@ fn gpu_velocity_inheritance_matches_cpu_on_gpu() {
         gpu.adapter_info().backend,
     );
 }
+
+// ---------------------------------------------------------------------------
+// 5. Per-frame spawn-seed decorrelation (Bug 2: S2)
+// ---------------------------------------------------------------------------
+//
+// The GPU spawn seed previously derived only from the emitter's CONSTANT seed,
+// so thread i drew the same velocity/lifetime/direction every frame (banding).
+// `SimParams::from_effect` now folds the per-step microsecond stream offset
+// (`elapsed_to_stream(elapsed_prev)`) into the seed, mirroring the CPU re-seed,
+// so consecutive frames decorrelate while a fixed seed + elapsed sequence still
+// replays bit-for-bit.
+
+/// Spawn `n` particles into a FRESH buffer set with params built by
+/// `SimParams::from_effect` for the given timeline, and read back the live
+/// particles' `(velocity, lifetime)` in slot order. A fresh buffer set per call
+/// isolates each "frame" so the readback reflects only that frame's spawn.
+fn from_effect_spawn_readback(
+    gpu: &GpuDevice,
+    pipelines: &VfxGpuPipelines,
+    effect: &acacia_vfx::effect::ParticleEffect,
+    seed: u64,
+    elapsed: f32,
+    elapsed_prev: f32,
+    spawn_n: u32,
+    dt: f32,
+) -> Vec<([f32; 3], f32)> {
+    let device = gpu.device();
+    let queue = gpu.queue();
+    const CAP: u32 = 64;
+
+    let mut pool = BufferPool::default();
+    let buffers = ParticleGpuBuffers::acquire(device, queue, &mut pool, CAP);
+
+    // This is the exact production seed path (Bug 2 lives in from_effect).
+    let params = SimParams::from_effect(
+        effect,
+        CAP,
+        spawn_n,
+        dt,
+        elapsed,
+        elapsed_prev,
+        glam::Vec3::ZERO,
+        glam::Vec3::ZERO,
+        seed,
+    );
+    let params_buf = create_buffer(
+        device,
+        "seed_params",
+        bytemuck::bytes_of(&params),
+        wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    );
+    let sim_pipeline = pipelines
+        .sim_pipeline(&ParticleVariantKey::default())
+        .expect("base sim variant built by VfxGpuPipelines::new");
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("seed_encoder"),
+    });
+    pipelines.record_emitter_frame(
+        device,
+        &mut encoder,
+        &buffers,
+        &params_buf,
+        sim_pipeline,
+        params.spawn_count,
+        params.capacity,
+    );
+    gpu.submit(encoder.finish());
+
+    readback_particles(gpu, &buffers.buffer_b, CAP as usize)
+        .iter()
+        .filter(|p| p.flags & PARTICLE_ALIVE != 0)
+        .map(|p| (p.velocity, p.lifetime))
+        .collect()
+}
+
+#[test]
+fn gpu_spawn_rng_decorrelates_across_frames_on_gpu() {
+    let Some(gpu) = try_init_gpu() else { return };
+
+    let pipelines = VfxGpuPipelines::new(gpu);
+    // Distinct speed + lifetime ranges so both the velocity and lifetime draws
+    // are observable; direction is hashed regardless.
+    let effect = acacia_vfx::effect::ParticleEffect {
+        speed_range: (1.0, 5.0),
+        lifetime_range: (2.0, 9.0),
+        ..Default::default()
+    };
+    let seed = 0x1357_9BDFu64;
+    let dt = 0.016_f32;
+    let spawn_n = 8u32;
+
+    // Frame 0: elapsed_prev = 0.0 (this step ran 0 -> dt).
+    let frame0 = from_effect_spawn_readback(gpu, &pipelines, &effect, seed, dt, 0.0, spawn_n, dt);
+    // Frame 1: elapsed_prev = dt (next step ran dt -> 2*dt).
+    let frame1 =
+        from_effect_spawn_readback(gpu, &pipelines, &effect, seed, 2.0 * dt, dt, spawn_n, dt);
+    assert_eq!(frame0.len(), spawn_n as usize);
+    assert_eq!(frame1.len(), spawn_n as usize);
+
+    // The two consecutive frames must NOT be identical (the banding bug): at
+    // least one particle's velocity OR lifetime differs. (Without the seed fold
+    // every thread reproduced the prior frame exactly.)
+    let any_diff = frame0.iter().zip(frame1.iter()).any(|(a, b)| {
+        let (va, la) = a;
+        let (vb, lb) = b;
+        va != vb || (la - lb).abs() > 1e-6
+    });
+    assert!(
+        any_diff,
+        "consecutive GPU frames drew identical spawn randomness (banding): \
+         {frame0:?} vs {frame1:?}"
+    );
+
+    // Determinism: replaying frame 0 (same seed + same elapsed sequence) must
+    // reproduce the identical spawn state bit-for-bit.
+    let frame0_replay =
+        from_effect_spawn_readback(gpu, &pipelines, &effect, seed, dt, 0.0, spawn_n, dt);
+    assert_eq!(
+        frame0, frame0_replay,
+        "a fixed seed + identical elapsed must replay spawns bit-for-bit"
+    );
+
+    eprintln!(
+        "gpu_spawn_rng_decorrelates_across_frames_on_gpu: ran on {:?}; \
+         consecutive frames differ, fixed seed replays identically",
+        gpu.adapter_info().backend,
+    );
+}

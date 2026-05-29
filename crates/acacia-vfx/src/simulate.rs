@@ -381,7 +381,12 @@ pub fn simulate_emitter<V, S, R>(
 /// ids whenever `elapsed` differs by >= 1 microsecond while staying fully
 /// deterministic — the same `elapsed` sequence always maps to the same ids, so
 /// a fixed seed + fixed step/dt sequence still replays bit-for-bit.
-fn elapsed_to_stream(elapsed: f32) -> u64 {
+///
+/// `pub(crate)` so the GPU spawn path (`gpu::SimParams::from_effect`) folds the
+/// *same* per-step offset into its spawn seed, keeping the CPU and GPU spawn RNG
+/// decorrelated across frames in lockstep (a `time:0` burst handed to either
+/// backend draws from the same stream id for `elapsed_prev`).
+pub(crate) fn elapsed_to_stream(elapsed: f32) -> u64 {
     // Microseconds, clamped to non-negative, as a stable per-step stream id.
     (elapsed.max(0.0) * 1_000_000.0) as u64
 }

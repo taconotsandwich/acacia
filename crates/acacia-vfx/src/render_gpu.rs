@@ -506,6 +506,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             world_pos: step.world_pos,
             world_vel: step.world_vel,
             elapsed: step.elapsed,
+            elapsed_prev: step.elapsed_prev,
             seed: step.seed,
             dt,
         });
@@ -574,6 +575,7 @@ struct Step {
     world_pos: Vec3,
     world_vel: Vec3,
     elapsed: f32,
+    elapsed_prev: f32,
     seed: u64,
     dt: f32,
 }
@@ -606,6 +608,7 @@ fn dispatch_emitter(
         step.spawn_count.min(capacity),
         step.dt,
         step.elapsed,
+        step.elapsed_prev,
         step.world_pos,
         step.world_vel,
         step.seed,

@@ -555,6 +555,7 @@ macro_rules! define_emitter {
                     world_pos,
                     world_vel,
                     elapsed: elapsed_now,
+                    elapsed_prev,
                     seed: self.seed,
                 })
             }
@@ -577,8 +578,15 @@ pub struct GpuSpawnStep<V> {
     pub world_pos: V,
     /// Emitter velocity this frame (for inherited-velocity).
     pub world_vel: V,
-    /// Total seconds the emitter has been alive (drives time-scrolling noise).
+    /// Total seconds the emitter has been alive AFTER this step's `dt`
+    /// (`elapsed_now`). Drives time-scrolling noise (matches the CPU
+    /// `ModifierContext.elapsed`).
     pub elapsed: f32,
+    /// Total seconds the emitter had been alive BEFORE this step's `dt`
+    /// (`elapsed_prev`). Folded into the per-frame spawn RNG stream so
+    /// consecutive frames draw distinct spawn randomness, mirroring the CPU
+    /// `Rng::new(seed + elapsed_to_stream(elapsed_prev))`.
+    pub elapsed_prev: f32,
     /// Deterministic RNG seed for spawn streams.
     pub seed: u64,
 }

@@ -145,6 +145,13 @@ impl SimParams {
     // Each parameter is an independent per-frame input the GPU uniform needs;
     // bundling them into a struct would just move the boilerplate to the call
     // site (mirrors the `simulate_step_with` / `spawn_rate` `#[allow]`s).
+    //
+    // `elapsed_prev` (the emitter's elapsed time BEFORE this step's `dt`) is
+    // folded into the spawn seed exactly like the CPU re-seeds each step
+    // (`Rng::new(seed + elapsed_to_stream(elapsed_prev))`), so consecutive GPU
+    // frames draw distinct — yet deterministic — spawn randomness instead of the
+    // same per-thread values every frame. `elapsed` (== `elapsed_now`) still
+    // drives the noise-scroll term, matching the CPU `ModifierContext.elapsed`.
     #[allow(clippy::too_many_arguments)]
     pub fn from_effect(
         effect: &crate::effect::ParticleEffect,
@@ -152,18 +159,25 @@ impl SimParams {
         spawn_count: u32,
         delta_time: f32,
         elapsed: f32,
+        elapsed_prev: f32,
         emitter_position: glam::Vec3,
         emitter_velocity: glam::Vec3,
         seed: u64,
     ) -> Self {
         use crate::effect::{InheritModeDesc, ModifierDesc};
+        // Mirror the CPU spawn re-seed: fold the microsecond per-step stream
+        // offset into the 64-bit seed BEFORE collapsing to the u32 the spawn
+        // kernel hashes. Same seed + same elapsed sequence replays identically;
+        // a different `elapsed_prev` (i.e. the next frame) yields a different
+        // stream, decorrelating per-frame spawn randomness (no banding).
+        let stream_seed = seed.wrapping_add(crate::simulate::elapsed_to_stream(elapsed_prev));
         let mut p = SimParams {
             delta_time,
             elapsed,
             spawn_count,
             capacity,
             emitter_position: emitter_position.to_array(),
-            spawn_base_seed: (seed as u32) ^ ((seed >> 32) as u32),
+            spawn_base_seed: (stream_seed as u32) ^ ((stream_seed >> 32) as u32),
             emitter_velocity: emitter_velocity.to_array(),
             speed_lifetime_range: [
                 effect.speed_range.0,
@@ -408,6 +422,7 @@ mod tests {
             12,
             0.016,
             1.5,
+            1.484,
             Vec3::new(1.0, 2.0, 3.0),
             Vec3::new(0.0, 1.0, 0.0),
             42,
@@ -443,6 +458,7 @@ mod tests {
             0,
             0.016,
             0.0,
+            0.0,
             Vec3::ZERO,
             Vec3::new(0.0, 0.0, 10.0),
             0,
@@ -464,12 +480,51 @@ mod tests {
             0,
             0.016,
             0.0,
+            0.0,
             Vec3::ZERO,
             Vec3::new(0.0, 0.0, 10.0),
             0,
         );
         assert_eq!(p.inherit_initial_factor, 0.0);
         assert_eq!(p.inherit_current_factor, 0.25);
+    }
+
+    #[test]
+    fn sim_params_spawn_seed_folds_elapsed_prev() {
+        // The GPU spawn seed must decorrelate across frames (S2): the same
+        // emitter seed at two different `elapsed_prev` values yields different
+        // `spawn_base_seed`s, but a fixed (seed, elapsed_prev) replays identically.
+        let effect = ParticleEffect::default();
+        let mk = |elapsed_prev: f32, elapsed: f32| {
+            SimParams::from_effect(
+                &effect,
+                100,
+                4,
+                0.016,
+                elapsed,
+                elapsed_prev,
+                Vec3::ZERO,
+                Vec3::ZERO,
+                0xDEAD_BEEF,
+            )
+            .spawn_base_seed
+        };
+        // Two consecutive frames (elapsed_prev differs by one 16 ms step).
+        let frame0 = mk(0.0, 0.016);
+        let frame1 = mk(0.016, 0.032);
+        assert_ne!(
+            frame0, frame1,
+            "consecutive frames must derive distinct spawn seeds (no banding)"
+        );
+        // Determinism: same (seed, elapsed_prev) -> identical seed.
+        assert_eq!(frame1, mk(0.016, 0.032), "spawn seed must be deterministic");
+        // Sub-millisecond steps still decorrelate (microsecond resolution).
+        let sub_a = mk(0.0001, 0.0002);
+        let sub_b = mk(0.0002, 0.0003);
+        assert_ne!(
+            sub_a, sub_b,
+            "sub-millisecond consecutive frames must still decorrelate (us resolution)"
+        );
     }
 
     // -- GpuParticleState budget bookkeeping (no GPU needed) --
