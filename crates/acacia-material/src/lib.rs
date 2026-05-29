@@ -41,7 +41,8 @@ pub use forward_plus::{
     ForwardPlusClusterGpu, ForwardPlusConfig, ForwardPlusLightingFeature, ForwardPlusParamsGpu,
 };
 pub use gpu_driven_unlit::{
-    build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches,
+    build_gpu_driven_unlit_batches, build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput,
+    UnlitBatches, UnlitGpuCullFeature, UnlitGpuDrivenState,
 };
 pub use gpu_init::{init_gpu_pipeline_resources, GpuPipelineInit};
 pub use ibl_build::{build_ibl_from_skybox, IblBuildState};

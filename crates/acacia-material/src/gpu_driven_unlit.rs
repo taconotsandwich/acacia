@@ -1,5 +1,5 @@
-//! Production "unlit batch builder" for the GPU-driven unlit forward pass
-//! (slice 1 of the GPU-driven rendering production wiring).
+//! Production "unlit batch builder" + live wiring for the GPU-driven unlit
+//! forward pass.
 //!
 //! The homogeneous (#4), multi-mesh (#5), and bindless (#15) GPU-driven draw
 //! branches already live in [`crate::features::OpaqueUnlitFeature`]; they fire
@@ -7,7 +7,18 @@
 //! [`acacia_render::MultiBatchArgs`], [`BindlessTextures`]) are present and the
 //! GPU culling buffers exist in the graph. What was missing was a *producer*:
 //! something that takes a real scene's visible unlit draws and populates those
-//! inputs. This module is that producer.
+//! inputs. This module is that producer, in two layers:
+//!
+//! * [`build_unlit_batches`] — the pure batch builder (slice 1): given a set of
+//!   [`UnlitBatchInput`]s it concatenates geometry, builds the per-instance /
+//!   bindless / indirect-args resources, and reports the cull parameters.
+//! * [`build_gpu_driven_unlit_batches`] + [`UnlitGpuCullFeature`] — the live
+//!   wiring (slice 2): a PreRender system gathers the frame's eligible visible
+//!   unlit opaque draws from the real ECS world, runs [`build_unlit_batches`],
+//!   and publishes the resources (gated default-on via [`GpuDrivenUnlitConfig`]);
+//!   the feature schedules the frustum-only cull when those resources exist.
+//!   Both are no-ops / removed when routing is disabled or a frame is not fully
+//!   eligible, so the legacy unlit pipeline stays byte-for-byte identical.
 //!
 //! [`build_unlit_batches`] groups the eligible visible unlit opaque draws by
 //! `(mesh asset id, material albedo texture)` and, for each distinct
@@ -40,15 +51,28 @@
 //! legacy unlit draw list. With nothing eligible the builder returns `None` and
 //! the caller runs the pure legacy path.
 
-use acacia_ecs::Resource;
+use acacia_ecs::{GlobalTransform, Resource, World};
 use acacia_gpu::{BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore};
 use acacia_mesh::VertexFormat;
-use acacia_render::gpu_cull::MultiBatchCull;
+use acacia_render::components::{MeshFilter, MeshRenderer};
+use acacia_render::feature::RenderFeature;
+use acacia_render::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render::gpu_mesh::GpuMesh;
-use acacia_render::{DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MultiBatchArgs};
+use acacia_render::graph::RenderGraph;
+use acacia_render::lod::LodIndex;
+use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
+use acacia_render::{
+    DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MultiBatchArgs,
+};
+use glam::Mat4;
 
 use crate::bindless::BindlessTextures;
-use crate::draw::{GpuDrivenDraw, MultiBatchDraw};
+use crate::draw::{
+    BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
+    MultiBatchDraw,
+};
+use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore};
+use crate::unlit::UnlitMaterial;
 
 /// Production toggle for routing the live unlit forward pass through the
 /// GPU-driven batch path. Standing in for a render-wide config flag (the engine
@@ -379,6 +403,316 @@ impl UnlitBatches {
             .saturating_mul(self.cull.max_per_batch)
             .max(1)
     }
+}
+
+/// Per-frame state published by [`build_gpu_driven_unlit_batches`] when the
+/// live unlit forward pass is routed through the GPU-driven batch path this
+/// frame. Carries the multi-batch cull parameters and the output-buffer
+/// capacity a frustum-only `GpuCullFeature` needs.
+///
+/// Presence of this resource is the per-frame switch [`UnlitGpuCullFeature`]
+/// reads to schedule the cull; **absent** (the default, and whenever routing
+/// falls back to legacy) the cull feature adds nothing, so the live graph is
+/// byte-for-byte the legacy graph.
+#[derive(Clone, Copy, Debug)]
+pub struct UnlitGpuDrivenState {
+    /// Per-batch cull parameters (`batch_count`, `max_per_batch`).
+    pub cull: MultiBatchCull,
+    /// `GpuCullFeature::max_instances` sized so every batch's `visible_indices`
+    /// segment fits (`required_cull_capacity()`, floored at 64 like the proof).
+    pub max_instances: u32,
+}
+
+impl Resource for UnlitGpuDrivenState {}
+
+/// Frustum-only multi-batch GPU cull for the live unlit forward pass.
+///
+/// A thin scheduler that, when [`UnlitGpuDrivenState`] is present this frame,
+/// delegates to a frustum-only [`GpuCullFeature`] configured from it (so the
+/// existing `gpu_cull` compute passes produce `instance_data` /
+/// `visible_instances` / `indirect_args` for the `OpaqueUnlitFeature`
+/// GPU-driven branch). When the resource is **absent** the feature adds nothing
+/// to the graph, leaving the legacy pipeline byte-identical. Kept as a separate
+/// feature (rather than a field on `GpuCullFeature`) so every existing
+/// `GpuCullFeature` call site and its golden tests stay untouched.
+pub struct UnlitGpuCullFeature;
+
+impl RenderFeature for UnlitGpuCullFeature {
+    fn id(&self) -> &'static str {
+        "acacia::unlit_gpu_cull"
+    }
+
+    fn name(&self) -> &str {
+        "Unlit GPU Cull"
+    }
+
+    fn description(&self) -> &str {
+        "Frustum-only multi-batch GPU cull feeding the GPU-driven unlit forward pass"
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let Some(state) = world.get_resource::<UnlitGpuDrivenState>() else {
+            // No GPU-driven unlit batches this frame: add nothing. The graph is
+            // byte-for-byte the legacy graph.
+            return;
+        };
+        GpuCullFeature {
+            max_instances: state.max_instances,
+            hiz_enabled: false,
+            multi_batch: Some(state.cull),
+            two_phase: None,
+        }
+        .build(graph, world);
+    }
+}
+
+/// Collapse a 16-byte UUID into a stable 64-bit batch/material key. Hashing the
+/// full bytes (rather than truncating to 64 bits) keeps distinct meshes /
+/// materials in distinct batches; two inputs share a batch only when their
+/// source UUIDs are identical.
+fn stable_key(bytes: &[u8; 16]) -> u64 {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// True when this material's group-3 uniform is the *neutral* one, i.e. the
+/// fragment output equals the sampled albedo verbatim. The bindless GPU-driven
+/// fragment shader binds ONE representative material's group-3 uniform for the
+/// whole batch and multiplies it into every instance's bindless-sampled albedo;
+/// routing is only pixel-identical to the legacy per-entity draws when that
+/// uniform is the identity, which is exactly this condition. (Cutoff/tiling/
+/// offset/non-white base colour stay on the legacy path.)
+fn has_neutral_unlit_uniform(material: &UnlitMaterial) -> bool {
+    material.base_color == [1.0, 1.0, 1.0, 1.0]
+        && material.tiling == [1.0, 1.0]
+        && material.offset == [0.0, 0.0]
+        && matches!(material.alpha_mode, AlphaMode::Opaque)
+}
+
+/// Read-only LOD-aware lookup of the GPU mesh `collect_draw_lists` already
+/// uploaded for this entity this frame. Mirrors `resolve_lod_gpu_mesh`'s
+/// selection (LOD slot, then primary fallback) without mutating the store.
+fn cached_lod_gpu_mesh(
+    mesh_filter: &MeshFilter,
+    level: u8,
+    mesh_gpu_store: &MeshGpuStore,
+) -> Option<GpuMesh> {
+    let selected = mesh_filter.lod_mesh(level);
+    if let Some(mesh) = mesh_gpu_store.get(selected.id()) {
+        return Some(mesh.clone());
+    }
+    mesh_gpu_store.get(mesh_filter.mesh.id()).cloned()
+}
+
+/// PreRender (exclusive) producer for the live GPU-driven unlit forward pass.
+///
+/// When [`GpuDrivenUnlitConfig`] is enabled, this gathers the frame's *visible
+/// unlit opaque* draws and, **only if every one of them is eligible** for the
+/// GPU-driven path, calls [`build_unlit_batches`] and publishes the resulting
+/// resources ([`GpuDrivenDraw`], [`MultiBatchArgs`], [`BindlessTextures`],
+/// [`BindlessDraw`], the per-batch [`InstanceBuffer`], and
+/// [`UnlitGpuDrivenState`]). The `OpaqueUnlitFeature` GPU-driven branch then
+/// fires and reproduces the legacy unlit image via one
+/// `multi_draw_indexed_indirect`.
+///
+/// Falls back to the **pure legacy** path (removing any stale GPU-driven
+/// resources, so the graph is byte-identical) whenever:
+///   * the config is absent or disabled, or
+///   * there are no eligible visible unlit opaque draws, or
+///   * any visible unlit opaque draw is *not* eligible (mixed eligibility is
+///     deferred — see the module note on coexistence), or
+///   * a GPU resource needed to build the batches is unavailable.
+///
+/// Eligibility per draw: an [`UnlitMaterial`] with a neutral group-3 uniform
+/// (see [`has_neutral_unlit_uniform`]), an opaque alpha mode, a
+/// `PositionNormalUv` mesh (enforced in [`build_unlit_batches`]), a
+/// fully-uploaded albedo texture, and no per-entity vertex override.
+///
+/// Runs after `collect_draw_lists` / `extract_instance_buffer` (it is exclusive,
+/// so it observes their output) and before the render graph is built. It
+/// overwrites the CPU [`InstanceBuffer`] with the per-batch records the cull
+/// consumes; the GPU `InstanceGpuBuffer` other passes bind was already uploaded
+/// by `prepare_instance_buffer` earlier in PreRender, so lit/PBR/stylized draws
+/// are unaffected.
+pub fn build_gpu_driven_unlit_batches(world: &mut World) {
+    let enabled = world
+        .get_resource::<GpuDrivenUnlitConfig>()
+        .map(|c| c.enabled)
+        .unwrap_or(false);
+    if !enabled {
+        clear_gpu_driven_unlit_resources(world);
+        return;
+    }
+
+    // Require the full GPU resource set + the populated draw list. Absent any of
+    // them there is nothing to route; stay on the legacy path.
+    let has_all = world.get_resource::<GpuDevice>().is_some()
+        && world.get_resource::<BufferStore>().is_some()
+        && world.get_resource::<TextureStore>().is_some()
+        && world.get_resource::<MeshGpuStore>().is_some()
+        && world.get_resource::<MaterialStore>().is_some()
+        && world.get_resource::<MaterialBindGroupStore>().is_some()
+        && world.get_resource::<DefaultMaterialBindGroups>().is_some()
+        && world.get_resource::<VisibilityBitset>().is_some()
+        && world.get_resource::<DrawLists>().is_some();
+    if !has_all {
+        clear_gpu_driven_unlit_resources(world);
+        return;
+    }
+
+    // Gather visible unlit opaque draws and decide eligibility. `all_eligible`
+    // stays true only while every such draw qualifies for the GPU-driven path.
+    let (inputs, all_eligible, any_unlit) = gather_live_unlit_draws(world);
+    if !any_unlit || !all_eligible || inputs.is_empty() {
+        clear_gpu_driven_unlit_resources(world);
+        return;
+    }
+
+    // Build the batches with the GPU stores checked out.
+    let gpu = world.remove_resource::<GpuDevice>().unwrap();
+    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
+    let textures = world.remove_resource::<TextureStore>().unwrap();
+    let white = world
+        .get_resource::<DefaultMaterialBindGroups>()
+        .map(|d| d.white_texture);
+    let built = white
+        .and_then(|white| textures.view(white).ok().cloned())
+        .and_then(|white_view| {
+            build_unlit_batches(&inputs, &gpu, &mut buffers, &textures, &white_view)
+        });
+    world.insert_resource(gpu);
+    world.insert_resource(buffers);
+    world.insert_resource(textures);
+
+    let Some(batches) = built else {
+        clear_gpu_driven_unlit_resources(world);
+        return;
+    };
+    // `gather_live_unlit_draws` already guaranteed all-eligible; a non-empty
+    // `ineligible` here would mean a format mismatch slipped through, so bail to
+    // legacy rather than draw a partial image.
+    if !batches.ineligible.is_empty() {
+        clear_gpu_driven_unlit_resources(world);
+        return;
+    }
+
+    let state = UnlitGpuDrivenState {
+        cull: batches.cull,
+        max_instances: batches.required_cull_capacity().max(64),
+    };
+    world.insert_resource(batches.gpu_driven_draw);
+    world.insert_resource(batches.multi_batch_args);
+    world.insert_resource(batches.bindless_textures);
+    world.insert_resource(BindlessDraw { enabled: true });
+    // The cull reads the CPU `InstanceBuffer`; route it to the per-batch records.
+    world.insert_resource(batches.instances);
+    world.insert_resource(state);
+}
+
+/// Remove every resource the GPU-driven unlit path publishes, returning the
+/// world to the pure-legacy unlit configuration. Called whenever routing is
+/// disabled or falls back, so a frame that does not route is byte-identical to
+/// the legacy pipeline (and the next frame re-decides cleanly).
+fn clear_gpu_driven_unlit_resources(world: &mut World) {
+    world.remove_resource::<UnlitGpuDrivenState>();
+    world.remove_resource::<GpuDrivenDraw>();
+    world.remove_resource::<MultiBatchArgs>();
+    world.remove_resource::<BindlessTextures>();
+    world.remove_resource::<BindlessDraw>();
+}
+
+/// Walk the visible unlit opaque draws and turn the eligible ones into
+/// [`UnlitBatchInput`]s. Returns `(inputs, all_eligible, any_unlit)`:
+///   * `any_unlit` is true if at least one visible unlit opaque draw exists;
+///   * `all_eligible` is false the moment a visible unlit opaque draw fails the
+///     GPU-driven eligibility test (so the caller can scope to all-eligible).
+fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, bool, bool) {
+    let visibility = world.resource::<VisibilityBitset>();
+    let material_store = world.resource::<MaterialStore>();
+    let mesh_gpu_store = world.resource::<MeshGpuStore>();
+    let material_bind_groups = world.resource::<MaterialBindGroupStore>();
+
+    let mut inputs: Vec<UnlitBatchInput> = Vec::new();
+    let mut all_eligible = true;
+    let mut any_unlit = false;
+
+    let entities: Vec<_> = world.all_entities().collect();
+    for entity in entities {
+        let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
+            continue;
+        };
+        if !renderer.enabled || !visibility.test(entity.index()) {
+            continue;
+        }
+        // Skinned draws use an overridden vertex buffer the unified buffer can't
+        // represent; treat them as opaque to the unlit batcher by skipping.
+        let Some(material) = material_store.material(renderer.material) else {
+            continue;
+        };
+        // Only unlit opaque draws participate in (or block) the unlit routing.
+        if material.pipeline_kind() != MaterialPipelineKind::Unlit {
+            continue;
+        }
+        if !matches!(material.alpha_mode(), AlphaMode::Opaque) {
+            continue;
+        }
+        any_unlit = true;
+
+        let eligible = || -> Option<UnlitBatchInput> {
+            let transform = world.get_component::<GlobalTransform>(entity)?;
+            let mesh_filter = world.get_component::<MeshFilter>(entity)?;
+            // Skinned entities draw with a per-entity vertex override; never
+            // batch them.
+            if world
+                .get_component::<acacia_render::components::SkinnedMeshRenderer>(entity)
+                .is_some()
+            {
+                return None;
+            }
+            let unlit = material.as_any().downcast_ref::<UnlitMaterial>()?;
+            if !has_neutral_unlit_uniform(unlit) {
+                return None;
+            }
+            let albedo = unlit.albedo_texture.as_ref()?;
+            let albedo_texture = material_bind_groups.cached_base_texture(albedo)?;
+
+            let level = world
+                .get_component::<LodIndex>(entity)
+                .map(|l| l.0)
+                .unwrap_or(0);
+            let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, mesh_gpu_store)?;
+            if gpu_mesh.vertex_format != VertexFormat::PositionNormalUv {
+                return None;
+            }
+            let mesh = mesh_filter.mesh.get()?;
+            let (center, radius) = bounding_sphere(&mesh.bounds, transform);
+            let model = Mat4::from_scale_rotation_translation(
+                transform.scale,
+                transform.rotation,
+                transform.position,
+            );
+            Some(UnlitBatchInput {
+                mesh_key: stable_key(mesh_filter.lod_mesh(level).id().uuid().as_bytes()),
+                gpu_mesh,
+                bounds_center: center.to_array(),
+                bounds_radius: radius,
+                model_matrix: model.to_cols_array_2d(),
+                material_key: stable_key(renderer.material.0.uuid().as_bytes()),
+                albedo_texture,
+                base_color: unlit.base_color,
+            })
+        }();
+
+        match eligible {
+            Some(input) => inputs.push(input),
+            None => all_eligible = false,
+        }
+    }
+
+    (inputs, all_eligible, any_unlit)
 }
 
 #[cfg(test)]

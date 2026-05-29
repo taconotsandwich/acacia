@@ -12,7 +12,9 @@ use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
 };
 use crate::features::{CompositeFeature, OpaqueUnlitFeature, TonemapFeature};
-use crate::gpu_driven_unlit::GpuDrivenUnlitConfig;
+use crate::gpu_driven_unlit::{
+    build_gpu_driven_unlit_batches, GpuDrivenUnlitConfig, UnlitGpuCullFeature,
+};
 use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
@@ -38,11 +40,12 @@ impl Plugin for UnlitPlugin {
         app.add_resource(VisibilityBitset::new());
         app.add_resource(InstanceBuffer::new());
         app.add_resource(IndirectDrawBuffer::new());
-        // Slice-1 GPU-driven unlit toggle. Defaults to on so the flag is
-        // present and discoverable in production; the live unlit batch
-        // builder + cull scheduling that consult it land in a follow-up slice
-        // (see `gpu_driven_unlit`). Until then this is an inert default-on
-        // switch and the legacy per-entity unlit path runs unchanged.
+        // GPU-driven unlit toggle (default on). When enabled, the PreRender
+        // `BuildGpuDrivenUnlitBatches` system below routes eligible visible
+        // unlit opaque draws through the GPU-driven batch path (multi-batch
+        // cull + bindless `multi_draw_indexed_indirect`); when disabled, or when
+        // a frame is not fully eligible, that system removes its resources and
+        // the legacy per-entity unlit path runs byte-identically.
         if app.world.get_resource::<GpuDrivenUnlitConfig>().is_none() {
             app.add_resource(GpuDrivenUnlitConfig::default());
         }
@@ -73,6 +76,13 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(ShadowFeature));
         pipeline.add_feature(Box::new(GBufferFeature));
         pipeline.add_feature(Box::new(DeferredLightingFeature));
+        // Frustum-only multi-batch GPU cull for the unlit forward pass. Adds the
+        // `gpu_cull` passes only when `BuildGpuDrivenUnlitBatches` published an
+        // `UnlitGpuDrivenState` this frame; otherwise it adds nothing and the
+        // graph is byte-identical to the legacy pipeline. Must precede
+        // `OpaqueUnlitFeature` so its `instance_data`/`visible_instances`/
+        // `indirect_args` outputs are available to the GPU-driven draw branch.
+        pipeline.add_feature(Box::new(UnlitGpuCullFeature));
         pipeline.add_feature(Box::new(OpaqueUnlitFeature));
         pipeline.add_feature(Box::new(SkyboxFeature));
         pipeline.add_feature(Box::new(TonemapFeature::new()));
@@ -107,6 +117,15 @@ impl Plugin for UnlitPlugin {
             "PrepareInstanceBuffer",
             prepare_instance_buffer,
         );
+
+        // Build the GPU-driven unlit batch resources (or clear them) from the
+        // freshly-collected draw lists + visibility. Exclusive so it observes
+        // the output of every PreRender system above (CollectDrawLists,
+        // ExtractInstanceBuffer, PrepareInstanceBuffer) and runs before the
+        // Render-phase graph build. It only acts when `GpuDrivenUnlitConfig` is
+        // enabled and the frame's visible unlit opaque draws are all eligible.
+        app.schedule
+            .add_exclusive_system(Phase::PreRender, build_gpu_driven_unlit_batches);
 
         // Register the exclusive render pipeline system in the Render phase
         app.schedule
@@ -254,9 +273,10 @@ mod tests {
         let _ = app.world.resource::<IndirectDrawBuffer>();
         let _ = app.world.resource::<DrawLists>();
 
-        // Pipeline has 7 features (shadow_csm, gbuffer, deferred_lighting, opaque_unlit, skybox, tonemap, composite)
+        // Pipeline has 8 features (shadow_csm, gbuffer, deferred_lighting,
+        // unlit_gpu_cull, opaque_unlit, skybox, tonemap, composite).
         let pipeline = app.world.resource::<RenderPipeline>();
-        assert_eq!(pipeline.feature_count(), 7);
+        assert_eq!(pipeline.feature_count(), 8);
         assert!(pipeline.validate().is_ok());
     }
 

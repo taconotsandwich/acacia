@@ -54,11 +54,23 @@ impl MeshGpuStore {
         let vertex_data = mesh.interleaved_vertex_data();
         let index_data = bytemuck::cast_slice::<u32, u8>(&mesh.indices);
 
-        let vertex_buffer =
-            buffers.create_init(gpu, "mesh_vertex", &vertex_data, wgpu::BufferUsages::VERTEX);
+        // COPY_SRC lets the GPU-driven unlit batch builder copy this mesh's
+        // geometry into its unified vertex/index buffers via
+        // `copy_buffer_to_buffer` (no CPU round-trip). It is additive: the
+        // legacy draw path still binds these buffers as VERTEX/INDEX directly.
+        let vertex_buffer = buffers.create_init(
+            gpu,
+            "mesh_vertex",
+            &vertex_data,
+            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_SRC,
+        );
 
-        let index_buffer =
-            buffers.create_init(gpu, "mesh_index", index_data, wgpu::BufferUsages::INDEX);
+        let index_buffer = buffers.create_init(
+            gpu,
+            "mesh_index",
+            index_data,
+            wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_SRC,
+        );
 
         let gpu_mesh = GpuMesh {
             vertex_buffer,
