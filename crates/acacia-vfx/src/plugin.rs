@@ -27,11 +27,13 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
 use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
 use crate::events::ParticleDeathEvent;
+use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
 use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
 use crate::simulate::{particle_simulate_2d, particle_simulate_3d, vfx_budget_begin_frame};
@@ -61,6 +63,15 @@ impl Plugin for VfxPlugin {
             .register_component::<ParticleEmitter>("ParticleEmitter");
         app.world
             .register_component::<ParticleEmitter2D>("ParticleEmitter2D");
+
+        // Node serialization descriptors so emitters resolve under their stable
+        // keys (acacia.vfx.ParticleEmitter / acacia.vfx.ParticleEmitter2D) when
+        // a scene is saved/loaded/inspected. No-op if the NodeComponentRegistry
+        // resource is absent (e.g. a headless build without NodePlugin), exactly
+        // as acacia-render's RenderGraphPlugin guards it.
+        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_emitter_descriptors(registry);
+        }
 
         // Ensure an AssetServer exists so ParticleEffect handles can be
         // resolved at runtime. The effect loader lands in a later unit.
@@ -156,6 +167,96 @@ mod tests {
         app.world.add_component(e, ParticleEmitter::default());
         app.world.add_component(e, ParticleEmitter2D::default());
         assert!(app.world.get_component::<ParticleEmitter>(e).is_some());
+    }
+
+    #[test]
+    fn plugin_registers_emitter_node_descriptors() {
+        // VfxPlugin must register node descriptors under the stable vfx keys so
+        // a saved scene can resolve the emitter components.
+        use acacia_api_desc::DescriptorKey;
+        use acacia_node::{NodeComponentRegistry, NodePlugin};
+
+        let mut app = App::new();
+        app.add_plugin(NodePlugin);
+        app.add_plugin(VfxPlugin);
+
+        let registry = app
+            .world
+            .get_resource::<NodeComponentRegistry>()
+            .expect("NodePlugin installs the registry");
+        let key = DescriptorKey::new("acacia.vfx.ParticleEmitter").unwrap();
+        let descriptor = registry
+            .get_by_descriptor_key(&key)
+            .expect("ParticleEmitter resolves by acacia.vfx.ParticleEmitter");
+        assert_eq!(descriptor.name, "ParticleEmitter");
+        assert!(registry.get_by_name("ParticleEmitter2D").is_some());
+    }
+
+    #[test]
+    fn plugin_emitter_node_round_trip_preserves_authored_fields() {
+        // A ParticleEmitter saved to a node file and loaded back must preserve
+        // its authored fields, and `auto_play = false` must rebuild a non-playing
+        // (Stopped) runtime state through the `#[serde(from = ...Authored)]`
+        // shadow (mirrors acacia-render's node round-trip test).
+        use acacia_core::{AssetId, AssetRef};
+        use acacia_node::{
+            load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin,
+        };
+        use uuid::Uuid;
+
+        use crate::emitter::{EmitterState, ParticleBackend};
+
+        let mut app = App::new();
+        app.add_plugin(NodePlugin);
+        app.add_plugin(VfxPlugin);
+
+        let effect = AssetId::new();
+        let entity = app.world.spawn();
+        app.world.assign_id(entity);
+        let mut emitter = ParticleEmitter::from_ref(AssetRef::new(effect));
+        emitter.backend = ParticleBackend::Gpu;
+        emitter.seed = 1234;
+        emitter.max_particles = 777;
+        emitter.auto_play = false;
+        app.world.add_component(entity, emitter);
+
+        let registry = app
+            .world
+            .remove_resource::<NodeComponentRegistry>()
+            .unwrap();
+        let node_file = save_node(
+            &app.world,
+            &registry,
+            Uuid::new_v4(),
+            "EmitterNode",
+            &[entity],
+        )
+        .expect("emitter component should save");
+        let toml = to_toml_string(&node_file).expect("node file should serialize");
+
+        let mut loaded_app = App::new();
+        loaded_app.add_plugin(NodePlugin);
+        loaded_app.add_plugin(VfxPlugin);
+        let loaded_registry = loaded_app
+            .world
+            .remove_resource::<NodeComponentRegistry>()
+            .unwrap();
+        let load = load_node(&mut loaded_app.world, &loaded_registry, &toml)
+            .expect("emitter component should load");
+        let loaded = load.root_entities[0];
+
+        let parsed = loaded_app
+            .world
+            .get_component::<ParticleEmitter>(loaded)
+            .expect("emitter should load");
+        assert_eq!(parsed.effect.id(), effect);
+        assert_eq!(parsed.backend, ParticleBackend::Gpu);
+        assert_eq!(parsed.seed, 1234);
+        assert_eq!(parsed.max_particles, 777);
+        assert!(!parsed.auto_play);
+        // auto_play = false -> runtime state rebuilt as Stopped, not Playing.
+        assert!(!parsed.is_playing());
+        assert_eq!(parsed.state(), EmitterState::Stopped);
     }
 
     #[test]

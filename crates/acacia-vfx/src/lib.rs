@@ -11,6 +11,7 @@ pub mod instance;
 pub mod kill;
 pub mod lod;
 pub mod modifier;
+pub mod node_descriptors;
 pub mod plugin;
 pub mod render;
 pub mod render_gpu;
@@ -46,6 +47,10 @@ pub use instance::{
 pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
 pub use lod::{lod_spawn_scale, LodConfig};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
+pub use node_descriptors::{
+    register_emitter_descriptors, register_particle_emitter_2d_descriptor,
+    register_particle_emitter_descriptor,
+};
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
 pub use render::{
     VfxBillboardFeature, VfxBillboardTarget, VfxRenderResources, VFX_COLOR_TARGET,

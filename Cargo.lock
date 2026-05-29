@@ -1073,12 +1073,14 @@ dependencies = [
 name = "acacia-vfx"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-node",
  "acacia-render",
  "acacia-shader",
  "bytemuck",
@@ -1090,6 +1092,7 @@ dependencies = [
  "serde_json",
  "toml",
  "tracing",
+ "uuid",
  "wgpu",
 ]
 
