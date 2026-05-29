@@ -157,6 +157,120 @@ impl VfxGpuPipelines {
             create_compute_pipeline(device, &label, &self.sim_layout, &module, "cs_main");
         self.sim_pipelines.insert(key.clone(), pipeline);
     }
+
+    /// The cached simulate pipeline for `key`, if it has been built (via
+    /// [`ensure_sim_variant`](Self::ensure_sim_variant) or the eager base variant
+    /// in [`new`](Self::new)). Used by the orchestrator and the multi-frame GPU
+    /// test to pick the variant for [`record_emitter_frame`](Self::record_emitter_frame).
+    pub fn sim_pipeline(&self, key: &ParticleVariantKey) -> Option<&wgpu::ComputePipeline> {
+        self.sim_pipelines.get(key)
+    }
+
+    /// Record one emitter's per-frame **spawn -> simulate -> reset -> compact**
+    /// dispatch sequence into `encoder`, binding `buffers` and the already-filled
+    /// `params_buffer`.
+    ///
+    /// This is the single source of truth for the per-frame compute pipeline:
+    /// [`dispatch_emitter`] calls it in production, and the multi-frame GPU test
+    /// (`tests/gpu_compute.rs`) calls it directly so the path it verifies is the
+    /// exact path that ships.
+    ///
+    /// ## Single-buffered, in-place, persistent (W4/G1 + W1/W3)
+    ///
+    /// The spawn/sim/compact kernels each bind ONE `read_write` `particles` array
+    /// and update it in place (the ping-pong `_read` buffer is never bound), so
+    /// the live particle state and the `dead_indices` free list MUST persist
+    /// unchanged across frames: this frame's spawn reclaims the slots last frame's
+    /// compact pushed. Accordingly the buffers are **not** ping-ponged — there is
+    /// no swap here or in the caller. (The spec §10 describes an A<->B ping-pong,
+    /// but that assumes sim reads A and writes B via two bindings; these kernels
+    /// are in-place, so a true ping-pong would need an extra per-frame read->write
+    /// copy with no behavioral gain. The `ParticleGpuBuffers` A/B pair +
+    /// `swap()`/`read_write()` are retained, still unit-tested, for a future
+    /// ping-pong port, but this always operates on the same `write` buffer.)
+    ///
+    /// The reset is dispatched as one thread BETWEEN sim and compact: it zeroes
+    /// `indirect_args.instance_count` (the atomic alive counter) AND the
+    /// `dead_indices[0]` free-list count, so compact rebuilds a fresh, bounded
+    /// free list each frame (W1). Same-pass dispatch order makes the reset's
+    /// writes visible to the compact append.
+    ///
+    /// COMPILE-VERIFIED ONLY in production (needs a device to execute);
+    /// HARDWARE-VERIFIED by the multi-frame test on a real adapter.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_emitter_frame(
+        &self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        buffers: &crate::gpu::ParticleGpuBuffers,
+        params_buffer: &wgpu::Buffer,
+        sim_pipeline: &wgpu::ComputePipeline,
+        spawn_count: u32,
+        capacity: u32,
+    ) {
+        // Always the same in-place particle buffer (no ping-pong; see above).
+        let (_read, write) = buffers.read_write();
+        let particle_buffer = write.clone();
+
+        let spawn_groups = dispatch_size(spawn_count, WORKGROUP_SIZE);
+        let sim_groups = dispatch_size(capacity, WORKGROUP_SIZE);
+        let compact_groups = dispatch_size(capacity, WORKGROUP_SIZE);
+
+        let spawn_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.vfx.gpu.spawn_bg"),
+            layout: &self.spawn_layout,
+            entries: &[
+                bind(0, params_buffer),
+                bind(1, &particle_buffer),
+                bind(2, &buffers.dead_indices),
+            ],
+        });
+        let sim_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.vfx.gpu.sim_bg"),
+            layout: &self.sim_layout,
+            entries: &[bind(0, params_buffer), bind(1, &particle_buffer)],
+        });
+        let compact_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.vfx.gpu.compact_bg"),
+            layout: &self.compact_layout,
+            entries: &[
+                bind(0, params_buffer),
+                bind(1, &particle_buffer),
+                bind(2, &buffers.alive_indices),
+                bind(3, &buffers.dead_indices),
+                bind(4, &buffers.indirect_args),
+            ],
+        });
+
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("acacia.vfx.gpu.spawn_sim_compact"),
+            timestamp_writes: None,
+        });
+        if spawn_groups > 0 {
+            // spawn: pop free slots built by LAST frame's compact, init particles.
+            pass.set_pipeline(&self.spawn_pipeline);
+            pass.set_bind_group(0, &spawn_bg, &[]);
+            pass.dispatch_workgroups(spawn_groups, 1, 1);
+        }
+        if sim_groups > 0 {
+            // simulate: age + integrate in place, mark expired slots dead.
+            pass.set_pipeline(sim_pipeline);
+            pass.set_bind_group(0, &sim_bg, &[]);
+            pass.dispatch_workgroups(sim_groups, 1, 1);
+        }
+        // reset (1 thread): zero instance_count AND dead_indices[0] BEFORE the
+        // per-slot append, so compact rebuilds a fresh, bounded free list (W1).
+        pass.set_pipeline(&self.compact_reset_pipeline);
+        pass.set_bind_group(0, &compact_bg, &[]);
+        pass.dispatch_workgroups(1, 1, 1);
+        if compact_groups > 0 {
+            // compact: append alive slots to alive_indices (++instance_count),
+            // push dead slots onto the rebuilt free list for next frame's spawn.
+            pass.set_pipeline(&self.compact_pipeline);
+            pass.set_bind_group(0, &compact_bg, &[]);
+            pass.dispatch_workgroups(compact_groups, 1, 1);
+        }
+    }
 }
 
 /// Preprocess a kernel for `defines` and compile a `wgpu::ShaderModule`.
@@ -419,20 +533,21 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             .get_resource::<GpuDevice>()
             .expect("GpuDevice confirmed present above");
         let device = gpu.device();
+        let queue = gpu.queue();
         for step in &steps {
-            // Ensure the emitter has GPU buffers (admit under budget). A CPU
-            // fallback (None) flips the emitter's backend so the CPU path takes
-            // over next frame.
+            // Ensure the emitter has GPU buffers (admit under budget, seeding the
+            // free list so frame 1 can spawn). A CPU fallback (None) flips the
+            // emitter's backend so the CPU path takes over next frame.
             if !state.has_emitter(step.entity)
                 && state
-                    .admit_emitter(device, step.entity, step.requested_max)
+                    .admit_emitter(device, queue, step.entity, step.requested_max)
                     .is_none()
             {
                 fall_back_to_cpu.push(step.entity);
                 continue;
             }
             pipelines.ensure_sim_variant(device, &step.variant);
-            dispatch_emitter(gpu, &pipelines, &mut state, step.entity, step);
+            dispatch_emitter(gpu, &pipelines, &state, step.entity, step);
         }
     }
     // Age the warm pool once per frame.
@@ -472,12 +587,14 @@ struct Step {
 fn dispatch_emitter(
     gpu: &GpuDevice,
     pipelines: &VfxGpuPipelines,
-    state: &mut GpuParticleState,
+    state: &GpuParticleState,
     entity: Entity,
     step: &Step,
 ) {
     let device = gpu.device();
-    let Some(buffers) = state.emitter_buffers_mut(entity) else {
+    // Immutable: the buffer set is used in place and persists across frames (no
+    // ping-pong swap), so no mutation of the buffer set is needed here.
+    let Some(buffers) = state.emitter_buffers(entity) else {
         return;
     };
     let capacity = buffers.capacity;
@@ -502,81 +619,27 @@ fn dispatch_emitter(
     gpu.queue()
         .write_buffer(&params_buffer, 0, bytemuck::bytes_of(&params));
 
-    // Simulate reads ping, writes pong; for this commit spawn/compact operate on
-    // the write buffer (pong) so the freshly spawned + simulated particles are
-    // compacted together. Full ping-pong copy is a documented seam.
-    let (_read, write) = buffers.read_write();
-    let particle_buffer = write.clone();
-
-    let spawn_groups = dispatch_size(params.spawn_count, WORKGROUP_SIZE);
-    let sim_groups = dispatch_size(capacity, WORKGROUP_SIZE);
-    let compact_groups = dispatch_size(capacity, WORKGROUP_SIZE);
-
     let Some(sim_pipeline) = pipelines.sim_pipelines.get(&step.variant) else {
         return;
     };
 
-    // Bind groups for each stage.
-    let spawn_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("acacia.vfx.gpu.spawn_bg"),
-        layout: &pipelines.spawn_layout,
-        entries: &[
-            bind(0, &params_buffer),
-            bind(1, &particle_buffer),
-            bind(2, &buffers.dead_indices),
-        ],
-    });
-    let sim_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("acacia.vfx.gpu.sim_bg"),
-        layout: &pipelines.sim_layout,
-        entries: &[bind(0, &params_buffer), bind(1, &particle_buffer)],
-    });
-    let compact_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("acacia.vfx.gpu.compact_bg"),
-        layout: &pipelines.compact_layout,
-        entries: &[
-            bind(0, &params_buffer),
-            bind(1, &particle_buffer),
-            bind(2, &buffers.alive_indices),
-            bind(3, &buffers.dead_indices),
-            bind(4, &buffers.indirect_args),
-        ],
-    });
-
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("acacia.vfx.gpu.particles"),
     });
-    {
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-            label: Some("acacia.vfx.gpu.spawn_sim_compact"),
-            timestamp_writes: None,
-        });
-        if spawn_groups > 0 {
-            pass.set_pipeline(&pipelines.spawn_pipeline);
-            pass.set_bind_group(0, &spawn_bg, &[]);
-            pass.dispatch_workgroups(spawn_groups, 1, 1);
-        }
-        if sim_groups > 0 {
-            pass.set_pipeline(sim_pipeline);
-            pass.set_bind_group(0, &sim_bg, &[]);
-            pass.dispatch_workgroups(sim_groups, 1, 1);
-        }
-        // Single-thread reset: zero indirect_args.instance_count (the atomic
-        // alive counter) + set the fixed draw fields, BEFORE the per-slot append
-        // increments it.
-        pass.set_pipeline(&pipelines.compact_reset_pipeline);
-        pass.set_bind_group(0, &compact_bg, &[]);
-        pass.dispatch_workgroups(1, 1, 1);
-        if compact_groups > 0 {
-            pass.set_pipeline(&pipelines.compact_pipeline);
-            pass.set_bind_group(0, &compact_bg, &[]);
-            pass.dispatch_workgroups(compact_groups, 1, 1);
-        }
-    }
+    pipelines.record_emitter_frame(
+        device,
+        &mut encoder,
+        buffers,
+        &params_buffer,
+        sim_pipeline,
+        params.spawn_count,
+        capacity,
+    );
     gpu.submit(encoder.finish());
 
-    // Flip ping-pong for next frame.
-    buffers.swap();
+    // No ping-pong swap: the particle buffer + dead_indices free list persist
+    // in place so next frame's spawn sees the list this frame's compact built
+    // (see `record_emitter_frame`'s in-place rationale — W4/G1).
 }
 
 fn bind(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {

@@ -90,6 +90,36 @@ pub fn alive_indices_size(max_particles: u32) -> u64 {
     u64::from(max_particles) * 4
 }
 
+/// Initial contents of the `dead_indices` free list for a fresh emitter: every
+/// slot is free.
+///
+/// Matches the spawn/compact stack protocol exactly — `[0]` is the free-slot
+/// count and `[1..=capacity]` are the free slot indices. A full list is
+/// `[capacity, 0, 1, ..., capacity-1]` (`capacity + 1` u32s): count =
+/// `capacity`, with the stack holding every slot id once. spawn pops from the
+/// top (`atomicSub` returns the old count `prev`, reading `dead_indices[prev]`),
+/// so the pop order is slot `capacity-1`, `capacity-2`, ..., `0` — every slot is
+/// handed out exactly once before the list empties.
+///
+/// Pure (no device) so the seeding convention is unit-testable.
+pub fn free_list_seed_contents(capacity: u32) -> Vec<u32> {
+    let cap = capacity.max(1);
+    let mut data = Vec::with_capacity(cap as usize + 1);
+    data.push(cap); // [0] = free-slot count (all slots free)
+    data.extend(0..cap); // [1..=cap] = slot indices 0..cap-1
+    data
+}
+
+/// Upload the full free-list seed (see [`free_list_seed_contents`]) into a
+/// `dead_indices` buffer so a fresh emitter can spawn on frame 1 (W3).
+///
+/// COMPILE-VERIFIED ONLY (needs a queue); the seed *contents* are unit-tested
+/// via [`free_list_seed_contents`].
+pub fn seed_free_list(queue: &wgpu::Queue, dead_indices: &wgpu::Buffer, capacity: u32) {
+    let seed = free_list_seed_contents(capacity);
+    queue.write_buffer(dead_indices, 0, bytemuck::cast_slice(&seed));
+}
+
 // ---------------------------------------------------------------------------
 // Per-emitter buffer set
 // ---------------------------------------------------------------------------
@@ -101,8 +131,15 @@ pub fn particle_storage_usage() -> wgpu::BufferUsages {
 }
 
 /// Usage flags for the indirect-args buffer (read by `draw_indexed_indirect`).
+///
+/// `COPY_SRC` is included so the GPU-written `instance_count` (the alive count)
+/// can be copied to a staging buffer for readback — used by the multi-frame GPU
+/// test to verify the free-list lifecycle, and harmless for the draw path.
 pub fn indirect_args_usage() -> wgpu::BufferUsages {
-    wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST
+    wgpu::BufferUsages::INDIRECT
+        | wgpu::BufferUsages::STORAGE
+        | wgpu::BufferUsages::COPY_DST
+        | wgpu::BufferUsages::COPY_SRC
 }
 
 /// The full set of GPU buffers backing one GPU-simulated emitter.
@@ -138,20 +175,36 @@ pub struct ParticleGpuBuffers {
 impl ParticleGpuBuffers {
     /// Allocate a fresh buffer set for `capacity` particles from `pool`.
     ///
-    /// COMPILE-VERIFIED ONLY (needs a device).
-    pub fn acquire(device: &wgpu::Device, pool: &mut BufferPool, capacity: u32) -> Self {
+    /// The particle buffers start zero-initialized (every slot's `flags` clear =
+    /// dead), and the `dead_indices` free list is **seeded full** via
+    /// [`seed_free_list`] so frame 1's spawn already has all `capacity` slots
+    /// available (W3): without this seed a fresh — or pool-recycled, hence
+    /// possibly stale — `dead_indices` buffer would report zero free slots and a
+    /// new emitter would spawn nothing until a compact happened to push slots.
+    ///
+    /// COMPILE-VERIFIED ONLY (needs a device + queue).
+    pub fn acquire(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pool: &mut BufferPool,
+        capacity: u32,
+    ) -> Self {
         let cap = capacity.max(1);
         let pbytes = particle_buffer_size(cap);
         let usage = particle_storage_usage();
+        let dead_indices = pool.acquire(
+            device,
+            dead_indices_size(cap),
+            usage,
+            "acacia.vfx.gpu.dead_indices",
+        );
+        // Seed the free list so spawn sees `cap` free slots on the very first
+        // frame (and to scrub any stale contents of a pool-recycled buffer).
+        seed_free_list(queue, &dead_indices, cap);
         Self {
             buffer_a: pool.acquire(device, pbytes, usage, "acacia.vfx.gpu.particles_a"),
             buffer_b: pool.acquire(device, pbytes, usage, "acacia.vfx.gpu.particles_b"),
-            dead_indices: pool.acquire(
-                device,
-                dead_indices_size(cap),
-                usage,
-                "acacia.vfx.gpu.dead_indices",
-            ),
+            dead_indices,
             alive_indices: pool.acquire(
                 device,
                 alive_indices_size(cap),
@@ -385,6 +438,23 @@ mod tests {
         assert_eq!(INDIRECT_ARGS_SIZE, 20);
     }
 
+    #[test]
+    fn free_list_seed_is_full_and_matches_stack_protocol() {
+        // A full free list: [count, slot0, slot1, ...] = [cap, 0, 1, ..., cap-1].
+        let seed = free_list_seed_contents(5);
+        assert_eq!(seed, vec![5, 0, 1, 2, 3, 4]);
+        // Header counts every slot; one u32 header + `cap` slot ids fills exactly
+        // the dead_indices buffer (`dead_indices_size` u32s).
+        assert_eq!(seed[0] as usize, 5);
+        assert_eq!(seed.len() as u64 * 4, dead_indices_size(5));
+        // Slot ids are exactly 0..cap, each once (no duplicates / no OOB).
+        let mut ids = seed[1..].to_vec();
+        ids.sort_unstable();
+        assert_eq!(ids, (0..5).collect::<Vec<_>>());
+        // Capacity is clamped to >= 1 (mirrors `acquire`).
+        assert_eq!(free_list_seed_contents(0), vec![1, 0]);
+    }
+
     /// Try to bring up a real GPU device; `None` in headless CI (no hardware).
     /// Mirrors `acacia_gpu`'s own `try_init_gpu` test gate (`GpuDevice::new`
     /// rejects software renderers, so it errors when there is no real GPU).
@@ -472,8 +542,9 @@ mod tests {
             return;
         };
         let device = gpu.device();
+        let queue = gpu.queue();
         let mut pool = BufferPool::default();
-        let buffers = ParticleGpuBuffers::acquire(device, &mut pool, 100);
+        let buffers = ParticleGpuBuffers::acquire(device, queue, &mut pool, 100);
         // 2 particle buffers + dead_indices + alive_indices + indirect_args
         // (the alive count lives in indirect_args.instance_count, no separate
         // buffer).
@@ -493,8 +564,9 @@ mod tests {
             return;
         };
         let device = gpu.device();
+        let queue = gpu.queue();
         let mut pool = BufferPool::default();
-        let mut buffers = ParticleGpuBuffers::acquire(device, &mut pool, 8);
+        let mut buffers = ParticleGpuBuffers::acquire(device, queue, &mut pool, 8);
         let (r0, w0) = buffers.read_write();
         let (r0p, w0p) = (Arc::as_ptr(r0), Arc::as_ptr(w0));
         buffers.swap();

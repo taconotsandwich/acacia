@@ -31,10 +31,21 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     // Claim a free slot off the top of the dead-index stack. The free count is
-    // at dead_indices[0]; the stack entries are at [1 ..= count].
+    // at dead_indices[0]; the stack entries are at [1 ..= count], so a valid pop
+    // returns an old count `prev` in [1, capacity] and the claimed slot lives at
+    // dead_indices[prev].
+    //
+    // `atomicSub` returns the value BEFORE the subtract. When more spawn threads
+    // run than there are free slots, the extra threads see `prev == 0u` or, once
+    // the counter wraps past zero under the concurrent race, a huge `prev`
+    // (~u32::MAX). Treat BOTH as a failed pop: there is no slot, so restore the
+    // count and bail WITHOUT touching `dead_indices[prev]` (which would be a
+    // wild out-of-bounds read) and WITHOUT writing a particle. Only `prev` in
+    // [1, capacity] indexes a real free slot. This makes over-pop safe even under
+    // the race (W2/C).
     let prev = atomicSub(&dead_indices[0], 1u);
-    if (prev == 0u) {
-        // Stack was empty; undo and bail (no slot to spawn into).
+    if (prev == 0u || prev > params.capacity) {
+        // Stack was empty (or wrapped); undo and bail (no slot to spawn into).
         atomicAdd(&dead_indices[0], 1u);
         return;
     }

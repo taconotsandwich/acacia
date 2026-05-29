@@ -38,7 +38,7 @@ pub use events::{
 };
 pub use gpu::{
     dispatch_size, AdmissionDecision, BudgetState, BufferPool, GpuParticleState, ParticleGpu,
-    ParticleGpuBuffers, ParticleVariantKey, SimParams,
+    ParticleGpuBuffers, ParticleVariantKey, SimParams, WORKGROUP_SIZE,
 };
 pub use instance::{
     build_instances, pack_color, uv_rect_for_frame, ParticleInstance3D, DEFAULT_PARTICLE_COLOR,
@@ -56,7 +56,7 @@ pub use render::{
     VfxBillboardFeature, VfxBillboardTarget, VfxRenderResources, VFX_COLOR_TARGET,
     VFX_HDR_COLOR_TARGET,
 };
-pub use render_gpu::VfxGpuRenderFeature;
+pub use render_gpu::{VfxGpuPipelines, VfxGpuRenderFeature};
 pub use rng::Rng;
 pub use shape::{EmitterShape2D, EmitterShape3D, MeshSampleData};
 pub use simulate::{

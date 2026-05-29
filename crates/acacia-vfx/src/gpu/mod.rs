@@ -304,13 +304,15 @@ impl GpuParticleState {
     ///
     /// Returns:
     /// - `Some(granted_max)` when the emitter was admitted (possibly with a
-    ///   reduced capacity), with buffers now allocated.
+    ///   reduced capacity), with buffers now allocated and the `dead_indices`
+    ///   free list seeded full (so frame 1 spawn has slots — W3).
     /// - `None` when the emitter must fall back to CPU (no buffers allocated).
     ///
     /// COMPILE-VERIFIED ONLY (allocates GPU buffers).
     pub fn admit_emitter(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         entity: Entity,
         requested_max: u32,
     ) -> Option<u32> {
@@ -327,7 +329,7 @@ impl GpuParticleState {
             }
             AdmissionDecision::FallBackToCpu => return None,
         };
-        let buffers = ParticleGpuBuffers::acquire(device, &mut self.pool, granted);
+        let buffers = ParticleGpuBuffers::acquire(device, queue, &mut self.pool, granted);
         self.used_bytes = self.used_bytes.saturating_add(buffers.byte_size());
         self.emitters.insert(entity, buffers);
         Some(granted)

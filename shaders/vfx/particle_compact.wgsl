@@ -36,9 +36,15 @@
 @group(0) @binding(3) var<storage, read_write> dead_indices: array<atomic<u32>>;
 @group(0) @binding(4) var<storage, read_write> indirect_args: array<atomic<u32>, 5>;
 
-// Single-thread pass: reset the indirect draw args before the per-slot append.
+// Single-thread pass: reset the per-frame counters before the per-slot append.
 // Zeroes `instance_count` (the atomic alive counter that `cs_main` increments)
-// and writes the fixed DrawIndexedIndirect fields (6 indices per quad). Must be
+// and writes the fixed DrawIndexedIndirect fields (6 indices per quad). Also
+// zeroes the dead free-list count `dead_indices[0]` so `cs_main` REBUILDS the
+// free list from scratch this frame (each of the `capacity` slots is visited
+// exactly once below, so the rebuilt count is bounded by `capacity` and holds no
+// stale/duplicate slots). The dispatch order is spawn -> sim -> cs_reset ->
+// cs_main: this frame's spawn has already popped the list that LAST frame's
+// cs_main built, so it is safe to clear the count here before rebuilding. Must be
 // dispatched as one workgroup of one thread *before* `cs_main`.
 @compute @workgroup_size(1)
 fn cs_reset() {
@@ -47,6 +53,7 @@ fn cs_reset() {
     atomicStore(&indirect_args[2], 0u);  // first_index
     atomicStore(&indirect_args[3], 0u);  // base_vertex
     atomicStore(&indirect_args[4], 0u);  // first_instance
+    atomicStore(&dead_indices[0], 0u);   // free-list count (rebuilt by cs_main)
 }
 
 @compute @workgroup_size(64)
@@ -60,6 +67,14 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (alive) {
         // Append this slot to the compacted alive list. The indirect draw's
         // instance_count IS the alive count, so increment it directly.
+        //
+        // The dispatch is exactly one thread per slot over [0, capacity) (the
+        // `idx >= capacity` guard above + `dispatch_size(capacity, 64)` groups),
+        // so each slot increments at most once and at most `capacity` slots are
+        // alive. Thus `instance_count <= capacity` inherently and every `dst`
+        // here is `< capacity` — the bounds check can never drop a live slot, so
+        // the counter and the `alive_indices` write stay consistent (no slot is
+        // counted without being written). This structurally prevents W4.
         let dst = atomicAdd(&indirect_args[1], 1u);
         if (dst < params.capacity) {
             alive_indices[dst] = idx;
