@@ -48,6 +48,16 @@ use crate::modifier::{Modifier, ModifierContext};
 use crate::rng::Rng;
 use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTransform};
 
+/// Upper bound (seconds) on a single simulation step's delta time.
+///
+/// `Time::delta_secs()` is not upper-bounded, so a hitch, breakpoint, or a
+/// paused-then-resumed window can hand the sim one enormous `dt`. Feeding that
+/// straight in would age and teleport every particle by a full frame's worth of
+/// motion at once. We clamp to 1 s — the same cap the previous prototype
+/// (`ParticleSystem::update`) used — which keeps a recovered hitch to at most
+/// one second of catch-up rather than an unbounded jump.
+const MAX_DELTA_SECS: f32 = 1.0;
+
 /// All the runtime state a single emitter needs simulated for one step.
 ///
 /// Grouping the `&mut` runtime fields into one struct keeps
@@ -148,6 +158,30 @@ pub fn simulate_emitter<V, S, R>(
     {
         // Keep last_world_pos current so velocity doesn't spike when the
         // emitter resumes after a pause/teleport/cull.
+        *state.last_world_pos = Some(inputs.world_pos);
+        return;
+    }
+
+    // Sanitize the delta time before it drives any of the sim arithmetic
+    // (`elapsed += dt`, emitter velocity `1/dt`, `age += dt`, `pos += vel*dt`).
+    // `Time::delta_secs()` is neither finite-guaranteed nor upper-bounded, so a
+    // non-finite delta would smear NaN through every particle and one huge
+    // delta after a hitch would age/teleport them all at once. Drop non-finite
+    // deltas to 0 and clamp the rest to `[0, MAX_DELTA_SECS]`; then skip the
+    // whole step when nothing advances. This mirrors the previous prototype's
+    // `dt = if delta.is_finite() { delta.clamp(0.0, 1.0) } else { 0.0 }` plus
+    // its `dt <= 0.0` early return. Bug-1's t=0-burst start is keyed off the
+    // (still-empty) buffer at the time origin, not off this step running, so
+    // skipping zero/negative deltas here never suppresses the first burst: the
+    // first delta that actually advances is still recognized as the start.
+    let dt = if dt.is_finite() {
+        dt.clamp(0.0, MAX_DELTA_SECS)
+    } else {
+        0.0
+    };
+    if dt <= 0.0 {
+        // No time passes: keep last_world_pos current (no velocity spike on the
+        // next real step) and leave the buffer/elapsed untouched.
         *state.last_world_pos = Some(inputs.world_pos);
         return;
     }
@@ -678,6 +712,73 @@ mod tests {
         assert_eq!(emitter.particle_count(), N);
         step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
         assert_eq!(emitter.particle_count(), N);
+    }
+
+    /// Inject a single particle by hand (no spawn) with a known velocity and a
+    /// long lifetime, matching the gravity test's setup.
+    fn emitter_with_one_particle(velocity: Vec3) -> ParticleEmitter {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1;
+        *emitter.particles_mut() = ParticleBuffer::with_capacity(1);
+        emitter.particles_mut().push(Vec3::ZERO, velocity, 1.0e9);
+        emitter
+    }
+
+    #[test]
+    fn huge_dt_is_clamped_to_max_step() {
+        // A single enormous delta after a hitch must not teleport the particle a
+        // full 1000 s of motion. With velocity (1,0,0) the displacement is
+        // clamped to velocity * MAX_DELTA_SECS, not velocity * 1000.
+        let effect = point_effect(0.0, 1.0e9); // no spawning
+        let mut emitter = emitter_with_one_particle(Vec3::new(1.0, 0.0, 0.0));
+        step_3d(&mut emitter, &effect, 1000.0, Vec3::ZERO);
+        let pos = emitter.particles().positions()[0];
+        assert_eq!(
+            pos,
+            Vec3::new(MAX_DELTA_SECS, 0.0, 0.0),
+            "huge dt was not clamped (would be ~1000 unclamped)"
+        );
+        // Age advanced by the clamped amount too (so a long-lived particle
+        // survives rather than being aged out by a 1000 s jump).
+        assert!((emitter.particles().ages()[0] - MAX_DELTA_SECS).abs() < 1e-6);
+    }
+
+    #[test]
+    fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
+        // A non-finite delta (NaN / +inf) must be rejected: no particle state
+        // turns into NaN, the pre-existing particle does not move, and the step
+        // spawns nothing (it is skipped entirely).
+        let mut effect = point_effect(1000.0, 1.0e9); // would spawn if it ran
+        effect.bursts = vec![Burst {
+            time: 0.0,
+            count: 10,
+            cycles: 0,
+            interval: 0.0,
+        }];
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut emitter = emitter_with_one_particle(Vec3::new(2.0, -3.0, 4.0));
+            step_3d(&mut emitter, &effect, bad, Vec3::ZERO);
+            // No spawns / no integration: the single injected particle is all
+            // that remains, unmoved.
+            assert_eq!(
+                emitter.particle_count(),
+                1,
+                "non-finite dt spawned/killed (dt = {bad})"
+            );
+            let pos = emitter.particles().positions()[0];
+            let vel = emitter.particles().velocities()[0];
+            assert!(
+                pos.is_finite(),
+                "position became non-finite (dt = {bad}): {pos:?}"
+            );
+            assert!(
+                vel.is_finite(),
+                "velocity became non-finite (dt = {bad}): {vel:?}"
+            );
+            assert_eq!(pos, Vec3::ZERO, "particle moved on a non-finite dt ({bad})");
+            // elapsed is untouched by the skipped step.
+            assert_eq!(emitter.elapsed(), 0.0);
+        }
     }
 
     #[test]
