@@ -281,6 +281,7 @@ impl EditorHost {
             "Acacia.Editor.Scene.SceneHierarchy.Delete" => {
                 self.scene_node_command_route(&request, SceneNodeCommand::Delete)
             }
+            "Acacia.Editor.Scene.SceneHierarchy.Reparent" => self.reparent_node_route(&request),
             "Acacia.Editor.Service.Jobs.EnqueueImportAsset" => {
                 self.enqueue_import_asset_job_route(&request)
             }
@@ -531,6 +532,19 @@ impl EditorHost {
             SceneNodeCommand::Delete => self.service.delete_selected_node(),
         };
         command_response(result, None)
+    }
+
+    fn reparent_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let child_id = match string_arg(request, "childId") {
+            Ok(child_id) => child_id,
+            Err(response) => return response,
+        };
+        let new_parent_id = optional_string_arg(request, "newParentId");
+        command_response(
+            self.service
+                .reparent_node(&child_id, new_parent_id.as_deref()),
+            None,
+        )
     }
 
     fn enqueue_import_asset_job_route(
@@ -1015,6 +1029,48 @@ mod tests {
             .scene_nodes
             .iter()
             .any(|node| node.id == root_id && node.name == "Player"));
+    }
+
+    #[test]
+    fn host_routes_scene_reparent_by_child_id() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let root_id = service.snapshot().scene_nodes[0].id.clone();
+        service.create_scene_node();
+        let first_child = service.snapshot().selected_node_id.clone();
+        service.select_node(&root_id);
+        service.create_scene_node();
+        let second_child = service.snapshot().selected_node_id.clone();
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Scene.SceneHierarchy.Reparent")
+                .with_argument("childId", second_child.clone().into())
+                .with_argument("newParentId", first_child.clone().into()),
+        );
+
+        assert!(response.is_success());
+        assert!(host.service().snapshot().scene_nodes.iter().any(|node| {
+            node.id == second_child && node.parent_id.as_deref() == Some(first_child.as_str())
+        }));
+    }
+
+    #[test]
+    fn host_reparent_requires_child_id_argument() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(EditorHostRequest::command(
+            "Acacia.Editor.Scene.SceneHierarchy.Reparent",
+        ));
+
+        assert_eq!(
+            response.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments
+        );
     }
 
     #[test]

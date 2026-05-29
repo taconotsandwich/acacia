@@ -853,6 +853,53 @@ impl EditorState {
         Ok(())
     }
 
+    pub fn reparent_node(
+        &mut self,
+        child_id: &str,
+        new_parent_id: Option<&str>,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == child_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{child_id}' no longer exists."),
+                "hierarchy",
+            ));
+            return Err(EditorStateError::InvalidNodeId(child_id.to_string()));
+        };
+
+        if let Some(new_parent_id) = new_parent_id {
+            if !self.scene_nodes.iter().any(|node| node.id == new_parent_id) {
+                self.console_entries.push(ConsoleEntry::warn(
+                    format!("Parent node '{new_parent_id}' no longer exists."),
+                    "hierarchy",
+                ));
+                return Err(EditorStateError::InvalidParentNodeId(
+                    new_parent_id.to_string(),
+                ));
+            }
+        }
+
+        if self.scene_nodes[index].parent_id.as_deref() == new_parent_id {
+            return Ok(());
+        }
+
+        let order = self.next_sibling_order(new_parent_id);
+        let child_name = self.scene_nodes[index].name_or_fallback();
+
+        let mut after = self.current_scene_state();
+        after.nodes[index].parent_id = new_parent_id.map(str::to_string);
+        after.nodes[index].order = order;
+        after.nodes[index].refresh_inspector_fields();
+        validate_scene_node_graph(&after.nodes)?;
+        after.viewport_status = format!("Reparented node: {child_name}");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Reparent {child_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
     pub fn set_selected_node_transform_field(
         &mut self,
         field: &str,
@@ -1252,48 +1299,7 @@ impl EditorState {
     }
 
     fn validate_scene_graph(&self) -> Result<(), EditorStateError> {
-        let mut ids = HashSet::new();
-        for node in &self.scene_nodes {
-            if !ids.insert(node.id.as_str()) {
-                return Err(EditorStateError::DuplicateNodeId(node.id.clone()));
-            }
-        }
-
-        let root_count = self.root_node_ids().len();
-        if root_count != 1 {
-            return Err(EditorStateError::InvalidRootCount(root_count));
-        }
-
-        for node in &self.scene_nodes {
-            validate_scene_node_name(&node.id, &node.name)?;
-            validate_scene_node_transform(node)?;
-            if let Some(parent_id) = &node.parent_id {
-                if !ids.contains(parent_id.as_str()) {
-                    return Err(EditorStateError::MissingParent {
-                        node_id: node.id.clone(),
-                        parent_id: parent_id.clone(),
-                    });
-                }
-            }
-        }
-
-        let parent_by_id = self
-            .scene_nodes
-            .iter()
-            .map(|node| (node.id.as_str(), node.parent_id.as_deref()))
-            .collect::<HashMap<_, _>>();
-        for node in &self.scene_nodes {
-            let mut visited = HashSet::new();
-            let mut cursor = Some(node.id.as_str());
-            while let Some(node_id) = cursor {
-                if !visited.insert(node_id) {
-                    return Err(EditorStateError::CyclicHierarchy(node.id.clone()));
-                }
-                cursor = parent_by_id.get(node_id).and_then(|parent| *parent);
-            }
-        }
-
-        Ok(())
+        validate_scene_node_graph(&self.scene_nodes)
     }
 
     fn parent_for_new_node(&self) -> Result<Option<String>, EditorStateError> {
@@ -1646,6 +1652,50 @@ fn is_csharp_identifier(value: &str) -> bool {
     }
 
     chars.all(|value| value == '_' || value.is_ascii_alphanumeric())
+}
+
+fn validate_scene_node_graph(nodes: &[SceneNode]) -> Result<(), EditorStateError> {
+    let mut ids = HashSet::new();
+    for node in nodes {
+        if !ids.insert(node.id.as_str()) {
+            return Err(EditorStateError::DuplicateNodeId(node.id.clone()));
+        }
+    }
+
+    let root_count = nodes.iter().filter(|node| node.parent_id.is_none()).count();
+    if root_count != 1 {
+        return Err(EditorStateError::InvalidRootCount(root_count));
+    }
+
+    for node in nodes {
+        validate_scene_node_name(&node.id, &node.name)?;
+        validate_scene_node_transform(node)?;
+        if let Some(parent_id) = &node.parent_id {
+            if !ids.contains(parent_id.as_str()) {
+                return Err(EditorStateError::MissingParent {
+                    node_id: node.id.clone(),
+                    parent_id: parent_id.clone(),
+                });
+            }
+        }
+    }
+
+    let parent_by_id = nodes
+        .iter()
+        .map(|node| (node.id.as_str(), node.parent_id.as_deref()))
+        .collect::<HashMap<_, _>>();
+    for node in nodes {
+        let mut visited = HashSet::new();
+        let mut cursor = Some(node.id.as_str());
+        while let Some(node_id) = cursor {
+            if !visited.insert(node_id) {
+                return Err(EditorStateError::CyclicHierarchy(node.id.clone()));
+            }
+            cursor = parent_by_id.get(node_id).and_then(|parent| *parent);
+        }
+    }
+
+    Ok(())
 }
 
 fn validate_scene_node_name(node_id: &str, name: &str) -> Result<(), EditorStateError> {
@@ -2014,6 +2064,217 @@ mod tests {
         assert!(snapshot.scene_nodes.iter().any(|node| {
             node.name == "Child" && node.parent_id.as_deref() == Some(copied_root.id.as_str())
         }));
+    }
+
+    #[test]
+    fn reparent_moves_child_and_updates_order() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let parent_a = Uuid::new_v4().to_string();
+        let parent_b = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(parent_a.clone(), "ParentA", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(0),
+            SceneNode::new(parent_b.clone(), "ParentB", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(1),
+            SceneNode::new(child_id.clone(), "Child", "Node")
+                .with_parent_id(Some(parent_a.clone()))
+                .with_order(0),
+            SceneNode::new(Uuid::new_v4().to_string(), "Sibling", "Node")
+                .with_parent_id(Some(parent_b.clone()))
+                .with_order(7),
+        ]);
+
+        state.reparent_node(&child_id, Some(&parent_b)).unwrap();
+        let snapshot = state.snapshot();
+        let child = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == child_id)
+            .unwrap();
+
+        assert_eq!(child.parent_id.as_deref(), Some(parent_b.as_str()));
+        assert_eq!(child.order, 8);
+        assert!(snapshot.can_undo);
+        assert_eq!(snapshot.undo_label, "Reparent Child");
+    }
+
+    #[test]
+    fn reparent_undo_restores_prior_parent_and_order_then_redo() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let parent_a = Uuid::new_v4().to_string();
+        let parent_b = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(parent_a.clone(), "ParentA", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(0),
+            SceneNode::new(parent_b.clone(), "ParentB", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(1),
+            SceneNode::new(child_id.clone(), "Child", "Node")
+                .with_parent_id(Some(parent_a.clone()))
+                .with_order(3),
+        ]);
+
+        state.reparent_node(&child_id, Some(&parent_b)).unwrap();
+        state.undo();
+        let restored = state.snapshot();
+        let child = restored
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == child_id)
+            .unwrap();
+        assert_eq!(child.parent_id.as_deref(), Some(parent_a.as_str()));
+        assert_eq!(child.order, 3);
+
+        state.redo();
+        let redone = state.snapshot();
+        let child = redone
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == child_id)
+            .unwrap();
+        assert_eq!(child.parent_id.as_deref(), Some(parent_b.as_str()));
+        assert_eq!(child.order, 0);
+    }
+
+    #[test]
+    fn reparent_under_self_is_rejected_without_mutation() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(child_id.clone(), "Child", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(0),
+        ]);
+        let before = state.snapshot().scene_nodes;
+
+        let result = state.reparent_node(&child_id, Some(&child_id));
+
+        assert!(matches!(result, Err(EditorStateError::CyclicHierarchy(_))));
+        assert_eq!(state.snapshot().scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn reparent_under_descendant_is_rejected_without_mutation() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let parent_id = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        let grandchild_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(parent_id.clone(), "Parent", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(0),
+            SceneNode::new(child_id.clone(), "Child", "Node")
+                .with_parent_id(Some(parent_id.clone()))
+                .with_order(0),
+            SceneNode::new(grandchild_id.clone(), "Grandchild", "Node")
+                .with_parent_id(Some(child_id.clone()))
+                .with_order(0),
+        ]);
+        let before = state.snapshot().scene_nodes;
+
+        let result = state.reparent_node(&parent_id, Some(&grandchild_id));
+
+        assert!(matches!(result, Err(EditorStateError::CyclicHierarchy(_))));
+        assert_eq!(state.snapshot().scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn reparent_to_current_parent_is_noop() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(child_id.clone(), "Child", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(5),
+        ]);
+        let before = state.snapshot().scene_nodes;
+
+        let result = state.reparent_node(&child_id, Some(&root_id));
+
+        assert!(result.is_ok());
+        assert_eq!(state.snapshot().scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn reparent_to_root_is_rejected_by_single_root_rule() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(child_id.clone(), "Child", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(0),
+        ]);
+        let before = state.snapshot().scene_nodes;
+
+        let result = state.reparent_node(&child_id, None);
+
+        assert!(matches!(result, Err(EditorStateError::InvalidRootCount(2))));
+        assert_eq!(state.snapshot().scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn reparent_unknown_child_is_rejected() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+
+        let result = state.reparent_node("missing-id", Some(&root_id));
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::InvalidNodeId(id)) if id == "missing-id"
+        ));
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn reparent_unknown_parent_is_rejected() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root_id = Uuid::new_v4().to_string();
+        let child_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root_id.clone(), "Root", "Node"),
+            SceneNode::new(child_id.clone(), "Child", "Node")
+                .with_parent_id(Some(root_id.clone()))
+                .with_order(0),
+        ]);
+
+        let result = state.reparent_node(&child_id, Some("missing-parent"));
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::InvalidParentNodeId(id)) if id == "missing-parent"
+        ));
+        assert!(!state.snapshot().can_undo);
     }
 
     #[test]

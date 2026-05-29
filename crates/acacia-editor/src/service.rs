@@ -950,6 +950,45 @@ impl EditorService {
         }
     }
 
+    pub fn reparent_node(
+        &mut self,
+        child_id: &str,
+        new_parent_id: Option<&str>,
+    ) -> EditorCommandResult {
+        let before_nodes = self.snapshot().scene_nodes;
+        match self.state.reparent_node(child_id, new_parent_id) {
+            Ok(()) => {
+                if self.snapshot().scene_nodes == before_nodes {
+                    return EditorCommandResult::no_op(
+                        format!("Node {child_id} already has that parent."),
+                        "hierarchy",
+                        vec![EditorRefreshHint::Console],
+                    );
+                }
+                EditorCommandResult::succeeded(
+                    format!("Reparented node {child_id}."),
+                    "hierarchy",
+                    vec![
+                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                )
+            }
+            Err(err) => {
+                let message = format!("Reparent failed: {err}");
+                self.state.report_error(&message, "hierarchy");
+                EditorCommandResult::failed(
+                    message,
+                    "hierarchy",
+                    EditorCommandErrorKind::Validation,
+                    vec![EditorRefreshHint::Console],
+                )
+            }
+        }
+    }
+
     pub fn flush_selected_node_inspector(
         &mut self,
         name: &str,
@@ -1542,5 +1581,62 @@ mod tests {
 
         assert_eq!(result.status, EditorCommandStatus::NoOp);
         assert!(!result.is_success());
+    }
+
+    #[test]
+    fn service_reparents_node_and_reports_refresh_hints() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let root_id = service.snapshot().scene_nodes[0].id.clone();
+        service.create_scene_node();
+        let first_child = service.snapshot().selected_node_id.clone();
+        service.select_node(&root_id);
+        service.create_scene_node();
+        let second_child = service.snapshot().selected_node_id.clone();
+
+        let result = service.reparent_node(&second_child, Some(&first_child));
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Scene));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::History));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+        let child = service
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == second_child)
+            .unwrap();
+        assert_eq!(child.parent_id.as_deref(), Some(first_child.as_str()));
+    }
+
+    #[test]
+    fn service_reparent_to_current_parent_is_noop() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let root_id = service.snapshot().scene_nodes[0].id.clone();
+        service.create_scene_node();
+        let child_id = service.snapshot().selected_node_id.clone();
+
+        let result = service.reparent_node(&child_id, Some(&root_id));
+
+        assert_eq!(result.status, EditorCommandStatus::NoOp);
+        assert!(!result.is_success());
+    }
+
+    #[test]
+    fn service_reparent_under_self_reports_validation_failure() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        service.create_scene_node();
+        let child_id = service.snapshot().selected_node_id.clone();
+
+        let result = service.reparent_node(&child_id, Some(&child_id));
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
     }
 }
