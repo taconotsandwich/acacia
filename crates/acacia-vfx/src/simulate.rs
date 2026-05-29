@@ -369,11 +369,21 @@ pub fn simulate_emitter<V, S, R>(
 ///
 /// Spawning re-seeds each step from `seed + f(elapsed_prev)` so a given seed +
 /// timeline replays identically while successive frames still draw distinct
-/// values. Quantizing to milliseconds keeps the mapping stable against tiny
-/// float jitter in `elapsed`.
+/// values. The mapping quantizes `elapsed` to a stable integer so it is robust
+/// against tiny float jitter.
+///
+/// Resolution is **microseconds**, not milliseconds. Quantizing to whole
+/// milliseconds collapsed every step within the same millisecond onto one
+/// stream id, so two consecutive steps with a sub-millisecond delta (high frame
+/// rates, or several sub-steps within a frame) re-seeded the identical RNG
+/// stream and produced correlated spawn positions, directions, speeds, and
+/// lifetimes (visible clumping). A microsecond resolution gives distinct stream
+/// ids whenever `elapsed` differs by >= 1 microsecond while staying fully
+/// deterministic — the same `elapsed` sequence always maps to the same ids, so
+/// a fixed seed + fixed step/dt sequence still replays bit-for-bit.
 fn elapsed_to_stream(elapsed: f32) -> u64 {
-    // Milliseconds, clamped to non-negative, as a stable per-frame stream id.
-    (elapsed.max(0.0) * 1000.0) as u64
+    // Microseconds, clamped to non-negative, as a stable per-step stream id.
+    (elapsed.max(0.0) * 1_000_000.0) as u64
 }
 
 // ---------------------------------------------------------------------------
@@ -1160,5 +1170,93 @@ mod tests {
         emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, true, None);
         assert!(emitter.elapsed() > 0.0);
         assert!(emitter.particle_count() > 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // Per-step spawn RNG decorrelation (sub-millisecond dt)
+    // -----------------------------------------------------------------------
+
+    /// A sphere-shape effect whose spawn position and speed are RNG-driven, so
+    /// reused vs. distinct RNG streams are observable in the spawned particles.
+    fn sphere_effect(spawn_rate: f32) -> ParticleEffect {
+        ParticleEffect {
+            spawn_rate,
+            speed_range: (1.0, 5.0),
+            lifetime_range: (1000.0, 1000.0),
+            max_particles: 1000,
+            shape: EmitterShapeDesc::Sphere { radius: 1.0 },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
+        // 100 us per step is sub-millisecond, so whole-millisecond stream
+        // quantization mapped both steps onto the same RNG stream and made step
+        // 2's spawns a carbon copy of step 1's. With microsecond resolution the
+        // two steps draw distinct streams and spawn different particles.
+        let dt = 0.0001_f32; // 100 us, < 1 ms
+        let effect = sphere_effect(20_000.0); // 20000 * 0.0001 = 2 spawns/step
+
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.seed = 12345;
+        emitter.max_particles = 1000;
+
+        // Step 1 spawns 2 particles (indices 0,1).
+        step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
+        assert_eq!(emitter.particle_count(), 2);
+        let s1 = [
+            emitter.particles().positions()[0],
+            emitter.particles().positions()[1],
+        ];
+
+        // Step 2 spawns 2 more (indices 2,3) from a sub-ms-later elapsed.
+        step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
+        assert_eq!(emitter.particle_count(), 4);
+        let s2 = [
+            emitter.particles().positions()[2],
+            emitter.particles().positions()[3],
+        ];
+
+        // The second step's spawns must not be a replay of the first step's
+        // (which is exactly what the millisecond-quantized stream produced).
+        assert!(
+            s2[0] != s1[0] || s2[1] != s1[1],
+            "consecutive sub-ms steps reused the same spawn RNG stream: {s1:?} vs {s2:?}"
+        );
+    }
+
+    #[test]
+    fn fixed_seed_and_step_sequence_replays_identically() {
+        // Determinism guarantee: the same seed driven through the same step/dt
+        // sequence (including sub-ms steps) must reproduce identical particle
+        // state bit-for-bit, independent of the stream resolution change.
+        let effect = sphere_effect(20_000.0);
+        // A mix of sub-ms and normal steps.
+        let dts = [0.0001_f32, 0.0001, 0.0002, 0.016, 0.0001, 0.005];
+
+        let run = || {
+            let mut e = ParticleEmitter::new(Handle::new(AssetId::new()));
+            e.seed = 99;
+            e.max_particles = 1000;
+            for &dt in &dts {
+                e.simulate_step(&effect, dt, Vec3::ZERO, |v| v);
+            }
+            (
+                e.particles().positions().to_vec(),
+                e.particles().velocities().to_vec(),
+                e.particles().lifetimes().to_vec(),
+            )
+        };
+
+        let (pos_a, vel_a, life_a) = run();
+        let (pos_b, vel_b, life_b) = run();
+        assert_eq!(pos_a, pos_b, "positions diverged across identical replays");
+        assert_eq!(vel_a, vel_b, "velocities diverged across identical replays");
+        assert_eq!(
+            life_a, life_b,
+            "lifetimes diverged across identical replays"
+        );
+        assert!(!pos_a.is_empty(), "expected the run to actually spawn");
     }
 }
