@@ -579,6 +579,7 @@ impl EditorService {
             "Asset selection updated.",
             "editor",
             vec![
+                EditorRefreshHint::Assets,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
                 EditorRefreshHint::History,
