@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, ptr, slice, str};
 
+use acacia_api_desc::DescriptorManifest;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -159,6 +160,10 @@ impl EditorHostResponse {
 pub struct EditorHost {
     service: EditorService,
     launcher: LauncherService,
+    /// Built-in component descriptors injected by the shell. Retained so it can
+    /// be re-applied to the freshly built service after a project open/create,
+    /// which replaces `service` wholesale.
+    component_manifest: Option<DescriptorManifest>,
 }
 
 impl Default for EditorHost {
@@ -172,6 +177,7 @@ impl EditorHost {
         Self {
             service: EditorService::new(),
             launcher: LauncherService::new(),
+            component_manifest: None,
         }
     }
 
@@ -179,11 +185,33 @@ impl EditorHost {
         Self {
             service,
             launcher: LauncherService::new(),
+            component_manifest: None,
         }
     }
 
     pub fn with_parts(service: EditorService, launcher: LauncherService) -> Self {
-        Self { service, launcher }
+        Self {
+            service,
+            launcher,
+            component_manifest: None,
+        }
+    }
+
+    /// Install the built-in component manifest. Applies it to the current
+    /// service immediately and retains it so it survives a project open/create
+    /// (both of which replace the service with a freshly opened one).
+    pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
+        self.service.set_component_manifest(manifest.clone());
+        self.component_manifest = Some(manifest);
+    }
+
+    /// Re-apply the retained component manifest (if any) to the current service.
+    /// Called after a project open/create swaps in a brand-new service that
+    /// would otherwise have no manifest and fall back to raw inspector rows.
+    fn reapply_component_manifest(&mut self) {
+        if let Some(manifest) = &self.component_manifest {
+            self.service.set_component_manifest(manifest.clone());
+        }
     }
 
     pub fn service(&self) -> &EditorService {
@@ -325,6 +353,7 @@ impl EditorHost {
         match EditorService::open_project(&path) {
             Ok((service, _)) => {
                 self.service = service;
+                self.reapply_component_manifest();
                 EditorHostResponse::success(Some(launcher_project_result_value(launcher_result)))
             }
             Err(err) => project_error_response("Open project failed", err),
@@ -343,6 +372,7 @@ impl EditorHost {
         match EditorService::open_project(&path) {
             Ok((service, _)) => {
                 self.service = service;
+                self.reapply_component_manifest();
                 EditorHostResponse::success(Some(launcher_project_result_value(launcher_result)))
             }
             Err(err) => project_error_response("Create project failed", err),
@@ -1200,6 +1230,74 @@ mod tests {
             panic!("expected recent project list");
         };
         assert_eq!(recents.len(), 1);
+    }
+
+    fn audio_listener_manifest() -> DescriptorManifest {
+        let mut descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
+            "AudioListener",
+            "Audio Listener",
+            ComponentCategory::Audio,
+            ComponentClassification::authoring(),
+        );
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
+        let mut manifest = DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        manifest
+    }
+
+    /// The shell installs the built-in manifest once, but `OpenProject` replaces
+    /// the service wholesale. This proves the host re-applies the retained
+    /// manifest to the freshly opened service: a node carrying `AudioListener`
+    /// must render as the typed "Audio Listener / Volume" group rather than
+    /// degrading to raw rows.
+    #[test]
+    fn host_reapplies_component_manifest_after_open_project() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+
+        // Author a project on disk whose startup scene's root node carries an
+        // AudioListener component, then persist it.
+        let mut authoring = EditorState::default();
+        crate::project::create_project_into_state(&mut authoring, &project_dir).unwrap();
+        let mut nodes = authoring.snapshot().scene_nodes;
+        let mut listener = toml::Table::new();
+        listener.insert("volume".to_string(), toml::Value::Float(0.25));
+        nodes[0]
+            .components
+            .insert("AudioListener".to_string(), toml::Value::Table(listener));
+        authoring.set_scene_nodes(nodes);
+        crate::project::save_project_scene_from_state(&authoring).unwrap();
+
+        // Fresh host with the manifest installed, then open the authored project.
+        let recents = temp.path().join("recents.toml");
+        let mut host = EditorHost::with_parts(
+            EditorService::new(),
+            LauncherService::with_recents_path(&recents),
+        );
+        host.set_component_manifest(audio_listener_manifest());
+
+        let opened = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.OpenProject")
+                .with_argument("path", project_dir.display().to_string().into()),
+        );
+        assert!(opened.is_success());
+
+        // Select the loaded root node and confirm the typed component group.
+        let root_id = host.service().snapshot().scene_nodes[0].id.clone();
+        host.service_mut().select_node(&root_id);
+        let typed = host
+            .service()
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.group == "Audio Listener" && field.name == "Volume");
+        assert!(
+            typed.is_some(),
+            "manifest must be re-applied after open so AudioListener renders typed"
+        );
     }
 
     #[test]

@@ -1071,6 +1071,35 @@ impl EditorService {
         }
     }
 
+    pub fn set_selected_node_transform_field(
+        &mut self,
+        field: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        match self.state.set_selected_node_transform_field(field, value) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Edited transform {field}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Transform edit blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
     pub fn save_scene(&mut self) -> EditorCommandResult {
         let result = project::save_project_scene_from_state(&self.state);
         match result {
@@ -1257,6 +1286,74 @@ mod tests {
             .console_entries
             .iter()
             .any(|entry| entry.message.starts_with("Component edit blocked:")));
+    }
+
+    fn transform_service() -> (EditorService, String) {
+        let node_id = uuid::Uuid::new_v4().to_string();
+        let node = SceneNode::new(node_id.clone(), "Player", "Node");
+
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![node]);
+
+        let mut service = EditorService::from_state(state);
+        service.select_node(&node_id);
+        (service, node_id)
+    }
+
+    #[test]
+    fn service_edits_transform_field_and_supports_undo() {
+        let (mut service, _) = transform_service();
+
+        let result = service.set_selected_node_transform_field("position", "1, 2, 3");
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::History));
+        let position = service
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.group == "Transform" && field.name == "Position")
+            .unwrap()
+            .value;
+        assert_eq!(position, "1.000, 2.000, 3.000");
+
+        // The edit is undoable: rewinding restores the original transform.
+        assert!(service.snapshot().can_undo);
+        service.undo();
+        let restored = service
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.group == "Transform" && field.name == "Position")
+            .unwrap()
+            .value;
+        assert_eq!(restored, "0.000, 0.000, 0.000");
+    }
+
+    #[test]
+    fn service_reports_failed_transform_edit() {
+        let (mut service, _) = transform_service();
+
+        let result = service.set_selected_node_transform_field("scale", "1, nope, 3");
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::State));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+        // The invalid edit must not mutate the node.
+        let scale = service
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.group == "Transform" && field.name == "Scale")
+            .unwrap()
+            .value;
+        assert_eq!(scale, "1.000, 1.000, 1.000");
+        assert!(service
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.starts_with("Transform edit blocked:")));
     }
 
     #[test]

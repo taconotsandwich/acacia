@@ -122,6 +122,12 @@ pub struct InspectorField {
     pub group: String,
     pub name: String,
     pub value: String,
+    /// Whether the UI should render an editable widget for this row. Only the
+    /// intrinsic Transform rows opt in for now; everything else is read-only.
+    pub editable: bool,
+    /// Stable key the editable widget passes back when committing an edit
+    /// (e.g. "position"). Empty for non-editable rows.
+    pub field_key: String,
 }
 
 impl InspectorField {
@@ -134,7 +140,16 @@ impl InspectorField {
             group: group.into(),
             name: name.into(),
             value: value.into(),
+            editable: false,
+            field_key: String::new(),
         }
+    }
+
+    /// Mark this row editable and attach the key its widget reports on commit.
+    pub fn editable_with_key(mut self, key: &str) -> Self {
+        self.editable = true;
+        self.field_key = key.to_string();
+        self
     }
 }
 
@@ -264,9 +279,12 @@ impl SceneNode {
             InspectorField::new("Node", "Id", self.id.clone()),
             InspectorField::new("Node", "Parent", parent),
             InspectorField::new("Node", "Order", self.order.to_string()),
-            InspectorField::new("Transform", "Position", format_vec3(self.position)),
-            InspectorField::new("Transform", "Rotation", format_quat(self.rotation)),
-            InspectorField::new("Transform", "Scale", format_vec3(self.scale)),
+            InspectorField::new("Transform", "Position", format_vec3(self.position))
+                .editable_with_key("position"),
+            InspectorField::new("Transform", "Rotation", format_quat(self.rotation))
+                .editable_with_key("rotation"),
+            InspectorField::new("Transform", "Scale", format_vec3(self.scale))
+                .editable_with_key("scale"),
         ];
         for script_name in self.scripts.keys() {
             self.inspector_fields
@@ -3037,6 +3055,34 @@ mod tests {
         assert_eq!(snapshot.console_entries.len(), 1);
         assert!(snapshot.can_undo);
         assert_eq!(snapshot.undo_label, "Select node Camera");
+    }
+
+    #[test]
+    fn intrinsic_transform_rows_are_editable_with_field_keys() {
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Player", "Node")]);
+        state.select_node("node-1");
+        let fields = state.snapshot().inspector_fields;
+
+        // The three Transform rows opt in to inline editing with stable keys.
+        for (name, key) in [
+            ("Position", "position"),
+            ("Rotation", "rotation"),
+            ("Scale", "scale"),
+        ] {
+            let row = fields
+                .iter()
+                .find(|field| field.group == "Transform" && field.name == name)
+                .unwrap_or_else(|| panic!("missing Transform/{name} row"));
+            assert!(row.editable, "Transform/{name} should be editable");
+            assert_eq!(row.field_key, key);
+        }
+
+        // Intrinsic Node rows stay read-only with no key.
+        for row in fields.iter().filter(|field| field.group == "Node") {
+            assert!(!row.editable, "Node/{} should stay read-only", row.name);
+            assert!(row.field_key.is_empty());
+        }
     }
 
     #[test]
