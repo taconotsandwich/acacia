@@ -334,6 +334,17 @@ mod noise {
     }
 }
 
+/// Upper bound on a single CPU particle buffer's capacity.
+///
+/// `capacity` flows from the emitter/effect `max_particles` field, which is a
+/// `#[serde(default)]` on untrusted asset data. A hostile or typo'd value near
+/// `u32::MAX` would otherwise request a multi-gigabyte allocation here (the SoA
+/// arrays alone are tens of bytes per slot) and OOM-abort the process. One
+/// million particles is already far beyond any sane CPU-simulated effect (the
+/// default `max_particles` is ~1000), so clamping to `1 << 20` caps the worst
+/// case at a few tens of MB while never affecting in-range buffers.
+const MAX_PARTICLE_CAPACITY: u32 = 1 << 20; // 1_048_576
+
 /// Contiguous SoA storage for a single emitter's particles.
 ///
 /// Required fields (`position`, `velocity`, `age`, `lifetime`) are always
@@ -365,7 +376,13 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     ///
     /// The required arrays are pre-allocated to `capacity` length. Optional
     /// fields are not allocated until their `enable_*` method is called.
+    ///
+    /// `capacity` is clamped to [`MAX_PARTICLE_CAPACITY`] so an untrusted
+    /// `max_particles` near `u32::MAX` (from deserialized asset data) cannot
+    /// trigger a multi-gigabyte allocation. In-range values are unchanged, and
+    /// spawns stay bounded by the resulting capacity (`push` checks `is_full`).
     pub fn with_capacity(capacity: u32) -> Self {
+        let capacity = capacity.min(MAX_PARTICLE_CAPACITY);
         let cap = capacity as usize;
         Self {
             position: vec![V::zero(); cap],
@@ -662,6 +679,27 @@ mod tests {
         assert_eq!(buf.push(Vec3::ZERO, Vec3::ZERO, 1.0), None);
         assert_eq!(buf.count(), 3);
         assert_eq!(buf.count(), buf.capacity());
+    }
+
+    #[test]
+    fn with_capacity_clamps_to_max() {
+        // A hostile/typo'd max_particles near u32::MAX must NOT allocate
+        // gigabytes: the requested capacity is clamped to MAX_PARTICLE_CAPACITY.
+        // `capacity` is the exact length the SoA arrays were `vec![..]`'d to
+        // (`cap = capacity as usize`), so asserting on it proves the backing
+        // storage was sized to the clamp, not to u32::MAX.
+        let buf = ParticleBuffer::<Vec3>::with_capacity(u32::MAX);
+        assert_eq!(buf.capacity(), MAX_PARTICLE_CAPACITY);
+        assert_eq!(buf.position.len(), MAX_PARTICLE_CAPACITY as usize);
+        assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn with_capacity_leaves_in_range_values_unchanged() {
+        // A sane capacity (well under the cap) is preserved exactly.
+        let buf = ParticleBuffer::<Vec3>::with_capacity(1000);
+        assert_eq!(buf.capacity(), 1000);
+        assert_eq!(buf.position.len(), 1000);
     }
 
     #[test]
