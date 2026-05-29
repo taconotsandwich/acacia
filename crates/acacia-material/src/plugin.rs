@@ -12,6 +12,7 @@ use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
 };
 use crate::features::{CompositeFeature, OpaqueUnlitFeature, TonemapFeature};
+use crate::gpu_driven_unlit::GpuDrivenUnlitConfig;
 use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
@@ -37,6 +38,14 @@ impl Plugin for UnlitPlugin {
         app.add_resource(VisibilityBitset::new());
         app.add_resource(InstanceBuffer::new());
         app.add_resource(IndirectDrawBuffer::new());
+        // Slice-1 GPU-driven unlit toggle. Defaults to on so the flag is
+        // present and discoverable in production; the live unlit batch
+        // builder + cull scheduling that consult it land in a follow-up slice
+        // (see `gpu_driven_unlit`). Until then this is an inert default-on
+        // switch and the legacy per-entity unlit path runs unchanged.
+        if app.world.get_resource::<GpuDrivenUnlitConfig>().is_none() {
+            app.add_resource(GpuDrivenUnlitConfig::default());
+        }
 
         // Ensure RenderPipeline exists
         if app.world.get_resource::<RenderPipeline>().is_none() {
