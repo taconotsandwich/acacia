@@ -806,8 +806,10 @@ fn target_formats(world: &World) -> (wgpu::TextureFormat, wgpu::TextureFormat, u
     )
 }
 
-/// `EarlyUpdate`: build (or rebuild on format change) [`VfxRenderResources`].
-/// Silent no-op without a `GpuDevice`.
+/// `PreRender`: build (or rebuild on format change) [`VfxRenderResources`].
+/// Silent no-op without a `GpuDevice`. Runs before the view-uniform and
+/// instance-upload prep systems (which depend on these resources) and before
+/// the `Render` phase that executes the billboard pass.
 pub fn prepare_vfx_render_resources_system(world: &mut World) {
     let (color_format, depth_format, sample_count) = target_formats(world);
 
@@ -826,8 +828,10 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
     world.insert_resource(resources);
 }
 
-/// `EarlyUpdate`: pick the active 3D camera and write the view uniform.
-/// Creates [`VfxViewBuffer`] lazily once [`VfxRenderResources`] exists.
+/// `PreRender`: pick the active 3D camera and write the view uniform.
+/// Creates [`VfxViewBuffer`] lazily once [`VfxRenderResources`] exists. Runs
+/// in `PreRender` (after `Update`-phase simulation) so the per-frame stretch
+/// factor reflects this frame's live particle state.
 pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     if world.get_resource::<VfxViewBuffer>().is_none() {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
@@ -862,9 +866,14 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
         .write_buffer(&view.buffer, 0, bytemuck::bytes_of(&uniform));
 }
 
-/// `EarlyUpdate`: for every CPU `ParticleEmitter` that is playing/paused with
+/// `PreRender`: for every CPU `ParticleEmitter` that is playing/paused with
 /// live particles, build a (optionally sorted) instance list and upload it
 /// into that emitter's cached GPU buffer.
+///
+/// Runs in `PreRender`, after the `Update`-phase simulation systems, so the
+/// uploaded instance buffers reflect *this* frame's particle state (positions,
+/// counts) rather than the previous frame's — particles spawned this frame are
+/// visible the same frame instead of one frame late.
 ///
 /// Sorting:
 /// * [`crate::effect::SortMode::PerParticle`] → back-to-front by camera
@@ -1083,13 +1092,24 @@ impl RenderFeature for VfxBillboardFeature {
 // System registration helpers (called by VfxRenderPlugin)
 // ---------------------------------------------------------------------------
 
-/// Register the lazy-init + per-frame prep systems in `EarlyUpdate`. Insertion
+/// Register the lazy-init + per-frame prep systems in `PreRender`. Insertion
 /// order matters: resources first, then the view uniform (needs the bgl), then
-/// the instance uploads (need the resources + camera).
+/// the instance uploads (need the resources + camera). Exclusive systems run in
+/// registration order within a phase, so this ordering holds.
+///
+/// `PreRender` (not `EarlyUpdate`) is essential: the particle simulation runs
+/// in `Update`, and phases execute in order `EarlyUpdate < Update < ... <
+/// PreRender < Render`. Preparing in `EarlyUpdate` uploaded the *previous*
+/// frame's particle state (a one-frame render latency — particles spawned this
+/// frame were invisible for a frame). Preparing in `PreRender` runs after the
+/// simulation and before the `Render` phase that executes the billboard pass,
+/// so the instance buffers reflect this frame's state. This mirrors the sibling
+/// GPU prep (`render_gpu::prepare_gpu_particles_system`) and the sprite
+/// renderer (`prepare_sprite_frame_system`), which both prep in `PreRender`.
 pub(crate) fn register_vfx_render_systems(app: &mut App) {
-    app.add_exclusive_system(Phase::EarlyUpdate, prepare_vfx_render_resources_system);
-    app.add_exclusive_system(Phase::EarlyUpdate, prepare_vfx_view_uniform_system);
-    app.add_exclusive_system(Phase::EarlyUpdate, prepare_vfx_instances_system);
+    app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
+    app.add_exclusive_system(Phase::PreRender, prepare_vfx_view_uniform_system);
+    app.add_exclusive_system(Phase::PreRender, prepare_vfx_instances_system);
 }
 
 #[cfg(test)]
