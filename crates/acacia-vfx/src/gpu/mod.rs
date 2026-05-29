@@ -120,10 +120,15 @@ pub struct SimParams {
     pub max_speed: f32,
     /// Blend toward the clamped speed for LimitVelocity. Offset 100.
     pub velocity_damping: f32,
-    /// Per-frame inherited-velocity factor (Current mode). Offset 104.
-    pub inherit_factor: f32,
-    /// Tail padding to a 16-byte multiple. Offset 108.
-    pub _pad0: f32,
+    /// Inherited-velocity factor applied ONCE at spawn (`InheritMode::Initial`).
+    /// Read by the spawn kernel; `0.0` when no `Initial` modifier is present, so
+    /// a GPU emitter with no inherit modifier inherits nothing — matching the CPU
+    /// `spawn::initial_inherited_velocity`. Offset 104.
+    pub inherit_initial_factor: f32,
+    /// Inherited-velocity factor applied EACH frame in sim (`InheritMode::Current`).
+    /// Read by the sim kernel's `MOD_INHERIT_VELOCITY` block; `0.0` when no
+    /// `Current` modifier is present. Offset 108.
+    pub inherit_current_factor: f32,
 }
 
 const _: () = assert!(
@@ -166,7 +171,10 @@ impl SimParams {
                 effect.lifetime_range.0,
                 effect.lifetime_range.1,
             ],
-            inherit_factor: 1.0,
+            // Both inherit factors default to 0.0: with NO InheritVelocity
+            // modifier the GPU adds zero emitter velocity, exactly like the CPU
+            // (`spawn::initial_inherited_velocity` sums nothing; the per-frame
+            // `Modifier::apply` for Current is gated by the modifier's presence).
             ..Default::default()
         };
         for m in &effect.modifiers {
@@ -190,11 +198,24 @@ impl SimParams {
                     p.max_speed = *max_speed;
                     p.velocity_damping = *damping;
                 }
+                // Split by mode to match the CPU exactly: `Initial` is folded in
+                // once at spawn (spawn kernel reads `inherit_initial_factor`);
+                // `Current` is added every frame in sim (sim kernel's
+                // MOD_INHERIT_VELOCITY block reads `inherit_current_factor`).
+                // Factors accumulate so multiple modifiers of a mode sum, exactly
+                // like `spawn::initial_inherited_velocity` / repeated
+                // `Modifier::apply`.
+                ModifierDesc::InheritVelocity {
+                    factor,
+                    mode: InheritModeDesc::Initial,
+                } => {
+                    p.inherit_initial_factor += *factor;
+                }
                 ModifierDesc::InheritVelocity {
                     factor,
                     mode: InheritModeDesc::Current,
                 } => {
-                    p.inherit_factor = *factor;
+                    p.inherit_current_factor += *factor;
                 }
                 _ => {}
             }
@@ -399,6 +420,56 @@ mod tests {
         assert_eq!(p.drag, 0.25);
         assert_eq!(p.noise_frequency, 2.0);
         assert_eq!(p.noise_octaves, 4);
+        // No InheritVelocity modifier -> both factors are 0.0 (CPU parity: no
+        // emitter velocity is inherited).
+        assert_eq!(p.inherit_initial_factor, 0.0);
+        assert_eq!(p.inherit_current_factor, 0.0);
+    }
+
+    #[test]
+    fn sim_params_inherit_factors_split_by_mode() {
+        use crate::effect::InheritModeDesc;
+        // `Initial` populates the spawn-kernel factor only.
+        let initial = ParticleEffect {
+            modifiers: vec![ModifierDesc::InheritVelocity {
+                factor: 0.5,
+                mode: InheritModeDesc::Initial,
+            }],
+            ..Default::default()
+        };
+        let p = SimParams::from_effect(
+            &initial,
+            100,
+            0,
+            0.016,
+            0.0,
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, 10.0),
+            0,
+        );
+        assert_eq!(p.inherit_initial_factor, 0.5);
+        assert_eq!(p.inherit_current_factor, 0.0);
+
+        // `Current` populates the sim-kernel factor only.
+        let current = ParticleEffect {
+            modifiers: vec![ModifierDesc::InheritVelocity {
+                factor: 0.25,
+                mode: InheritModeDesc::Current,
+            }],
+            ..Default::default()
+        };
+        let p = SimParams::from_effect(
+            &current,
+            100,
+            0,
+            0.016,
+            0.0,
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, 10.0),
+            0,
+        );
+        assert_eq!(p.inherit_initial_factor, 0.0);
+        assert_eq!(p.inherit_current_factor, 0.25);
     }
 
     // -- GpuParticleState budget bookkeeping (no GPU needed) --

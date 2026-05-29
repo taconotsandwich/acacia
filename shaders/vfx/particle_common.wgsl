@@ -70,9 +70,12 @@ struct SimParams {
     // LimitVelocity.
     max_speed: f32,
     velocity_damping: f32,
-    // InheritVelocity (Current mode) factor.
-    inherit_factor: f32,
-    _pad0: f32,
+    // InheritVelocity factors. `initial` is applied once by the spawn kernel
+    // (InheritMode::Initial); `current` is added each frame by the sim kernel's
+    // MOD_INHERIT_VELOCITY block (InheritMode::Current). Both are 0.0 when the
+    // matching modifier is absent (no inheritance), matching the CPU path.
+    inherit_initial_factor: f32,
+    inherit_current_factor: f32,
 };
 
 // Hash-based RNG (matches the spirit of the CPU `rng` module: deterministic,

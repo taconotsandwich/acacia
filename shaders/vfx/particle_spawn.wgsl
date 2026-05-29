@@ -72,7 +72,10 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var p: Particle;
     p.position = params.emitter_position;
     p.age = 0.0;
-    p.velocity = dir * speed + params.emitter_velocity * params.inherit_factor;
+    // Initial inherited velocity, folded in once at spawn (InheritMode::Initial).
+    // `inherit_initial_factor` is 0.0 unless an `Initial` modifier is present, so
+    // with no modifier the particle inherits no emitter velocity (CPU parity).
+    p.velocity = dir * speed + params.emitter_velocity * params.inherit_initial_factor;
     p.lifetime = lifetime;
     p.color = vec4<f32>(1.0, 1.0, 1.0, 1.0);
     p.size = 1.0;

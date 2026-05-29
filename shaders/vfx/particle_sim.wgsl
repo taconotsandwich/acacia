@@ -70,8 +70,10 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     #endif
 
     #ifdef MOD_INHERIT_VELOCITY
-        // Current-mode inheritance: add a fraction of emitter velocity per frame.
-        p.velocity = p.velocity + params.emitter_velocity * params.inherit_factor;
+        // Current-mode inheritance: add a fraction of emitter velocity per frame
+        // (this block is only compiled in for an `InheritMode::Current` modifier;
+        // `Initial` is handled once at spawn and never adds a per-frame block).
+        p.velocity = p.velocity + params.emitter_velocity * params.inherit_current_factor;
     #endif
 
     // --- 3. Visual properties ---
