@@ -1071,6 +1071,39 @@ impl EditorService {
         }
     }
 
+    pub fn set_selected_node_script_field(
+        &mut self,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .set_selected_node_script_field(script, field, value)
+        {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Edited {script}.{field}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Script edit blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
     pub fn set_selected_node_transform_field(
         &mut self,
         field: &str,

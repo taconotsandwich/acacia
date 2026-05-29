@@ -60,6 +60,20 @@ pub enum EditorStateError {
         value: String,
         message: String,
     },
+
+    #[error("script '{script}' is not attached to the selected node")]
+    UnknownScript { script: String },
+
+    #[error("script '{script}' has no field '{field}'")]
+    UnknownScriptField { script: String, field: String },
+
+    #[error("invalid value '{value}' for {script}.{field}: {message}")]
+    InvalidScriptFieldValue {
+        script: String,
+        field: String,
+        value: String,
+        message: String,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -140,6 +154,11 @@ pub struct InspectorField {
     pub editor_kind: String,
     /// Variant labels for an "enum" row; empty otherwise.
     pub enum_variants: Vec<String>,
+    /// Whether this row edits a serialized C# script field rather than a
+    /// component field. Script rows route commits through `edit-script-field`
+    /// instead of `edit-component-field`; the `component` slot carries the
+    /// script key. False for all intrinsic/Transform/component rows.
+    pub is_script: bool,
 }
 
 impl InspectorField {
@@ -157,6 +176,7 @@ impl InspectorField {
             component: String::new(),
             editor_kind: "none".to_string(),
             enum_variants: Vec::new(),
+            is_script: false,
         }
     }
 
@@ -333,10 +353,6 @@ impl SceneNode {
             InspectorField::new("Transform", "Scale", format_vec3(self.scale))
                 .editable_with_key("scale"),
         ];
-        for script_name in self.scripts.keys() {
-            self.inspector_fields
-                .push(InspectorField::new("Scripts", script_name, "Attached"));
-        }
     }
 
     fn name_or_fallback(&self) -> String {
@@ -1111,6 +1127,76 @@ impl EditorState {
         Ok(())
     }
 
+    /// Commit an inline edit to a serialized C# script field. Mirrors
+    /// [`set_selected_node_component_field`]: it locates the script sub-table in
+    /// `node.scripts`, coerces `value` to match the existing field's TOML type,
+    /// and records an undoable scene command. Editing is type-preserving, so the
+    /// new value never changes the field's base type (an integer stays an
+    /// integer, a float stays a float). A no-op edit returns `Ok(())` without
+    /// pushing a command.
+    pub fn set_selected_node_script_field(
+        &mut self,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == self.selected_node_id)
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing scripts.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        };
+
+        let existing = {
+            let table = self.scene_nodes[index]
+                .scripts
+                .get(script)
+                .and_then(toml::Value::as_table)
+                .ok_or_else(|| EditorStateError::UnknownScript {
+                    script: script.to_string(),
+                })?;
+            table
+                .get(field)
+                .cloned()
+                .ok_or_else(|| EditorStateError::UnknownScriptField {
+                    script: script.to_string(),
+                    field: field.to_string(),
+                })?
+        };
+        let parsed = parse_script_field_value(&existing, value, script, field)?;
+        if parsed == existing {
+            return Ok(());
+        }
+
+        let mut next_node = self.scene_nodes[index].clone();
+        {
+            let table = next_node
+                .scripts
+                .get_mut(script)
+                .and_then(toml::Value::as_table_mut)
+                .expect("script sub-table existed when the field was read above");
+            table.insert(field.to_string(), parsed);
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {script}.");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Edit {label_name} {script}.{field}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
     pub fn attach_script_to_selected_node(
         &mut self,
         script_name: &str,
@@ -1349,14 +1435,8 @@ impl EditorState {
             .find(|node| node.id == self.selected_node_id)
         {
             let mut fields = node.inspector_fields.clone();
-            let component_fields = self.component_inspector_fields(node);
-            if !component_fields.is_empty() {
-                let insert_at = fields
-                    .iter()
-                    .position(|field| field.group == "Scripts")
-                    .unwrap_or(fields.len());
-                fields.splice(insert_at..insert_at, component_fields);
-            }
+            fields.extend(self.component_inspector_fields(node));
+            fields.extend(self.script_inspector_fields(node));
             return fields;
         }
 
@@ -1416,6 +1496,66 @@ impl EditorState {
                     component: component_name.clone(),
                     editor_kind: editor_kind.to_string(),
                     enum_variants,
+                    is_script: false,
+                });
+            }
+        }
+        fields
+    }
+
+    /// Build typed inspector rows for the node's attached C# scripts, driven by
+    /// the serialized field values in `node.scripts`. Each script renders as a
+    /// labeled group (the script key) with one row per serialized field; the row
+    /// editor kind and editability are inferred from the TOML value's base type
+    /// via [`editor_kind_for_script_value`]. An empty script table still emits a
+    /// single read-only row so the attachment stays visible.
+    fn script_inspector_fields(&self, node: &SceneNode) -> Vec<InspectorField> {
+        let mut fields = Vec::new();
+        for (script_name, script_value) in &node.scripts {
+            let Some(table) = script_value.as_table() else {
+                // Defensive: a non-table script value should not occur, but keep
+                // it visible as a read-only row rather than dropping it.
+                fields.push(InspectorField {
+                    group: script_name.clone(),
+                    name: "Script".to_string(),
+                    value: scalar_toml_string(script_value),
+                    editable: false,
+                    field_key: String::new(),
+                    component: script_name.clone(),
+                    editor_kind: "none".to_string(),
+                    enum_variants: Vec::new(),
+                    is_script: true,
+                });
+                continue;
+            };
+
+            if table.is_empty() {
+                fields.push(InspectorField {
+                    group: script_name.clone(),
+                    name: "Script".to_string(),
+                    value: "Attached".to_string(),
+                    editable: false,
+                    field_key: String::new(),
+                    component: script_name.clone(),
+                    editor_kind: "none".to_string(),
+                    enum_variants: Vec::new(),
+                    is_script: true,
+                });
+                continue;
+            }
+
+            for (field_name, field_value) in table {
+                let (editor_kind, editable) = editor_kind_for_script_value(field_value);
+                fields.push(InspectorField {
+                    group: script_name.clone(),
+                    name: field_name.clone(),
+                    value: format_script_field(field_value),
+                    editable,
+                    field_key: field_name.clone(),
+                    component: script_name.clone(),
+                    editor_kind: editor_kind.to_string(),
+                    enum_variants: Vec::new(),
+                    is_script: true,
                 });
             }
         }
@@ -1985,6 +2125,113 @@ fn parse_float_array(value: &str, n: usize) -> Result<Vec<toml::Value>, String> 
     Ok(items)
 }
 
+fn invalid_script_field_value(
+    script: &str,
+    field: &str,
+    value: &str,
+    message: impl Into<String>,
+) -> EditorStateError {
+    EditorStateError::InvalidScriptFieldValue {
+        script: script.to_string(),
+        field: field.to_string(),
+        value: value.to_string(),
+        message: message.into(),
+    }
+}
+
+/// Coerce an inline-edited string into a TOML value that matches `existing`'s
+/// type. Scripts have no descriptor, so the previously serialized value is the
+/// schema: the edit must round-trip to the same base type. Integer arrays stay
+/// integer arrays (we never widen them to floats), and string fields keep the
+/// raw text untrimmed. Read-only kinds (string/mixed arrays, tables, datetimes)
+/// reject the edit because the inspector renders them non-editable.
+fn parse_script_field_value(
+    existing: &toml::Value,
+    value: &str,
+    script: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    match existing {
+        toml::Value::Boolean(_) => match value.trim().to_ascii_lowercase().as_str() {
+            "true" => Ok(toml::Value::Boolean(true)),
+            "false" => Ok(toml::Value::Boolean(false)),
+            _ => Err(invalid_script_field_value(
+                script,
+                field,
+                value,
+                "expected 'true' or 'false'",
+            )),
+        },
+        toml::Value::Integer(_) => value
+            .trim()
+            .parse::<i64>()
+            .map(toml::Value::Integer)
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string())),
+        toml::Value::Float(_) => value
+            .trim()
+            .parse::<f64>()
+            .map(toml::Value::Float)
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string())),
+        toml::Value::String(_) => Ok(toml::Value::String(value.to_string())),
+        // Editability must match the renderer: only a homogeneous, non-empty
+        // numeric array is editable, and `is_numeric_array` is the single source
+        // of truth for that. Within it, integer arrays stay integer.
+        toml::Value::Array(items) if is_numeric_array(items) => {
+            if items.iter().all(toml::Value::is_integer) {
+                parse_script_int_array(value, script, field)
+            } else {
+                parse_script_float_array(value, script, field)
+            }
+        }
+        toml::Value::Array(_) | toml::Value::Table(_) | toml::Value::Datetime(_) => {
+            Err(invalid_script_field_value(
+                script,
+                field,
+                value,
+                "this script field type cannot be edited inline",
+            ))
+        }
+    }
+}
+
+fn parse_script_int_array(
+    value: &str,
+    script: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    let mut items = Vec::new();
+    for part in value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+    {
+        let parsed = part
+            .trim()
+            .parse::<i64>()
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string()))?;
+        items.push(toml::Value::Integer(parsed));
+    }
+    Ok(toml::Value::Array(items))
+}
+
+fn parse_script_float_array(
+    value: &str,
+    script: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    let mut items = Vec::new();
+    for part in value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+    {
+        let parsed = part
+            .trim()
+            .parse::<f64>()
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string()))?;
+        items.push(toml::Value::Float(parsed));
+    }
+    Ok(toml::Value::Array(items))
+}
+
 fn format_component_field(
     ty: &FieldType,
     stored: Option<&toml::Value>,
@@ -2068,6 +2315,49 @@ fn raw_component_rows(component_name: &str, value: &toml::Value) -> Vec<Inspecto
             component_name,
             scalar_toml_string(value),
         )],
+    }
+}
+
+/// Pick the inspector editor widget and editability for a serialized script
+/// field, inferred from the TOML value's base type. Scripts carry no descriptor,
+/// so the type is the only signal we have. Scalars (bool/number/string) and
+/// homogeneous numeric arrays are editable inline; empty, string, mixed, or
+/// nested values render as read-only "none" rows. Script rows never use the
+/// "enum"/"color"/"asset"/"entity" widgets, so the returned kind is only ever
+/// "bool", "text", or "none".
+fn editor_kind_for_script_value(value: &toml::Value) -> (&'static str, bool) {
+    match value {
+        toml::Value::Boolean(_) => ("bool", true),
+        toml::Value::Integer(_) | toml::Value::Float(_) => ("text", true),
+        toml::Value::String(_) => ("text", true),
+        toml::Value::Array(items) if is_numeric_array(items) => ("text", true),
+        toml::Value::Array(_) | toml::Value::Table(_) | toml::Value::Datetime(_) => ("none", false),
+    }
+}
+
+/// Whether every element of a TOML array is numeric and the array shares a
+/// single numeric type: all integers or all floats. Empty and mixed arrays
+/// return false, which keeps them read-only.
+fn is_numeric_array(items: &[toml::Value]) -> bool {
+    if items.is_empty() {
+        return false;
+    }
+    items.iter().all(|item| item.is_integer()) || items.iter().all(|item| item.is_float())
+}
+
+/// Render a serialized script field value for the inspector. Scalars use the
+/// shared scalar formatter; arrays join their elements with ", " (numeric arrays
+/// are editable, string/mixed arrays are shown read-only); tables collapse to a
+/// field-count summary because nested script tables are not editable inline.
+fn format_script_field(value: &toml::Value) -> String {
+    match value {
+        toml::Value::Array(items) => items
+            .iter()
+            .map(scalar_toml_string)
+            .collect::<Vec<_>>()
+            .join(", "),
+        toml::Value::Table(table) => format!("{{{} fields}}", table.len()),
+        other => scalar_toml_string(other),
     }
 }
 
@@ -3109,17 +3399,365 @@ mod tests {
         let node_file = state.to_node_file().unwrap();
 
         assert!(node_file.nodes[0].scripts.contains_key("PlayerController"));
-        assert!(state
-            .snapshot()
-            .inspector_fields
-            .iter()
-            .any(|field| field.group == "Scripts" && field.name == "PlayerController"));
+        // An attached script with no serialized fields still renders one
+        // read-only row grouped under the script name.
+        assert!(state.snapshot().inspector_fields.iter().any(|field| {
+            field.group == "PlayerController"
+                && field.name == "Script"
+                && field.value == "Attached"
+                && field.is_script
+                && !field.editable
+        }));
 
         state.undo();
 
         assert!(!state.to_node_file().unwrap().nodes[0]
             .scripts
             .contains_key("PlayerController"));
+    }
+
+    /// Build a node whose `PlayerController` script carries one serialized field
+    /// of every base type the inspector understands, so the typed-row tests can
+    /// assert each widget mapping from a single fixture.
+    fn scripted_node(id: &str) -> SceneNode {
+        let mut fields = toml::Table::new();
+        fields.insert("enabled".to_string(), toml::Value::Boolean(true));
+        fields.insert("lives".to_string(), toml::Value::Integer(3));
+        fields.insert("speed".to_string(), toml::Value::Float(2.5));
+        fields.insert("title".to_string(), toml::Value::String("Hero".to_string()));
+        fields.insert(
+            "scores".to_string(),
+            toml::Value::Array(vec![toml::Value::Integer(1), toml::Value::Integer(2)]),
+        );
+        fields.insert(
+            "weights".to_string(),
+            toml::Value::Array(vec![toml::Value::Float(0.5), toml::Value::Float(1.5)]),
+        );
+        fields.insert(
+            "tags".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::String("a".to_string()),
+                toml::Value::String("b".to_string()),
+            ]),
+        );
+        fields.insert("empty".to_string(), toml::Value::Array(Vec::new()));
+        fields.insert(
+            "mixed".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Integer(1),
+                toml::Value::String("two".to_string()),
+            ]),
+        );
+        let mut nested = toml::Table::new();
+        nested.insert("x".to_string(), toml::Value::Integer(1));
+        nested.insert("y".to_string(), toml::Value::Integer(2));
+        fields.insert("origin".to_string(), toml::Value::Table(nested));
+
+        let mut node = SceneNode::new(id, "Player", "Node");
+        node.scripts
+            .insert("PlayerController".to_string(), toml::Value::Table(fields));
+        node.refresh_inspector_fields();
+        node
+    }
+
+    fn scripted_state() -> (EditorState, String) {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![scripted_node(&node_id)]);
+        state.select_node(&node_id);
+        // Reset the nodes a second time so selection history is cleared and the
+        // no-op / edit-count assertions below start from a clean slate.
+        state.set_scene_nodes(vec![scripted_node(&node_id)]);
+        state.select_node(&node_id);
+        (state, node_id)
+    }
+
+    fn script_row<'a>(snapshot: &'a EditorPanelSnapshot, name: &str) -> &'a InspectorField {
+        snapshot
+            .inspector_fields
+            .iter()
+            .find(|field| field.group == "PlayerController" && field.name == name)
+            .unwrap_or_else(|| panic!("missing script row '{name}'"))
+    }
+
+    #[test]
+    fn editor_kind_for_script_value_maps_each_base_type() {
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Boolean(true)),
+            ("bool", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Integer(1)),
+            ("text", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Float(1.0)),
+            ("text", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::String("x".to_string())),
+            ("text", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Array(vec![
+                toml::Value::Integer(1),
+                toml::Value::Integer(2),
+            ])),
+            ("text", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Array(vec![
+                toml::Value::Float(1.0),
+                toml::Value::Float(2.0),
+            ])),
+            ("text", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Array(Vec::new())),
+            ("none", false)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Array(vec![toml::Value::String(
+                "a".to_string()
+            ),])),
+            ("none", false)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Array(vec![
+                toml::Value::Integer(1),
+                toml::Value::String("two".to_string()),
+            ])),
+            ("none", false)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Table(toml::Table::new())),
+            ("none", false)
+        );
+    }
+
+    #[test]
+    fn script_inspector_rows_are_typed_and_editable_per_field() {
+        let (state, _) = scripted_state();
+        let snapshot = state.snapshot();
+
+        let enabled = script_row(&snapshot, "enabled");
+        assert_eq!(enabled.editor_kind, "bool");
+        assert_eq!(enabled.value, "true");
+        assert!(enabled.editable);
+        assert!(enabled.is_script);
+        assert_eq!(enabled.component, "PlayerController");
+        assert_eq!(enabled.field_key, "enabled");
+
+        let lives = script_row(&snapshot, "lives");
+        assert_eq!(lives.editor_kind, "text");
+        assert_eq!(lives.value, "3");
+        assert!(lives.editable);
+
+        let speed = script_row(&snapshot, "speed");
+        assert_eq!(speed.editor_kind, "text");
+        assert_eq!(speed.value, "2.5");
+        assert!(speed.editable);
+
+        let title = script_row(&snapshot, "title");
+        assert_eq!(title.editor_kind, "text");
+        assert_eq!(title.value, "Hero");
+        assert!(title.editable);
+
+        let scores = script_row(&snapshot, "scores");
+        assert_eq!(scores.editor_kind, "text");
+        assert_eq!(scores.value, "1, 2");
+        assert!(scores.editable);
+
+        let weights = script_row(&snapshot, "weights");
+        assert_eq!(weights.editor_kind, "text");
+        assert_eq!(weights.value, "0.5, 1.5");
+        assert!(weights.editable);
+
+        let tags = script_row(&snapshot, "tags");
+        assert_eq!(tags.editor_kind, "none");
+        assert_eq!(tags.value, "a, b");
+        assert!(!tags.editable);
+
+        let empty = script_row(&snapshot, "empty");
+        assert_eq!(empty.editor_kind, "none");
+        assert_eq!(empty.value, "");
+        assert!(!empty.editable);
+
+        let mixed = script_row(&snapshot, "mixed");
+        assert_eq!(mixed.editor_kind, "none");
+        assert_eq!(mixed.value, "1, two");
+        assert!(!mixed.editable);
+
+        let origin = script_row(&snapshot, "origin");
+        assert_eq!(origin.editor_kind, "none");
+        assert_eq!(origin.value, "{2 fields}");
+        assert!(!origin.editable);
+
+        // Every script row carries the script flag and never a stale "Script"
+        // placeholder once fields exist.
+        assert!(snapshot
+            .inspector_fields
+            .iter()
+            .filter(|field| field.group == "PlayerController")
+            .all(|field| field.is_script && field.name != "Script"));
+    }
+
+    #[test]
+    fn script_scalar_edits_round_trip_and_preserve_type() {
+        let (mut state, _) = scripted_state();
+
+        state
+            .set_selected_node_script_field("PlayerController", "enabled", "false")
+            .unwrap();
+        state
+            .set_selected_node_script_field("PlayerController", "lives", "5")
+            .unwrap();
+        state
+            .set_selected_node_script_field("PlayerController", "speed", "9.25")
+            .unwrap();
+        state
+            .set_selected_node_script_field("PlayerController", "title", "Champion")
+            .unwrap();
+
+        let table = state.to_node_file().unwrap().nodes[0]
+            .scripts
+            .get("PlayerController")
+            .and_then(toml::Value::as_table)
+            .cloned()
+            .unwrap();
+        assert_eq!(table.get("enabled"), Some(&toml::Value::Boolean(false)));
+        assert_eq!(table.get("lives"), Some(&toml::Value::Integer(5)));
+        assert_eq!(table.get("speed"), Some(&toml::Value::Float(9.25)));
+        assert_eq!(
+            table.get("title"),
+            Some(&toml::Value::String("Champion".to_string()))
+        );
+
+        assert!(state.snapshot().can_undo);
+        state.undo();
+        assert_eq!(
+            state.to_node_file().unwrap().nodes[0]
+                .scripts
+                .get("PlayerController")
+                .and_then(toml::Value::as_table)
+                .and_then(|table| table.get("title")),
+            Some(&toml::Value::String("Hero".to_string()))
+        );
+    }
+
+    #[test]
+    fn script_numeric_array_edits_preserve_element_type() {
+        let (mut state, _) = scripted_state();
+
+        state
+            .set_selected_node_script_field("PlayerController", "scores", "7, 8, 9")
+            .unwrap();
+        state
+            .set_selected_node_script_field("PlayerController", "weights", "0.25 0.75")
+            .unwrap();
+
+        let table = state.to_node_file().unwrap().nodes[0]
+            .scripts
+            .get("PlayerController")
+            .and_then(toml::Value::as_table)
+            .cloned()
+            .unwrap();
+        assert_eq!(
+            table.get("scores"),
+            Some(&toml::Value::Array(vec![
+                toml::Value::Integer(7),
+                toml::Value::Integer(8),
+                toml::Value::Integer(9),
+            ]))
+        );
+        assert_eq!(
+            table.get("weights"),
+            Some(&toml::Value::Array(vec![
+                toml::Value::Float(0.25),
+                toml::Value::Float(0.75),
+            ]))
+        );
+    }
+
+    #[test]
+    fn script_field_edit_to_current_value_is_noop() {
+        let (mut state, _) = scripted_state();
+
+        let result = state.set_selected_node_script_field("PlayerController", "lives", "3");
+
+        assert!(result.is_ok());
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn script_field_edit_rejects_invalid_input_without_mutating() {
+        let (mut state, _) = scripted_state();
+
+        let bad_bool = state.set_selected_node_script_field("PlayerController", "enabled", "yes");
+        assert!(matches!(
+            bad_bool,
+            Err(EditorStateError::InvalidScriptFieldValue { .. })
+        ));
+        let bad_int = state.set_selected_node_script_field("PlayerController", "lives", "abc");
+        assert!(matches!(
+            bad_int,
+            Err(EditorStateError::InvalidScriptFieldValue { .. })
+        ));
+        let bad_array = state.set_selected_node_script_field("PlayerController", "scores", "1, x");
+        assert!(matches!(
+            bad_array,
+            Err(EditorStateError::InvalidScriptFieldValue { .. })
+        ));
+        // Read-only kinds cannot be edited even with otherwise valid-looking text.
+        let read_only = state.set_selected_node_script_field("PlayerController", "tags", "c, d");
+        assert!(matches!(
+            read_only,
+            Err(EditorStateError::InvalidScriptFieldValue { .. })
+        ));
+        // An empty array is read-only too: the parser must agree with the
+        // renderer and not treat the vacuous "all integers" case as editable.
+        let empty_array = state.set_selected_node_script_field("PlayerController", "empty", "1, 2");
+        assert!(matches!(
+            empty_array,
+            Err(EditorStateError::InvalidScriptFieldValue { .. })
+        ));
+
+        assert!(!state.snapshot().can_undo);
+        let lives = script_row(&state.snapshot(), "lives").value.clone();
+        assert_eq!(lives, "3");
+    }
+
+    #[test]
+    fn script_field_edit_rejects_unknown_script_and_field() {
+        let (mut state, _) = scripted_state();
+
+        let unknown_script = state.set_selected_node_script_field("Missing", "lives", "1");
+        assert!(matches!(
+            unknown_script,
+            Err(EditorStateError::UnknownScript { script }) if script == "Missing"
+        ));
+
+        let unknown_field =
+            state.set_selected_node_script_field("PlayerController", "missing", "1");
+        assert!(matches!(
+            unknown_field,
+            Err(EditorStateError::UnknownScriptField { script, field })
+                if script == "PlayerController" && field == "missing"
+        ));
+    }
+
+    #[test]
+    fn script_field_edit_without_selection_warns() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+
+        let result = state.set_selected_node_script_field("PlayerController", "lives", "1");
+
+        assert!(matches!(result, Err(EditorStateError::NoSelectedNode)));
+        assert!(state.snapshot().console_entries.iter().any(|entry| entry
+            .message
+            .contains("Select a node before editing scripts.")));
     }
 
     #[test]
