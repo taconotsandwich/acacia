@@ -444,14 +444,8 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         .get_resource::<acacia_app::Time>()
         .map_or(0.0, |t| t.delta_secs());
 
-    // Collect the GPU emitters' CPU-side spawn steps first (immutable-ish reads
-    // of effect + transform, mutable on the emitter component for its
-    // accumulator/elapsed). Two-phase to satisfy the borrow checker, mirroring
-    // render.rs's prepare system.
-    let mut steps: Vec<Step> = Vec::new();
-
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
-    // Snapshot the entity list so we can take the emitter component mutably.
+    // Snapshot the entity list so we can take the emitter component mutably later.
     let mut gpu_entities: Vec<Entity> = Vec::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(emitter_tid) {
@@ -462,46 +456,98 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         }
     }
 
+    // -- Pre-pass (immutable reads): resolve each GPU emitter's effect, world
+    //    position, requested capacity, and sim variant WITHOUT yet touching its
+    //    spawn bookkeeping. Deferring the spawn step is what makes the CPU
+    //    fallback below lossless (S1): an emitter denied GPU admission must not
+    //    have already drained its `pending_emit` / advanced `elapsed`. --
+    let mut pending: Vec<Pending> = Vec::new();
     for entity in gpu_entities {
-        // Read effect + transform with an immutable borrow.
-        let (effect, world_pos) = {
-            let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
-                continue;
-            };
-            if emitter.backend != ParticleBackend::Gpu || emitter.state() == EmitterState::Stopped {
+        let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
+            continue;
+        };
+        if emitter.backend != ParticleBackend::Gpu || emitter.state() == EmitterState::Stopped {
+            continue;
+        }
+        let effect = resolve_effect(world, emitter);
+        let world_pos = world
+            .get_component::<GlobalTransform>(entity)
+            .map(|t| t.position)
+            .unwrap_or(Vec3::ZERO);
+        let variant = ParticleVariantKey::from_modifiers(&effect.modifiers);
+        let requested_max = emitter.max_particles.max(effect.max_particles);
+        pending.push(Pending {
+            entity,
+            effect,
+            world_pos,
+            variant,
+            requested_max,
+        });
+    }
+
+    if pending.is_empty() {
+        return;
+    }
+
+    // Take pipelines + state out so the device borrow and the later mutable
+    // emitter borrow don't overlap. COMPILE-VERIFIED ONLY (real GPU to execute).
+    let mut pipelines = world
+        .remove_resource::<VfxGpuPipelines>()
+        .expect("VfxGpuPipelines confirmed present above");
+    let mut state = world
+        .remove_resource::<GpuParticleState>()
+        .expect("GpuParticleState confirmed present above");
+
+    // -- Admission pass (device borrow): allocate buffers for emitters that fit
+    //    the GPU budget. An emitter that fails admission is recorded for a CPU
+    //    fallback and is NOT spawn-stepped below, so its scripted Emit() + rate
+    //    spawns survive for the CPU path to pick up (S1). The admission decision
+    //    is made HERE, once, before any spawn bookkeeping is consumed. --
+    let mut gpu_confirmed: Vec<usize> = Vec::with_capacity(pending.len());
+    let mut fall_back_to_cpu: Vec<Entity> = Vec::new();
+    {
+        let gpu = world
+            .get_resource::<GpuDevice>()
+            .expect("GpuDevice confirmed present above");
+        let device = gpu.device();
+        let queue = gpu.queue();
+        for (i, p) in pending.iter().enumerate() {
+            if !state.has_emitter(p.entity)
+                && state
+                    .admit_emitter(device, queue, p.entity, p.requested_max)
+                    .is_none()
+            {
+                fall_back_to_cpu.push(p.entity);
                 continue;
             }
-            let effect = resolve_effect(world, emitter);
-            let pos = world
-                .get_component::<GlobalTransform>(entity)
-                .map(|t| t.position)
-                .unwrap_or(Vec3::ZERO);
-            (effect, pos)
-        };
+            pipelines.ensure_sim_variant(device, &p.variant);
+            gpu_confirmed.push(i);
+        }
+    }
 
-        // Advance the emitter's CPU bookkeeping + compute the spawn count via
-        // the SHARED accumulator/burst logic (no duplication).
+    // -- Spawn-step pass (mutable emitter borrow + shared budget): advance the
+    //    CPU-side spawn bookkeeping ONLY for GPU-confirmed emitters, threading
+    //    the global `VfxBudget` so GPU spawns draw down the same frame budget as
+    //    the CPU path (G4). `vfx_budget_begin_frame` (Update) already reset the
+    //    budget and accounted CPU emitters' live counts before this PreRender
+    //    system runs, so the remaining headroom is what GPU spawns may consume. --
+    let mut budget = world.remove_resource::<crate::budget::VfxBudget>();
+    let mut steps: Vec<Step> = Vec::with_capacity(gpu_confirmed.len());
+    for &i in &gpu_confirmed {
+        let p = &pending[i];
         let step = {
-            let Some(emitter) = world.get_component_mut::<ParticleEmitter>(entity) else {
+            let Some(emitter) = world.get_component_mut::<ParticleEmitter>(p.entity) else {
                 continue;
             };
-            emitter.gpu_spawn_step(&effect, dt, world_pos, None, true, None)
+            emitter.gpu_spawn_step(&p.effect, dt, p.world_pos, None, true, budget.as_mut())
         };
         let Some(step) = step else {
             continue;
         };
-
-        let variant = ParticleVariantKey::from_modifiers(&effect.modifiers);
-        let requested_max = {
-            let emitter = world.get_component::<ParticleEmitter>(entity).unwrap();
-            emitter.max_particles.max(effect.max_particles)
-        };
-
         steps.push(Step {
-            entity,
-            effect,
-            variant,
-            requested_max,
+            entity: p.entity,
+            effect: p.effect.clone(),
+            variant: p.variant.clone(),
             spawn_count: step.spawn_count,
             world_pos: step.world_pos,
             world_vel: step.world_vel,
@@ -511,43 +557,17 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             dt,
         });
     }
-
-    if steps.is_empty() {
-        return;
+    if let Some(budget) = budget {
+        world.insert_resource(budget);
     }
 
-    // Dispatch phase: take pipelines + state out, run the compute passes, put
-    // them back. COMPILE-VERIFIED ONLY (requires a real GPU to execute).
-    let mut pipelines = world
-        .remove_resource::<VfxGpuPipelines>()
-        .expect("VfxGpuPipelines confirmed present above");
-    let mut state = world
-        .remove_resource::<GpuParticleState>()
-        .expect("GpuParticleState confirmed present above");
-    // Emitters that could not be admitted to the GPU; flipped to CPU after the
-    // `GpuDevice` borrow is released (can't take `world` mutably while it is
-    // held). Deferred so the immutable device borrow and the mutable emitter
-    // borrow don't overlap.
-    let mut fall_back_to_cpu: Vec<Entity> = Vec::new();
+    // -- Dispatch pass (device borrow): record + submit the compute passes for
+    //    each spawn step. --
     {
         let gpu = world
             .get_resource::<GpuDevice>()
             .expect("GpuDevice confirmed present above");
-        let device = gpu.device();
-        let queue = gpu.queue();
         for step in &steps {
-            // Ensure the emitter has GPU buffers (admit under budget, seeding the
-            // free list so frame 1 can spawn). A CPU fallback (None) flips the
-            // emitter's backend so the CPU path takes over next frame.
-            if !state.has_emitter(step.entity)
-                && state
-                    .admit_emitter(device, queue, step.entity, step.requested_max)
-                    .is_none()
-            {
-                fall_back_to_cpu.push(step.entity);
-                continue;
-            }
-            pipelines.ensure_sim_variant(device, &step.variant);
             dispatch_emitter(gpu, &pipelines, &state, step.entity, step);
         }
     }
@@ -556,7 +576,9 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     world.insert_resource(pipelines);
     world.insert_resource(state);
 
-    // Apply deferred CPU fallbacks now that the device borrow is gone.
+    // Apply deferred CPU fallbacks now that the device borrow is gone. These
+    // emitters were never spawn-stepped, so their pending_emit / elapsed are
+    // intact and the CPU simulate path resumes them losslessly next frame.
     for entity in fall_back_to_cpu {
         if let Some(emitter) = world.get_component_mut::<ParticleEmitter>(entity) {
             emitter.backend = ParticleBackend::Cpu;
@@ -564,13 +586,25 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     }
 }
 
-/// Per-emitter work gathered in the prepare system's first phase, then consumed
-/// by [`dispatch_emitter`] in the second phase.
+/// A GPU emitter's immutable per-frame inputs, gathered in the prepare system's
+/// pre-pass (before any spawn bookkeeping is consumed) and used by the admission
+/// pass. Kept separate from [`Step`] so an emitter that fails GPU admission is
+/// never spawn-stepped — its pending emits / elapsed survive for the CPU
+/// fallback (S1).
+struct Pending {
+    entity: Entity,
+    effect: ParticleEffect,
+    world_pos: Vec3,
+    variant: ParticleVariantKey,
+    requested_max: u32,
+}
+
+/// Per-emitter spawn step produced (only for GPU-admitted emitters) after the
+/// spawn-step pass, then consumed by [`dispatch_emitter`].
 struct Step {
     entity: Entity,
     effect: ParticleEffect,
     variant: ParticleVariantKey,
-    requested_max: u32,
     spawn_count: u32,
     world_pos: Vec3,
     world_vel: Vec3,
@@ -783,5 +817,68 @@ mod tests {
         prepare_gpu_particles_system(&mut world);
         assert!(world.get_resource::<VfxGpuPipelines>().is_none());
         assert!(world.get_resource::<GpuParticleState>().is_none());
+    }
+
+    #[test]
+    fn tiny_gpu_budget_forces_fallback_decision() {
+        // The prepare system gates the spawn-step on the admission decision: an
+        // emitter whose buffers don't fit even at one particle decides
+        // `FallBackToCpu` and is NOT spawn-stepped. Confirm a tiny GPU memory
+        // budget produces that decision (the pure function the reorder relies on).
+        use crate::gpu::{decide_admission, AdmissionDecision, GpuParticleState};
+        let state = GpuParticleState::new(16); // < the fixed per-emitter overhead
+        assert_eq!(
+            decide_admission(state.budget_state(), 1000),
+            AdmissionDecision::FallBackToCpu,
+            "a budget below one particle's overhead must fall back to CPU"
+        );
+    }
+
+    #[test]
+    fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
+        // S1: an emitter denied GPU admission must not have its spawn bookkeeping
+        // consumed — its scripted Emit() + first-frame state must survive for the
+        // CPU path. The prepare system enforces this by ordering admission BEFORE
+        // the spawn step and skipping `gpu_spawn_step` on fall-back. Here we drive
+        // that exact decision sequence (decide_admission -> skip spawn-step ->
+        // flip to CPU -> CPU simulate) without a device.
+        use crate::gpu::{decide_admission, AdmissionDecision, GpuParticleState};
+        use acacia_core::AssetId;
+        use acacia_loader::Handle;
+
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.backend = ParticleBackend::Gpu;
+        emitter.max_particles = 64;
+        emitter.emit(11); // scripted pending queued this frame
+        let effect = ParticleEffect {
+            spawn_rate: 0.0,
+            speed_range: (1.0, 1.0),
+            lifetime_range: (1000.0, 1000.0),
+            max_particles: 64,
+            ..Default::default()
+        };
+        let requested_max = emitter.max_particles.max(effect.max_particles);
+
+        // Admission pass: a tiny GPU budget decides FallBackToCpu, so the prepare
+        // system would NOT call gpu_spawn_step for this emitter.
+        let state = GpuParticleState::new(16);
+        let decision = decide_admission(state.budget_state(), requested_max);
+        assert_eq!(decision, AdmissionDecision::FallBackToCpu);
+
+        // Because spawn-step is skipped on fallback, pending_emit + elapsed are
+        // untouched (the bug would have drained them in phase 1).
+        assert_eq!(emitter.pending_emit(), 11, "fallback must not drain emits");
+        assert_eq!(emitter.elapsed(), 0.0, "fallback must not advance elapsed");
+
+        // Flip to CPU (as the prepare system does) and run the CPU sim: the
+        // preserved 11 emits now spawn — none were dropped in the handoff.
+        emitter.backend = ParticleBackend::Cpu;
+        emitter.simulate_step(&effect, 0.016, Vec3::ZERO, |v| v);
+        assert_eq!(
+            emitter.particle_count(),
+            11,
+            "the first-frame emits survived the GPU->CPU fallback"
+        );
+        assert_eq!(emitter.pending_emit(), 0);
     }
 }

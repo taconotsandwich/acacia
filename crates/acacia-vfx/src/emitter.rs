@@ -507,6 +507,29 @@ macro_rules! define_emitter {
                     return None;
                 }
 
+                // Sanitize dt exactly like the CPU sim (`simulate_emitter`):
+                // `Time::delta_secs()` is neither finite-guaranteed nor
+                // upper-bounded, so drop non-finite deltas to 0 and clamp the
+                // rest to `[0, MAX_DELTA_SECS]`, then SKIP the whole step when
+                // nothing advances. Skipping `dt <= 0.0` also makes the engine's
+                // dt==0 first frame a no-op, so `elapsed_prev == 0.0` (the
+                // burst-start signal) is true only on the first frame that
+                // actually advances time — a `time:0` burst fires exactly once
+                // across the dt==0 first frame + the following real frame (the
+                // GPU analogue of the CPU `at_emission_start` fix; the CPU keys
+                // off its empty buffer, which the CPU can't read for GPU slots).
+                let dt = if dt.is_finite() {
+                    dt.clamp(0.0, crate::simulate::MAX_DELTA_SECS)
+                } else {
+                    0.0
+                };
+                if dt <= 0.0 {
+                    // No time passes: keep last_world_pos current (no velocity
+                    // spike next real step) and emit nothing this frame.
+                    self.last_world_pos = Some(world_pos);
+                    return None;
+                }
+
                 let elapsed_prev = self.elapsed;
                 self.elapsed += dt;
                 let elapsed_now = self.elapsed;
@@ -937,5 +960,102 @@ mod tests {
             .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, false, None)
             .is_none());
         assert_eq!(emitter.elapsed(), 0.0);
+    }
+
+    #[test]
+    fn gpu_spawn_step_time_zero_burst_fires_once_across_zero_dt_first_frame() {
+        // Regression (GPU-side S3): the engine delivers dt == 0 on the very first
+        // frame, so `elapsed` stays 0 across the first two steps. A one-shot
+        // `time: 0` burst must fire exactly N total (not 2N): the dt==0 first
+        // frame is SKIPPED (no spawn), and the following real frame fires it once.
+        const N: u32 = 50;
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        let mut effect = gpu_point_effect(0.0); // no continuous rate
+        effect.bursts = vec![crate::effect::Burst {
+            time: 0.0,
+            count: N,
+            cycles: 0,
+            interval: 0.0,
+        }];
+
+        // First frame: dt == 0 (the real first-frame delta). Skipped entirely:
+        // no step yielded, nothing spawned, elapsed untouched.
+        assert!(
+            emitter
+                .gpu_spawn_step(&effect, 0.0, Vec3::ZERO, None, true, None)
+                .is_none(),
+            "dt==0 first frame must be skipped (no spawn)"
+        );
+        assert_eq!(
+            emitter.elapsed(),
+            0.0,
+            "skipped dt==0 must not advance elapsed"
+        );
+
+        // Second frame: dt > 0, elapsed still 0 going in -> the burst fires once.
+        let step = emitter
+            .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
+            .expect("first advancing frame yields a step");
+        assert_eq!(step.spawn_count, N, "time:0 burst must fire exactly once");
+
+        // Third frame: elapsed > 0 now, the one-shot burst never re-fires.
+        let step3 = emitter
+            .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
+            .expect("step");
+        assert_eq!(step3.spawn_count, 0, "one-shot burst must not re-fire");
+    }
+
+    #[test]
+    fn gpu_spawn_step_skips_non_positive_dt_preserving_state() {
+        // dt <= 0 (and non-finite) is skipped without draining pending or
+        // advancing elapsed/accumulator — mirrors the CPU sim's dt guard.
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        emitter.emit(9); // scripted pending must survive a skipped step
+        let effect = gpu_point_effect(1000.0); // would spawn ~16 at dt 0.016
+
+        for bad in [0.0_f32, -0.5, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(
+                emitter
+                    .gpu_spawn_step(&effect, bad, Vec3::ZERO, None, true, None)
+                    .is_none(),
+                "dt = {bad} must skip (no step)"
+            );
+            assert_eq!(
+                emitter.elapsed(),
+                0.0,
+                "elapsed must be untouched (dt={bad})"
+            );
+            assert_eq!(
+                emitter.pending_emit(),
+                9,
+                "pending_emit must survive a skipped step (dt={bad})"
+            );
+        }
+
+        // The first real step then spawns the rate (16) + the preserved pending (9).
+        let step = emitter
+            .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
+            .expect("real step yields work");
+        assert_eq!(step.spawn_count, 16 + 9);
+        assert_eq!(emitter.pending_emit(), 0);
+    }
+
+    #[test]
+    fn gpu_spawn_step_clamps_huge_dt() {
+        // A huge dt (post-hitch) is clamped to MAX_DELTA_SECS so elapsed advances
+        // by at most the cap, not the raw delta.
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        emitter.backend = ParticleBackend::Gpu;
+        let effect = gpu_point_effect(0.0);
+        let step = emitter
+            .gpu_spawn_step(&effect, 1000.0, Vec3::ZERO, None, true, None)
+            .expect("step");
+        assert_eq!(step.elapsed, crate::simulate::MAX_DELTA_SECS);
+        assert_eq!(emitter.elapsed(), crate::simulate::MAX_DELTA_SECS);
     }
 }

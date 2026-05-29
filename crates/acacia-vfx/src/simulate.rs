@@ -56,7 +56,12 @@ use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTr
 /// motion at once. We clamp to 1 s — the same cap the previous prototype
 /// (`ParticleSystem::update`) used — which keeps a recovered hitch to at most
 /// one second of catch-up rather than an unbounded jump.
-const MAX_DELTA_SECS: f32 = 1.0;
+///
+/// `pub(crate)` so the GPU spawn path (`ParticleEmitter::gpu_spawn_step`) applies
+/// the same finite-check + clamp + skip-on-`dt<=0` guard, keeping the GPU spawn
+/// timeline identical to the CPU one (and making the first dt==0 frame a no-op so
+/// a `time:0` burst fires exactly once).
+pub(crate) const MAX_DELTA_SECS: f32 = 1.0;
 
 /// All the runtime state a single emitter needs simulated for one step.
 ///
