@@ -64,7 +64,9 @@ pub use pipeline_cache::{
     ComputePipelineDescriptor, FragmentState, PipelineCache, RenderPipelineDescriptor, VertexState,
 };
 pub use plugin::GpuPlugin;
-pub use readback::{ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus};
+pub use readback::{
+    read_texture_rgba8, ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus,
+};
 pub use render_texture::{
     RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget,
 };

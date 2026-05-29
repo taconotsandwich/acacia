@@ -171,6 +171,88 @@ fn align_copy_size(size: u64) -> u64 {
     (size + 3) & !3
 }
 
+/// Synchronously read back an RGBA8 texture into a tightly packed CPU buffer.
+///
+/// Copies `texture` (mip 0, origin 0, 2D) into a staging buffer with
+/// 256-byte-aligned rows as required by `copy_texture_to_buffer`, maps the
+/// staging buffer, and strips the per-row padding into a `Vec<u8>` of exactly
+/// `width * height * 4` bytes (row-major, 4 bytes per pixel).
+///
+/// This blocks the calling thread until the copy completes
+/// (`Maintain::Wait`). The texture must have been created with
+/// `TextureUsages::COPY_SRC`. Format is assumed to be a 4-byte-per-texel RGBA8
+/// variant.
+pub fn read_texture_rgba8(
+    gpu: &GpuDevice,
+    texture: &wgpu::Texture,
+    width: u32,
+    height: u32,
+) -> Vec<u8> {
+    const BYTES_PER_PIXEL: u32 = 4;
+    const ALIGN: u32 = 256;
+
+    let unpadded_bytes_per_row = width * BYTES_PER_PIXEL;
+    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(ALIGN) * ALIGN;
+
+    let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("read_texture_rgba8"),
+        size: (padded_bytes_per_row * height) as u64,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    let mut encoder = gpu
+        .device()
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("read_texture_rgba8"),
+        });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded_bytes_per_row),
+                rows_per_image: Some(height),
+            },
+        },
+        wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+    );
+    gpu.submit(encoder.finish());
+
+    let slice = staging.slice(..);
+    let (sender, receiver) = mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = sender.send(result);
+    });
+    gpu.device().poll(wgpu::Maintain::Wait);
+    receiver
+        .recv()
+        .expect("readback channel disconnected")
+        .expect("texture readback map failed");
+
+    let mapped = slice.get_mapped_range();
+    let mut out = Vec::with_capacity((unpadded_bytes_per_row * height) as usize);
+    for row in 0..height as usize {
+        let start = row * padded_bytes_per_row as usize;
+        let end = start + unpadded_bytes_per_row as usize;
+        out.extend_from_slice(&mapped[start..end]);
+    }
+    drop(mapped);
+    staging.unmap();
+
+    out
+}
+
 impl Default for ReadbackRegistry {
     fn default() -> Self {
         Self::new()
