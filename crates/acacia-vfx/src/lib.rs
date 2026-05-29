@@ -37,8 +37,8 @@ pub use events::{
     CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent, ParticleDeathEvent,
 };
 pub use gpu::{
-    dispatch_size, AdmissionDecision, BudgetState, BufferPool, GpuParticleState, ParticleGpu,
-    ParticleGpuBuffers, ParticleVariantKey, ShapeKind, SimParams, WORKGROUP_SIZE,
+    dispatch_size, AdmissionDecision, BudgetState, BufferPool, GpuParticleState, MeshGpuBuffer,
+    ParticleGpu, ParticleGpuBuffers, ParticleVariantKey, ShapeKind, SimParams, WORKGROUP_SIZE,
 };
 pub use instance::{
     build_instances, pack_color, uv_rect_for_frame, ParticleInstance3D, DEFAULT_PARTICLE_COLOR,
@@ -58,7 +58,9 @@ pub use render::{
 };
 pub use render_gpu::{VfxGpuBillboardPipeline, VfxGpuPipelines, VfxGpuRenderFeature};
 pub use rng::Rng;
-pub use shape::{EmitterShape2D, EmitterShape3D, MeshSampleData};
+pub use shape::{
+    EmitterShape2D, EmitterShape3D, MeshSampleData, MeshTriangleGpu, MESH_TRIANGLE_GPU_STRIDE,
+};
 pub use simulate::{
     particle_simulate_2d, particle_simulate_3d, simulate_emitter, vfx_budget_begin_frame,
 };

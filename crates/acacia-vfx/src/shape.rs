@@ -15,6 +15,7 @@
 
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
+use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
 
 use crate::rng::Rng;
@@ -123,6 +124,48 @@ struct SampleTriangle {
     cumulative_area: f32,
 }
 
+/// One triangle packed for the GPU spawn kernel's mesh-surface sampler.
+///
+/// Mirrors `MeshTriangle` in `shaders/vfx/particle_spawn.wgsl` byte-for-byte (96
+/// bytes, six `vec4` lanes). Each `vec4` carries one `vec3` payload plus a scalar
+/// tail; the `.w` of the first lane holds the running [`cumulative_area`] so the
+/// kernel can binary-search a single storage buffer for the area-weighted
+/// triangle. All three vertex positions AND all three vertex normals are stored
+/// so the GPU reproduces the CPU's barycentric position + interpolated-normal
+/// formula exactly (not just a face normal): authored per-vertex normals are
+/// honored, and a mesh without normals stores the face normal triplicated (the
+/// CPU `SampleTriangle::normals` convention), so the interpolation collapses to
+/// the face normal as the CPU does.
+///
+/// `cumulative_area` is the inclusive prefix sum of triangle area up to and
+/// including this triangle (identical to the CPU [`SampleTriangle::cumulative_area`]).
+///
+/// [`cumulative_area`]: MeshTriangleGpu::p0_area
+#[repr(C, align(16))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub struct MeshTriangleGpu {
+    /// `xyz` = vertex 0 position; `w` = cumulative area through this triangle.
+    pub p0_area: [f32; 4],
+    /// `xyz` = vertex 1 position; `w` = padding.
+    pub p1: [f32; 4],
+    /// `xyz` = vertex 2 position; `w` = padding.
+    pub p2: [f32; 4],
+    /// `xyz` = vertex 0 normal; `w` = padding.
+    pub n0: [f32; 4],
+    /// `xyz` = vertex 1 normal; `w` = padding.
+    pub n1: [f32; 4],
+    /// `xyz` = vertex 2 normal; `w` = padding.
+    pub n2: [f32; 4],
+}
+
+/// Stride of one [`MeshTriangleGpu`] in bytes (must match the WGSL struct).
+pub const MESH_TRIANGLE_GPU_STRIDE: u64 = std::mem::size_of::<MeshTriangleGpu>() as u64;
+
+const _: () = assert!(
+    MESH_TRIANGLE_GPU_STRIDE == 96,
+    "MeshTriangleGpu must be 96 bytes to match the WGSL MeshTriangle struct"
+);
+
 /// Precomputed mesh data for area-weighted surface sampling.
 ///
 /// Build once per mesh with [`MeshSampleData::from_mesh`] and reuse across many
@@ -215,6 +258,38 @@ impl MeshSampleData {
     /// Number of usable (positive-area) triangles.
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
+    }
+
+    /// Total surface area (== the last triangle's cumulative area). The GPU spawn
+    /// kernel draws a uniform `u in [0, total_area)` and binary-searches the
+    /// per-triangle cumulative areas, exactly like the CPU [`sample`](Self::sample).
+    pub fn total_area(&self) -> f32 {
+        self.total_area
+    }
+
+    /// Pack the triangle list into the GPU storage-buffer layout
+    /// ([`MeshTriangleGpu`]): one record per triangle carrying its three vertex
+    /// positions, three vertex normals, and the inclusive cumulative-area prefix
+    /// sum. This is the single storage buffer the spawn pass binds for a
+    /// mesh-surface emitter (keeping the pass within the 4-storage-buffer cap);
+    /// upload it once per unique mesh and cache it.
+    pub fn gpu_triangles(&self) -> Vec<MeshTriangleGpu> {
+        self.triangles
+            .iter()
+            .map(|t| MeshTriangleGpu {
+                p0_area: [
+                    t.positions[0].x,
+                    t.positions[0].y,
+                    t.positions[0].z,
+                    t.cumulative_area,
+                ],
+                p1: [t.positions[1].x, t.positions[1].y, t.positions[1].z, 0.0],
+                p2: [t.positions[2].x, t.positions[2].y, t.positions[2].z, 0.0],
+                n0: [t.normals[0].x, t.normals[0].y, t.normals[0].z, 0.0],
+                n1: [t.normals[1].x, t.normals[1].y, t.normals[1].z, 0.0],
+                n2: [t.normals[2].x, t.normals[2].y, t.normals[2].z, 0.0],
+            })
+            .collect()
     }
 
     /// Sample a `(position, unit_normal)` pair on the mesh surface.
@@ -477,6 +552,81 @@ mod tests {
             // Normal is +Y.
             assert!(dir.abs_diff_eq(Vec3::Y, 1e-4));
         }
+    }
+
+    #[test]
+    fn gpu_triangles_pack_matches_cpu_sample_data() {
+        // The packed GPU records must carry the SAME positions, normals, and
+        // (monotonic) cumulative areas the CPU sampler uses, so the GPU kernel's
+        // binary search + barycentric interpolation reproduce the CPU result.
+        let mesh = quad_mesh();
+        let data = MeshSampleData::from_mesh(&mesh).expect("two triangles");
+        let tris = data.gpu_triangles();
+        assert_eq!(tris.len(), data.triangle_count());
+        assert_eq!(tris.len(), 2);
+
+        // Stride must match the WGSL struct (six vec4 lanes = 96 bytes).
+        assert_eq!(MESH_TRIANGLE_GPU_STRIDE, 96);
+        assert_eq!(std::mem::size_of::<MeshTriangleGpu>(), 96);
+
+        // Cumulative area is a non-decreasing prefix sum; the last entry equals
+        // the reported total area (the value the kernel reads as `total_area`).
+        let mut prev = 0.0_f32;
+        for t in &tris {
+            let cum = t.p0_area[3];
+            assert!(cum >= prev, "cumulative area must be non-decreasing");
+            prev = cum;
+        }
+        assert!((tris.last().unwrap().p0_area[3] - data.total_area()).abs() < 1e-6);
+        // The unit quad has area 1.0 (two 0.5-area triangles).
+        assert!((data.total_area() - 1.0).abs() < 1e-6);
+
+        // Every packed vertex lies on the quad (y == 0, x/z in [0, 1]) and every
+        // normal is +Y (the quad's authored normal).
+        for t in &tris {
+            for p in [t.p0_area, t.p1, t.p2] {
+                assert!(p[1].abs() < 1e-6, "vertex y must be 0 on the quad");
+                assert!((0.0..=1.0).contains(&p[0]));
+                assert!((0.0..=1.0).contains(&p[2]));
+            }
+            for n in [t.n0, t.n1, t.n2] {
+                assert!((n[0]).abs() < 1e-6 && (n[1] - 1.0).abs() < 1e-6 && (n[2]).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn gpu_triangles_without_normals_use_face_normal() {
+        // A mesh with no normals: the CPU triplicates the face normal across the
+        // three vertices, so the packed normals are all the face normal and the
+        // GPU's interpolated normal collapses to it (matching the CPU).
+        let mesh = Mesh {
+            positions: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 2.0]],
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: vec![0, 1, 2],
+            bounds: BoundingBox {
+                min: [0.0, 0.0, 0.0],
+                max: [2.0, 0.0, 2.0],
+            },
+            vertex_format: VertexFormat::Position,
+        };
+        let data = MeshSampleData::from_mesh(&mesh).expect("one triangle");
+        let tris = data.gpu_triangles();
+        assert_eq!(tris.len(), 1);
+        // Face normal of a CCW triangle in the XZ plane (edge0 x edge1 = (2,0,0) x
+        // (0,0,2) = (0, -4, 0)) normalizes to -Y; all three packed normals match.
+        let n0 = [tris[0].n0[0], tris[0].n0[1], tris[0].n0[2]];
+        for n in [tris[0].n0, tris[0].n1, tris[0].n2] {
+            assert!((n[0] - n0[0]).abs() < 1e-6);
+            assert!((n[1] - n0[1]).abs() < 1e-6);
+            assert!((n[2] - n0[2]).abs() < 1e-6);
+        }
+        let nlen = (n0[0] * n0[0] + n0[1] * n0[1] + n0[2] * n0[2]).sqrt();
+        assert!((nlen - 1.0).abs() < 1e-5, "face normal must be unit length");
     }
 
     #[test]

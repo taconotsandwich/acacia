@@ -83,18 +83,21 @@ struct SimParams {
     // .x = half_angle, .y = base radius; Box uses .xyz = half_extents. The vec4 is
     // 16-byte aligned, so it lands at offset 112 (the scalar run above ends there).
     shape_params: vec4<f32>,
-    // Which analytic emitter shape to sample (matches `ShapeKind` in gpu/mod.rs):
-    //   0 = Point, 1 = Sphere, 2 = Hemisphere, 3 = Cone, 4 = Box.
-    // MeshSurface is not a kind here; it maps to Point until mesh upload lands.
+    // Which emitter shape to sample (matches `ShapeKind` in gpu/mod.rs):
+    //   0 = Point, 1 = Sphere, 2 = Hemisphere, 3 = Cone, 4 = Box, 5 = MeshSurface.
     shape_kind: u32,
+    // Triangle count of the bound mesh-triangle storage buffer (the upper bound
+    // for the MeshSurface cumulative-area binary search). 0 for every other shape
+    // (a 1-element dummy buffer is still bound so the layout is uniform, but the
+    // kernel never reads it). Offset 132.
+    mesh_triangle_count: u32,
     // Padding to round the struct to a 16-byte multiple (uniform alignment),
-    // mirroring `SimParams::_pad_shape` on the Rust side. These MUST be three
-    // separate scalars (4-byte aligned, offsets 132/136/140): a `vec3<u32>` would
-    // be 16-byte aligned and naga would push it to offset 144, inflating the
-    // struct to 160 and diverging from the packed Rust `[u32; 3]` layout.
+    // mirroring `SimParams::_pad_shape` on the Rust side. These MUST be separate
+    // scalars (4-byte aligned, offsets 136/140): a `vec2<u32>`/`vec3<u32>` would
+    // re-align and naga would inflate the struct past 144, diverging from the
+    // packed Rust layout.
     _pad_shape_0: u32,
     _pad_shape_1: u32,
-    _pad_shape_2: u32,
 };
 
 // Hash-based RNG (matches the spirit of the CPU `rng` module: deterministic,

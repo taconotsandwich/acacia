@@ -54,7 +54,7 @@ use acacia_render::{Camera, Projection};
 use acacia_vfx::gpu::PARTICLE_ALIVE;
 use acacia_vfx::render::{build_view_uniform, VfxViewUniform};
 use acacia_vfx::{
-    BufferPool, ParticleGpu, ParticleGpuBuffers, ParticleVariantKey, SimParams,
+    BufferPool, MeshTriangleGpu, ParticleGpu, ParticleGpuBuffers, ParticleVariantKey, SimParams,
     VfxGpuBillboardPipeline, VfxGpuPipelines,
 };
 use glam::{Quat, Vec3};
@@ -260,6 +260,13 @@ fn run_frame(
     let sim_pipeline = pipelines
         .sim_pipeline(&ParticleVariantKey::default())
         .expect("base sim variant built by VfxGpuPipelines::new");
+    // Non-MeshSurface emitter: bind a 1-element dummy mesh buffer (the kernel
+    // never reads it since mesh_triangle_count == 0).
+    let mesh = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("test.gpu_bb.mesh_triangles.dummy"),
+        contents: bytemuck::bytes_of(&MeshTriangleGpu::default()),
+        usage: wgpu::BufferUsages::STORAGE,
+    });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("test.gpu_bb.compute_encoder"),
     });
@@ -268,6 +275,7 @@ fn run_frame(
         &mut encoder,
         buffers,
         &params_buf,
+        &mesh,
         sim_pipeline,
         params.spawn_count,
         params.capacity,

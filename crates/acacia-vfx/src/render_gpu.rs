@@ -33,18 +33,19 @@
 use std::collections::HashMap;
 
 use acacia_app::App;
-use acacia_core::{ComponentTypeId, Entity, Resource};
+use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform, Phase};
 use acacia_gpu::GpuDevice;
-use acacia_loader::AssetServer;
+use acacia_loader::{AssetServer, HandleState};
+use acacia_mesh::Mesh;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec3;
 use wgpu::util::DeviceExt;
 
-use crate::effect::ParticleEffect;
+use crate::effect::{EmitterShapeDesc, ParticleEffect};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::gpu::variant::WORKGROUP_SIZE;
 use crate::gpu::{
@@ -55,6 +56,7 @@ use crate::render::{
     billboard_color_format, quad_vertex_buffer_layout, VfxBillboardTarget, VfxViewBuffer,
     UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, VFX_COLOR_TARGET, VFX_DEPTH_TARGET,
 };
+use crate::shape::MeshSampleData;
 
 // ---------------------------------------------------------------------------
 // Cached compute pipelines (one per stage; sim is variant-keyed)
@@ -77,7 +79,9 @@ pub struct VfxGpuPipelines {
     /// `instance_count` (the atomic alive counter) + sets the fixed draw fields
     /// before the per-slot append.
     pub compact_reset_pipeline: wgpu::ComputePipeline,
-    /// Spawn bind-group layout (uniform, particles, dead_indices).
+    /// Spawn bind-group layout (uniform, particles, dead_indices, mesh_triangles)
+    /// — 3 storage buffers, within the downlevel
+    /// `maxStorageBuffersPerShaderStage = 4` cap.
     pub spawn_layout: wgpu::BindGroupLayout,
     /// Simulate bind-group layout (uniform, particles).
     pub sim_layout: wgpu::BindGroupLayout,
@@ -203,6 +207,12 @@ impl VfxGpuPipelines {
     ///
     /// COMPILE-VERIFIED ONLY in production (needs a device to execute);
     /// HARDWARE-VERIFIED by the multi-frame test on a real adapter.
+    /// `mesh_triangles` is the read-only mesh-surface triangle buffer bound at
+    /// `@group(0) @binding(3)` of the spawn kernel. For a `MeshSurface` emitter it
+    /// is the cached packed [`MeshTriangleGpu`](crate::shape::MeshTriangleGpu)
+    /// buffer for that mesh; for every other shape it is a 1-element dummy (the
+    /// kernel never reads it when `params.mesh_triangle_count == 0`). Binding it
+    /// unconditionally keeps the spawn bind-group LAYOUT uniform across shapes.
     #[allow(clippy::too_many_arguments)]
     pub fn record_emitter_frame(
         &self,
@@ -210,6 +220,7 @@ impl VfxGpuPipelines {
         encoder: &mut wgpu::CommandEncoder,
         buffers: &crate::gpu::ParticleGpuBuffers,
         params_buffer: &wgpu::Buffer,
+        mesh_triangles: &wgpu::Buffer,
         sim_pipeline: &wgpu::ComputePipeline,
         spawn_count: u32,
         capacity: u32,
@@ -229,6 +240,7 @@ impl VfxGpuPipelines {
                 bind(0, params_buffer),
                 bind(1, &particle_buffer),
                 bind(2, &buffers.dead_indices),
+                bind(3, mesh_triangles),
             ],
         });
         let sim_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -361,12 +373,18 @@ fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 }
 
 fn spawn_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    // Three storage buffers (particles, dead_indices, mesh_triangles) + the
+    // uniform — within the downlevel maxStorageBuffersPerShaderStage = 4 cap. The
+    // mesh-triangle buffer is ALWAYS bound (a 1-element dummy for non-MeshSurface
+    // emitters) so the layout is uniform across every shape; the kernel only reads
+    // it when `params.mesh_triangle_count > 0`.
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("acacia.vfx.gpu.spawn_bgl"),
         entries: &[
             uniform_entry(0),        // params
             storage_entry(1, false), // particles
             storage_entry(2, false), // dead_indices
+            storage_entry(3, true),  // mesh_triangles (read-only)
         ],
     })
 }
@@ -416,6 +434,38 @@ fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
         }
     }
     ParticleEffect::default()
+}
+
+/// For a `MeshSurface` effect, resolve the referenced mesh through the
+/// [`AssetServer`] and build its [`MeshSampleData`], returning `(mesh_id, data)`.
+///
+/// Returns `None` for any non-`MeshSurface` shape, or when the mesh id is nil /
+/// unknown / still loading / yields no usable triangles. Mirrors [`resolve_effect`]
+/// (prefer an existing handle, else kick off a load that resolves on a later
+/// frame) so a freshly-referenced mesh starts loading and the emitter samples the
+/// Point fallback until it is ready (CPU `MeshSurface`-without-data parity).
+fn resolve_mesh_sample_data(
+    world: &World,
+    effect: &ParticleEffect,
+) -> Option<(AssetId, MeshSampleData)> {
+    let EmitterShapeDesc::MeshSurface { mesh } = &effect.shape else {
+        return None;
+    };
+    let id = mesh.id();
+    if id == AssetId::NIL {
+        return None;
+    }
+    let server = world.get_resource::<AssetServer>()?;
+    let handle = server.get_handle::<Mesh>(id).or_else(|| {
+        server
+            .has_catalog_entry(id)
+            .then(|| server.load::<Mesh>(id))
+    })?;
+    if handle.state() != HandleState::Loaded {
+        return None;
+    }
+    let mesh_asset = handle.get()?;
+    MeshSampleData::from_mesh(&mesh_asset).map(|data| (id, data))
 }
 
 // ---------------------------------------------------------------------------
@@ -482,12 +532,17 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             .unwrap_or(Vec3::ZERO);
         let variant = ParticleVariantKey::from_modifiers(&effect.modifiers);
         let requested_max = emitter.max_particles.max(effect.max_particles);
+        // Resolve mesh-surface sampling data while the AssetServer is in scope (a
+        // no-op for non-MeshSurface shapes). Done here, before the device borrow,
+        // so the dispatch pass can build/cache the GPU triangle buffer.
+        let mesh = resolve_mesh_sample_data(world, &effect);
         pending.push(Pending {
             entity,
             effect,
             world_pos,
             variant,
             requested_max,
+            mesh,
         });
     }
 
@@ -561,6 +616,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             elapsed_prev: step.elapsed_prev,
             seed: step.seed,
             dt,
+            mesh: p.mesh.clone(),
         });
     }
     if let Some(budget) = budget {
@@ -568,13 +624,14 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     }
 
     // -- Dispatch pass (device borrow): record + submit the compute passes for
-    //    each spawn step. --
+    //    each spawn step. `state` is borrowed mutably so a MeshSurface emitter can
+    //    build + cache its GPU triangle buffer on first use (reused thereafter). --
     {
         let gpu = world
             .get_resource::<GpuDevice>()
             .expect("GpuDevice confirmed present above");
         for step in &steps {
-            dispatch_emitter(gpu, &pipelines, &state, step.entity, step);
+            dispatch_emitter(gpu, &pipelines, &mut state, step.entity, step);
         }
     }
     // Age the warm pool once per frame.
@@ -603,6 +660,11 @@ struct Pending {
     world_pos: Vec3,
     variant: ParticleVariantKey,
     requested_max: u32,
+    /// Resolved mesh-surface sampling data for a `MeshSurface` emitter, `None`
+    /// otherwise (or while the mesh is still loading). Resolved in the pre-pass
+    /// where the `AssetServer` is borrowed; consumed in the dispatch pass to build
+    /// + cache the GPU triangle buffer.
+    mesh: Option<(AssetId, MeshSampleData)>,
 }
 
 /// Per-emitter spawn step produced (only for GPU-admitted emitters) after the
@@ -618,6 +680,10 @@ struct Step {
     elapsed_prev: f32,
     seed: u64,
     dt: f32,
+    /// Resolved `(mesh_id, sampling_data)` for a `MeshSurface` emitter, threaded
+    /// from the pre-pass so the dispatch pass can build + cache the GPU triangle
+    /// buffer and set `SimParams::mesh_triangle_count`.
+    mesh: Option<(AssetId, MeshSampleData)>,
 }
 
 /// Record + submit the spawn -> simulate -> compact dispatches for one emitter.
@@ -629,11 +695,26 @@ struct Step {
 fn dispatch_emitter(
     gpu: &GpuDevice,
     pipelines: &VfxGpuPipelines,
-    state: &GpuParticleState,
+    state: &mut GpuParticleState,
     entity: Entity,
     step: &Step,
 ) {
     let device = gpu.device();
+
+    // Resolve the mesh-surface triangle buffer FIRST (mutable borrow of `state`),
+    // before the immutable `emitter_buffers` borrow below. For a MeshSurface
+    // emitter with resolved data, build/cache the packed triangle buffer and use
+    // its triangle count; otherwise bind the shared 1-element dummy with count 0
+    // (the kernel then samples the Point fallback). The mesh buffer is cached per
+    // mesh id, so this is an upload only on the first frame a given mesh appears.
+    let (mesh_buffer, mesh_triangle_count) = match &step.mesh {
+        Some((mesh_id, data)) => {
+            let entry = state.mesh_buffer(device, *mesh_id, data);
+            (entry.buffer, entry.triangle_count)
+        }
+        None => (state.dummy_mesh_buffer(device), 0),
+    };
+
     // Immutable: the buffer set is used in place and persists across frames (no
     // ping-pong swap), so no mutation of the buffer set is needed here.
     let Some(buffers) = state.emitter_buffers(entity) else {
@@ -641,8 +722,11 @@ fn dispatch_emitter(
     };
     let capacity = buffers.capacity;
 
-    // Upload SimParams.
-    let params = SimParams::from_effect(
+    // Upload SimParams. `from_effect` set `shape_kind` (MeshSurface for a mesh
+    // emitter) and a zero `mesh_triangle_count`; overwrite the count with the
+    // resolved triangle count so the kernel samples the mesh (or, when 0, falls
+    // back to Point — matching the CPU no-data path).
+    let mut params = SimParams::from_effect(
         &step.effect,
         capacity,
         step.spawn_count.min(capacity),
@@ -653,6 +737,7 @@ fn dispatch_emitter(
         step.world_vel,
         step.seed,
     );
+    params.mesh_triangle_count = mesh_triangle_count;
     let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("acacia.vfx.gpu.sim_params"),
         size: std::mem::size_of::<SimParams>() as u64,
@@ -674,6 +759,7 @@ fn dispatch_emitter(
         &mut encoder,
         buffers,
         &params_buffer,
+        &mesh_buffer,
         sim_pipeline,
         params.spawn_count,
         capacity,

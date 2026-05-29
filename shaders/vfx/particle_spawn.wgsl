@@ -15,9 +15,30 @@
 
 #import "particle_common.wgsl"
 
+// One triangle prepared for area-weighted mesh-surface sampling. Matches
+// `MeshTriangleGpu` in `shape.rs` byte-for-byte (96 bytes, six vec4 lanes): each
+// lane carries a vec3 payload plus a scalar tail. `p0_area.w` is the inclusive
+// cumulative-area prefix sum through this triangle, so a single binary search
+// over this array picks a triangle proportional to its area (the GPU analogue of
+// the CPU `partition_point` over `SampleTriangle::cumulative_area`).
+struct MeshTriangle {
+    p0_area: vec4<f32>, // xyz = vertex 0 position, w = cumulative area
+    p1: vec4<f32>,      // xyz = vertex 1 position
+    p2: vec4<f32>,      // xyz = vertex 2 position
+    n0: vec4<f32>,      // xyz = vertex 0 normal
+    n1: vec4<f32>,      // xyz = vertex 1 normal
+    n2: vec4<f32>,      // xyz = vertex 2 normal
+};
+
 @group(0) @binding(0) var<uniform> params: SimParams;
 @group(0) @binding(1) var<storage, read_write> particles: array<Particle>;
 @group(0) @binding(2) var<storage, read_write> dead_indices: array<atomic<u32>>;
+// Mesh-surface triangles (read-only). Always bound to keep the bind-group layout
+// uniform across shapes — a 1-element dummy when the emitter is not MeshSurface
+// (`params.mesh_triangle_count == 0`), in which case the kernel never reads it.
+// This is the spawn pass's THIRD storage buffer (particles + dead_indices +
+// mesh_triangles), within the downlevel maxStorageBuffersPerShaderStage = 4 cap.
+@group(0) @binding(3) var<storage, read> mesh_triangles: array<MeshTriangle>;
 
 fn rand_range(seed: u32, lo: f32, hi: f32) -> f32 {
     return lo + (hi - lo) * rand_unit(hash_u32(seed));
@@ -61,6 +82,75 @@ const SHAPE_SPHERE: u32 = 1u;
 const SHAPE_HEMISPHERE: u32 = 2u;
 const SHAPE_CONE: u32 = 3u;
 const SHAPE_BOX: u32 = 4u;
+const SHAPE_MESH_SURFACE: u32 = 5u;
+
+// Area-weighted sample on a mesh surface, reproducing the CPU `MeshSampleData::
+// sample` (shape.rs). Picks a triangle proportional to its area via a binary
+// search over the cumulative-area prefix sums, samples uniform barycentric
+// coordinates (the CPU's reflection method: if u+v>1, reflect both — NOT the
+// 1-sqrt(u) form), then returns the interpolated position and the normalized
+// interpolated vertex normal. With no triangles (count == 0) it falls back to the
+// Point behavior (origin + random unit-sphere dir), matching the CPU
+// `MeshSurface`-without-data path. Randomness uses distinct salts so the draws are
+// independent (statistical parity with the CPU sequential `Rng`, not bit-equality).
+fn sample_mesh_surface(seed: u32) -> array<vec3<f32>, 2> {
+    let count = params.mesh_triangle_count;
+    if (count == 0u) {
+        // No usable triangles: Point fallback (origin + random unit-sphere dir).
+        let dir = hashed_unit_sphere(seed, 0x41u, 0x42u);
+        return array<vec3<f32>, 2>(vec3<f32>(0.0), dir);
+    }
+
+    // Total area is the LAST triangle's inclusive cumulative area. Draw a uniform
+    // target in [0, total_area), exactly like the CPU `rng.next_f32()*total_area`.
+    // (`target` is a reserved WGSL keyword, hence `area_target`.)
+    let total_area = mesh_triangles[count - 1u].p0_area.w;
+    let area_target = rand_salt(seed, 0x91u) * total_area;
+
+    // Binary search for the first triangle whose cumulative area is >= the target
+    // (the GPU analogue of the CPU `partition_point(|t| t.cumulative_area < target)`,
+    // which returns that same index). `hi` is exclusive; the result is clamped to
+    // the last triangle so a target == total_area (or FP slop) stays in range.
+    var lo = 0u;
+    var hi = count;
+    loop {
+        if (lo >= hi) { break; }
+        let mid = lo + (hi - lo) / 2u;
+        if (mesh_triangles[mid].p0_area.w < area_target) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
+    }
+    let idx = min(lo, count - 1u);
+    let tri = mesh_triangles[idx];
+
+    // Uniform barycentric coordinates over the triangle (CPU reflection method).
+    var u = rand_salt(seed, 0x92u);
+    var v = rand_salt(seed, 0x93u);
+    if (u + v > 1.0) {
+        u = 1.0 - u;
+        v = 1.0 - v;
+    }
+    let w = 1.0 - u - v;
+
+    let p0 = tri.p0_area.xyz;
+    let pos = p0 * w + tri.p1.xyz * u + tri.p2.xyz * v;
+
+    // Interpolated vertex normal -> normalized. The CPU duplicates the face normal
+    // across all three vertices for a mesh without normals, so this collapses to
+    // the face normal in that case; with authored normals it matches the CPU
+    // `(n0*w + n1*u + n2*v).normalize_or_zero()`.
+    var normal = tri.n0.xyz * w + tri.n1.xyz * u + tri.n2.xyz * v;
+    let nlen = length(normal);
+    if (nlen > 0.0) {
+        normal = normal / nlen;
+    } else {
+        // CPU falls back to UP_3D (+Y) when the interpolated normal cancels out.
+        normal = vec3<f32>(0.0, 1.0, 0.0);
+    }
+    return array<vec3<f32>, 2>(pos, normal);
+}
 
 // Sample a (local spawn position, unit direction) pair for the emitter shape in
 // `params.shape_kind`, reproducing the CPU `EmitterShape3D::sample` formulas
@@ -118,7 +208,11 @@ fn sample_shape(seed: u32) -> array<vec3<f32>, 2> {
             let dir = hashed_box_face_normal(seed, 0x84u);
             return array<vec3<f32>, 2>(pos, dir);
         }
-        // Point (and MeshSurface / 2D fallbacks): origin + random unit-sphere dir.
+        // MeshSurface: area-weighted point on the bound mesh, interpolated normal.
+        case SHAPE_MESH_SURFACE: {
+            return sample_mesh_surface(seed);
+        }
+        // Point (and 2D fallbacks): origin + random unit-sphere dir.
         default: {
             let dir = hashed_unit_sphere(seed, 0x41u, 0x42u);
             return array<vec3<f32>, 2>(vec3<f32>(0.0), dir);
@@ -165,9 +259,9 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lifetime = rand_range(seed ^ 0x5678u, r.z, r.w);
 
     // Sample the emitter shape for a local spawn position + unit direction,
-    // reproducing the analytic CPU `EmitterShape3D::sample` math (statistical
-    // parity via the per-particle hashed seed). MeshSurface and 2D-only shapes
-    // fall back to Point on the GPU (origin + random unit-sphere direction).
+    // reproducing the CPU `EmitterShape3D::sample` math (statistical parity via
+    // the per-particle hashed seed). MeshSurface samples the bound mesh-triangle
+    // buffer; 2D-only shapes fall back to Point (origin + random unit-sphere dir).
     let sampled = sample_shape(seed);
     let local_pos = sampled[0];
     let dir = sampled[1];

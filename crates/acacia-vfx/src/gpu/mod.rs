@@ -35,8 +35,9 @@ pub mod buffers;
 pub mod variant;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use bytemuck::{Pod, Zeroable};
 
@@ -74,9 +75,7 @@ pub const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
 /// Emitter shape kinds the GPU spawn kernel samples (mirrors the analytic
 /// [`EmitterShape3D`](crate::shape::EmitterShape3D) variants). Stored in
 /// [`SimParams::shape_kind`]; the matching numeric values appear in
-/// `particle_spawn.wgsl`'s `switch (params.shape_kind)`. `MeshSurface` is not a
-/// kind here — it falls back to [`Point`](ShapeKind::Point) on the GPU until
-/// mesh upload lands (a follow-up task).
+/// `particle_spawn.wgsl`'s `switch (params.shape_kind)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum ShapeKind {
@@ -92,6 +91,10 @@ pub enum ShapeKind {
     /// Uniform within half-extents, outward face normal
     /// (`shape_params.xyz = half_extents`).
     Box = 4,
+    /// Area-weighted point on a mesh surface, with the interpolated vertex
+    /// normal as the spawn direction. Sampled from the bound mesh-triangle
+    /// storage buffer; [`SimParams::mesh_triangle_count`] bounds the search.
+    MeshSurface = 5,
 }
 
 /// Per-frame simulation parameters uploaded to every GPU compute pass.
@@ -99,7 +102,9 @@ pub enum ShapeKind {
 /// Layout is std140 (uniform) and must match `struct SimParams` in
 /// `shaders/vfx/particle_common.wgsl` byte-for-byte. Explicit padding fields
 /// (`_pad_*`) reproduce WGSL's vec3/vec4 16-byte alignment; the compile-time
-/// assertion below locks the total size to 144 bytes.
+/// assertion below locks the total size to 144 bytes. The trailing
+/// `mesh_triangle_count` reused one of the former three padding scalars, so the
+/// size is unchanged.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct SimParams {
@@ -160,13 +165,22 @@ pub struct SimParams {
     /// (the WGSL `vec4<f32>` alignment) so it lands at offset 112.
     pub shape_params: [f32; 4],
 
-    /// Which analytic emitter shape the spawn kernel samples (a [`ShapeKind`]
-    /// discriminant). Offset 128. `MeshSurface` maps to
-    /// [`ShapeKind::Point`](ShapeKind::Point) for now.
+    /// Which emitter shape the spawn kernel samples (a [`ShapeKind`]
+    /// discriminant). Offset 128. `MeshSurface` is [`ShapeKind::MeshSurface`],
+    /// sampled from the bound mesh-triangle storage buffer.
     pub shape_kind: u32,
-    /// Padding so the struct's total size is a multiple of 16 (the uniform
-    /// alignment). Offsets 132 / 136 / 140.
-    pub _pad_shape: [u32; 3],
+    /// Number of triangles in the bound mesh-triangle storage buffer (the upper
+    /// bound for the spawn kernel's cumulative-area binary search). `0` for every
+    /// non-`MeshSurface` shape (a 1-element dummy mesh buffer is still bound to
+    /// keep the bind-group layout uniform, but the kernel never reads it). The
+    /// total surface area is NOT carried here — it is the last triangle's
+    /// cumulative area, read straight from the buffer. Offset 132.
+    pub mesh_triangle_count: u32,
+    /// Padding so the struct's total size stays a multiple of 16 (the uniform
+    /// alignment) and byte-identical to the prior 144-byte layout. Offsets
+    /// 136 / 140. Kept as scalar `u32`s (NOT a `vec2`/`vec3`) to avoid a 16-byte
+    /// re-alignment that would inflate the struct.
+    pub _pad_shape: [u32; 2],
 }
 
 const _: () = assert!(
@@ -211,10 +225,13 @@ impl SimParams {
         let stream_seed = seed.wrapping_add(crate::simulate::elapsed_to_stream(elapsed_prev));
         // Map the serialized 3D shape descriptor to the GPU `shape_kind` + packed
         // `shape_params` the spawn kernel reads. This mirrors the analytic CPU
-        // shapes in `shape.rs::EmitterShape3D::sample`; the 2D-only and
-        // `MeshSurface` variants have no analytic GPU sampler yet and fall back to
-        // `Point` (origin + random unit-sphere direction), exactly like the CPU
-        // `MeshSurface`-without-data path.
+        // shapes in `shape.rs::EmitterShape3D::sample`. `MeshSurface` maps to its
+        // own kind; the caller (dispatch path) resolves the mesh and overwrites
+        // `mesh_triangle_count` once the triangle buffer is bound — until then
+        // `mesh_triangle_count == 0`, which the kernel treats as "no triangles"
+        // and falls back to Point, exactly like the CPU `MeshSurface`-without-data
+        // path. The 2D-only variants (Circle/Edge/Rectangle) have no 3D sampler
+        // and fall back to Point (origin + random unit-sphere direction).
         let (shape_kind, shape_params) = match &effect.shape {
             EmitterShapeDesc::Sphere { radius } => (ShapeKind::Sphere, [*radius, 0.0, 0.0, 0.0]),
             EmitterShapeDesc::Hemisphere { radius } => {
@@ -229,10 +246,8 @@ impl SimParams {
                 ShapeKind::Box,
                 [half_extents.x, half_extents.y, half_extents.z, 0.0],
             ),
-            // Point, the 2D-only variants (Circle/Edge/Rectangle), and MeshSurface
-            // all spawn at the origin with a random unit direction on the GPU.
+            EmitterShapeDesc::MeshSurface { .. } => (ShapeKind::MeshSurface, [0.0; 4]),
             EmitterShapeDesc::Point
-            | EmitterShapeDesc::MeshSurface { .. }
             | EmitterShapeDesc::Circle { .. }
             | EmitterShapeDesc::Edge { .. }
             | EmitterShapeDesc::Rectangle { .. } => (ShapeKind::Point, [0.0; 4]),
@@ -310,9 +325,23 @@ impl SimParams {
 // Per-emitter GPU state registry (resource)
 // ---------------------------------------------------------------------------
 
-/// Owns every GPU emitter's persistent buffers, the shared [`BufferPool`], and
-/// the running GPU memory budget. Inserted lazily once a `GpuDevice` exists, the
-/// same way [`VfxRenderResources`](crate::render::VfxRenderResources) is.
+/// A cached, uploaded mesh-surface triangle buffer (packed
+/// [`MeshTriangleGpu`](crate::shape::MeshTriangleGpu) records) plus its triangle
+/// count, keyed by mesh [`AssetId`] in [`GpuParticleState::mesh_cache`]. Built
+/// once per unique mesh and reused every frame; the `Arc` keeps the same handle
+/// alive across the cache and the per-frame bind group.
+#[derive(Clone)]
+pub struct MeshGpuBuffer {
+    /// The storage buffer of packed triangle records.
+    pub buffer: Arc<wgpu::Buffer>,
+    /// Number of triangles (== `SimParams::mesh_triangle_count` for this mesh).
+    pub triangle_count: u32,
+}
+
+/// Owns every GPU emitter's persistent buffers, the shared [`BufferPool`], the
+/// running GPU memory budget, and the per-mesh sampling-buffer cache. Inserted
+/// lazily once a `GpuDevice` exists, the same way
+/// [`VfxRenderResources`](crate::render::VfxRenderResources) is.
 ///
 /// COMPILE-VERIFIED ONLY for anything that allocates / dispatches.
 pub struct GpuParticleState {
@@ -324,6 +353,15 @@ pub struct GpuParticleState {
     budget_bytes: u64,
     /// Bytes currently committed to live emitter buffers (excludes the pool).
     used_bytes: u64,
+    /// Cache of uploaded mesh-surface triangle buffers, keyed by mesh asset id.
+    /// Built on first use per mesh and reused across frames (rebuilt only when a
+    /// new mesh id appears), so a `MeshSurface` emitter never re-uploads its mesh
+    /// every frame.
+    mesh_cache: HashMap<AssetId, MeshGpuBuffer>,
+    /// Shared 1-element dummy mesh-triangle buffer bound for non-`MeshSurface`
+    /// emitters (and `MeshSurface` emitters whose mesh has not resolved yet), so
+    /// the spawn bind-group layout stays uniform. Lazily created on first need.
+    dummy_mesh: Option<Arc<wgpu::Buffer>>,
 }
 
 impl Resource for GpuParticleState {}
@@ -345,6 +383,8 @@ impl GpuParticleState {
             pool: BufferPool::default(),
             budget_bytes,
             used_bytes: 0,
+            mesh_cache: HashMap::new(),
+            dummy_mesh: None,
         }
     }
 
@@ -454,6 +494,76 @@ impl GpuParticleState {
     pub fn iter_emitters(&self) -> impl Iterator<Item = (Entity, &ParticleGpuBuffers)> {
         self.emitters.iter().map(|(&e, b)| (e, b))
     }
+
+    /// The shared 1-element dummy mesh-triangle buffer, creating it on first use.
+    ///
+    /// Bound at the spawn kernel's mesh-triangle slot for non-`MeshSurface`
+    /// emitters so the bind-group layout is uniform; the kernel never reads it
+    /// (`mesh_triangle_count == 0`). One element (not zero) so the storage binding
+    /// has a non-zero size. COMPILE-VERIFIED ONLY (needs a device).
+    pub fn dummy_mesh_buffer(&mut self, device: &wgpu::Device) -> Arc<wgpu::Buffer> {
+        self.dummy_mesh
+            .get_or_insert_with(|| {
+                use wgpu::util::DeviceExt;
+                Arc::new(
+                    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("acacia.vfx.gpu.mesh_triangles.dummy"),
+                        contents: bytemuck::bytes_of(&crate::shape::MeshTriangleGpu::default()),
+                        usage: wgpu::BufferUsages::STORAGE,
+                    }),
+                )
+            })
+            .clone()
+    }
+
+    /// Get the cached mesh-surface triangle buffer for `mesh_id`, building +
+    /// uploading it from `data` on a cache miss.
+    ///
+    /// The packed [`MeshTriangleGpu`](crate::shape::MeshTriangleGpu) records (three
+    /// vertex positions, three vertex normals, and the cumulative-area prefix sum
+    /// per triangle) are uploaded ONCE per unique mesh id and reused every frame;
+    /// the cache is keyed by [`AssetId`] so a `MeshSurface` emitter never rebuilds
+    /// its buffer unless the referenced mesh changes. Returns the buffer handle +
+    /// triangle count to bind and to write into `SimParams::mesh_triangle_count`.
+    ///
+    /// COMPILE-VERIFIED ONLY (needs a device); the packing + cache-key behavior is
+    /// unit-tested via [`MeshSampleData::gpu_triangles`](crate::shape::MeshSampleData::gpu_triangles)
+    /// and `mesh_cache_*` below.
+    pub fn mesh_buffer(
+        &mut self,
+        device: &wgpu::Device,
+        mesh_id: AssetId,
+        data: &crate::shape::MeshSampleData,
+    ) -> MeshGpuBuffer {
+        if let Some(entry) = self.mesh_cache.get(&mesh_id) {
+            return entry.clone();
+        }
+        use wgpu::util::DeviceExt;
+        let triangles = data.gpu_triangles();
+        let buffer = Arc::new(
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("acacia.vfx.gpu.mesh_triangles"),
+                contents: bytemuck::cast_slice(&triangles),
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            }),
+        );
+        let entry = MeshGpuBuffer {
+            buffer,
+            triangle_count: triangles.len() as u32,
+        };
+        self.mesh_cache.insert(mesh_id, entry.clone());
+        entry
+    }
+
+    /// Number of distinct meshes with a cached, uploaded sampling buffer.
+    pub fn mesh_cache_len(&self) -> usize {
+        self.mesh_cache.len()
+    }
+
+    /// Whether a mesh id already has a cached sampling buffer.
+    pub fn has_mesh(&self, mesh_id: AssetId) -> bool {
+        self.mesh_cache.contains_key(&mesh_id)
+    }
 }
 
 #[cfg(test)]
@@ -518,13 +628,18 @@ mod tests {
         assert_eq!(p.shape_kind, ShapeKind::Box as u32);
         assert_eq!(p.shape_params, [1.0, 2.0, 3.0, 0.0]);
 
-        // MeshSurface and 2D-only shapes fall back to Point on the GPU.
+        // 2D-only shapes fall back to Point on the GPU.
         let p = mk(EmitterShapeDesc::Circle { radius: 1.0 });
         assert_eq!(p.shape_kind, ShapeKind::Point as u32);
+
+        // MeshSurface maps to its own kind; the triangle count starts at 0 (the
+        // dispatch path overwrites it after resolving + binding the mesh buffer),
+        // so the kernel falls back to Point until then (CPU no-data parity).
         let p = mk(EmitterShapeDesc::MeshSurface {
             mesh: acacia_core::AssetRef::new(acacia_core::AssetId::new()),
         });
-        assert_eq!(p.shape_kind, ShapeKind::Point as u32);
+        assert_eq!(p.shape_kind, ShapeKind::MeshSurface as u32);
+        assert_eq!(p.mesh_triangle_count, 0);
     }
 
     #[test]
@@ -750,11 +865,14 @@ mod tests {
         assert_eq!(offset_of("speed_lifetime_range"), 48);
         assert_eq!(offset_of("inherit_initial_factor"), 104);
         assert_eq!(offset_of("inherit_current_factor"), 108);
-        // The shape fields added by this commit (the vec4 lands at 112; the kind
-        // at 128 with three scalar pads — NOT a 16-aligned vec3<u32>).
+        // The shape fields: the vec4 lands at 112; the kind at 128; the mesh
+        // triangle count at 132 (the former first pad scalar), with two scalar
+        // pads after it — still NOT a 16-aligned vec/array that would inflate the
+        // struct past 144.
         assert_eq!(offset_of("shape_params"), 112);
         assert_eq!(offset_of("shape_kind"), 128);
-        assert_eq!(offset_of("_pad_shape_0"), 132);
+        assert_eq!(offset_of("mesh_triangle_count"), 132);
+        assert_eq!(offset_of("_pad_shape_0"), 136);
     }
 
     #[test]
