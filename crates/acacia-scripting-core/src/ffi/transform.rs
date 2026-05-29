@@ -540,6 +540,187 @@ mod tests {
         clear_world_ptr();
     }
 
+    /// Cross-phase visibility: a deferred position write is NOT live during the
+    /// dispatch scope, but after `flush_core_commands` the live world reflects
+    /// it (simulating the next phase observing the write). The overlay is also
+    /// cleared once the script scope ends, so no pending write survives.
+    #[test]
+    fn deferred_write_becomes_live_after_flush() {
+        let (mut world, entity) = setup();
+        let e = acacia_core::Entity::from(entity);
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+
+        // Dispatch scope: write is deferred + overlaid, not applied to the world.
+        begin_script_overlay();
+        set_position(entity, 5.0, 6.0, 7.0);
+        end_script_overlay();
+
+        // Overlay is cleared at scope end; the live world is still untouched.
+        assert!(
+            crate::script_commands::overlay_get(e).is_none(),
+            "overlay must be cleared after the script scope"
+        );
+        let before = world.get_component::<LocalTransform>(e).unwrap();
+        assert_eq!(
+            before.position,
+            Vec3::ZERO,
+            "live world must not be mutated before flush"
+        );
+
+        // The world pointer must be released before flush takes &mut world.
+        clear_world_ptr();
+        exit_deferred();
+
+        // Phase-boundary flush applies the buffered write to the live world.
+        crate::script_commands::flush_core_commands(&mut world);
+
+        let after = world.get_component::<LocalTransform>(e).unwrap();
+        assert_eq!(
+            after.position,
+            Vec3::new(5.0, 6.0, 7.0),
+            "next phase must observe the flushed write"
+        );
+        // Other fields are preserved by the SetPosition flush.
+        assert_eq!(
+            after.scale,
+            Vec3::new(2.0, 3.0, 4.0),
+            "scale must be unchanged by a position-only write"
+        );
+    }
+
+    /// Order-independence / determinism: two scripts run in one phase. Script A
+    /// writes its own entity's position and reads B's; script B writes its own
+    /// and reads A's. Each must see the OTHER at the start-of-phase snapshot
+    /// (never the other's pending write), and after the phase flush BOTH writes
+    /// are live. Running the scopes in the opposite order yields the identical
+    /// final state, proving the result is independent of dispatch order.
+    #[test]
+    fn deferred_two_scripts_order_independent() {
+        // Build a world with two entities, each starting at a distinct position.
+        fn setup_two() -> (World, FfiEntity, FfiEntity) {
+            clear_world_ptr();
+            exit_deferred();
+            let _ = take_commands();
+            end_script_overlay();
+
+            let mut world = World::new();
+            world.register_component::<LocalTransform>("LocalTransform");
+            let a = world.spawn();
+            world.add_component(
+                a,
+                LocalTransform {
+                    position: Vec3::new(1.0, 0.0, 0.0),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+            );
+            let b = world.spawn();
+            world.add_component(
+                b,
+                LocalTransform {
+                    position: Vec3::new(2.0, 0.0, 0.0),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+            );
+            (world, FfiEntity::from(a), FfiEntity::from(b))
+        }
+
+        // Script A: write own (a) position, then observe the other (b).
+        // Returns what A read for b's x.
+        fn run_script_a(a: FfiEntity, b: FfiEntity) -> f32 {
+            begin_script_overlay();
+            set_position(a, 10.0, 0.0, 0.0);
+            let seen_b = get_position(b).x;
+            end_script_overlay();
+            seen_b
+        }
+
+        // Script B: write own (b) position, then observe the other (a).
+        // Returns what B read for a's x.
+        fn run_script_b(a: FfiEntity, b: FfiEntity) -> f32 {
+            begin_script_overlay();
+            set_position(b, 20.0, 0.0, 0.0);
+            let seen_a = get_position(a).x;
+            end_script_overlay();
+            seen_a
+        }
+
+        fn live_x(world: &World, entity: FfiEntity) -> f32 {
+            world
+                .get_component::<LocalTransform>(acacia_core::Entity::from(entity))
+                .unwrap()
+                .position
+                .x
+        }
+
+        // --- Ordering 1: A then B ---
+        let (mut world, a, b) = setup_two();
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+
+        let a_saw_b = run_script_a(a, b);
+        let b_saw_a = run_script_b(a, b);
+
+        assert_eq!(
+            a_saw_b, 2.0,
+            "A must read B's start-of-phase value, not B's pending write"
+        );
+        assert_eq!(
+            b_saw_a, 1.0,
+            "B must read A's start-of-phase value, not A's pending write"
+        );
+
+        clear_world_ptr();
+        exit_deferred();
+        crate::script_commands::flush_core_commands(&mut world);
+
+        assert_eq!(
+            live_x(&world, a),
+            10.0,
+            "A's write must be live after flush"
+        );
+        assert_eq!(
+            live_x(&world, b),
+            20.0,
+            "B's write must be live after flush"
+        );
+
+        // --- Ordering 2: B then A (symmetric) ---
+        let (mut world2, a2, b2) = setup_two();
+        set_world_ptr(&mut world2 as *mut World);
+        enter_deferred();
+
+        let b_saw_a2 = run_script_b(a2, b2);
+        let a_saw_b2 = run_script_a(a2, b2);
+
+        assert_eq!(
+            b_saw_a2, 1.0,
+            "B must still read A's start-of-phase value regardless of order"
+        );
+        assert_eq!(
+            a_saw_b2, 2.0,
+            "A must still read B's start-of-phase value regardless of order"
+        );
+
+        clear_world_ptr();
+        exit_deferred();
+        crate::script_commands::flush_core_commands(&mut world2);
+
+        // Final state is identical to ordering 1: dispatch order does not matter.
+        assert_eq!(
+            live_x(&world2, a2),
+            10.0,
+            "final A state must be order-independent"
+        );
+        assert_eq!(
+            live_x(&world2, b2),
+            20.0,
+            "final B state must be order-independent"
+        );
+    }
+
     /// Non-deferred (editor) path is unchanged: set writes the live world
     /// immediately and get reflects it without any overlay.
     #[test]

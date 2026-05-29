@@ -1525,6 +1525,60 @@ mod tests {
         clear_world_ptr();
     }
 
+    /// Cross-phase visibility: a deferred rigidbody write is NOT live during the
+    /// dispatch scope, but after `flush_domain_commands` the live component
+    /// reflects it (the next phase observes the write). The per-script overlay is
+    /// also cleared once the scope ends, so no pending write survives the flush.
+    #[test]
+    fn deferred_rigidbody_write_becomes_live_after_flush() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(
+            e,
+            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)),
+        );
+
+        enter_deferred();
+
+        // Dispatch scope: write is deferred + overlaid, not applied to the world.
+        begin_script_overlay();
+        let status =
+            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody) };
+        assert_eq!(status, StatusCode::Ok);
+        end_script_overlay();
+
+        // Overlay cleared at scope end; live component still at the old value.
+        assert!(
+            acacia_scripting_core::script_commands::overlay_get_rigidbody(e).is_none(),
+            "overlay must be cleared after the script scope"
+        );
+        assert_eq!(
+            world
+                .get_component::<acacia_physics::Rigidbody>(e)
+                .unwrap()
+                .gravity_scale,
+            1.0,
+            "live world must not be mutated before flush"
+        );
+
+        exit_deferred();
+        crate::domain_commands::flush_domain_commands(&mut world);
+
+        assert_eq!(
+            world
+                .get_component::<acacia_physics::Rigidbody>(e)
+                .unwrap()
+                .gravity_scale,
+            9.0,
+            "next phase must observe the flushed rigidbody write"
+        );
+
+        clear_world_ptr();
+    }
+
     /// Non-deferred (editor) path is unchanged: set writes the live world
     /// immediately and get reflects it without any overlay or deferred command.
     #[test]
