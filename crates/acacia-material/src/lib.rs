@@ -29,7 +29,7 @@ pub use decal_feature::DecalFeature;
 pub use draw::{
     create_model_bind_group, create_model_bind_group_layout, DefaultMaterialBindGroups,
     DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore, MaterialPassBindGroups,
-    ModelBindGroupStore,
+    ModelBindGroupStore, MultiBatchDraw,
 };
 pub use features::{
     CompositeFeature, OpaqueUnlitFeature, TonemapConfig, TonemapFeature, TransparentFeature,

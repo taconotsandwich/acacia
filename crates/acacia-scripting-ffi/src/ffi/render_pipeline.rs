@@ -168,6 +168,11 @@ fn builtin_feature(id: &str, settings: &toml::Table) -> Result<Box<dyn RenderFea
                 "occlusion_culling",
                 acacia_render::GpuCullFeature::default().hiz_enabled,
             )?,
+            // Multi-batch GPU-driven draw (spec #5) is wired through code paths
+            // that build the unified mesh + per-batch args directly, not via the
+            // scripting feature-registry settings; default to the single-batch
+            // variant here.
+            ..Default::default()
         })),
         "acacia::indirect_draw" => Ok(Box::new(acacia_render::IndirectDrawFeature::with_config(
             indirect_draw_config_from_settings(settings)?,

@@ -502,7 +502,10 @@ fn gpu_driven_draw_uses_gpu_culled_instance_count() {
     world.insert_resource(instance_gpu_buffer);
     world.insert_resource(draw_lists);
     world.insert_resource(cpu_instances);
-    world.insert_resource(GpuDrivenDraw { enabled: true });
+    world.insert_resource(GpuDrivenDraw {
+        enabled: true,
+        batches: None,
+    });
 
     // Build the graph: GpuCullFeature (frustum only) produces instance_data,
     // indirect_args, visible_instances; OpaqueUnlitFeature consumes them via
@@ -512,6 +515,7 @@ fn gpu_driven_draw_uses_gpu_culled_instance_count() {
     let cull = GpuCullFeature {
         max_instances: 64,
         hiz_enabled: false,
+        multi_batch: None,
     };
     cull.build(&mut graph, &world);
 

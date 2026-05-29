@@ -259,6 +259,7 @@ impl GpuDevice {
             wgpu::Features::MULTIVIEW,
             wgpu::Features::SHADER_F16,
             wgpu::Features::MULTI_DRAW_INDIRECT_COUNT,
+            wgpu::Features::INDIRECT_FIRST_INSTANCE,
         ] {
             if supported.contains(feature) {
                 features |= feature;

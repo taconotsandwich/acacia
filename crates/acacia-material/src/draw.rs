@@ -626,16 +626,44 @@ impl Default for ModelBindGroupStore {
     }
 }
 
-/// Opt-in gate for the homogeneous GPU-driven instanced draw path.
+/// Multi-batch GPU-driven draw parameters (spec task #5).
+///
+/// Describes K distinct meshes concatenated into a single unified vertex buffer
+/// and a single unified index buffer, all sharing one unlit material. Paired
+/// with the `array<DrawIndexedIndirectArgs>` the multi-batch `GpuCullFeature`
+/// produces, the unlit forward pass binds these unified buffers once and issues
+/// ONE `multi_draw_indexed_indirect(indirect_args, 0, batch_count)`. Each
+/// sub-draw's per-batch `index_count` / `first_index` / `base_vertex` /
+/// `first_instance` were pre-filled into the cull's `indirect_args` (via
+/// `MultiBatchArgs`), so no `index_count` patch is needed here.
+#[derive(Clone, Debug)]
+pub struct MultiBatchDraw {
+    /// Unified vertex buffer holding every batch's vertices, concatenated.
+    pub vertex_buffer: BufferHandle,
+    /// Unified index buffer holding every batch's indices, concatenated.
+    pub index_buffer: BufferHandle,
+    /// Number of batches (= number of `multi_draw_indexed_indirect` sub-draws).
+    pub batch_count: u32,
+}
+
+/// Opt-in gate for the GPU-driven instanced draw path.
 ///
 /// When this resource is present with `enabled == true` AND the render graph
 /// exposes the `instance_data` / `visible_instances` / `indirect_args` buffers
-/// produced by `GpuCullFeature`, the unlit forward pass draws the shared mesh
-/// with a single `draw_indexed_indirect` whose instance count is computed on
-/// the GPU. When the resource is absent (the default) or disabled, the legacy
+/// produced by `GpuCullFeature`, the unlit forward pass draws on the GPU-driven
+/// path. When the resource is absent (the default) or disabled, the legacy
 /// per-command draw loop runs unchanged, so existing pipelines are byte-identical.
+///
+/// Two GPU-driven variants:
+/// - `batches == None` (homogeneous, #4): N instances of ONE shared mesh +
+///   material via a single `draw_indexed_indirect`.
+/// - `batches == Some(..)` (multi-batch, #5): K distinct meshes sharing one
+///   material via a single `multi_draw_indexed_indirect`, with per-batch counts
+///   computed by the GPU cull.
 pub struct GpuDrivenDraw {
     pub enabled: bool,
+    /// Multi-batch parameters. `None` selects the homogeneous #4 path.
+    pub batches: Option<MultiBatchDraw>,
 }
 
 impl Resource for GpuDrivenDraw {}

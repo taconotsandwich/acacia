@@ -1,10 +1,11 @@
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{GlobalTransform3D, Resource, World};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
 use crate::camera::{Camera, Frustum};
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::graph::RenderGraph;
+use crate::indirect::DrawIndexedIndirectArgs;
 use crate::instance_buffer::InstanceBuffer;
 
 /// Size of `DrawIndexedIndirectArgs` in bytes (5 x u32 = 20 bytes).
@@ -55,13 +56,24 @@ fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
 
 /// Build the cull shader by inlining its `#import`s. acacia-render does not
 /// depend on the shader preprocessor crate, so a minimal resolver handles the
-/// `#ifdef HAS_HIZ` / `#endif` / `#import` directives directly.
+/// `#ifdef <NAME>` / `#else` / `#endif` / `#import` directives directly.
 ///
-/// When `has_hiz` is false, the `#ifdef HAS_HIZ` regions (and the `hiz_test`
-/// import they depend on) are stripped, yielding the frustum-only variant.
-/// When `has_hiz` is true, the guarded lines are kept (only the directive
-/// lines are dropped) and `hiz_test.wgsl` is inlined alongside `instance.wgsl`.
-fn cull_shader_source(has_hiz: bool) -> String {
+/// Two guard names are recognised: `HAS_HIZ` (the occlusion test) and
+/// `MULTI_BATCH` (the per-batch indirect-args array for the multi-draw path).
+/// A guard is "defined" when the matching argument is set; defined branches
+/// keep their body (only the directive lines drop) and undefined branches drop
+/// their body. `#else` flips the active branch. The directives never nest in
+/// this shader, but the stack-based resolver handles nesting correctly anyway.
+///
+/// When `has_hiz` is true the `hiz_test.wgsl` helpers are inlined alongside
+/// `instance.wgsl`; when false those imports and their guarded callers drop,
+/// yielding the frustum-only variant.
+///
+/// `multi_batch` selects the `array<DrawIndexedIndirectArgs>` binding + the
+/// per-batch routing in `cs_main`; the single-batch (`multi_batch = false`)
+/// output is byte-identical to what the #4 path compiled, so existing callers
+/// (and their tests) are unaffected.
+fn cull_shader_source_with(has_hiz: bool, multi_batch: bool) -> String {
     let instance = include_str!("../../../shaders/common/instance.wgsl");
     let cull = include_str!("../../../shaders/cull/gpu_cull.wgsl");
 
@@ -73,23 +85,38 @@ fn cull_shader_source(has_hiz: bool) -> String {
         out.push('\n');
     }
 
-    let mut skip_depth = 0u32;
+    let is_defined = |name: &str| match name {
+        "HAS_HIZ" => has_hiz,
+        "MULTI_BATCH" => multi_batch,
+        // Unknown guards are treated as undefined so their bodies drop, which
+        // keeps an unrecognised `#ifdef` from leaking unguarded code.
+        _ => false,
+    };
+
+    // Per-level state: `emit` is whether the current branch's body should be
+    // kept. A level becomes inactive (body dropped) if any enclosing level is
+    // inactive, regardless of the guard.
+    let mut stack: Vec<bool> = Vec::new();
+    let emitting = |stack: &[bool]| stack.iter().all(|&e| e);
+
     for line in cull.lines() {
         let trimmed = line.trim_start();
-        if trimmed.starts_with("#ifdef") {
-            // The only guarded regions are HAS_HIZ; keep them when has_hiz.
-            if !has_hiz {
-                skip_depth += 1;
+        if let Some(rest) = trimmed.strip_prefix("#ifdef") {
+            let name = rest.trim();
+            stack.push(is_defined(name));
+            continue;
+        }
+        if trimmed == "#else" {
+            if let Some(top) = stack.last_mut() {
+                *top = !*top;
             }
             continue;
         }
         if trimmed == "#endif" {
-            if !has_hiz {
-                skip_depth = skip_depth.saturating_sub(1);
-            }
+            stack.pop();
             continue;
         }
-        if skip_depth > 0 || trimmed.starts_with("#import") {
+        if !emitting(&stack) || trimmed.starts_with("#import") {
             continue;
         }
         out.push_str(line);
@@ -122,6 +149,42 @@ fn hiz_mip_count_from_buffer(vp_w: u32, vp_h: u32, byte_size: u64) -> u32 {
     }
     levels
 }
+
+/// Configuration for the multi-batch GPU-driven cull variant (spec task #5).
+///
+/// When [`GpuCullFeature::multi_batch`] is `Some(this)`, the `indirect_args`
+/// buffer is an `array<DrawIndexedIndirectArgs>` of `batch_count` entries (one
+/// per mesh batch sharing the unlit material) and each surviving instance is
+/// routed to batch `instances[idx].mesh_id`. Each batch owns the
+/// `visible_indices` slot range `[b * max_per_batch, b * max_per_batch +
+/// instance_count)`; `max_per_batch` is the per-batch capacity the CPU encodes
+/// as `first_instance` so the per-batch segments never overlap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MultiBatchCull {
+    /// Number of distinct mesh batches (= number of indirect-args entries).
+    pub batch_count: u32,
+    /// Capacity (in instances) reserved for each batch's visible_indices slice.
+    pub max_per_batch: u32,
+}
+
+/// Per-batch indirect-args template for the multi-batch cull variant.
+///
+/// The GPU cull only knows how to accumulate per-batch `instance_count`; it has
+/// no view of the unified mesh layout. This resource carries the static fields
+/// (`index_count` / `first_index` / `base_vertex` / `first_instance`) the CPU
+/// computes when concatenating the batch meshes. Each frame the cull pass
+/// uploads these templates with `instance_count` forced to zero, then the
+/// shader bumps each batch's count via `atomicAdd`.
+///
+/// Present only on the opt-in multi-batch path; absent (the default) leaves the
+/// single-batch #4 behaviour byte-identical.
+pub struct MultiBatchArgs {
+    /// One template per batch, in batch-index order. `instance_count` is
+    /// ignored (the pass zeroes it before dispatch).
+    pub args: Vec<DrawIndexedIndirectArgs>,
+}
+
+impl Resource for MultiBatchArgs {}
 
 /// GPU-driven culling feature.
 ///
@@ -163,6 +226,13 @@ pub struct GpuCullFeature {
     /// previous frame's depth pyramid. When `false`, only frustum culling
     /// is performed regardless of whether the HiZ pyramid is available.
     pub hiz_enabled: bool,
+
+    /// Opt-in multi-batch routing (spec task #5). `None` (the default) builds
+    /// the single-batch #4 variant: one `DrawIndexedIndirectArgs` record and
+    /// the `cs_main` path that appends to one visible list. `Some` compiles the
+    /// shader with `MULTI_BATCH`, sizes `indirect_args` as a `batch_count`-entry
+    /// array, and routes each instance to batch `mesh_id`.
+    pub multi_batch: Option<MultiBatchCull>,
 }
 
 impl Default for GpuCullFeature {
@@ -170,14 +240,20 @@ impl Default for GpuCullFeature {
         Self {
             max_instances: 65_536,
             hiz_enabled: true,
+            multi_batch: None,
         }
     }
 }
 
 impl GpuCullFeature {
-    /// Byte size of the indirect args buffer.
+    /// Byte size of the indirect args buffer. Single-batch is one 20-byte
+    /// record; multi-batch is one record per batch (`batch_count * 20`), still
+    /// at least one record so an empty array never sizes the buffer to zero.
     pub fn indirect_args_size(&self) -> u64 {
-        DRAW_INDIRECT_ARGS_SIZE
+        match self.multi_batch {
+            Some(mb) => DRAW_INDIRECT_ARGS_SIZE * u64::from(mb.batch_count.max(1)),
+            None => DRAW_INDIRECT_ARGS_SIZE,
+        }
     }
 
     /// Byte size of the visible-instances buffer.
@@ -221,6 +297,7 @@ impl RenderFeature for GpuCullFeature {
         let indirect_args_size = self.indirect_args_size();
         let visible_instances_size = self.visible_instances_size();
         let hiz_enabled = self.hiz_enabled;
+        let multi_batch = self.multi_batch;
         // Same source the HiZ build uses for its base dims (acacia-post::hiz),
         // so viewport_size and the derived mip count agree with the pyramid.
         let vp_width = graph.viewport_width();
@@ -321,7 +398,31 @@ impl RenderFeature for GpuCullFeature {
                     .len()
                     .min(capacity * INSTANCE_DATA_STRIDE as usize)];
                 let instance_count = (instance_bytes.len() / INSTANCE_DATA_STRIDE as usize) as u32;
-                queue.write_buffer(indirect_buffer, 0, &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize]);
+                // Reset the indirect args so the shader's atomicAdd starts from
+                // zero. Single-batch zeroes the lone 20-byte record. Multi-batch
+                // uploads the CPU-computed per-batch templates (index_count /
+                // first_index / base_vertex / first_instance) with instance_count
+                // forced to zero, so the GPU only accumulates the counts.
+                match multi_batch {
+                    None => {
+                        queue.write_buffer(
+                            indirect_buffer,
+                            0,
+                            &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize],
+                        );
+                    }
+                    Some(mb) => {
+                        let batch_count = mb.batch_count.max(1) as usize;
+                        let mut reset = vec![DrawIndexedIndirectArgs::default(); batch_count];
+                        if let Some(template) = world.get_resource::<MultiBatchArgs>() {
+                            for (dst, src) in reset.iter_mut().zip(template.args.iter()) {
+                                *dst = *src;
+                                dst.instance_count = 0;
+                            }
+                        }
+                        queue.write_buffer(indirect_buffer, 0, bytemuck::cast_slice(&reset));
+                    }
+                }
 
                 // Zero instances: the indirect args are already a well-formed
                 // zero-count record. Skip the dispatch so we never bind the
@@ -458,7 +559,7 @@ impl RenderFeature for GpuCullFeature {
                         push_constant_ranges: &[],
                     });
 
-                let shader_source = cull_shader_source(use_hiz);
+                let shader_source = cull_shader_source_with(use_hiz, multi_batch.is_some());
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("gpu_cull_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_source.into()),

@@ -33,7 +33,15 @@ struct DrawIndexedIndirectArgs {
 
 @group(0) @binding(0) var<uniform> params: CullParams;
 @group(0) @binding(1) var<storage, read> instances: array<InstanceData>;
+// Single-batch (#4): one args record; multi-batch (#5): one record per mesh
+// batch. The CPU pre-fills index_count/first_index/base_vertex/first_instance
+// per batch and zeroes only instance_count; the shader routes each surviving
+// instance to batch `mesh_id` and bumps that batch's count via atomicAdd.
+#ifdef MULTI_BATCH
+@group(0) @binding(2) var<storage, read_write> indirect_args: array<DrawIndexedIndirectArgs>;
+#else
 @group(0) @binding(2) var<storage, read_write> indirect_args: DrawIndexedIndirectArgs;
+#endif
 @group(0) @binding(3) var<storage, read_write> visible_indices: array<u32>;
 
 #ifdef HAS_HIZ
@@ -131,7 +139,19 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     #endif
 
-    // Instance survived culling -- append to visible list
+    // Instance survived culling -- append to the visible list.
+    #ifdef MULTI_BATCH
+    // Route to the batch named by this instance's mesh_id. `first_instance` was
+    // pre-filled by the CPU to b * max_per_batch, so the batch owns the
+    // visible_indices segment [first_instance, first_instance + instance_count).
+    // The draw issues one sub-draw per batch with that same first_instance, so
+    // the vertex shader's `visible_indices[instance_index]` selects this slot.
+    let b = instances[idx].mesh_id;
+    let base = indirect_args[b].first_instance;
+    let local = atomicAdd(&indirect_args[b].instance_count, 1u);
+    visible_indices[base + local] = idx;
+    #else
     let visible_idx = atomicAdd(&indirect_args.instance_count, 1u);
     visible_indices[visible_idx] = idx;
+    #endif
 }

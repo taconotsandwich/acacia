@@ -168,11 +168,13 @@ impl RenderFeature for OpaqueUnlitFeature {
                     return;
                 };
 
-                // GPU-driven instanced draw (homogeneous case): when enabled and
-                // the GPU culling buffers resolve, draw the shared mesh + material
-                // with ONE draw_indexed_indirect whose instance_count comes from
-                // the GPU. Consumes the compacted `visible_instances` list via a
-                // two-binding group-4 bind group built inline from graph buffers.
+                // GPU-driven instanced draw: when enabled and the GPU culling
+                // buffers resolve, draw on the GPU-driven path. The compacted
+                // `visible_instances` list is consumed via a two-binding group-4
+                // bind group built inline from graph buffers. Two variants:
+                //   * homogeneous (#4): one shared mesh, ONE draw_indexed_indirect.
+                //   * multi-batch (#5): K distinct meshes concatenated into one
+                //     vertex+index buffer, ONE multi_draw_indexed_indirect.
                 if gpu_driven {
                     let resolve = |name: &str| {
                         res.resource_names
@@ -184,6 +186,10 @@ impl RenderFeature for OpaqueUnlitFeature {
                         .unlit
                         .iter()
                         .find(|cmd| !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT));
+                    // Multi-batch parameters, if the opt-in resource carries them.
+                    let batches = world
+                        .get_resource::<GpuDrivenDraw>()
+                        .and_then(|g| g.batches.clone());
                     if let (
                         Some(cmd),
                         Some(instance_data),
@@ -198,23 +204,33 @@ impl RenderFeature for OpaqueUnlitFeature {
                         let material_ok = cmd
                             .material_bind_group_for(MaterialPassMask::FORWARD)
                             .and_then(|mbg| res.bind_groups.get_group(mbg).ok());
-                        let vb = res.buffers.get(cmd.vertex_buffer()).ok();
-                        let ib = res.buffers.get(cmd.gpu_mesh.index_buffer).ok();
+                        // Vertex/index buffers: the unified pair for multi-batch,
+                        // else the shared mesh's own buffers (homogeneous #4).
+                        let (vb, ib) = match &batches {
+                            Some(mb) => (
+                                res.buffers.get(mb.vertex_buffer).ok(),
+                                res.buffers.get(mb.index_buffer).ok(),
+                            ),
+                            None => (
+                                res.buffers.get(cmd.vertex_buffer()).ok(),
+                                res.buffers.get(cmd.gpu_mesh.index_buffer).ok(),
+                            ),
+                        };
                         if let (Some(mat_bg), Some(vb), Some(ib)) = (material_ok, vb, ib) {
-                            // The cull pass zeroes the whole args record and then
-                            // only accumulates `instance_count` (offset 4) via
-                            // atomicAdd -- it has no way to know the mesh index
-                            // count. For the homogeneous case the shared mesh's
-                            // index count is known here, so patch `index_count`
-                            // (offset 0). This queue write is staged after the
-                            // cull pass's reset (which runs earlier in the pass
-                            // loop) and before the frame's single submit, so the
-                            // in-shader atomicAdd on `instance_count` still wins.
-                            res.gpu.queue().write_buffer(
-                                indirect_buffer,
-                                0,
-                                &cmd.gpu_mesh.index_count.to_le_bytes(),
-                            );
+                            // Homogeneous (#4): the cull zeroes the whole args
+                            // record and only accumulates `instance_count`, so the
+                            // shared mesh's index count is patched here. Multi-batch
+                            // (#5): each batch's `index_count` was pre-filled into
+                            // the cull's per-batch args via `MultiBatchArgs`, so no
+                            // patch is needed (and a 4-byte write would clobber only
+                            // batch 0 anyway).
+                            if batches.is_none() {
+                                res.gpu.queue().write_buffer(
+                                    indirect_buffer,
+                                    0,
+                                    &cmd.gpu_mesh.index_count.to_le_bytes(),
+                                );
+                            }
                             let group4 =
                                 res.gpu
                                     .device()
@@ -232,6 +248,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                             },
                                         ],
                                     });
+                            let features = res.gpu.features();
                             let pass = ctx.wgpu_pass();
                             pass.set_pipeline(&pipeline_res.gpu_driven_pipeline);
                             pass.set_bind_group(0, camera_bg, &[]);
@@ -245,7 +262,27 @@ impl RenderFeature for OpaqueUnlitFeature {
                             pass.set_bind_group(4, &group4, &[]);
                             pass.set_vertex_buffer(0, vb.slice(..));
                             pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
-                            pass.draw_indexed_indirect(indirect_buffer, 0);
+                            match &batches {
+                                Some(mb) => {
+                                    // ONE multi_draw_indexed_indirect over the K
+                                    // per-batch args. `dispatch_indirect_draws`
+                                    // collapses to a single GPU call when
+                                    // MULTI_DRAW_INDIRECT is present and falls back
+                                    // to K draw_indexed_indirect calls otherwise --
+                                    // both reference the same per-batch args range.
+                                    let mut dispatcher =
+                                        WgpuPassDispatcher::new(pass, indirect_buffer);
+                                    dispatch_indirect_draws(
+                                        &mut dispatcher,
+                                        features,
+                                        0,
+                                        mb.batch_count,
+                                    );
+                                }
+                                None => {
+                                    pass.draw_indexed_indirect(indirect_buffer, 0);
+                                }
+                            }
                         }
                     }
                     return;
