@@ -26,7 +26,7 @@ pub mod systems;
 pub mod unlit;
 
 pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
-pub use bindless::{BindlessTextures, BINDLESS_GROUP, DEFAULT_BINDLESS_CAPACITY};
+pub use bindless::{BindlessTextures, MaterialParams, BINDLESS_GROUP, DEFAULT_BINDLESS_CAPACITY};
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
 pub use draw::{

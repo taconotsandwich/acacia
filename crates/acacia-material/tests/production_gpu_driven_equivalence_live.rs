@@ -59,10 +59,6 @@ const VIEW_HEIGHT: u32 = 128;
 /// Distinct albedos for the two materials, as 1x1 RGBA8 images.
 const RED: [u8; 4] = [220, 30, 40, 255];
 const BLUE: [u8; 4] = [30, 60, 220, 255];
-/// White albedo for the INELIGIBLE material in the mixed-scene test: paired
-/// with a tinted (non-white) `base_color` so the fragment output is the tint
-/// itself, while the non-white uniform forces the draw onto the legacy path.
-const WHITE: [u8; 4] = [255, 255, 255, 255];
 /// Dark-green clear colour, distinct from both albedos and never produced by a
 /// quad, so quad-vs-background is unambiguous.
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
@@ -132,6 +128,41 @@ fn solid_image_handle(rgba: [u8; 4]) -> Handle<Image> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(image);
+    handle
+}
+
+/// A loaded 2x2 RGBA8 `Image` (four distinct texels) so non-identity tiling
+/// visibly changes which texel a quad samples. Single mip level (no generated
+/// mips), uploaded as sRGB by the production path -- the SAME texture both the
+/// legacy group-3 sampler and the bindless sampler read, so sampling is
+/// byte-identical between the two paths.
+fn quad_image_handle(texels: [[u8; 4]; 4]) -> Handle<Image> {
+    let mut data = Vec::with_capacity(16);
+    for t in texels {
+        data.extend_from_slice(&t);
+    }
+    let image = Image {
+        width: 2,
+        height: 2,
+        format: ImageFormat::Rgba8,
+        data,
+        mips: Vec::new(),
+    };
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(image);
+    handle
+}
+
+/// An UNLOADED 1x1 RGBA8 `Image` asset handle: set to loading but never loaded,
+/// so the production material path resolves no GPU texture for it and the draw
+/// is INELIGIBLE for the GPU-driven path (it renders via the legacy leftover
+/// loop with the white fallback + `has_texture = 0`, i.e. its base_color). Used
+/// to keep a genuine ineligible leftover in the coexistence proofs now that
+/// base_color / tiling / offset / cutoff no longer gate eligibility.
+fn unloaded_image_handle() -> Handle<Image> {
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
     handle
 }
 
@@ -208,26 +239,48 @@ struct SceneItem {
     position: Vec3,
 }
 
-/// One material the scene defines: its albedo image plus the group-3 uniform
-/// fields that decide GPU-driven eligibility. A *neutral* spec (white base
-/// colour, identity tiling/offset, opaque) is eligible and routes through the
-/// GPU-driven bindless batch; a non-neutral spec (e.g. a tinted `base_color`)
-/// is INELIGIBLE and stays on the legacy per-entity unlit path, while still
-/// rendering as a normal unlit draw.
+/// How a material sources its albedo texture.
+#[derive(Clone)]
+enum Albedo {
+    /// A loaded 1x1 solid colour.
+    Solid([u8; 4]),
+    /// A loaded 2x2 four-texel image (so tiling visibly matters).
+    Quad([[u8; 4]; 4]),
+    /// No albedo texture at all (`has_texture = 0`): the fragment output is
+    /// `base_color * vertex_color`.
+    None,
+    /// An albedo handle that never finishes loading, so no GPU texture
+    /// resolves: the material is GPU-driven-INELIGIBLE and renders via the
+    /// legacy leftover loop (white fallback, `has_texture = 0`).
+    Unloaded,
+}
+
+/// One material the scene defines: its albedo source plus the unlit fragment
+/// fields (`base_color` / `tiling` / `offset` / `alpha_mode`). With per-material
+/// `MaterialParams` (slice 4) every *opaque or cutoff* unlit material -- any
+/// base colour, any tiling/offset, textured or not -- is GPU-driven-eligible
+/// and reproduced byte-identically. Only a material whose albedo never loads
+/// ([`Albedo::Unloaded`]) stays INELIGIBLE (legacy leftover), exercising
+/// coexistence.
 #[derive(Clone)]
 struct MaterialSpec {
-    albedo: [u8; 4],
+    albedo: Albedo,
     base_color: [f32; 4],
     tiling: [f32; 2],
+    offset: [f32; 2],
+    alpha_mode: acacia_material::AlphaMode,
 }
 
 impl MaterialSpec {
-    /// A neutral (GPU-driven-eligible) material with the given albedo.
+    /// A neutral material with the given solid albedo: white base colour,
+    /// identity tiling/offset, opaque.
     fn neutral(albedo: [u8; 4]) -> Self {
         Self {
-            albedo,
+            albedo: Albedo::Solid(albedo),
             base_color: [1.0, 1.0, 1.0, 1.0],
             tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_mode: acacia_material::AlphaMode::Opaque,
         }
     }
 }
@@ -302,16 +355,21 @@ fn render_scene(
     {
         let store = app.world.resource_mut::<acacia_material::MaterialStore>();
         for (mid, spec) in material_ids.iter().zip(materials.iter()) {
-            let albedo = solid_image_handle(spec.albedo);
+            let albedo_texture = match &spec.albedo {
+                Albedo::Solid(rgba) => Some(solid_image_handle(*rgba)),
+                Albedo::Quad(texels) => Some(quad_image_handle(*texels)),
+                Albedo::None => None,
+                Albedo::Unloaded => Some(unloaded_image_handle()),
+            };
             store.insert(
                 *mid,
                 UnlitMaterial {
                     base_color: spec.base_color,
-                    albedo_texture: Some(albedo),
+                    albedo_texture,
                     albedo_runtime_texture: None,
-                    alpha_mode: acacia_material::AlphaMode::Opaque,
+                    alpha_mode: spec.alpha_mode,
                     tiling: spec.tiling,
-                    offset: [0.0, 0.0],
+                    offset: spec.offset,
                 },
             );
         }
@@ -682,17 +740,22 @@ fn live_mixed_eligible_and_ineligible_unlit_coexist_pixel_identical() {
     let start = std::time::Instant::now();
 
     // Materials: 0 = neutral RED (eligible), 1 = neutral BLUE (eligible),
-    // 2 = INELIGIBLE -- white albedo x tinted base_color (non-white => not
-    // neutral => legacy). The tint makes its fragment output a distinct,
-    // non-clear colour.
+    // 2 = INELIGIBLE -- its albedo never loads, so no GPU texture resolves and
+    // the producer leaves it on the legacy path. Its tinted base_color makes the
+    // fragment output (white-fallback, has_texture = 0 => base_color) a distinct,
+    // non-clear colour. (With slice-4 per-material params a non-white base_color
+    // is no longer enough to force the legacy path, so the unloaded albedo is
+    // what keeps this a genuine ineligible leftover.)
     const YELLOW_TINT: [f32; 4] = [1.0, 0.78, 0.0, 1.0];
     let materials = [
         MaterialSpec::neutral(RED),
         MaterialSpec::neutral(BLUE),
         MaterialSpec {
-            albedo: WHITE,
+            albedo: Albedo::Unloaded,
             base_color: YELLOW_TINT,
             tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_mode: acacia_material::AlphaMode::Opaque,
         },
     ];
 
@@ -891,6 +954,279 @@ fn live_mixed_eligible_and_ineligible_unlit_coexist_pixel_identical() {
          {} eligible (GPU-driven) + 1 ineligible (legacy leftover) in-frustum, 1 culled, \
          {covered} covered px, ran in {:.2?}",
         eligible.len(),
+        start.elapsed()
+    );
+}
+
+/// VARIED PER-MATERIAL PARAMS (slice 4): a scene whose eligible materials
+/// exercise EVERY per-material field the bindless `MaterialParams` storage
+/// buffer now carries, all batched into ONE GPU-driven draw:
+///   * a non-white `base_color` over a solid albedo (tint),
+///   * a non-identity `tiling` + `offset` over a 2x2 four-texel albedo (so the
+///     tiling/offset genuinely select texels),
+///   * a NO-texture coloured material (`has_texture = 0` => `base_color`),
+///   * an alpha-CUTOFF material (opaque-equivalent raster; alpha 1.0 > cutoff,
+///     so it is not discarded but proves cutoff is reproduced),
+/// PLUS one INELIGIBLE leftover (an albedo that never loads, so it renders via
+/// the legacy per-entity loop), PLUS one culled.
+///
+/// Rendered flag-OFF (every draw legacy, each per-material uniform applied by
+/// the group-3 path) and flag-ON (the four eligible draws batched through the
+/// bindless `multi_draw_indexed_indirect`, each instance deriving its colour
+/// from its own `MaterialParams` slot; the ineligible leftover legacy). The two
+/// framebuffers must be BYTE-FOR-BYTE identical -- proving the per-material
+/// params reproduce the legacy per-material group-3 uniforms EXACTLY across
+/// base_color, tiling, offset, has_texture, and alpha_cutoff at once.
+#[test]
+fn live_varied_per_material_params_gpu_driven_pixel_identical() {
+    if !assert_bindless_features_or_skip() {
+        return;
+    }
+
+    let start = std::time::Instant::now();
+
+    // A 2x2 albedo with four clearly distinct texels so tiling/offset select
+    // different texels (top-left magenta, top-right cyan, bottom-left orange,
+    // bottom-right white). The exact bytes are irrelevant to the equivalence
+    // proof (both paths sample the SAME texture with matched samplers); they
+    // only make the textured-with-tiling draw a real, non-uniform image.
+    const TL: [u8; 4] = [230, 20, 230, 255];
+    const TR: [u8; 4] = [20, 230, 230, 255];
+    const BL: [u8; 4] = [240, 140, 20, 255];
+    const BR: [u8; 4] = [250, 250, 250, 255];
+
+    // Materials (indices): 0 tinted-solid, 1 tiled-quad, 2 no-texture-coloured,
+    // 3 cutoff-solid (all eligible), 4 unloaded (INELIGIBLE leftover).
+    let materials = [
+        // 0: non-white base_color over a solid RED albedo => tinted red.
+        MaterialSpec {
+            albedo: Albedo::Solid(RED),
+            base_color: [0.4, 0.7, 1.0, 1.0],
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_mode: acacia_material::AlphaMode::Opaque,
+        },
+        // 1: 2x2 albedo with non-identity tiling + offset (white base colour so
+        // the sampled texels show through).
+        MaterialSpec {
+            albedo: Albedo::Quad([TL, TR, BL, BR]),
+            base_color: [1.0, 1.0, 1.0, 1.0],
+            tiling: [2.0, 2.0],
+            offset: [0.25, 0.5],
+            alpha_mode: acacia_material::AlphaMode::Opaque,
+        },
+        // 2: NO texture, coloured base_color => flat colour (has_texture = 0).
+        MaterialSpec {
+            albedo: Albedo::None,
+            base_color: [0.2, 0.9, 0.35, 1.0],
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_mode: acacia_material::AlphaMode::Opaque,
+        },
+        // 3: alpha-CUTOFF over a solid BLUE albedo. Albedo alpha is 1.0 > 0.5,
+        // so nothing is discarded -- but the draw uses the cutoff path and its
+        // params carry alpha_cutoff = 0.5, proving cutoff materials are eligible
+        // and reproduced.
+        MaterialSpec {
+            albedo: Albedo::Solid(BLUE),
+            base_color: [1.0, 1.0, 1.0, 1.0],
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_mode: acacia_material::AlphaMode::Cutoff(0.5),
+        },
+        // 4: INELIGIBLE leftover -- albedo never loads, tinted base_color so its
+        // legacy (white-fallback, has_texture = 0) output is a distinct colour.
+        MaterialSpec {
+            albedo: Albedo::Unloaded,
+            base_color: [0.9, 0.2, 0.7, 1.0],
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_mode: acacia_material::AlphaMode::Opaque,
+        },
+    ];
+
+    // Four eligible draws (one per varied material) on a non-overlapping grid,
+    // mixing both meshes; one ineligible leftover; one culled (eligible
+    // material) far outside the frustum.
+    let eligible: [SceneItem; 4] = [
+        SceneItem {
+            mesh: 0,
+            material: 0,
+            position: Vec3::new(-1.6, 1.2, 0.0),
+        }, // small tinted-solid
+        SceneItem {
+            mesh: 1,
+            material: 1,
+            position: Vec3::new(0.0, 1.2, 0.0),
+        }, // large tiled-quad
+        SceneItem {
+            mesh: 0,
+            material: 2,
+            position: Vec3::new(1.6, 1.2, 0.0),
+        }, // small no-texture
+        SceneItem {
+            mesh: 1,
+            material: 3,
+            position: Vec3::new(-1.6, -1.2, 0.0),
+        }, // large cutoff
+    ];
+    let ineligible = SceneItem {
+        mesh: 1,
+        material: 4,
+        position: Vec3::new(0.0, -1.2, 0.0),
+    };
+    let culled = SceneItem {
+        mesh: 0,
+        material: 0,
+        position: Vec3::new(100.0, 0.0, 0.0),
+    };
+    let mut items: Vec<SceneItem> = eligible.to_vec();
+    items.push(ineligible);
+    items.push(culled);
+
+    let view_proj = scene_view_proj();
+
+    let Some(legacy) = render_scene(&items, &materials, false) else {
+        return;
+    };
+    let Some(gpu_driven) = render_scene(&items, &materials, true) else {
+        return;
+    };
+
+    let width = VIEW_WIDTH;
+    let height = VIEW_HEIGHT;
+    let at = |pixels: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * width + x) * 4) as usize;
+        [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+    };
+    let project = |world_pos: Vec3| -> (u32, u32) {
+        let clip = view_proj * world_pos.extend(1.0);
+        let ndc = clip.truncate() / clip.w;
+        let sx = ((ndc.x * 0.5 + 0.5) * width as f32).round() as i32;
+        let sy = ((0.5 - ndc.y * 0.5) * height as f32).round() as i32;
+        (
+            sx.clamp(0, width as i32 - 1) as u32,
+            sy.clamp(0, height as i32 - 1) as u32,
+        )
+    };
+
+    let clear_rgba = [
+        (CLEAR_COLOR.r * 255.0).round() as u8,
+        (CLEAR_COLOR.g * 255.0).round() as u8,
+        (CLEAR_COLOR.b * 255.0).round() as u8,
+        255,
+    ];
+
+    // --- Each eligible (GPU-driven) instance is covered and MATCHES legacy
+    // there. These went through the bindless batch with per-material params in
+    // the flag-on render; matching legacy proves each param dimension
+    // (base_color / tiling+offset / has_texture=0 / cutoff) reproduced exactly.
+    let mut seen: Vec<[u8; 4]> = Vec::new();
+    for item in &eligible {
+        let (sx, sy) = project(item.position);
+        let px = at(&gpu_driven, sx, sy);
+        assert!(
+            !channels_close(px, clear_rgba, 6),
+            "eligible varied instance (mesh {}, material {}) at ({sx},{sy}) should be covered, got {px:?}",
+            item.mesh,
+            item.material
+        );
+        assert_eq!(
+            px,
+            at(&legacy, sx, sy),
+            "eligible varied instance (mesh {}, material {}) at ({sx},{sy}) must match legacy",
+            item.mesh,
+            item.material
+        );
+        seen.push(px);
+    }
+    // The four varied materials should not all collapse to one colour (they use
+    // genuinely different params); at least two distinct centre colours.
+    let distinct = seen.iter().any(|a| !channels_close(*a, seen[0], 12));
+    assert!(
+        distinct,
+        "varied eligible instances should show distinct colours, got {seen:?}"
+    );
+
+    // --- The tiled-quad instance (material 1) samples a non-uniform 2x2 albedo
+    // with tiling/offset; confirm its centre is non-clear and matches legacy
+    // (already covered above) -- the byte-equality is the real proof the tiling
+    // path is identical between legacy group-3 and bindless.
+    let (qx, qy) = project(eligible[1].position);
+    assert_eq!(
+        at(&gpu_driven, qx, qy),
+        at(&legacy, qx, qy),
+        "tiled-quad instance must match legacy at its centre"
+    );
+
+    // --- The INELIGIBLE leftover is covered (non-clear) in both and matches
+    // legacy (it rendered via the legacy leftover loop in the flag-on pass).
+    let (ix, iy) = project(ineligible.position);
+    assert!(
+        !channels_close(at(&gpu_driven, ix, iy), clear_rgba, 6),
+        "ineligible (unloaded-albedo) leftover at ({ix},{iy}) should be covered, got {:?}",
+        at(&gpu_driven, ix, iy)
+    );
+    assert_eq!(
+        at(&gpu_driven, ix, iy),
+        at(&legacy, ix, iy),
+        "ineligible leftover at ({ix},{iy}) must render identically (legacy path) in both renders"
+    );
+
+    // --- The culled instance's projected centre is clear in BOTH images.
+    let (cx, cy) = project(culled.position);
+    assert!(
+        channels_close(at(&legacy, cx, cy), clear_rgba, 6)
+            && channels_close(at(&gpu_driven, cx, cy), clear_rgba, 6),
+        "culled instance at ({cx},{cy}) should be clear in both images"
+    );
+
+    // --- Bounded non-clear coverage in the GPU-driven image.
+    let covered = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .filter(|&(x, y)| !channels_close(at(&gpu_driven, x, y), clear_rgba, 6))
+        .count();
+    assert!(
+        covered > 0 && (covered as u32) < width * height,
+        "GPU-driven varied image should have bounded non-clear coverage, got {covered}/{}",
+        width * height
+    );
+
+    // --- THE equivalence assertion: byte-for-byte identical framebuffers across
+    // the all-legacy render and the (GPU-driven varied-eligible + legacy
+    // leftover) render.
+    assert_eq!(
+        legacy.len(),
+        gpu_driven.len(),
+        "framebuffer sizes must match"
+    );
+    let mut first_diff: Option<(u32, u32, [u8; 4], [u8; 4])> = None;
+    let mut diff_count = 0u64;
+    for y in 0..height {
+        for x in 0..width {
+            let a = at(&legacy, x, y);
+            let b = at(&gpu_driven, x, y);
+            if a != b {
+                diff_count += 1;
+                if first_diff.is_none() {
+                    first_diff = Some((x, y, a, b));
+                }
+            }
+        }
+    }
+    assert!(
+        first_diff.is_none(),
+        "live varied-material legacy vs GPU-driven differ at {diff_count} pixel(s); first at {:?} \
+         (legacy={:?}, gpu_driven={:?})",
+        first_diff.map(|d| (d.0, d.1)),
+        first_diff.map(|d| d.2),
+        first_diff.map(|d| d.3),
+    );
+
+    eprintln!(
+        "production_gpu_driven_equivalence_live (varied): legacy == gpu_driven, \
+         4 varied eligible (tint / tiling+offset / no-texture / cutoff) batched + \
+         1 ineligible (unloaded) leftover, 1 culled, {covered} covered px, ran in {:.2?}",
         start.elapsed()
     );
 }

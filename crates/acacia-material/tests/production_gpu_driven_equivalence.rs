@@ -46,8 +46,9 @@ use acacia_gpu::{
 use acacia_material::{
     build_unlit_batches, create_model_bind_group, create_model_bind_group_layout, AlphaMode,
     BindlessDraw, CameraUniformBuffer, CameraUniforms, DrawCommand, DrawLists, InstanceGpuBuffer,
-    MaterialPassBindGroups, MaterialPassMask, MaterialPipelineKind, OpaqueUnlitFeature, SortKey,
-    UnlitBatchInput, UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes,
+    MaterialParams, MaterialPassBindGroups, MaterialPassMask, MaterialPipelineKind,
+    OpaqueUnlitFeature, SortKey, UnlitBatchInput, UnlitMaterial, UnlitMaterialUniforms,
+    UnlitPipelineRes,
 };
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use acacia_render::camera::{Camera, Projection};
@@ -460,8 +461,13 @@ fn render_scene(gpu: &'static GpuDevice, items: &[SceneItem], gpu_driven: bool) 
             bounds_radius: radius,
             model_matrix: model.to_cols_array_2d(),
             material_key: item.material as u64,
-            albedo_texture: albedos[item.material],
-            base_color: [1.0, 1.0, 1.0, 1.0],
+            albedo_texture: Some(albedos[item.material]),
+            // Neutral textured material: white base colour, identity
+            // tiling/offset, no cutoff, texture present.
+            params: MaterialParams {
+                has_texture: 1,
+                ..MaterialParams::default()
+            },
         });
     }
 

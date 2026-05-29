@@ -14,12 +14,21 @@
 //! the layout marks the array binding with `count: Some(..)` and visibility
 //! `FRAGMENT`. The registry is purely additive: it exists only when explicitly
 //! constructed and inserted, and the non-bindless pipelines never reference it.
+//!
+//! Alongside the texture array the group also carries a per-material parameter
+//! storage buffer (binding 2): one [`MaterialParams`] per bindless slot,
+//! indexed by the same per-instance `material_index`. This lets a single
+//! GPU-driven draw mix instances with DIFFERENT base colours / tiling / offset
+//! / alpha cutoff -- the bindless fragment reads its own slot's params rather
+//! than every instance sharing the one group-3 uniform. With it the eligibility
+//! gate no longer needs the group-3 uniform to be the neutral identity.
 
 use std::collections::HashMap;
 use std::num::NonZeroU32;
 
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, TextureStore, BINDLESS_TEXTURE_ARRAY_SIZE};
+use wgpu::util::DeviceExt;
 
 /// Bind group index reserved for the bindless texture array. Groups 0-4 are
 /// taken by the existing unlit pipelines (camera / empty / model-or-empty /
@@ -34,7 +43,45 @@ pub const BINDLESS_GROUP: u32 = 5;
 /// registering fewer than this is fine: unused slots stay unbound.
 pub const DEFAULT_BINDLESS_CAPACITY: u32 = BINDLESS_TEXTURE_ARRAY_SIZE;
 
-/// Owns the bindless texture array, its sampler, layout, and bind group.
+/// Per-material parameters for the bindless GPU-driven unlit path, one entry
+/// per bindless slot (indexed by the per-instance `material_index`). Mirrors the
+/// `MaterialParams` struct in `unlit.wgsl` (and the field order of
+/// [`crate::unlit::UnlitMaterialUniforms`]): `base_color` vec4, `tiling` vec2,
+/// `offset` vec2, `alpha_cutoff` f32, `has_texture` u32, then 8 bytes of
+/// padding to a 16-byte stride so the std430 storage array layout matches.
+///
+/// Carrying these per-slot is what widens GPU-driven eligibility past the
+/// neutral-uniform constraint: the bindless fragment reads each instance's own
+/// record here instead of every instance sharing the one group-3 uniform.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct MaterialParams {
+    pub base_color: [f32; 4],
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+    pub alpha_cutoff: f32,
+    pub has_texture: u32,
+    pub _pad: [f32; 2],
+}
+
+impl Default for MaterialParams {
+    /// The neutral identity: white base colour, identity tiling/offset, no
+    /// cutoff, no texture. Used to fill unregistered slots so an out-of-range
+    /// or gap index reads a well-defined (neutral) record rather than garbage.
+    fn default() -> Self {
+        Self {
+            base_color: [1.0, 1.0, 1.0, 1.0],
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            alpha_cutoff: 0.0,
+            has_texture: 0,
+            _pad: [0.0; 2],
+        }
+    }
+}
+
+/// Owns the bindless texture array, its sampler, the per-material params storage
+/// buffer, the group layout, and the bind group.
 ///
 /// Presence of this resource (together with `GpuDrivenDraw::bindless`) opts the
 /// unlit forward pass into the bindless GPU-driven draw. Absent it, every draw
@@ -46,6 +93,13 @@ pub struct BindlessTextures {
     /// Texture views registered so far, indexed by their bindless slot. Owned
     /// here so they outlive the bind group built from them.
     views: HashMap<u32, wgpu::TextureView>,
+    /// Per-slot material params registered so far, indexed by bindless slot.
+    /// Uploaded into `params_buffer` (densely, gaps filled with the neutral
+    /// default) by `rebuild_bind_group`.
+    params: HashMap<u32, MaterialParams>,
+    /// Storage buffer holding the dense `array<MaterialParams>` the bindless
+    /// fragment indexes by `material_index`. Rebuilt by `rebuild_bind_group`.
+    params_buffer: Option<wgpu::Buffer>,
     /// Rebuilt by `rebuild_bind_group` whenever the registered set changes.
     bind_group: Option<wgpu::BindGroup>,
 }
@@ -61,10 +115,16 @@ impl BindlessTextures {
     /// Create a registry whose array can hold up to `capacity` textures.
     pub fn with_capacity(gpu: &GpuDevice, capacity: u32) -> Self {
         let capacity = capacity.max(1);
+        // Match the production `material_sampler` (see `gpu_init`) EXACTLY --
+        // Linear mag/min/mipmap, default (ClampToEdge) address modes -- so a
+        // GPU-driven instance samples its albedo byte-identically to the legacy
+        // group-3 path. (For 1x1 albedos the mipmap filter is moot, but a
+        // multi-texel albedo under minification would diverge if these differed.)
         let sampler = gpu.device().create_sampler(&wgpu::SamplerDescriptor {
             label: Some("bindless_sampler"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
 
@@ -89,6 +149,20 @@ impl BindlessTextures {
                         ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                         count: None,
                     },
+                    // Per-material params storage buffer: one `MaterialParams`
+                    // per slot, read-only in the fragment stage. Indexed by the
+                    // per-instance `material_index`, exactly like the texture
+                    // array above.
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
                 ],
             });
 
@@ -97,6 +171,8 @@ impl BindlessTextures {
             sampler,
             layout,
             views: HashMap::new(),
+            params: HashMap::new(),
+            params_buffer: None,
             bind_group: None,
         }
     }
@@ -142,6 +218,20 @@ impl BindlessTextures {
         true
     }
 
+    /// Register this slot's per-material params (base colour / tiling / offset /
+    /// alpha cutoff / has_texture), uploaded into the params storage buffer on
+    /// the next `rebuild_bind_group`. Overwrites any params previously at the
+    /// slot. The bind group is invalidated. Returns `false` when `slot` is out
+    /// of range.
+    pub fn register_params(&mut self, slot: u32, params: MaterialParams) -> bool {
+        if slot >= self.capacity {
+            return false;
+        }
+        self.params.insert(slot, params);
+        self.bind_group = None;
+        true
+    }
+
     /// Register a raw `wgpu::TextureView` directly at `slot` (used by tests and
     /// callers that build views outside the `TextureStore`). Returns `false`
     /// when `slot` is out of range.
@@ -154,38 +244,63 @@ impl BindlessTextures {
         true
     }
 
-    /// (Re)build the group-5 bind group from the registered views and a single
-    /// fallback view used for every unregistered slot.
+    /// (Re)build the group-5 bind group from the registered views + params and a
+    /// single fallback view used for every unregistered texture slot.
     ///
     /// `PARTIALLY_BOUND_BINDING_ARRAY` permits trailing slots to be unbound, but
     /// shaders that index an unregistered *interior* slot are UB; binding a
     /// known fallback for every gap keeps every index well-defined. `fallback`
-    /// is typically a 1x1 white texture's view.
+    /// is typically a 1x1 white texture's view. The params storage buffer is
+    /// built to the SAME length as the texture view list (gaps filled with the
+    /// neutral [`MaterialParams::default`]) so every valid `material_index`
+    /// resolves a params record too.
     pub fn rebuild_bind_group(&mut self, gpu: &GpuDevice, fallback: &wgpu::TextureView) {
         // Build a dense [0, max_registered] view list so each slot resolves to
         // either its registered view or the fallback. Capping at the highest
         // registered slot keeps the bound count small while satisfying every
-        // index the shader can produce for a registered material.
-        let highest = self.views.keys().copied().max();
+        // index the shader can produce for a registered material. The params
+        // buffer spans the same range (the storage array is indexed by the same
+        // `material_index`), so size it to the max of the two registered sets.
+        let highest = self.views.keys().chain(self.params.keys()).copied().max();
         let Some(highest) = highest else {
-            // Nothing registered yet: bind a single fallback so the array is
-            // non-empty and the group is valid.
+            // Nothing registered yet: bind a single fallback + one neutral
+            // params entry so the array and storage buffer are non-empty and
+            // the group is valid.
             let views = [fallback];
+            let params = [MaterialParams::default()];
+            self.params_buffer = Some(Self::make_params_buffer(gpu, &params));
             self.bind_group = Some(self.make_bind_group(gpu, &views));
             return;
         };
         let len = (highest + 1) as usize;
         let mut views: Vec<&wgpu::TextureView> = Vec::with_capacity(len);
+        let mut params: Vec<MaterialParams> = Vec::with_capacity(len);
         for slot in 0..len as u32 {
             match self.views.get(&slot) {
                 Some(view) => views.push(view),
                 None => views.push(fallback),
             }
+            params.push(self.params.get(&slot).copied().unwrap_or_default());
         }
+        self.params_buffer = Some(Self::make_params_buffer(gpu, &params));
         self.bind_group = Some(self.make_bind_group(gpu, &views));
     }
 
+    /// Create the per-material params storage buffer from a dense slice.
+    fn make_params_buffer(gpu: &GpuDevice, params: &[MaterialParams]) -> wgpu::Buffer {
+        gpu.device()
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("bindless_material_params"),
+                contents: bytemuck::cast_slice(params),
+                usage: wgpu::BufferUsages::STORAGE,
+            })
+    }
+
     fn make_bind_group(&self, gpu: &GpuDevice, views: &[&wgpu::TextureView]) -> wgpu::BindGroup {
+        let params_buffer = self
+            .params_buffer
+            .as_ref()
+            .expect("params_buffer built before bind group");
         gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("bindless_textures"),
             layout: &self.layout,
@@ -197,6 +312,10 @@ impl BindlessTextures {
                 wgpu::BindGroupEntry {
                     binding: 1,
                     resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: params_buffer.as_entire_binding(),
                 },
             ],
         })

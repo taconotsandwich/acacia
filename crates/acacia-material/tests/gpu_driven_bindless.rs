@@ -36,8 +36,8 @@ use acacia_gpu::{
 use acacia_material::{
     create_model_bind_group, create_model_bind_group_layout, AlphaMode, BindlessDraw,
     BindlessTextures, CameraUniformBuffer, CameraUniforms, DrawCommand, DrawLists, GpuDrivenDraw,
-    InstanceGpuBuffer, MaterialPassBindGroups, MaterialPassMask, MaterialPipelineKind,
-    OpaqueUnlitFeature, SortKey, UnlitMaterial, UnlitPipelineRes,
+    InstanceGpuBuffer, MaterialParams, MaterialPassBindGroups, MaterialPassMask,
+    MaterialPipelineKind, OpaqueUnlitFeature, SortKey, UnlitMaterial, UnlitPipelineRes,
 };
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use acacia_render::camera::{Camera, Projection};
@@ -383,6 +383,21 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
     assert!(
         bindless.register(1, blue_tex, &textures),
         "registering BLUE at slot 1 should succeed"
+    );
+    // Per-slot params: both materials are white/identity WITH a texture, so the
+    // bindless fragment samples the slot's albedo verbatim (base_color * texel =
+    // texel). `has_texture = 1` is required or the fragment skips the sample.
+    let textured_params = MaterialParams {
+        has_texture: 1,
+        ..MaterialParams::default()
+    };
+    assert!(
+        bindless.register_params(0, textured_params),
+        "registering params at slot 0 should succeed"
+    );
+    assert!(
+        bindless.register_params(1, textured_params),
+        "registering params at slot 1 should succeed"
     );
     // Build the group-5 bind group; the white texture's view fills any gap.
     let white_view = textures.view(white).unwrap().clone();

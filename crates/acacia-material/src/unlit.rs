@@ -666,6 +666,21 @@ impl UnlitPipelineRes {
                                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                                 count: None,
                             },
+                            // Per-material params storage buffer (binding 2),
+                            // matching `BindlessTextures`'s group-5 layout. The
+                            // bindless fragment reads each instance's own
+                            // base_color/tiling/offset/alpha_cutoff/has_texture
+                            // here, replacing the shared group-3 uniform.
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 2,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
                         ],
                     });
 

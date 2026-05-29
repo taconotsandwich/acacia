@@ -73,7 +73,7 @@ use acacia_render::{
 };
 use glam::Mat4;
 
-use crate::bindless::BindlessTextures;
+use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{
     BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
     MultiBatchDraw,
@@ -110,9 +110,11 @@ impl Resource for GpuDrivenUnlitConfig {}
 /// (`mesh_id` keys the unified-buffer dedup; `gpu_mesh` sources the bytes), the
 /// world placement + bounds (for the per-instance record the cull tests), and
 /// the material identity (`material_key` keys the bindless-slot dedup;
-/// `albedo_texture` is the texture registered at that slot). `base_color` is
-/// carried for completeness/debugging; the bindless shader multiplies it in
-/// exactly as the legacy shader does.
+/// `albedo_texture` is the texture registered at that slot; `params` is the
+/// per-material record uploaded at that slot). The bindless fragment derives
+/// the colour from `params` per-instance, exactly as the legacy shader does
+/// from the group-3 uniform -- so any opaque base_color / tiling / offset /
+/// alpha-cutoff is reproduced without the per-batch neutral-uniform constraint.
 #[derive(Clone, Debug)]
 pub struct UnlitBatchInput {
     /// Stable key identifying the mesh asset (its `AssetId` bits in production).
@@ -128,14 +130,18 @@ pub struct UnlitBatchInput {
     /// Per-instance model matrix (column-major), as the legacy draw would use.
     pub model_matrix: [[f32; 4]; 4],
     /// Stable key identifying the material. Two inputs sharing this key share a
-    /// bindless slot (and thus an albedo texture).
+    /// bindless slot (and thus an albedo texture + params record).
     pub material_key: u64,
     /// The material's albedo texture handle, registered into the bindless array
-    /// at this material's slot.
-    pub albedo_texture: TextureHandle,
-    /// The material's base colour (multiplied into the sampled albedo). Carried
-    /// for parity bookkeeping; not needed to build the batches.
-    pub base_color: [f32; 4],
+    /// at this material's slot. `None` for a no-texture material
+    /// (`params.has_texture == 0`): the slot is left to the white fallback in
+    /// the texture array and the fragment never samples it (the `has_texture`
+    /// gate skips the sample), exactly like the legacy non-bindless path.
+    pub albedo_texture: Option<TextureHandle>,
+    /// The material's per-slot params (base_color / tiling / offset /
+    /// alpha_cutoff / has_texture), uploaded into the bindless params storage
+    /// buffer at this material's slot and read per-instance by the fragment.
+    pub params: MaterialParams,
 }
 
 /// The GPU-driven batch resources produced from a set of eligible unlit draws.
@@ -243,13 +249,17 @@ pub fn build_unlit_batches(
     for (_idx, input) in &eligible {
         let batch = batch_index_of(&mut batch_keys, (input.mesh_key, input.material_key));
         let slot = material_slot_of(&mut material_keys, input.material_key);
-        // Register this material's albedo at its slot (idempotent on repeat).
+        // Register this material's albedo + params at its slot (idempotent on
+        // repeat: same material_key => same slot => same texture + params).
         if (batch as usize) >= batch_geom.len() {
             batch_geom.push(BatchGeom {
                 gpu_mesh: input.gpu_mesh.clone(),
             });
         }
-        bindless.register(slot, input.albedo_texture, textures);
+        if let Some(albedo) = input.albedo_texture {
+            bindless.register(slot, albedo, textures);
+        }
+        bindless.register_params(slot, input.params);
 
         instances.push(InstanceData {
             model_matrix: input.model_matrix,
@@ -428,16 +438,15 @@ pub struct UnlitGpuDrivenState {
     /// `GpuCullFeature::max_instances` sized so every batch's `visible_indices`
     /// segment fits (`required_cull_capacity()`, floored at 64 like the proof).
     pub max_instances: u32,
-    /// The group-3 material bind group the GPU-driven draw binds for the whole
-    /// batch. It MUST come from an *eligible* (neutral-uniform) command: the
-    /// bindless fragment shader multiplies this one uniform (`base_color` /
-    /// `tiling` / `offset` / `alpha_cutoff`) into every instance's
-    /// bindless-sampled albedo, so it is only pixel-identical to the per-entity
-    /// legacy draws when it is the neutral identity. Captured by the producer
-    /// from an eligible command before that command is removed from the legacy
-    /// `draw_lists.unlit` (leaving only ineligible leftovers there); the draw
-    /// branch reads it here rather than re-deriving it from `draw_lists.unlit`
-    /// (which now holds only ineligible, possibly non-neutral, commands).
+    /// A group-3 material bind group bound on the GPU-driven draw purely as a
+    /// DUMMY to satisfy the bindless pipeline layout (which still lists the
+    /// group-3 material layout for binding-index stability). The bindless
+    /// fragment NO LONGER reads group 3 -- it derives `base_color` / `tiling` /
+    /// `offset` / `alpha_cutoff` / `has_texture` per-instance from the group-5
+    /// `MaterialParams` storage buffer -- so any valid material bind group works
+    /// here and it need NOT be neutral. Captured by the producer from any
+    /// eligible command (whose bind group is guaranteed to exist) before that
+    /// command is removed from `draw_lists.unlit`.
     pub representative_material_bg: BindGroupHandle,
 }
 
@@ -496,18 +505,26 @@ fn stable_key(bytes: &[u8; 16]) -> u64 {
     hasher.finish()
 }
 
-/// True when this material's group-3 uniform is the *neutral* one, i.e. the
-/// fragment output equals the sampled albedo verbatim. The bindless GPU-driven
-/// fragment shader binds ONE representative material's group-3 uniform for the
-/// whole batch and multiplies it into every instance's bindless-sampled albedo;
-/// routing is only pixel-identical to the legacy per-entity draws when that
-/// uniform is the identity, which is exactly this condition. (Cutoff/tiling/
-/// offset/non-white base colour stay on the legacy path.)
-fn has_neutral_unlit_uniform(material: &UnlitMaterial) -> bool {
-    material.base_color == [1.0, 1.0, 1.0, 1.0]
-        && material.tiling == [1.0, 1.0]
-        && material.offset == [0.0, 0.0]
-        && matches!(material.alpha_mode, AlphaMode::Opaque)
+/// True when this unlit material's alpha mode renders on a GPU-driven-compatible
+/// pipeline. The GPU-driven (and bindless) pipelines are built with
+/// `depth_write_enabled: true` and `blend: None` -- exactly the legacy
+/// `opaque_pipeline` and `cutoff_pipeline` states (which are identical to each
+/// other; the cutoff discard happens in the fragment from the per-material
+/// `alpha_cutoff`). So **opaque and cutoff** unlit draws are raster-equivalent
+/// on the GPU-driven path and are eligible. **Blend** is NOT: it needs the
+/// alpha-blending `blend_pipeline` + the depth-sorted transparent pass, which
+/// the GPU-driven path does not provide, so blend draws stay on the legacy
+/// (here: transparent) path.
+///
+/// Per-material `base_color` / `tiling` / `offset` / `alpha_cutoff` are now
+/// reproduced byte-identically via the group-5 `MaterialParams` storage buffer,
+/// so they no longer constrain eligibility (the old neutral-uniform gate is
+/// gone).
+fn is_gpu_driven_alpha_mode(material: &UnlitMaterial) -> bool {
+    matches!(
+        material.alpha_mode,
+        AlphaMode::Opaque | AlphaMode::Cutoff(_)
+    )
 }
 
 /// Read-only LOD-aware lookup of the GPU mesh `collect_draw_lists` already
@@ -544,18 +561,21 @@ fn cached_lod_gpu_mesh(
 /// resources and leaving the whole `draw_lists.unlit` intact, so the graph is
 /// byte-identical) whenever:
 ///   * the config is absent or disabled, or
-///   * there are no visible unlit opaque draws, or
-///   * no visible unlit opaque draw is eligible (`build_unlit_batches` returns
-///     `None`), or
+///   * there are no visible non-transparent unlit draws, or
+///   * none of them is eligible (`build_unlit_batches` returns `None`), or
 ///   * a GPU resource needed to build the batches is unavailable, or
-///   * the eligible representative's group-3 material bind group cannot be
-///     resolved (so the GPU-driven draw could not be bound correctly).
+///   * a group-3 dummy material bind group cannot be resolved from an eligible
+///     command (so the GPU-driven draw could not satisfy its pipeline layout).
 ///
-/// Eligibility per draw: an [`UnlitMaterial`] with a neutral group-3 uniform
-/// (see [`has_neutral_unlit_uniform`]), an opaque alpha mode, a
-/// `PositionNormalUv` mesh (enforced in [`build_unlit_batches`]), a
-/// fully-uploaded albedo texture, and no per-entity vertex override. Visible
-/// unlit opaque draws that fail this test (e.g. a non-neutral `UnlitMaterial`)
+/// Eligibility per draw: an [`UnlitMaterial`] whose alpha mode renders on the
+/// GPU-driven pipeline (opaque OR cutoff -- see [`is_gpu_driven_alpha_mode`];
+/// blend stays transparent), a `PositionNormalUv` mesh (enforced in
+/// [`build_unlit_batches`]), a fully-uploaded albedo texture (or no texture,
+/// `has_texture = 0`), and no per-entity vertex override. The per-material
+/// `base_color` / `tiling` / `offset` / `alpha_cutoff` are reproduced exactly
+/// via the group-5 `MaterialParams` storage buffer, so they no longer gate
+/// eligibility. Visible unlit draws that fail this test (e.g. a blend material,
+/// a non-`PositionNormalUv` mesh, an unloaded albedo, or a skinned override)
 /// are reported back in [`UnlitBatches::ineligible`] and stay on the legacy path.
 ///
 /// Runs after `collect_draw_lists` / `extract_instance_buffer` (it is exclusive,
@@ -625,9 +645,10 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
 
     // The eligible inputs are exactly those NOT reported in `ineligible`. Map
     // them to their commands' `entity_index` so we can (a) capture an eligible
-    // command's neutral group-3 material bind group as the GPU-driven draw's
-    // representative and (b) remove only the eligible commands from the legacy
-    // list, leaving the ineligible leftovers for the legacy loop.
+    // command's group-3 material bind group as the GPU-driven draw's DUMMY (the
+    // bindless path no longer reads group 3; it derives colour per-instance from
+    // the group-5 `MaterialParams`) and (b) remove only the eligible commands
+    // from the legacy list, leaving the ineligible leftovers for the legacy loop.
     let ineligible_set: std::collections::HashSet<usize> =
         batches.ineligible.iter().copied().collect();
     let eligible_entity_indices: std::collections::HashSet<u32> = entity_indices
@@ -637,10 +658,12 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
         .map(|(_, &entity_index)| entity_index)
         .collect();
 
-    // Capture the representative group-3 bind group from an ELIGIBLE command in
-    // `draw_lists.unlit` (any eligible command works -- they all share the
-    // neutral uniform). If somehow none resolves, bail to pure legacy rather
-    // than bind a wrong (possibly non-neutral) uniform for the whole batch.
+    // Capture a group-3 bind group from any ELIGIBLE command in
+    // `draw_lists.unlit` to bind as the bindless pipeline's group-3 DUMMY. The
+    // bindless fragment ignores group 3 (per-material params live on group 5),
+    // so any eligible command's bind group is fine -- it need NOT be neutral. If
+    // somehow none resolves, bail to pure legacy rather than leave the layout
+    // slot unbound.
     let representative_material_bg = {
         let draw_lists = world.resource::<DrawLists>();
         draw_lists
@@ -693,19 +716,26 @@ fn clear_gpu_driven_unlit_resources(world: &mut World) {
     world.remove_resource::<BindlessDraw>();
 }
 
-/// Walk the visible unlit opaque draws and turn the GPU-driven *eligible* ones
-/// into [`UnlitBatchInput`]s. Returns `(inputs, entity_indices, any_unlit)`:
-///   * `inputs` holds one entry per eligible visible unlit opaque draw;
+/// Walk the visible non-transparent unlit draws and turn the GPU-driven
+/// *eligible* ones into [`UnlitBatchInput`]s. Returns
+/// `(inputs, entity_indices, any_unlit)`:
+///   * `inputs` holds one entry per eligible visible unlit draw;
 ///   * `entity_indices[i]` is the `DrawCommand::entity_index` of `inputs[i]`
 ///     (so the caller can map an eligible input back to its command in
 ///     `draw_lists.unlit` and remove just that command, leaving ineligible
 ///     leftovers for the legacy loop);
-///   * `any_unlit` is true if at least one visible unlit opaque draw exists.
+///   * `any_unlit` is true if at least one visible non-transparent unlit draw
+///     exists.
 ///
-/// Ineligible visible unlit opaque draws (skinned, non-neutral uniform, missing
-/// albedo, or a non-`PositionNormalUv` mesh) are simply not pushed; they keep
-/// their command in `draw_lists.unlit` and render via the legacy loop, so the
-/// eligible (GPU-driven) and ineligible (legacy) unlit draws coexist this frame.
+/// Considered draws are opaque OR alpha-cutoff unlit (both render on the
+/// GPU-driven pipeline; see [`is_gpu_driven_alpha_mode`]). Blend draws are not
+/// considered here -- they go through the transparent pass. Ineligible
+/// considered draws (skinned, unloaded albedo, or a non-`PositionNormalUv`
+/// mesh) are simply not pushed; they keep their command in `draw_lists.unlit`
+/// and render via the legacy loop, so eligible (GPU-driven) and ineligible
+/// (legacy) unlit draws coexist this frame. Per-material colour / tiling /
+/// offset / cutoff are captured into [`UnlitBatchInput::params`] and reproduced
+/// exactly by the bindless fragment, so they no longer gate eligibility.
 fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
     let visibility = world.resource::<VisibilityBitset>();
     let material_store = world.resource::<MaterialStore>();
@@ -729,11 +759,16 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
         let Some(material) = material_store.material(renderer.material) else {
             continue;
         };
-        // Only unlit opaque draws participate in the unlit routing.
+        // Only unlit draws participate in the unlit routing.
         if material.pipeline_kind() != MaterialPipelineKind::Unlit {
             continue;
         }
-        if !matches!(material.alpha_mode(), AlphaMode::Opaque) {
+        // Opaque + cutoff route through this (forward) unlit pass; blend goes to
+        // the transparent pass and is never GPU-driven here.
+        let Some(unlit) = material.as_any().downcast_ref::<UnlitMaterial>() else {
+            continue;
+        };
+        if !is_gpu_driven_alpha_mode(unlit) {
             continue;
         }
         any_unlit = true;
@@ -749,12 +784,18 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             {
                 return None;
             }
-            let unlit = material.as_any().downcast_ref::<UnlitMaterial>()?;
-            if !has_neutral_unlit_uniform(unlit) {
-                return None;
-            }
-            let albedo = unlit.albedo_texture.as_ref()?;
-            let albedo_texture = material_bind_groups.cached_base_texture(albedo)?;
+            // Resolve the albedo texture. A textured material must be fully
+            // uploaded (matching the legacy `has_texture = texture_ready` gate);
+            // if its handle is set but not yet ready, it is ineligible this
+            // frame (stays on the legacy path). A no-texture material is
+            // eligible with `has_texture = 0` and no registered slot texture.
+            let (albedo_texture, has_texture) = match unlit.albedo_texture.as_ref() {
+                Some(albedo) => {
+                    let texture = material_bind_groups.cached_base_texture(albedo)?;
+                    (Some(texture), 1u32)
+                }
+                None => (None, 0u32),
+            };
 
             let level = world
                 .get_component::<LodIndex>(entity)
@@ -771,6 +812,21 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 transform.rotation,
                 transform.position,
             );
+            // Per-material params mirroring exactly what the legacy group-3
+            // uniform would carry: `alpha_cutoff` from the alpha mode (0.0 for
+            // opaque), `has_texture` from actual upload readiness above.
+            let alpha_cutoff = match unlit.alpha_mode {
+                AlphaMode::Cutoff(c) => c,
+                _ => 0.0,
+            };
+            let params = MaterialParams {
+                base_color: unlit.base_color,
+                tiling: unlit.tiling,
+                offset: unlit.offset,
+                alpha_cutoff,
+                has_texture,
+                _pad: [0.0; 2],
+            };
             Some(UnlitBatchInput {
                 mesh_key: stable_key(mesh_filter.lod_mesh(level).id().uuid().as_bytes()),
                 gpu_mesh,
@@ -779,13 +835,13 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 model_matrix: model.to_cols_array_2d(),
                 material_key: stable_key(renderer.material.0.uuid().as_bytes()),
                 albedo_texture,
-                base_color: unlit.base_color,
+                params,
             })
         }();
 
         // Eligible draws are batched (and removed from the legacy list later);
         // ineligible ones stay in `draw_lists.unlit` untouched for the legacy
-        // loop. Either way the entity is a visible unlit opaque draw.
+        // loop. Either way the entity is a visible non-transparent unlit draw.
         if let Some(input) = eligible {
             inputs.push(input);
             entity_indices.push(entity.index());
