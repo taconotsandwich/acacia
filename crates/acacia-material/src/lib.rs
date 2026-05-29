@@ -5,6 +5,7 @@ pub mod decal_feature;
 pub mod draw;
 pub mod features;
 pub mod forward_plus;
+pub mod gpu_driven_lit;
 pub mod gpu_driven_unlit;
 pub mod gpu_init;
 pub mod ibl_build;
@@ -39,6 +40,10 @@ pub use features::{
 };
 pub use forward_plus::{
     ForwardPlusClusterGpu, ForwardPlusConfig, ForwardPlusLightingFeature, ForwardPlusParamsGpu,
+};
+pub use gpu_driven_lit::{
+    build_gpu_driven_lit_batches, build_lit_batches, GpuDrivenLitConfig, LitBatches,
+    LitGpuCullFeature, LitGpuDrivenDraw, LitGpuDrivenState,
 };
 pub use gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput,

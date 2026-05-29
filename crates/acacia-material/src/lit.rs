@@ -353,6 +353,31 @@ pub struct LitPipelineRes {
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
     pub instance_bg_layout: BindGroupLayoutHandle,
+    /// Empty bind group bound on the GPU-driven lit path at the layout slots the
+    /// GPU-driven lit shader does not read (group 2 model, group 5 forward-plus).
+    /// Bound only to satisfy wgpu's "all layout slots bound" rule.
+    pub empty_bg: wgpu::BindGroup,
+    /// Raw group-4 layout (instances + visible_indices) for the GPU-driven lit
+    /// pipeline, kept so the draw loop can build the inline group-4 bind group
+    /// from graph-resolved buffers at execute time. Identical in shape to the
+    /// unlit path's `gpu_driven_instance_bgl`.
+    pub gpu_driven_instance_bgl: wgpu::BindGroupLayout,
+    /// GPU-driven + BINDLESS lit pipeline (slice 5). Compiled from the lit
+    /// shader with `GPU_DRIVEN_INSTANCING` + `BINDLESS`; samples each instance's
+    /// albedo + per-material params (base_color / tiling / offset / alpha_cutoff
+    /// / shininess / has_texture) from a dedicated group-6 bindless array, and
+    /// runs Blinn-Phong over the group-1 light buffer EXACTLY as the legacy
+    /// (NON-Forward+) lit fragment does. Selected by the `OpaqueUnlitFeature`
+    /// lit sub-pass GPU-driven branch when a `LitGpuDrivenState` +
+    /// `BindlessTextures` are present. `None` when the adapter lacks the bindless
+    /// features, so the lit GPU-driven path is simply never taken there (the
+    /// producer also gates on it). Group 5 is the empty layout (Forward+ is never
+    /// combined with this path); group 6 is the bindless array.
+    pub bindless_pipeline: Option<wgpu::RenderPipeline>,
+    /// Group-6 layout the lit bindless pipeline was built with (capacity
+    /// `DEFAULT_BINDLESS_CAPACITY`). A `BindlessTextures` of the same capacity is
+    /// layout-compatible. `None` mirrors `bindless_pipeline`.
+    pub bindless_textures_bgl: Option<wgpu::BindGroupLayout>,
 }
 
 impl Resource for LitPipelineRes {}
@@ -610,6 +635,185 @@ impl LitPipelineRes {
             false,
         );
 
+        // --- GPU-driven + BINDLESS lit pipeline (slice 5) ---
+        // The empty layout fills the GPU-driven lit pipeline's group-2 (model)
+        // and group-5 (forward-plus) slots, which the GPU_DRIVEN_INSTANCING +
+        // BINDLESS shader does not read. Groups 0/1/3/4/6 keep their indices.
+        let empty_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("lit_empty"),
+                    entries: &[],
+                });
+        let empty_bg = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("lit_empty"),
+            layout: &empty_layout,
+            entries: &[],
+        });
+
+        // Two-binding group-4 (instances + visible_indices) for the GPU-driven
+        // vertex shader, identical in shape to the unlit path's layout.
+        let gpu_driven_instance_bgl =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("lit_instance_buffer_gpu_driven"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
+                });
+
+        // Built only when the adapter advertises the bindless features (mirrors
+        // the unlit path). Absent them, the lit GPU-driven path is never taken.
+        let bindless_features = wgpu::Features::TEXTURE_BINDING_ARRAY
+            | wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING
+            | wgpu::Features::PARTIALLY_BOUND_BINDING_ARRAY;
+        let (bindless_pipeline, bindless_textures_bgl) = if gpu
+            .features()
+            .contains(bindless_features)
+        {
+            let mut bindless_defines = BTreeSet::new();
+            bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
+            bindless_defines.insert("BINDLESS".to_string());
+            let bindless_shader_source = LitMaterial::shader_source_with_defines(&bindless_defines);
+            let bindless_shader_module =
+                gpu.device()
+                    .create_shader_module(wgpu::ShaderModuleDescriptor {
+                        label: Some("lit_shader_bindless"),
+                        source: wgpu::ShaderSource::Wgsl(bindless_shader_source.into()),
+                    });
+
+            // Group-6 layout: the bindless albedo array + sampler + per-slot
+            // params. Built with the SAME descriptor
+            // `BindlessTextures::with_capacity` uses (capacity
+            // DEFAULT_BINDLESS_CAPACITY), so a registry of that capacity
+            // produces a layout-compatible bind group.
+            let bindless_textures_bgl =
+                gpu.device()
+                    .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("lit_bindless_textures"),
+                        entries: &[
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: true,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: Some(
+                                    std::num::NonZeroU32::new(
+                                        crate::bindless::DEFAULT_BINDLESS_CAPACITY,
+                                    )
+                                    .expect("capacity >= 1"),
+                                ),
+                            },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                                count: None,
+                            },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 2,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                        ],
+                    });
+
+            // Pipeline layout slots: 0 camera, 1 light, 2 empty (model
+            // unused), 3 material (dummy; bindless reads params from group 6),
+            // 4 instances+visible, 5 empty (Forward+ unused on this path), 6
+            // bindless array. `max_bind_groups >= 7` so slot 6 is available.
+            let bindless_pipeline_layout =
+                gpu.device()
+                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("lit_pipeline_bindless"),
+                        bind_group_layouts: &[
+                            camera_layout,
+                            light_layout,
+                            &empty_layout,
+                            material_layout,
+                            &gpu_driven_instance_bgl,
+                            &empty_layout,
+                            &bindless_textures_bgl,
+                        ],
+                        push_constant_ranges: &[],
+                    });
+
+            let pipeline = gpu
+                .device()
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("lit_bindless"),
+                    layout: Some(&bindless_pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &bindless_shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &bindless_shader_module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: hdr_format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        front_face: wgpu::FrontFace::Ccw,
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth_format,
+                        depth_write_enabled: true,
+                        depth_compare: wgpu::CompareFunction::Less,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: sample_count,
+                        ..Default::default()
+                    },
+                    multiview: None,
+                    cache: None,
+                });
+
+            (Some(pipeline), Some(bindless_textures_bgl))
+        } else {
+            (None, None)
+        };
+
         Self {
             opaque_pipeline,
             cutoff_pipeline,
@@ -629,6 +833,10 @@ impl LitPipelineRes {
             model_bg_layout,
             material_bg_layout,
             instance_bg_layout,
+            empty_bg,
+            gpu_driven_instance_bgl,
+            bindless_pipeline,
+            bindless_textures_bgl,
         }
     }
 
@@ -756,5 +964,55 @@ mod tests {
         assert!(source.contains("ForwardPlusCluster"));
         assert!(source.contains("forward_plus_light_indices"));
         assert!(source.contains("forward_plus_cluster_index"));
+    }
+
+    #[test]
+    fn bindless_shader_variant_preprocesses_with_group6_bindings() {
+        let mut defines = BTreeSet::new();
+        defines.insert("GPU_DRIVEN_INSTANCING".to_string());
+        defines.insert("BINDLESS".to_string());
+        let source = LitMaterial::shader_source_with_defines(&defines);
+        // Group-6 bindless array + sampler + params storage are declared.
+        assert!(source.contains("@group(6) @binding(0) var bindless_textures"));
+        assert!(source.contains("@group(6) @binding(1) var bindless_sampler"));
+        assert!(source.contains("@group(6) @binding(2) var<storage, read> material_params"));
+        // The BINDLESS fragment reads per-instance shininess from its params slot.
+        assert!(source.contains("p.shininess"));
+        // The GPU-driven vertex path carries the per-instance material index.
+        assert!(source.contains("material_index"));
+    }
+
+    /// The lit shader variants used by the pipeline (baseline, FORWARD_PLUS,
+    /// LOD_CROSSFADE, and the slice-5 GPU_DRIVEN_INSTANCING + BINDLESS) must each
+    /// parse and validate as WGSL. This guards the bindless variant's group-6
+    /// bindings + the shared (shininess-parameterised) Blinn-Phong helpers
+    /// against a malformed module before any GPU pipeline build.
+    #[test]
+    fn lit_shader_variants_are_valid_wgsl() {
+        use wgpu::naga;
+        let variant = |defines: &[&str]| -> (String, String) {
+            let set: BTreeSet<String> = defines.iter().map(|s| s.to_string()).collect();
+            (
+                defines.join("+"),
+                LitMaterial::shader_source_with_defines(&set),
+            )
+        };
+        let variants = [
+            variant(&[]),
+            variant(&["FORWARD_PLUS"]),
+            variant(&["LOD_CROSSFADE"]),
+            variant(&["GPU_DRIVEN_INSTANCING", "BINDLESS"]),
+        ];
+        for (label, src) in &variants {
+            let module = naga::front::wgsl::parse_str(src)
+                .unwrap_or_else(|e| panic!("lit variant [{label}] failed to parse: {e:?}\n{src}"));
+            let mut validator = naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            );
+            validator
+                .validate(&module)
+                .unwrap_or_else(|e| panic!("lit variant [{label}] failed to validate: {e:?}"));
+        }
     }
 }

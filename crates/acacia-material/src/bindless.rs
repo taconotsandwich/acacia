@@ -43,16 +43,22 @@ pub const BINDLESS_GROUP: u32 = 5;
 /// registering fewer than this is fine: unused slots stay unbound.
 pub const DEFAULT_BINDLESS_CAPACITY: u32 = BINDLESS_TEXTURE_ARRAY_SIZE;
 
-/// Per-material parameters for the bindless GPU-driven unlit path, one entry
-/// per bindless slot (indexed by the per-instance `material_index`). Mirrors the
-/// `MaterialParams` struct in `unlit.wgsl` (and the field order of
-/// [`crate::unlit::UnlitMaterialUniforms`]): `base_color` vec4, `tiling` vec2,
-/// `offset` vec2, `alpha_cutoff` f32, `has_texture` u32, then 8 bytes of
-/// padding to a 16-byte stride so the std430 storage array layout matches.
+/// Per-material parameters for the bindless GPU-driven unlit AND lit paths, one
+/// entry per bindless slot (indexed by the per-instance `material_index`).
+/// Mirrors the `MaterialParams` struct in `unlit.wgsl` / `lit/forward.wgsl` (and
+/// the field order of [`crate::unlit::UnlitMaterialUniforms`] /
+/// [`crate::lit::LitMaterialUniforms`]): `base_color` vec4, `tiling` vec2,
+/// `offset` vec2, `alpha_cutoff` f32, `has_texture` u32, `shininess` f32, then 4
+/// bytes of padding to a 16-byte stride so the std430 storage array layout
+/// matches.
 ///
 /// Carrying these per-slot is what widens GPU-driven eligibility past the
 /// neutral-uniform constraint: the bindless fragment reads each instance's own
-/// record here instead of every instance sharing the one group-3 uniform.
+/// record here instead of every instance sharing the one group-3 uniform. The
+/// unlit fragment ignores `shininess`; the lit (Blinn-Phong) fragment uses it as
+/// the specular exponent, exactly as the legacy group-3 `LitMaterialUniforms`
+/// would, so a single GPU-driven lit draw can mix instances with different
+/// shininess.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct MaterialParams {
@@ -61,13 +67,18 @@ pub struct MaterialParams {
     pub offset: [f32; 2],
     pub alpha_cutoff: f32,
     pub has_texture: u32,
-    pub _pad: [f32; 2],
+    /// Blinn-Phong specular exponent. Read only by the lit bindless fragment;
+    /// the unlit fragment never references it (so any value is harmless there).
+    pub shininess: f32,
+    pub _pad: f32,
 }
 
 impl Default for MaterialParams {
     /// The neutral identity: white base colour, identity tiling/offset, no
-    /// cutoff, no texture. Used to fill unregistered slots so an out-of-range
-    /// or gap index reads a well-defined (neutral) record rather than garbage.
+    /// cutoff, no texture, and the engine's default shininess (32.0, matching
+    /// [`crate::lit::LitMaterial::default`]). Used to fill unregistered slots so
+    /// an out-of-range or gap index reads a well-defined record rather than
+    /// garbage.
     fn default() -> Self {
         Self {
             base_color: [1.0, 1.0, 1.0, 1.0],
@@ -75,7 +86,8 @@ impl Default for MaterialParams {
             offset: [0.0, 0.0],
             alpha_cutoff: 0.0,
             has_texture: 0,
-            _pad: [0.0; 2],
+            shininess: 32.0,
+            _pad: 0.0,
         }
     }
 }

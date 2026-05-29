@@ -78,10 +78,46 @@ fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
 }
 #endif
 
+#ifdef BINDLESS
+// Bindless GPU-driven lit path (slice 5). The albedo array + sampler + per-slot
+// params live on a DEDICATED group (6) so groups 0-5 keep the exact bindings the
+// non-bindless lit pipeline uses (group 5 is reserved for FORWARD_PLUS there).
+// Each GPU-driven instance indexes this array by its own `material_index`, so a
+// single draw of N instances samples N distinct albedos with no per-draw rebind.
+// Non-uniform indexing is required because the index varies per fragment across
+// the draw. This path is NON-Forward+ only (BINDLESS and FORWARD_PLUS are never
+// combined this slice), so the fragment below loops the full light buffer.
+@group(6) @binding(0) var bindless_textures: binding_array<texture_2d<f32>>;
+@group(6) @binding(1) var bindless_sampler: sampler;
+
+// Per-material parameters, one entry per bindless slot (same index as the
+// texture: `material_index`). Replaces the per-batch group-3 `material` uniform
+// on the bindless path so a single GPU-driven lit draw can mix instances with
+// DIFFERENT base colours / tiling / offset / alpha cutoff / shininess -- each
+// instance reads its own record here. Matches the shared `MaterialParams`
+// `#[repr(C)]` struct on the Rust side (and the unlit shader's copy).
+struct MaterialParams {
+    base_color:   vec4<f32>,
+    tiling:       vec2<f32>,
+    offset:       vec2<f32>,
+    alpha_cutoff: f32,
+    has_texture:  u32,
+    shininess:    f32,
+    _pad:         f32,
+};
+@group(6) @binding(2) var<storage, read> material_params: array<MaterialParams>;
+#endif
+
+// The Blinn-Phong helpers take `shininess` as an explicit parameter rather than
+// reading the group-3 `material` uniform directly, so the SAME math serves both
+// the legacy fragment (which passes `material.shininess`) and the BINDLESS
+// fragment (which passes the per-instance `MaterialParams.shininess`). This
+// keeps the specular response byte-identical between the two paths.
 fn blinn_phong_directional(
     light: GpuLight,
     normal: vec3<f32>,
     view_dir: vec3<f32>,
+    shininess: f32,
 ) -> vec3<f32> {
     let light_dir = normalize(-light.direction_type.xyz);
     let color = light.color_intensity.xyz * light.color_intensity.w;
@@ -93,7 +129,7 @@ fn blinn_phong_directional(
     // Specular (Blinn-Phong half-vector)
     let half_dir = normalize(light_dir + view_dir);
     let n_dot_h = max(dot(normal, half_dir), 0.0);
-    let specular = color * pow(n_dot_h, material.shininess);
+    let specular = color * pow(n_dot_h, shininess);
 
     return diffuse + specular;
 }
@@ -111,6 +147,7 @@ fn blinn_phong_point(
     normal: vec3<f32>,
     view_dir: vec3<f32>,
     world_pos: vec3<f32>,
+    shininess: f32,
 ) -> vec3<f32> {
     let to_light = light.position_range.xyz - world_pos;
     let distance = length(to_light);
@@ -130,7 +167,7 @@ fn blinn_phong_point(
     // Specular (Blinn-Phong half-vector)
     let half_dir = normalize(light_dir + view_dir);
     let n_dot_h = max(dot(normal, half_dir), 0.0);
-    let specular = color * pow(n_dot_h, material.shininess) * atten;
+    let specular = color * pow(n_dot_h, shininess) * atten;
 
     return diffuse + specular;
 }
@@ -140,6 +177,7 @@ fn blinn_phong_spot(
     normal: vec3<f32>,
     view_dir: vec3<f32>,
     world_pos: vec3<f32>,
+    shininess: f32,
 ) -> vec3<f32> {
     let to_light = light.position_range.xyz - world_pos;
     let distance = length(to_light);
@@ -174,11 +212,64 @@ fn blinn_phong_spot(
     // Specular (Blinn-Phong half-vector)
     let half_dir = normalize(light_dir + view_dir);
     let n_dot_h = max(dot(normal, half_dir), 0.0);
-    let specular = color * pow(n_dot_h, material.shininess) * atten;
+    let specular = color * pow(n_dot_h, shininess) * atten;
 
     return diffuse + specular;
 }
 
+#ifdef BINDLESS
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    // Per-instance material from this draw's bindless slot. Mirrors the legacy
+    // (non-Forward+) fragment's math EXACTLY, sourcing base_color / tiling /
+    // offset / alpha_cutoff / has_texture / shininess from the per-material
+    // params (+ bindless albedo) instead of the group-3 uniform, so the
+    // GPU-driven lit output is byte-identical to the legacy per-entity draw. The
+    // group-3 `material` uniform is NOT read on this path, and FORWARD_PLUS is
+    // never combined with BINDLESS this slice (the producer keeps Forward+ frames
+    // fully legacy), so this loops the full light buffer like the #else branch.
+    let p = material_params[in.material_index];
+
+    var base = p.base_color;
+    if (p.has_texture != 0u) {
+        let uv = in.uv * p.tiling + p.offset;
+        base = base * textureSample(bindless_textures[in.material_index], bindless_sampler, uv);
+    }
+    base = base * in.color;
+
+    if (p.alpha_cutoff > 0.0) {
+        if (base.a < p.alpha_cutoff) {
+            discard;
+        }
+    }
+
+    let normal = normalize(in.world_normal);
+    let view_dir = normalize(camera.camera_position - in.world_position);
+
+    // Ambient term
+    let ambient = vec3<f32>(0.03) * base.rgb;
+    var color = ambient;
+
+    let count = light_buffer.count;
+    for (var i = 0u; i < count; i = i + 1u) {
+        let light = light_buffer.lights[i];
+        let light_type = light.direction_type.w;
+
+        if (light_type < 0.5) {
+            // Directional
+            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir, p.shininess);
+        } else if (light_type < 1.5) {
+            // Point
+            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, p.shininess);
+        } else {
+            // Spot
+            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, p.shininess);
+        }
+    }
+
+    return vec4<f32>(color, base.a);
+}
+#else
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Crossfade factor is delivered via the instance storage buffer
@@ -217,7 +308,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     for (var i = 0u; i < count; i = i + 1u) {
         let light = light_buffer.lights[i];
         if (light.direction_type.w < 0.5) {
-            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir);
+            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir, material.shininess);
         }
     }
 
@@ -228,9 +319,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let light_type = light.direction_type.w;
 
         if (light_type >= 0.5 && light_type < 1.5) {
-            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position);
+            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, material.shininess);
         } else if (light_type >= 1.5) {
-            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position);
+            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, material.shininess);
         }
     }
 #else
@@ -241,16 +332,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
         if (light_type < 0.5) {
             // Directional
-            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir);
+            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir, material.shininess);
         } else if (light_type < 1.5) {
             // Point
-            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position);
+            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, material.shininess);
         } else {
             // Spot
-            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position);
+            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, material.shininess);
         }
     }
 #endif
 
     return vec4<f32>(color, base.a);
 }
+#endif

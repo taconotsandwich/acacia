@@ -54,6 +54,16 @@ impl RenderFeature for OpaqueUnlitFeature {
             .get_resource::<GpuDrivenDraw>()
             .map(|g| g.enabled)
             .unwrap_or(false);
+        // The GPU-driven LIT path (slice 5) is the lit-sub-pass sibling: its
+        // batches are gated by `LitGpuDrivenDraw` and fed by the SAME cull
+        // buffers (the producer guarantees it is mutually exclusive with the
+        // unlit GPU-driven path per frame, so only one ever drives the cull).
+        // Either path needs the `unlit_forward` pass to declare the cull buffers
+        // as reads so the graph wires them in.
+        let lit_gpu_driven_enabled = world
+            .get_resource::<crate::gpu_driven_lit::LitGpuDrivenDraw>()
+            .map(|g| g.enabled)
+            .unwrap_or(false);
 
         graph.add_pass("unlit_forward", |b| {
             b.write_color("hdr", hdr_format);
@@ -78,13 +88,16 @@ impl RenderFeature for OpaqueUnlitFeature {
                 b.read_buffer("forward_plus_clusters");
                 b.read_buffer("forward_plus_light_indices");
             }
-            // GPU-driven instanced draw is active only when the opt-in resource
-            // is enabled AND the GPU culling buffers exist in this graph.
-            let gpu_driven = gpu_driven_enabled
-                && b.has_resource("instance_data")
+            // GPU-driven instanced draw is active only when an opt-in resource
+            // (unlit `GpuDrivenDraw` or lit `LitGpuDrivenDraw`) is enabled AND
+            // the GPU culling buffers exist in this graph. Both consume the same
+            // cull buffers, so the read declarations are shared.
+            let cull_buffers_present = b.has_resource("instance_data")
                 && b.has_resource("visible_instances")
                 && b.has_resource("indirect_args");
-            if gpu_driven {
+            let gpu_driven = gpu_driven_enabled && cull_buffers_present;
+            let lit_gpu_driven = lit_gpu_driven_enabled && cull_buffers_present;
+            if gpu_driven || lit_gpu_driven {
                 b.read_buffer("instance_data");
                 b.read_buffer("visible_instances");
                 b.read_buffer("indirect_args");
@@ -431,6 +444,99 @@ impl RenderFeature for OpaqueUnlitFeature {
                     }
 
                     if let (Some(lit_pipeline), Some(light_bg)) = (lit_pipeline, lit_light_bg) {
+                        // GPU-driven LIT branch (slice 5). When the lit producer
+                        // published `LitGpuDrivenState` this frame, the eligible
+                        // lit opaque/cutoff draws were batched and removed from
+                        // `draw_lists.lit`; draw them here in ONE bindless
+                        // `multi_draw_indexed_indirect` (each instance sampling
+                        // its own albedo + per-material params, incl. shininess,
+                        // from the group-6 bindless array), then fall through to
+                        // the legacy lit loop below for the ineligible leftovers,
+                        // in the SAME render pass. Active only NON-Forward+ (the
+                        // producer keeps Forward+ frames fully legacy) and only
+                        // when the bindless lit pipeline compiled + the cull
+                        // buffers resolve. Absent the state, this whole block is
+                        // skipped and the legacy lit loop draws every lit command.
+                        let lit_state =
+                            world.get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>();
+                        if let Some(lit_state) = lit_state {
+                            let resolve = |name: &str| {
+                                res.resource_names
+                                    .get(name)
+                                    .and_then(|&id| res.allocations.buffer_handle(id))
+                                    .and_then(|handle| res.buffers.get(handle).ok())
+                            };
+                            let lit_batches = world
+                                .get_resource::<crate::gpu_driven_lit::LitGpuDrivenDraw>()
+                                .filter(|g| g.enabled)
+                                .and_then(|g| g.batches.clone());
+                            let bindless = world
+                                .get_resource::<crate::bindless::BindlessTextures>()
+                                .and_then(|registry| registry.bind_group());
+                            if let (
+                                Some(bindless_pipeline),
+                                Some(bindless_bg),
+                                Some(mb),
+                                Ok(mat_bg),
+                                Some(instance_data),
+                                Some(visible_instances),
+                                Some(indirect_buffer),
+                            ) = (
+                                lit_pipeline.bindless_pipeline.as_ref(),
+                                bindless,
+                                lit_batches,
+                                res.bind_groups
+                                    .get_group(lit_state.representative_material_bg),
+                                resolve("instance_data"),
+                                resolve("visible_instances"),
+                                resolve("indirect_args"),
+                            ) {
+                                if let (Some(vb), Some(ib)) = (
+                                    res.buffers.get(mb.vertex_buffer).ok(),
+                                    res.buffers.get(mb.index_buffer).ok(),
+                                ) {
+                                    let group4 = res.gpu.device().create_bind_group(
+                                        &wgpu::BindGroupDescriptor {
+                                            label: Some("lit_gpu_driven_instances"),
+                                            layout: &lit_pipeline.gpu_driven_instance_bgl,
+                                            entries: &[
+                                                wgpu::BindGroupEntry {
+                                                    binding: 0,
+                                                    resource: instance_data.as_entire_binding(),
+                                                },
+                                                wgpu::BindGroupEntry {
+                                                    binding: 1,
+                                                    resource: visible_instances.as_entire_binding(),
+                                                },
+                                            ],
+                                        },
+                                    );
+                                    let features = res.gpu.features();
+                                    pass.set_pipeline(bindless_pipeline);
+                                    pass.set_bind_group(0, camera_bg, &[]);
+                                    pass.set_bind_group(1, light_bg, &[]);
+                                    // Groups 2 (model) and 5 (forward-plus) use
+                                    // the empty layout on this path; bound only to
+                                    // satisfy wgpu's "all layout slots bound" rule.
+                                    pass.set_bind_group(2, &lit_pipeline.empty_bg, &[]);
+                                    pass.set_bind_group(3, mat_bg, &[]);
+                                    pass.set_bind_group(4, &group4, &[]);
+                                    pass.set_bind_group(5, &lit_pipeline.empty_bg, &[]);
+                                    pass.set_bind_group(6, bindless_bg, &[]);
+                                    pass.set_vertex_buffer(0, vb.slice(..));
+                                    pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                                    let mut dispatcher =
+                                        WgpuPassDispatcher::new(pass, indirect_buffer);
+                                    dispatch_indirect_draws(
+                                        &mut dispatcher,
+                                        features,
+                                        0,
+                                        mb.batch_count,
+                                    );
+                                }
+                            }
+                        }
+
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);

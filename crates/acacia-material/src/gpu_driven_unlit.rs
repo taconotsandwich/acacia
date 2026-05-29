@@ -182,24 +182,44 @@ fn is_eligible_format(mesh: &GpuMesh) -> bool {
     mesh.vertex_format == VertexFormat::PositionNormalUv
 }
 
-/// Build the GPU-driven unlit batch resources from `inputs`.
+/// The material-kind-agnostic GPU-driven batch resources produced from a set of
+/// eligible [`UnlitBatchInput`]s: the concatenated geometry, the per-instance /
+/// bindless / indirect-args resources, and the cull parameters. Both the unlit
+/// ([`build_unlit_batches`]) and lit
+/// ([`crate::gpu_driven_lit::build_lit_batches`]) builders are thin wrappers that
+/// run [`build_batch_resources`] and package these pieces into their own gate
+/// type ([`GpuDrivenDraw`] vs `LitGpuDrivenDraw`) -- the grouping, geometry
+/// concatenation, bindless registry, and per-batch `visible_indices` segmenting
+/// are identical for both (an instance's albedo + per-material params, including
+/// `shininess`, come from the same [`BindlessTextures`] regardless of the
+/// fragment shader that reads them).
+pub(crate) struct BatchResources {
+    pub unified_vertex: BufferHandle,
+    pub unified_index: BufferHandle,
+    pub batch_count: u32,
+    pub instances: InstanceBuffer,
+    pub bindless_textures: BindlessTextures,
+    pub args: Vec<DrawIndexedIndirectArgs>,
+    pub cull: MultiBatchCull,
+    pub ineligible: Vec<usize>,
+}
+
+/// Build the material-kind-agnostic GPU-driven batch resources from `inputs`.
 ///
 /// Groups eligible inputs by `(mesh_key, material_key)`; each distinct pair is
 /// one batch (one `multi_draw_indexed_indirect` sub-draw) and each distinct
 /// `material_key` is one bindless slot. Returns `None` when no input is
-/// eligible (the caller then runs the pure legacy path). `fallback_view` fills
-/// every unregistered bindless slot (typically a 1x1 white texture's view).
-///
-/// The unified vertex/index buffers are created in `buffers`; their bytes are
-/// copied from each batch mesh's existing GPU buffers via `copy_buffer_to_buffer`
-/// (no CPU round-trip), so the geometry is exactly what the legacy draw uses.
-pub fn build_unlit_batches(
+/// eligible. `fallback_view` fills every unregistered bindless slot. The unified
+/// vertex/index buffers are created in `buffers` and seeded from each batch
+/// mesh's existing GPU buffers via `copy_buffer_to_buffer` (no CPU round-trip),
+/// so the geometry is byte-identical to the legacy per-mesh geometry.
+pub(crate) fn build_batch_resources(
     inputs: &[UnlitBatchInput],
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
     textures: &TextureStore,
     fallback_view: &wgpu::TextureView,
-) -> Option<UnlitBatches> {
+) -> Option<BatchResources> {
     // Partition into eligible / ineligible, preserving caller order.
     let mut eligible: Vec<(usize, &UnlitBatchInput)> = Vec::new();
     let mut ineligible: Vec<usize> = Vec::new();
@@ -283,8 +303,7 @@ pub fn build_unlit_batches(
     // eligible instance could (in the degenerate case) land in a single batch,
     // sizing the segment to the eligible-instance count guarantees no batch
     // overflows into the next, while keeping the buffer as small as the scene
-    // allows. The caller sizes the cull's `max_instances` to
-    // `required_cull_capacity()` (= batch_count * max_per_batch) to match.
+    // allows.
     let max_per_batch = (eligible.len() as u32).max(1);
 
     // Concatenate the batch meshes into one unified vertex buffer and one
@@ -306,7 +325,7 @@ pub fn build_unlit_batches(
     let unified_vertex = buffers.create(
         gpu,
         &acacia_gpu::BufferDescriptor {
-            label: "unlit_gpu_driven_unified_vertex",
+            label: "gpu_driven_unified_vertex",
             size: total_vertex_bytes.max(vertex_stride),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         },
@@ -314,7 +333,7 @@ pub fn build_unlit_batches(
     let unified_index = buffers.create(
         gpu,
         &acacia_gpu::BufferDescriptor {
-            label: "unlit_gpu_driven_unified_index",
+            label: "gpu_driven_unified_index",
             size: total_index_bytes.max(index_stride),
             usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
         },
@@ -334,7 +353,7 @@ pub fn build_unlit_batches(
         let mut encoder = gpu
             .device()
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("unlit_gpu_driven_unify"),
+                label: Some("gpu_driven_unify"),
             });
         let mut base_vertex: i32 = 0;
         let mut first_index: u32 = 0;
@@ -370,24 +389,55 @@ pub fn build_unlit_batches(
         gpu.submit(encoder.finish());
     }
 
-    Some(UnlitBatches {
-        gpu_driven_draw: GpuDrivenDraw {
-            enabled: true,
-            batches: Some(MultiBatchDraw {
-                vertex_buffer: unified_vertex,
-                index_buffer: unified_index,
-                batch_count,
-            }),
-        },
-        multi_batch_args: MultiBatchArgs { args },
+    Some(BatchResources {
+        unified_vertex,
+        unified_index,
+        batch_count,
         instances,
         bindless_textures: bindless,
+        args,
         cull: MultiBatchCull {
             batch_count,
             max_per_batch,
         },
-        batch_count,
         ineligible,
+    })
+}
+
+/// Build the GPU-driven unlit batch resources from `inputs`.
+///
+/// Groups eligible inputs by `(mesh_key, material_key)`; each distinct pair is
+/// one batch (one `multi_draw_indexed_indirect` sub-draw) and each distinct
+/// `material_key` is one bindless slot. Returns `None` when no input is
+/// eligible (the caller then runs the pure legacy path). `fallback_view` fills
+/// every unregistered bindless slot (typically a 1x1 white texture's view).
+///
+/// The unified vertex/index buffers are created in `buffers`; their bytes are
+/// copied from each batch mesh's existing GPU buffers via `copy_buffer_to_buffer`
+/// (no CPU round-trip), so the geometry is exactly what the legacy draw uses.
+pub fn build_unlit_batches(
+    inputs: &[UnlitBatchInput],
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+    textures: &TextureStore,
+    fallback_view: &wgpu::TextureView,
+) -> Option<UnlitBatches> {
+    let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view)?;
+    Some(UnlitBatches {
+        gpu_driven_draw: GpuDrivenDraw {
+            enabled: true,
+            batches: Some(MultiBatchDraw {
+                vertex_buffer: res.unified_vertex,
+                index_buffer: res.unified_index,
+                batch_count: res.batch_count,
+            }),
+        },
+        multi_batch_args: MultiBatchArgs { args: res.args },
+        instances: res.instances,
+        bindless_textures: res.bindless_textures,
+        cull: res.cull,
+        batch_count: res.batch_count,
+        ineligible: res.ineligible,
     })
 }
 
@@ -825,7 +875,11 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 offset: unlit.offset,
                 alpha_cutoff,
                 has_texture,
-                _pad: [0.0; 2],
+                // Unlit has no specular response; the unlit fragment never reads
+                // `shininess`. Carry the neutral default so the shared struct is
+                // fully initialised.
+                shininess: 32.0,
+                _pad: 0.0,
             };
             Some(UnlitBatchInput {
                 mesh_key: stable_key(mesh_filter.lod_mesh(level).id().uuid().as_bytes()),

@@ -36,7 +36,11 @@ struct MaterialParams {
     offset:       vec2<f32>,
     alpha_cutoff: f32,
     has_texture:  u32,
-    _pad:         vec2<f32>,
+    // `shininess` is unused by the unlit fragment (it has no specular response);
+    // it is carried only so the std430 layout matches the shared Rust
+    // `MaterialParams` struct the lit bindless path also reads.
+    shininess:    f32,
+    _pad:         f32,
 };
 @group(5) @binding(2) var<storage, read> material_params: array<MaterialParams>;
 
