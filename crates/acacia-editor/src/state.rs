@@ -134,8 +134,9 @@ pub struct InspectorField {
     /// `node.components` table key. Empty for Transform/intrinsic rows, which
     /// routes the UI to `edit-transform-field` instead of `edit-component-field`.
     pub component: String,
-    /// Which Slint widget renders this row: "bool", "enum", "text", or "none"
-    /// (read-only). Derived from the field's [`FieldType`].
+    /// Which Slint widget renders this row: "bool", "enum", "text", "color",
+    /// "asset", "entity", or "none" (read-only). Derived from the field's
+    /// [`FieldType`].
     pub editor_kind: String,
     /// Variant labels for an "enum" row; empty otherwise.
     pub enum_variants: Vec<String>,
@@ -188,10 +189,10 @@ fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
         | FieldType::Vec2
         | FieldType::Vec3
         | FieldType::Vec4
-        | FieldType::Quat
-        | FieldType::Color
-        | FieldType::AssetRef { .. }
-        | FieldType::EntityRef => ("text", Vec::new(), true),
+        | FieldType::Quat => ("text", Vec::new(), true),
+        FieldType::Color => ("color", Vec::new(), true),
+        FieldType::AssetRef { .. } => ("asset", Vec::new(), true),
+        FieldType::EntityRef => ("entity", Vec::new(), true),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -2317,6 +2318,19 @@ mod tests {
                 element: Box::new(FieldType::F32),
             },
         ));
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("tint", "Tint", FieldType::Color));
+        descriptor.fields.push(FieldDescriptor::new(
+            "texture",
+            "Texture",
+            FieldType::AssetRef { asset_type: None },
+        ));
+        descriptor.fields.push(FieldDescriptor::new(
+            "target",
+            "Target",
+            FieldType::EntityRef,
+        ));
         let mut manifest = DescriptorManifest::new();
         manifest.components.push(descriptor);
         manifest
@@ -2338,6 +2352,23 @@ mod tests {
                 toml::Value::Float(2.0),
                 toml::Value::Float(3.0),
             ]),
+        );
+        table.insert(
+            "tint".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Float(0.2),
+                toml::Value::Float(0.4),
+                toml::Value::Float(0.6),
+                toml::Value::Float(1.0),
+            ]),
+        );
+        table.insert(
+            "texture".to_string(),
+            toml::Value::String("11111111-1111-1111-1111-111111111111".to_string()),
+        );
+        table.insert(
+            "target".to_string(),
+            toml::Value::String("22222222-2222-2222-2222-222222222222".to_string()),
         );
         node.components
             .insert("TypedSample".to_string(), toml::Value::Table(table));
@@ -3407,6 +3438,30 @@ mod tests {
         assert_eq!(samples.editor_kind, "none");
         assert!(!samples.editable);
         assert_eq!(samples.field_key, "samples");
+
+        let tint = row("Tint");
+        assert_eq!(tint.editor_kind, "color");
+        assert!(tint.editable);
+        assert_eq!(tint.component, "TypedSample");
+        assert_eq!(tint.field_key, "tint");
+        assert!(tint.enum_variants.is_empty());
+        assert_eq!(tint.value, "0.2, 0.4, 0.6, 1");
+
+        let texture = row("Texture");
+        assert_eq!(texture.editor_kind, "asset");
+        assert!(texture.editable);
+        assert_eq!(texture.component, "TypedSample");
+        assert_eq!(texture.field_key, "texture");
+        assert!(texture.enum_variants.is_empty());
+        assert_eq!(texture.value, "11111111-1111-1111-1111-111111111111");
+
+        let target = row("Target");
+        assert_eq!(target.editor_kind, "entity");
+        assert!(target.editable);
+        assert_eq!(target.component, "TypedSample");
+        assert_eq!(target.field_key, "target");
+        assert!(target.enum_variants.is_empty());
+        assert_eq!(target.value, "22222222-2222-2222-2222-222222222222");
 
         // A Transform row stays text-kind with transform routing (empty component).
         let position = fields
