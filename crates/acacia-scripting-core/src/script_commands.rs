@@ -1,7 +1,9 @@
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 use crate::types::FfiTransform;
 use acacia_core::{ComponentTypeId, Entity};
+use glam::{Quat, Vec3};
 
 /// A deferred command recorded during script dispatch (core ECS operations only).
 #[derive(Debug)]
@@ -77,6 +79,63 @@ pub fn push_command(cmd: CoreCommand) {
 /// Take all buffered core commands, leaving the buffer empty.
 pub fn take_commands() -> Vec<CoreCommand> {
     COMMANDS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
+/// Per-entity pending transform writes for the currently-dispatching script.
+///
+/// Each field is `Some` only when this script wrote that field during the
+/// current deferred dispatch scope. Mirrors the transform `CoreCommand`
+/// value-write variants (`SetPosition`, `SetTransform`) so getters can return
+/// read-your-writes results merged field-wise over the live component.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct PendingTransform {
+    pub position: Option<Vec3>,
+    pub rotation: Option<Quat>,
+    pub scale: Option<Vec3>,
+}
+
+thread_local! {
+    /// Read-through overlay holding ONLY the currently-dispatching script's
+    /// pending writes. Cleared at each script scope boundary so cross-script
+    /// reads see the start-of-phase snapshot, never another script's pending
+    /// writes.
+    static OVERLAY: RefCell<HashMap<Entity, PendingTransform>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Begin a per-script overlay scope, discarding any prior script's pending
+/// writes. Call immediately before invoking a script's callback.
+pub fn begin_script_overlay() {
+    OVERLAY.with(|o| o.borrow_mut().clear());
+}
+
+/// End the current per-script overlay scope, discarding this script's pending
+/// writes. Call immediately after a script's callback returns.
+pub fn end_script_overlay() {
+    OVERLAY.with(|o| o.borrow_mut().clear());
+}
+
+/// Record a pending full-transform write into the overlay (from `SetTransform`).
+pub fn overlay_record_transform(entity: Entity, transform: FfiTransform) {
+    OVERLAY.with(|o| {
+        let mut map = o.borrow_mut();
+        let entry = map.entry(entity).or_default();
+        entry.position = Some(transform.position.into());
+        entry.rotation = Some(transform.rotation.into());
+        entry.scale = Some(transform.scale.into());
+    });
+}
+
+/// Record a pending position write into the overlay (from `SetPosition`).
+pub fn overlay_record_position(entity: Entity, position: Vec3) {
+    OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().position = Some(position);
+    });
+}
+
+/// Return this script's pending transform writes for `entity`, if any.
+pub fn overlay_get(entity: Entity) -> Option<PendingTransform> {
+    OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
 /// Apply a vector of core commands to the world.
@@ -440,6 +499,91 @@ mod tests {
             glam::Vec3::new(2.0, 2.0, 2.0),
             "scale must be unchanged"
         );
+    }
+
+    #[test]
+    fn overlay_records_position_field_only() {
+        begin_script_overlay();
+        let entity = Entity::new(3, 1);
+        overlay_record_position(entity, Vec3::new(1.0, 2.0, 3.0));
+
+        let pending = overlay_get(entity).expect("entity must have a pending entry");
+        assert_eq!(pending.position, Some(Vec3::new(1.0, 2.0, 3.0)));
+        assert_eq!(pending.rotation, None, "rotation must stay unset");
+        assert_eq!(pending.scale, None, "scale must stay unset");
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_records_transform_all_fields() {
+        begin_script_overlay();
+        let entity = Entity::new(4, 1);
+        let t = FfiTransform {
+            position: crate::types::FfiVec3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            rotation: crate::types::FfiQuat {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                w: 1.0,
+            },
+            scale: crate::types::FfiVec3 {
+                x: 5.0,
+                y: 6.0,
+                z: 7.0,
+            },
+        };
+        overlay_record_transform(entity, t);
+
+        let pending = overlay_get(entity).expect("entity must have a pending entry");
+        assert_eq!(pending.position, Some(Vec3::new(1.0, 2.0, 3.0)));
+        assert_eq!(pending.rotation, Some(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0)));
+        assert_eq!(pending.scale, Some(Vec3::new(5.0, 6.0, 7.0)));
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_begin_end_clears_pending() {
+        let entity = Entity::new(5, 1);
+
+        begin_script_overlay();
+        overlay_record_position(entity, Vec3::new(1.0, 1.0, 1.0));
+        assert!(overlay_get(entity).is_some());
+        end_script_overlay();
+
+        assert!(
+            overlay_get(entity).is_none(),
+            "end_script_overlay must clear pending writes"
+        );
+
+        // A fresh begin must also start empty even without an intervening end.
+        begin_script_overlay();
+        assert!(
+            overlay_get(entity).is_none(),
+            "begin_script_overlay must clear any prior pending writes"
+        );
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_isolates_entities() {
+        begin_script_overlay();
+        let a = Entity::new(6, 1);
+        let b = Entity::new(7, 1);
+        overlay_record_position(a, Vec3::new(9.0, 0.0, 0.0));
+
+        assert_eq!(
+            overlay_get(a).unwrap().position,
+            Some(Vec3::new(9.0, 0.0, 0.0))
+        );
+        assert!(
+            overlay_get(b).is_none(),
+            "writing entity A must not create a pending entry for B"
+        );
+        end_script_overlay();
     }
 
     #[test]

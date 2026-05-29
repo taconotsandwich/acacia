@@ -29,7 +29,24 @@ pub unsafe extern "C" fn acacia_entity_get_transform(
         }
         match world.get_component::<LocalTransform>(e) {
             Some(lt) => {
-                unsafe { *out = FfiTransform::from(*lt) };
+                let mut lt = *lt;
+                // Read-through overlay: during deferred dispatch, return this
+                // script's own pending writes merged field-wise over the live
+                // component so it observes its own writes.
+                if crate::script_commands::is_deferred() {
+                    if let Some(pending) = crate::script_commands::overlay_get(e) {
+                        if let Some(p) = pending.position {
+                            lt.position = p;
+                        }
+                        if let Some(r) = pending.rotation {
+                            lt.rotation = r;
+                        }
+                        if let Some(s) = pending.scale {
+                            lt.scale = s;
+                        }
+                    }
+                }
+                unsafe { *out = FfiTransform::from(lt) };
                 StatusCode::Ok
             }
             None => {
@@ -65,8 +82,10 @@ pub unsafe extern "C" fn acacia_entity_set_transform(
 
     if crate::script_commands::is_deferred() {
         let ffi_t = unsafe { *transform };
+        let e = acacia_core::Entity::from(entity);
+        crate::script_commands::overlay_record_transform(e, ffi_t);
         access::enqueue(crate::script_commands::CoreCommand::SetTransform {
-            entity: acacia_core::Entity::from(entity),
+            entity: e,
             transform: ffi_t,
         });
         return StatusCode::Ok;
@@ -112,7 +131,17 @@ pub unsafe extern "C" fn acacia_entity_get_position(
         }
         match world.get_component::<LocalTransform>(e) {
             Some(lt) => {
-                unsafe { *out = FfiVec3::from(lt.position) };
+                let mut position = lt.position;
+                // Read-through overlay: return this script's own pending
+                // position write during deferred dispatch.
+                if crate::script_commands::is_deferred() {
+                    if let Some(pending) = crate::script_commands::overlay_get(e) {
+                        if let Some(p) = pending.position {
+                            position = p;
+                        }
+                    }
+                }
+                unsafe { *out = FfiVec3::from(position) };
                 StatusCode::Ok
             }
             None => {
@@ -148,8 +177,10 @@ pub unsafe extern "C" fn acacia_entity_set_position(
 
     if crate::script_commands::is_deferred() {
         let pos = unsafe { *position };
+        let e = acacia_core::Entity::from(entity);
+        crate::script_commands::overlay_record_position(e, glam::Vec3::new(pos.x, pos.y, pos.z));
         access::enqueue(crate::script_commands::CoreCommand::SetPosition {
-            entity: acacia_core::Entity::from(entity),
+            entity: e,
             position: [pos.x, pos.y, pos.z],
         });
         return StatusCode::Ok;
@@ -297,5 +328,245 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation(
             set_last_error("no world pointer set");
             StatusCode::InternalError
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::script_commands::{
+        begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
+    };
+    use acacia_ecs::world::World;
+    use glam::{Quat, Vec3};
+
+    /// Reset all thread-local dispatch state and build a world with a single
+    /// entity that owns an identity `LocalTransform`.
+    fn setup() -> (World, FfiEntity) {
+        clear_world_ptr();
+        exit_deferred();
+        let _ = take_commands();
+        end_script_overlay();
+
+        let mut world = World::new();
+        world.register_component::<LocalTransform>("LocalTransform");
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            LocalTransform {
+                position: Vec3::new(0.0, 0.0, 0.0),
+                rotation: Quat::from_rotation_z(1.0),
+                scale: Vec3::new(2.0, 3.0, 4.0),
+            },
+        );
+        (world, FfiEntity::from(entity))
+    }
+
+    fn get_position(entity: FfiEntity) -> FfiVec3 {
+        let mut out = FfiVec3 {
+            x: f32::NAN,
+            y: f32::NAN,
+            z: f32::NAN,
+        };
+        let status = unsafe { acacia_entity_get_position(entity, &mut out) };
+        assert_eq!(status, StatusCode::Ok);
+        out
+    }
+
+    fn get_transform(entity: FfiEntity) -> FfiTransform {
+        let mut out = FfiTransform {
+            position: FfiVec3 {
+                x: f32::NAN,
+                y: f32::NAN,
+                z: f32::NAN,
+            },
+            rotation: FfiQuat {
+                x: f32::NAN,
+                y: f32::NAN,
+                z: f32::NAN,
+                w: f32::NAN,
+            },
+            scale: FfiVec3 {
+                x: f32::NAN,
+                y: f32::NAN,
+                z: f32::NAN,
+            },
+        };
+        let status = unsafe { acacia_entity_get_transform(entity, &mut out) };
+        assert_eq!(status, StatusCode::Ok);
+        out
+    }
+
+    fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
+        let pos = FfiVec3 { x, y, z };
+        let status = unsafe { acacia_entity_set_position(entity, &pos) };
+        assert_eq!(status, StatusCode::Ok);
+    }
+
+    /// Read-your-writes: in deferred mode, set_position then get_position
+    /// returns the freshly written value within the same overlay scope.
+    #[test]
+    fn deferred_read_your_writes_position() {
+        let (mut world, entity) = setup();
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        set_position(entity, 5.0, 6.0, 7.0);
+        let pos = get_position(entity);
+
+        assert_eq!(
+            pos,
+            FfiVec3 {
+                x: 5.0,
+                y: 6.0,
+                z: 7.0
+            }
+        );
+
+        // The live world is still untouched (write was only deferred + overlaid).
+        let live = world
+            .get_component::<LocalTransform>(acacia_core::Entity::from(entity))
+            .unwrap();
+        assert_eq!(live.position, Vec3::ZERO, "live world must not be mutated");
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// Move-then-clamp: a read of the just-written value drives a conditional
+    /// second write, and the final read composes both writes within one scope.
+    #[test]
+    fn deferred_move_then_clamp_composes() {
+        let (mut world, entity) = setup();
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        // Move far past a clamp ceiling of 10.0 on x.
+        set_position(entity, 42.0, 1.0, 2.0);
+        let moved = get_position(entity);
+        if moved.x > 10.0 {
+            set_position(entity, 10.0, moved.y, moved.z);
+        }
+        let clamped = get_position(entity);
+
+        assert_eq!(
+            clamped,
+            FfiVec3 {
+                x: 10.0,
+                y: 1.0,
+                z: 2.0
+            }
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// Field merge: writing only position must leave rotation/scale reads
+    /// returning the LIVE values, not defaults.
+    #[test]
+    fn deferred_position_write_merges_over_live_transform() {
+        let (mut world, entity) = setup();
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        set_position(entity, 9.0, 9.0, 9.0);
+        let t = get_transform(entity);
+
+        assert_eq!(
+            t.position,
+            FfiVec3 {
+                x: 9.0,
+                y: 9.0,
+                z: 9.0
+            },
+            "pending position must read through"
+        );
+        assert_eq!(
+            Quat::from(t.rotation),
+            Quat::from_rotation_z(1.0),
+            "rotation must come from live component"
+        );
+        assert_eq!(
+            Vec3::from(t.scale),
+            Vec3::new(2.0, 3.0, 4.0),
+            "scale must come from live component"
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// Cross-script snapshot: script A's pending write must NOT leak into
+    /// script B's overlay scope; B sees the start-of-phase snapshot.
+    #[test]
+    fn deferred_cross_script_sees_snapshot_not_other_scripts_write() {
+        let (mut world, entity) = setup();
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+
+        // Script A scope: write and observe its own value.
+        begin_script_overlay();
+        set_position(entity, 100.0, 0.0, 0.0);
+        assert_eq!(get_position(entity).x, 100.0, "A sees its own write");
+        end_script_overlay();
+
+        // Script B scope: must see the live snapshot (0,0,0), not A's write.
+        begin_script_overlay();
+        let b_pos = get_position(entity);
+        assert_eq!(
+            b_pos,
+            FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0
+            },
+            "B must see the start-of-phase snapshot, not A's pending write"
+        );
+        end_script_overlay();
+
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// Non-deferred (editor) path is unchanged: set writes the live world
+    /// immediately and get reflects it without any overlay.
+    #[test]
+    fn non_deferred_writes_are_immediate() {
+        let (mut world, entity) = setup();
+        set_world_ptr(&mut world as *mut World);
+        // Deferred is OFF (editor path).
+
+        set_position(entity, 3.0, 4.0, 5.0);
+        let pos = get_position(entity);
+        assert_eq!(
+            pos,
+            FfiVec3 {
+                x: 3.0,
+                y: 4.0,
+                z: 5.0
+            }
+        );
+
+        // Live world reflects the write immediately.
+        let live = world
+            .get_component::<LocalTransform>(acacia_core::Entity::from(entity))
+            .unwrap();
+        assert_eq!(live.position, Vec3::new(3.0, 4.0, 5.0));
+        // No command was buffered in the immediate path.
+        assert!(take_commands().is_empty(), "immediate path must not defer");
+
+        clear_world_ptr();
     }
 }

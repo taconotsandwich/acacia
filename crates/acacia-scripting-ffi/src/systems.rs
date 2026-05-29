@@ -146,7 +146,9 @@ pub fn dispatch_update(world: &mut World, delta_time: f32) {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_START) {
                 if let Some(f) = on_start {
+                    script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits) };
+                    script_commands::end_script_overlay();
                 }
             }
         }
@@ -172,7 +174,9 @@ pub fn dispatch_update(world: &mut World, delta_time: f32) {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_UPDATE) {
                 if let Some(f) = on_update {
+                    script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits, delta_time) };
+                    script_commands::end_script_overlay();
                 }
             }
         }
@@ -190,7 +194,9 @@ pub fn dispatch_fixed_update(world: &mut World, fixed_delta_time: f32) {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_FIXED) {
                 if let Some(f) = on_fixed_update {
+                    script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits, fixed_delta_time) };
+                    script_commands::end_script_overlay();
                 }
             }
         }
@@ -208,7 +214,9 @@ pub fn dispatch_late_update(world: &mut World, delta_time: f32) {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_LATE) {
                 if let Some(f) = on_late_update {
+                    script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits, delta_time) };
+                    script_commands::end_script_overlay();
                 }
             }
         }
@@ -408,7 +416,9 @@ fn dispatch_slots_tick(
         let mask = CallbackMask(s.callback_mask);
         if mask.has(mask_bit) {
             if let Some(f) = on_tick {
+                script_commands::begin_script_overlay();
                 unsafe { f(s.gc_handle, s.entity_bits, delta_time) };
+                script_commands::end_script_overlay();
             }
         }
     }
