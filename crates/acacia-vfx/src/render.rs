@@ -717,15 +717,21 @@ fn max_active_stretch(world: &World) -> f32 {
 }
 
 /// Back-to-front sort of an instance list by squared distance to the camera
-/// (farthest first), for correct alpha blending. Used for `PerParticle`. The
-/// sort is stable-ordered by distance via `sort_by` with a total order on the
-/// finite squared distances (NaN treated as equal/last).
+/// (farthest first), for correct alpha blending. Used for `PerParticle`.
+///
+/// Ordering uses [`f32::total_cmp`], a *total* order over all `f32` values
+/// (including NaN and signed zeros), so the comparator is always well-defined.
+/// A `partial_cmp(...).unwrap_or(Equal)` comparator is non-total in the
+/// presence of NaN, which scrambles the result and can even panic under some
+/// `slice::sort` implementations; `total_cmp` makes the order deterministic and
+/// NaN-safe. NaN distances (e.g. an emitter that produced a non-finite
+/// position) sort as the largest magnitude under `total_cmp`, i.e. drawn first.
 pub fn sort_back_to_front(instances: &mut [ParticleInstance3D], camera_pos: Vec3) {
     instances.sort_by(|a, b| {
         let da = dist2(a.position, camera_pos);
         let db = dist2(b.position, camera_pos);
-        // Farthest first: compare db vs da. NaN sinks to "equal".
-        db.partial_cmp(&da).unwrap_or(std::cmp::Ordering::Equal)
+        // Farthest first: compare db vs da using the total order on f32.
+        db.total_cmp(&da)
     });
 }
 
@@ -1145,6 +1151,37 @@ mod tests {
         }];
         sort_back_to_front(&mut one, cam);
         assert_eq!(one.len(), 1);
+    }
+
+    #[test]
+    fn sort_back_to_front_is_nan_safe_and_deterministic() {
+        // A particle whose position is NaN yields a NaN squared distance. With
+        // the old `partial_cmp(...).unwrap_or(Equal)` comparator the order is
+        // non-total and can scramble (or panic on some std sorts); with
+        // `total_cmp` it is well-defined. This must not panic, must keep every
+        // element, and the finite elements must retain their back-to-front
+        // (farthest-first) order relative to each other.
+        let cam = Vec3::ZERO;
+        let make = |z: f32| ParticleInstance3D {
+            position: [0.0, 0.0, z],
+            size: 1.0,
+            color: 0,
+            rotation: 0.0,
+            uv_rect: instance::FULL_UV_RECT,
+        };
+        let mut instances = vec![make(-1.0), make(f32::NAN), make(-10.0), make(-5.0)];
+        sort_back_to_front(&mut instances, cam);
+        assert_eq!(instances.len(), 4, "no elements dropped");
+
+        // The finite distances, in the order they ended up, must be descending
+        // (farthest first). NaN sorts to one end under total_cmp; filter it out
+        // and check the remaining finite ones are monotonically non-increasing.
+        let finite_d2: Vec<f32> = instances
+            .iter()
+            .map(|i| dist2(i.position, cam))
+            .filter(|d| d.is_finite())
+            .collect();
+        assert_eq!(finite_d2, vec![100.0, 25.0, 1.0], "finite order preserved");
     }
 
     #[test]

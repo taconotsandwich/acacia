@@ -124,8 +124,15 @@ fn sample_keys<T: Lerp + Copy + Default>(keys: &[CurveKey<T>], t: f32) -> T {
 
 /// Sort keys ascending by `t`, using a stable sort to preserve the relative
 /// order of keys that share a time.
+///
+/// Comparison uses [`f32::total_cmp`], a *total* order over all `f32` values
+/// (including NaN), so the comparator is always well-defined. A
+/// `partial_cmp(...).unwrap_or(Equal)` comparator is non-total when a `t` is
+/// NaN, which can scramble the ordering and panic under some `slice::sort`
+/// implementations; `total_cmp` keeps the sort deterministic and NaN-safe
+/// (a NaN `t` sorts to one end rather than corrupting the order).
 fn sort_keys<T>(keys: &mut [CurveKey<T>]) {
-    keys.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
+    keys.sort_by(|a, b| a.t.total_cmp(&b.t));
 }
 
 /// A keyframed scalar/vector curve evaluated over normalized lifetime.
@@ -294,6 +301,21 @@ mod tests {
         let ts: Vec<f32> = c.keys().iter().map(|k| k.t).collect();
         assert_eq!(ts, vec![0.0, 0.5, 1.0]);
         assert_eq!(c.sample(0.5), 10.0);
+    }
+
+    #[test]
+    fn sort_keys_is_nan_safe_and_deterministic() {
+        // `sort_keys` (via `from_pairs`) must not panic when a key time is NaN
+        // and must keep every key. With the old `partial_cmp(...).unwrap_or`
+        // comparator a NaN makes the order non-total (and can panic under some
+        // std sorts); `total_cmp` defines a total order, so the finite keys
+        // stay sorted ascending and the NaN sorts to one end.
+        let c = Curve::from_pairs([(1.0, 20.0_f32), (f32::NAN, 99.0), (0.0, 0.0), (0.5, 10.0)]);
+        let ts: Vec<f32> = c.keys().iter().map(|k| k.t).collect();
+        assert_eq!(ts.len(), 4, "no keys dropped");
+        // The finite times, in resulting order, are ascending.
+        let finite: Vec<f32> = ts.into_iter().filter(|t| t.is_finite()).collect();
+        assert_eq!(finite, vec![0.0, 0.5, 1.0], "finite keys stay sorted");
     }
 
     #[test]
