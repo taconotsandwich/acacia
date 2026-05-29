@@ -28,7 +28,8 @@ pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
 pub use draw::{
     create_model_bind_group, create_model_bind_group_layout, DefaultMaterialBindGroups,
-    DrawCommand, DrawLists, MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore,
+    DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore, MaterialPassBindGroups,
+    ModelBindGroupStore,
 };
 pub use features::{
     CompositeFeature, OpaqueUnlitFeature, TonemapConfig, TonemapFeature, TransparentFeature,

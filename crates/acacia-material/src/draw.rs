@@ -626,6 +626,20 @@ impl Default for ModelBindGroupStore {
     }
 }
 
+/// Opt-in gate for the homogeneous GPU-driven instanced draw path.
+///
+/// When this resource is present with `enabled == true` AND the render graph
+/// exposes the `instance_data` / `visible_instances` / `indirect_args` buffers
+/// produced by `GpuCullFeature`, the unlit forward pass draws the shared mesh
+/// with a single `draw_indexed_indirect` whose instance count is computed on
+/// the GPU. When the resource is absent (the default) or disabled, the legacy
+/// per-command draw loop runs unchanged, so existing pipelines are byte-identical.
+pub struct GpuDrivenDraw {
+    pub enabled: bool,
+}
+
+impl Resource for GpuDrivenDraw {}
+
 /// ECS resource holding sorted draw lists for the current frame.
 pub struct DrawLists {
     pub unlit: Vec<DrawCommand>,

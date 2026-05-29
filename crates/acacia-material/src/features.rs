@@ -6,7 +6,7 @@ use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, WgpuPassDispatc
 use wgpu::util::DeviceExt;
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::draw::DrawLists;
+use crate::draw::{DrawLists, GpuDrivenDraw};
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer;
 use crate::lit::LitPipelineRes;
@@ -46,6 +46,15 @@ impl RenderFeature for OpaqueUnlitFeature {
         let hdr_format = target_settings.hdr_format;
         let depth_format = target_settings.depth_format;
 
+        // Opt-in to the homogeneous GPU-driven instanced draw path. Active only
+        // when the GpuDrivenDraw resource is present and enabled AND the graph
+        // exposes the buffers GpuCullFeature produces. Absent the resource (the
+        // default), this stays false and the legacy loop runs unchanged.
+        let gpu_driven_enabled = world
+            .get_resource::<GpuDrivenDraw>()
+            .map(|g| g.enabled)
+            .unwrap_or(false);
+
         graph.add_pass("unlit_forward", |b| {
             b.write_color("hdr", hdr_format);
             // When the deferred pipeline has already written depth (via
@@ -68,6 +77,17 @@ impl RenderFeature for OpaqueUnlitFeature {
                 b.read_buffer("forward_plus_params");
                 b.read_buffer("forward_plus_clusters");
                 b.read_buffer("forward_plus_light_indices");
+            }
+            // GPU-driven instanced draw is active only when the opt-in resource
+            // is enabled AND the GPU culling buffers exist in this graph.
+            let gpu_driven = gpu_driven_enabled
+                && b.has_resource("instance_data")
+                && b.has_resource("visible_instances")
+                && b.has_resource("indirect_args");
+            if gpu_driven {
+                b.read_buffer("instance_data");
+                b.read_buffer("visible_instances");
+                b.read_buffer("indirect_args");
             }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<UnlitPipelineRes>() else {
@@ -147,6 +167,89 @@ impl RenderFeature for OpaqueUnlitFeature {
                     tracing::warn!("unlit_forward: instance bind group lookup failed");
                     return;
                 };
+
+                // GPU-driven instanced draw (homogeneous case): when enabled and
+                // the GPU culling buffers resolve, draw the shared mesh + material
+                // with ONE draw_indexed_indirect whose instance_count comes from
+                // the GPU. Consumes the compacted `visible_instances` list via a
+                // two-binding group-4 bind group built inline from graph buffers.
+                if gpu_driven {
+                    let resolve = |name: &str| {
+                        res.resource_names
+                            .get(name)
+                            .and_then(|&id| res.allocations.buffer_handle(id))
+                            .and_then(|handle| res.buffers.get(handle).ok())
+                    };
+                    let shared = draw_lists
+                        .unlit
+                        .iter()
+                        .find(|cmd| !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT));
+                    if let (
+                        Some(cmd),
+                        Some(instance_data),
+                        Some(visible_instances),
+                        Some(indirect_buffer),
+                    ) = (
+                        shared,
+                        resolve("instance_data"),
+                        resolve("visible_instances"),
+                        resolve("indirect_args"),
+                    ) {
+                        let material_ok = cmd
+                            .material_bind_group_for(MaterialPassMask::FORWARD)
+                            .and_then(|mbg| res.bind_groups.get_group(mbg).ok());
+                        let vb = res.buffers.get(cmd.vertex_buffer()).ok();
+                        let ib = res.buffers.get(cmd.gpu_mesh.index_buffer).ok();
+                        if let (Some(mat_bg), Some(vb), Some(ib)) = (material_ok, vb, ib) {
+                            // The cull pass zeroes the whole args record and then
+                            // only accumulates `instance_count` (offset 4) via
+                            // atomicAdd -- it has no way to know the mesh index
+                            // count. For the homogeneous case the shared mesh's
+                            // index count is known here, so patch `index_count`
+                            // (offset 0). This queue write is staged after the
+                            // cull pass's reset (which runs earlier in the pass
+                            // loop) and before the frame's single submit, so the
+                            // in-shader atomicAdd on `instance_count` still wins.
+                            res.gpu.queue().write_buffer(
+                                indirect_buffer,
+                                0,
+                                &cmd.gpu_mesh.index_count.to_le_bytes(),
+                            );
+                            let group4 =
+                                res.gpu
+                                    .device()
+                                    .create_bind_group(&wgpu::BindGroupDescriptor {
+                                        label: Some("unlit_gpu_driven_instances"),
+                                        layout: &pipeline_res.gpu_driven_instance_bgl,
+                                        entries: &[
+                                            wgpu::BindGroupEntry {
+                                                binding: 0,
+                                                resource: instance_data.as_entire_binding(),
+                                            },
+                                            wgpu::BindGroupEntry {
+                                                binding: 1,
+                                                resource: visible_instances.as_entire_binding(),
+                                            },
+                                        ],
+                                    });
+                            let pass = ctx.wgpu_pass();
+                            pass.set_pipeline(&pipeline_res.gpu_driven_pipeline);
+                            pass.set_bind_group(0, camera_bg, &[]);
+                            // Groups 1 and 2 use the empty layout on this path
+                            // (the GPU-driven shader has no per-draw model
+                            // uniform). They are bound with empty_bg only to
+                            // satisfy wgpu's "all layout slots bound" rule.
+                            pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+                            pass.set_bind_group(2, &pipeline_res.empty_bg, &[]);
+                            pass.set_bind_group(3, mat_bg, &[]);
+                            pass.set_bind_group(4, &group4, &[]);
+                            pass.set_vertex_buffer(0, vb.slice(..));
+                            pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                            pass.draw_indexed_indirect(indirect_buffer, 0);
+                        }
+                    }
+                    return;
+                }
 
                 // Sub-pass 1: opaque + cutoff (front-to-back)
                 let mut current_pipeline: Option<&wgpu::RenderPipeline> = None;

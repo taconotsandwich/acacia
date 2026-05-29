@@ -246,11 +246,16 @@ impl RenderFeature for GpuCullFeature {
             // COPY_SRC is included so the `indirect_args.instance_count`
             // field can be read back from the GPU for parity tests against
             // the CPU reference culling implementation (spec property #7).
+            // COPY_DST is required because the execute closure resets the args
+            // to zero via `queue.write_buffer` before the atomicAdd compaction;
+            // without it, running this pass through the render graph (as the
+            // GPU-driven draw path does) trips a wgpu usage-validation error.
             b.write_buffer(
                 "indirect_args",
                 wgpu::BufferUsages::INDIRECT
                     | wgpu::BufferUsages::STORAGE
-                    | wgpu::BufferUsages::COPY_SRC,
+                    | wgpu::BufferUsages::COPY_SRC
+                    | wgpu::BufferUsages::COPY_DST,
                 indirect_args_size,
             );
             b.write_buffer(

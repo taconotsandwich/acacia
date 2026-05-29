@@ -112,6 +112,47 @@ impl InstanceGpuBuffer {
         )
     }
 
+    /// Build the GPU-driven group-4 layout for the homogeneous instanced draw
+    /// path. Binding 0 is the instance storage buffer (as in the default
+    /// layout); binding 1 is the compacted `visible_indices` buffer the GPU
+    /// culling pass writes. Both are read-only storage visible to the vertex
+    /// stage, matching the `GPU_DRIVEN_INSTANCING` variant of
+    /// `shaders/common/vertex.wgsl`. The single-binding [`create_bind_group_layout`]
+    /// is left untouched so the default pipeline's layout is unchanged.
+    pub fn create_gpu_driven_bind_group_layout(
+        gpu: &GpuDevice,
+        bind_groups: &mut BindGroupStore,
+    ) -> BindGroupLayoutHandle {
+        bind_groups.create_layout(
+            gpu,
+            &wgpu::BindGroupLayoutDescriptor {
+                label: Some("instance_buffer_gpu_driven"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ],
+            },
+        )
+    }
+
     fn create_bind_group(
         gpu: &GpuDevice,
         bind_groups: &mut BindGroupStore,

@@ -269,6 +269,12 @@ impl UnlitMaterial {
     }
 
     fn shader_source() -> String {
+        Self::shader_source_with_defines(&BTreeSet::new())
+    }
+
+    /// Preprocess the unlit forward shader with custom variant defines (e.g.
+    /// `GPU_DRIVEN_INSTANCING` for the GPU-driven instanced draw path).
+    pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
         let mut provider = InMemorySourceProvider::new();
         provider.insert(
             "shaders/common/uniforms.wgsl",
@@ -283,8 +289,7 @@ impl UnlitMaterial {
             include_str!("../../../shaders/common/instance.wgsl"),
         );
         let root_source = include_str!("../../../shaders/unlit/unlit.wgsl");
-        let defines = BTreeSet::new();
-        let output = preprocess("shaders/unlit/unlit.wgsl", root_source, &defines, &provider)
+        let output = preprocess("shaders/unlit/unlit.wgsl", root_source, defines, &provider)
             .expect("unlit shader preprocessing failed");
         output.wgsl
     }
@@ -339,6 +344,15 @@ pub struct UnlitPipelineRes {
     pub material_bg_layout: BindGroupLayoutHandle,
     pub instance_bg_layout: BindGroupLayoutHandle,
     pub empty_bg: wgpu::BindGroup,
+    /// Opaque pipeline compiled with the `GPU_DRIVEN_INSTANCING` define and a
+    /// two-binding group-4 layout (instances + visible_indices). Selected by
+    /// the `OpaqueUnlitFeature` GPU-driven branch for the homogeneous instanced
+    /// draw; the default pipelines above are unaffected.
+    pub gpu_driven_pipeline: wgpu::RenderPipeline,
+    /// Raw group-4 layout for the GPU-driven pipeline, kept so the draw loop can
+    /// build the inline bind group (binding 0 = instance_data, binding 1 =
+    /// visible_instances) from graph-resolved buffers at execute time.
+    pub gpu_driven_instance_bgl: wgpu::BindGroupLayout,
 }
 
 impl Resource for UnlitPipelineRes {}
@@ -475,6 +489,110 @@ impl UnlitPipelineRes {
         let blend_pipeline =
             make_pipeline("unlit_blend", Some(wgpu::BlendState::ALPHA_BLENDING), false);
 
+        // GPU-driven instanced variant. Compiled from the same shader with the
+        // GPU_DRIVEN_INSTANCING define, using a two-binding group-4 layout
+        // (instances + visible_indices). The group-2 model uniform layout is
+        // still listed so groups 0/1/3 keep their indices; the draw loop simply
+        // never binds group 2 on this path. This costs one extra pipeline at
+        // init and changes no behavior unless the GPU-driven branch selects it.
+        let mut gpu_driven_defines = BTreeSet::new();
+        gpu_driven_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
+        let gpu_driven_shader_source =
+            UnlitMaterial::shader_source_with_defines(&gpu_driven_defines);
+        let gpu_driven_shader_module =
+            gpu.device()
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("unlit_shader_gpu_driven"),
+                    source: wgpu::ShaderSource::Wgsl(gpu_driven_shader_source.into()),
+                });
+
+        let gpu_driven_instance_bgl =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("instance_buffer_gpu_driven"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
+                });
+
+        // The GPU_DRIVEN_INSTANCING shader omits the group-2 model uniform, so
+        // group 2 here is the empty layout (not model_layout). Groups 0/1/3/4
+        // keep their indices so camera/material/instance bindings line up.
+        let gpu_driven_pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("unlit_pipeline_gpu_driven"),
+                    bind_group_layouts: &[
+                        camera_layout,
+                        &empty_layout,
+                        &empty_layout,
+                        material_layout,
+                        &gpu_driven_instance_bgl,
+                    ],
+                    push_constant_ranges: &[],
+                });
+
+        let gpu_driven_pipeline =
+            gpu.device()
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("unlit_gpu_driven"),
+                    layout: Some(&gpu_driven_pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &gpu_driven_shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &gpu_driven_shader_module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: hdr_format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        front_face: wgpu::FrontFace::Ccw,
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth_format,
+                        depth_write_enabled: true,
+                        depth_compare: wgpu::CompareFunction::Less,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: sample_count,
+                        ..Default::default()
+                    },
+                    multiview: None,
+                    cache: None,
+                });
+
         Self {
             opaque_pipeline,
             cutoff_pipeline,
@@ -484,6 +602,8 @@ impl UnlitPipelineRes {
             material_bg_layout,
             instance_bg_layout,
             empty_bg,
+            gpu_driven_pipeline,
+            gpu_driven_instance_bgl,
         }
     }
 
