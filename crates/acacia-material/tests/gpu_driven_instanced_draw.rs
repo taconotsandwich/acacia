@@ -516,6 +516,7 @@ fn gpu_driven_draw_uses_gpu_culled_instance_count() {
         max_instances: 64,
         hiz_enabled: false,
         multi_batch: None,
+        two_phase: None,
     };
     cull.build(&mut graph, &world);
 

@@ -54,7 +54,10 @@ pub use feature::{PipelineSlot, RenderFeature};
 pub use frame_target::{
     FrameTarget, FrameTargetDescriptor, FrameTargetKind, FRAME_TARGET_GRAPH_OUTPUT,
 };
-pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull};
+pub use gpu_cull::{
+    two_phase_cull_phase1_source, two_phase_cull_phase2_source, GpuCullFeature, MultiBatchArgs,
+    MultiBatchCull, TwoPhaseCull,
+};
 pub use gpu_mesh::{
     invalidate_mesh_gpu_cache_system, GpuMesh, MeshGpuStore, MeshVertexOverrideStore,
 };

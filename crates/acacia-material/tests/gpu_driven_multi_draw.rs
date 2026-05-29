@@ -615,6 +615,7 @@ fn gpu_driven_multi_draw_uses_per_batch_gpu_culled_counts() {
             batch_count,
             max_per_batch: MAX_PER_BATCH,
         }),
+        two_phase: None,
     };
     cull.build(&mut graph, &world);
 

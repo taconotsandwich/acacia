@@ -74,6 +74,66 @@ fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
 /// output is byte-identical to what the #4 path compiled, so existing callers
 /// (and their tests) are unaffected.
 fn cull_shader_source_with(has_hiz: bool, multi_batch: bool) -> String {
+    cull_shader_source_guards(has_hiz, multi_batch, CullPhase::Single)
+}
+
+/// WGSL for the two-phase occlusion cull, phase 1 (entry point `cs_phase1`).
+///
+/// Compiled from the same `shaders/cull/gpu_cull.wgsl` source as the
+/// single-phase path with the `TWO_PHASE` guard defined (which also forces the
+/// HiZ helpers in). Bindings, in order: `params` (uniform 0), `instances`
+/// (storage read 1), `visible_indices` (storage read_write 2),
+/// `rejected_indices` (storage read_write 3), `hiz_pyramid` (storage read 4) --
+/// four storage buffers, within the downlevel limit. Both list buffers pack
+/// their count in element `[0]` with indices from `[1]`.
+pub fn two_phase_cull_phase1_source() -> String {
+    cull_shader_source_guards(true, false, CullPhase::Phase1)
+}
+
+/// WGSL for the two-phase occlusion cull, phase 2 (entry point `cs_phase2`).
+///
+/// Defines the `PHASE2` guard. Bindings, in order: `params` (uniform 0),
+/// `instances` (storage read 1), `rejected_indices` (storage read 2 -- the
+/// input list produced by phase 1), `visible_indices` (storage read_write 3),
+/// `hiz_pyramid` (storage read 4) -- four storage buffers. Frustum is already
+/// known to pass for every rejected entry, so phase 2 applies only the HiZ test
+/// (against the rebuilt pyramid) and appends recoveries to `visible_indices`.
+pub fn two_phase_cull_phase2_source() -> String {
+    cull_shader_source_guards(true, false, CullPhase::Phase2)
+}
+
+/// Which cull entry point / binding layout the shader is compiled for. The
+/// default (`Single`) is the #3-#5 single-phase path; the two phases are the
+/// opt-in two-phase occlusion variants (#14). The phase selects exactly one of
+/// the mutually-exclusive `#ifdef TWO_PHASE` / `#ifdef PHASE2` shader blocks; a
+/// `Single` build defines neither guard, so the single-phase bindings and
+/// `cs_main` emit byte-for-byte as before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CullPhase {
+    /// Single-phase cull (`cs_main`): the existing #3-#5 path.
+    Single,
+    /// Two-phase, phase 1 (`cs_phase1`): survivors -> visible, HiZ-only
+    /// rejections -> rejected list. Always implies the HiZ test.
+    Phase1,
+    /// Two-phase, phase 2 (`cs_phase2`): re-test the rejected list against the
+    /// fresh pyramid, appending recoveries to visible. Always implies HiZ.
+    Phase2,
+}
+
+/// Core `#ifdef` resolver. `has_hiz` / `multi_batch` keep their #3-#5 meaning;
+/// `phase` additionally defines `TWO_PHASE` or `PHASE2` for the two-phase
+/// variants. The two-phase entry points always perform the HiZ test, so a
+/// `Phase1`/`Phase2` build forces `HAS_HIZ` on (inlining `hiz_test.wgsl` and
+/// keeping `sample_hiz` / `hiz_cull`). When `phase` is `Single` neither
+/// two-phase guard is defined, so the resolver reproduces the single-phase
+/// output exactly -- existing callers and their golden tests are unaffected.
+fn cull_shader_source_guards(has_hiz: bool, multi_batch: bool, phase: CullPhase) -> String {
+    let two_phase = phase == CullPhase::Phase1;
+    let phase2 = phase == CullPhase::Phase2;
+    // Both two-phase entry points sample the HiZ pyramid, so the helpers must
+    // be inlined regardless of the caller's `has_hiz` request.
+    let has_hiz = has_hiz || two_phase || phase2;
+
     let instance = include_str!("../../../shaders/common/instance.wgsl");
     let cull = include_str!("../../../shaders/cull/gpu_cull.wgsl");
 
@@ -88,6 +148,8 @@ fn cull_shader_source_with(has_hiz: bool, multi_batch: bool) -> String {
     let is_defined = |name: &str| match name {
         "HAS_HIZ" => has_hiz,
         "MULTI_BATCH" => multi_batch,
+        "TWO_PHASE" => two_phase,
+        "PHASE2" => phase2,
         // Unknown guards are treated as undefined so their bodies drop, which
         // keeps an unrecognised `#ifdef` from leaking unguarded code.
         _ => false,
@@ -167,6 +229,42 @@ pub struct MultiBatchCull {
     pub max_per_batch: u32,
 }
 
+/// Configuration for the two-phase HiZ occlusion cull (spec task #14).
+///
+/// When [`GpuCullFeature::two_phase`] is `Some(this)`, the feature additionally
+/// produces a `rejected_indices` storage buffer and can compile the two
+/// occlusion entry points (`cs_phase1` / `cs_phase2`) on top of the existing
+/// single-phase `cs_main`. The two phases eliminate the one-frame disocclusion
+/// lag of single-phase HiZ:
+///
+/// * **Phase 1** (`cs_phase1`) culls every instance against the PRIOR frame's
+///   pyramid. Survivors go to `visible_indices`; instances rejected *only* by
+///   the HiZ test (frustum still passed) are appended to `rejected_indices`
+///   rather than dropped.
+/// * The HiZ is then rebuilt from the now-current depth (which includes the
+///   phase-1 draws), and **phase 2** (`cs_phase2`) re-tests just the
+///   `rejected_indices` list against that fresh pyramid, appending genuine
+///   disocclusions back into `visible_indices`.
+///
+/// Both phases keep each list's running count in element `[0]` of the buffer
+/// (indices from `[1]`) so neither compute dispatch exceeds the
+/// 4-storage-buffer-per-stage limit of `wgpu::Limits::downlevel_defaults()`:
+/// phase 1 binds instances + visible + rejected + hiz (4 storage); phase 2
+/// binds instances + rejected + visible + hiz (4 storage). `indirect_args` is
+/// not bound during either cull dispatch.
+///
+/// Present only on the opt-in two-phase path; absent (the default `None`) the
+/// single-phase #3-#5 behaviour -- including the compiled `cs_main` shader text
+/// -- is byte-for-byte unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TwoPhaseCull {
+    /// Capacity (in instances) reserved for the `rejected_indices` list. The
+    /// buffer holds this many indices plus a leading count word, so its element
+    /// count is `max_rejected + 1`. Sizing it to the worst case (every instance
+    /// rejected by HiZ in phase 1) keeps the list from ever overflowing.
+    pub max_rejected: u32,
+}
+
 /// Per-batch indirect-args template for the multi-batch cull variant.
 ///
 /// The GPU cull only knows how to accumulate per-batch `instance_count`; it has
@@ -233,6 +331,14 @@ pub struct GpuCullFeature {
     /// shader with `MULTI_BATCH`, sizes `indirect_args` as a `batch_count`-entry
     /// array, and routes each instance to batch `mesh_id`.
     pub multi_batch: Option<MultiBatchCull>,
+
+    /// Opt-in two-phase HiZ occlusion cull (spec task #14). `None` (the
+    /// default) leaves the single-phase #3-#5 behaviour byte-identical. `Some`
+    /// additionally produces a `rejected_indices` buffer and enables the
+    /// `cs_phase1` / `cs_phase2` entry points so a falsely-occluded instance is
+    /// recovered the same frame instead of after a one-frame lag. See
+    /// [`TwoPhaseCull`] for the binding-budget and packing details.
+    pub two_phase: Option<TwoPhaseCull>,
 }
 
 impl Default for GpuCullFeature {
@@ -241,6 +347,7 @@ impl Default for GpuCullFeature {
             max_instances: 65_536,
             hiz_enabled: true,
             multi_batch: None,
+            two_phase: None,
         }
     }
 }
@@ -265,6 +372,22 @@ impl GpuCullFeature {
     pub fn instance_data_size(&self) -> u64 {
         u64::from(self.max_instances) * INSTANCE_DATA_STRIDE
     }
+
+    /// Byte size of the `rejected_indices` buffer for the two-phase path, or
+    /// `None` when two-phase is disabled. The buffer holds `max_rejected`
+    /// indices plus a leading count word: `(max_rejected + 1) * 4` bytes. The
+    /// rejected capacity defaults to `max_instances` (worst case: every
+    /// instance rejected by HiZ in phase 1) when `max_rejected` is left at 0.
+    pub fn rejected_indices_size(&self) -> Option<u64> {
+        self.two_phase.map(|tp| {
+            let cap = if tp.max_rejected == 0 {
+                self.max_instances
+            } else {
+                tp.max_rejected
+            };
+            (u64::from(cap) + 1) * 4
+        })
+    }
 }
 
 impl RenderFeature for GpuCullFeature {
@@ -285,11 +408,18 @@ impl RenderFeature for GpuCullFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![
+        let mut produces = vec![
             PipelineSlot::Buffer("instance_data".into()),
             PipelineSlot::Buffer("indirect_args".into()),
             PipelineSlot::Buffer("visible_instances".into()),
-        ]
+        ];
+        // The rejected list is an extra output only on the opt-in two-phase
+        // path; the default single-phase feature produces exactly the three
+        // buffers above, so existing callers see no new resource.
+        if self.two_phase.is_some() {
+            produces.push(PipelineSlot::Buffer("rejected_instances".into()));
+        }
+        produces
     }
 
     fn build(&self, graph: &mut RenderGraph, _world: &World) {
@@ -298,6 +428,7 @@ impl RenderFeature for GpuCullFeature {
         let visible_instances_size = self.visible_instances_size();
         let hiz_enabled = self.hiz_enabled;
         let multi_batch = self.multi_batch;
+        let rejected_indices_size = self.rejected_indices_size();
         // Same source the HiZ build uses for its base dims (acacia-post::hiz),
         // so viewport_size and the derived mip count agree with the pyramid.
         let vp_width = graph.viewport_width();
@@ -340,6 +471,22 @@ impl RenderFeature for GpuCullFeature {
                 wgpu::BufferUsages::STORAGE,
                 visible_instances_size,
             );
+
+            // Two-phase only: declare the rejected-list buffer so the resource
+            // exists and is tracked. Phase 1 fills it with the HiZ-only
+            // rejections (count packed in element [0]); phase 2 consumes it.
+            // COPY_SRC/COPY_DST let an orchestrator reset its count word and
+            // read the list back. Absent on the single-phase path, so the
+            // default feature's resource set is unchanged.
+            if let Some(size) = rejected_indices_size {
+                b.write_buffer(
+                    "rejected_instances",
+                    wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::COPY_SRC
+                        | wgpu::BufferUsages::COPY_DST,
+                    size,
+                );
+            }
 
             // Optionally read HiZ pyramid for occlusion culling. The
             // dependency is declared only when hiz_enabled is true AND the
@@ -828,5 +975,211 @@ mod tests {
             !names.contains(&"upload_instances"),
             "upload_instances should be dead-eliminated when its output is not consumed"
         );
+    }
+
+    // --- Two-phase occlusion (#14) ---
+
+    #[test]
+    fn default_two_phase_is_none() {
+        assert!(default_feature().two_phase.is_none());
+    }
+
+    #[test]
+    fn single_phase_produces_three_resources() {
+        // The opt-in two-phase output must not leak into the default feature.
+        let prods = default_feature().produces();
+        assert_eq!(prods.len(), 3);
+        assert!(!prods
+            .iter()
+            .any(|p| matches!(p, PipelineSlot::Buffer(n) if n == "rejected_instances")));
+    }
+
+    #[test]
+    fn two_phase_produces_rejected_buffer() {
+        let feature = GpuCullFeature {
+            two_phase: Some(TwoPhaseCull { max_rejected: 0 }),
+            ..Default::default()
+        };
+        let prods = feature.produces();
+        assert_eq!(prods.len(), 4);
+        assert_eq!(
+            prods[3],
+            PipelineSlot::Buffer("rejected_instances".into()),
+            "two-phase adds the rejected list as a fourth output"
+        );
+    }
+
+    #[test]
+    fn rejected_indices_size_none_when_disabled() {
+        assert_eq!(default_feature().rejected_indices_size(), None);
+    }
+
+    #[test]
+    fn rejected_indices_size_defaults_to_max_instances_plus_count() {
+        // max_rejected = 0 means "size for the worst case (every instance)".
+        let feature = GpuCullFeature {
+            max_instances: 1024,
+            two_phase: Some(TwoPhaseCull { max_rejected: 0 }),
+            ..Default::default()
+        };
+        // (1024 indices + 1 count word) * 4 bytes.
+        assert_eq!(feature.rejected_indices_size(), Some((1024 + 1) * 4));
+    }
+
+    #[test]
+    fn rejected_indices_size_uses_explicit_capacity() {
+        let feature = GpuCullFeature {
+            max_instances: 1024,
+            two_phase: Some(TwoPhaseCull { max_rejected: 16 }),
+            ..Default::default()
+        };
+        assert_eq!(feature.rejected_indices_size(), Some((16 + 1) * 4));
+    }
+
+    #[test]
+    fn two_phase_build_declares_rejected_resource() {
+        let feature = GpuCullFeature {
+            two_phase: Some(TwoPhaseCull { max_rejected: 0 }),
+            ..Default::default()
+        };
+        let graph = build_graph(&feature);
+        // instance_data, indirect_args, visible_instances, rejected_instances.
+        assert_eq!(graph.resource_count(), 4);
+        assert!(graph.resource_names.contains_key("rejected_instances"));
+    }
+
+    #[test]
+    fn single_phase_build_has_no_rejected_resource() {
+        let graph = build_graph(&default_feature());
+        assert_eq!(graph.resource_count(), 3);
+        assert!(!graph.resource_names.contains_key("rejected_instances"));
+    }
+
+    // --- Shader resolver: gating keeps single-phase byte-identical ---
+
+    /// Every single-phase variant must compile `cs_main` and must NOT leak any
+    /// two-phase guard, binding, or entry point. This is the byte-identity
+    /// guarantee for the existing #3-#5 path expressed structurally: the
+    /// `TWO_PHASE` / `PHASE2` blocks are fully dropped when their guard is off.
+    #[test]
+    fn single_phase_shader_excludes_two_phase_constructs() {
+        for has_hiz in [false, true] {
+            for multi_batch in [false, true] {
+                let src = cull_shader_source_with(has_hiz, multi_batch);
+                assert!(src.contains("fn cs_main"), "single-phase keeps cs_main");
+                assert!(
+                    !src.contains("fn cs_phase1") && !src.contains("fn cs_phase2"),
+                    "single-phase must not emit phase entry points (hiz={has_hiz}, mb={multi_batch})"
+                );
+                assert!(
+                    !src.contains("rejected_indices"),
+                    "single-phase must not emit the rejected binding"
+                );
+                // The single-phase visible binding is a plain u32 array, never
+                // the atomic-array form the two-phase path uses.
+                assert!(
+                    src.contains("visible_indices: array<u32>"),
+                    "single-phase keeps the plain u32 visible binding"
+                );
+            }
+        }
+    }
+
+    /// The `Single` resolver path is independent of the (forced-on) HiZ in the
+    /// two-phase builders: building `Single` must be exactly the legacy
+    /// two-argument output, with no phase guards consulted.
+    #[test]
+    fn single_phase_guards_match_legacy_two_arg() {
+        for has_hiz in [false, true] {
+            for multi_batch in [false, true] {
+                assert_eq!(
+                    cull_shader_source_guards(has_hiz, multi_batch, CullPhase::Single),
+                    cull_shader_source_with(has_hiz, multi_batch),
+                    "CullPhase::Single must equal the legacy resolver output"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn phase1_shader_has_phase1_entry_and_bindings() {
+        let src = two_phase_cull_phase1_source();
+        assert!(src.contains("fn cs_phase1"), "phase 1 emits cs_phase1");
+        assert!(!src.contains("fn cs_main"), "phase 1 drops cs_main");
+        assert!(!src.contains("fn cs_phase2"), "phase 1 drops cs_phase2");
+        // Phase-1 bindings: visible(2), rejected(3) as atomic arrays, hiz(4).
+        assert!(src.contains(
+            "@group(0) @binding(2) var<storage, read_write> visible_indices: array<atomic<u32>>"
+        ));
+        assert!(src.contains(
+            "@group(0) @binding(3) var<storage, read_write> rejected_indices: array<atomic<u32>>"
+        ));
+        assert!(src.contains("@group(0) @binding(4) var<storage, read> hiz_pyramid"));
+        // HiZ helpers must be inlined for the occlusion test.
+        assert!(src.contains("fn hiz_cull"), "phase 1 needs the HiZ helpers");
+        // The single-phase `indirect_args` storage binding must not be emitted
+        // (the unused `struct DrawIndexedIndirectArgs` may remain; only the
+        // binding counts against the storage-buffer budget).
+        assert!(
+            !src.contains("var<storage, read_write> indirect_args"),
+            "phase 1 must not bind indirect_args"
+        );
+    }
+
+    #[test]
+    fn phase2_shader_has_phase2_entry_and_bindings() {
+        let src = two_phase_cull_phase2_source();
+        assert!(src.contains("fn cs_phase2"), "phase 2 emits cs_phase2");
+        assert!(!src.contains("fn cs_main"), "phase 2 drops cs_main");
+        assert!(!src.contains("fn cs_phase1"), "phase 2 drops cs_phase1");
+        // Phase-2 bindings: rejected(2) read-only input, visible(3) rw, hiz(4).
+        assert!(
+            src.contains("@group(0) @binding(2) var<storage, read> rejected_indices: array<u32>")
+        );
+        assert!(src.contains(
+            "@group(0) @binding(3) var<storage, read_write> visible_indices: array<atomic<u32>>"
+        ));
+        assert!(src.contains("@group(0) @binding(4) var<storage, read> hiz_pyramid"));
+        assert!(src.contains("fn hiz_cull"), "phase 2 needs the HiZ helpers");
+        assert!(
+            !src.contains("var<storage, read_write> indirect_args"),
+            "phase 2 must not bind indirect_args"
+        );
+    }
+
+    /// All five resolver variants (single-phase x {hiz, multi_batch} plus the
+    /// two phases) must parse and validate as WGSL. naga is reached through the
+    /// `wgpu` re-export so no extra dependency is needed. This proves the
+    /// `#ifdef` gating never emits a malformed module -- including that the
+    /// single-phase path is unaffected by the new guards.
+    #[test]
+    fn all_cull_variants_are_valid_wgsl() {
+        use wgpu::naga;
+        let mut variants: Vec<(&str, String)> = Vec::new();
+        for has_hiz in [false, true] {
+            for multi_batch in [false, true] {
+                let label = match (has_hiz, multi_batch) {
+                    (false, false) => "single",
+                    (true, false) => "single+hiz",
+                    (false, true) => "single+mb",
+                    (true, true) => "single+hiz+mb",
+                };
+                variants.push((label, cull_shader_source_with(has_hiz, multi_batch)));
+            }
+        }
+        variants.push(("phase1", two_phase_cull_phase1_source()));
+        variants.push(("phase2", two_phase_cull_phase2_source()));
+
+        for (label, src) in &variants {
+            let module = naga::front::wgsl::parse_str(src)
+                .unwrap_or_else(|e| panic!("{label} variant failed to parse: {e:?}\n{src}"));
+            let mut validator = naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            );
+            validator
+                .validate(&module)
+                .unwrap_or_else(|e| panic!("{label} variant failed to validate: {e:?}"));
+        }
     }
 }

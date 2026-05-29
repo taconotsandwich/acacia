@@ -33,6 +33,26 @@ struct DrawIndexedIndirectArgs {
 
 @group(0) @binding(0) var<uniform> params: CullParams;
 @group(0) @binding(1) var<storage, read> instances: array<InstanceData>;
+
+// Bindings 2+ depend on the cull variant. The default (single-phase, #3-#5)
+// path emits the `indirect_args` + `visible_indices` layout below. The opt-in
+// two-phase occlusion path (#14) replaces those with list buffers that pack
+// their own count in element [0] (indices from [1]) so each compute dispatch
+// stays within the 4-storage-buffer-per-stage limit of downlevel_defaults:
+//   TWO_PHASE (phase 1): instances(r,1) visible(rw,2) rejected(rw,3) hiz(r,4)
+//   PHASE2    (phase 2): instances(r,1) rejected(r,2) visible(rw,3) hiz(r,4)
+#ifdef TWO_PHASE
+// Phase 1: survivors -> visible_indices, HiZ-only rejections -> rejected_indices.
+@group(0) @binding(2) var<storage, read_write> visible_indices: array<atomic<u32>>;
+@group(0) @binding(3) var<storage, read_write> rejected_indices: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read> hiz_pyramid: array<f32>;
+#else
+#ifdef PHASE2
+// Phase 2: iterate the rejected list (input), append recoveries to visible.
+@group(0) @binding(2) var<storage, read> rejected_indices: array<u32>;
+@group(0) @binding(3) var<storage, read_write> visible_indices: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read> hiz_pyramid: array<f32>;
+#else
 // Single-batch (#4): one args record; multi-batch (#5): one record per mesh
 // batch. The CPU pre-fills index_count/first_index/base_vertex/first_instance
 // per batch and zeroes only instance_count; the shader routes each surviving
@@ -46,6 +66,8 @@ struct DrawIndexedIndirectArgs {
 
 #ifdef HAS_HIZ
 @group(0) @binding(4) var<storage, read> hiz_pyramid: array<f32>;
+#endif
+#endif
 #endif
 
 /// Test if a sphere is completely outside a plane.
@@ -116,6 +138,68 @@ fn hiz_cull(center: vec3<f32>, radius: f32) -> bool {
 }
 #endif
 
+#ifdef TWO_PHASE
+// Two-phase occlusion, phase 1 (#14). Identical frustum + HiZ tests as cs_main,
+// but instead of silently dropping an instance that passes frustum yet fails
+// the (PRIOR-frame) HiZ test, it appends that instance to `rejected_indices`
+// for phase 2 to re-test against the rebuilt pyramid. Survivors append to
+// `visible_indices`. Each list packs its running count in element [0]; indices
+// start at [1]. Frustum rejections are dropped (genuinely off-screen instances
+// can never be disocclusions, so they are not recoverable).
+@compute @workgroup_size(64, 1, 1)
+fn cs_phase1(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let idx = gid.x;
+    if idx >= params.instance_count {
+        return;
+    }
+
+    let instance = instances[idx];
+    let center = instance.bounds_center;
+    let radius = instance.bounds_radius;
+
+    if frustum_cull(center, radius) {
+        return;
+    }
+
+    if hiz_cull(center, radius) {
+        let r = atomicAdd(&rejected_indices[0], 1u);
+        rejected_indices[1u + r] = idx;
+        return;
+    }
+
+    let v = atomicAdd(&visible_indices[0], 1u);
+    visible_indices[1u + v] = idx;
+}
+#else
+#ifdef PHASE2
+// Two-phase occlusion, phase 2 (#14). The input set is the `rejected_indices`
+// list phase 1 produced (count in [0], indices from [1]); frustum is already
+// known to pass for every entry, so only the HiZ test is applied -- this time
+// against the FRESH pyramid rebuilt from the phase-1 draws. Any rejected
+// instance the fresh pyramid no longer occludes is a genuine disocclusion and
+// is appended to `visible_indices` (count in [0]), recovering it the same frame
+// rather than after a one-frame lag.
+@compute @workgroup_size(64, 1, 1)
+fn cs_phase2(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let slot = gid.x;
+    let rejected_count = rejected_indices[0];
+    if slot >= rejected_count {
+        return;
+    }
+
+    let idx = rejected_indices[1u + slot];
+    let instance = instances[idx];
+    let center = instance.bounds_center;
+    let radius = instance.bounds_radius;
+
+    if hiz_cull(center, radius) {
+        return;
+    }
+
+    let v = atomicAdd(&visible_indices[0], 1u);
+    visible_indices[1u + v] = idx;
+}
+#else
 @compute @workgroup_size(64, 1, 1)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let idx = gid.x;
@@ -155,3 +239,5 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     visible_indices[visible_idx] = idx;
     #endif
 }
+#endif
+#endif

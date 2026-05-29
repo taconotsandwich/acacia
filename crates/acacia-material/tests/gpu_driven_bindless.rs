@@ -508,6 +508,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
         max_instances: 64,
         hiz_enabled: false,
         multi_batch: None,
+        two_phase: None,
     };
     cull.build(&mut graph, &world);
 
