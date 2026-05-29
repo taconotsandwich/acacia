@@ -163,12 +163,27 @@ pub fn simulate_emitter<V, S, R>(
 
     // 3. Advance time and derive emitter velocity from the world-pos delta.
     let elapsed_prev = *state.elapsed;
+    // Whether this is the emitter's very first simulate step of its current
+    // playback epoch — the one (and only one) step on which bursts scheduled at
+    // `time == 0` must fire, by including the spawn window's lower bound so
+    // `(0, dt]` becomes `[0, dt]`.
+    //
+    // This must be a *persistent property of the runtime state*, not
+    // `elapsed_prev == 0.0` alone: the engine delivers `dt == 0.0` on the first
+    // frame (`Time::delta_secs` starts at 0), so `elapsed` stays 0 across the
+    // first two steps. Keying solely off `elapsed_prev == 0.0` would mark *both*
+    // of those steps as the start and fire a one-shot `time: 0` burst twice
+    // (2N particles). We instead derive "at the emission start" from state that
+    // a real first step mutates: the buffer is still empty and we are at the
+    // time origin. After the start step spawns the burst, the buffer is no
+    // longer empty, so a following zero-dt step is correctly *not* treated as a
+    // second start. Because `restart()`/`clear()` empty the buffer and reset
+    // `elapsed` to 0, a restarted emitter re-fires its `time: 0` burst exactly
+    // once, as intended.
+    let at_emission_start = elapsed_prev == 0.0 && state.particles.is_empty();
     *state.elapsed += dt;
     let elapsed_now = *state.elapsed;
-    // On the emitter's first step (elapsed starts at 0; restart() resets it),
-    // bursts scheduled at time == 0 must fire — include the window's lower
-    // bound so `(0, dt]` becomes `[0, dt]` just this once.
-    let include_burst_start = elapsed_prev == 0.0;
+    let include_burst_start = at_emission_start;
 
     let world_vel = match (*state.last_world_pos, dt > 0.0) {
         (Some(last), true) => (inputs.world_pos + last * -1.0) * (1.0 / dt),
@@ -613,6 +628,56 @@ mod tests {
         step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
         step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
         assert_eq!(emitter.particle_count(), 50);
+    }
+
+    #[test]
+    fn zero_dt_first_frame_fires_time_zero_burst_once() {
+        // Regression: the engine delivers dt == 0 on the very first frame
+        // (Time::delta_secs starts at 0), so `elapsed` stays 0 across the first
+        // two steps. A one-shot `time: 0` burst must still fire exactly N total
+        // (not 2N): once on the zero-dt step, and never again on the next step.
+        const N: u32 = 50;
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        let mut effect = point_effect(0.0, 1000.0); // no continuous rate
+        effect.bursts = vec![Burst {
+            time: 0.0,
+            count: N,
+            cycles: 0,
+            interval: 0.0,
+        }];
+
+        // First frame: dt == 0 (the real first-frame delta). The burst fires.
+        step_3d(&mut emitter, &effect, 0.0, Vec3::ZERO);
+        // Second frame: dt > 0 but elapsed is still 0 going in. The old
+        // `include_burst_start = elapsed_prev == 0.0` logic re-fired here for a
+        // total of 2N; with the persistent emission-start signal it must not.
+        step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
+        assert_eq!(emitter.particle_count(), N, "time:0 burst double-fired");
+
+        // And it stays put on further steps.
+        step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
+        assert_eq!(emitter.particle_count(), N);
+    }
+
+    #[test]
+    fn normal_first_frame_fires_time_zero_burst_once() {
+        // The normal case (first frame already has dt > 0) still fires the
+        // time:0 burst exactly once.
+        const N: u32 = 25;
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 1000;
+        let mut effect = point_effect(0.0, 1000.0);
+        effect.bursts = vec![Burst {
+            time: 0.0,
+            count: N,
+            cycles: 0,
+            interval: 0.0,
+        }];
+        step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
+        assert_eq!(emitter.particle_count(), N);
+        step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
+        assert_eq!(emitter.particle_count(), N);
     }
 
     #[test]
