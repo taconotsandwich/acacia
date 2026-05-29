@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use acacia_api_desc::DescriptorManifest;
+
 use crate::{
     project::{self, EditorProjectError, LoadedProjectInfo},
     state::{EditorPanelSnapshot, EditorState},
@@ -1032,6 +1034,43 @@ impl EditorService {
         }
     }
 
+    pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
+        self.state.set_component_manifest(manifest);
+    }
+
+    pub fn set_selected_node_component_field(
+        &mut self,
+        component: &str,
+        field: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .set_selected_node_component_field(component, field, value)
+        {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Edited {component}.{field}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Component edit blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
     pub fn save_scene(&mut self) -> EditorCommandResult {
         let result = project::save_project_scene_from_state(&self.state);
         match result {
@@ -1150,6 +1189,75 @@ fn merge_refresh_hints(target: &mut Vec<EditorRefreshHint>, source: Vec<EditorRe
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::SceneNode;
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorKey,
+        FieldDescriptor, FieldType,
+    };
+
+    fn audio_listener_service() -> (EditorService, String) {
+        let mut descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
+            "AudioListener",
+            "Audio Listener",
+            ComponentCategory::Audio,
+            ComponentClassification::authoring(),
+        );
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
+        let mut manifest = DescriptorManifest::new();
+        manifest.components.push(descriptor);
+
+        let node_id = uuid::Uuid::new_v4().to_string();
+        let mut node = SceneNode::new(node_id.clone(), "Audio Core", "Node");
+        let mut listener = toml::Table::new();
+        listener.insert("volume".to_string(), toml::Value::Float(1.0));
+        node.components
+            .insert("AudioListener".to_string(), toml::Value::Table(listener));
+
+        let mut state = EditorState::default();
+        state.set_component_manifest(manifest);
+        state.set_scene_nodes(vec![node]);
+
+        let mut service = EditorService::from_state(state);
+        service.select_node(&node_id);
+        (service, node_id)
+    }
+
+    #[test]
+    fn service_edits_component_field_and_reports_inspector_refresh() {
+        let (mut service, _) = audio_listener_service();
+
+        let result = service.set_selected_node_component_field("AudioListener", "volume", "0.5");
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+        let volume = service
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.group == "Audio Listener" && field.name == "Volume")
+            .unwrap()
+            .value;
+        assert_eq!(volume, "0.5");
+    }
+
+    #[test]
+    fn service_reports_failed_component_edit() {
+        let (mut service, _) = audio_listener_service();
+
+        let result = service.set_selected_node_component_field("AudioListener", "volume", "abc");
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::State));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+        assert!(service
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.starts_with("Component edit blocked:")));
+    }
 
     #[test]
     fn service_runs_queued_noop_jobs() {

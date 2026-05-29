@@ -282,6 +282,9 @@ impl EditorHost {
                 self.scene_node_command_route(&request, SceneNodeCommand::Delete)
             }
             "Acacia.Editor.Scene.SceneHierarchy.Reparent" => self.reparent_node_route(&request),
+            "Acacia.Editor.Scene.SceneInspector.SetComponentField" => {
+                self.set_component_field_route(&request)
+            }
             "Acacia.Editor.Service.Jobs.EnqueueImportAsset" => {
                 self.enqueue_import_asset_job_route(&request)
             }
@@ -543,6 +546,31 @@ impl EditorHost {
         command_response(
             self.service
                 .reparent_node(&child_id, new_parent_id.as_deref()),
+            None,
+        )
+    }
+
+    fn set_component_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match string_arg(request, "component") {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        let field = match string_arg(request, "field") {
+            Ok(field) => field,
+            Err(response) => return response,
+        };
+        let value = match string_arg(request, "value") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        self.service.select_node(&entity);
+        command_response(
+            self.service
+                .set_selected_node_component_field(&component, &field, &value),
             None,
         )
     }
@@ -910,6 +938,41 @@ fn string_buffer(value: String) -> AcaciaEditorHostBuffer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::EditorState;
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorKey,
+        DescriptorManifest, FieldDescriptor, FieldType,
+    };
+
+    fn audio_listener_host() -> (EditorHost, String) {
+        let mut descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
+            "AudioListener",
+            "Audio Listener",
+            ComponentCategory::Audio,
+            ComponentClassification::authoring(),
+        );
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
+        let mut manifest = DescriptorManifest::new();
+        manifest.components.push(descriptor);
+
+        let node_id = uuid::Uuid::new_v4().to_string();
+        let mut node = SceneNode::new(node_id.clone(), "Audio Core", "Node");
+        let mut listener = toml::Table::new();
+        listener.insert("volume".to_string(), toml::Value::Float(1.0));
+        node.components
+            .insert("AudioListener".to_string(), toml::Value::Table(listener));
+
+        let mut state = EditorState::default();
+        state.set_component_manifest(manifest);
+        state.set_scene_nodes(vec![node]);
+        (
+            EditorHost::with_service(EditorService::from_state(state)),
+            node_id,
+        )
+    }
 
     fn string_field<'a>(value: &'a EditorHostValue, name: &str) -> &'a str {
         let EditorHostValue::Object(fields) = value else {
@@ -1066,6 +1129,47 @@ mod tests {
         let response = host.dispatch(EditorHostRequest::command(
             "Acacia.Editor.Scene.SceneHierarchy.Reparent",
         ));
+
+        assert_eq!(
+            response.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments
+        );
+    }
+
+    #[test]
+    fn host_routes_component_field_edit_by_entity_id() {
+        let (mut host, node_id) = audio_listener_host();
+
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Scene.SceneInspector.SetComponentField")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("component", "AudioListener".into())
+                .with_argument("field", "volume".into())
+                .with_argument("value", "0.5".into()),
+        );
+
+        assert!(response.is_success());
+        let volume = host
+            .service()
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.group == "Audio Listener" && field.name == "Volume")
+            .unwrap()
+            .value;
+        assert_eq!(volume, "0.5");
+    }
+
+    #[test]
+    fn host_component_field_edit_requires_value_argument() {
+        let (mut host, node_id) = audio_listener_host();
+
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Scene.SceneInspector.SetComponentField")
+                .with_argument("entity", node_id.into())
+                .with_argument("component", "AudioListener".into())
+                .with_argument("field", "volume".into()),
+        );
 
         assert_eq!(
             response.error.unwrap().kind,

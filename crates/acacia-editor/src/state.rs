@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldType};
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData};
 use uuid::Uuid;
 
@@ -45,6 +46,20 @@ pub enum EditorStateError {
 
     #[error("script asset '{0}' was not found")]
     MissingScriptAsset(String),
+
+    #[error("component '{0}' is not in the descriptor manifest")]
+    UnknownComponent(String),
+
+    #[error("component '{component}' has no field '{field}'")]
+    UnknownComponentField { component: String, field: String },
+
+    #[error("invalid value '{value}' for {component}.{field}: {message}")]
+    InvalidComponentInput {
+        component: String,
+        field: String,
+        value: String,
+        message: String,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -418,6 +433,7 @@ pub struct EditorState {
     active_tool: EditorTool,
     viewport_status: String,
     history: CommandHistory,
+    component_manifest: Option<DescriptorManifest>,
 }
 
 impl Default for EditorState {
@@ -438,6 +454,7 @@ impl Default for EditorState {
             active_tool: EditorTool::Select,
             viewport_status: "No scene loaded.".to_string(),
             history: CommandHistory::default(),
+            component_manifest: None,
         }
     }
 }
@@ -489,6 +506,14 @@ impl EditorState {
         {
             self.selected_node_id.clear();
         }
+    }
+
+    pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
+        self.component_manifest = Some(manifest);
+    }
+
+    pub fn component_manifest(&self) -> Option<&DescriptorManifest> {
+        self.component_manifest.as_ref()
     }
 
     pub fn project_path(&self) -> &str {
@@ -963,6 +988,64 @@ impl EditorState {
         Ok(())
     }
 
+    pub fn set_selected_node_component_field(
+        &mut self,
+        component: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == self.selected_node_id)
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing components.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        };
+
+        let field_ty = {
+            let descriptor = self
+                .find_component_descriptor(component)
+                .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+            descriptor
+                .fields
+                .iter()
+                .find(|candidate| candidate.name == field)
+                .ok_or_else(|| EditorStateError::UnknownComponentField {
+                    component: component.to_string(),
+                    field: field.to_string(),
+                })?
+                .ty
+                .clone()
+        };
+        let parsed = parse_component_field_value(&field_ty, value, component, field)?;
+
+        let mut next_node = self.scene_nodes[index].clone();
+        {
+            let table = ensure_component_table(&mut next_node.components, component);
+            if table.get(field) == Some(&parsed) {
+                return Ok(());
+            }
+            table.insert(field.to_string(), parsed);
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {component}.");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Edit {label_name} {component}.{field}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
     pub fn attach_script_to_selected_node(
         &mut self,
         script_name: &str,
@@ -1200,7 +1283,16 @@ impl EditorState {
             .iter()
             .find(|node| node.id == self.selected_node_id)
         {
-            return node.inspector_fields.clone();
+            let mut fields = node.inspector_fields.clone();
+            let component_fields = self.component_inspector_fields(node);
+            if !component_fields.is_empty() {
+                let insert_at = fields
+                    .iter()
+                    .position(|field| field.group == "Scripts")
+                    .unwrap_or(fields.len());
+                fields.splice(insert_at..insert_at, component_fields);
+            }
+            return fields;
         }
 
         if let Some(asset) = self
@@ -1212,6 +1304,45 @@ impl EditorState {
         }
 
         Vec::new()
+    }
+
+    fn find_component_descriptor(&self, name: &str) -> Option<&ComponentDescriptor> {
+        self.component_manifest
+            .as_ref()?
+            .components
+            .iter()
+            .find(|descriptor| descriptor.name == name)
+    }
+
+    fn component_inspector_fields(&self, node: &SceneNode) -> Vec<InspectorField> {
+        let mut fields = Vec::new();
+        for (component_name, component_value) in &node.components {
+            let Some(descriptor) = self.find_component_descriptor(component_name) else {
+                fields.extend(raw_component_rows(component_name, component_value));
+                continue;
+            };
+
+            let group = if descriptor.display_name.is_empty() {
+                component_name.as_str()
+            } else {
+                descriptor.display_name.as_str()
+            };
+            let stored_table = component_value.as_table();
+            for field in &descriptor.fields {
+                if !field.visibility.editor_visible {
+                    continue;
+                }
+                let stored = stored_table.and_then(|table| table.get(&field.name));
+                let value = format_component_field(&field.ty, stored, field.default_value.as_ref());
+                let name = if field.display_name.is_empty() {
+                    field.name.as_str()
+                } else {
+                    field.display_name.as_str()
+                };
+                fields.push(InspectorField::new(group, name, value));
+            }
+        }
+        fields
     }
 
     fn execute_command(&mut self, command: EditorCommand) {
@@ -1627,6 +1758,242 @@ fn parse_f32_list(value: &str, expected_len: usize) -> Result<Vec<f32>, EditorSt
         .collect()
 }
 
+fn ensure_component_table<'a>(components: &'a mut toml::Table, name: &str) -> &'a mut toml::Table {
+    let entry = components
+        .entry(name.to_string())
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    if !entry.is_table() {
+        *entry = toml::Value::Table(toml::Table::new());
+    }
+    entry
+        .as_table_mut()
+        .expect("component entry was just ensured to be a table")
+}
+
+fn invalid_component_input(
+    component: &str,
+    field: &str,
+    value: &str,
+    message: impl Into<String>,
+) -> EditorStateError {
+    EditorStateError::InvalidComponentInput {
+        component: component.to_string(),
+        field: field.to_string(),
+        value: value.to_string(),
+        message: message.into(),
+    }
+}
+
+fn parse_component_field_value(
+    ty: &FieldType,
+    value: &str,
+    component: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    match ty {
+        FieldType::Bool => match value.trim() {
+            "true" => Ok(toml::Value::Boolean(true)),
+            "false" => Ok(toml::Value::Boolean(false)),
+            _ => Err(invalid_component_input(
+                component,
+                field,
+                value,
+                "expected 'true' or 'false'",
+            )),
+        },
+        FieldType::I32 | FieldType::I64 => value
+            .trim()
+            .parse::<i64>()
+            .map(toml::Value::Integer)
+            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+        FieldType::U32 | FieldType::U64 => {
+            let parsed = value
+                .trim()
+                .parse::<u64>()
+                .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
+            let signed = i64::try_from(parsed).map_err(|_| {
+                invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "value exceeds supported integer range",
+                )
+            })?;
+            Ok(toml::Value::Integer(signed))
+        }
+        FieldType::F32 | FieldType::F64 => value
+            .trim()
+            .parse::<f64>()
+            .map(toml::Value::Float)
+            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+        FieldType::String => Ok(toml::Value::String(value.to_string())),
+        FieldType::Vec2 => parse_float_array(value, 2)
+            .map(toml::Value::Array)
+            .map_err(|message| invalid_component_input(component, field, value, message)),
+        FieldType::Vec3 => parse_float_array(value, 3)
+            .map(toml::Value::Array)
+            .map_err(|message| invalid_component_input(component, field, value, message)),
+        FieldType::Vec4 | FieldType::Quat => parse_float_array(value, 4)
+            .map(toml::Value::Array)
+            .map_err(|message| invalid_component_input(component, field, value, message)),
+        FieldType::Color => {
+            let parts = value
+                .split([',', ' '])
+                .filter(|part| !part.trim().is_empty())
+                .collect::<Vec<_>>();
+            if parts.len() != 3 && parts.len() != 4 {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "expected 3 or 4 numeric color components",
+                ));
+            }
+            let mut items = Vec::with_capacity(parts.len());
+            for part in parts {
+                let parsed = part.trim().parse::<f64>().map_err(|_| {
+                    invalid_component_input(
+                        component,
+                        field,
+                        value,
+                        "expected 3 or 4 numeric color components",
+                    )
+                })?;
+                items.push(toml::Value::Float(parsed));
+            }
+            Ok(toml::Value::Array(items))
+        }
+        FieldType::Enum { variants } => {
+            let trimmed = value.trim();
+            if variants.iter().any(|variant| variant == trimmed) {
+                Ok(toml::Value::String(trimmed.to_string()))
+            } else {
+                Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    format!("expected one of: {}", variants.join(", ")),
+                ))
+            }
+        }
+        FieldType::AssetRef { .. } | FieldType::EntityRef => {
+            Ok(toml::Value::String(value.trim().to_string()))
+        }
+        FieldType::Table { .. }
+        | FieldType::Array { .. }
+        | FieldType::Bytes
+        | FieldType::Custom { .. } => Err(invalid_component_input(
+            component,
+            field,
+            value,
+            "this field type cannot be edited inline yet",
+        )),
+    }
+}
+
+fn parse_float_array(value: &str, n: usize) -> Result<Vec<toml::Value>, String> {
+    let parts = value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+        .collect::<Vec<_>>();
+    if parts.len() != n {
+        return Err(format!("expected {n} numeric values"));
+    }
+
+    let mut items = Vec::with_capacity(n);
+    for part in parts {
+        let parsed = part.trim().parse::<f64>().map_err(|err| err.to_string())?;
+        items.push(toml::Value::Float(parsed));
+    }
+    Ok(items)
+}
+
+fn format_component_field(
+    ty: &FieldType,
+    stored: Option<&toml::Value>,
+    default: Option<&DescriptorValue>,
+) -> String {
+    if let Some(value) = stored {
+        format_component_toml(ty, value)
+    } else if let Some(default) = default {
+        format_component_json(ty, &default.0)
+    } else {
+        String::new()
+    }
+}
+
+fn format_component_toml(ty: &FieldType, value: &toml::Value) -> String {
+    match ty {
+        FieldType::Vec2
+        | FieldType::Vec3
+        | FieldType::Vec4
+        | FieldType::Quat
+        | FieldType::Color => match value.as_array() {
+            Some(items) => items
+                .iter()
+                .map(scalar_toml_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+            None => scalar_toml_string(value),
+        },
+        _ => scalar_toml_string(value),
+    }
+}
+
+fn scalar_toml_string(value: &toml::Value) -> String {
+    match value {
+        toml::Value::String(text) => text.clone(),
+        toml::Value::Integer(number) => number.to_string(),
+        toml::Value::Float(number) => number.to_string(),
+        toml::Value::Boolean(flag) => flag.to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn format_component_json(ty: &FieldType, value: &serde_json::Value) -> String {
+    match ty {
+        FieldType::Vec2
+        | FieldType::Vec3
+        | FieldType::Vec4
+        | FieldType::Quat
+        | FieldType::Color => match value.as_array() {
+            Some(items) => items
+                .iter()
+                .map(scalar_json_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+            None => scalar_json_string(value),
+        },
+        _ => scalar_json_string(value),
+    }
+}
+
+fn scalar_json_string(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::String(text) => text.clone(),
+        serde_json::Value::Number(number) => number.to_string(),
+        serde_json::Value::Bool(flag) => flag.to_string(),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+fn raw_component_rows(component_name: &str, value: &toml::Value) -> Vec<InspectorField> {
+    match value.as_table() {
+        Some(table) if !table.is_empty() => table
+            .iter()
+            .map(|(key, entry)| {
+                InspectorField::new(component_name, key.as_str(), scalar_toml_string(entry))
+            })
+            .collect(),
+        _ => vec![InspectorField::new(
+            component_name,
+            component_name,
+            scalar_toml_string(value),
+        )],
+    }
+}
+
 fn normalize_script_name(value: &str) -> Result<String, EditorStateError> {
     let value = value.trim();
     if value.is_empty() {
@@ -1786,6 +2153,10 @@ fn truncate_utf8(value: &str, max_bytes: usize) -> &str {
 mod tests {
     use super::*;
 
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, DescriptorKey, FieldDescriptor,
+    };
+
     fn attach_scene_document(state: &mut EditorState) {
         let header = NodeHeader {
             id: Uuid::new_v4(),
@@ -1794,6 +2165,45 @@ mod tests {
             settings: NodeSettings::default(),
         };
         state.set_scene_document("assets/scenes/main.acacia", &header);
+    }
+
+    fn audio_listener_manifest() -> DescriptorManifest {
+        let mut descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
+            "AudioListener",
+            "Audio Listener",
+            ComponentCategory::Audio,
+            ComponentClassification::authoring(),
+        );
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("spatial", "Spatial", FieldType::Bool));
+        descriptor.fields.push(FieldDescriptor::new(
+            "mode",
+            "Mode",
+            FieldType::Enum {
+                variants: vec!["TwoD".to_string(), "ThreeD".to_string()],
+            },
+        ));
+        let mut hidden = FieldDescriptor::new("internalGain", "Internal Gain", FieldType::F32);
+        hidden.visibility.editor_visible = false;
+        descriptor.fields.push(hidden);
+
+        let mut manifest = DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        manifest
+    }
+
+    fn audio_listener_node(id: &str) -> SceneNode {
+        let mut node = SceneNode::new(id, "Audio Core", "Node");
+        let mut listener = toml::Table::new();
+        listener.insert("volume".to_string(), toml::Value::Float(1.0));
+        node.components
+            .insert("AudioListener".to_string(), toml::Value::Table(listener));
+        node
     }
 
     #[test]
@@ -2741,5 +3151,163 @@ mod tests {
         assert!(snapshot.selected_asset_id.is_empty());
         assert!(!snapshot.can_undo);
         assert!(!snapshot.can_redo);
+    }
+
+    #[test]
+    fn component_fields_render_labeled_schema_rows_and_hide_internal_fields() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(audio_listener_manifest());
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![audio_listener_node(&node_id)]);
+        state.select_node(&node_id);
+
+        let fields = state.snapshot().inspector_fields;
+        let volume = fields
+            .iter()
+            .find(|field| field.group == "Audio Listener" && field.name == "Volume")
+            .expect("volume row should be present");
+        assert_eq!(volume.value, "1");
+
+        // A field with no stored value still appears (empty since it has no default).
+        assert!(fields
+            .iter()
+            .any(|field| field.group == "Audio Listener" && field.name == "Spatial"));
+        assert!(fields
+            .iter()
+            .any(|field| field.group == "Audio Listener" && field.name == "Mode"));
+
+        // The hidden field never appears.
+        assert!(!fields
+            .iter()
+            .any(|field| field.name == "Internal Gain" || field.name == "internalGain"));
+
+        // Component rows are inserted before the Scripts group (none here, so at the end,
+        // after the base Node/Transform rows).
+        let first_component = fields
+            .iter()
+            .position(|field| field.group == "Audio Listener")
+            .unwrap();
+        assert!(first_component >= 6);
+    }
+
+    #[test]
+    fn component_field_edit_is_undoable_and_round_trips_to_node_file() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(audio_listener_manifest());
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![audio_listener_node(&node_id)]);
+        state.select_node(&node_id);
+
+        state
+            .set_selected_node_component_field("AudioListener", "volume", "0.5")
+            .unwrap();
+        let edited = state.snapshot();
+        let volume = edited
+            .inspector_fields
+            .iter()
+            .find(|field| field.group == "Audio Listener" && field.name == "Volume")
+            .unwrap();
+        assert_eq!(volume.value, "0.5");
+        assert!(edited.can_undo);
+
+        let node_file = state.to_node_file().unwrap();
+        let stored = node_file.nodes[0]
+            .components
+            .get("AudioListener")
+            .and_then(toml::Value::as_table)
+            .and_then(|table| table.get("volume"))
+            .and_then(toml::Value::as_float)
+            .unwrap();
+        assert_eq!(stored, 0.5);
+
+        state.undo();
+        let restored = state.snapshot();
+        let volume = restored
+            .inspector_fields
+            .iter()
+            .find(|field| field.group == "Audio Listener" && field.name == "Volume")
+            .unwrap();
+        assert_eq!(volume.value, "1");
+    }
+
+    #[test]
+    fn component_field_edit_to_current_value_is_noop() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(audio_listener_manifest());
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![audio_listener_node(&node_id)]);
+        state.select_node(&node_id);
+        // Selection pushes a command; resetting the nodes clears history (the matching id
+        // keeps the selection) so the no-op assertion below is precise.
+        state.set_scene_nodes(vec![audio_listener_node(&node_id)]);
+
+        let result = state.set_selected_node_component_field("AudioListener", "volume", "1.0");
+
+        assert!(result.is_ok());
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn component_field_edit_rejects_invalid_input_without_mutating() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(audio_listener_manifest());
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![audio_listener_node(&node_id)]);
+        state.select_node(&node_id);
+
+        let invalid = state.set_selected_node_component_field("AudioListener", "volume", "abc");
+        assert!(matches!(
+            invalid,
+            Err(EditorStateError::InvalidComponentInput { .. })
+        ));
+        let volume = state
+            .snapshot()
+            .inspector_fields
+            .iter()
+            .find(|field| field.group == "Audio Listener" && field.name == "Volume")
+            .unwrap()
+            .value
+            .clone();
+        assert_eq!(volume, "1");
+
+        let bad_enum = state.set_selected_node_component_field("AudioListener", "mode", "FourD");
+        assert!(matches!(
+            bad_enum,
+            Err(EditorStateError::InvalidComponentInput { .. })
+        ));
+
+        let unknown_component = state.set_selected_node_component_field("Missing", "volume", "0.5");
+        assert!(matches!(
+            unknown_component,
+            Err(EditorStateError::UnknownComponent(name)) if name == "Missing"
+        ));
+
+        let unknown_field =
+            state.set_selected_node_component_field("AudioListener", "missing", "0.5");
+        assert!(matches!(
+            unknown_field,
+            Err(EditorStateError::UnknownComponentField { component, field })
+                if component == "AudioListener" && field == "missing"
+        ));
+    }
+
+    #[test]
+    fn component_fields_degrade_to_raw_rows_without_manifest() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![audio_listener_node(&node_id)]);
+        state.select_node(&node_id);
+
+        let fields = state.snapshot().inspector_fields;
+        let raw = fields
+            .iter()
+            .find(|field| field.group == "AudioListener" && field.name == "volume")
+            .expect("raw component row should be present");
+        assert_eq!(raw.value, "1");
     }
 }
