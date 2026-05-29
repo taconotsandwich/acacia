@@ -182,6 +182,18 @@ impl RenderFeature for OpaqueUnlitFeature {
                             .and_then(|&id| res.allocations.buffer_handle(id))
                             .and_then(|handle| res.buffers.get(handle).ok())
                     };
+                    // The live producer publishes `UnlitGpuDrivenState` when it
+                    // routes eligible draws through this path AND leaves any
+                    // ineligible "leftovers" in `draw_lists.unlit`. Its presence
+                    // is the coexistence signal: it carries the group-3
+                    // representative captured from an ELIGIBLE (neutral-uniform)
+                    // command, and tells us to fall through to the legacy loop
+                    // (now iterating only the leftovers) after the GPU-driven
+                    // draw. When absent (the standalone #4/#5/#15 paths) we keep
+                    // the prior behaviour: derive the representative from the
+                    // shared unlit command and `return` after drawing.
+                    let coexist_state =
+                        world.get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>();
                     let shared = draw_lists
                         .unlit
                         .iter()
@@ -190,31 +202,53 @@ impl RenderFeature for OpaqueUnlitFeature {
                     let batches = world
                         .get_resource::<GpuDrivenDraw>()
                         .and_then(|g| g.batches.clone());
+                    // Group-3 representative. In the coexistence path it MUST be
+                    // the eligible (neutral-uniform) bind group the producer
+                    // captured -- the leftover commands now in `draw_lists.unlit`
+                    // may be ineligible (non-neutral), so the `shared` find can no
+                    // longer be trusted as the representative there. The bindless
+                    // fragment shader multiplies this one uniform into every
+                    // instance's albedo, so a non-neutral representative would
+                    // corrupt the whole batch.
+                    let representative_mbg = coexist_state
+                        .map(|s| s.representative_material_bg)
+                        .or_else(|| {
+                            shared.and_then(|cmd| {
+                                cmd.material_bind_group_for(MaterialPassMask::FORWARD)
+                            })
+                        });
+                    // The homogeneous (#4) index-count patch still needs the
+                    // shared command's index count; multi-batch (#5) does not.
+                    let homogeneous_index_count = shared.map(|cmd| cmd.gpu_mesh.index_count);
                     if let (
-                        Some(cmd),
+                        Some(material_bind_group),
                         Some(instance_data),
                         Some(visible_instances),
                         Some(indirect_buffer),
                     ) = (
-                        shared,
+                        representative_mbg,
                         resolve("instance_data"),
                         resolve("visible_instances"),
                         resolve("indirect_args"),
                     ) {
-                        let material_ok = cmd
-                            .material_bind_group_for(MaterialPassMask::FORWARD)
-                            .and_then(|mbg| res.bind_groups.get_group(mbg).ok());
+                        let material_ok = res.bind_groups.get_group(material_bind_group).ok();
                         // Vertex/index buffers: the unified pair for multi-batch,
-                        // else the shared mesh's own buffers (homogeneous #4).
+                        // else the shared mesh's own buffers (homogeneous #4). The
+                        // homogeneous path has no unified buffers, so it sources
+                        // geometry from the shared unlit command directly.
                         let (vb, ib) = match &batches {
                             Some(mb) => (
                                 res.buffers.get(mb.vertex_buffer).ok(),
                                 res.buffers.get(mb.index_buffer).ok(),
                             ),
-                            None => (
-                                res.buffers.get(cmd.vertex_buffer()).ok(),
-                                res.buffers.get(cmd.gpu_mesh.index_buffer).ok(),
-                            ),
+                            None => shared
+                                .map(|cmd| {
+                                    (
+                                        res.buffers.get(cmd.vertex_buffer()).ok(),
+                                        res.buffers.get(cmd.gpu_mesh.index_buffer).ok(),
+                                    )
+                                })
+                                .unwrap_or((None, None)),
                         };
                         if let (Some(mat_bg), Some(vb), Some(ib)) = (material_ok, vb, ib) {
                             // Homogeneous (#4): the cull zeroes the whole args
@@ -224,11 +258,11 @@ impl RenderFeature for OpaqueUnlitFeature {
                             // the cull's per-batch args via `MultiBatchArgs`, so no
                             // patch is needed (and a 4-byte write would clobber only
                             // batch 0 anyway).
-                            if batches.is_none() {
+                            if let (None, Some(index_count)) = (&batches, homogeneous_index_count) {
                                 res.gpu.queue().write_buffer(
                                     indirect_buffer,
                                     0,
-                                    &cmd.gpu_mesh.index_count.to_le_bytes(),
+                                    &index_count.to_le_bytes(),
                                 );
                             }
                             let group4 =
@@ -317,10 +351,28 @@ impl RenderFeature for OpaqueUnlitFeature {
                             }
                         }
                     }
-                    return;
+                    // Coexistence (slice 3): when the live producer published
+                    // `UnlitGpuDrivenState`, it removed only the ELIGIBLE commands
+                    // from `draw_lists.unlit`, leaving the INELIGIBLE leftovers in
+                    // the list. Fall through to the legacy loop below to draw
+                    // those leftovers in the SAME render pass (shared color +
+                    // depth attachment; the opaque depth test resolves ordering),
+                    // so eligible (GPU-driven) and ineligible (legacy) unlit draws
+                    // coexist. When the state is absent (the standalone #4/#5/#15
+                    // draw paths) the list still holds the GPU-driven command, so
+                    // we must NOT re-draw it -- return as before.
+                    if coexist_state.is_none() {
+                        return;
+                    }
                 }
 
-                // Sub-pass 1: opaque + cutoff (front-to-back)
+                // Sub-pass 1: opaque + cutoff (front-to-back). On the coexistence
+                // path this iterates only the ineligible leftover unlit commands
+                // (the producer removed the eligible ones, drawn GPU-driven
+                // above); on the pure-legacy path it iterates every unlit command.
+                // Either way it re-sets its own pipeline (`current_pipeline` starts
+                // `None`) and re-binds groups 0/1/4 here plus per-command 2/3, so
+                // any bind state left by the GPU-driven draw is fully overwritten.
                 let mut current_pipeline: Option<&wgpu::RenderPipeline> = None;
                 {
                     let pass = ctx.wgpu_pass();
