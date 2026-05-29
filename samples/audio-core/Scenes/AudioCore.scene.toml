@@ -1,7 +1,15 @@
-[node]
-name = "Audio Core"
+[node_file]
+id = "00000000-0000-0000-0000-0000000000aa"
+name = "AudioCore"
+format_version = 1
+ambient_color = [0.0, 0.0, 0.0]
 
-[node.components.Transform]
+[[node]]
+id = "00000000-0000-0000-0000-0000000000a1"
+name = "Audio Core"
+order = 0
+
+[node.transform]
 position = [0.0, 1.6, -6.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]

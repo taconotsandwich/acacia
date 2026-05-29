@@ -2298,7 +2298,11 @@ parent = "Master"
                 }
             }
             toml::Value::Table(values) => {
-                for value in values.values() {
+                for (key, value) in values {
+                    // `id`/`parent` carry node-identity UUIDs, not asset refs.
+                    if key == "id" || key == "parent" {
+                        continue;
+                    }
                     collect_asset_ids_from_toml(value, out);
                 }
             }
