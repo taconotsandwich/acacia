@@ -1462,12 +1462,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            InitializeManagedOnly();");
             sb.AppendLine("        }");
             sb.AppendLine();
-            // Native AOT FFI exports use named EntryPoints. Browser-wasm builds
-            // route the same callbacks through user-source `AcaciaBrowserBridge.g.cs`
-            // (written by acacia-cli) using [JSExport] instead, so JSImportGenerator
-            // can emit the JS marshaling stubs. Guard the [UnmanagedCallersOnly]
-            // block out for browser-wasm to avoid duplicating the entry points.
-            sb.AppendLine("#if !ACACIA_BROWSER_WASM");
+            // Native AOT FFI exports use named EntryPoints.
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"acacia_managed_init\")]");
             sb.AppendLine("        public static int NativeInit()");
             sb.AppendLine("        {");
@@ -1536,22 +1531,15 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_reload\")]");
             sb.AppendLine("        public static int NativeDataReload(nint assetIdPtr, int assetIdLen, nint tomlPtr, int tomlLen) => DataBridge.InvokeReloadDataAsset(assetIdPtr, assetIdLen, tomlPtr, tomlLen);");
-            sb.AppendLine("#endif");
             sb.AppendLine();
             // Native AOT host entry (called from crates/acacia-scripting/src/hosting/bridge.rs).
-            // Browser-wasm uses BrowserInit via [JSExport] from user-source
-            // AcaciaBrowserBridge.g.cs (written by acacia-cli alongside
-            // AcaciaBrowserProgram.g.cs). That bridge file calls
-            // InitializeForAcaciaHostManaged() — which is `internal` so it's
-            // reachable from another file in the same assembly but not exposed
-            // outside the game assembly.
-            sb.AppendLine("#if !ACACIA_BROWSER_WASM");
+            // Calls InitializeForAcaciaHostManaged(), which stays `internal` so it
+            // is reachable elsewhere in the game assembly but not exposed outside it.
             sb.AppendLine("        [UnmanagedCallersOnly]");
             sb.AppendLine("        public static int InitializeForAcaciaHost()");
             sb.AppendLine("        {");
             sb.AppendLine("            return InitializeForAcaciaHostManaged();");
             sb.AppendLine("        }");
-            sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("        internal static int InitializeForAcaciaHostManaged()");
             sb.AppendLine("        {");

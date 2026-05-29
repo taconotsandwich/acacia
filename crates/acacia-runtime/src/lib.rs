@@ -19,7 +19,6 @@ pub fn build_app() -> App {
     app
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn retain_managed_pinvoke_exports() {
     use std::hint::black_box;
 
@@ -292,7 +291,6 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_net::ffi::acacia_net_replication_dump_full);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
@@ -319,7 +317,6 @@ fn add_platform_plugins(app: &mut App) {
 ///
 /// Reads `runtime.toml` from the discovered data directory. Absent file or
 /// empty list = native-3D defaults already provided by `add_platform_plugins`.
-#[cfg(not(target_arch = "wasm32"))]
 fn add_project_plugins(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
         return;
@@ -338,7 +335,6 @@ fn add_project_plugins(app: &mut App) {
     apply_runtime_config(app, &config);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
     for group in &config.plugins {
         match group.as_str() {
@@ -374,7 +370,6 @@ fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     let Some(window) = world.get_resource::<acacia_window::WindowState>() else {
         return;
@@ -393,7 +388,6 @@ fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn boot_project(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
         tracing::info!("acacia runtime data directory not found; starting default scene");
@@ -432,7 +426,6 @@ fn boot_project(app: &mut App) {
     ensure_visible_scene(app);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, serde::Deserialize)]
 struct RuntimeConfig {
     #[serde(default)]
@@ -462,7 +455,6 @@ struct RuntimeConfig {
     persistence_secret_key_env: Option<String>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
@@ -479,7 +471,6 @@ impl Default for RuntimeConfig {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl RuntimeConfig {
     fn load(data_dir: &std::path::Path) -> Result<Self, RuntimeError> {
         let path = data_dir.join("runtime.toml");
@@ -491,22 +482,18 @@ impl RuntimeConfig {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn default_max_save_slots() -> u32 {
     10
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn default_persistence_encryption() -> String {
     "none".to_string()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn default_persistence_integrity() -> String {
     "none".to_string()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
     let app_name = if config.project_name.is_empty() {
         "acacia"
@@ -533,7 +520,6 @@ fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn persistence_protection_from_config(
     config: &RuntimeConfig,
 ) -> Result<Option<acacia_asset::persistence::PersistenceProtection>, acacia_asset::PersistenceError>
@@ -558,7 +544,6 @@ fn persistence_protection_from_config(
     .map(Some)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, thiserror::Error)]
 enum RuntimeError {
     #[error("{0}")]
@@ -571,23 +556,18 @@ enum RuntimeError {
     Node(#[from] acacia_node::NodeError),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct ManagedNativeRuntimeResource {
     _runtime: acacia_scripting::hosting::nativeaot::NativeAotRuntime,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
 
-#[cfg(not(target_arch = "wasm32"))]
 struct ManagedCoreClrRuntimeResource {
     _host: acacia_scripting::hosting::bridge::CoreClrHost,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
 
-#[cfg(not(target_arch = "wasm32"))]
 fn discover_data_dir() -> Option<std::path::PathBuf> {
     if let Some(path) = std::env::var_os("ACACIA_DATA_DIR").map(std::path::PathBuf::from) {
         if path.exists() {
@@ -612,7 +592,6 @@ fn discover_data_dir() -> Option<std::path::PathBuf> {
     candidates.into_iter().find(|path| path.exists())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) {
     let result = (|| -> Result<(), RuntimeError> {
         let server = app.world.resource_mut::<acacia_loader::AssetServer>();
@@ -631,7 +610,6 @@ fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
     let Some(scripts_dir) = data_dir.parent().map(|parent| parent.join("scripts")) else {
         return;
@@ -645,7 +623,6 @@ fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
     load_coreclr_scripts(app, &scripts_dir);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
     let Some(library) = first_native_script_library(&scripts_dir) else {
         return false;
@@ -682,7 +659,6 @@ fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
     let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
         return;
@@ -722,7 +698,6 @@ fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     let extension = native_script_extension();
     let mut files = collect_files(scripts_dir).ok()?;
@@ -734,7 +709,6 @@ fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::pat
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn first_coreclr_runtime_config(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     let mut files = collect_files(scripts_dir).ok()?;
     files.sort();
@@ -745,7 +719,6 @@ fn first_coreclr_runtime_config(scripts_dir: &std::path::Path) -> Option<std::pa
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn coreclr_runtime_config_stem(path: &std::path::Path) -> Option<String> {
     path.file_name()
         .and_then(|value| value.to_str())
@@ -753,30 +726,26 @@ fn coreclr_runtime_config_stem(path: &std::path::Path) -> Option<String> {
         .map(str::to_string)
 }
 
-#[cfg(all(not(target_arch = "wasm32"), target_os = "macos"))]
+#[cfg(target_os = "macos")]
 fn native_script_extension() -> &'static str {
     "dylib"
 }
 
-#[cfg(all(not(target_arch = "wasm32"), target_os = "linux"))]
+#[cfg(target_os = "linux")]
 fn native_script_extension() -> &'static str {
     "so"
 }
 
-#[cfg(all(not(target_arch = "wasm32"), target_os = "windows"))]
+#[cfg(target_os = "windows")]
 fn native_script_extension() -> &'static str {
     "dll"
 }
 
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
-))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 fn native_script_extension() -> &'static str {
     "so"
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &RuntimeConfig) {
     let Some(node_path) = config
         .startup_node_bin
@@ -1016,7 +985,6 @@ fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) 
     buffer
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn ensure_visible_scene(app: &mut App) {
     let has_camera = app.world.all_entities().any(|entity| {
         app.world
@@ -1063,7 +1031,6 @@ fn ensure_visible_scene(app: &mut App) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn spawn_default_camera(app: &mut App) {
     let entity = acacia_node::create_node(&mut app.world);
     let transform = acacia_ecs::GlobalTransform {
@@ -1086,7 +1053,6 @@ fn spawn_default_camera(app: &mut App) {
     app.world.add_component(entity, camera);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn spawn_default_cube(app: &mut App) {
     let mesh_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(
         0xacac_1a00_0000_0000_0000_000000000001,
@@ -1134,14 +1100,12 @@ fn spawn_default_cube(app: &mut App) {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn collect_files(dir: &std::path::Path) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
     let mut files = Vec::new();
     collect_files_inner(dir, &mut files)?;
     Ok(files)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn collect_files_inner(
     dir: &std::path::Path,
     files: &mut Vec<std::path::PathBuf>,
@@ -1158,7 +1122,6 @@ fn collect_files_inner(
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn run_native() -> Result<(), acacia_winit::WinitError> {
     init_logging();
     acacia_winit::run_winit(build_app())
@@ -1171,7 +1134,7 @@ pub extern "C" fn acacia_runtime_entry() {
     app.run_once();
 }
 
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 #[no_mangle]
 pub extern "C" fn acacia_runtime_run_native() {
     init_logging();
@@ -1189,7 +1152,7 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     }
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

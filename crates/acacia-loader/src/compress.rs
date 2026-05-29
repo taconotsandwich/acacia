@@ -48,7 +48,6 @@ mod tests {
         assert_eq!(decompressed, data);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn round_trip_zstd() {
         let data: Vec<u8> = b"zstd pattern "
@@ -76,7 +75,6 @@ mod tests {
         assert!(decompressed.is_empty());
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn compress_empty_zstd() {
         let compressed = compress(&[], Compression::Zstd).expect("compress failed");
@@ -84,7 +82,6 @@ mod tests {
         assert!(decompressed.is_empty());
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn large_data_round_trip() {
         // 1 MB of repeating bytes -- highly compressible.

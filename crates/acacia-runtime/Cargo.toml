@@ -41,8 +41,6 @@ thiserror.workspace = true
 toml.workspace = true
 uuid.workspace = true
 glam.workspace = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-animation = { path = "../acacia-animation" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-audio = { path = "../acacia-audio" }

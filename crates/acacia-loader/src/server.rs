@@ -119,10 +119,7 @@ pub struct AssetServer {
     handles: DashMap<AssetId, UntypedHandle>,
     load_records: DashMap<AssetId, AssetLoadRecord>,
     fallbacks: DashMap<TypeId, UntypedHandle>,
-    /// Native uses a multi-threaded tokio runtime for async loads. Wasm32 has
-    /// no thread pool and falls back to synchronous loads driven by the
-    /// browser-side fetch pipeline; the field is omitted on wasm.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Multi-threaded tokio runtime for async loads.
     runtime: tokio::runtime::Runtime,
     event_tx: flume::Sender<AssetEvent>,
     event_rx: flume::Receiver<AssetEvent>,
@@ -147,7 +144,6 @@ impl Resource for AssetServer {}
 
 impl AssetServer {
     pub fn new() -> AssetServer {
-        #[cfg(not(target_arch = "wasm32"))]
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("acacia-asset")
@@ -165,7 +161,6 @@ impl AssetServer {
             handles: DashMap::new(),
             load_records: DashMap::new(),
             fallbacks: DashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             runtime,
             event_tx,
             event_rx,
@@ -356,11 +351,10 @@ impl AssetServer {
     }
 
     /// Resolve an asset by ID and fetch its raw bytes from the catalog's
-    /// provider, synchronously on both native and wasm32. Bypasses the typed
-    /// loader pipeline — useful for managed-side asset types (e.g.
-    /// `AcaciaData` subclasses) whose deserialization happens in C#/.NET
-    /// and only needs the raw TOML or binary blob. Both targets reach the
-    /// same code path so behavior matches across platforms.
+    /// provider, synchronously. Bypasses the typed loader pipeline — useful
+    /// for managed-side asset types (e.g. `AcaciaData` subclasses) whose
+    /// deserialization happens in C#/.NET and only needs the raw TOML or
+    /// binary blob.
     pub fn fetch_raw_bytes(&self, id: AssetId) -> Result<Vec<u8>, AssetError> {
         let entry = self
             .catalogs

@@ -417,10 +417,6 @@ impl AssetProvider for LocalProvider {
 
 /// Async counterpart to `AssetProvider`. Implementations can perform
 /// non-blocking I/O (e.g., network fetches).
-///
-/// Not provided on wasm32 because the engine does its async fetches in JS
-/// (the runtime is started after JS has populated a `MemoryProvider`).
-#[cfg(not(target_arch = "wasm32"))]
 #[allow(async_fn_in_trait)]
 pub trait AsyncAssetProvider: Send + Sync + 'static {
     /// Whether this provider can serve assets from the given group.
@@ -449,14 +445,12 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 ///
 /// Stores a `reqwest::Client` (async) and `ureq::Agent` (sync) for connection
 /// pooling across requests.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct HttpProvider {
     base_url: String,
     async_client: reqwest::Client,
     sync_agent: ureq::Agent,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl HttpProvider {
     /// Create a new HttpProvider with the given base URL.
     ///
@@ -484,7 +478,6 @@ impl HttpProvider {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl AssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -504,7 +497,6 @@ impl AssetProvider for HttpProvider {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -550,7 +542,6 @@ impl AsyncAssetProvider for HttpProvider {
 }
 
 /// Async wrapper around `LocalProvider` for consistency.
-#[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for LocalProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true

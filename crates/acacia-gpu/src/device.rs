@@ -74,11 +74,11 @@ impl GpuDevice {
         })
     }
 
-    /// Construct a `GpuDevice` from previously-acquired wgpu parts. The web
-    /// runtime uses this because adapter selection on wasm32 must happen
-    /// asynchronously after the canvas exists, so `GpuDevice::new`'s
-    /// `pollster::block_on` path cannot be used. Caller-supplied parts must
-    /// have been issued together by a single `wgpu::Instance`.
+    /// Construct a `GpuDevice` from previously-acquired wgpu parts, for callers
+    /// that create the adapter/device/queue themselves (e.g. when a surface
+    /// must exist first) rather than going through `GpuDevice::new`'s
+    /// `pollster::block_on` path. Caller-supplied parts must have been issued
+    /// together by a single `wgpu::Instance`.
     pub fn from_parts(
         instance: wgpu::Instance,
         adapter: wgpu::Adapter,

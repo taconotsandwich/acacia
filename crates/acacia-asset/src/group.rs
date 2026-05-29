@@ -379,7 +379,6 @@ mod tests {
         assert_eq!(extracted, data);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn round_trip_zstd_compression() {
         let id = make_id();
