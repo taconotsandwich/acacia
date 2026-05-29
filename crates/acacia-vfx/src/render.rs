@@ -16,8 +16,10 @@
 //!   with live particles, builds a sorted [`ParticleInstance3D`] list and
 //!   uploads it into that emitter's cached GPU buffer.
 //! * [`VfxBillboardFeature`] — a [`RenderFeature`] that adds the
-//!   `vfx_billboard` pass (alpha-blended, writes the HDR color target, reads
-//!   depth) and issues one instanced `draw_indexed` per emitter.
+//!   `vfx_billboard` pass (alpha-blended, writes a configurable color target —
+//!   the swapchain graph output by default, or the `"hdr"` chain via
+//!   `with_target` — reads depth) and issues one instanced `draw_indexed` per
+//!   emitter.
 //!
 //! These lazy-init / prep systems are registered by `VfxRenderPlugin`
 //! (`plugin.rs`), exactly like `SpriteRenderPlugin` registers the sprite
@@ -77,14 +79,78 @@ use crate::effect::{ParticleEffect, RenderMode};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::instance::{self, ParticleInstance3D};
 
-/// Graph color target the billboard pass composites into. Matches the 3D HDR
-/// chain produced by `acacia-material` (`"hdr"`); the tonemap/composite stage
-/// downstream reads it. Particles draw after opaque geometry.
-pub const VFX_COLOR_TARGET: &str = "hdr";
+/// Default graph color target name for the billboard pass: the always-imported
+/// graph output (the swapchain). A pure-2D pipeline (`Plugins2D`) has no
+/// `acacia-material` tonemap/composite stage, so there is nothing to read an
+/// orphan `"hdr"` texture back to the screen — the billboard pass must write
+/// the same presentable target the sprite/tilemap passes do, or particles are
+/// never visible. 3D/HDR pipelines opt into the HDR chain via
+/// [`VfxBillboardFeature::with_target`]`(`[`VFX_HDR_COLOR_TARGET`]`)`.
+pub const VFX_COLOR_TARGET: &str = acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+
+/// The 3D HDR color target produced/consumed by `acacia-material`'s forward +
+/// tonemap chain. Pass to [`VfxBillboardFeature::with_target`] when the
+/// billboard pass should composite into the HDR scene (particles drawn after
+/// opaque geometry, before tonemap) rather than directly to the swapchain.
+pub const VFX_HDR_COLOR_TARGET: &str = "hdr";
 
 /// Graph depth target the billboard pass depth-tests against. Matches the
 /// shared `"depth"` resource the 3D geometry passes write.
 pub const VFX_DEPTH_TARGET: &str = "depth";
+
+/// Resource recording the graph color target the [`VfxBillboardFeature`] writes
+/// this frame, so the cached-resource lazy-init builds the billboard pipeline
+/// with the *matching* color format. The pipeline's color-target format must
+/// equal the pass attachment's format or wgpu rejects the draw; the feature and
+/// the lazy-init must therefore agree on the target. `VfxRenderPlugin` inserts
+/// this alongside the feature (both default to the swapchain output).
+#[derive(Clone, Debug)]
+pub struct VfxBillboardTarget {
+    /// Graph resource name the billboard color attachment writes into.
+    pub target: std::borrow::Cow<'static, str>,
+}
+
+impl Default for VfxBillboardTarget {
+    fn default() -> Self {
+        Self {
+            target: VFX_COLOR_TARGET.into(),
+        }
+    }
+}
+
+impl VfxBillboardTarget {
+    /// Record `target` as the billboard color target.
+    pub fn new(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+        }
+    }
+}
+
+impl Resource for VfxBillboardTarget {}
+
+/// Color format for the billboard pipeline / pass given the configured color
+/// `target`. When the target is the graph output (swapchain) the format is the
+/// active [`FrameTarget`](acacia_render::FrameTarget)'s presentable format
+/// (falling back to `hdr_format` in headless builds with no swapchain yet);
+/// any other target (e.g. [`VFX_HDR_COLOR_TARGET`]) is an offscreen HDR
+/// attachment and uses `hdr_format`. Mirrors the format selection in
+/// `acacia_sprite`'s render feature + lazy-init so the cached pipeline always
+/// matches the attachment it draws into.
+fn billboard_color_format(world: &World, target: &str) -> wgpu::TextureFormat {
+    let settings = world
+        .get_resource::<RenderTargetSettings>()
+        .copied()
+        .unwrap_or_default();
+    if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+        world
+            .get_resource::<acacia_render::FrameTarget>()
+            .map(|ft| ft.format)
+            .unwrap_or(settings.hdr_format)
+    } else {
+        settings.hdr_format
+    }
+}
 
 // ---------------------------------------------------------------------------
 // View uniform (GPU layout)
@@ -791,16 +857,22 @@ fn dist2(p: [f32; 3], c: Vec3) -> f32 {
 // Prepare systems (lazy init + per-frame uploads)
 // ---------------------------------------------------------------------------
 
-/// Selected color/depth/sample formats for the billboard pipeline. Prefers the
-/// 3D HDR chain (`RenderTargetSettings`), matching the `"hdr"` / `"depth"`
-/// targets the pass writes/reads.
+/// Selected color/depth/sample formats for the billboard pipeline. The color
+/// format follows the configured [`VfxBillboardTarget`] (default: the swapchain
+/// graph output) via [`billboard_color_format`], so the cached pipeline matches
+/// whatever attachment the pass writes; depth + sample count come from
+/// `RenderTargetSettings` (the pass always depth-tests the shared `"depth"`).
 fn target_formats(world: &World) -> (wgpu::TextureFormat, wgpu::TextureFormat, u32) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .copied()
         .unwrap_or_default();
+    let target = world
+        .get_resource::<VfxBillboardTarget>()
+        .map(|t| t.target.clone())
+        .unwrap_or_else(|| VFX_COLOR_TARGET.into());
     (
-        settings.hdr_format,
+        billboard_color_format(world, &target),
         settings.depth_format,
         settings.valid_sample_count(),
     )
@@ -997,15 +1069,49 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
 
 /// The CPU particle billboard render feature. Registered into the active
 /// `RenderPipeline` by `VfxRenderPlugin`. Adds the `vfx_billboard` pass which
-/// composites alpha-blended billboards into the HDR color target, depth-tested
-/// against the scene depth.
-#[derive(Default)]
-pub struct VfxBillboardFeature;
+/// composites alpha-blended billboards into the configured color target,
+/// depth-tested against the scene depth.
+///
+/// By default the pass writes the always-imported graph output (the swapchain,
+/// [`VFX_COLOR_TARGET`]) so particles are visible in a pure-2D pipeline
+/// (`Plugins2D`) that has no `acacia-material` tonemap/composite stage to read
+/// an `"hdr"` texture back to the screen. Use [`Self::with_target`] with
+/// [`VFX_HDR_COLOR_TARGET`] to slot the pass into a 3D HDR chain instead.
+///
+/// The configured target must be recorded in a [`VfxBillboardTarget`] resource
+/// so the cached-pipeline lazy-init builds a pipeline whose color format
+/// matches the attachment; `VfxRenderPlugin` keeps the two in sync.
+pub struct VfxBillboardFeature {
+    /// Graph resource the `vfx_billboard` pass writes its color attachment into.
+    target: std::borrow::Cow<'static, str>,
+}
+
+impl Default for VfxBillboardFeature {
+    fn default() -> Self {
+        Self {
+            target: VFX_COLOR_TARGET.into(),
+        }
+    }
+}
 
 impl VfxBillboardFeature {
-    /// Construct the feature.
+    /// Construct the feature writing the default swapchain graph output.
     pub fn new() -> Self {
-        Self
+        Self::default()
+    }
+
+    /// Construct the feature writing a specific graph color target (e.g.
+    /// [`VFX_HDR_COLOR_TARGET`] for a 3D HDR pipeline). Insert a matching
+    /// [`VfxBillboardTarget`] so the cached pipeline's color format agrees.
+    pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+        }
+    }
+
+    /// The graph color target this feature writes.
+    pub fn target(&self) -> &str {
+        &self.target
     }
 }
 
@@ -1028,17 +1134,26 @@ impl RenderFeature for VfxBillboardFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(VFX_COLOR_TARGET.to_string())]
+        vec![PipelineSlot::Color(self.target.to_string())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let (color_format, depth_format, _sample_count) = target_formats(world);
+        // Color format follows the configured target so the pass attachment
+        // matches the cached pipeline the lazy-init built (keyed off the same
+        // target via `VfxBillboardTarget`). Depth always tracks settings.
+        let color_format = billboard_color_format(world, &self.target);
+        let depth_format = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default()
+            .depth_format;
+        let target = self.target.clone();
 
         graph.add_pass("vfx_billboard", move |b| {
-            // Composite over whatever earlier features wrote into the HDR
-            // target. If no earlier pass created it (pure-particle pipeline),
-            // we create it here.
-            b.write_color(VFX_COLOR_TARGET, color_format);
+            // Composite over whatever earlier features wrote into the color
+            // target (LoadOp::Load). If no earlier pass created it (pure-
+            // particle pipeline), we create it here.
+            b.write_color(&target, color_format);
             // Depth-test (read) when an earlier pass already produced depth;
             // otherwise create it so the pass has a depth attachment that
             // matches the pipeline's depth-stencil state.
@@ -1366,6 +1481,61 @@ mod tests {
         assert!(f
             .requires()
             .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())));
+    }
+
+    #[test]
+    fn feature_defaults_to_swapchain_target() {
+        // The default target is the graph output (swapchain), NOT "hdr": under
+        // Plugins2D nothing composites an "hdr" texture to the screen, so the
+        // billboard pass must write the presentable target like the sprite /
+        // tilemap passes or particles are never visible.
+        let f = VfxBillboardFeature::new();
+        assert_eq!(f.target(), acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
+        assert_eq!(VFX_COLOR_TARGET, acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
+        assert!(f.produces().contains(&PipelineSlot::Color(
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT.to_string()
+        )));
+    }
+
+    #[test]
+    fn feature_with_target_overrides_color_slot() {
+        // The 3D/HDR path opts into the material tonemap chain via with_target.
+        let f = VfxBillboardFeature::with_target(VFX_HDR_COLOR_TARGET);
+        assert_eq!(f.target(), "hdr");
+        assert!(f
+            .produces()
+            .contains(&PipelineSlot::Color(VFX_HDR_COLOR_TARGET.to_string())));
+        // Depth requirement is unchanged regardless of color target.
+        assert!(f
+            .requires()
+            .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())));
+    }
+
+    #[test]
+    fn billboard_target_resource_defaults_to_swapchain() {
+        assert_eq!(
+            VfxBillboardTarget::default().target,
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+        );
+        assert_eq!(VfxBillboardTarget::new("hdr").target, "hdr");
+    }
+
+    #[test]
+    fn billboard_color_format_follows_target() {
+        // Headless world (no FrameTarget): swapchain target falls back to the
+        // settings hdr_format; an explicit offscreen target also uses hdr_format.
+        let world = World::new();
+        let settings = RenderTargetSettings::default();
+        assert_eq!(
+            billboard_color_format(&world, acacia_render::FRAME_TARGET_GRAPH_OUTPUT),
+            settings.hdr_format,
+            "no FrameTarget -> fall back to hdr_format for the swapchain target"
+        );
+        assert_eq!(
+            billboard_color_format(&world, VFX_HDR_COLOR_TARGET),
+            settings.hdr_format,
+            "an offscreen HDR target uses hdr_format"
+        );
     }
 
     #[test]

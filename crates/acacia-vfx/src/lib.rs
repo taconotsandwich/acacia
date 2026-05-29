@@ -47,7 +47,10 @@ pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
 pub use lod::{lod_spawn_scale, LodConfig};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
-pub use render::{VfxBillboardFeature, VfxRenderResources};
+pub use render::{
+    VfxBillboardFeature, VfxBillboardTarget, VfxRenderResources, VFX_COLOR_TARGET,
+    VFX_HDR_COLOR_TARGET,
+};
 pub use render_gpu::VfxGpuRenderFeature;
 pub use rng::Rng;
 pub use shape::{EmitterShape2D, EmitterShape3D, MeshSampleData};

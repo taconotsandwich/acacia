@@ -32,7 +32,7 @@ use acacia_render::RenderPipeline;
 use crate::budget::VfxBudget;
 use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
 use crate::events::ParticleDeathEvent;
-use crate::render::{register_vfx_render_systems, VfxBillboardFeature};
+use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
 use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
 use crate::simulate::{particle_simulate_2d, particle_simulate_3d, vfx_budget_begin_frame};
 
@@ -118,8 +118,15 @@ impl VfxRenderPlugin {
 
 impl Plugin for VfxRenderPlugin {
     fn build(&self, app: &mut App) {
+        // The billboard feature writes the swapchain graph output by default so
+        // particles are visible under `Plugins2D` (no material tonemap/composite
+        // stage to read an `"hdr"` texture to the screen). Record the same
+        // target in `VfxBillboardTarget` so the cached-pipeline lazy-init builds
+        // a pipeline whose color format matches the pass attachment.
+        let billboard = VfxBillboardFeature::new();
+        app.add_resource(VfxBillboardTarget::new(billboard.target().to_string()));
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            pipeline.add_feature(Box::new(VfxBillboardFeature::new()));
+            pipeline.add_feature(Box::new(billboard));
             // GPU indirect particle pass, parallel to the CPU billboard pass
             // (compile-verified only; draws only `backend == Gpu` emitters).
             pipeline.add_feature(Box::new(VfxGpuRenderFeature::new()));
