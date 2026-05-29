@@ -76,6 +76,25 @@ struct SimParams {
     // matching modifier is absent (no inheritance), matching the CPU path.
     inherit_initial_factor: f32,
     inherit_current_factor: f32,
+
+    // --- Emitter shape (sampled by the spawn kernel) ---
+    // Packed analytic-shape parameters, interpreted per `shape_kind`. A single
+    // vec4 covers every shape: Sphere/Hemisphere use .x = radius; Cone uses
+    // .x = half_angle, .y = base radius; Box uses .xyz = half_extents. The vec4 is
+    // 16-byte aligned, so it lands at offset 112 (the scalar run above ends there).
+    shape_params: vec4<f32>,
+    // Which analytic emitter shape to sample (matches `ShapeKind` in gpu/mod.rs):
+    //   0 = Point, 1 = Sphere, 2 = Hemisphere, 3 = Cone, 4 = Box.
+    // MeshSurface is not a kind here; it maps to Point until mesh upload lands.
+    shape_kind: u32,
+    // Padding to round the struct to a 16-byte multiple (uniform alignment),
+    // mirroring `SimParams::_pad_shape` on the Rust side. These MUST be three
+    // separate scalars (4-byte aligned, offsets 132/136/140): a `vec3<u32>` would
+    // be 16-byte aligned and naga would push it to offset 144, inflating the
+    // struct to 160 and diverging from the packed Rust `[u32; 3]` layout.
+    _pad_shape_0: u32,
+    _pad_shape_1: u32,
+    _pad_shape_2: u32,
 };
 
 // Hash-based RNG (matches the spirit of the CPU `rng` module: deterministic,

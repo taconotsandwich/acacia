@@ -23,6 +23,109 @@ fn rand_range(seed: u32, lo: f32, hi: f32) -> f32 {
     return lo + (hi - lo) * rand_unit(hash_u32(seed));
 }
 
+// A single hashed uniform in [0, 1) from a base seed and a salt. Each shape draw
+// below uses a distinct salt so the draws are independent — the GPU analogue of
+// consecutive CPU `Rng::next_f32()` calls (statistical parity, not bit-equality).
+fn rand_salt(seed: u32, salt: u32) -> f32 {
+    return rand_unit(hash_u32(seed ^ salt));
+}
+
+// A point on the unit sphere, matching the CPU `Rng::unit_sphere`: z uniform in
+// [-1, 1], azimuth uniform in [0, TAU), radius = sqrt(1 - z*z). Two independent
+// hashed draws (salts a/b).
+fn hashed_unit_sphere(seed: u32, salt_a: u32, salt_b: u32) -> vec3<f32> {
+    let z = rand_salt(seed, salt_a) * 2.0 - 1.0;
+    let angle = rand_salt(seed, salt_b) * 6.2831853071795864;
+    let r = sqrt(max(1.0 - z * z, 0.0));
+    return vec3<f32>(r * cos(angle), r * sin(angle), z);
+}
+
+// One of the six axis-aligned box face normals, picked uniformly — matches the
+// CPU `random_box_face_normal` (`next_u32() % 6` -> +X,-X,+Y,-Y,+Z,-Z).
+fn hashed_box_face_normal(seed: u32, salt: u32) -> vec3<f32> {
+    let f = hash_u32(seed ^ salt) % 6u;
+    switch (f) {
+        case 0u: { return vec3<f32>(1.0, 0.0, 0.0); }
+        case 1u: { return vec3<f32>(-1.0, 0.0, 0.0); }
+        case 2u: { return vec3<f32>(0.0, 1.0, 0.0); }
+        case 3u: { return vec3<f32>(0.0, -1.0, 0.0); }
+        case 4u: { return vec3<f32>(0.0, 0.0, 1.0); }
+        default: { return vec3<f32>(0.0, 0.0, -1.0); }
+    }
+}
+
+const TAU: f32 = 6.2831853071795864;
+// Shape-kind discriminants (must match `ShapeKind` in gpu/mod.rs).
+const SHAPE_POINT: u32 = 0u;
+const SHAPE_SPHERE: u32 = 1u;
+const SHAPE_HEMISPHERE: u32 = 2u;
+const SHAPE_CONE: u32 = 3u;
+const SHAPE_BOX: u32 = 4u;
+
+// Sample a (local spawn position, unit direction) pair for the emitter shape in
+// `params.shape_kind`, reproducing the CPU `EmitterShape3D::sample` formulas
+// (volume/area-uniform). Randomness is driven by the per-particle hashed `seed`
+// with distinct salts per draw; this is STATISTICAL parity with the CPU
+// sequential `Rng` (same distribution bounds), not per-particle equality.
+fn sample_shape(seed: u32) -> array<vec3<f32>, 2> {
+    let sp = params.shape_params;
+    switch (params.shape_kind) {
+        // Sphere: volume-uniform radius r * cbrt(u), outward direction.
+        case SHAPE_SPHERE: {
+            let dir = hashed_unit_sphere(seed, 0x51u, 0x52u);
+            let radius = sp.x;
+            let r = radius * pow(rand_salt(seed, 0x53u), 1.0 / 3.0);
+            let pos = dir * r;
+            // Outward from the center; fall back to the surface dir at r == 0
+            // (mirrors the CPU `pos.normalize_or_zero()` + `dir` fallback).
+            var out = dir;
+            if (length(pos) > 0.0) { out = normalize(pos); }
+            return array<vec3<f32>, 2>(pos, out);
+        }
+        // Hemisphere: same as Sphere but reflected into the upper (+Y) half.
+        case SHAPE_HEMISPHERE: {
+            var dir = hashed_unit_sphere(seed, 0x61u, 0x62u);
+            if (dir.y < 0.0) { dir.y = -dir.y; }
+            let radius = sp.x;
+            let r = radius * pow(rand_salt(seed, 0x63u), 1.0 / 3.0);
+            let pos = dir * r;
+            var out = dir;
+            if (length(pos) > 0.0) { out = normalize(pos); }
+            return array<vec3<f32>, 2>(pos, out);
+        }
+        // Cone: area-uniform base disk position + cosine-cap +Y direction.
+        case SHAPE_CONE: {
+            let angle = clamp(sp.x, 0.0, 3.1415926535897932);
+            let radius = sp.y;
+            let theta = rand_salt(seed, 0x71u) * TAU;
+            let disk_r = radius * sqrt(rand_salt(seed, 0x72u));
+            let pos = vec3<f32>(disk_r * cos(theta), 0.0, disk_r * sin(theta));
+            // Uniform over the spherical cap: cos(phi) in [cos(angle), 1].
+            let cos_angle = cos(angle);
+            let cos_phi = cos_angle + (1.0 - cos_angle) * rand_salt(seed, 0x73u);
+            let sin_phi = sqrt(max(1.0 - cos_phi * cos_phi, 0.0));
+            let azimuth = rand_salt(seed, 0x74u) * TAU;
+            let dir = vec3<f32>(sin_phi * cos(azimuth), cos_phi, sin_phi * sin(azimuth));
+            return array<vec3<f32>, 2>(pos, normalize(dir));
+        }
+        // Box: uniform within half-extents, outward face normal.
+        case SHAPE_BOX: {
+            let pos = vec3<f32>(
+                rand_range(seed ^ 0x81u, -sp.x, sp.x),
+                rand_range(seed ^ 0x82u, -sp.y, sp.y),
+                rand_range(seed ^ 0x83u, -sp.z, sp.z),
+            );
+            let dir = hashed_box_face_normal(seed, 0x84u);
+            return array<vec3<f32>, 2>(pos, dir);
+        }
+        // Point (and MeshSurface / 2D fallbacks): origin + random unit-sphere dir.
+        default: {
+            let dir = hashed_unit_sphere(seed, 0x41u, 0x42u);
+            return array<vec3<f32>, 2>(vec3<f32>(0.0), dir);
+        }
+    }
+}
+
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let i = gid.x;
@@ -61,16 +164,18 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let speed = rand_range(seed ^ 0x1234u, r.x, r.y);
     let lifetime = rand_range(seed ^ 0x5678u, r.z, r.w);
 
-    // Spawn direction: a hash-jittered unit-ish vector (the full CPU shape
-    // sampler is not ported to the GPU in this commit — documented seam). Point
-    // emitters dominate; richer shapes are a follow-up.
-    let dx = rand_unit(hash_u32(seed ^ 0x0au)) * 2.0 - 1.0;
-    let dy = rand_unit(hash_u32(seed ^ 0x0bu)) * 2.0 - 1.0;
-    let dz = rand_unit(hash_u32(seed ^ 0x0cu)) * 2.0 - 1.0;
-    let dir = normalize(vec3<f32>(dx, dy, dz) + vec3<f32>(0.0, 1.0, 0.0) * 1.0e-4);
+    // Sample the emitter shape for a local spawn position + unit direction,
+    // reproducing the analytic CPU `EmitterShape3D::sample` math (statistical
+    // parity via the per-particle hashed seed). MeshSurface and 2D-only shapes
+    // fall back to Point on the GPU (origin + random unit-sphere direction).
+    let sampled = sample_shape(seed);
+    let local_pos = sampled[0];
+    let dir = sampled[1];
 
     var p: Particle;
-    p.position = params.emitter_position;
+    // Local shape position translated into the emitter's world frame (the CPU
+    // spawn path adds the emitter world position to the local sample).
+    p.position = params.emitter_position + local_pos;
     p.age = 0.0;
     // Initial inherited velocity, folded in once at spawn (InheritMode::Initial).
     // `inherit_initial_factor` is 0.0 unless an `Initial` modifier is present, so

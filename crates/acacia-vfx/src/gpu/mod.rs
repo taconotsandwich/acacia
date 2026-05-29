@@ -71,12 +71,35 @@ pub const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
 // SimParams GPU uniform (must match `struct SimParams` in particle_common.wgsl)
 // ---------------------------------------------------------------------------
 
+/// Emitter shape kinds the GPU spawn kernel samples (mirrors the analytic
+/// [`EmitterShape3D`](crate::shape::EmitterShape3D) variants). Stored in
+/// [`SimParams::shape_kind`]; the matching numeric values appear in
+/// `particle_spawn.wgsl`'s `switch (params.shape_kind)`. `MeshSurface` is not a
+/// kind here — it falls back to [`Point`](ShapeKind::Point) on the GPU until
+/// mesh upload lands (a follow-up task).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum ShapeKind {
+    /// Spawn at the origin with a random unit-sphere direction.
+    Point = 0,
+    /// Volume-uniform solid sphere (`shape_params.x = radius`).
+    Sphere = 1,
+    /// Upper `+Y` half of a solid sphere (`shape_params.x = radius`).
+    Hemisphere = 2,
+    /// Base-disk position + `+Y` cone-cap direction
+    /// (`shape_params.x = half_angle`, `shape_params.y = base radius`).
+    Cone = 3,
+    /// Uniform within half-extents, outward face normal
+    /// (`shape_params.xyz = half_extents`).
+    Box = 4,
+}
+
 /// Per-frame simulation parameters uploaded to every GPU compute pass.
 ///
 /// Layout is std140 (uniform) and must match `struct SimParams` in
 /// `shaders/vfx/particle_common.wgsl` byte-for-byte. Explicit padding fields
 /// (`_pad_*`) reproduce WGSL's vec3/vec4 16-byte alignment; the compile-time
-/// assertion below locks the total size to 112 bytes.
+/// assertion below locks the total size to 144 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct SimParams {
@@ -129,11 +152,26 @@ pub struct SimParams {
     /// Read by the sim kernel's `MOD_INHERIT_VELOCITY` block; `0.0` when no
     /// `Current` modifier is present. Offset 108.
     pub inherit_current_factor: f32,
+
+    /// Packed emitter-shape parameters, interpreted by the spawn kernel per
+    /// [`shape_kind`](Self::shape_kind). A single `vec4` covers every analytic
+    /// shape: Sphere/Hemisphere use `.x = radius`; Cone uses `.x = half_angle`
+    /// and `.y = base radius`; Box uses `.xyz = half_extents`. 16-byte aligned
+    /// (the WGSL `vec4<f32>` alignment) so it lands at offset 112.
+    pub shape_params: [f32; 4],
+
+    /// Which analytic emitter shape the spawn kernel samples (a [`ShapeKind`]
+    /// discriminant). Offset 128. `MeshSurface` maps to
+    /// [`ShapeKind::Point`](ShapeKind::Point) for now.
+    pub shape_kind: u32,
+    /// Padding so the struct's total size is a multiple of 16 (the uniform
+    /// alignment). Offsets 132 / 136 / 140.
+    pub _pad_shape: [u32; 3],
 }
 
 const _: () = assert!(
-    std::mem::size_of::<SimParams>() == 112,
-    "SimParams must be 112 bytes to match the WGSL std140 layout"
+    std::mem::size_of::<SimParams>() == 144,
+    "SimParams must be 144 bytes to match the WGSL std140 layout"
 );
 
 impl SimParams {
@@ -164,13 +202,41 @@ impl SimParams {
         emitter_velocity: glam::Vec3,
         seed: u64,
     ) -> Self {
-        use crate::effect::{InheritModeDesc, ModifierDesc};
+        use crate::effect::{EmitterShapeDesc, InheritModeDesc, ModifierDesc};
         // Mirror the CPU spawn re-seed: fold the microsecond per-step stream
         // offset into the 64-bit seed BEFORE collapsing to the u32 the spawn
         // kernel hashes. Same seed + same elapsed sequence replays identically;
         // a different `elapsed_prev` (i.e. the next frame) yields a different
         // stream, decorrelating per-frame spawn randomness (no banding).
         let stream_seed = seed.wrapping_add(crate::simulate::elapsed_to_stream(elapsed_prev));
+        // Map the serialized 3D shape descriptor to the GPU `shape_kind` + packed
+        // `shape_params` the spawn kernel reads. This mirrors the analytic CPU
+        // shapes in `shape.rs::EmitterShape3D::sample`; the 2D-only and
+        // `MeshSurface` variants have no analytic GPU sampler yet and fall back to
+        // `Point` (origin + random unit-sphere direction), exactly like the CPU
+        // `MeshSurface`-without-data path.
+        let (shape_kind, shape_params) = match &effect.shape {
+            EmitterShapeDesc::Sphere { radius } => (ShapeKind::Sphere, [*radius, 0.0, 0.0, 0.0]),
+            EmitterShapeDesc::Hemisphere { radius } => {
+                (ShapeKind::Hemisphere, [*radius, 0.0, 0.0, 0.0])
+            }
+            // The CPU samples the base disk only and ignores `length`, so we pack
+            // just the half-angle and base radius.
+            EmitterShapeDesc::Cone { angle, radius, .. } => {
+                (ShapeKind::Cone, [*angle, *radius, 0.0, 0.0])
+            }
+            EmitterShapeDesc::Box { half_extents } => (
+                ShapeKind::Box,
+                [half_extents.x, half_extents.y, half_extents.z, 0.0],
+            ),
+            // Point, the 2D-only variants (Circle/Edge/Rectangle), and MeshSurface
+            // all spawn at the origin with a random unit direction on the GPU.
+            EmitterShapeDesc::Point
+            | EmitterShapeDesc::MeshSurface { .. }
+            | EmitterShapeDesc::Circle { .. }
+            | EmitterShapeDesc::Edge { .. }
+            | EmitterShapeDesc::Rectangle { .. } => (ShapeKind::Point, [0.0; 4]),
+        };
         let mut p = SimParams {
             delta_time,
             elapsed,
@@ -185,6 +251,8 @@ impl SimParams {
                 effect.lifetime_range.0,
                 effect.lifetime_range.1,
             ],
+            shape_kind: shape_kind as u32,
+            shape_params,
             // Both inherit factors default to 0.0: with NO InheritVelocity
             // modifier the GPU adds zero emitter velocity, exactly like the CPU
             // (`spawn::initial_inherited_velocity` sums nothing; the per-frame
@@ -398,10 +466,65 @@ mod tests {
     // -- SimParams layout --
 
     #[test]
-    fn sim_params_is_112_bytes() {
-        assert_eq!(std::mem::size_of::<SimParams>(), 112);
-        // 16-byte alignment is satisfied by the field grouping.
+    fn sim_params_is_144_bytes() {
+        assert_eq!(std::mem::size_of::<SimParams>(), 144);
+        // 16-byte alignment is satisfied by the field grouping (the shape vec4
+        // lands at offset 112, with the kind + padding rounding to 144).
         assert_eq!(std::mem::size_of::<SimParams>() % 16, 0);
+    }
+
+    #[test]
+    fn sim_params_from_effect_maps_shape_kind_and_params() {
+        use crate::effect::EmitterShapeDesc;
+        use glam::Vec3;
+
+        let mk = |shape: EmitterShapeDesc| {
+            let effect = ParticleEffect {
+                shape,
+                ..Default::default()
+            };
+            SimParams::from_effect(&effect, 100, 4, 0.016, 0.0, 0.0, Vec3::ZERO, Vec3::ZERO, 0)
+        };
+
+        // Point (default) -> kind 0, zero params.
+        let p = mk(EmitterShapeDesc::Point);
+        assert_eq!(p.shape_kind, ShapeKind::Point as u32);
+        assert_eq!(p.shape_params, [0.0; 4]);
+
+        // Sphere -> kind 1, radius in .x.
+        let p = mk(EmitterShapeDesc::Sphere { radius: 2.5 });
+        assert_eq!(p.shape_kind, ShapeKind::Sphere as u32);
+        assert_eq!(p.shape_params, [2.5, 0.0, 0.0, 0.0]);
+
+        // Hemisphere -> kind 2, radius in .x.
+        let p = mk(EmitterShapeDesc::Hemisphere { radius: 3.0 });
+        assert_eq!(p.shape_kind, ShapeKind::Hemisphere as u32);
+        assert_eq!(p.shape_params, [3.0, 0.0, 0.0, 0.0]);
+
+        // Cone -> kind 3, (angle, radius) in .xy; length is intentionally dropped
+        // (the CPU samples the base disk only).
+        let p = mk(EmitterShapeDesc::Cone {
+            angle: 0.5,
+            radius: 1.5,
+            length: 9.0,
+        });
+        assert_eq!(p.shape_kind, ShapeKind::Cone as u32);
+        assert_eq!(p.shape_params, [0.5, 1.5, 0.0, 0.0]);
+
+        // Box -> kind 4, half_extents in .xyz.
+        let p = mk(EmitterShapeDesc::Box {
+            half_extents: Vec3::new(1.0, 2.0, 3.0),
+        });
+        assert_eq!(p.shape_kind, ShapeKind::Box as u32);
+        assert_eq!(p.shape_params, [1.0, 2.0, 3.0, 0.0]);
+
+        // MeshSurface and 2D-only shapes fall back to Point on the GPU.
+        let p = mk(EmitterShapeDesc::Circle { radius: 1.0 });
+        assert_eq!(p.shape_kind, ShapeKind::Point as u32);
+        let p = mk(EmitterShapeDesc::MeshSurface {
+            mesh: acacia_core::AssetRef::new(acacia_core::AssetId::new()),
+        });
+        assert_eq!(p.shape_kind, ShapeKind::Point as u32);
     }
 
     #[test]
@@ -580,6 +703,58 @@ mod tests {
             PARTICLE_SPAWN_SRC,
             &BTreeSet::new(),
         );
+    }
+
+    /// The WGSL `SimParams` layout MUST stay byte-identical to the Rust struct: a
+    /// silent divergence corrupts every uniform read (wrong spawn positions/sim
+    /// params). naga reports the actual std140 offsets it computes for the shared
+    /// shader; we assert the total size and the offsets the Rust `#[repr(C)]`
+    /// layout pins, focusing on the shape fields this commit added (the vec3<u32>
+    /// vs three-scalar padding trap that inflates the struct to 160 if wrong).
+    #[test]
+    fn wgsl_sim_params_layout_matches_rust() {
+        let module =
+            naga::front::wgsl::parse_str(PARTICLE_COMMON_SRC).expect("particle_common.wgsl parses");
+        let mut layouter = naga::proc::Layouter::default();
+        layouter
+            .update(module.to_ctx())
+            .expect("layout particle_common.wgsl");
+
+        let (handle, ty) = module
+            .types
+            .iter()
+            .find(|(_, t)| t.name.as_deref() == Some("SimParams"))
+            .expect("SimParams struct present in WGSL");
+
+        // Total size must match the Rust struct byte-for-byte.
+        let layout = layouter[handle];
+        assert_eq!(
+            layout.size as usize,
+            std::mem::size_of::<SimParams>(),
+            "WGSL SimParams size must equal the Rust SimParams size"
+        );
+        assert_eq!(layout.size, 144, "WGSL SimParams must be 144 bytes");
+
+        let naga::TypeInner::Struct { members, .. } = &ty.inner else {
+            panic!("SimParams must be a struct");
+        };
+        let offset_of = |name: &str| {
+            members
+                .iter()
+                .find(|m| m.name.as_deref() == Some(name))
+                .unwrap_or_else(|| panic!("WGSL SimParams missing field {name}"))
+                .offset
+        };
+        // The fields the Rust `#[repr(C)]` comments pin (the load-bearing ones).
+        assert_eq!(offset_of("emitter_position"), 16);
+        assert_eq!(offset_of("speed_lifetime_range"), 48);
+        assert_eq!(offset_of("inherit_initial_factor"), 104);
+        assert_eq!(offset_of("inherit_current_factor"), 108);
+        // The shape fields added by this commit (the vec4 lands at 112; the kind
+        // at 128 with three scalar pads — NOT a 16-aligned vec3<u32>).
+        assert_eq!(offset_of("shape_params"), 112);
+        assert_eq!(offset_of("shape_kind"), 128);
+        assert_eq!(offset_of("_pad_shape_0"), 132);
     }
 
     #[test]
