@@ -107,7 +107,10 @@ pub fn uv_rect_for_frame(frame: u32, columns: u32, rows: u32) -> [f32; 4] {
     if columns == 0 || rows == 0 {
         return FULL_UV_RECT;
     }
-    let total = columns * rows;
+    // `columns`/`rows` come from deserialized asset data; saturate the product
+    // so a hostile/huge grid can't overflow (panic in debug, wrap in release).
+    // The zero case is already handled above, so `total >= 1` here.
+    let total = columns.saturating_mul(rows);
     let frame = frame.min(total - 1);
     let col = frame % columns;
     let row = frame / columns;
@@ -311,6 +314,15 @@ mod tests {
         let last = uv_rect_for_frame(3, 2, 2);
         let clamped = uv_rect_for_frame(99, 2, 2);
         assert_eq!(last, clamped);
+    }
+
+    #[test]
+    fn uv_rect_huge_grid_does_not_overflow() {
+        // 65536 * 65536 overflows u32; the saturating multiply must not panic
+        // and still returns a finite, in-bounds UV rect.
+        let r = uv_rect_for_frame(0, 65536, 65536);
+        assert!(r.iter().all(|c| c.is_finite()));
+        assert!((r[0] - 0.0).abs() < 1e-9 && (r[1] - 0.0).abs() < 1e-9);
     }
 
     #[test]

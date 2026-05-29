@@ -324,7 +324,11 @@ impl<V: ParticleVec + Lerp> Modifier<V> {
                 // Frame index is stored in custom_data slot [0]; slots [1..4]
                 // are reserved for future per-particle animation state.
                 buffer.enable_custom_data();
-                let frame_count = (grid.x * grid.y).max(1);
+                // `grid` is deserialized asset data; a hostile/huge grid would
+                // overflow an unchecked `x * y` (panic in debug, wrap in
+                // release). Saturate, then floor at 1 so the frame math below
+                // never divides by / clamps against zero.
+                let frame_count = grid.x.saturating_mul(grid.y).max(1);
                 let cycles = (*cycles).max(1);
                 let count = buffer.count() as usize;
                 for i in 0..count {
@@ -333,8 +337,20 @@ impl<V: ParticleVec + Lerp> Modifier<V> {
                         None => continue,
                     };
                     // Playback progress, looped `cycles` times across lifetime.
-                    let progress = (frame_curve.sample(t).clamp(0.0, 1.0) * cycles as f32).fract();
-                    // Map [0, 1) progress to a frame in [0, frame_count).
+                    // `raw` is the curve value scaled into `[0, cycles]`. Taking
+                    // `.fract()` directly would wrap every whole-number product
+                    // (including the end-of-life value `cycles`) back to 0, so
+                    // the final sheet cell would never be shown. Instead, only
+                    // the very end (`raw >= cycles`) snaps to the last frame
+                    // (progress = 1.0); interior cycle boundaries still wrap via
+                    // `.fract()`.
+                    let raw = frame_curve.sample(t).clamp(0.0, 1.0) * cycles as f32;
+                    let progress = if raw >= cycles as f32 {
+                        1.0
+                    } else {
+                        raw.fract()
+                    };
+                    // Map [0, 1] progress to a frame in [0, frame_count).
                     let frame = ((progress * frame_count as f32) as u32).min(frame_count - 1);
                     if let Some(data) = buffer.custom_data_mut() {
                         data[i][0] = frame as f32;
@@ -749,6 +765,69 @@ mod tests {
         assert_eq!(data[0][0], 8.0, "frame index in slot 0");
         // Untouched reserved slots stay zero.
         assert_eq!([data[0][1], data[0][2], data[0][3]], [0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn texture_sheet_reaches_final_frame_at_end_of_life() {
+        // 4x4 grid = 16 frames, single cycle. At end-of-life (t = 1.0) the
+        // animation must reach the LAST cell (frame 15), not wrap back to 0.
+        // Pre-fix, `(1.0 * 1).fract() == 0.0` mapped the end of life to frame 0.
+        let curve = Curve::from_keys(vec![CurveKey::new(0.0, 0.0_f32), CurveKey::new(1.0, 1.0)]);
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
+        buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+        buf.ages_mut()[0] = 1.0; // t = 1.0 -> end of life.
+        Modifier::TextureSheetAnimation {
+            grid: UVec2::new(4, 4),
+            frame_curve: curve,
+            cycles: 1,
+        }
+        .apply(&mut buf, &ctx_dt(0.016));
+        let data = buf.custom_data().expect("custom_data enabled");
+        assert_eq!(data[0][0], 15.0, "end of life shows the final frame, not 0");
+    }
+
+    #[test]
+    fn texture_sheet_interior_cycle_boundary_still_wraps() {
+        // With cycles = 2, the midpoint of life (t = 0.5) sits exactly on the
+        // boundary between the two cycles: raw = 0.5 * 2 = 1.0, which is < the
+        // cycle count (2), so it wraps back to frame 0 rather than snapping to
+        // the last frame. Only the true end of life (raw >= cycles) snaps.
+        let curve = Curve::from_keys(vec![CurveKey::new(0.0, 0.0_f32), CurveKey::new(1.0, 1.0)]);
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
+        buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+        buf.ages_mut()[0] = 0.5; // t = 0.5 -> interior cycle boundary.
+        Modifier::TextureSheetAnimation {
+            grid: UVec2::new(4, 4),
+            frame_curve: curve,
+            cycles: 2,
+        }
+        .apply(&mut buf, &ctx_dt(0.016));
+        let data = buf.custom_data().expect("custom_data enabled");
+        assert_eq!(data[0][0], 0.0, "interior cycle boundary wraps to frame 0");
+    }
+
+    #[test]
+    fn texture_sheet_huge_grid_does_not_overflow() {
+        // A hostile/huge grid (65536 * 65536 overflows u32) must not panic; the
+        // saturating multiply yields a sane, in-range frame index.
+        let curve = Curve::from_keys(vec![CurveKey::new(0.0, 0.0_f32), CurveKey::new(1.0, 1.0)]);
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
+        buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+        buf.ages_mut()[0] = 0.5;
+        Modifier::TextureSheetAnimation {
+            grid: UVec2::new(65536, 65536),
+            frame_curve: curve,
+            cycles: 1,
+        }
+        .apply(&mut buf, &ctx_dt(0.016));
+        let data = buf.custom_data().expect("custom_data enabled");
+        let frame = data[0][0];
+        // frame_count saturates to u32::MAX; the frame index stays < that.
+        assert!(frame.is_finite());
+        assert!(
+            frame >= 0.0 && frame < u32::MAX as f32,
+            "frame {frame} is in range"
+        );
     }
 
     #[test]
