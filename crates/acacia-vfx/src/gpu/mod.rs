@@ -102,9 +102,9 @@ pub enum ShapeKind {
 /// Layout is std140 (uniform) and must match `struct SimParams` in
 /// `shaders/vfx/particle_common.wgsl` byte-for-byte. Explicit padding fields
 /// (`_pad_*`) reproduce WGSL's vec3/vec4 16-byte alignment; the compile-time
-/// assertion below locks the total size to 144 bytes. The trailing
-/// `mesh_triangle_count` reused one of the former three padding scalars, so the
-/// size is unchanged.
+/// assertion below locks the total size to 176 bytes (the shape block lands at
+/// offset 112, and the spawn `start_color`/`start_size`/`start_rotation` block
+/// at 144).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct SimParams {
