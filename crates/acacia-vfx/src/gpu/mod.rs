@@ -176,16 +176,31 @@ pub struct SimParams {
     /// total surface area is NOT carried here — it is the last triangle's
     /// cumulative area, read straight from the buffer. Offset 132.
     pub mesh_triangle_count: u32,
-    /// Padding so the struct's total size stays a multiple of 16 (the uniform
-    /// alignment) and byte-identical to the prior 144-byte layout. Offsets
-    /// 136 / 140. Kept as scalar `u32`s (NOT a `vec2`/`vec3`) to avoid a 16-byte
-    /// re-alignment that would inflate the struct.
+    /// Padding so the shape block stays a multiple of 16 (the uniform alignment).
+    /// Offsets 136 / 140. Kept as scalar `u32`s (NOT a `vec2`/`vec3`) to avoid a
+    /// 16-byte re-alignment that would inflate the struct.
     pub _pad_shape: [u32; 2],
+
+    /// Initial per-particle color written at spawn (linear RGBA). Read by the
+    /// spawn kernel; defaults to opaque white (the CPU spawn default — see
+    /// [`ParticleBuffer::push`](crate::buffer::ParticleBuffer::push)). A `[f32; 4]`
+    /// 16-byte aligned, so it lands at offset 144. Over-lifetime modifiers may
+    /// overwrite the color in the sim pass.
+    pub start_color: [f32; 4],
+    /// Initial per-particle size written at spawn (defaults to `1.0`). Offset 160.
+    pub start_size: f32,
+    /// Initial per-particle rotation (radians) written at spawn (defaults to
+    /// `0.0`). Offset 164.
+    pub start_rotation: f32,
+    /// Padding so the struct's total size stays a multiple of 16. Offsets
+    /// 168 / 172. Scalar `u32`s (NOT a `vec2`) for the same reason as
+    /// `_pad_shape`.
+    pub _pad_start: [u32; 2],
 }
 
 const _: () = assert!(
-    std::mem::size_of::<SimParams>() == 144,
-    "SimParams must be 144 bytes to match the WGSL std140 layout"
+    std::mem::size_of::<SimParams>() == 176,
+    "SimParams must be 176 bytes to match the WGSL std140 layout"
 );
 
 impl SimParams {
@@ -268,6 +283,14 @@ impl SimParams {
             ],
             shape_kind: shape_kind as u32,
             shape_params,
+            // Spawn-time start values mirror the CPU spawn defaults
+            // (`ParticleBuffer::push`): opaque white, size 1.0, rotation 0.0. The
+            // spawn kernel reads these instead of hardcoding, so authored start
+            // values can flow through this seam later. `..Default::default()`
+            // below would zero them (black / size 0), so set them explicitly.
+            start_color: [1.0, 1.0, 1.0, 1.0],
+            start_size: 1.0,
+            start_rotation: 0.0,
             // Both inherit factors default to 0.0: with NO InheritVelocity
             // modifier the GPU adds zero emitter velocity, exactly like the CPU
             // (`spawn::initial_inherited_velocity` sums nothing; the per-frame
@@ -576,10 +599,11 @@ mod tests {
     // -- SimParams layout --
 
     #[test]
-    fn sim_params_is_144_bytes() {
-        assert_eq!(std::mem::size_of::<SimParams>(), 144);
+    fn sim_params_is_176_bytes() {
+        assert_eq!(std::mem::size_of::<SimParams>(), 176);
         // 16-byte alignment is satisfied by the field grouping (the shape vec4
-        // lands at offset 112, with the kind + padding rounding to 144).
+        // lands at offset 112, kind + padding round to 144, then the start_color
+        // vec4 at 144 with start_size/rotation + padding rounding to 176).
         assert_eq!(std::mem::size_of::<SimParams>() % 16, 0);
     }
 
@@ -848,7 +872,7 @@ mod tests {
             std::mem::size_of::<SimParams>(),
             "WGSL SimParams size must equal the Rust SimParams size"
         );
-        assert_eq!(layout.size, 144, "WGSL SimParams must be 144 bytes");
+        assert_eq!(layout.size, 176, "WGSL SimParams must be 176 bytes");
 
         let naga::TypeInner::Struct { members, .. } = &ty.inner else {
             panic!("SimParams must be a struct");
@@ -873,6 +897,13 @@ mod tests {
         assert_eq!(offset_of("shape_kind"), 128);
         assert_eq!(offset_of("mesh_triangle_count"), 132);
         assert_eq!(offset_of("_pad_shape_0"), 136);
+        // The spawn-time start fields: the vec4 color lands at the next 16-aligned
+        // offset 144; start_size/rotation follow at 160/164, with two scalar pads
+        // rounding the struct to 176 (NOT a vec2 that would re-align past 176).
+        assert_eq!(offset_of("start_color"), 144);
+        assert_eq!(offset_of("start_size"), 160);
+        assert_eq!(offset_of("start_rotation"), 164);
+        assert_eq!(offset_of("_pad_start_0"), 168);
     }
 
     #[test]

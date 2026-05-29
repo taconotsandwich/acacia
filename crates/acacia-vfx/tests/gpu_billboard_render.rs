@@ -239,6 +239,13 @@ fn spawn_params(spawn_count: u32, elapsed: f32) -> SimParams {
         speed_lifetime_range: [0.0, 0.0, LIFETIME, LIFETIME],
         spawn_base_seed: 0x5EED_1234,
         emitter_position: [0.0, 0.0, 0.0],
+        // The spawn kernel now AUTHORS color/size/rotation from these fields
+        // (it no longer hardcodes white/1.0). Set the CPU spawn defaults
+        // explicitly so this draws the same white, size-1 billboards as before
+        // (the `..Default::default()` below would zero them — black, size 0).
+        start_color: [1.0, 1.0, 1.0, 1.0],
+        start_size: 1.0,
+        start_rotation: 0.0,
         ..Default::default()
     }
 }

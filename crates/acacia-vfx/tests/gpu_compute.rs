@@ -1954,6 +1954,136 @@ fn gpu_spawn_mesh_surface_no_data_falls_back_to_point_on_gpu() {
     );
 }
 
+// ---------------------------------------------------------------------------
+// 8. Spawn-time start color / size / rotation authoring
+// ---------------------------------------------------------------------------
+//
+// The GPU spawn kernel (`particle_spawn.wgsl`) used to hardcode every spawned
+// particle to `color = vec4(1,1,1,1)`, `size = 1.0`, `rotation = 0.0`, so GPU
+// particles always rendered solid white. It now AUTHORS those from
+// `SimParams.start_color / start_size / start_rotation` (which `from_effect`
+// defaults to the CPU spawn defaults — opaque white / 1.0 / 0.0). This test
+// drives the kernel with a NON-white start color, a NON-unit start size, and a
+// non-zero start rotation set directly on `SimParams`, then reads the spawned
+// particles back and asserts each carries those exact values. `dt == 0` and the
+// BASE sim variant (no over-lifetime modifiers) mean the sim pass leaves the
+// spawned color/size/rotation untouched, so the readback is the spawn value.
+
+#[test]
+fn gpu_spawn_authors_start_color_size_rotation_on_gpu() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let device = gpu.device();
+    let queue = gpu.queue();
+
+    const CAP: u32 = 64;
+    let spawn_n = 12u32;
+    // A distinct, non-white start color, non-unit size, non-zero rotation.
+    let start_color = [0.25_f32, 0.5, 0.75, 0.5];
+    let start_size = 3.5_f32;
+    let start_rotation = 1.25_f32;
+
+    let mut pool = BufferPool::default();
+    let pipelines = VfxGpuPipelines::new(gpu);
+    let buffers = ParticleGpuBuffers::acquire(device, queue, &mut pool, CAP);
+
+    let params = SimParams {
+        capacity: CAP,
+        spawn_count: spawn_n,
+        // dt == 0: the base sim ages by 0 and integrates pos += vel*0, so the
+        // spawned color/size/rotation are read back unchanged.
+        delta_time: 0.0,
+        elapsed: 0.0,
+        speed_lifetime_range: [1.0, 1.0, 1_000.0, 1_000.0],
+        spawn_base_seed: 0x57A2_7C01,
+        start_color,
+        start_size,
+        start_rotation,
+        ..Default::default()
+    };
+    let params_buf = create_buffer(
+        device,
+        "start_params",
+        bytemuck::bytes_of(&params),
+        wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    );
+    let sim_pipeline = pipelines
+        .sim_pipeline(&ParticleVariantKey::default())
+        .expect("base sim variant built by VfxGpuPipelines::new");
+    let mesh = dummy_mesh_buffer(device);
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("start_encoder"),
+    });
+    pipelines.record_emitter_frame(
+        device,
+        &mut encoder,
+        &buffers,
+        &params_buf,
+        &mesh,
+        sim_pipeline,
+        params.spawn_count,
+        params.capacity,
+    );
+    gpu.submit(encoder.finish());
+
+    let live: Vec<ParticleGpu> = readback_particles(gpu, &buffers.buffer_b, CAP as usize)
+        .into_iter()
+        .filter(|p| p.flags & PARTICLE_ALIVE != 0)
+        .collect();
+    assert_eq!(
+        live.len(),
+        spawn_n as usize,
+        "every spawn slot must be live"
+    );
+
+    let eps = 1e-6_f32;
+    for p in &live {
+        for c in 0..4 {
+            assert!(
+                (p.color[c] - start_color[c]).abs() < eps,
+                "spawn must author start_color[{c}]: got {}, expected {}",
+                p.color[c],
+                start_color[c]
+            );
+        }
+        assert!(
+            (p.size - start_size).abs() < eps,
+            "spawn must author start_size: got {}, expected {start_size}",
+            p.size
+        );
+        assert!(
+            (p.rotation - start_rotation).abs() < eps,
+            "spawn must author start_rotation: got {}, expected {start_rotation}",
+            p.rotation
+        );
+    }
+
+    // And the production seam: `from_effect` defaults the start values to the CPU
+    // spawn defaults (opaque white / 1.0 / 0.0) so a plain effect still spawns
+    // white size-1 particles (no regression for the existing render path).
+    let effect = acacia_vfx::effect::ParticleEffect::default();
+    let p = SimParams::from_effect(
+        &effect,
+        CAP,
+        0,
+        0.016,
+        0.0,
+        0.0,
+        glam::Vec3::ZERO,
+        glam::Vec3::ZERO,
+        0,
+    );
+    assert_eq!(p.start_color, [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(p.start_size, 1.0);
+    assert_eq!(p.start_rotation, 0.0);
+
+    eprintln!(
+        "gpu_spawn_authors_start_color_size_rotation_on_gpu: ran on {:?}; {} particles \
+         with color {start_color:?}, size {start_size}, rotation {start_rotation}",
+        gpu.adapter_info().backend,
+        live.len(),
+    );
+}
+
 // Small assertion helpers (kept local so the bounds read clearly above).
 fn prop_le(value: f32, bound: f32, what: &str) {
     assert!(value <= bound, "{what}: {value} must be <= {bound}");

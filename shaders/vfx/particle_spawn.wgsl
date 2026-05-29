@@ -276,9 +276,12 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // with no modifier the particle inherits no emitter velocity (CPU parity).
     p.velocity = dir * speed + params.emitter_velocity * params.inherit_initial_factor;
     p.lifetime = lifetime;
-    p.color = vec4<f32>(1.0, 1.0, 1.0, 1.0);
-    p.size = 1.0;
-    p.rotation = 0.0;
+    // Author the start color/size/rotation from SimParams (CPU spawn defaults are
+    // opaque white / 1.0 / 0.0; see `ParticleBuffer::push`). Over-lifetime
+    // modifiers may overwrite color/size/rotation in the sim pass.
+    p.color = params.start_color;
+    p.size = params.start_size;
+    p.rotation = params.start_rotation;
     p.seed = seed;
     p.flags = PARTICLE_ALIVE;
 

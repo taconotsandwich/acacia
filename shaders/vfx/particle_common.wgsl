@@ -98,6 +98,21 @@ struct SimParams {
     // packed Rust layout.
     _pad_shape_0: u32,
     _pad_shape_1: u32,
+
+    // --- Spawn-time start values (read by the spawn kernel) ---
+    // Initial per-particle color/size/rotation written at spawn. These mirror the
+    // CPU spawn defaults (opaque white, size 1.0, rotation 0.0 — see
+    // `ParticleBuffer::push`); over-lifetime modifiers may overwrite them in the
+    // sim pass. A `vec4<f32>` is 16-byte aligned, so it lands at offset 144 (the
+    // scalar run above ends at 144), keeping the struct std140-coherent.
+    start_color: vec4<f32>,
+    // Offset 160 / 164. Two trailing scalar pads round the struct to 176 (a
+    // 16-byte multiple); they MUST stay scalars (NOT a vec2) to avoid a 16-byte
+    // re-align that would inflate the struct, mirroring `SimParams::_pad_start`.
+    start_size: f32,
+    start_rotation: f32,
+    _pad_start_0: u32,
+    _pad_start_1: u32,
 };
 
 // Hash-based RNG (matches the spirit of the CPU `rng` module: deterministic,
