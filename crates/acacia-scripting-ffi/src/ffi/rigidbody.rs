@@ -26,7 +26,16 @@ pub unsafe extern "C" fn acacia_rigidbody_get(
         }
         match world.get_component::<acacia_physics::Rigidbody>(e) {
             Some(rb) => {
-                unsafe { *out = crate::conversions::rigidbody_to_ffi(*rb) };
+                // Read-through overlay: during deferred dispatch, return this
+                // script's own pending whole-rigidbody write so it observes its
+                // own writes within the same callback.
+                let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
+                    acacia_scripting_core::script_commands::overlay_get_rigidbody(e)
+                        .unwrap_or_else(|| crate::conversions::rigidbody_to_ffi(*rb))
+                } else {
+                    crate::conversions::rigidbody_to_ffi(*rb)
+                };
+                unsafe { *out = ffi_rb };
                 StatusCode::Ok
             }
             None => {
@@ -61,9 +70,11 @@ pub unsafe extern "C" fn acacia_rigidbody_set(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let ffi_rb = unsafe { *data };
+        let e = acacia_core::Entity::from(entity);
+        acacia_scripting_core::script_commands::overlay_record_rigidbody(e, ffi_rb);
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetRigidbody {
-                entity: acacia_core::Entity::from(entity),
+                entity: e,
                 data: ffi_rb,
             },
         );
@@ -1372,5 +1383,175 @@ mod tests {
         let status =
             unsafe { acacia_rigidbody_get_velocity(FfiEntity(1), &mut out as *mut FfiVec3) };
         assert_eq!(status, StatusCode::InternalError);
+    }
+
+    // --- Deferred read-through overlay (read-your-writes) ---
+
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+    };
+
+    fn reset_dispatch_state() {
+        clear_world_ptr();
+        exit_deferred();
+        end_script_overlay();
+        let _ = crate::domain_commands::take_domain_commands();
+    }
+
+    fn live_rigidbody(gravity_scale: f32) -> FfiRigidbody {
+        FfiRigidbody {
+            gravity_scale,
+            linear_damping: 0.0,
+            angular_damping: 0.0,
+            mass_override: 0.0,
+            freeze_rotation: FfiBVec3 { x: 0, y: 0, z: 0 },
+            freeze_position: FfiBVec3 { x: 0, y: 0, z: 0 },
+            body_type: FfiBodyType::DYNAMIC,
+            ccd_enabled: 0,
+            has_mass_override: 0,
+        }
+    }
+
+    fn get_rb(entity: FfiEntity) -> FfiRigidbody {
+        let mut out = live_rigidbody(f32::NAN);
+        let status = unsafe { acacia_rigidbody_get(entity, &mut out as *mut FfiRigidbody) };
+        assert_eq!(status, StatusCode::Ok);
+        out
+    }
+
+    /// Read-your-writes: in deferred mode, `acacia_rigidbody_set` then
+    /// `acacia_rigidbody_get` returns the freshly written value within the same
+    /// overlay scope, while the live world stays untouched.
+    #[test]
+    fn deferred_read_your_writes_gravity_scale() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(
+            e,
+            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)),
+        );
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let status =
+            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(get_rb(entity).gravity_scale, 9.0, "must read its own write");
+
+        // Live component is untouched (write was only deferred + overlaid).
+        let live = world.get_component::<acacia_physics::Rigidbody>(e).unwrap();
+        assert_eq!(live.gravity_scale, 1.0, "live world must not be mutated");
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
+    }
+
+    /// Field merge: writing the rigidbody with only `gravity_scale` changed (all
+    /// other fields carried from the live value) reads the new gravity_scale back
+    /// while the untouched fields still match the live component.
+    #[test]
+    fn deferred_rigidbody_write_merges_over_live() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let mut base = live_rigidbody(1.0);
+        base.linear_damping = 0.75;
+        world.add_component(e, crate::conversions::rigidbody_from_ffi(base));
+
+        enter_deferred();
+        begin_script_overlay();
+
+        // Read live, change only gravity_scale, write back (mirrors a C# wrapper
+        // doing `rb.gravityScale = 5.0`).
+        let mut next = get_rb(entity);
+        next.gravity_scale = 5.0;
+        let status = unsafe { acacia_rigidbody_set(entity, &next as *const FfiRigidbody) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let read = get_rb(entity);
+        assert_eq!(read.gravity_scale, 5.0, "changed field must read through");
+        assert_eq!(
+            read.linear_damping, 0.75,
+            "untouched field must still match live"
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
+    }
+
+    /// Cross-script snapshot: script A's pending rigidbody write must NOT leak
+    /// into script B's overlay scope; B sees the start-of-phase snapshot.
+    #[test]
+    fn deferred_cross_script_rigidbody_sees_snapshot() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(
+            e,
+            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)),
+        );
+
+        enter_deferred();
+
+        begin_script_overlay();
+        let status =
+            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(42.0) as *const FfiRigidbody) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(get_rb(entity).gravity_scale, 42.0, "A sees its own write");
+        end_script_overlay();
+
+        begin_script_overlay();
+        assert_eq!(
+            get_rb(entity).gravity_scale,
+            1.0,
+            "B must see the start-of-phase snapshot, not A's pending write"
+        );
+        end_script_overlay();
+
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
+    }
+
+    /// Non-deferred (editor) path is unchanged: set writes the live world
+    /// immediately and get reflects it without any overlay or deferred command.
+    #[test]
+    fn non_deferred_rigidbody_writes_are_immediate() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        // Deferred is OFF (editor path).
+
+        let status =
+            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(6.0) as *const FfiRigidbody) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(get_rb(entity).gravity_scale, 6.0);
+
+        let live = world
+            .get_component::<acacia_physics::Rigidbody>(acacia_core::Entity::from(entity))
+            .unwrap();
+        assert_eq!(
+            live.gravity_scale, 6.0,
+            "live world reflects write immediately"
+        );
+        assert!(
+            crate::domain_commands::take_domain_commands().is_empty(),
+            "immediate path must not defer"
+        );
+
+        clear_world_ptr();
     }
 }
