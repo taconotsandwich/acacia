@@ -2,8 +2,8 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Provides explicit local-space and world-space transform access for a node.
-/// During script dispatch, self-node local access uses cached fields from the
-/// builtin sync blob. Cross-node access falls back to FFI.
+/// All access goes through FFI; read-your-writes during deferred script
+/// dispatch is provided by the native read-through overlay.
 /// </summary>
 public sealed partial class Transform
 {
@@ -28,22 +28,6 @@ public sealed partial class Transform
 
     /// <summary>Whether this transform's node is still alive.</summary>
     public bool IsAlive => EntityGuards.IsAlive(_entity);
-
-    private AcaciaScript? SyncedScript
-    {
-        get
-        {
-            var cs = BuiltinSync.CurrentScript;
-            if (cs != null
-                && cs._builtinSyncActive
-                && (cs._builtinHasBits & BuiltinSync.HasTransform) != 0
-                && cs.Entity.Inner.Bits == _entity.Bits)
-            {
-                return cs;
-            }
-            return null;
-        }
-    }
 
     /// <summary>Get or set this node's world-space position.</summary>
     public System.Numerics.Vector3 WorldPosition
@@ -79,12 +63,6 @@ public sealed partial class Transform
         get
         {
             EnsureAlive();
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                ref var t = ref cs._syncTransform;
-                return new System.Numerics.Vector3(t.PositionX, t.PositionY, t.PositionZ);
-            }
             unsafe
             {
                 Vec3 v;
@@ -95,15 +73,6 @@ public sealed partial class Transform
         set
         {
             EnsureAlive();
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                cs._syncTransform.PositionX = value.X;
-                cs._syncTransform.PositionY = value.Y;
-                cs._syncTransform.PositionZ = value.Z;
-                cs._builtinDirtyBits |= BuiltinSync.DirtyTransform;
-                return;
-            }
             unsafe
             {
                 var v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
@@ -128,16 +97,6 @@ public sealed partial class Transform
     public (System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale) GetLocalTransform()
     {
         EnsureAlive();
-        var cs = SyncedScript;
-        if (cs != null)
-        {
-            ref var t = ref cs._syncTransform;
-            return (
-                new System.Numerics.Vector3(t.PositionX, t.PositionY, t.PositionZ),
-                new System.Numerics.Quaternion(t.RotationX, t.RotationY, t.RotationZ, t.RotationW),
-                new System.Numerics.Vector3(t.ScaleX, t.ScaleY, t.ScaleZ)
-            );
-        }
         unsafe
         {
             FfiTransform t;
@@ -153,22 +112,6 @@ public sealed partial class Transform
         System.Numerics.Vector3 scale)
     {
         EnsureAlive();
-        var cs = SyncedScript;
-        if (cs != null)
-        {
-            cs._syncTransform.PositionX = position.X;
-            cs._syncTransform.PositionY = position.Y;
-            cs._syncTransform.PositionZ = position.Z;
-            cs._syncTransform.RotationX = rotation.X;
-            cs._syncTransform.RotationY = rotation.Y;
-            cs._syncTransform.RotationZ = rotation.Z;
-            cs._syncTransform.RotationW = rotation.W;
-            cs._syncTransform.ScaleX = scale.X;
-            cs._syncTransform.ScaleY = scale.Y;
-            cs._syncTransform.ScaleZ = scale.Z;
-            cs._builtinDirtyBits |= BuiltinSync.DirtyTransform;
-            return;
-        }
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
@@ -235,28 +178,12 @@ public sealed partial class Transform
         get
         {
             EnsureAlive();
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                ref var t = ref cs._syncTransform;
-                return new System.Numerics.Quaternion(t.RotationX, t.RotationY, t.RotationZ, t.RotationW);
-            }
             var (_, rotation, _) = GetLocalTransform();
             return rotation;
         }
         set
         {
             EnsureAlive();
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                cs._syncTransform.RotationX = value.X;
-                cs._syncTransform.RotationY = value.Y;
-                cs._syncTransform.RotationZ = value.Z;
-                cs._syncTransform.RotationW = value.W;
-                cs._builtinDirtyBits |= BuiltinSync.DirtyTransform;
-                return;
-            }
             var (position, _, scale) = GetLocalTransform();
             SetLocalTransform(position, value, scale);
         }
@@ -288,27 +215,12 @@ public sealed partial class Transform
         get
         {
             EnsureAlive();
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                ref var t = ref cs._syncTransform;
-                return new System.Numerics.Vector3(t.ScaleX, t.ScaleY, t.ScaleZ);
-            }
             var (_, _, scale) = GetLocalTransform();
             return scale;
         }
         set
         {
             EnsureAlive();
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                cs._syncTransform.ScaleX = value.X;
-                cs._syncTransform.ScaleY = value.Y;
-                cs._syncTransform.ScaleZ = value.Z;
-                cs._builtinDirtyBits |= BuiltinSync.DirtyTransform;
-                return;
-            }
             var (position, rotation, _) = GetLocalTransform();
             SetLocalTransform(position, rotation, value);
         }

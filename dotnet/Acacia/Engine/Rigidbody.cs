@@ -7,35 +7,15 @@ public sealed partial class Rigidbody : Component
 {
     internal Rigidbody(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
 
-    private AcaciaScript? SyncedScript
-    {
-        get
-        {
-            var cs = BuiltinSync.CurrentScript;
-            if (cs != null
-                && cs._builtinSyncActive
-                && (cs._builtinHasBits & BuiltinSync.HasRigidbody) != 0
-                && cs.Entity.Inner.Bits == Entity.Inner.Bits)
-            {
-                return cs;
-            }
-            return null;
-        }
-    }
-
     [Range(0f, 10f)]
     public float GravityScale
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncRigidbody.GravityScale;
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.GravityScale; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncRigidbody.GravityScale = value; cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody; return; }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); data.GravityScale = value; NativeMethods.acacia_rigidbody_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -45,14 +25,10 @@ public sealed partial class Rigidbody : Component
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncRigidbody.LinearDamping;
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.LinearDamping; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncRigidbody.LinearDamping = value; cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody; return; }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); data.LinearDamping = value; NativeMethods.acacia_rigidbody_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -62,14 +38,10 @@ public sealed partial class Rigidbody : Component
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncRigidbody.AngularDamping;
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.AngularDamping; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncRigidbody.AngularDamping = value; cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody; return; }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); data.AngularDamping = value; NativeMethods.acacia_rigidbody_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -78,20 +50,10 @@ public sealed partial class Rigidbody : Component
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncRigidbody.HasMassOverride != 0 ? cs._syncRigidbody.MassOverride : null;
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.HasMassOverride != 0 ? data.MassOverride : null; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                if (value == null) { cs._syncRigidbody.HasMassOverride = 0; }
-                else { cs._syncRigidbody.HasMassOverride = 1; cs._syncRigidbody.MassOverride = value.Value; }
-                cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody;
-                return;
-            }
             unsafe
             {
                 FfiRigidbody data;
@@ -107,25 +69,10 @@ public sealed partial class Rigidbody : Component
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                ref var rb = ref cs._syncRigidbody;
-                return new BVec3 { X = rb.FreezeRotationX, Y = rb.FreezeRotationY, Z = rb.FreezeRotationZ };
-            }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.FreezeRotation; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                cs._syncRigidbody.FreezeRotationX = value.X;
-                cs._syncRigidbody.FreezeRotationY = value.Y;
-                cs._syncRigidbody.FreezeRotationZ = value.Z;
-                cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody;
-                return;
-            }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); data.FreezeRotation = value; NativeMethods.acacia_rigidbody_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -134,25 +81,10 @@ public sealed partial class Rigidbody : Component
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                ref var rb = ref cs._syncRigidbody;
-                return new BVec3 { X = rb.FreezePositionX, Y = rb.FreezePositionY, Z = rb.FreezePositionZ };
-            }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.FreezePosition; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null)
-            {
-                cs._syncRigidbody.FreezePositionX = value.X;
-                cs._syncRigidbody.FreezePositionY = value.Y;
-                cs._syncRigidbody.FreezePositionZ = value.Z;
-                cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody;
-                return;
-            }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); data.FreezePosition = value; NativeMethods.acacia_rigidbody_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -161,14 +93,10 @@ public sealed partial class Rigidbody : Component
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null) return (BodyType)cs._syncRigidbody.BodyType;
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.BodyType; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncRigidbody.BodyType = (byte)value; cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody; return; }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -178,14 +106,10 @@ public sealed partial class Rigidbody : Component
     {
         get
         {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncRigidbody.CcdEnabled != 0;
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); return data.CcdEnabled != 0; }
         }
         set
         {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncRigidbody.CcdEnabled = value ? (byte)1 : (byte)0; cs._builtinDirtyBits |= BuiltinSync.DirtyRigidbody; return; }
             unsafe { FfiRigidbody data; NativeMethods.acacia_rigidbody_get(Entity.Inner, (nint)(&data)); data.CcdEnabled = value ? (byte)1 : (byte)0; NativeMethods.acacia_rigidbody_set(Entity.Inner, (nint)(&data)); }
         }
     }

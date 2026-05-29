@@ -107,22 +107,6 @@ public sealed partial class Camera : Component
 
     internal Camera(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
 
-    private AcaciaScript? SyncedScript
-    {
-        get
-        {
-            var cs = BuiltinSync.CurrentScript;
-            if (cs != null
-                && cs._builtinSyncActive
-                && (cs._builtinHasBits & BuiltinSync.HasCamera) != 0
-                && cs.Entity.Inner.Bits == Entity.Inner.Bits)
-            {
-                return cs;
-            }
-            return null;
-        }
-    }
-
     private static FfiCamera DefaultCameraData => new()
     {
         Fov = System.MathF.PI / 3.0f,
@@ -161,130 +145,50 @@ public sealed partial class Camera : Component
 
     public float Fov
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncCamera.Fov;
-            unsafe { return ReadNativeCamera().Fov; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.Fov = value; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.Fov = value; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().Fov; } }
+        set { unsafe { var data = ReadNativeCamera(); data.Fov = value; WriteNativeCamera(data); } }
     }
 
     public float Aspect
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncCamera.Aspect;
-            unsafe { return ReadNativeCamera().Aspect; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.Aspect = value; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.Aspect = value; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().Aspect; } }
+        set { unsafe { var data = ReadNativeCamera(); data.Aspect = value; WriteNativeCamera(data); } }
     }
 
     public float OrthographicSize
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncCamera.OrthographicSize;
-            unsafe { return ReadNativeCamera().OrthographicSize; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.OrthographicSize = value; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.OrthographicSize = value; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().OrthographicSize; } }
+        set { unsafe { var data = ReadNativeCamera(); data.OrthographicSize = value; WriteNativeCamera(data); } }
     }
 
     public float Near
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncCamera.Near;
-            unsafe { return ReadNativeCamera().Near; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.Near = value; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.Near = value; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().Near; } }
+        set { unsafe { var data = ReadNativeCamera(); data.Near = value; WriteNativeCamera(data); } }
     }
 
     public float Far
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncCamera.Far;
-            unsafe { return ReadNativeCamera().Far; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.Far = value; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.Far = value; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().Far; } }
+        set { unsafe { var data = ReadNativeCamera(); data.Far = value; WriteNativeCamera(data); } }
     }
 
     public int Priority
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncCamera.Priority;
-            unsafe { return ReadNativeCamera().Priority; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.Priority = value; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.Priority = value; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().Priority; } }
+        set { unsafe { var data = ReadNativeCamera(); data.Priority = value; WriteNativeCamera(data); } }
     }
 
     public override bool Enabled
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return cs._syncCamera.Enabled != 0;
-            unsafe { return ReadNativeCamera().Enabled != 0; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.Enabled = value ? (byte)1 : (byte)0; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.Enabled = value ? (byte)1 : (byte)0; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().Enabled != 0; } }
+        set { unsafe { var data = ReadNativeCamera(); data.Enabled = value ? (byte)1 : (byte)0; WriteNativeCamera(data); } }
     }
 
     public ProjectionType ProjectionType
     {
-        get
-        {
-            var cs = SyncedScript;
-            if (cs != null) return (ProjectionType)cs._syncCamera.ProjectionType;
-            unsafe { return ReadNativeCamera().ProjectionType; }
-        }
-        set
-        {
-            var cs = SyncedScript;
-            if (cs != null) { cs._syncCamera.ProjectionType = (byte)value; cs._builtinDirtyBits |= BuiltinSync.DirtyCamera; return; }
-            unsafe { var data = ReadNativeCamera(); data.ProjectionType = value; WriteNativeCamera(data); }
-        }
+        get { unsafe { return ReadNativeCamera().ProjectionType; } }
+        set { unsafe { var data = ReadNativeCamera(); data.ProjectionType = value; WriteNativeCamera(data); } }
     }
 
     /// <summary>How this camera clears its target before rendering.</summary>
