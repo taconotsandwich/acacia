@@ -1,4 +1,4 @@
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
@@ -34,7 +34,7 @@ const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 176);
 /// the frustum derived from identity admits everything inside clip space.
 fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
     let mut selected: Option<(i32, Frustum, Mat4)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled {
             return;
         }

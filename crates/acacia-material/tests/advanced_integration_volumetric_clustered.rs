@@ -220,7 +220,7 @@ fn render_clustered_luminance(
     // world position equals its view position.
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<acacia_ecs::GlobalTransform>("GlobalTransform");
+    world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let camera = world.spawn();
     world.add_component(
         camera,
@@ -236,7 +236,7 @@ fn render_clustered_luminance(
             ..Default::default()
         },
     );
-    world.add_component(camera, acacia_ecs::GlobalTransform::identity());
+    world.add_component(camera, acacia_ecs::GlobalTransform3D::identity());
 
     let mut graph = RenderGraph::new(width, height);
     graph.import_texture("volumetric_result", vol_result);

@@ -252,7 +252,7 @@ fn read_rgba16f(
 fn make_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<acacia_ecs::GlobalTransform>("GlobalTransform");
+    world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let camera = world.spawn();
     world.add_component(
         camera,
@@ -268,7 +268,7 @@ fn make_world() -> World {
             ..Default::default()
         },
     );
-    world.add_component(camera, acacia_ecs::GlobalTransform::identity());
+    world.add_component(camera, acacia_ecs::GlobalTransform3D::identity());
     world
 }
 

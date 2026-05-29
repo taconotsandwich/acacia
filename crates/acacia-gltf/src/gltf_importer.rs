@@ -1,9 +1,12 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
+};
 use acacia_mesh::{
-    encode_mesh, generate_lods, generate_tangents, BoundingBox, LodGenConfig, Mesh, VertexFormat,
+    encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents, BoundingBox,
+    LodGenConfig, Mesh, VertexFormat,
 };
 
 pub struct GltfImporter;
@@ -18,37 +21,87 @@ impl Importer for GltfImporter {
         let (document, buffers, _images) = gltf::import(source)
             .map_err(|e| AssetRegistryError::Import(format!("glTF import error: {e}")))?;
 
-        let mut mesh_data = extract_first_mesh(&document, &buffers)?;
+        let base_mesh = extract_first_mesh(&document, &buffers)?;
 
-        // Generate decimated LOD levels at import time and persist them in the
-        // mesh asset. Generation is gated on the (default-enabled) config, so it
-        // can be turned off; meshes too coarse to simplify yield no levels.
+        // Generate decimated LOD levels at import time. Generation is gated on
+        // the (default-enabled) config, so it can be turned off; meshes too
+        // coarse to simplify yield no levels.
         let lod_config = LodGenConfig::default();
-        if lod_config.enabled {
-            let group = generate_lods(&mesh_data, &lod_config);
-            mesh_data.lods = group.levels;
+        let levels = if lod_config.enabled {
+            generate_lods(&base_mesh, &lod_config).levels
+        } else {
+            Vec::new()
+        };
+
+        // Per-LOD assets are emitted reference-only: each level becomes its own
+        // standalone mesh subasset, and the base records just a lightweight
+        // reference table (the levels' screen thresholds) -- never the
+        // decimated geometry. A spawn-time bridge re-derives the subasset ids
+        // and populates `MeshFilter.lod_meshes`.
+        let mut lod_outputs = Vec::with_capacity(levels.len());
+        let mut lod_ids = Vec::with_capacity(levels.len());
+        let mut thresholds = Vec::with_capacity(levels.len());
+
+        for (i, level) in levels.iter().enumerate() {
+            let fragment = format!("lod/{i}");
+            let lod_id = ctx.subasset_id(&fragment);
+            // The level mesh is self-contained and never nests further LODs, so
+            // it encodes as a plain ACM2 body.
+            let encoded = encode_mesh(&level.mesh);
+            let lod_path = write_cache_file(&ctx.cache_path(lod_id), &encoded)?;
+            let lod_hash = hash_file(Path::new(&lod_path))?;
+
+            thresholds.push(level.screen_threshold);
+            lod_ids.push(lod_id);
+            lod_outputs.push(ImportOutput {
+                asset_id: lod_id,
+                subasset: Some(fragment),
+                type_name: "Mesh".to_string(),
+                output_path: lod_path,
+                output_hash: lod_hash,
+                dependencies: Vec::new(),
+            });
         }
 
-        let encoded = encode_mesh(&mesh_data);
+        // The base asset is written in ACM4 form: its own geometry plus a LOD
+        // reference table of thresholds, with NO embedded LOD geometry. It
+        // depends on every per-LOD subasset so the pipeline retains them.
+        let base_encoded = encode_mesh_with_lod_refs(&base_mesh, &thresholds);
+        let base_path = write_cache_file(&ctx.cache_path(ctx.asset_id), &base_encoded)?;
+        let base_hash = hash_file(Path::new(&base_path))?;
 
-        // `ctx.cache_path` includes the active profile name so desktop and
-        // mobile builds do not overwrite each other's artifacts.
-        let output_path = ctx.cache_path(ctx.asset_id);
-        if let Some(parent) = Path::new(&output_path).parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(&output_path, &encoded)?;
+        let mut base_dependencies = std::mem::take(&mut ctx.dependencies);
+        base_dependencies.extend(lod_ids);
 
-        let output_hash = hash_file(Path::new(&output_path))?;
+        let mut outputs = Vec::with_capacity(1 + lod_outputs.len());
+        outputs.push(ImportOutput {
+            asset_id: ctx.asset_id,
+            subasset: None,
+            type_name: "Mesh".to_string(),
+            output_path: base_path.clone(),
+            output_hash: base_hash.clone(),
+            dependencies: base_dependencies,
+        });
+        outputs.extend(lod_outputs);
 
-        Ok(ImportResult::single(
-            ctx.asset_id,
-            "Mesh",
-            output_path,
-            output_hash,
-            std::mem::take(&mut ctx.dependencies),
-        ))
+        Ok(ImportResult {
+            output_path: base_path,
+            output_hash: base_hash,
+            dependencies: Vec::new(),
+            outputs,
+        })
     }
+}
+
+/// Write `bytes` to `path`, creating the parent directory if needed, and
+/// return the path back for convenience. `ctx.cache_path` already includes the
+/// active profile name so desktop and mobile builds do not collide.
+fn write_cache_file(path: &str, bytes: &[u8]) -> Result<String, AssetRegistryError> {
+    if let Some(parent) = Path::new(path).parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(path, bytes)?;
+    Ok(path.to_string())
 }
 
 fn extract_first_mesh(
@@ -417,43 +470,99 @@ mod tests {
         let importer = GltfImporter;
         let result = importer.import(&mut ctx).expect("import should succeed");
 
-        let encoded = fs::read(&result.output_path).unwrap();
-        let loader = acacia_mesh::MeshLoader;
         use acacia_loader::{AssetLoader, LoadContext};
-        let mut load_ctx = LoadContext::new(asset_id);
-        let mesh = loader
-            .load(&encoded, &mut load_ctx)
-            .expect("mesh must decode");
+        let loader = acacia_mesh::MeshLoader;
 
-        let base_tris = mesh.indices.len() / 3;
-        assert_eq!(base_tris, 512, "grid base triangle count");
+        // The result must contain the base output plus one subasset per LOD.
+        let base_output = result
+            .outputs
+            .iter()
+            .find(|o| o.subasset.is_none())
+            .expect("base output present");
+        assert_eq!(base_output.asset_id, asset_id);
+        let lod_outputs: Vec<_> = result
+            .outputs
+            .iter()
+            .filter(|o| o.subasset.is_some())
+            .collect();
         assert!(
-            !mesh.lods.is_empty(),
-            "dense imported mesh must carry generated LODs"
+            !lod_outputs.is_empty(),
+            "dense imported mesh must emit per-LOD subassets"
+        );
+        assert_eq!(
+            result.outputs.len(),
+            lod_outputs.len() + 1,
+            "outputs are exactly base + N LODs"
         );
 
-        // Strictly decreasing, non-degenerate, in-range levels.
-        let mut prev_tris = base_tris;
-        for (i, level) in mesh.lods.iter().enumerate() {
-            let tris = level.mesh.indices.len() / 3;
-            assert!(tris > 0, "level {i} must have triangles");
+        // Subasset fragments are sequential `lod/{i}`, and each LOD id matches
+        // the deterministic derivation the runtime bridge will use.
+        for (i, output) in lod_outputs.iter().enumerate() {
+            let fragment = format!("lod/{i}");
+            assert_eq!(output.subasset.as_deref(), Some(fragment.as_str()));
+            assert_eq!(output.type_name, "Mesh");
+            assert_eq!(
+                output.asset_id,
+                acacia_core::AssetId::subasset(asset_id, &fragment),
+                "LOD {i} id must be deterministically derived from the base"
+            );
+        }
+        // The base must depend on every LOD subasset so they are retained.
+        for output in &lod_outputs {
+            assert!(
+                base_output.dependencies.contains(&output.asset_id),
+                "base must list LOD {:?} as a dependency",
+                output.subasset
+            );
+        }
+
+        // The base decodes with N LOD references but NO embedded LOD geometry.
+        let base_bytes = fs::read(&base_output.output_path).unwrap();
+        let mut base_ctx = LoadContext::new(asset_id);
+        let base = loader
+            .load(&base_bytes, &mut base_ctx)
+            .expect("base mesh must decode");
+        assert_eq!(base.indices.len() / 3, 512, "grid base triangle count");
+        assert_eq!(
+            base.lods.len(),
+            lod_outputs.len(),
+            "base LOD reference count must match emitted LOD subassets"
+        );
+        for level in &base.lods {
+            assert!(
+                level.mesh.positions.is_empty() && level.mesh.indices.is_empty(),
+                "base must NOT embed LOD geometry (reference-only)"
+            );
+        }
+
+        // Each LOD subasset decodes standalone to a strictly coarser mesh.
+        let mut prev_tris = base.indices.len() / 3;
+        for (i, output) in lod_outputs.iter().enumerate() {
+            let lod_bytes = fs::read(&output.output_path).unwrap();
+            let mut lod_ctx = LoadContext::new(output.asset_id);
+            let lod_mesh = loader
+                .load(&lod_bytes, &mut lod_ctx)
+                .expect("LOD subasset must decode");
+
+            let tris = lod_mesh.indices.len() / 3;
+            assert!(tris > 0, "LOD {i} must have triangles");
             assert!(
                 tris < prev_tris,
-                "level {i} triangles {tris} must be < previous {prev_tris}"
+                "LOD {i} triangles {tris} must be < previous {prev_tris}"
             );
             prev_tris = tris;
 
-            let verts = level.mesh.positions.len() as u32;
-            assert!(verts > 0, "level {i} must have vertices");
-            for &idx in &level.mesh.indices {
-                assert!(idx < verts, "level {i} index {idx} out of range");
+            let verts = lod_mesh.positions.len() as u32;
+            assert!(verts > 0, "LOD {i} must have vertices");
+            for &idx in &lod_mesh.indices {
+                assert!(idx < verts, "LOD {i} index {idx} out of range");
             }
-            for p in &level.mesh.positions {
+            for p in &lod_mesh.positions {
                 for c in p {
-                    assert!(c.is_finite(), "level {i} non-finite position");
+                    assert!(c.is_finite(), "LOD {i} non-finite position");
                 }
             }
-            assert!(level.mesh.lods.is_empty(), "levels must not nest LODs");
+            assert!(lod_mesh.lods.is_empty(), "LOD subassets must not nest LODs");
         }
 
         fs::remove_dir_all(&test_dir).ok();

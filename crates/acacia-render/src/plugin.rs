@@ -18,7 +18,7 @@ use crate::graph::RenderGraph;
 use crate::immediate::ImmediateDrawQueue;
 use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
 use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
-use crate::lod::{lod_select_system, LodConfig, LodCrossfade, LodIndex};
+use crate::lod::{lod_bridge_system, lod_select_system, LodConfig, LodCrossfade, LodIndex};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
@@ -90,6 +90,8 @@ impl Plugin for RenderGraphPlugin {
         app.schedule
             .add_system_to_set(Phase::PreRender, "FrustumCull", frustum_cull_system);
         app.schedule
+            .add_system_to_set(Phase::PreRender, "LodBridge", lod_bridge_system);
+        app.schedule
             .add_system_to_set(Phase::PreRender, "LodSelect", lod_select_system);
         app.schedule.add_system_to_set(
             Phase::PreRender,
@@ -111,6 +113,13 @@ impl Plugin for RenderGraphPlugin {
             .configure_set_order(Phase::PreRender, "UpdateCameraAspect", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "FrustumCull", "LodSelect");
+        // The bridge must wire `lod_meshes` from the loaded base mesh before
+        // LOD selection reads them. It also depends on SyncMeshAssets having
+        // resolved the base handle to the loaded server handle.
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncMeshAssets", "LodBridge");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "LodBridge", "LodSelect");
         app.schedule
             .configure_set_order(Phase::PreRender, "LodSelect", "ExtractInstanceBuffer");
     }

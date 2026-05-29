@@ -19,7 +19,7 @@
 
 use std::sync::OnceLock;
 
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
@@ -555,7 +555,7 @@ fn hiz_trace_skips_empty_space_and_finds_known_reflector() {
 
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let cam = world.spawn();
     world.add_component(
         cam,
@@ -571,7 +571,7 @@ fn hiz_trace_skips_empty_space_and_finds_known_reflector() {
             ..Default::default()
         },
     );
-    world.add_component(cam, GlobalTransform::identity());
+    world.add_component(cam, GlobalTransform3D::identity());
     world.insert_resource(RenderTargetSettings::default());
     // No skybox: the env fallback is the neutral-grey default (mag ~0.5*fade),
     // distinct from the pure-blue target so a hit is unambiguous.

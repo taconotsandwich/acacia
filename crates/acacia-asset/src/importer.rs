@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
 use acacia_core::AssetId;
-use uuid::Uuid;
 
 use crate::error::AssetRegistryError;
 use crate::profile::PlatformProfile;
@@ -78,8 +77,7 @@ impl ImportContext {
     }
 
     pub fn subasset_id(&self, fragment: &str) -> AssetId {
-        let name = format!("acacia://asset/{}#{}", self.asset_id, fragment);
-        AssetId::from_uuid(Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes()))
+        AssetId::subasset(self.asset_id, fragment)
     }
 
     pub fn resolve_asset_reference(&self, reference: &str) -> Option<AssetId> {

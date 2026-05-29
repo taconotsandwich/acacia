@@ -40,6 +40,21 @@ impl AssetId {
     pub fn uuid(&self) -> Uuid {
         self.0
     }
+
+    /// Derive a deterministic child asset id from a `parent` id and a string
+    /// `fragment` (e.g. `"lod/0"`).
+    ///
+    /// The same `(parent, fragment)` pair always yields the same id, and
+    /// different fragments yield different ids. This is the single source of
+    /// truth for subasset id derivation: the import pipeline uses it to emit
+    /// per-fragment subassets, and runtime systems use it to reconstruct those
+    /// ids without an import context. The derivation (UUID v5 over
+    /// `acacia://asset/{parent}#{fragment}`) must stay byte-for-byte stable, or
+    /// previously imported subassets would no longer resolve.
+    pub fn subasset(parent: AssetId, fragment: &str) -> AssetId {
+        let name = format!("acacia://asset/{parent}#{fragment}");
+        AssetId(Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes()))
+    }
 }
 
 impl Default for AssetId {
@@ -262,6 +277,34 @@ mod tests {
         let uuid = Uuid::new_v4();
         let id = AssetId::from_uuid(uuid);
         assert_eq!(id.uuid(), uuid);
+    }
+
+    #[test]
+    fn asset_id_subasset_is_deterministic() {
+        let parent = AssetId::new();
+        // Same inputs always derive the same id.
+        assert_eq!(
+            AssetId::subasset(parent, "lod/0"),
+            AssetId::subasset(parent, "lod/0")
+        );
+    }
+
+    #[test]
+    fn asset_id_subasset_varies_by_fragment_and_parent() {
+        let parent = AssetId::new();
+        // Different fragments under the same parent are distinct.
+        assert_ne!(
+            AssetId::subasset(parent, "lod/0"),
+            AssetId::subasset(parent, "lod/1")
+        );
+        // The same fragment under different parents is distinct.
+        let other = AssetId::new();
+        assert_ne!(
+            AssetId::subasset(parent, "lod/0"),
+            AssetId::subasset(other, "lod/0")
+        );
+        // And a derived subasset is never its parent.
+        assert_ne!(AssetId::subasset(parent, "lod/0"), parent);
     }
 
     #[test]

@@ -1,12 +1,14 @@
 use acacia_core::Resource;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Commands, Component, GlobalTransform3D};
+use acacia_loader::Handle;
+use acacia_mesh::Mesh;
 
 use crate::camera::{Camera3D, Projection};
 use crate::components::MeshFilter;
 use crate::frame_target::FrameTarget;
 use crate::visibility::{bounding_sphere, VisibilityBitset};
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 
 /// Component storing the selected LOD level for an entity.
 #[derive(Debug, Clone, Copy, Component, Default, PartialEq, Eq)]
@@ -153,6 +155,44 @@ fn camera_viewport_height(camera: &Camera, frame_target: &FrameTarget) -> f32 {
         .viewport
         .pixel_rect(frame_target.width.max(1), frame_target.height.max(1));
     rect.height.max(1) as f32
+}
+
+/// Spawn-time bridge that wires a `MeshFilter`'s per-LOD mesh handles from the
+/// reference-only LOD table embedded in its loaded base mesh.
+///
+/// Mesh import emits each LOD level as its own subasset and stores only a
+/// lightweight reference table on the base mesh (see the ACM4 format and the
+/// glTF importer). The base mesh therefore reports the LOD count via
+/// `mesh.lods.len()` but carries no per-LOD geometry. This system reconstructs
+/// the per-LOD asset ids deterministically with [`AssetId::subasset`] -- the
+/// exact derivation the importer used -- and fills `MeshFilter.lod_meshes`
+/// with handles to them.
+///
+/// It runs before [`lod_select_system`], which needs `lod_meshes` populated to
+/// pick a level. The pass is idempotent: entities whose `lod_meshes` are
+/// already populated, whose base mesh has not loaded yet, or whose base mesh
+/// has no LOD references are left untouched.
+pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter>) {
+    for filter in mesh_filters.iter_mut() {
+        // Idempotent: never overwrite handles that are already wired.
+        if !filter.lod_meshes.is_empty() {
+            continue;
+        }
+
+        // Need the loaded base mesh to read its LOD reference count.
+        let Some(mesh) = filter.mesh.get() else {
+            continue;
+        };
+        let lod_count = mesh.lods.len();
+        if lod_count == 0 {
+            continue;
+        }
+
+        let base_id = filter.mesh.id();
+        filter.lod_meshes = (0..lod_count)
+            .map(|i| Handle::<Mesh>::new(AssetId::subasset(base_id, &format!("lod/{i}"))))
+            .collect();
+    }
 }
 
 /// LOD selection system. Runs in PreRender after frustum culling.
@@ -821,6 +861,185 @@ mod tests {
         assert!(
             world.get_component::<LodCrossfade>(entity).is_none(),
             "entity with not-yet-loaded mesh must not receive a LodCrossfade"
+        );
+    }
+
+    #[test]
+    fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
+        // A loaded base mesh carrying N reference-only LOD levels (as produced
+        // by ACM4 decode) must drive the bridge to fill `lod_meshes` with N
+        // handles whose ids match the deterministic subasset derivation the
+        // importer used.
+        use crate::components::MeshFilter;
+        use acacia_core::AssetId;
+        use acacia_ecs::{IntoSystem, System, World};
+        use acacia_loader::Handle;
+        use acacia_mesh::{BoundingBox, LodLevel, Mesh, VertexFormat};
+
+        fn empty_level(threshold: f32) -> LodLevel {
+            LodLevel {
+                mesh: Mesh {
+                    positions: Vec::new(),
+                    normals: Vec::new(),
+                    uvs: Vec::new(),
+                    uv_sets: Vec::new(),
+                    colors: Vec::new(),
+                    tangents: Vec::new(),
+                    indices: Vec::new(),
+                    bounds: BoundingBox {
+                        min: [0.0; 3],
+                        max: [0.0; 3],
+                    },
+                    vertex_format: VertexFormat::Position,
+                    lods: Vec::new(),
+                },
+                screen_threshold: threshold,
+            }
+        }
+
+        // Base mesh with three reference-only LOD levels, marked loaded.
+        let base_id = AssetId::new();
+        let base_mesh = Mesh {
+            positions: vec![[0.0, 0.0, 0.0]],
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: vec![0],
+            bounds: BoundingBox {
+                min: [-1.0, -1.0, -1.0],
+                max: [1.0, 1.0, 1.0],
+            },
+            vertex_format: VertexFormat::Position,
+            lods: vec![empty_level(0.4), empty_level(0.15), empty_level(0.05)],
+        };
+        let base_handle: Handle<Mesh> = Handle::new(base_id);
+        base_handle.set_loading();
+        base_handle.set_loaded(base_mesh);
+
+        let mut world = World::new();
+        world.register_component::<MeshFilter>("MeshFilter");
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            MeshFilter {
+                mesh: base_handle,
+                lod_meshes: Vec::new(),
+            },
+        );
+
+        let mut system = lod_bridge_system.into_system();
+        system.initialize(&mut world);
+        system.run(&mut world);
+        system.flush_commands(&mut world);
+
+        let filter = world
+            .get_component::<MeshFilter>(entity)
+            .expect("MeshFilter present");
+        assert_eq!(
+            filter.lod_meshes.len(),
+            3,
+            "bridge must add one handle per base LOD reference"
+        );
+        for (i, handle) in filter.lod_meshes.iter().enumerate() {
+            let fragment = format!("lod/{i}");
+            assert_eq!(
+                handle.id(),
+                AssetId::subasset(base_id, &fragment),
+                "LOD handle {i} must match the deterministic subasset id"
+            );
+        }
+
+        // Idempotent: a second run must not alter the already-wired handles.
+        let before: Vec<AssetId> = filter.lod_meshes.iter().map(|h| h.id()).collect();
+        let mut system = lod_bridge_system.into_system();
+        system.initialize(&mut world);
+        system.run(&mut world);
+        system.flush_commands(&mut world);
+        let after: Vec<AssetId> = world
+            .get_component::<MeshFilter>(entity)
+            .expect("MeshFilter present")
+            .lod_meshes
+            .iter()
+            .map(|h| h.id())
+            .collect();
+        assert_eq!(before, after, "bridge must be idempotent");
+    }
+
+    #[test]
+    fn lod_bridge_skips_unloaded_or_lodless_base() {
+        // The bridge must leave `lod_meshes` empty when the base mesh has not
+        // loaded yet, and when a loaded base mesh carries no LOD references.
+        use crate::components::MeshFilter;
+        use acacia_core::AssetId;
+        use acacia_ecs::{IntoSystem, System, World};
+        use acacia_loader::Handle;
+        use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+
+        let mut world = World::new();
+        world.register_component::<MeshFilter>("MeshFilter");
+
+        // Entity A: base handle still loading (no asset attached).
+        let loading: Handle<Mesh> = Handle::new(AssetId::new());
+        loading.set_loading();
+        let entity_loading = world.spawn();
+        world.add_component(
+            entity_loading,
+            MeshFilter {
+                mesh: loading,
+                lod_meshes: Vec::new(),
+            },
+        );
+
+        // Entity B: loaded base mesh with NO LOD references.
+        let no_lods = Mesh {
+            positions: vec![[0.0, 0.0, 0.0]],
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: vec![0],
+            bounds: BoundingBox {
+                min: [0.0; 3],
+                max: [0.0; 3],
+            },
+            vertex_format: VertexFormat::Position,
+            lods: Vec::new(),
+        };
+        let loaded: Handle<Mesh> = Handle::new(AssetId::new());
+        loaded.set_loading();
+        loaded.set_loaded(no_lods);
+        let entity_no_lods = world.spawn();
+        world.add_component(
+            entity_no_lods,
+            MeshFilter {
+                mesh: loaded,
+                lod_meshes: Vec::new(),
+            },
+        );
+
+        let mut system = lod_bridge_system.into_system();
+        system.initialize(&mut world);
+        system.run(&mut world);
+        system.flush_commands(&mut world);
+
+        assert!(
+            world
+                .get_component::<MeshFilter>(entity_loading)
+                .unwrap()
+                .lod_meshes
+                .is_empty(),
+            "unloaded base must not get LOD handles"
+        );
+        assert!(
+            world
+                .get_component::<MeshFilter>(entity_no_lods)
+                .unwrap()
+                .lod_meshes
+                .is_empty(),
+            "base with no LOD references must not get LOD handles"
         );
     }
 
