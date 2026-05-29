@@ -16,6 +16,13 @@ struct VertexOutput {
     @location(2) uv:               vec2<f32>,
     @location(3) color:            vec4<f32>,
     @location(4) crossfade_factor: f32,
+#ifdef BINDLESS
+    // Per-instance material slot into the bindless `binding_array` of albedo
+    // textures. Flat-interpolated (an integer index, never blended across the
+    // primitive). Present only under BINDLESS so the default layout above is
+    // unchanged for every non-bindless pipeline.
+    @location(5) @interpolate(flat) material_index: u32,
+#endif
 };
 
 #ifdef GPU_DRIVEN_INSTANCING
@@ -51,6 +58,12 @@ fn vs_main(
     out.uv = in.uv;
     out.color = in.color;
     out.crossfade_factor = instances[inst].crossfade_factor;
+#ifdef BINDLESS
+    // Carry this instance's material slot to the fragment stage so it can pick
+    // its own albedo from the bindless texture array -- the key to drawing N
+    // differently-textured instances in ONE GPU-driven draw.
+    out.material_index = instances[inst].material_id;
+#endif
     return out;
 #else
     let world_pos = model * vec4<f32>(in.position, 1.0);
@@ -60,6 +73,9 @@ fn vs_main(
     out.uv = in.uv;
     out.color = in.color;
     out.crossfade_factor = instances[instance_index].crossfade_factor;
+#ifdef BINDLESS
+    out.material_index = instances[instance_index].material_id;
+#endif
     return out;
 #endif
 }

@@ -54,7 +54,7 @@ pub use compute_shader::{
     ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
     ComputeUniformLayout, ComputeUnsupportedBinding, PendingDispatch,
 };
-pub use device::GpuDevice;
+pub use device::{GpuDevice, BINDLESS_TEXTURE_ARRAY_SIZE};
 pub use error::GpuError;
 pub use handle::{
     BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle,

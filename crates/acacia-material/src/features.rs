@@ -248,9 +248,35 @@ impl RenderFeature for OpaqueUnlitFeature {
                                             },
                                         ],
                                     });
+                            // Bindless multi-material path (#15): active only
+                            // when `BindlessDraw { enabled: true }` AND a
+                            // `BindlessTextures` registry (with a built group-5
+                            // bind group) are present AND the adapter compiled
+                            // the bindless pipeline. Then we draw with
+                            // `bindless_pipeline` and bind the group-5 texture
+                            // array; each instance samples its own albedo by its
+                            // `material_id`. Otherwise this is exactly the #4/#5
+                            // path (gpu_driven_pipeline, no group 5).
+                            let bindless = world
+                                .get_resource::<crate::draw::BindlessDraw>()
+                                .map(|b| b.enabled)
+                                .unwrap_or(false)
+                                .then(|| {
+                                    let registry = world
+                                        .get_resource::<crate::bindless::BindlessTextures>()?;
+                                    let bind_group = registry.bind_group()?;
+                                    let pipeline = pipeline_res.bindless_pipeline.as_ref()?;
+                                    Some((pipeline, bind_group))
+                                })
+                                .flatten();
                             let features = res.gpu.features();
                             let pass = ctx.wgpu_pass();
-                            pass.set_pipeline(&pipeline_res.gpu_driven_pipeline);
+                            match bindless {
+                                Some((bindless_pipeline, _)) => {
+                                    pass.set_pipeline(bindless_pipeline)
+                                }
+                                None => pass.set_pipeline(&pipeline_res.gpu_driven_pipeline),
+                            }
                             pass.set_bind_group(0, camera_bg, &[]);
                             // Groups 1 and 2 use the empty layout on this path
                             // (the GPU-driven shader has no per-draw model
@@ -260,6 +286,12 @@ impl RenderFeature for OpaqueUnlitFeature {
                             pass.set_bind_group(2, &pipeline_res.empty_bg, &[]);
                             pass.set_bind_group(3, mat_bg, &[]);
                             pass.set_bind_group(4, &group4, &[]);
+                            // Group 5: the bindless texture array, only on the
+                            // bindless path (the bindless pipeline layout is the
+                            // sole one declaring it).
+                            if let Some((_, bindless_bg)) = bindless {
+                                pass.set_bind_group(5, bindless_bg, &[]);
+                            }
                             pass.set_vertex_buffer(0, vb.slice(..));
                             pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
                             match &batches {

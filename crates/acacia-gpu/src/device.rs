@@ -5,6 +5,13 @@ use acacia_ecs::Resource;
 
 use crate::error::GpuError;
 
+/// Fixed capacity of bindless `binding_array<texture_2d<f32>>` declarations
+/// (spec task #15). The device raises `max_sampled_textures_per_shader_stage`
+/// to fit this when `TEXTURE_BINDING_ARRAY` is supported, and the material
+/// crate's bindless registry uses the same value for its array + layout, so the
+/// limit and the declared array size can never drift.
+pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
+
 /// Owns the wgpu instance, adapter, device, and queue. Inserted as
 /// `Res<GpuDevice>` during `GpuPlugin::build()`. Never mutated after init.
 pub struct GpuDevice {
@@ -260,6 +267,18 @@ impl GpuDevice {
             wgpu::Features::SHADER_F16,
             wgpu::Features::MULTI_DRAW_INDIRECT_COUNT,
             wgpu::Features::INDIRECT_FIRST_INSTANCE,
+            // Bindless texture arrays for GPU-driven multi-material batching: a
+            // single draw of N instances samples N distinct albedos from one
+            // `binding_array<texture_2d<f32>>` indexed per instance, with no
+            // per-draw texture rebind. `TEXTURE_BINDING_ARRAY` enables the array
+            // binding; the NON_UNIFORM_INDEXING feature permits the per-fragment
+            // (non-uniform) index; `PARTIALLY_BOUND_BINDING_ARRAY` lets the array
+            // declare a fixed size with unused trailing slots left unbound. All
+            // three are requested only when advertised, so adapters lacking them
+            // simply never select the bindless pipeline (the gated draw path).
+            wgpu::Features::TEXTURE_BINDING_ARRAY,
+            wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING,
+            wgpu::Features::PARTIALLY_BOUND_BINDING_ARRAY,
         ] {
             if supported.contains(feature) {
                 features |= feature;
@@ -272,6 +291,7 @@ impl GpuDevice {
         let adapter_limits = adapter.limits();
         let adapter_max_bind_groups = adapter_limits.max_bind_groups;
         let adapter_max_multiview = adapter_limits.max_multiview_view_count;
+        let adapter_max_sampled_textures = adapter_limits.max_sampled_textures_per_shader_stage;
         let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter_limits);
         limits.max_bind_groups = limits.max_bind_groups.max(7).min(adapter_max_bind_groups);
         // `downlevel_defaults` leaves the multiview view-count limit at 0, which
@@ -279,6 +299,21 @@ impl GpuDevice {
         // enabled. Raise it to the adapter's advertised maximum so array-target
         // multiview passes (e.g. multiview shadows) are usable.
         limits.max_multiview_view_count = adapter_max_multiview;
+        // Bindless texture arrays declare a fixed-size `binding_array` (capacity
+        // BINDLESS_TEXTURE_ARRAY_SIZE) in one fragment stage, which counts
+        // against `max_sampled_textures_per_shader_stage` (downlevel default 16).
+        // Raise it to fit the array when the adapter supports the binding-array
+        // feature, clamped to the adapter's own ceiling. Non-bindless adapters
+        // keep the default, so nothing changes for them.
+        if adapter
+            .features()
+            .contains(wgpu::Features::TEXTURE_BINDING_ARRAY)
+        {
+            limits.max_sampled_textures_per_shader_stage = limits
+                .max_sampled_textures_per_shader_stage
+                .max(BINDLESS_TEXTURE_ARRAY_SIZE)
+                .min(adapter_max_sampled_textures);
+        }
         limits
     }
 }

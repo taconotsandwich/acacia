@@ -353,6 +353,20 @@ pub struct UnlitPipelineRes {
     /// build the inline bind group (binding 0 = instance_data, binding 1 =
     /// visible_instances) from graph-resolved buffers at execute time.
     pub gpu_driven_instance_bgl: wgpu::BindGroupLayout,
+    /// GPU-driven pipeline compiled with both `GPU_DRIVEN_INSTANCING` and
+    /// `BINDLESS` (spec task #15). Identical to `gpu_driven_pipeline` except it
+    /// adds a group-5 `binding_array<texture_2d<f32>>` + sampler and samples each
+    /// instance's albedo by its per-instance `material_id`. Selected by the
+    /// `OpaqueUnlitFeature` bindless branch when a `BindlessTextures` registry +
+    /// `BindlessDraw { enabled: true }` opt-in are present; the other pipelines
+    /// are unaffected. `None` when the adapter lacks the bindless features, so
+    /// the bindless path is simply never taken there.
+    pub bindless_pipeline: Option<wgpu::RenderPipeline>,
+    /// Group-5 layout the bindless pipeline was built with (capacity
+    /// `DEFAULT_BINDLESS_CAPACITY`). Bind groups from a `BindlessTextures` of the
+    /// same capacity are layout-compatible with it. `None` mirrors
+    /// `bindless_pipeline`.
+    pub bindless_textures_bgl: Option<wgpu::BindGroupLayout>,
 }
 
 impl Resource for UnlitPipelineRes {}
@@ -593,6 +607,133 @@ impl UnlitPipelineRes {
                     cache: None,
                 });
 
+        // Bindless multi-material GPU-driven variant (#15). Compiled with
+        // GPU_DRIVEN_INSTANCING + BINDLESS, adding a dedicated group-5
+        // `binding_array<texture_2d<f32>>` + sampler that each instance indexes
+        // by its `material_id`. Built only when the adapter advertises the
+        // bindless features, so on adapters lacking them this is `None` and the
+        // gated bindless draw branch is simply never taken (transparent
+        // fallback). Costs one extra pipeline at init and changes no behavior
+        // unless the bindless opt-in selects it.
+        let bindless_features = wgpu::Features::TEXTURE_BINDING_ARRAY
+            | wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING
+            | wgpu::Features::PARTIALLY_BOUND_BINDING_ARRAY;
+        let (bindless_pipeline, bindless_textures_bgl) = if gpu
+            .features()
+            .contains(bindless_features)
+        {
+            let mut bindless_defines = BTreeSet::new();
+            bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
+            bindless_defines.insert("BINDLESS".to_string());
+            let bindless_shader_source =
+                UnlitMaterial::shader_source_with_defines(&bindless_defines);
+            let bindless_shader_module =
+                gpu.device()
+                    .create_shader_module(wgpu::ShaderModuleDescriptor {
+                        label: Some("unlit_shader_bindless"),
+                        source: wgpu::ShaderSource::Wgsl(bindless_shader_source.into()),
+                    });
+
+            // Group-5 layout: the bindless albedo array + its sampler. Built
+            // with the SAME descriptor `BindlessTextures::with_capacity`
+            // uses (capacity DEFAULT_BINDLESS_CAPACITY), so a registry of
+            // that capacity produces a layout-compatible bind group.
+            let bindless_textures_bgl =
+                gpu.device()
+                    .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("bindless_textures"),
+                        entries: &[
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Float {
+                                        filterable: true,
+                                    },
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: Some(
+                                    std::num::NonZeroU32::new(
+                                        crate::bindless::DEFAULT_BINDLESS_CAPACITY,
+                                    )
+                                    .expect("capacity >= 1"),
+                                ),
+                            },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                                count: None,
+                            },
+                        ],
+                    });
+
+            // Groups 0-4 are exactly the gpu_driven layout; group 5 is the
+            // bindless array. The non-bindless pipelines' layouts are
+            // untouched.
+            let bindless_pipeline_layout =
+                gpu.device()
+                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("unlit_pipeline_bindless"),
+                        bind_group_layouts: &[
+                            camera_layout,
+                            &empty_layout,
+                            &empty_layout,
+                            material_layout,
+                            &gpu_driven_instance_bgl,
+                            &bindless_textures_bgl,
+                        ],
+                        push_constant_ranges: &[],
+                    });
+
+            let pipeline = gpu
+                .device()
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("unlit_bindless"),
+                    layout: Some(&bindless_pipeline_layout),
+                    vertex: wgpu::VertexState {
+                        module: &bindless_shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &bindless_shader_module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: hdr_format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        front_face: wgpu::FrontFace::Ccw,
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: depth_format,
+                        depth_write_enabled: true,
+                        depth_compare: wgpu::CompareFunction::Less,
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState {
+                        count: sample_count,
+                        ..Default::default()
+                    },
+                    multiview: None,
+                    cache: None,
+                });
+
+            (Some(pipeline), Some(bindless_textures_bgl))
+        } else {
+            (None, None)
+        };
+
         Self {
             opaque_pipeline,
             cutoff_pipeline,
@@ -604,6 +745,8 @@ impl UnlitPipelineRes {
             empty_bg,
             gpu_driven_pipeline,
             gpu_driven_instance_bgl,
+            bindless_pipeline,
+            bindless_textures_bgl,
         }
     }
 

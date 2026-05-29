@@ -668,6 +668,23 @@ pub struct GpuDrivenDraw {
 
 impl Resource for GpuDrivenDraw {}
 
+/// Opt-in gate for the bindless multi-material GPU-driven draw (spec task #15).
+///
+/// A sibling flag to `GpuDrivenDraw` (kept separate so `GpuDrivenDraw` stays
+/// byte-identical and the #4/#5 paths are untouched). When this resource is
+/// present with `enabled == true` AND a `BindlessTextures` registry resource is
+/// present AND the GPU-driven path is already active, the unlit forward pass
+/// selects the `bindless_pipeline` and binds the group-5 bindless texture array.
+/// Each instance then samples its own albedo from that array via its
+/// `InstanceData::material_id`, so N differently-textured instances draw in ONE
+/// GPU-driven call with no per-draw texture rebind. Absent the resource (the
+/// default) the existing GPU-driven and legacy paths run unchanged.
+pub struct BindlessDraw {
+    pub enabled: bool,
+}
+
+impl Resource for BindlessDraw {}
+
 /// ECS resource holding sorted draw lists for the current frame.
 pub struct DrawLists {
     pub unlit: Vec<DrawCommand>,

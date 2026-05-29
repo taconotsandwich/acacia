@@ -1,4 +1,5 @@
 pub mod advanced_plugin;
+pub mod bindless;
 pub mod camera_uniforms;
 pub mod decal_feature;
 pub mod draw;
@@ -24,12 +25,13 @@ pub mod systems;
 pub mod unlit;
 
 pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
+pub use bindless::{BindlessTextures, BINDLESS_GROUP, DEFAULT_BINDLESS_CAPACITY};
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
 pub use draw::{
-    create_model_bind_group, create_model_bind_group_layout, DefaultMaterialBindGroups,
-    DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore, MaterialPassBindGroups,
-    ModelBindGroupStore, MultiBatchDraw,
+    create_model_bind_group, create_model_bind_group_layout, BindlessDraw,
+    DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
+    MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw,
 };
 pub use features::{
     CompositeFeature, OpaqueUnlitFeature, TonemapConfig, TonemapFeature, TransparentFeature,
