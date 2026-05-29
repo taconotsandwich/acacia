@@ -122,12 +122,23 @@ pub struct InspectorField {
     pub group: String,
     pub name: String,
     pub value: String,
-    /// Whether the UI should render an editable widget for this row. Only the
-    /// intrinsic Transform rows opt in for now; everything else is read-only.
+    /// Whether the UI should render an editable widget for this row. The
+    /// intrinsic Transform rows and editable component fields opt in; read-only
+    /// rows (Node Id/Parent/Order, scripts, non-inline field types) stay false.
     pub editable: bool,
-    /// Stable key the editable widget passes back when committing an edit
-    /// (e.g. "position"). Empty for non-editable rows.
+    /// Stable key the editable widget passes back when committing an edit. For
+    /// Transform rows this is "position"/"rotation"/"scale"; for component rows
+    /// it is the descriptor field NAME. Empty for non-editable rows.
     pub field_key: String,
+    /// Component key this row edits, equal to the descriptor name and the
+    /// `node.components` table key. Empty for Transform/intrinsic rows, which
+    /// routes the UI to `edit-transform-field` instead of `edit-component-field`.
+    pub component: String,
+    /// Which Slint widget renders this row: "bool", "enum", "text", or "none"
+    /// (read-only). Derived from the field's [`FieldType`].
+    pub editor_kind: String,
+    /// Variant labels for an "enum" row; empty otherwise.
+    pub enum_variants: Vec<String>,
 }
 
 impl InspectorField {
@@ -142,14 +153,49 @@ impl InspectorField {
             value: value.into(),
             editable: false,
             field_key: String::new(),
+            component: String::new(),
+            editor_kind: "none".to_string(),
+            enum_variants: Vec::new(),
         }
     }
 
-    /// Mark this row editable and attach the key its widget reports on commit.
+    /// Mark this row as an editable Transform row and attach the key its widget
+    /// reports on commit. Leaves `component` empty so the UI routes the commit
+    /// through `edit-transform-field`; Transform fields render as text.
     pub fn editable_with_key(mut self, key: &str) -> Self {
         self.editable = true;
         self.field_key = key.to_string();
+        self.editor_kind = "text".to_string();
         self
+    }
+}
+
+/// Map a [`FieldType`] to the widget kind the inspector renders, the enum
+/// variants (empty unless the type is an enum), and whether the row is editable.
+/// Inline-uneditable types (`Table`/`Array`/`Bytes`/`Custom`) degrade to a
+/// read-only "none" row so their presence is never hidden.
+fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
+    match ty {
+        FieldType::Bool => ("bool", Vec::new(), true),
+        FieldType::Enum { variants } => ("enum", variants.clone(), true),
+        FieldType::I32
+        | FieldType::I64
+        | FieldType::U32
+        | FieldType::U64
+        | FieldType::F32
+        | FieldType::F64
+        | FieldType::String
+        | FieldType::Vec2
+        | FieldType::Vec3
+        | FieldType::Vec4
+        | FieldType::Quat
+        | FieldType::Color
+        | FieldType::AssetRef { .. }
+        | FieldType::EntityRef => ("text", Vec::new(), true),
+        FieldType::Table { .. }
+        | FieldType::Array { .. }
+        | FieldType::Bytes
+        | FieldType::Custom { .. } => ("none", Vec::new(), false),
     }
 }
 
@@ -1357,7 +1403,19 @@ impl EditorState {
                 } else {
                     field.display_name.as_str()
                 };
-                fields.push(InspectorField::new(group, name, value));
+                let (editor_kind, enum_variants, editable) = editor_kind_for_field(&field.ty);
+                fields.push(InspectorField {
+                    group: group.to_string(),
+                    name: name.to_string(),
+                    value,
+                    editable,
+                    // The backend routes on the descriptor field NAME, not the
+                    // display name shown in `name` above.
+                    field_key: field.name.clone(),
+                    component: component_name.clone(),
+                    editor_kind: editor_kind.to_string(),
+                    enum_variants,
+                });
             }
         }
         fields
@@ -2221,6 +2279,68 @@ mod tests {
         listener.insert("volume".to_string(), toml::Value::Float(1.0));
         node.components
             .insert("AudioListener".to_string(), toml::Value::Table(listener));
+        node
+    }
+
+    /// A descriptor exercising every editor-kind branch: a bool, an enum, a
+    /// scalar (F32), a vector (Vec3), and an inline-uneditable Array. The enum
+    /// field's `display_name` deliberately differs from its `name` so tests can
+    /// assert the routing key is the field NAME, not the label.
+    fn typed_component_manifest() -> DescriptorManifest {
+        let mut descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.test.TypedSample").unwrap(),
+            "TypedSample",
+            "Typed Sample",
+            ComponentCategory::Custom("test".to_string()),
+            ComponentClassification::authoring(),
+        );
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("enabled", "Enabled", FieldType::Bool));
+        descriptor.fields.push(FieldDescriptor::new(
+            "mode",
+            "Display Mode",
+            FieldType::Enum {
+                variants: vec!["Linear".to_string(), "Smooth".to_string()],
+            },
+        ));
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("gain", "Gain", FieldType::F32));
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("offset", "Offset", FieldType::Vec3));
+        descriptor.fields.push(FieldDescriptor::new(
+            "samples",
+            "Samples",
+            FieldType::Array {
+                element: Box::new(FieldType::F32),
+            },
+        ));
+        let mut manifest = DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        manifest
+    }
+
+    fn typed_component_node(id: &str) -> SceneNode {
+        let mut node = SceneNode::new(id, "Typed", "Node");
+        let mut table = toml::Table::new();
+        table.insert("enabled".to_string(), toml::Value::Boolean(true));
+        table.insert(
+            "mode".to_string(),
+            toml::Value::String("Smooth".to_string()),
+        );
+        table.insert("gain".to_string(), toml::Value::Float(0.5));
+        table.insert(
+            "offset".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Float(1.0),
+                toml::Value::Float(2.0),
+                toml::Value::Float(3.0),
+            ]),
+        );
+        node.components
+            .insert("TypedSample".to_string(), toml::Value::Table(table));
         node
     }
 
@@ -3235,6 +3355,67 @@ mod tests {
             .position(|field| field.group == "Audio Listener")
             .unwrap();
         assert!(first_component >= 6);
+    }
+
+    #[test]
+    fn component_rows_carry_type_appropriate_editor_metadata() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(typed_component_manifest());
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![typed_component_node(&node_id)]);
+        state.select_node(&node_id);
+
+        let fields = state.snapshot().inspector_fields;
+        let row = |label: &str| {
+            fields
+                .iter()
+                .find(|field| field.group == "Typed Sample" && field.name == label)
+                .unwrap_or_else(|| panic!("missing Typed Sample/{label} row"))
+                .clone()
+        };
+
+        let enabled = row("Enabled");
+        assert_eq!(enabled.editor_kind, "bool");
+        assert!(enabled.editable);
+        assert_eq!(enabled.component, "TypedSample");
+        assert_eq!(enabled.field_key, "enabled");
+        assert!(enabled.enum_variants.is_empty());
+
+        let mode = row("Display Mode");
+        assert_eq!(mode.editor_kind, "enum");
+        assert!(mode.editable);
+        assert_eq!(mode.component, "TypedSample");
+        // Routing key is the field NAME even though the display label differs.
+        assert_eq!(mode.field_key, "mode");
+        assert_eq!(mode.enum_variants, vec!["Linear", "Smooth"]);
+        // The displayed value must equal a bare variant so the ComboBox matches.
+        assert_eq!(mode.value, "Smooth");
+
+        let gain = row("Gain");
+        assert_eq!(gain.editor_kind, "text");
+        assert!(gain.editable);
+        assert_eq!(gain.field_key, "gain");
+
+        let offset = row("Offset");
+        assert_eq!(offset.editor_kind, "text");
+        assert!(offset.editable);
+        assert_eq!(offset.field_key, "offset");
+        assert_eq!(offset.value, "1, 2, 3");
+
+        let samples = row("Samples");
+        assert_eq!(samples.editor_kind, "none");
+        assert!(!samples.editable);
+        assert_eq!(samples.field_key, "samples");
+
+        // A Transform row stays text-kind with transform routing (empty component).
+        let position = fields
+            .iter()
+            .find(|field| field.group == "Transform" && field.name == "Position")
+            .expect("missing Transform/Position row");
+        assert_eq!(position.editor_kind, "text");
+        assert!(position.component.is_empty());
+        assert_eq!(position.field_key, "position");
     }
 
     #[test]
