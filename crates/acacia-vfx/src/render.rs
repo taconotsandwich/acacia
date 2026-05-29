@@ -57,7 +57,7 @@
 //! color packing, uv rect, sort order) are unit-tested in
 //! [`crate::instance`] and below.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_app::App;
 use acacia_core::{ComponentTypeId, Entity, Resource};
@@ -472,6 +472,50 @@ impl VfxRenderResources {
             .get_mut(&entity)
             .expect("entry just inserted/confirmed")
     }
+
+    /// Reconcile cached per-emitter draw counts at the end of a prep frame so
+    /// the draw loop never replays a stale instance buffer (ghost particles).
+    ///
+    /// * `live` — emitters that uploaded instances this frame (playing/paused,
+    ///   with particles). Their `count` was just written and is kept as-is.
+    /// * `existing` — emitters whose `ParticleEmitter` still exists in the
+    ///   world this frame (any state).
+    ///
+    /// A cached entry **not** in `live` has its draw count zeroed: the emitter
+    /// stopped or drained to zero particles, so nothing should be drawn for it,
+    /// but its buffer is retained for cheap reuse if it plays again. A cached
+    /// entry **not** in `existing` is dropped entirely: its entity despawned or
+    /// lost its emitter component, so the buffer would otherwise leak forever.
+    fn reconcile_draw_counts(&mut self, live: &HashSet<Entity>, existing: &HashSet<Entity>) {
+        // Drop buffers for emitters that no longer exist (despawned / removed).
+        self.emitter_instances
+            .retain(|entity, _| keep_cache_entry(*entity, existing));
+        // Zero the draw count for surviving emitters that produced no instances
+        // this frame (stopped or drained) so the draw loop skips them.
+        for (entity, entry) in self.emitter_instances.iter_mut() {
+            entry.count = reconciled_draw_count(*entity, entry.count, live);
+        }
+    }
+}
+
+/// Whether a cached emitter entry should be retained: keep it iff its emitter
+/// still exists in the world. Despawned / component-removed emitters are
+/// dropped so their GPU buffers do not leak. Factored out (pure, no GPU) so the
+/// reconcile decision is unit-testable without a device.
+fn keep_cache_entry(entity: Entity, existing: &HashSet<Entity>) -> bool {
+    existing.contains(&entity)
+}
+
+/// The draw count a surviving cached entry should carry after reconcile: its
+/// freshly-uploaded `current` count if the emitter produced instances this
+/// frame (`live`), otherwise `0` so the draw loop skips its stale buffer.
+/// Factored out (pure, no GPU) so the reconcile decision is unit-testable.
+fn reconciled_draw_count(entity: Entity, current: u32, live: &HashSet<Entity>) -> u32 {
+    if live.contains(&entity) {
+        current
+    } else {
+        0
+    }
 }
 
 /// Create a 1x1 white texture + a bind group for it (the default particle
@@ -852,6 +896,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         instances: Vec<ParticleInstance3D>,
     }
     let mut uploads: Vec<Upload> = Vec::new();
+    // Every CPU emitter that still exists this frame (any state). Used to drop
+    // cache entries for despawned / component-removed emitters so their GPU
+    // buffers don't leak.
+    let mut existing: HashSet<Entity> = HashSet::new();
+    // Emitters that produced instances this frame (the only ones that should
+    // be drawn). Everything cached but absent here gets its draw count zeroed.
+    let mut live: HashSet<Entity> = HashSet::new();
 
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
     for table in world.archetypes().tables_iter() {
@@ -865,6 +916,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             if emitter.backend != ParticleBackend::Cpu {
                 continue;
             }
+            // The emitter exists (it's a CPU emitter we track), so it must not
+            // be dropped from the cache even if it has nothing to draw.
+            existing.insert(entity);
             if emitter.state() == EmitterState::Stopped {
                 continue;
             }
@@ -887,6 +941,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 .max(emitter.max_particles)
                 .max(instances.len() as u32);
 
+            live.insert(entity);
             uploads.push(Upload {
                 entity,
                 max_particles,
@@ -895,14 +950,19 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         }
     }
 
-    if uploads.is_empty() {
-        return;
-    }
-
-    // Upload phase: take the resources out, write buffers, put them back.
+    // Upload phase: take the resources out, write buffers, reconcile stale
+    // draw counts, put them back. We must run even when `uploads` is empty:
+    // an emitter that just stopped or drained this frame leaves a non-zero
+    // cached count whose buffer the draw loop would otherwise replay forever
+    // (ghost particles). Skip only when there is genuinely nothing cached and
+    // nothing to upload.
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");
+    if uploads.is_empty() && resources.emitter_instances.is_empty() {
+        world.insert_resource(resources);
+        return;
+    }
     {
         let gpu = world
             .get_resource::<GpuDevice>()
@@ -915,6 +975,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             entry.count = up.instances.len() as u32;
         }
     }
+    // Zero draw counts for stopped/drained emitters and drop entries for
+    // emitters that no longer exist, so the draw loop only ever issues draws
+    // for buffers uploaded this frame.
+    resources.reconcile_draw_counts(&live, &existing);
     world.insert_resource(resources);
 }
 
@@ -1224,6 +1288,52 @@ mod tests {
         let mut world = World::new();
         // No VfxRenderResources, no GpuDevice: must not panic.
         prepare_vfx_instances_system(&mut world);
+    }
+
+    #[test]
+    fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
+        // The crux of the ghost-particle fix: an emitter that had N instances
+        // last frame and produces none this frame (stopped or drained to zero
+        // particles) must end up with a draw count of 0 so the billboard loop
+        // does not replay its stale buffer. `reconciled_draw_count` is the
+        // per-emitter decision the prep system applies to each cached entry.
+        let drained = Entity::new(1, 0);
+        let mut existing = HashSet::new();
+        existing.insert(drained);
+        // Not live this frame (no upload) -> count forced to 0 even though the
+        // cached buffer still holds last frame's N instances.
+        let live: HashSet<Entity> = HashSet::new();
+        assert_eq!(
+            reconciled_draw_count(drained, 64, &live),
+            0,
+            "a stopped/drained emitter must draw nothing"
+        );
+        // It still exists, so its buffer is retained for cheap reuse.
+        assert!(
+            keep_cache_entry(drained, &existing),
+            "an existing emitter's buffer is retained for reuse"
+        );
+    }
+
+    #[test]
+    fn live_emitter_keeps_its_uploaded_count() {
+        // An emitter that uploaded instances this frame keeps its fresh count.
+        let live_e = Entity::new(2, 0);
+        let mut live = HashSet::new();
+        live.insert(live_e);
+        assert_eq!(reconciled_draw_count(live_e, 32, &live), 32);
+    }
+
+    #[test]
+    fn despawned_emitter_cache_entry_is_dropped() {
+        // An emitter whose entity despawned / lost its component is no longer
+        // in `existing`, so its cache entry is dropped (buffer freed, no leak).
+        let gone = Entity::new(3, 0);
+        let existing: HashSet<Entity> = HashSet::new();
+        assert!(
+            !keep_cache_entry(gone, &existing),
+            "a despawned emitter's cache entry must be dropped"
+        );
     }
 
     #[test]
