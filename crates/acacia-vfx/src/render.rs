@@ -137,7 +137,7 @@ impl Resource for VfxBillboardTarget {}
 /// attachment and uses `hdr_format`. Mirrors the format selection in
 /// `acacia_sprite`'s render feature + lazy-init so the cached pipeline always
 /// matches the attachment it draws into.
-fn billboard_color_format(world: &World, target: &str) -> wgpu::TextureFormat {
+pub(crate) fn billboard_color_format(world: &World, target: &str) -> wgpu::TextureFormat {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .copied()
@@ -217,7 +217,7 @@ pub const UNIT_QUAD_VERTICES: [VfxQuadVertex; 4] = [
 /// Six indices for two triangles covering the unit quad.
 pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
-fn quad_vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
+pub(crate) fn quad_vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
     const ATTRS: &[wgpu::VertexAttribute] = &[
         wgpu::VertexAttribute {
             format: wgpu::VertexFormat::Float32x2,
@@ -678,6 +678,26 @@ impl VfxViewBuffer {
             }],
         });
         Self { buffer, bind_group }
+    }
+
+    /// The underlying view-uniform GPU buffer (view-projection + camera basis,
+    /// rewritten each frame by [`prepare_vfx_view_uniform_system`]). Exposed so
+    /// the GPU indirect particle feature
+    /// ([`crate::render_gpu::VfxGpuRenderFeature`]) can bind the SAME buffer at
+    /// its own `@group(0)`, guaranteeing CPU and GPU billboards share one camera
+    /// basis (one buffer, written once per frame).
+    pub fn buffer(&self) -> &wgpu::Buffer {
+        &self.buffer
+    }
+
+    /// The `@group(0)` bind group over the shared view uniform. The GPU indirect
+    /// particle feature ([`crate::render_gpu::VfxGpuRenderFeature`]) binds this
+    /// SAME bind group at draw time: its GPU billboard pipeline's `@group(0)`
+    /// layout is byte-identical to the CPU billboard's, so the two backends share
+    /// one camera buffer + bind group (written once per frame) and face the
+    /// camera identically.
+    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
+        &self.bind_group
     }
 }
 

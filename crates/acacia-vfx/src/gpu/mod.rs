@@ -379,6 +379,13 @@ impl GpuParticleState {
     pub fn emitter_buffers(&self, entity: Entity) -> Option<&ParticleGpuBuffers> {
         self.emitters.get(&entity)
     }
+
+    /// Iterate every GPU emitter's `(entity, buffers)`. Used by the indirect
+    /// render feature to issue one `draw_indexed_indirect` per emitter from its
+    /// GPU-written `indirect_args` + compacted `alive_indices`.
+    pub fn iter_emitters(&self) -> impl Iterator<Item = (Entity, &ParticleGpuBuffers)> {
+        self.emitters.iter().map(|(&e, b)| (e, b))
+    }
 }
 
 #[cfg(test)]

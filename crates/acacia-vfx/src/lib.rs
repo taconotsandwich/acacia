@@ -56,7 +56,7 @@ pub use render::{
     VfxBillboardFeature, VfxBillboardTarget, VfxRenderResources, VFX_COLOR_TARGET,
     VFX_HDR_COLOR_TARGET,
 };
-pub use render_gpu::{VfxGpuPipelines, VfxGpuRenderFeature};
+pub use render_gpu::{VfxGpuBillboardPipeline, VfxGpuPipelines, VfxGpuRenderFeature};
 pub use rng::Rng;
 pub use shape::{EmitterShape2D, EmitterShape3D, MeshSampleData};
 pub use simulate::{
