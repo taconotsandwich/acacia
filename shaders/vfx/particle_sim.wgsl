@@ -22,6 +22,14 @@
 
 @group(0) @binding(0) var<uniform> params: SimParams;
 @group(0) @binding(1) var<storage, read_write> particles: array<Particle>;
+// Baked over-lifetime curve/gradient LUTs (color/size/rotation/force/velocity).
+// A DEDICATED UNIFORM — uniforms do NOT count against the downlevel
+// maxStorageBuffersPerShaderStage = 4 cap (this pass already binds one storage
+// buffer; the budget stays well clear). Always bound (a zeroed dummy when the
+// emitter has no over-lifetime modifier) so the bind-group LAYOUT is uniform
+// across variants; only the active modifiers' tables are ever sampled, inside
+// their `#ifdef MOD_*` blocks.
+@group(0) @binding(2) var<uniform> luts: OverLifetimeLuts;
 
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -49,7 +57,20 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         p.velocity = p.velocity + params.gravity * dt;
     #endif
 
+    #ifdef MOD_FORCE_OVER_LIFETIME
+        // Acceleration sampled over normalized lifetime: vel += curve(t) * dt
+        // (CPU `Modifier::ForceOverLifetime`). The baked LUT stores xyz per tap.
+        p.velocity = p.velocity + sample_lut_vec4(luts.force, life_t).xyz * dt;
+    #endif
+
     // --- 2. Velocity shaping ---
+    #ifdef MOD_VELOCITY_OVER_LIFETIME
+        // Velocity OFFSET sampled over normalized lifetime: vel += curve(t)
+        // (CPU `Modifier::VelocityOverLifetime`; NOT scaled by dt). Ordered before
+        // Noise to match the CPU modifier enum order.
+        p.velocity = p.velocity + sample_lut_vec4(luts.velocity, life_t).xyz;
+    #endif
+
     #ifdef MOD_NOISE
         let sample = p.position * params.noise_frequency
             + vec3<f32>(params.elapsed * params.noise_scroll);
@@ -78,17 +99,21 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     // --- 3. Visual properties ---
     #ifdef MOD_COLOR_OVER_LIFETIME
-        // Two-stop white->fade ramp stand-in; full gradient upload is a seam.
-        p.color = vec4<f32>(1.0, 1.0, 1.0, 1.0 - life_t);
+        // Per-particle color = gradient(t) (CPU `Modifier::ColorOverLifetime`),
+        // sampled from the baked RGBA LUT.
+        p.color = sample_lut_vec4(luts.color, life_t);
     #endif
 
     #ifdef MOD_SIZE_OVER_LIFETIME
-        // Simple grow-then-shrink stand-in; full curve upload is a seam.
-        p.size = 1.0 - abs(life_t - 0.5) * 2.0 * 0.5;
+        // Per-particle size = curve(t) (CPU `Modifier::SizeOverLifetime`).
+        p.size = sample_lut_scalar(luts.size, life_t);
     #endif
 
     #ifdef MOD_ROTATION_OVER_LIFETIME
-        p.rotation = p.rotation + dt;
+        // ABSOLUTE rotation = curve(t) (CPU `Modifier::RotationOverLifetime` SETS
+        // the angle, it does NOT integrate an angular velocity). This replaces the
+        // old `rotation += dt` integrate-style stand-in.
+        p.rotation = sample_lut_scalar(luts.rotation, life_t);
     #endif
 
     // Integrate position with the post-modifier velocity (semi-implicit Euler,

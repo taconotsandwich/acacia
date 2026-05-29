@@ -49,8 +49,9 @@ use crate::effect::{EmitterShapeDesc, ParticleEffect};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::gpu::variant::WORKGROUP_SIZE;
 use crate::gpu::{
-    dispatch_size, GpuParticleState, ParticleVariantKey, SimParams, PARTICLE_COMMON_PATH,
-    PARTICLE_COMMON_SRC, PARTICLE_COMPACT_SRC, PARTICLE_SIM_SRC, PARTICLE_SPAWN_SRC,
+    dispatch_size, GpuParticleState, OverLifetimeLuts, ParticleVariantKey, SimParams,
+    PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC, PARTICLE_COMPACT_SRC, PARTICLE_SIM_SRC,
+    PARTICLE_SPAWN_SRC,
 };
 use crate::render::{
     billboard_color_format, quad_vertex_buffer_layout, VfxBillboardTarget, VfxViewBuffer,
@@ -221,6 +222,7 @@ impl VfxGpuPipelines {
         buffers: &crate::gpu::ParticleGpuBuffers,
         params_buffer: &wgpu::Buffer,
         mesh_triangles: &wgpu::Buffer,
+        luts_buffer: &wgpu::Buffer,
         sim_pipeline: &wgpu::ComputePipeline,
         spawn_count: u32,
         capacity: u32,
@@ -246,7 +248,11 @@ impl VfxGpuPipelines {
         let sim_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("acacia.vfx.gpu.sim_bg"),
             layout: &self.sim_layout,
-            entries: &[bind(0, params_buffer), bind(1, &particle_buffer)],
+            entries: &[
+                bind(0, params_buffer),
+                bind(1, &particle_buffer),
+                bind(2, luts_buffer),
+            ],
         });
         let compact_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("acacia.vfx.gpu.compact_bg"),
@@ -390,11 +396,17 @@ fn spawn_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 }
 
 fn sim_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    // The over-lifetime LUTs (binding 2) are a UNIFORM, so they do NOT count
+    // against the downlevel maxStorageBuffersPerShaderStage = 4 cap (only
+    // `particles` at binding 1 is storage here). Always present so the layout is
+    // uniform across sim variants; a zeroed dummy LUT is bound for emitters with
+    // no over-lifetime modifier (the kernel never samples it then).
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("acacia.vfx.gpu.sim_bgl"),
         entries: &[
             uniform_entry(0),        // params
             storage_entry(1, false), // particles
+            uniform_entry(2),        // over-lifetime LUTs
         ],
     })
 }
@@ -747,6 +759,21 @@ fn dispatch_emitter(
     gpu.queue()
         .write_buffer(&params_buffer, 0, bytemuck::bytes_of(&params));
 
+    // Bake the effect's over-lifetime curves/gradients into the LUT uniform and
+    // upload it. Curves are per-effect, so this is a per-emitter buffer; the sim
+    // pass samples only the active modifiers' tables (the rest stay zeroed and are
+    // never read). A uniform (not storage) keeps the sim pass within the 4-storage
+    // downlevel cap.
+    let luts = OverLifetimeLuts::from_effect(&step.effect);
+    let luts_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("acacia.vfx.gpu.sim_luts"),
+        size: std::mem::size_of::<OverLifetimeLuts>() as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue()
+        .write_buffer(&luts_buffer, 0, bytemuck::bytes_of(&luts));
+
     let Some(sim_pipeline) = pipelines.sim_pipelines.get(&step.variant) else {
         return;
     };
@@ -760,6 +787,7 @@ fn dispatch_emitter(
         buffers,
         &params_buffer,
         &mesh_buffer,
+        &luts_buffer,
         sim_pipeline,
         params.spawn_count,
         capacity,

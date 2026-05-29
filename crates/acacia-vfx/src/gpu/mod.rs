@@ -345,6 +345,127 @@ impl SimParams {
 }
 
 // ---------------------------------------------------------------------------
+// Over-lifetime modifier LUTs (dedicated uniform; std140)
+// ---------------------------------------------------------------------------
+
+/// Number of taps each over-lifetime curve/gradient is baked into. Sampling in
+/// the sim shader reconstructs the curve by `mix()`ing between the two taps
+/// bracketing `life_t = age / lifetime`. 16 taps reproduces the CPU
+/// [`Curve::sample`](crate::curve::Curve::sample) /
+/// [`Gradient::sample`](crate::curve::Gradient::sample) within LUT tolerance.
+pub const LUT_TAPS: usize = 16;
+
+/// Baked over-lifetime curve/gradient lookup tables, uploaded in a DEDICATED
+/// **uniform** buffer bound at the sim pass's `@group(0) @binding(2)`.
+///
+/// A uniform (not a storage buffer) is used deliberately: the compute pass is at
+/// the downlevel `maxStorageBuffersPerShaderStage = 4` cap, and uniforms do not
+/// count against it. The layout is std140 and must match `struct OverLifetimeLuts`
+/// in `shaders/vfx/particle_common.wgsl` byte-for-byte.
+///
+/// Each active curve/gradient is baked CPU-side into `LUT_TAPS` evenly-spaced
+/// samples over normalized lifetime `[0, 1]`:
+///
+/// - `color` (a `Gradient<Vec4>`) and the `force` / `velocity` `Curve<Vec3>`s are
+///   one `vec4` per tap (color uses RGBA; force/velocity use `xyz`, `w` unused) —
+///   `array<vec4<f32>, 16>`.
+/// - The SCALAR curves `size` and `rotation` are packed 4 taps per `vec4`
+///   (`array<vec4<f32>, 4>`) to avoid std140's 16-byte-per-scalar waste an
+///   `array<f32, 16>` would incur.
+///
+/// Inactive modifiers leave their table zeroed; the sim shader only samples a
+/// table inside that modifier's `MOD_*`-gated block, so the zeros are never read.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct OverLifetimeLuts {
+    /// Color-over-lifetime gradient, RGBA per tap. Offset 0 (256 bytes).
+    pub color: [[f32; 4]; LUT_TAPS],
+    /// Force-over-lifetime acceleration curve, `xyz` per tap. Offset 256.
+    pub force: [[f32; 4]; LUT_TAPS],
+    /// Velocity-over-lifetime offset curve, `xyz` per tap. Offset 512.
+    pub velocity: [[f32; 4]; LUT_TAPS],
+    /// Size-over-lifetime scalar curve, 4 taps per `vec4`. Offset 768 (64 bytes).
+    pub size: [[f32; 4]; LUT_TAPS / 4],
+    /// Rotation-over-lifetime scalar curve (radians), 4 taps per `vec4`.
+    /// Offset 832 (64 bytes).
+    pub rotation: [[f32; 4]; LUT_TAPS / 4],
+}
+
+impl Default for OverLifetimeLuts {
+    fn default() -> Self {
+        Self {
+            color: [[0.0; 4]; LUT_TAPS],
+            force: [[0.0; 4]; LUT_TAPS],
+            velocity: [[0.0; 4]; LUT_TAPS],
+            size: [[0.0; 4]; LUT_TAPS / 4],
+            rotation: [[0.0; 4]; LUT_TAPS / 4],
+        }
+    }
+}
+
+const _: () = assert!(
+    std::mem::size_of::<OverLifetimeLuts>() == 896,
+    "OverLifetimeLuts must be 896 bytes to match the WGSL std140 layout \
+     (3 * array<vec4,16> + 2 * array<vec4,4>)"
+);
+
+/// Normalized lifetime of tap `i` of a `LUT_TAPS`-tap table: `i / (LUT_TAPS - 1)`,
+/// so tap 0 is `t = 0` and the last tap is `t = 1`.
+#[inline]
+fn lut_tap_t(i: usize) -> f32 {
+    i as f32 / (LUT_TAPS - 1) as f32
+}
+
+impl OverLifetimeLuts {
+    /// Bake the over-lifetime LUTs for `effect`'s modifiers.
+    ///
+    /// Walks the effect's `ModifierDesc` list and, for each over-lifetime
+    /// modifier, samples its curve/gradient at the `LUT_TAPS` evenly-spaced taps.
+    /// Modifiers absent from the effect leave their table zeroed (never sampled by
+    /// the shader). Multiple modifiers of the same kind: the last one wins (the
+    /// sim shader has a single block per kind), mirroring how a single GPU block
+    /// reads one table. The projected runtime modifier list is used so the bake
+    /// goes through the same `Curve`/`Gradient` the CPU samples.
+    pub fn from_effect(effect: &crate::effect::ParticleEffect) -> Self {
+        use crate::effect::ModifierDesc;
+        let mut luts = Self::default();
+        for m in &effect.modifiers {
+            match m {
+                ModifierDesc::ColorOverLifetime { gradient } => {
+                    for (i, slot) in luts.color.iter_mut().enumerate() {
+                        *slot = gradient.sample(lut_tap_t(i)).to_array();
+                    }
+                }
+                ModifierDesc::ForceOverLifetime { curve } => {
+                    for (i, slot) in luts.force.iter_mut().enumerate() {
+                        let v = curve.sample(lut_tap_t(i));
+                        *slot = [v.x, v.y, v.z, 0.0];
+                    }
+                }
+                ModifierDesc::VelocityOverLifetime { curve } => {
+                    for (i, slot) in luts.velocity.iter_mut().enumerate() {
+                        let v = curve.sample(lut_tap_t(i));
+                        *slot = [v.x, v.y, v.z, 0.0];
+                    }
+                }
+                ModifierDesc::SizeOverLifetime { curve } => {
+                    for i in 0..LUT_TAPS {
+                        luts.size[i / 4][i % 4] = curve.sample(lut_tap_t(i));
+                    }
+                }
+                ModifierDesc::RotationOverLifetime { curve } => {
+                    for i in 0..LUT_TAPS {
+                        luts.rotation[i / 4][i % 4] = curve.sample(lut_tap_t(i));
+                    }
+                }
+                _ => {}
+            }
+        }
+        luts
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Per-emitter GPU state registry (resource)
 // ---------------------------------------------------------------------------
 
@@ -906,6 +1027,53 @@ mod tests {
         assert_eq!(offset_of("_pad_start_0"), 168);
     }
 
+    /// The WGSL `OverLifetimeLuts` uniform layout MUST stay byte-identical to the
+    /// Rust [`OverLifetimeLuts`] struct: a divergence corrupts every LUT sample
+    /// (wrong over-lifetime color/size/force/...). naga reports the std140 offsets
+    /// it computes for the shared shader; assert the total size and each array
+    /// member offset the Rust `#[repr(C)]` layout pins.
+    #[test]
+    fn wgsl_over_lifetime_luts_layout_matches_rust() {
+        let module =
+            naga::front::wgsl::parse_str(PARTICLE_COMMON_SRC).expect("particle_common.wgsl parses");
+        let mut layouter = naga::proc::Layouter::default();
+        layouter
+            .update(module.to_ctx())
+            .expect("layout particle_common.wgsl");
+
+        let (handle, ty) = module
+            .types
+            .iter()
+            .find(|(_, t)| t.name.as_deref() == Some("OverLifetimeLuts"))
+            .expect("OverLifetimeLuts struct present in WGSL");
+
+        let layout = layouter[handle];
+        assert_eq!(
+            layout.size as usize,
+            std::mem::size_of::<OverLifetimeLuts>(),
+            "WGSL OverLifetimeLuts size must equal the Rust struct size"
+        );
+        assert_eq!(layout.size, 896, "WGSL OverLifetimeLuts must be 896 bytes");
+
+        let naga::TypeInner::Struct { members, .. } = &ty.inner else {
+            panic!("OverLifetimeLuts must be a struct");
+        };
+        let offset_of = |name: &str| {
+            members
+                .iter()
+                .find(|m| m.name.as_deref() == Some(name))
+                .unwrap_or_else(|| panic!("WGSL OverLifetimeLuts missing field {name}"))
+                .offset
+        };
+        // Three vec4-per-tap tables (256 bytes each), then two scalar tables
+        // packed 4-taps-per-vec4 (64 bytes each).
+        assert_eq!(offset_of("color"), 0);
+        assert_eq!(offset_of("force"), 256);
+        assert_eq!(offset_of("velocity"), 512);
+        assert_eq!(offset_of("size"), 768);
+        assert_eq!(offset_of("rotation"), 832);
+    }
+
     #[test]
     fn wgsl_compact_kernel_parses() {
         parse_kernel(
@@ -927,6 +1095,8 @@ mod tests {
         // parses, each individual block does too.
         let defines: BTreeSet<String> = [
             variant::MOD_GRAVITY,
+            variant::MOD_FORCE_OVER_LIFETIME,
+            variant::MOD_VELOCITY_OVER_LIFETIME,
             variant::MOD_DRAG,
             variant::MOD_NOISE,
             variant::MOD_LIMIT_VELOCITY,

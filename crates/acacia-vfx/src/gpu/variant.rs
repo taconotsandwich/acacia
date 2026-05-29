@@ -14,6 +14,10 @@ use crate::effect::{InheritModeDesc, ModifierDesc};
 
 /// `#ifdef` symbol enabling the gravity / constant-acceleration block.
 pub const MOD_GRAVITY: &str = "MOD_GRAVITY";
+/// `#ifdef` symbol enabling the force-over-lifetime block (`vel += curve(t)*dt`).
+pub const MOD_FORCE_OVER_LIFETIME: &str = "MOD_FORCE_OVER_LIFETIME";
+/// `#ifdef` symbol enabling the velocity-over-lifetime block (`vel += curve(t)`).
+pub const MOD_VELOCITY_OVER_LIFETIME: &str = "MOD_VELOCITY_OVER_LIFETIME";
 /// `#ifdef` symbol enabling the linear-drag block.
 pub const MOD_DRAG: &str = "MOD_DRAG";
 /// `#ifdef` symbol enabling the curl-noise turbulence block.
@@ -33,13 +37,19 @@ pub const MOD_ROTATION_OVER_LIFETIME: &str = "MOD_ROTATION_OVER_LIFETIME";
 /// `None` for modifiers the GPU sim does not implement as a per-particle block
 /// (these are CPU-side or spawn-time concerns):
 ///
-/// - `ForceOverLifetime` / `VelocityOverLifetime`: need curve uploads (seam).
 /// - `InheritVelocity { Initial }`: applied at spawn, not per-frame.
 /// - `TextureSheetAnimation`: a render-time UV concern.
 /// - `SubEmitterTrigger`: CPU-coordinated (spec §10 keeps sub-emitters on CPU).
+///
+/// `ForceOverLifetime` / `VelocityOverLifetime` / `ColorOverLifetime` /
+/// `SizeOverLifetime` / `RotationOverLifetime` map to gated blocks that sample a
+/// baked curve/gradient LUT uniform (see
+/// [`OverLifetimeLuts`](crate::gpu::OverLifetimeLuts)).
 fn modifier_define(m: &ModifierDesc) -> Option<&'static str> {
     match m {
         ModifierDesc::Gravity { .. } => Some(MOD_GRAVITY),
+        ModifierDesc::ForceOverLifetime { .. } => Some(MOD_FORCE_OVER_LIFETIME),
+        ModifierDesc::VelocityOverLifetime { .. } => Some(MOD_VELOCITY_OVER_LIFETIME),
         ModifierDesc::LinearDrag { .. } => Some(MOD_DRAG),
         ModifierDesc::Noise { .. } => Some(MOD_NOISE),
         ModifierDesc::LimitVelocity { .. } => Some(MOD_LIMIT_VELOCITY),
@@ -52,10 +62,7 @@ fn modifier_define(m: &ModifierDesc) -> Option<&'static str> {
         ModifierDesc::SizeOverLifetime { .. } => Some(MOD_SIZE_OVER_LIFETIME),
         ModifierDesc::RotationOverLifetime { .. } => Some(MOD_ROTATION_OVER_LIFETIME),
         // No per-particle GPU sim block.
-        ModifierDesc::ForceOverLifetime { .. }
-        | ModifierDesc::VelocityOverLifetime { .. }
-        | ModifierDesc::TextureSheetAnimation { .. }
-        | ModifierDesc::SubEmitterTrigger { .. } => None,
+        ModifierDesc::TextureSheetAnimation { .. } | ModifierDesc::SubEmitterTrigger { .. } => None,
     }
 }
 
@@ -211,13 +218,9 @@ mod tests {
 
     #[test]
     fn non_gpu_modifiers_contribute_no_define() {
+        // TextureSheetAnimation (render-time UV) and SubEmitterTrigger
+        // (CPU-coordinated) have no per-particle GPU sim block.
         let key = ParticleVariantKey::from_modifiers(&[
-            ModifierDesc::ForceOverLifetime {
-                curve: Curve::constant(Vec3::ZERO),
-            },
-            ModifierDesc::VelocityOverLifetime {
-                curve: Curve::constant(Vec3::ZERO),
-            },
             ModifierDesc::TextureSheetAnimation {
                 grid: UVec2::new(2, 2),
                 frame_curve: Curve::constant(0.0),
@@ -228,6 +231,23 @@ mod tests {
             },
         ]);
         assert!(key.is_base(), "none of these map to a GPU sim block");
+    }
+
+    #[test]
+    fn force_and_velocity_over_lifetime_map_to_lut_blocks() {
+        // Force/Velocity-over-lifetime are now GPU sim blocks (sampling a baked
+        // curve LUT uniform), no longer unmapped.
+        let key = ParticleVariantKey::from_modifiers(&[
+            ModifierDesc::ForceOverLifetime {
+                curve: Curve::constant(Vec3::Y),
+            },
+            ModifierDesc::VelocityOverLifetime {
+                curve: Curve::constant(Vec3::X),
+            },
+        ]);
+        assert_eq!(key.defines().len(), 2);
+        assert!(key.defines().contains(MOD_FORCE_OVER_LIFETIME));
+        assert!(key.defines().contains(MOD_VELOCITY_OVER_LIFETIME));
     }
 
     #[test]

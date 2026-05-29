@@ -115,6 +115,58 @@ struct SimParams {
     _pad_start_1: u32,
 };
 
+// Baked over-lifetime curve/gradient lookup tables (spec §10 `sample_gradient` /
+// `sample_curve`). Uploaded in a DEDICATED UNIFORM buffer (bound by the sim pass
+// at @group(0) @binding(2)) — NOT a storage buffer, so it does not count against
+// the downlevel maxStorageBuffersPerShaderStage = 4 cap. Must match
+// `OverLifetimeLuts` in `gpu/mod.rs` byte-for-byte (std140, 896 bytes).
+//
+// Each active curve/gradient is baked CPU-side to 16 evenly-spaced taps over
+// normalized lifetime [0, 1]. Color + the Vec3 force/velocity curves are one
+// vec4 per tap (color = RGBA; force/velocity = xyz, w unused). The SCALAR size
+// and rotation curves are packed 4 taps per vec4 (`array<vec4<f32>, 4>`) to avoid
+// std140's 16-byte-per-scalar waste an `array<f32, 16>` would incur. Sample with
+// `sample_lut_*` below; inactive tables are zeroed and never read.
+struct OverLifetimeLuts {
+    color: array<vec4<f32>, 16>,    // offset 0
+    force: array<vec4<f32>, 16>,    // offset 256 (xyz = acceleration)
+    velocity: array<vec4<f32>, 16>, // offset 512 (xyz = velocity offset)
+    size: array<vec4<f32>, 4>,      // offset 768 (16 taps, 4 per vec4)
+    rotation: array<vec4<f32>, 4>,  // offset 832 (16 taps, 4 per vec4)
+};
+
+// Number of taps per baked LUT (matches `LUT_TAPS` in gpu/mod.rs).
+const LUT_TAPS: u32 = 16u;
+// f32 index of the last tap (for scaling `life_t` into [0, LUT_TAPS-1]).
+const LUT_LAST_F: f32 = 15.0;
+
+// Fractional tap coordinate for `life_t` in [0, 1]: `life_t * (LUT_TAPS - 1)`,
+// returning `(lo_index, hi_index, frac)` for a `mix()` between the bracketing
+// taps. `life_t` is assumed already clamped to [0, 1] by the caller.
+fn lut_coord(life_t: f32) -> vec3<f32> {
+    let f = clamp(life_t, 0.0, 1.0) * LUT_LAST_F;
+    let lo = floor(f);
+    let hi = min(lo + 1.0, LUT_LAST_F);
+    return vec3<f32>(lo, hi, f - lo);
+}
+
+// Sample a `vec4`-per-tap LUT (color / force / velocity) at `life_t`.
+fn sample_lut_vec4(lut: array<vec4<f32>, 16>, life_t: f32) -> vec4<f32> {
+    let c = lut_coord(life_t);
+    return mix(lut[u32(c.x)], lut[u32(c.y)], c.z);
+}
+
+// Read tap `i` (0..15) of a scalar LUT packed 4 taps per vec4.
+fn scalar_tap(lut: array<vec4<f32>, 4>, i: u32) -> f32 {
+    return lut[i / 4u][i % 4u];
+}
+
+// Sample a scalar LUT (size / rotation), packed 4 taps per vec4, at `life_t`.
+fn sample_lut_scalar(lut: array<vec4<f32>, 4>, life_t: f32) -> f32 {
+    let c = lut_coord(life_t);
+    return mix(scalar_tap(lut, u32(c.x)), scalar_tap(lut, u32(c.y)), c.z);
+}
+
 // Hash-based RNG (matches the spirit of the CPU `rng` module: deterministic,
 // finite). A 32-bit avalanche finalizer turns a counter into a well-mixed u32.
 fn hash_u32(x_in: u32) -> u32 {

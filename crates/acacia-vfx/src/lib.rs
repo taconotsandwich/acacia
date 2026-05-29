@@ -38,7 +38,8 @@ pub use events::{
 };
 pub use gpu::{
     dispatch_size, AdmissionDecision, BudgetState, BufferPool, GpuParticleState, MeshGpuBuffer,
-    ParticleGpu, ParticleGpuBuffers, ParticleVariantKey, ShapeKind, SimParams, WORKGROUP_SIZE,
+    OverLifetimeLuts, ParticleGpu, ParticleGpuBuffers, ParticleVariantKey, ShapeKind, SimParams,
+    LUT_TAPS, WORKGROUP_SIZE,
 };
 pub use instance::{
     build_instances, pack_color, uv_rect_for_frame, ParticleInstance3D, DEFAULT_PARTICLE_COLOR,
