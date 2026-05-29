@@ -37,8 +37,7 @@ use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform, Phase};
 use acacia_gpu::GpuDevice;
-use acacia_loader::{AssetServer, HandleState};
-use acacia_mesh::Mesh;
+use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
@@ -452,10 +451,10 @@ fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
 /// [`AssetServer`] and build its [`MeshSampleData`], returning `(mesh_id, data)`.
 ///
 /// Returns `None` for any non-`MeshSurface` shape, or when the mesh id is nil /
-/// unknown / still loading / yields no usable triangles. Mirrors [`resolve_effect`]
-/// (prefer an existing handle, else kick off a load that resolves on a later
-/// frame) so a freshly-referenced mesh starts loading and the emitter samples the
-/// Point fallback until it is ready (CPU `MeshSurface`-without-data parity).
+/// unknown / still loading / yields no usable triangles. Delegates the actual
+/// resolve + build to the shared [`crate::shape::resolve_mesh_sample_data`] so the
+/// GPU prepare path and the CPU simulate path resolve the same mesh identically
+/// (and take the same Point fallback until it loads — CPU/GPU parity).
 fn resolve_mesh_sample_data(
     world: &World,
     effect: &ParticleEffect,
@@ -464,20 +463,8 @@ fn resolve_mesh_sample_data(
         return None;
     };
     let id = mesh.id();
-    if id == AssetId::NIL {
-        return None;
-    }
     let server = world.get_resource::<AssetServer>()?;
-    let handle = server.get_handle::<Mesh>(id).or_else(|| {
-        server
-            .has_catalog_entry(id)
-            .then(|| server.load::<Mesh>(id))
-    })?;
-    if handle.state() != HandleState::Loaded {
-        return None;
-    }
-    let mesh_asset = handle.get()?;
-    MeshSampleData::from_mesh(&mesh_asset).map(|data| (id, data))
+    crate::shape::resolve_mesh_sample_data(server, id).map(|data| (id, data))
 }
 
 // ---------------------------------------------------------------------------

@@ -84,6 +84,18 @@ impl Plugin for VfxPlugin {
             app.add_resource(VfxBudget::default());
         }
 
+        // Per-mesh cache of built MeshSurface sampling data, consulted by the 3D
+        // simulate system so a mesh's triangle/area-CDF data is built once per
+        // unique mesh and reused every frame (the CPU analogue of the GPU
+        // per-mesh triangle-buffer cache in GpuParticleState).
+        if app
+            .world
+            .get_resource::<crate::shape::MeshSampleDataCache>()
+            .is_none()
+        {
+            app.add_resource(crate::shape::MeshSampleDataCache::new());
+        }
+
         // Death events flow through the engine event bus.
         app.add_event::<ParticleDeathEvent>();
 

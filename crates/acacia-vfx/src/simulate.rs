@@ -402,20 +402,30 @@ pub(crate) fn elapsed_to_stream(elapsed: f32) -> u64 {
 
 /// Build a `(local_pos, dir)` sampler for a concrete 3D shape.
 ///
-/// Mesh-surface shapes need precomputed [`MeshSampleData`](crate::shape::MeshSampleData);
-/// resolving meshes is a later unit, so `MeshSurface` samples with `None` here
-/// and falls back to point behavior (documented on the shape). The closure
-/// owns the shape so it has no borrow tie to the emitter.
-pub fn sample_shape_3d(
+/// `mesh` supplies the precomputed [`MeshSampleData`](crate::shape::MeshSampleData)
+/// for an [`EmitterShape3D::MeshSurface`](crate::shape::EmitterShape3D::MeshSurface)
+/// emitter — resolved + cached from the [`AssetServer`] by
+/// [`particle_simulate_3d`] (the GPU prepare path resolves it the same way). When
+/// the mesh is `None` (a non-mesh shape, or a mesh that has not finished loading),
+/// `MeshSurface` falls back to point behavior (origin + random unit-sphere
+/// direction), exactly like the GPU's `mesh_triangle_count == 0` path. The closure
+/// borrows the mesh data, which outlives the single `simulate_emitter` call it is
+/// consumed in, so it still has no borrow tie to the emitter itself.
+pub fn sample_shape_3d<'m>(
     shape: crate::shape::EmitterShape3D,
-) -> impl FnMut(&mut Rng) -> (Vec3, Vec3) {
-    move |rng| shape.sample(rng, None)
+    mesh: Option<&'m crate::shape::MeshSampleData>,
+) -> impl FnMut(&mut Rng) -> (Vec3, Vec3) + 'm {
+    move |rng| shape.sample(rng, mesh)
 }
 
 /// Build a `(local_pos, dir)` sampler for a concrete 2D shape.
-pub fn sample_shape_2d(
+///
+/// 2D shapes have no mesh-surface variant, so the `mesh` argument (kept for a
+/// uniform sampler signature across dimensions in the emitter macro) is ignored.
+pub fn sample_shape_2d<'m>(
     shape: crate::shape::EmitterShape2D,
-) -> impl FnMut(&mut Rng) -> (Vec2, Vec2) {
+    _mesh: Option<&'m crate::shape::MeshSampleData>,
+) -> impl FnMut(&mut Rng) -> (Vec2, Vec2) + 'm {
     move |rng| shape.sample(rng)
 }
 
@@ -505,11 +515,20 @@ pub fn vfx_budget_begin_frame(
 /// [`VfxBudget`] through each emitter so spawns are globally clamped, and
 /// forwards captured [`ParticleDeathEvent`]s to the `EventWriter`. Emitters with
 /// an unloaded effect are skipped.
+///
+/// For a [`MeshSurface`](crate::shape::EmitterShape3D::MeshSurface) emitter it
+/// resolves the referenced mesh through the [`AssetServer`] and builds (once per
+/// unique mesh, cached in [`MeshSampleDataCache`]) the surface-sampling data, then
+/// feeds it into the spawn so the emitter spawns ON the mesh surface — the CPU
+/// analogue of the GPU prepare path's `resolve_mesh_sample_data` + per-mesh
+/// triangle-buffer cache. While the mesh is still loading the data is `None` and
+/// the emitter takes the Point fallback, matching the GPU's no-triangles path.
 pub fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D)>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
+    mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
@@ -521,6 +540,17 @@ pub fn particle_simulate_3d(
             continue;
         };
         let rotation = transform.rotation;
+        // Resolve + cache the mesh-surface sampling data for a MeshSurface
+        // emitter (a no-op `None` for every analytic/point shape). Built once per
+        // unique mesh id and reused every frame; `None` while the mesh is still
+        // loading, so the shape sampler takes the Point fallback until then
+        // (CPU/GPU `MeshSurface`-without-data parity).
+        let mesh_data = match &effect.shape {
+            crate::effect::EmitterShapeDesc::MeshSurface { mesh } => {
+                mesh_cache.get_or_build(&server, mesh.id())
+            }
+            _ => None,
+        };
         // Visibility/distance wiring is a render-integration TODO (see above):
         // always visible, no LOD distance, for now.
         emitter.simulate_step_with(
@@ -531,6 +561,7 @@ pub fn particle_simulate_3d(
             None,
             true,
             budget.as_deref_mut(),
+            mesh_data,
         );
         if effect.events.death {
             for event in emitter.take_death_events() {
@@ -569,6 +600,8 @@ pub fn particle_simulate_2d(
             None,
             true,
             budget.as_deref_mut(),
+            // 2D emitters have no mesh-surface shape, so no mesh data is needed.
+            None,
         );
         if effect.events.death {
             for event in emitter.take_death_events() {
@@ -912,8 +945,26 @@ mod tests {
 
         for _ in 0..100 {
             // distance 10 => Full (scale 1.0); distance 35 => Reduced (0.5).
-            full.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, Some(10.0), true, None);
-            reduced.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, Some(35.0), true, None);
+            full.simulate_step_with(
+                &effect,
+                0.01,
+                Vec3::ZERO,
+                |v| v,
+                Some(10.0),
+                true,
+                None,
+                None,
+            );
+            reduced.simulate_step_with(
+                &effect,
+                0.01,
+                Vec3::ZERO,
+                |v| v,
+                Some(35.0),
+                true,
+                None,
+                None,
+            );
         }
         // Full = 100, Reduced ~= 50 (accumulator may carry a sub-1 fraction).
         assert_eq!(full.particle_count(), 100);
@@ -933,7 +984,16 @@ mod tests {
         emitter.max_particles = 1000;
         for _ in 0..50 {
             // distance 100 => beyond far => scale 0.0.
-            emitter.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, Some(100.0), true, None);
+            emitter.simulate_step_with(
+                &effect,
+                0.01,
+                Vec3::ZERO,
+                |v| v,
+                Some(100.0),
+                true,
+                None,
+                None,
+            );
         }
         assert_eq!(emitter.particle_count(), 0);
     }
@@ -946,7 +1006,7 @@ mod tests {
         let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         for _ in 0..100 {
-            emitter.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, None, true, None);
+            emitter.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, None, true, None, None);
         }
         assert_eq!(emitter.particle_count(), 100);
     }
@@ -989,6 +1049,7 @@ mod tests {
                 None,
                 true,
                 Some(&mut budget),
+                None,
             );
             b.simulate_step_with(
                 &effect,
@@ -998,6 +1059,7 @@ mod tests {
                 None,
                 true,
                 Some(&mut budget),
+                None,
             );
             let combined = a.particle_count() + b.particle_count();
             max_combined = max_combined.max(combined);
@@ -1031,6 +1093,7 @@ mod tests {
                 None,
                 true,
                 Some(&mut budget),
+                None,
             );
         }
         assert_eq!(a.particle_count(), 100);
@@ -1046,6 +1109,7 @@ mod tests {
             None,
             true,
             Some(&mut tight),
+            None,
         );
         b.simulate_step_with(
             &effect,
@@ -1055,6 +1119,7 @@ mod tests {
             None,
             true,
             Some(&mut tight),
+            None,
         );
         // A is never trimmed; B is throttled to zero (remaining headroom is 0).
         assert_eq!(a.particle_count(), 100);
@@ -1090,6 +1155,7 @@ mod tests {
             None,
             true,
             None,
+            None,
         );
         assert_eq!(emitter.particle_count(), 10);
         assert!(emitter.death_events().is_empty());
@@ -1104,6 +1170,7 @@ mod tests {
                 |v| v,
                 None,
                 true,
+                None,
                 None,
             );
             let drained = emitter.take_death_events();
@@ -1152,7 +1219,7 @@ mod tests {
         let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         for _ in 0..10 {
-            emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None);
+            emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None, None);
         }
         assert!(
             (emitter.elapsed() - 1.0).abs() < 1e-5,
@@ -1171,13 +1238,13 @@ mod tests {
         let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         for _ in 0..10 {
-            emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None);
+            emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None, None);
         }
         assert_eq!(emitter.elapsed(), 0.0);
         assert_eq!(emitter.particle_count(), 0);
 
         // When visible again, it resumes (elapsed advances, particles spawn).
-        emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, true, None);
+        emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, true, None, None);
         assert!(emitter.elapsed() > 0.0);
         assert!(emitter.particle_count() > 0);
     }
@@ -1268,5 +1335,209 @@ mod tests {
             "lifetimes diverged across identical replays"
         );
         assert!(!pos_a.is_empty(), "expected the run to actually spawn");
+    }
+
+    // -----------------------------------------------------------------------
+    // MeshSurface CPU spawn (resolve + cache + spawn ON the surface)
+    // -----------------------------------------------------------------------
+    //
+    // The CPU analogue of the GPU `gpu_spawn_mesh_surface_quad_on_gpu` /
+    // `..._no_data_falls_back_to_point_on_gpu` tests: a `MeshSurface` emitter must
+    // spawn ON the mesh surface once its mesh resolves through the AssetServer (the
+    // same resolve + per-mesh cache the GPU prepare path uses), and take the Point
+    // fallback (origin) while the mesh is unresolved. Asserts the SAME bounds the
+    // shape-level `mesh_surface_samples_on_quad` test asserts, but driven through
+    // the cache + `simulate_step_with(..., mesh_data)` seam the ECS system uses.
+
+    // `AssetServer` / `HandleState` come from the module-level imports via
+    // `use super::*`; only the mesh-asset helpers are new here.
+    use acacia_mesh::{encode_mesh, BoundingBox, Mesh, MeshLoader, VertexFormat};
+
+    /// The unit quad in the XZ plane (two triangles, +Y normals) — identical to
+    /// the `shape.rs::quad_mesh` and the GPU test's `unit_quad_mesh`.
+    fn quad_mesh() -> Mesh {
+        Mesh {
+            positions: vec![
+                [0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [1.0, 0.0, 1.0],
+                [0.0, 0.0, 1.0],
+            ],
+            normals: vec![[0.0, 1.0, 0.0]; 4],
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: vec![0, 1, 2, 0, 2, 3],
+            bounds: BoundingBox {
+                min: [0.0, 0.0, 0.0],
+                max: [1.0, 0.0, 1.0],
+            },
+            vertex_format: VertexFormat::PositionNormal,
+        }
+    }
+
+    /// An AssetServer with `MeshLoader` registered and `mesh` synchronously loaded
+    /// under `id`, so `resolve_mesh_sample_data` finds it `Loaded` (mirrors the
+    /// `load_from_bytes` setup in acacia-mesh / acacia-animation tests).
+    fn server_with_loaded_mesh(id: AssetId, mesh: &Mesh) -> AssetServer {
+        let mut server = AssetServer::new();
+        server.register_loader(MeshLoader);
+        let bytes = encode_mesh(mesh);
+        let handle = server.load_from_bytes::<Mesh>(id, &bytes);
+        assert_eq!(
+            handle.state(),
+            HandleState::Loaded,
+            "test mesh must load synchronously"
+        );
+        server
+    }
+
+    /// A MeshSurface effect: zero speed keeps spawned particles AT their sampled
+    /// surface position (no drift), so the position bounds are exactly the
+    /// triangle bounds. Long lifetime so nothing dies before the assertions.
+    fn mesh_surface_effect(mesh_id: AssetId) -> ParticleEffect {
+        ParticleEffect {
+            spawn_rate: 1000.0,
+            speed_range: (0.0, 0.0),
+            lifetime_range: (1000.0, 1000.0),
+            max_particles: 1000,
+            shape: EmitterShapeDesc::MeshSurface {
+                mesh: acacia_core::AssetRef::new(mesh_id),
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn mesh_surface_emitter_spawns_on_mesh_surface() {
+        // Resolve the quad mesh through the AssetServer, cache its sampling data,
+        // and run a MeshSurface emitter: every spawned particle must lie ON the
+        // quad (y == 0, x/z in [0, 1]) — NOT at the origin (the inert fallback the
+        // old `None` path produced). Same bounds the GPU quad test asserts.
+        let mesh_id = AssetId::new();
+        let mesh = quad_mesh();
+        let server = server_with_loaded_mesh(mesh_id, &mesh);
+
+        let mut cache = crate::shape::MeshSampleDataCache::new();
+        let effect = mesh_surface_effect(mesh_id);
+
+        let mut emitter = ParticleEmitter::new(Handle::new(mesh_id));
+        emitter.seed = 7;
+        emitter.max_particles = 1000;
+
+        // Drive several steps so a few hundred particles spawn from the surface.
+        let mut total_off_origin = 0u32;
+        for _ in 0..10 {
+            let EmitterShapeDesc::MeshSurface { mesh } = &effect.shape else {
+                unreachable!("effect is MeshSurface");
+            };
+            let mesh_data = cache.get_or_build(&server, mesh.id());
+            assert!(
+                mesh_data.is_some(),
+                "loaded mesh must resolve to sampling data"
+            );
+            emitter.simulate_step_with(
+                &effect,
+                0.01,
+                Vec3::ZERO,
+                |v| v,
+                None,
+                true,
+                None,
+                mesh_data,
+            );
+        }
+
+        let count = emitter.particle_count() as usize;
+        assert!(count > 0, "MeshSurface emitter must spawn particles");
+        let positions = emitter.particles().positions();
+        let velocities = emitter.particles().velocities();
+        for i in 0..count {
+            let pos = positions[i];
+            // On the quad surface: in-plane (y == 0) and within the quad bounds.
+            assert!(pos.y.abs() < 1e-4, "particle off the quad plane: {pos:?}");
+            assert!(
+                (-1e-4..=1.0 + 1e-4).contains(&pos.x),
+                "particle x out of quad bounds: {pos:?}"
+            );
+            assert!(
+                (-1e-4..=1.0 + 1e-4).contains(&pos.z),
+                "particle z out of quad bounds: {pos:?}"
+            );
+            // Spawn direction is the quad's +Y face normal; speed is 0 so the
+            // stored velocity is exactly zero (dir * 0). The KEY parity assertion
+            // is the position landing on the surface rather than at the origin.
+            assert!(velocities[i].abs_diff_eq(Vec3::ZERO, 1e-5));
+            if pos != Vec3::ZERO {
+                total_off_origin += 1;
+            }
+        }
+        // The whole point of the fix: particles are spread over the surface, not
+        // pinned to the origin (which is what the old None/Point fallback gave for
+        // a loaded MeshSurface emitter). The quad does not pass through the origin
+        // except at one corner vertex, so the vast majority are strictly off it.
+        assert!(
+            total_off_origin as f32 > 0.9 * count as f32,
+            "expected particles spread across the surface, not at the origin \
+             ({total_off_origin}/{count} off-origin)"
+        );
+
+        // The mesh sampling data was built once and cached (reused every frame),
+        // mirroring the GPU per-mesh buffer cache (`mesh_cache_len == 1`).
+        assert_eq!(cache.len(), 1, "mesh sampling data must be cached once");
+        assert!(cache.contains(mesh_id));
+    }
+
+    #[test]
+    fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
+        // CPU/GPU parity for the no-data path: with the mesh unresolved (not in the
+        // AssetServer and no catalog entry), the cache yields None and the emitter
+        // spawns at the origin (Point fallback) — the GPU's `mesh_triangle_count
+        // == 0` behavior. Nothing is cached, so once the mesh loads the emitter
+        // begins sampling the surface.
+        let mesh_id = AssetId::new();
+        let server = AssetServer::new(); // mesh never loaded / unknown
+        let mut cache = crate::shape::MeshSampleDataCache::new();
+        let effect = mesh_surface_effect(mesh_id);
+
+        let mut emitter = ParticleEmitter::new(Handle::new(mesh_id));
+        emitter.max_particles = 1000;
+
+        let EmitterShapeDesc::MeshSurface { mesh } = &effect.shape else {
+            unreachable!("effect is MeshSurface");
+        };
+        let mesh_data = cache.get_or_build(&server, mesh.id());
+        assert!(
+            mesh_data.is_none(),
+            "an unresolved mesh must not yield sampling data"
+        );
+        emitter.simulate_step_with(
+            &effect,
+            0.01,
+            Vec3::ZERO,
+            |v| v,
+            None,
+            true,
+            None,
+            mesh_data,
+        );
+
+        let count = emitter.particle_count() as usize;
+        assert!(count > 0, "Point fallback still spawns particles");
+        let positions = emitter.particles().positions();
+        for i in 0..count {
+            assert_eq!(
+                positions[i],
+                Vec3::ZERO,
+                "no-data MeshSurface must spawn at the origin (Point fallback)"
+            );
+        }
+        // Nothing is cached for an unresolved mesh, so a later frame retries the
+        // resolve once the mesh finishes loading.
+        assert!(
+            cache.is_empty(),
+            "an unresolved mesh must not be cached (retried until Loaded)"
+        );
     }
 }

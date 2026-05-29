@@ -373,7 +373,7 @@ macro_rules! define_emitter {
             where
                 R: Fn($vec) -> $vec,
             {
-                self.simulate_step_with(effect, dt, world_pos, rotate, None, true, None);
+                self.simulate_step_with(effect, dt, world_pos, rotate, None, true, None, None);
             }
 
             /// Advance this emitter's simulation by `dt`, with LOD distance,
@@ -391,9 +391,19 @@ macro_rules! define_emitter {
             /// Death events (when the effect enables them) are captured into the
             /// emitter's internal buffer; drain them with
             /// [`take_death_events`](Self::take_death_events).
-            // The inputs (distance / visibility / budget) are each independent
-            // simulation drivers; bundling them into a struct would only move the
-            // boilerplate to call sites (mirrors the spawn.rs `#[allow]`).
+            ///
+            /// `mesh` supplies the precomputed
+            /// [`MeshSampleData`](crate::shape::MeshSampleData) for a
+            /// `MeshSurface` emitter, resolved + cached from the
+            /// [`AssetServer`](acacia_loader::AssetServer) by the ECS simulate
+            /// system (the same data the GPU prepare path resolves). It is `None`
+            /// for non-mesh shapes, for the 2D emitter (no mesh-surface variant),
+            /// and while the mesh is still loading — in which case `MeshSurface`
+            /// takes the Point fallback, matching the GPU's no-triangles path.
+            // The inputs (distance / visibility / budget / mesh) are each
+            // independent simulation drivers; bundling them into a struct would
+            // only move the boilerplate to call sites (mirrors the spawn.rs
+            // `#[allow]`).
             #[allow(clippy::too_many_arguments)]
             pub fn simulate_step_with<R>(
                 &mut self,
@@ -404,13 +414,14 @@ macro_rules! define_emitter {
                 distance: Option<f32>,
                 visible: bool,
                 budget: Option<&mut crate::budget::VfxBudget>,
+                mesh: Option<&crate::shape::MeshSampleData>,
             )
             where
                 R: Fn($vec) -> $vec,
             {
                 let shape = effect.shape.$shape_method();
                 let modifiers = effect.$modifiers_method();
-                let sample = $sampler(shape);
+                let sample = $sampler(shape, mesh);
 
                 // Only allocate/collect death events when the effect opts in.
                 let want_death = effect.events.death;

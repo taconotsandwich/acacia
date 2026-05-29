@@ -13,7 +13,10 @@
 //! documented degenerate cases where they fall back to a random unit-sphere
 //! direction (never `NaN`).
 
-use acacia_loader::Handle;
+use std::collections::HashMap;
+
+use acacia_core::{AssetId, Resource};
+use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_mesh::Mesh;
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
@@ -316,6 +319,96 @@ impl MeshSampleData {
         // Fall back to a stable axis if interpolated normals cancel out.
         let normal = if normal == Vec3::ZERO { UP_3D } else { normal };
         (pos, normal)
+    }
+}
+
+/// Resolve a `MeshSurface` emitter's mesh through the [`AssetServer`] and build
+/// its [`MeshSampleData`].
+///
+/// Returns `None` when the mesh id is nil / unknown / still loading / yields no
+/// usable triangles. Mirrors the effect-resolution helpers (prefer an existing
+/// handle, else kick off a load that resolves on a later frame) so a
+/// freshly-referenced mesh starts loading and the emitter samples the Point
+/// fallback until it is ready (`MeshSurface`-without-data parity).
+///
+/// This is the single resolution chokepoint shared by the CPU simulate system
+/// and the GPU prepare system (`render_gpu::resolve_mesh_sample_data` is a thin
+/// wrapper over it), so both backends resolve the same mesh the same way and
+/// take the identical Point fallback before it loads. It only *builds*
+/// [`MeshSampleData`]; callers cache it (CPU via [`MeshSampleDataCache`], GPU via
+/// its packed-buffer cache) so the triangle/area-CDF build is not repeated every
+/// frame.
+pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Option<MeshSampleData> {
+    if mesh_id == AssetId::NIL {
+        return None;
+    }
+    let handle = server.get_handle::<Mesh>(mesh_id).or_else(|| {
+        server
+            .has_catalog_entry(mesh_id)
+            .then(|| server.load::<Mesh>(mesh_id))
+    })?;
+    if handle.state() != HandleState::Loaded {
+        return None;
+    }
+    let mesh = handle.get()?;
+    MeshSampleData::from_mesh(&mesh)
+}
+
+/// Per-mesh cache of built [`MeshSampleData`], keyed by mesh [`AssetId`].
+///
+/// The CPU simulate system inserts this resource lazily and consults it before
+/// rebuilding a mesh's sampling data: the triangle list + cumulative-area prefix
+/// sums are computed once per unique mesh (via [`resolve_mesh_sample_data`] →
+/// [`MeshSampleData::from_mesh`]) and reused every frame, mirroring how the GPU
+/// path caches its uploaded packed-triangle buffer per mesh id in
+/// [`GpuParticleState`](crate::gpu::GpuParticleState). A mesh that has not
+/// resolved yet (still loading) is not cached, so the emitter keeps taking the
+/// Point fallback until the mesh is `Loaded` — then the built data is cached and
+/// the emitter spawns on the surface.
+#[derive(Debug, Default)]
+pub struct MeshSampleDataCache {
+    entries: HashMap<AssetId, MeshSampleData>,
+}
+
+impl Resource for MeshSampleDataCache {}
+
+impl MeshSampleDataCache {
+    /// Create an empty cache.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Get the cached [`MeshSampleData`] for `mesh_id`, resolving + building it
+    /// on a cache miss via [`resolve_mesh_sample_data`].
+    ///
+    /// Returns `None` (and caches nothing) while the mesh is unresolved / still
+    /// loading, so the caller takes the Point fallback until it is `Loaded`.
+    /// Once built, the data is cached and reused every frame.
+    pub fn get_or_build(
+        &mut self,
+        server: &AssetServer,
+        mesh_id: AssetId,
+    ) -> Option<&MeshSampleData> {
+        if !self.entries.contains_key(&mesh_id) {
+            let data = resolve_mesh_sample_data(server, mesh_id)?;
+            self.entries.insert(mesh_id, data);
+        }
+        self.entries.get(&mesh_id)
+    }
+
+    /// Number of distinct meshes with cached sampling data.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Whether the cache holds no entries.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Whether a mesh id already has cached sampling data.
+    pub fn contains(&self, mesh_id: AssetId) -> bool {
+        self.entries.contains_key(&mesh_id)
     }
 }
 

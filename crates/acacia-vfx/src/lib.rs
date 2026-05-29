@@ -60,7 +60,8 @@ pub use render::{
 pub use render_gpu::{VfxGpuBillboardPipeline, VfxGpuPipelines, VfxGpuRenderFeature};
 pub use rng::Rng;
 pub use shape::{
-    EmitterShape2D, EmitterShape3D, MeshSampleData, MeshTriangleGpu, MESH_TRIANGLE_GPU_STRIDE,
+    resolve_mesh_sample_data, EmitterShape2D, EmitterShape3D, MeshSampleData, MeshSampleDataCache,
+    MeshTriangleGpu, MESH_TRIANGLE_GPU_STRIDE,
 };
 pub use simulate::{
     particle_simulate_2d, particle_simulate_3d, simulate_emitter, vfx_budget_begin_frame,
