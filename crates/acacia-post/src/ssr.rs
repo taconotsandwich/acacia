@@ -328,7 +328,10 @@ impl RenderFeature for SsrFeature {
                         immediate_size: 0,
                     });
 
-                let shader_source = include_str!("../../../shaders/post/ssr.wgsl");
+                let shader_source = crate::precision::with_precision_prelude(
+                    include_str!("../../../shaders/post/ssr.wgsl"),
+                    res.gpu.supports_f16(),
+                );
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("ssr_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_source.into()),

@@ -260,7 +260,10 @@ impl RenderFeature for SsaoFeature {
                         immediate_size: 0,
                     });
 
-                let shader_source = include_str!("../../../shaders/post/ssao.wgsl");
+                let shader_source = crate::precision::with_precision_prelude(
+                    include_str!("../../../shaders/post/ssao.wgsl"),
+                    res.gpu.supports_f16(),
+                );
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("ssao_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_source.into()),

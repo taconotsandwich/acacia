@@ -185,6 +185,7 @@ impl RenderFeature for BloomFeature {
                 );
                 let pipeline = render_pipeline(
                     device,
+                    res.gpu.supports_f16(),
                     "bloom_prefilter_pipeline",
                     &bind_group_layout,
                     hdr_format,
@@ -236,6 +237,7 @@ impl RenderFeature for BloomFeature {
                 );
                 let pipeline = render_pipeline(
                     device,
+                    res.gpu.supports_f16(),
                     "bloom_blur_pipeline",
                     &bind_group_layout,
                     hdr_format,
@@ -300,6 +302,7 @@ impl RenderFeature for BloomFeature {
                 );
                 let pipeline = render_pipeline(
                     device,
+                    res.gpu.supports_f16(),
                     "bloom_combine_pipeline",
                     &bind_group_layout,
                     hdr_format,
@@ -501,15 +504,17 @@ fn combine_bind_group<'a>(
 
 fn render_pipeline(
     device: &wgpu::Device,
+    supports_f16: bool,
     label: &'static str,
     bind_group_layout: &wgpu::BindGroupLayout,
     target_format: wgpu::TextureFormat,
     fragment_entry: &'static str,
     blend: Option<wgpu::BlendState>,
 ) -> wgpu::RenderPipeline {
+    let shader_source = crate::precision::with_precision_prelude(BLOOM_SHADER, supports_f16);
     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("bloom_shader"),
-        source: wgpu::ShaderSource::Wgsl(BLOOM_SHADER.into()),
+        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
     });
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(label),

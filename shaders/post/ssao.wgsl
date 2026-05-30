@@ -74,8 +74,15 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Noise-based rotation for temporal/spatial variation
     let noise = noise_rotation_angle(vec2<f32>(gid.xy));
 
-    // GTAO: Integrate visibility over the hemisphere
-    var occlusion = 0.0;
+    // GTAO: Integrate visibility over the hemisphere.
+    //
+    // The visibility accumulator sums bounded [0,1] terms (dot of unit vectors
+    // times a [0,1] range falloff) over `sample_count` (~16) samples, so it
+    // stays well within half-precision range. Run the accumulation in `hf`
+    // (identity under the f32 prelude). Screen-space radius/offset math and the
+    // view-space position/direction reconstruction stay f32: they have wide
+    // dynamic range and select which texels are sampled.
+    var occlusion = hf(0.0);
     let radius_pixels = params.radius * params.viewport_size.y * params.proj[1][1] / (-view_pos.z);
     let clamped_radius = max(radius_pixels, 1.0);
 
@@ -110,12 +117,12 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let range_check = smoothstep(0.0, 1.0, params.radius / max(dist, EPSILON));
 
         if n_dot_d > params.bias {
-            occlusion += n_dot_d * range_check;
+            occlusion += hf(n_dot_d) * hf(range_check);
         }
     }
 
-    occlusion = 1.0 - (occlusion / f32(params.sample_count));
-    occlusion = clamp(occlusion, 0.0, 1.0);
+    var ao = 1.0 - (f32(occlusion) / f32(params.sample_count));
+    ao = clamp(ao, 0.0, 1.0);
 
-    textureStore(output_tex, vec2<i32>(gid.xy), vec4<f32>(occlusion, 0.0, 0.0, 0.0));
+    textureStore(output_tex, vec2<i32>(gid.xy), vec4<f32>(ao, 0.0, 0.0, 0.0));
 }

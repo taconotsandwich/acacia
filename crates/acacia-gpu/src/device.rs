@@ -146,6 +146,14 @@ impl GpuDevice {
         self.features.contains(wgpu::Features::MULTIVIEW)
     }
 
+    /// Whether the device enabled the `f16` shader type (`enable f16;`).
+    /// Post-processing compute kernels use this to run precision-tolerant
+    /// intermediate ALU in half precision (faster/lower-power on Apple Silicon),
+    /// falling back to an f32 variant when this returns `false`.
+    pub fn supports_f16(&self) -> bool {
+        self.features.contains(wgpu::Features::SHADER_F16)
+    }
+
     /// The maximum number of views (contiguous array layers) a single multiview
     /// render pass may target. Empirically below the 32-bit mask ceiling on some
     /// adapters (e.g. 8 on Apple/Metal), so multiview passes must keep their
@@ -230,6 +238,7 @@ impl GpuDevice {
             wgpu::Features::TEXTURE_COMPRESSION_ETC2,
             wgpu::Features::TEXTURE_COMPRESSION_ASTC,
             wgpu::Features::MULTIVIEW,
+            wgpu::Features::SHADER_F16,
         ] {
             if supported.contains(feature) {
                 features |= feature;
@@ -274,5 +283,16 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let info = gpu.adapter_info();
         assert!(!info.name.is_empty());
+    }
+
+    #[test]
+    fn supports_f16_matches_enabled_feature() {
+        let Some(gpu) = try_init_gpu() else { return };
+        // `supports_f16()` must reflect whether SHADER_F16 was enabled on the
+        // device. The value is adapter-dependent, so only assert consistency.
+        assert_eq!(
+            gpu.supports_f16(),
+            gpu.features().contains(wgpu::Features::SHADER_F16),
+        );
     }
 }

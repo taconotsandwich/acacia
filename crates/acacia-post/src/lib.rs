@@ -6,6 +6,7 @@ pub mod bloom;
 pub mod color_grading;
 pub mod depth_copy;
 pub mod hiz;
+pub mod precision;
 pub mod ssao;
 pub mod ssao_config;
 pub mod ssr;
