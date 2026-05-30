@@ -57,6 +57,8 @@ pub mod clipmap;
 pub mod components;
 pub mod data;
 pub mod debug;
+#[cfg(test)]
+mod gpu_golden;
 pub mod gpu_storage;
 pub mod grid_mesh;
 pub mod hole_mask;

@@ -29,13 +29,20 @@
 //! — the empty path is what the spec §15 zero-layer / no-tile
 //! failure-mode test exercises.
 //!
-//! ## Verification boundary
+//! ## Verification
 //!
-//! Spec §15 lines 1915-1918 calls out that GPU clipmap rendering
-//! correctness cannot be deterministically tested in wgpu's software
-//! rasterizer. Tests here verify the wiring (pass registration,
-//! resource discovery, closure construction) — pixel-exact output is
-//! a manual-inspection item.
+//! The wiring (pass registration, resource discovery, closure
+//! construction) is covered by the `#[test]` module below. Rendered-
+//! output correctness — heightmap displacement, splat blending,
+//! triplanar, LOD/multi-ring coverage, computed + precomputed normals,
+//! hole discard, the shadow-atlas depth contribution, and the debug-LOD
+//! overlay — is covered by real-GPU readback tests in the
+//! [`crate::gpu_golden`] module. Those render each path on a hardware
+//! adapter, assert behavioural invariants, and lock the exact image as a
+//! per-backend golden PNG (`insta::assert_binary_snapshot!`). Spec §15's
+//! "cannot be tested in a software rasterizer" caveat applies only to a
+//! CPU fallback adapter: the golden tests self-skip when no hardware
+//! adapter (or an unsupported backend) is present.
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
@@ -660,10 +667,16 @@ impl RenderFeature for TerrainShadowFeature {
         }
         let _ = world;
         graph.add_pass(TERRAIN_SHADOW_PASS, |b| {
-            // The atlas is already declared by the mesh shadow
-            // pass; we attach as an additional writer so terrain
-            // depth is accumulated into the same texture.
-            b.write_to(resources::SHADOW_ATLAS);
+            // The atlas is already declared by the mesh shadow pass as a
+            // depth target. Attach it as a *depth* attachment that loads
+            // (preserves) the mesh contribution so terrain depth
+            // accumulates into the same texture. `read_depth` gives the
+            // load-not-clear depth-stencil binding the depth-only shadow
+            // pipeline needs — `write_to` would (incorrectly) bind the
+            // `Depth32Float` atlas as a color attachment, which fails wgpu
+            // validation ("not a color format") the moment this pass
+            // actually executes against a real adapter.
+            b.read_depth(resources::SHADOW_ATLAS);
             b.set_execute_with_world(|ctx, world, _res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;

@@ -26,6 +26,8 @@ wgpu.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true
+half.workspace = true
+image.workspace = true
 insta.workspace = true
 naga = { version = "24", features = ["wgsl-in"] }
 pollster.workspace = true

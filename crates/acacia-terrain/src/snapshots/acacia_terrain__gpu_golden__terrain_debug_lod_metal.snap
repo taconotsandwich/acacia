@@ -1,0 +1,6 @@
+---
+source: crates/acacia-terrain/src/gpu_golden.rs
+expression: png
+extension: png
+snapshot_kind: binary
+---
