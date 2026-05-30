@@ -3,8 +3,9 @@
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
 use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::world::World;
-use glam::{Quat, Vec3, Vec4};
+use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::pool::TweenValue;
 
@@ -58,12 +59,7 @@ pub fn write_interpolated_value(
             // SAFETY: caller guarantees vec3_val is the active variant for Position.
             let b = unsafe { to.vec3_val };
             let v = Vec3::lerp(a, b, t);
-            write_local_transform_field::<Vec3>(
-                world,
-                entity,
-                core::mem::offset_of!(LocalTransform, position),
-                v,
-            )
+            write_position_field(world, entity, v)
         }
         TweenProperty::Rotation => {
             // SAFETY: caller guarantees quat_val is the active variant for Rotation.
@@ -84,12 +80,7 @@ pub fn write_interpolated_value(
             // SAFETY: caller guarantees vec3_val is the active variant for Scale.
             let b = unsafe { to.vec3_val };
             let v = Vec3::lerp(a, b, t);
-            write_local_transform_field::<Vec3>(
-                world,
-                entity,
-                core::mem::offset_of!(LocalTransform, scale),
-                v,
-            )
+            write_scale_field(world, entity, v)
         }
         TweenProperty::UniformScale => {
             // SAFETY: caller guarantees f32_val is the active variant for UniformScale.
@@ -97,12 +88,7 @@ pub fn write_interpolated_value(
             // SAFETY: caller guarantees f32_val is the active variant for UniformScale.
             let b = unsafe { to.f32_val };
             let uniform = a + (b - a) * t;
-            write_local_transform_field::<Vec3>(
-                world,
-                entity,
-                core::mem::offset_of!(LocalTransform, scale),
-                Vec3::splat(uniform),
-            )
+            write_scale_field(world, entity, Vec3::splat(uniform))
         }
         TweenProperty::Float {
             component_type,
@@ -176,6 +162,68 @@ fn write_local_transform_field<T>(
     // does not require `T`-alignment of the destination.
     unsafe {
         let dst = base.add(field_offset) as *mut T;
+        core::ptr::write_unaligned(dst, value);
+    }
+    true
+}
+
+/// Write a `Vec3` position into the entity's transform, preferring the 2D
+/// `LocalTransform2D` (writing the xy components) and falling back to the 3D
+/// `LocalTransform`. Returns `false` if neither component is present.
+fn write_position_field(world: &mut World, entity: Entity, value: Vec3) -> bool {
+    if write_local_transform2d_field(
+        world,
+        entity,
+        core::mem::offset_of!(LocalTransform2D, position),
+        value.truncate(),
+    ) {
+        return true;
+    }
+    write_local_transform_field::<Vec3>(
+        world,
+        entity,
+        core::mem::offset_of!(LocalTransform, position),
+        value,
+    )
+}
+
+/// As [`write_position_field`] but for the scale field.
+fn write_scale_field(world: &mut World, entity: Entity, value: Vec3) -> bool {
+    if write_local_transform2d_field(
+        world,
+        entity,
+        core::mem::offset_of!(LocalTransform2D, scale),
+        value.truncate(),
+    ) {
+        return true;
+    }
+    write_local_transform_field::<Vec3>(
+        world,
+        entity,
+        core::mem::offset_of!(LocalTransform, scale),
+        value,
+    )
+}
+
+/// Write a `Vec2` field into the entity's `LocalTransform2D` when present.
+/// Returns `false` if the entity has no 2D transform.
+fn write_local_transform2d_field(
+    world: &mut World,
+    entity: Entity,
+    field_offset: usize,
+    value: Vec2,
+) -> bool {
+    let tid = ComponentTypeId::of::<LocalTransform2D>();
+    // SAFETY: ComponentTypeId resolves to the registered LocalTransform2D
+    // layout; we hold exclusive `&mut World`.
+    let base = match unsafe { world.get_component_ptr_mut_by_id(entity, tid) } {
+        Some(p) => p,
+        None => return false,
+    };
+    // SAFETY: `field_offset` originates from `offset_of!` against
+    // `LocalTransform2D`, so `base + field_offset` is in-bounds.
+    unsafe {
+        let dst = base.add(field_offset) as *mut Vec2;
         core::ptr::write_unaligned(dst, value);
     }
     true
