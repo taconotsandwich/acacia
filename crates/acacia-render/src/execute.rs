@@ -267,11 +267,51 @@ impl RenderGraph {
                             })
                             .collect();
 
+                    // For a multiview pass, every draw is broadcast across the
+                    // contiguous layer window `[base_layer, base_layer +
+                    // view_count)` of the (D2Array) depth attachment, with
+                    // `@builtin(view_index)` (0-based within the pass) selecting
+                    // the layer -- the physical layer written is `base_layer +
+                    // view_index`. Plain MULTIVIEW (no SELECTIVE_MULTIVIEW)
+                    // requires the full mask `(1 << view_count) - 1`; this must
+                    // match the pipeline's `multiview_mask` exactly.
+                    let multiview = pass_desc.multiview;
+                    let multiview_mask = multiview
+                        .and_then(|mv| std::num::NonZeroU32::new((1u32 << mv.layer_count) - 1));
+                    debug_assert!(
+                        multiview_mask.is_none() || gpu.supports_multiview(),
+                        "pass \"{}\" requests multiview but the device lacks Features::MULTIVIEW",
+                        pass_desc.name
+                    );
+                    debug_assert!(
+                        multiview
+                            .is_none_or(|mv| { mv.layer_count <= gpu.max_multiview_view_count() }),
+                        "pass \"{}\" requests {} multiview views, exceeding the device cap of {}",
+                        pass_desc.name,
+                        multiview.map(|mv| mv.layer_count).unwrap_or(0),
+                        gpu.max_multiview_view_count(),
+                    );
+
                     let mut depth_views = Vec::new();
                     let depth_plan = pass_desc.depth_output.and_then(|res_id| {
                         let handle = allocations.attachment_handle(res_id)?;
                         let texture = textures.texture(handle).ok()?;
-                        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+                        // A multiview pass targets a contiguous layer window of
+                        // the array, so the attachment must be an explicit
+                        // `D2Array` view restricted to `[base_layer, base_layer +
+                        // view_count)`. wgpu derives the view count (and thus the
+                        // required mask) from the view's layer span, and the HAL
+                        // offsets each `view_index` from the view's base layer.
+                        // Non-multiview passes keep the texture's default view.
+                        let view = match multiview {
+                            Some(mv) => texture.create_view(&wgpu::TextureViewDescriptor {
+                                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                                base_array_layer: mv.base_layer,
+                                array_layer_count: Some(mv.layer_count),
+                                ..Default::default()
+                            }),
+                            None => texture.create_view(&wgpu::TextureViewDescriptor::default()),
+                        };
                         let view_index = depth_views.len();
                         depth_views.push(view);
                         let load = if pass_desc.reads.contains(&res_id) {
@@ -307,22 +347,6 @@ impl RenderGraph {
                                 }),
                                 stencil_ops: plan.stencil_ops,
                             });
-
-                    // For a multiview pass, every draw is broadcast across all N
-                    // contiguous array layers of the (D2Array) attachment, with
-                    // `@builtin(view_index)` selecting the layer in the shader.
-                    // Plain MULTIVIEW (no SELECTIVE_MULTIVIEW) requires the full
-                    // mask `(1 << N) - 1`; this must match the pipeline's
-                    // `multiview_mask` exactly. The attachment views remain the
-                    // default (D2Array) view, so no per-layer loop is needed.
-                    let multiview_mask = pass_desc
-                        .multiview
-                        .and_then(|mv| std::num::NonZeroU32::new((1u32 << mv.layer_count) - 1));
-                    debug_assert!(
-                        multiview_mask.is_none() || gpu.supports_multiview(),
-                        "pass \"{}\" requests multiview but the device lacks Features::MULTIVIEW",
-                        pass_desc.name
-                    );
 
                     {
                         let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

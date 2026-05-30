@@ -69,6 +69,48 @@ impl<'g> PassBuilder<'g> {
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
     }
 
+    /// Declare a window into a (possibly shared) multi-layer depth array.
+    ///
+    /// Creates -- or reuses, if it already exists -- a square depth array of
+    /// `total_layers` layers, each `layer_resolution x layer_resolution`, sets it
+    /// as this pass's depth output, and configures the pass as a multiview pass
+    /// over the contiguous window `[base_layer, base_layer + view_count)`.
+    ///
+    /// This is the windowed counterpart to `write_depth_array` + `set_multiview`:
+    /// many passes can each target a disjoint window of one larger array, every
+    /// pass staying within the adapter's `max_multiview_view_count`. The matching
+    /// pipeline must be built with `multiview_mask = (1 << view_count) - 1`, and
+    /// `@builtin(view_index)` (0-based within the pass) selects the layer, so the
+    /// physical layer written is `base_layer + view_index`.
+    ///
+    /// `base_layer + view_count` must not exceed `total_layers`.
+    pub fn write_depth_array_window(
+        &mut self,
+        name: &str,
+        format: wgpu::TextureFormat,
+        layer_resolution: u32,
+        total_layers: u32,
+        base_layer: u32,
+        view_count: u32,
+    ) {
+        debug_assert!(
+            base_layer + view_count <= total_layers,
+            "multiview window [{base_layer}, {}) exceeds array layer count {total_layers}",
+            base_layer + view_count
+        );
+        let res_id = self.get_or_create_texture(
+            name,
+            format,
+            ResourceSizing::Fixed {
+                width: layer_resolution,
+                height: layer_resolution,
+            },
+            total_layers,
+        );
+        self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
+        self.set_multiview_window(base_layer, view_count);
+    }
+
     /// Declare a depth attachment output with fixed dimensions from a region extent.
     /// Used for shadow atlas sub-regions where the texture dimensions are known
     /// at pass declaration time.
@@ -210,16 +252,35 @@ impl<'g> PassBuilder<'g> {
         self.graph.passes[self.pass_id.0 as usize].stencil_config = Some(config);
     }
 
-    /// Enable multiview rendering for this pass over `layer_count` contiguous
-    /// array layers.
+    /// Enable multiview rendering for this pass over the first `layer_count`
+    /// contiguous array layers (`base_layer = 0`).
     ///
-    /// The pass's attachments must be a `D2Array` view spanning exactly
+    /// The pass's depth attachment must be a `D2Array` view spanning exactly
     /// `layer_count` layers (e.g. the default view of a texture created via
     /// `write_depth_array(.., layer_count)`), and the pipeline used to draw must
     /// be built with `multiview_mask = NonZeroU32::new((1 << layer_count) - 1)`.
+    ///
+    /// Equivalent to `set_multiview_window(0, layer_count)`.
     pub fn set_multiview(&mut self, layer_count: u32) {
-        self.graph.passes[self.pass_id.0 as usize].multiview =
-            Some(MultiviewConfig { layer_count });
+        self.set_multiview_window(0, layer_count);
+    }
+
+    /// Enable multiview rendering for this pass over the contiguous layer window
+    /// `[base_layer, base_layer + view_count)` of its depth array attachment.
+    ///
+    /// The executor binds the depth attachment as an explicit `D2Array` view with
+    /// `base_array_layer = base_layer` and `array_layer_count = view_count`, and
+    /// sets `multiview_mask = (1 << view_count) - 1`. `@builtin(view_index)` is
+    /// 0-based within the pass, so the physical layer written is
+    /// `base_layer + view_index`. The pipeline must be built with the same mask.
+    ///
+    /// `view_count` must not exceed the device's `max_multiview_view_count`
+    /// (asserted in the executor where the cap is known).
+    pub fn set_multiview_window(&mut self, base_layer: u32, view_count: u32) {
+        self.graph.passes[self.pass_id.0 as usize].multiview = Some(MultiviewConfig {
+            base_layer,
+            layer_count: view_count,
+        });
     }
 
     /// Write to an existing resource (e.g., an imported swapchain texture).

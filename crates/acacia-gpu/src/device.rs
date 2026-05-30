@@ -146,6 +146,14 @@ impl GpuDevice {
         self.features.contains(wgpu::Features::MULTIVIEW)
     }
 
+    /// The maximum number of views (contiguous array layers) a single multiview
+    /// render pass may target. Empirically below the 32-bit mask ceiling on some
+    /// adapters (e.g. 8 on Apple/Metal), so multiview passes must keep their
+    /// `view_count` at or under this cap.
+    pub fn max_multiview_view_count(&self) -> u32 {
+        self.limits.max_multiview_view_count
+    }
+
     pub fn is_device_lost(&self) -> bool {
         self.device_lost.load(Ordering::Acquire)
     }
