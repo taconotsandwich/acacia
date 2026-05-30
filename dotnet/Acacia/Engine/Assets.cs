@@ -20,6 +20,7 @@ public static class Assets
         RegisterAssetServerAsset<MontageAsset>("MontageAsset", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
         RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
+        RegisterAssetServerAsset<SpriteAnimation>("SpriteAnimation", static (id, handle) => new SpriteAnimation(id, handle));
         RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");
     }
 

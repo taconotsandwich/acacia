@@ -1,4 +1,5 @@
 use crate::profile::TextureFormatOverride;
+use crate::sprite_settings::SidecarCompression;
 use ctt::encoders::Encoder;
 use ctt::{
     AlphaMode, ColorSpace, Container, ConvertSettings, Format, Image, PipelineOutput, Surface,
@@ -362,6 +363,43 @@ pub fn format_for_profile(profile_name: &str) -> TextureFormatOverride {
         "mobile" | "android" | "ios" => TextureFormatOverride::Astc,
         "web" => TextureFormatOverride::Etc2,
         _ => TextureFormatOverride::Original,
+    }
+}
+
+/// Resolve the effective texture format: the per-image `.spriteimport` sidecar
+/// `[texture].compression` wins when present (`none` forces uncompressed RGBA8,
+/// `auto` defers to the profile/importer default, explicit codecs are honored),
+/// otherwise the importer's own override wins over the profile default.
+///
+/// This is the single source of truth shared by every importer that bakes a
+/// texture (image, tileset, embedded Tiled tilesets) so that an artist's
+/// `compression = "none"` is honored consistently — uncompressed pixel-art
+/// avoids the block-encoder speckle that BC7/ASTC produce on sharp,
+/// transparent sprite sheets.
+pub fn resolve_texture_format(
+    importer_override: TextureFormatOverride,
+    profile_default: TextureFormatOverride,
+    sidecar: Option<SidecarCompression>,
+) -> TextureFormatOverride {
+    if let Some(value) = sidecar {
+        return match value {
+            SidecarCompression::None => TextureFormatOverride::Original,
+            SidecarCompression::Auto => {
+                if matches!(profile_default, TextureFormatOverride::Original) {
+                    importer_override
+                } else {
+                    profile_default
+                }
+            }
+            SidecarCompression::Bc7 => TextureFormatOverride::Bc,
+            SidecarCompression::Astc4x4 => TextureFormatOverride::Astc,
+            SidecarCompression::Etc2 => TextureFormatOverride::Etc2,
+        };
+    }
+    if matches!(importer_override, TextureFormatOverride::Original) {
+        profile_default
+    } else {
+        importer_override
     }
 }
 

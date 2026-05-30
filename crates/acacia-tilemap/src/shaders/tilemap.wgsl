@@ -62,6 +62,11 @@ struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) is_empty: f32,
+    // Tile rect bounds in normalised atlas coords, passed flat so the fragment
+    // shader can clamp the interpolated UV inside this tile (no cross-tile
+    // bleed under Nearest sampling on a gutter-less tilesheet).
+    @location(2) uv_min: vec2<f32>,
+    @location(3) uv_max: vec2<f32>,
 };
 
 @vertex
@@ -118,6 +123,8 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
         out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
         out.uv = vec2<f32>(0.0, 0.0);
         out.is_empty = 1.0;
+        out.uv_min = vec2<f32>(0.0, 0.0);
+        out.uv_max = vec2<f32>(0.0, 0.0);
         return out;
     }
 
@@ -129,11 +136,21 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     let uv_rect = tile_uvs[raw];
     let uv_min = uv_rect.xy;
     let uv_max = uv_rect.zw;
-    let uv = mix(uv_min, uv_max, corner);
+    // Flip V against the corner: world +Y is up, but atlas +V is down (texture
+    // row 0 is the visual top). Cell corner.y == 1 is the world-top edge, which
+    // must sample the atlas-top of the tile rect (`uv_min.y`); corner.y == 0
+    // (world bottom) samples `uv_max.y`. Without this flip every tile renders
+    // vertically mirrored. U maps straight through.
+    let uv = vec2<f32>(
+        mix(uv_min.x, uv_max.x, corner.x),
+        mix(uv_max.y, uv_min.y, corner.y),
+    );
 
     out.clip_position = clip;
     out.uv = uv;
     out.is_empty = 0.0;
+    out.uv_min = uv_min;
+    out.uv_max = uv_max;
     return out;
 }
 
@@ -151,14 +168,30 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (in.is_empty > 0.5) {
         discard;
     }
+    // Clamp the UV inside the tile's rect with a half-texel inset so a Nearest
+    // sampler can never round a fragment across into a neighbouring atlas tile.
+    // Tilesheets are packed with no gutter, so any sub-texel interpolation
+    // overshoot at a cell edge would otherwise sample the adjacent tile's edge
+    // texel. Mirrors the sprite shader's fragment-side clamp.
+    let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
+    let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
+    let uv = clamp(in.uv, in.uv_min + half_texel, in.uv_max - half_texel);
+
     // Atlas textures are uploaded as sRGB textures. Store-time sRGB conversion
     // happens automatically only on sRGB render targets; browser canvas targets
     // can be non-sRGB, so those pipelines encode explicitly here.
-    let sampled = textureSample(atlas_texture, atlas_sampler, in.uv);
+    let sampled = textureSample(atlas_texture, atlas_sampler, uv);
     let encoded = select(
         sampled.rgb,
         linear_to_srgb(sampled.rgb),
         TARGET_NEEDS_SRGB_ENCODE > 0.5,
     );
-    return vec4<f32>(encoded, sampled.a);
+    // The tilemap pipeline blends premultiplied (`One, OneMinusSrcAlpha`), but
+    // the atlas is straight (non-premultiplied) alpha. Premultiply here so a
+    // transparent texel contributes nothing -- otherwise a straight texel like
+    // `(1, 1, 1, 0)` (transparent white, ~40% of a typical tilesheet) adds full
+    // white to the destination, producing speckle along cutout/transition tile
+    // edges. Premultiplication also makes partially-transparent edges composite
+    // with a correct `over` operator.
+    return vec4<f32>(encoded * sampled.a, sampled.a);
 }

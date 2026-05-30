@@ -2,6 +2,7 @@
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::FfiEntity;
@@ -111,6 +112,11 @@ fn read_current_value(
     }
     match *property {
         TweenProperty::Position => {
+            if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+                return Some(TweenValue {
+                    vec3_val: lt2d.position.extend(0.0),
+                });
+            }
             let lt = world.get_component::<LocalTransform>(entity)?;
             Some(TweenValue {
                 vec3_val: lt.position,
@@ -123,10 +129,20 @@ fn read_current_value(
             })
         }
         TweenProperty::Scale => {
+            if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+                return Some(TweenValue {
+                    vec3_val: lt2d.scale.extend(1.0),
+                });
+            }
             let lt = world.get_component::<LocalTransform>(entity)?;
             Some(TweenValue { vec3_val: lt.scale })
         }
         TweenProperty::UniformScale => {
+            if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+                return Some(TweenValue {
+                    f32_val: lt2d.scale.x,
+                });
+            }
             let lt = world.get_component::<LocalTransform>(entity)?;
             // Use the x component as the scalar source; the property writer
             // broadcasts uniformly to all three components on each tick.

@@ -4,9 +4,7 @@ use acacia_import::profile::{PlatformProfile, TextureFormatOverride};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
-    #[error(
-        "unknown target platform '{0}'. Valid targets: windows, linux, macos, android, ios, web"
-    )]
+    #[error("unknown target platform '{0}'. Valid targets: windows, linux, macos, android, ios")]
     UnknownPlatform(String),
 
     #[error("unknown profile '{0}'. Valid profiles: dev, release")]
@@ -20,7 +18,6 @@ pub enum TargetPlatform {
     MacOS,
     Android,
     Ios,
-    Web,
 }
 
 impl FromStr for TargetPlatform {
@@ -33,7 +30,6 @@ impl FromStr for TargetPlatform {
             "macos" | "osx" | "mac" => Ok(Self::MacOS),
             "android" => Ok(Self::Android),
             "ios" => Ok(Self::Ios),
-            "web" | "wasm" => Ok(Self::Web),
             other => Err(PlatformError::UnknownPlatform(other.to_string())),
         }
     }
@@ -47,7 +43,6 @@ impl TargetPlatform {
             Self::MacOS => "aarch64-apple-darwin",
             Self::Android => "aarch64-linux-android",
             Self::Ios => "aarch64-apple-ios",
-            Self::Web => "wasm32-unknown-unknown",
         }
     }
 
@@ -58,12 +53,7 @@ impl TargetPlatform {
             Self::MacOS => "osx-arm64",
             Self::Android => "linux-arm64",
             Self::Ios => "ios-arm64",
-            Self::Web => "browser-wasm",
         }
-    }
-
-    pub fn is_web(&self) -> bool {
-        matches!(self, Self::Web)
     }
 
     pub fn is_mobile(&self) -> bool {
@@ -105,11 +95,6 @@ impl TargetPlatform {
                 name: "ios".to_string(),
                 texture_format: TextureFormatOverride::Astc,
                 max_texture_size: 4096,
-            },
-            Self::Web => PlatformProfile {
-                name: "web".to_string(),
-                texture_format: TextureFormatOverride::Etc2,
-                max_texture_size: 2048,
             },
         }
     }
@@ -180,14 +165,6 @@ mod tests {
             "ios".parse::<TargetPlatform>().unwrap(),
             TargetPlatform::Ios
         );
-        assert_eq!(
-            "web".parse::<TargetPlatform>().unwrap(),
-            TargetPlatform::Web
-        );
-        assert_eq!(
-            "wasm".parse::<TargetPlatform>().unwrap(),
-            TargetPlatform::Web
-        );
     }
 
     #[test]
@@ -228,7 +205,6 @@ mod tests {
             "x86_64-unknown-linux-gnu"
         );
         assert_eq!(TargetPlatform::MacOS.rust_target(), "aarch64-apple-darwin");
-        assert_eq!(TargetPlatform::Web.rust_target(), "wasm32-unknown-unknown");
     }
 
     #[test]
@@ -236,14 +212,6 @@ mod tests {
         assert_eq!(TargetPlatform::Windows.dotnet_rid(), "win-x64");
         assert_eq!(TargetPlatform::Linux.dotnet_rid(), "linux-x64");
         assert_eq!(TargetPlatform::MacOS.dotnet_rid(), "osx-arm64");
-        assert_eq!(TargetPlatform::Web.dotnet_rid(), "browser-wasm");
-    }
-
-    #[test]
-    fn is_web() {
-        assert!(TargetPlatform::Web.is_web());
-        assert!(!TargetPlatform::Windows.is_web());
-        assert!(!TargetPlatform::Linux.is_web());
     }
 
     #[test]
@@ -276,12 +244,5 @@ mod tests {
         let profile = TargetPlatform::Android.platform_profile();
         assert_eq!(profile.name, "android");
         assert_eq!(profile.texture_format, TextureFormatOverride::Astc);
-    }
-
-    #[test]
-    fn platform_profile_web() {
-        let profile = TargetPlatform::Web.platform_profile();
-        assert_eq!(profile.name, "web");
-        assert_eq!(profile.texture_format, TextureFormatOverride::Etc2);
     }
 }

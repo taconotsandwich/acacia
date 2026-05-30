@@ -1,27 +1,9 @@
 use acacia_ecs::Resource;
 
-#[cfg(not(target_arch = "wasm32"))]
 type ClockInstant = std::time::Instant;
 
-#[cfg(target_arch = "wasm32")]
-#[derive(Clone, Copy)]
-struct ClockInstant(f64);
-
-#[cfg(target_arch = "wasm32")]
-impl ClockInstant {
-    fn now() -> Self {
-        Self(js_sys::Date::now() * 0.001)
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
     now.duration_since(earlier).as_secs_f64()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
-    (now.0 - earlier.0).max(0.0)
 }
 
 pub struct Time {

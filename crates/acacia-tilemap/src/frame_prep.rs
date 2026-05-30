@@ -209,6 +209,12 @@ pub fn build_tile_uv_table(tileset: &Tileset, atlas: &TextureAtlas) -> Vec<[f32;
         .tiles
         .iter()
         .map(|t| {
+            // Emit the tile's exact rect in normalised atlas coordinates. The
+            // shader clamps the interpolated UV inside this rect (with a
+            // half-texel inset) on the fragment side, so a Nearest sampler
+            // never rounds across into a neighbouring atlas tile -- mirrors the
+            // sprite renderer. Insetting here as well would double-shrink the
+            // sampled range and drop a column/row of edge texels.
             [
                 t.sprite_rect.min.x * inv_w,
                 t.sprite_rect.min.y * inv_h,

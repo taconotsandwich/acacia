@@ -1,3 +1,4 @@
+pub mod animated_sprite_player;
 pub mod animation;
 pub mod asset;
 pub mod audio;

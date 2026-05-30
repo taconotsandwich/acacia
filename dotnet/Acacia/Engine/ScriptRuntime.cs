@@ -341,6 +341,11 @@ public static class ScriptRuntime
         if (!string.IsNullOrWhiteSpace(AppContext.BaseDirectory))
         {
             paths.Add(Path.Combine(AppContext.BaseDirectory, "field_map.bin"));
+            // NativeAOT single-file: Assembly.Location is empty, so the
+            // assembly-dir probe below yields nothing. The linker stages the
+            // C# payload under a "scripts" subdirectory next to the executable,
+            // so probe there too.
+            paths.Add(Path.Combine(AppContext.BaseDirectory, "scripts", "field_map.bin"));
         }
 
         var scriptRuntimeAssembly = typeof(ScriptRuntime).Assembly.Location;

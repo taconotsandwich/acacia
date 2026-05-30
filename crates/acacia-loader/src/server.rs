@@ -119,10 +119,7 @@ pub struct AssetServer {
     handles: DashMap<AssetId, UntypedHandle>,
     load_records: DashMap<AssetId, AssetLoadRecord>,
     fallbacks: DashMap<TypeId, UntypedHandle>,
-    /// Native uses a multi-threaded tokio runtime for async loads. Wasm32 has
-    /// no thread pool and falls back to synchronous loads driven by the
-    /// browser-side fetch pipeline; the field is omitted on wasm.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Multi-threaded tokio runtime for async loads.
     runtime: tokio::runtime::Runtime,
     event_tx: flume::Sender<AssetEvent>,
     event_rx: flume::Receiver<AssetEvent>,
@@ -147,7 +144,6 @@ impl Resource for AssetServer {}
 
 impl AssetServer {
     pub fn new() -> AssetServer {
-        #[cfg(not(target_arch = "wasm32"))]
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("acacia-asset")
@@ -165,7 +161,6 @@ impl AssetServer {
             handles: DashMap::new(),
             load_records: DashMap::new(),
             fallbacks: DashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             runtime,
             event_tx,
             event_rx,
@@ -356,11 +351,10 @@ impl AssetServer {
     }
 
     /// Resolve an asset by ID and fetch its raw bytes from the catalog's
-    /// provider, synchronously on both native and wasm32. Bypasses the typed
-    /// loader pipeline — useful for managed-side asset types (e.g.
-    /// `AcaciaData` subclasses) whose deserialization happens in C#/.NET
-    /// and only needs the raw TOML or binary blob. Both targets reach the
-    /// same code path so behavior matches across platforms.
+    /// provider, synchronously. Bypasses the typed loader pipeline — useful
+    /// for managed-side asset types (e.g. `AcaciaData` subclasses) whose
+    /// deserialization happens in C#/.NET and only needs the raw TOML or
+    /// binary blob.
     pub fn fetch_raw_bytes(&self, id: AssetId) -> Result<Vec<u8>, AssetError> {
         let entry = self
             .catalogs
@@ -855,8 +849,8 @@ impl AssetServer {
         let ctx_extension = catalog_entry_extension(&entry);
         let fetch_entry = entry.clone();
 
-        // Inner load step shared by the async (native) and synchronous (wasm32)
-        // paths. Decoded bytes go through the same handle + event plumbing.
+        // Inner load step that decodes bytes through the handle + event
+        // plumbing.
         let dispatch_loaded = move |bytes_result: Result<Vec<u8>, AssetError>| match bytes_result {
             Ok(bytes) => {
                 let mut ctx = LoadContext::new(id);
@@ -907,29 +901,16 @@ impl AssetServer {
             }
         };
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.runtime.spawn(async move {
-                let result =
-                    tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
-                        .await;
-                let bytes_result = match result {
-                    Ok(inner) => inner,
-                    Err(join_err) => {
-                        Err(AssetError::Provider(format!("task join error: {join_err}")))
-                    }
-                };
-                dispatch_loaded(bytes_result);
-            });
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            // Wasm32 has no thread pool; do the fetch on the calling thread.
-            // Providers like `MemoryProvider` resolve synchronously without
-            // blocking, which is what the web runtime relies on.
-            let bytes_result = provider.fetch(&group_desc, &fetch_entry);
+        self.runtime.spawn(async move {
+            let result =
+                tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
+                    .await;
+            let bytes_result = match result {
+                Ok(inner) => inner,
+                Err(join_err) => Err(AssetError::Provider(format!("task join error: {join_err}"))),
+            };
             dispatch_loaded(bytes_result);
-        }
+        });
     }
 
     fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {

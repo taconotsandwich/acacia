@@ -3,26 +3,19 @@ mod saves;
 mod toml_bridge;
 
 mod backend_console;
-#[cfg(not(target_arch = "wasm32"))]
 mod backend_fs;
 mod backend_protected;
-#[cfg(target_arch = "wasm32")]
-mod backend_web;
 
 use acacia_core::Resource;
 use std::sync::Arc;
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
-#[cfg(not(target_arch = "wasm32"))]
 pub use backend_fs::FilesystemBackend;
 pub use backend_protected::{
     PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
 };
-#[cfg(target_arch = "wasm32")]
-pub use backend_web::LocalStorageBackend;
 pub use options::{OptionsDocument, OptionsEntry};
 pub use saves::{SaveDocument, SaveSlotInfo};
 pub use toml_bridge::{decode_fields, encode_fields, FieldType};
@@ -79,12 +72,10 @@ impl PersistenceManager {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn filesystem(root: impl Into<PathBuf>, max_save_slots: u32) -> Self {
         Self::new(FilesystemBackend::new(root), max_save_slots)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn desktop(app_name: &str, max_save_slots: u32) -> Result<Self, PersistenceError> {
         Ok(Self::new(
             FilesystemBackend::for_app(app_name)?,
@@ -92,7 +83,6 @@ impl PersistenceManager {
         ))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn desktop_with_protection(
         app_name: &str,
         max_save_slots: u32,
@@ -100,26 +90,6 @@ impl PersistenceManager {
     ) -> Result<Self, PersistenceError> {
         Ok(Self::new(
             ProtectedBackend::new(FilesystemBackend::for_app(app_name)?, protection),
-            max_save_slots,
-        ))
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn local_storage(app_name: &str, max_save_slots: u32) -> Result<Self, PersistenceError> {
-        Ok(Self::new(
-            LocalStorageBackend::for_app(app_name)?,
-            max_save_slots,
-        ))
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn local_storage_with_protection(
-        app_name: &str,
-        max_save_slots: u32,
-        protection: PersistenceProtection,
-    ) -> Result<Self, PersistenceError> {
-        Ok(Self::new(
-            ProtectedBackend::new(LocalStorageBackend::for_app(app_name)?, protection),
             max_save_slots,
         ))
     }

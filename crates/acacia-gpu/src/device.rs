@@ -24,14 +24,7 @@ impl Resource for GpuDevice {}
 
 impl GpuDevice {
     pub fn new(compatible_surface: Option<&wgpu::Surface<'_>>) -> Result<Self, GpuError> {
-        // Native uses PRIMARY backends; web uses BROWSER_WEBGPU + GL to cover
-        // both WebGPU and WebGL2 fallbacks. WebGL is required for older
-        // headless browsers (Chrome headless in particular lacks WebGPU by
-        // default on most CI surfaces today).
-        #[cfg(not(target_arch = "wasm32"))]
         let backends = wgpu::Backends::PRIMARY;
-        #[cfg(target_arch = "wasm32")]
-        let backends = wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL;
 
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends,
@@ -81,11 +74,11 @@ impl GpuDevice {
         })
     }
 
-    /// Construct a `GpuDevice` from previously-acquired wgpu parts. The web
-    /// runtime uses this because adapter selection on wasm32 must happen
-    /// asynchronously after the canvas exists, so `GpuDevice::new`'s
-    /// `pollster::block_on` path cannot be used. Caller-supplied parts must
-    /// have been issued together by a single `wgpu::Instance`.
+    /// Construct a `GpuDevice` from previously-acquired wgpu parts, for callers
+    /// that create the adapter/device/queue themselves (e.g. when a surface
+    /// must exist first) rather than going through `GpuDevice::new`'s
+    /// `pollster::block_on` path. Caller-supplied parts must have been issued
+    /// together by a single `wgpu::Instance`.
     pub fn from_parts(
         instance: wgpu::Instance,
         adapter: wgpu::Adapter,
@@ -168,9 +161,8 @@ impl GpuDevice {
         self.error_scope_lock.lock().unwrap()
     }
 
-    /// Native: enumerate adapters, prefer discrete > integrated > other,
-    /// reject software fallback. Wasm32: take whatever the browser provides.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Enumerate adapters, prefer discrete > integrated > other, reject
+    /// software fallback.
     fn select_adapter(
         instance: &wgpu::Instance,
         compatible_surface: Option<&wgpu::Surface<'_>>,
@@ -199,22 +191,6 @@ impl GpuDevice {
                     .ok_or(GpuError::NoAdapter)
             }
         }
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn select_adapter(
-        instance: &wgpu::Instance,
-        compatible_surface: Option<&wgpu::Surface<'_>>,
-    ) -> Result<wgpu::Adapter, GpuError> {
-        // `enumerate_adapters` is not available on wasm. The browser exposes
-        // exactly one adapter selection — WebGPU's `navigator.gpu.requestAdapter`
-        // or a WebGL2 context. `request_adapter` is the only API.
-        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface,
-            force_fallback_adapter: false,
-        }))
-        .ok_or(GpuError::NoAdapter)
     }
 
     /// Returns the minimum set of features always required by the engine.

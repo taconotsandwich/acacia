@@ -670,13 +670,14 @@ fn two_sprites_two_atlases_render_to_separate_halves() {
 }
 
 #[test]
-fn rotated_sprite_swaps_top_to_right_and_bottom_to_left() {
+fn rotated_sprite_swaps_top_to_left_and_bottom_to_right() {
     // Atlas: 4×4 with the top two rows red, bottom two rows blue. After a
-    // 90° CCW world-space rotation, the texture's top half (red) should end
-    // up on the *right* side of the screen and the bottom half (blue) on the
-    // *left* side. This depends on wgpu's clip→framebuffer Y flip and the
-    // `compose_affine` sign convention together — a sign error in either
-    // would visibly swap colours.
+    // 90° CCW world-space rotation (Y-up: R(+90°) maps +Y -> -X), the
+    // texture's top half (red) swings to the *left* side of the screen and the
+    // bottom half (blue) to the *right* side. This depends on wgpu's
+    // clip→framebuffer Y flip and the sprite shader's V-inversion (world
+    // +Y-up vs atlas +Y-down, matching tilemap.wgsl) together — a sign error
+    // in either would visibly swap colours.
     let Some(gpu) = try_init_gpu() else { return };
     let device = gpu.device();
     let queue = gpu.queue();
@@ -803,20 +804,20 @@ fn rotated_sprite_swaps_top_to_right_and_bottom_to_left() {
     // pixel (20, ...) sits at NDC x = (20.5/32)*2 - 1 ≈ +0.28 = world x ≈
     // +0.28 — comfortably inside the sprite's right edge at world +0.4.
     //
-    // After 90° CCW rotation, the texture's *top* half (red) covers the
+    // After 90° CCW rotation, the texture's *bottom* half (blue) covers the
     // *right* side of the screen.
     let right = pixel_at(&pixels_out, 20, TARGET_H / 2);
     assert!(
-        right[0] > 200 && right[1] < 64 && right[2] < 64,
-        "right-of-centre pixel after CCW rotation = {right:?}; expected red"
+        right[2] > 200 && right[0] < 64 && right[1] < 64,
+        "right-of-centre pixel after CCW rotation = {right:?}; expected blue"
     );
 
-    // The texture's *bottom* half (blue) covers the *left* side of the
+    // The texture's *top* half (red) covers the *left* side of the
     // screen (pixel 11 ≈ world x = -0.28, inside the left edge at -0.4).
     let left = pixel_at(&pixels_out, 11, TARGET_H / 2);
     assert!(
-        left[2] > 200 && left[0] < 64 && left[1] < 64,
-        "left-of-centre pixel after CCW rotation = {left:?}; expected blue"
+        left[0] > 200 && left[1] < 64 && left[2] < 64,
+        "left-of-centre pixel after CCW rotation = {left:?}; expected red"
     );
 
     // Corner is outside the rotated quad (sprite covers world [-0.4, 0.4]²

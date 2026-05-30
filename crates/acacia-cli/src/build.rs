@@ -86,6 +86,7 @@ pub fn cmd_build(
     step_pack_content_groups(&ctx)?;
     step_generate_catalog(&ctx)?;
     step_write_runtime_manifest(&ctx)?;
+    step_copy_project_settings(&ctx)?;
     step_generate_project_audio_buses(&ctx)?;
     let scripts_dir = step_compile_csharp(&ctx)?;
     let runtime_dir = step_compile_runtime(&ctx)?;
@@ -404,6 +405,45 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
     let toml = toml::to_string_pretty(&manifest)
         .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
     std::fs::write(data_dir.join("runtime.toml"), toml)?;
+    Ok(())
+}
+
+/// Stage `<project>/ProjectSettings/*.acaciadata` into `<build>/data/ProjectSettings/`
+/// so the runtime can apply project settings (e.g. the InputSettings action
+/// map) at boot. The runtime's `load_all_settings` scans
+/// `<data_dir>/ProjectSettings/`, and `step_link` copies `build/data` into the
+/// staged payload, so this is where authored bindings need to land. Only
+/// `.acaciadata` files are copied; other ProjectSettings artifacts (e.g.
+/// `audio_mixer.toml`) are consumed by their own build steps.
+fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2.8: staging project settings...");
+
+    let src_dir = ctx.project_dir.join("ProjectSettings");
+    if !src_dir.is_dir() {
+        eprintln!("  no ProjectSettings/ directory, skipping");
+        return Ok(());
+    }
+
+    let dst_dir = ctx.build_dir.join("data/ProjectSettings");
+    std::fs::create_dir_all(&dst_dir)?;
+
+    let mut count = 0;
+    for entry in std::fs::read_dir(&src_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
+            continue;
+        }
+        if let Some(file_name) = path.file_name() {
+            std::fs::copy(&path, dst_dir.join(file_name))?;
+            count += 1;
+        }
+    }
+
+    eprintln!("  staged {count} project settings files");
     Ok(())
 }
 
@@ -824,11 +864,7 @@ fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
 fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     eprintln!("step 3: compiling C#...");
 
-    let output_dir = if ctx.target.is_web() {
-        ctx.build_dir.join("scripts-wasm")
-    } else {
-        ctx.build_dir.join("scripts-native")
-    };
+    let output_dir = ctx.build_dir.join("scripts-native");
 
     let scripts_dir = ctx.asset_dir.join("scripts");
     let csproj = find_csproj(&scripts_dir);
@@ -847,16 +883,6 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
             &ctx.cache_dir.join("field-scanner/project"),
         )?;
         eprintln!("  CoreCLR script build complete");
-    } else if ctx.target.is_web() {
-        ensure_source_generator_dll()?;
-        let injected_targets = inject_source_generator_targets(&csproj)?;
-        let builder = acacia_scripting_build::WasmAotBuilder::new(&csproj)
-            .output_dir(&output_dir)
-            .configuration("Release");
-        let result = builder.build();
-        injected_targets.cleanup()?;
-        result?;
-        eprintln!("  WASM AOT compilation complete");
     } else {
         // Inject Directory.Build.targets so the user game csproj gets the
         // Acacia source generator (and thus GeneratedRuntimeBootstrap with the
@@ -872,9 +898,17 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         let result = builder.build();
         injected_targets.cleanup()?;
         result?;
-        run_field_scanner_if_assembly_exists(
+        // The NativeAOT publish emits only the native GameAssembly.dylib into
+        // `output_dir`; there is no IL assembly there for Acacia.FieldScanner to
+        // reflect over. Produce one with a lightweight CoreCLR build of the same
+        // csproj (mirroring `build_coreclr_project`) and scan it so `field_map.bin`
+        // lands in `output_dir` for step_link to stage. Unlike the browser path,
+        // the NativeAOT runtime loader hard-requires field_map.bin, so this is
+        // required, not best-effort.
+        generate_field_map_for_nativeaot(
             &csproj,
             &output_dir,
+            &ctx.cache_dir.join("field-scanner/il"),
             &ctx.cache_dir.join("field-scanner/project"),
         )?;
         eprintln!("  NativeAOT compilation complete");
@@ -924,11 +958,6 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
                     .join("field-scanner/packages")
                     .join(&assembly_name),
             )?;
-        } else if ctx.target.is_web() {
-            let builder = acacia_scripting_build::WasmAotBuilder::new(&pkg_csproj)
-                .output_dir(&output_dir)
-                .configuration("Release");
-            builder.build()?;
         } else {
             let builder = acacia_scripting_build::NativeAotBuilder::new(&pkg_csproj)
                 .output_dir(&output_dir)
@@ -998,19 +1027,11 @@ fn build_coreclr_project(
 /// runs, regardless of exit status.
 struct InjectedTargets {
     path: Option<PathBuf>,
-    generated_main: Option<PathBuf>,
-    generated_bridge: Option<PathBuf>,
 }
 
 impl InjectedTargets {
     fn cleanup(self) -> std::io::Result<()> {
         if let Some(path) = self.path {
-            std::fs::remove_file(&path)?;
-        }
-        if let Some(path) = self.generated_main {
-            std::fs::remove_file(&path)?;
-        }
-        if let Some(path) = self.generated_bridge {
             std::fs::remove_file(&path)?;
         }
         Ok(())
@@ -1066,19 +1087,11 @@ fn ensure_source_generator_dll() -> Result<(), CliError> {
 /// alone -- their project knows what it's doing.
 fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, CliError> {
     let Some(scripts_dir) = csproj.parent() else {
-        return Ok(InjectedTargets {
-            path: None,
-            generated_main: None,
-            generated_bridge: None,
-        });
+        return Ok(InjectedTargets { path: None });
     };
     let targets_path = scripts_dir.join("Directory.Build.targets");
     if targets_path.exists() {
-        return Ok(InjectedTargets {
-            path: None,
-            generated_main: None,
-            generated_bridge: None,
-        });
+        return Ok(InjectedTargets { path: None });
     }
 
     let generator_csproj =
@@ -1086,17 +1099,13 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     let generator_dll = workspace_root().join(
         "dotnet/Acacia/SourceGenerator/bin/Release/netstandard2.0/Acacia.SourceGenerator.dll",
     );
-    let browser_ffi = workspace_root().join("dotnet/Acacia/Engine/Web/acacia_ffi.c");
-    let generated_main_path = scripts_dir.join("AcaciaBrowserProgram.g.cs");
-    let generated_bridge_path = scripts_dir.join("AcaciaBrowserBridge.g.cs");
 
-    // For AOT publishes (browser-wasm and Native AOT) we use a pre-built
-    // analyzer DLL (`<Analyzer>`) rather than `<ProjectReference>`: both
-    // PublishTrimmed (browser-wasm) and PublishAot (Native AOT) walk the
-    // project-reference graph and choke on the analyzer csproj's
-    // netstandard2.0 target framework (NETSDK1124 / NETSDK1207). CoreCLR
-    // builds use the ProjectReference path so the analyzer source-of-truth
-    // stays one csproj that MSBuild builds on demand.
+    // For the Native AOT publish we use a pre-built analyzer DLL (`<Analyzer>`)
+    // rather than `<ProjectReference>`: PublishAot walks the project-reference
+    // graph and chokes on the analyzer csproj's netstandard2.0 target framework
+    // (NETSDK1124 / NETSDK1207). CoreCLR builds use the ProjectReference path so
+    // the analyzer source-of-truth stays one csproj that MSBuild builds on
+    // demand.
     let body = format!(
         r#"<Project>
   <!-- Auto-generated by acacia build. Removed at the end of the build. -->
@@ -1113,13 +1122,6 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
   </ItemGroup>
-  <PropertyGroup Condition="'$(AcaciaBrowserWasm)' == 'true'">
-    <DefineConstants>$(DefineConstants);ACACIA_BROWSER_WASM</DefineConstants>
-    <!-- StartupObject is only valid when producing an Exe (the WASM AOT
-         publish sets -p:OutputType=Exe). Plain `dotnet build` against the
-         user csproj keeps OutputType=Library, so suppress it there. -->
-    <StartupObject Condition="'$(OutputType)' == 'Exe'">Acacia.Engine.AcaciaBrowserProgram</StartupObject>
-  </PropertyGroup>
   <PropertyGroup Condition="'$(AcaciaNativeAot)' == 'true'">
     <!-- Native AOT publish: produce a shared library so the Rust host's
          dlsym(library, "acacia_managed_init") can find the entry point.
@@ -1137,130 +1139,25 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     <TrimmerRootAssembly Include="$(AssemblyName)" />
     <TrimmerRootAssembly Include="Acacia.Engine" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaBrowserWasm)' != 'true' and '$(AcaciaNativeAot)' != 'true'">
+  <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true'">
     <ProjectReference Include="{generator_csproj}"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaBrowserWasm)' == 'true' or '$(AcaciaNativeAot)' == 'true'">
+  <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true'">
     <Analyzer Include="{generator_dll}" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaBrowserWasm)' == 'true'">
-    <NativeFileReference Include="{browser_ffi}" />
   </ItemGroup>
 </Project>
 "#,
         generator_csproj = generator_csproj.display(),
         generator_dll = generator_dll.display(),
-        browser_ffi = browser_ffi.display()
     );
 
     std::fs::write(&targets_path, body)?;
-    std::fs::write(
-        &generated_main_path,
-        r#"#if ACACIA_BROWSER_WASM
-namespace Acacia.Engine;
-
-internal static class AcaciaBrowserProgram
-{
-    public static int Main() => 0;
-}
-#endif
-"#,
-    )?;
-    std::fs::write(&generated_bridge_path, ACACIA_BROWSER_BRIDGE_SOURCE)?;
     Ok(InjectedTargets {
         path: Some(targets_path),
-        generated_main: Some(generated_main_path),
-        generated_bridge: Some(generated_bridge_path),
     })
 }
-
-/// User-source `[JSExport]` bridge written next to the user csproj so the
-/// in-tree `Microsoft.Interop.JavaScriptImportGenerator` (which only scans user
-/// syntax trees, not output of other generators) picks up the attributes and
-/// emits the JS marshaling stubs that `getAssemblyExports` looks up.
-///
-/// Keep in sync with `loader.js`'s `findManagedBrowserExports` + `bindManagedExports`
-/// in `bundle.rs`: every `Browser*` name here is what the JS bridge calls into.
-const ACACIA_BROWSER_BRIDGE_SOURCE: &str = r#"// <auto-generated/>
-// Written by acacia-cli alongside AcaciaBrowserProgram.g.cs. Lives in the user
-// game assembly as ordinary source so JSImportGenerator emits marshaling stubs
-// (it only scans user syntax trees, not output of other source generators).
-#if ACACIA_BROWSER_WASM
-#nullable enable
-using System.Runtime.InteropServices.JavaScript;
-
-namespace Acacia.Engine
-{
-    internal static partial class AcaciaBrowserBridge
-    {
-        [JSExport]
-        public static int BrowserInit() => GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged();
-
-        [JSExport]
-        public static int BrowserVersion() => 1;
-
-        [JSExport]
-        public static void BrowserOnAwake([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) => ScriptBridge.InvokeAwake(unchecked((ulong)gcHandle), unchecked((ulong)entityBits));
-
-        [JSExport]
-        public static void BrowserOnEnable([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) => ScriptBridge.InvokeEnable(unchecked((ulong)gcHandle), unchecked((ulong)entityBits));
-
-        [JSExport]
-        public static void BrowserOnDisable([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) => ScriptBridge.InvokeDisable(unchecked((ulong)gcHandle), unchecked((ulong)entityBits));
-
-        [JSExport]
-        public static void BrowserOnStart([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) => ScriptBridge.InvokeStart(unchecked((ulong)gcHandle), unchecked((ulong)entityBits));
-
-        [JSExport]
-        public static void BrowserOnUpdate([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, float deltaTime) => ScriptBridge.InvokeUpdate(unchecked((ulong)gcHandle), unchecked((ulong)entityBits), deltaTime);
-
-        [JSExport]
-        public static void BrowserOnFixedUpdate([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, float fixedDeltaTime) => ScriptBridge.InvokeFixedUpdate(unchecked((ulong)gcHandle), unchecked((ulong)entityBits), fixedDeltaTime);
-
-        [JSExport]
-        public static void BrowserOnLateUpdate([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, float deltaTime) => ScriptBridge.InvokeLateUpdate(unchecked((ulong)gcHandle), unchecked((ulong)entityBits), deltaTime);
-
-        [JSExport]
-        public static void BrowserOnDestroy([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) => ScriptBridge.InvokeDestroy(unchecked((ulong)gcHandle), unchecked((ulong)entityBits));
-
-        [JSExport]
-        public static void BrowserOnCollision([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, [JSMarshalAs<JSType.BigInt>] long otherEntityBits, int kind, int contactsPtr, int contactsLen, float totalImpulse) => ScriptBridge.InvokeCollision(unchecked((ulong)gcHandle), unchecked((ulong)entityBits), unchecked((ulong)otherEntityBits), checked((byte)kind), (nint)contactsPtr, contactsLen, totalImpulse);
-
-        [JSExport]
-        public static void BrowserOnTrigger([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, [JSMarshalAs<JSType.BigInt>] long otherEntityBits, int kind) => ScriptBridge.InvokeTrigger(unchecked((ulong)gcHandle), unchecked((ulong)entityBits), unchecked((ulong)otherEntityBits), checked((byte)kind));
-
-        [JSExport]
-        public static void BrowserSyncToEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) => ScriptBridge.InvokeSyncToEcs(unchecked((ulong)gcHandle), (nint)blobPtr, checked((uint)blobSize));
-
-        [JSExport]
-        public static void BrowserSyncFromEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) => ScriptBridge.InvokeSyncFromEcs(unchecked((ulong)gcHandle), (nint)blobPtr, checked((uint)blobSize));
-
-        [JSExport]
-        public static void BrowserSwapEvents() => ScriptBridge.InvokeSwapEvents();
-
-        [JSExport]
-        public static int BrowserPlayEnter(int bufPtr, int bufLen, int outBufPtrPtr, int outBufLenPtr) => PlayModeRuntime.InvokeEnter((nint)bufPtr, bufLen, (nint)outBufPtrPtr, (nint)outBufLenPtr);
-
-        [JSExport]
-        public static void BrowserPlayExit() => PlayModeRuntime.InvokeExit();
-
-        [JSExport]
-        public static void BrowserPlayFree(int ptr) => PlayModeRuntime.InvokeFree((nint)ptr);
-
-        [JSExport]
-        public static int BrowserDataLoad(int assetIdPtr, int assetIdLen, [JSMarshalAs<JSType.BigInt>] long typeId, int tomlPtr, int tomlLen) => DataBridge.InvokeLoadDataAsset((nint)assetIdPtr, assetIdLen, unchecked((ulong)typeId), (nint)tomlPtr, tomlLen);
-
-        [JSExport]
-        public static int BrowserDataEvict(int assetIdPtr, int assetIdLen) => DataBridge.InvokeEvictDataAsset((nint)assetIdPtr, assetIdLen);
-
-        [JSExport]
-        public static int BrowserDataReload(int assetIdPtr, int assetIdLen, int tomlPtr, int tomlLen) => DataBridge.InvokeReloadDataAsset((nint)assetIdPtr, assetIdLen, (nint)tomlPtr, tomlLen);
-    }
-}
-#endif
-"#;
 
 fn run_field_scanner_if_assembly_exists(
     csproj: &Path,
@@ -1315,6 +1212,70 @@ fn run_field_scanner(
         stdout.trim(),
         stderr.trim()
     )))
+}
+
+/// Generate `field_map.bin` for a NativeAOT build.
+///
+/// The NativeAOT publish only emits the native shared library into
+/// `output_dir`; the IL assembly that `Acacia.FieldScanner` reflects over lives
+/// transiently in the project's redirected `obj` tree and never alongside its
+/// `Acacia.Engine` dependency. Rather than guess the obj sub-path
+/// (configuration/TFM/RID-dependent), do a lightweight CoreCLR `dotnet build`
+/// of the same csproj into a temp directory — exactly what
+/// `build_coreclr_project` does for the dev profile — which produces an IL
+/// `GameAssembly.dll` next to `Acacia.Engine.dll`, then point the scanner at it
+/// with `--bin-output` set to `output_dir` so `field_map.bin` lands where
+/// `step_link` stages it.
+fn generate_field_map_for_nativeaot(
+    csproj: &Path,
+    output_dir: &Path,
+    il_build_dir: &Path,
+    field_scan_output_dir: &Path,
+) -> Result<(), CliError> {
+    std::fs::create_dir_all(il_build_dir)?;
+
+    // Attach the Acacia source generator (without AcaciaNativeAot/PublishAot, so
+    // it stays a plain Library IL build) so the generated EcsFieldManifest the
+    // scanner reads is present, matching `build_coreclr_project`.
+    let injected_targets = inject_source_generator_targets(csproj)?;
+
+    let build_status = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(csproj)
+        .arg("-c")
+        .arg("Release")
+        .arg("-o")
+        .arg(il_build_dir)
+        .output();
+
+    let _ = injected_targets.cleanup();
+
+    let output =
+        build_status.map_err(|e| CliError::Other(format!("failed to run dotnet build: {e}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return Err(CliError::Other(format!(
+            "dotnet build (field map IL) failed: stdout: {}\nstderr: {}",
+            stdout.trim(),
+            stderr.trim()
+        )));
+    }
+
+    // Scan the freshly-built IL assembly and write field_map.bin into the
+    // NativeAOT output dir (scripts-native) so step_link stages it. Required:
+    // the NativeAOT runtime loader throws if field_map.bin is missing.
+    run_field_scanner(csproj, il_build_dir, field_scan_output_dir, true)?;
+    let generated = il_build_dir.join("field_map.bin");
+    if !generated.exists() {
+        return Err(CliError::Other(format!(
+            "Acacia.FieldScanner did not produce {}",
+            generated.display()
+        )));
+    }
+    std::fs::copy(&generated, output_dir.join("field_map.bin"))?;
+    Ok(())
 }
 
 fn managed_assembly_name(csproj: &Path) -> String {
@@ -1429,6 +1390,15 @@ fn step_link(
     copy_payload_dir(scripts_dir, &output_dir.join("scripts"))?;
     prune_non_runtime_script_artifacts(&output_dir.join("scripts"))?;
 
+    // Stage field_map.bin next to the executable as well as under scripts/.
+    // Under NativeAOT single-file, ScriptRuntime's Assembly.Location is empty,
+    // so the loader relies on AppContext.BaseDirectory (the executable dir).
+    // Belt-and-braces with the loader's `scripts/field_map.bin` candidate.
+    let staged_field_map = output_dir.join("scripts").join("field_map.bin");
+    if staged_field_map.exists() {
+        std::fs::copy(&staged_field_map, output_dir.join("field_map.bin"))?;
+    }
+
     match ctx.target {
         TargetPlatform::Windows => {
             let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
@@ -1442,18 +1412,6 @@ fn step_link(
             std::fs::copy(runtime, &exe_path)?;
             make_executable(&exe_path)?;
             eprintln!("  staged executable: {}", exe_path.display());
-        }
-        TargetPlatform::Web => {
-            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
-            let wasm_path = output_dir.join(
-                runtime
-                    .file_name()
-                    .unwrap_or_else(|| std::ffi::OsStr::new("acacia-runtime.wasm")),
-            );
-            std::fs::copy(runtime, &wasm_path)?;
-            copy_artifacts(scripts_dir, &output_dir, "wasm")?;
-            copy_artifacts(scripts_dir, &output_dir, "js")?;
-            eprintln!("  staged WebGPU wasm: {}", wasm_path.display());
         }
         TargetPlatform::Android => {
             let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
@@ -1497,15 +1455,6 @@ fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliErro
             crate::bundle::bundle_linux(&output_dir, app_name, &executable)?;
             eprintln!("  bundled Linux package to {}", output_dir.display());
         }
-        TargetPlatform::Web => {
-            crate::bundle::bundle_webgpu(&output_dir, app_name, linked_dir)?;
-            let web_overlay = ctx.project_dir.join("web");
-            if web_overlay.exists() {
-                crate::bundle::copy_web_overlay(&web_overlay, &output_dir)?;
-                eprintln!("  copied web overlay from {}", web_overlay.display());
-            }
-            eprintln!("  bundled WebGPU package to {}", output_dir.display());
-        }
         TargetPlatform::Android => {
             crate::bundle::bundle_android(&output_dir, app_name, linked_dir)?;
             eprintln!(
@@ -1526,12 +1475,8 @@ fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliErro
 }
 
 fn runtime_cargo_target_args(target: TargetPlatform) -> Vec<&'static str> {
-    if target.is_mobile() || target.is_web() {
-        // Mobile targets need the cdylib/staticlib for JNI/Frameworks linkage,
-        // and the web target needs the cdylib because all `#[wasm_bindgen]`
-        // exports live in the library crate. Building --bin against the wasm
-        // target produces an artifact stripped of wasm-bindgen symbols, which
-        // wasm-bindgen-cli then rejects.
+    if target.is_mobile() {
+        // Mobile targets need the cdylib/staticlib for JNI/Frameworks linkage.
         vec!["--lib"]
     } else {
         vec!["--bin", "acacia-runtime"]
@@ -1632,29 +1577,6 @@ fn android_prebuilt_bin_dir(ndk: &Path) -> Option<PathBuf> {
     dirs.pop().map(|path| path.join("bin"))
 }
 
-fn collect_files_with_ext(dir: &Path, ext: &str) -> Result<Vec<PathBuf>, CliError> {
-    if !dir.exists() {
-        return Ok(Vec::new());
-    }
-    let files = walk_files(dir)?;
-    Ok(files
-        .into_iter()
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(ext))
-        .collect())
-}
-
-fn copy_artifacts(src_dir: &Path, dst_dir: &Path, ext: &str) -> Result<(), CliError> {
-    if !src_dir.exists() {
-        return Ok(());
-    }
-    for file in collect_files_with_ext(src_dir, ext)? {
-        if let Some(name) = file.file_name() {
-            std::fs::copy(&file, dst_dir.join(name))?;
-        }
-    }
-    Ok(())
-}
-
 fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, CliError> {
     let files = walk_files(runtime_dir)?;
     let mut candidates: Vec<PathBuf> = files
@@ -1665,12 +1587,6 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
                 .map(|name| match target {
                     TargetPlatform::Windows => name == "acacia-runtime.exe",
                     TargetPlatform::Linux | TargetPlatform::MacOS => name == "acacia-runtime",
-                    // The cdylib output is `acacia_runtime.wasm` (underscore).
-                    // Cargo also emits a `--bin` artifact named
-                    // `acacia-runtime.wasm` (dash) that does not contain the
-                    // `#[wasm_bindgen]` exports. Match the underscore name
-                    // exactly so wasm-bindgen sees the right module.
-                    TargetPlatform::Web => name == "acacia_runtime.wasm",
                     TargetPlatform::Android => name == "libacacia_runtime.so",
                     TargetPlatform::Ios => name == "libacacia_runtime.a",
                 })
@@ -1919,54 +1835,6 @@ version = "0.1.0"
         let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
         let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
         assert!(registry.lookup(fixed_id).is_some());
-    }
-
-    #[test]
-    fn web_import_uses_web_profile_cache() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_dir = dir.path();
-        let fixed_id = AssetId::from_uuid(uuid::Uuid::from_u128(
-            0xaaaaaaaa_bbbb_cccc_dddd_eeeeeeeeeeee,
-        ));
-
-        std::fs::create_dir_all(project_dir.join("assets/data")).unwrap();
-        std::fs::write(project_dir.join("assets/data/payload.txt"), b"payload").unwrap();
-        std::fs::write(
-            project_dir.join("assets.registry"),
-            format!(
-                r#"
-[[assets]]
-id = "{fixed_id}"
-path = "assets/data/payload.txt"
-type_name = "TextAsset"
-"#
-            ),
-        )
-        .unwrap();
-        std::fs::write(
-            project_dir.join("acacia.toml"),
-            r#"
-[project]
-name = "test"
-[engine]
-version = "0.1.0"
-"#,
-        )
-        .unwrap();
-
-        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
-        step_import(&ctx).unwrap();
-
-        assert!(ctx
-            .cache_dir
-            .join("web")
-            .join(format!("{fixed_id}.bin"))
-            .exists());
-        assert!(!ctx
-            .cache_dir
-            .join("desktop")
-            .join(format!("{fixed_id}.bin"))
-            .exists());
     }
 
     #[test]
@@ -2433,10 +2301,6 @@ version = "0.1.0"
             vec!["--bin", "acacia-runtime"]
         );
         assert_eq!(
-            runtime_cargo_target_args(TargetPlatform::Web),
-            vec!["--lib"]
-        );
-        assert_eq!(
             runtime_cargo_target_args(TargetPlatform::Android),
             vec!["--lib"]
         );
@@ -2476,41 +2340,6 @@ version = "0.1.0"
             expected_artifact,
             runtime_base.join(ctx.target.rust_target()).join("release"),
         );
-    }
-
-    #[test]
-    fn step5_link_web_copies_artifacts() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_dir = dir.path();
-
-        std::fs::write(
-            project_dir.join("acacia.toml"),
-            r#"
-[project]
-name = "test"
-[engine]
-version = "0.1.0"
-"#,
-        )
-        .unwrap();
-
-        let ctx =
-            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Web).unwrap();
-        let runtime_dir = ctx.build_dir.join("runtime");
-        let scripts_dir = ctx.build_dir.join("scripts-wasm");
-        std::fs::create_dir_all(&runtime_dir).unwrap();
-        std::fs::create_dir_all(&scripts_dir).unwrap();
-
-        // Mirror the cdylib output name that `cargo build --lib` produces for
-        // wasm32-unknown-unknown; the bin/dashed artifact is intentionally
-        // ignored by `find_runtime_artifact` for the Web target.
-        std::fs::write(runtime_dir.join("acacia_runtime.wasm"), "fake-wasm").unwrap();
-        std::fs::write(scripts_dir.join("scripts.wasm"), "fake-scripts").unwrap();
-
-        let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
-        assert!(linked_dir.exists());
-        assert!(linked_dir.join("acacia_runtime.wasm").exists());
-        assert!(linked_dir.join("scripts.wasm").exists());
     }
 
     #[test]
@@ -2683,74 +2512,6 @@ version = "0.1.0"
         let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
         assert!(bundle_dir.join("my-game/my-game").exists());
         assert!(bundle_dir.join("my-game/launch.sh").exists());
-    }
-
-    #[test]
-    fn step6_bundle_web_copies_artifacts() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_dir = dir.path();
-
-        std::fs::write(
-            project_dir.join("acacia.toml"),
-            r#"
-[project]
-name = "my-game"
-[engine]
-version = "0.1.0"
-"#,
-        )
-        .unwrap();
-
-        let ctx =
-            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Web).unwrap();
-        let linked_dir = ctx.build_dir.join("linked");
-        std::fs::create_dir_all(&linked_dir).unwrap();
-        // Non-WASM-magic bytes so bundle_webgpu falls through its test-friendly
-        // copy path instead of invoking the wasm-bindgen CLI.
-        std::fs::write(linked_dir.join("app.wasm"), "fake").unwrap();
-        std::fs::write(linked_dir.join("loader.js"), "fake").unwrap();
-
-        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
-        assert!(bundle_dir.join("app.wasm").exists());
-        assert!(bundle_dir.join("loader.js").exists());
-        assert!(bundle_dir.join("index.html").exists());
-    }
-
-    #[test]
-    fn step6_bundle_web_applies_project_overlay() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_dir = dir.path();
-
-        std::fs::write(
-            project_dir.join("acacia.toml"),
-            r#"
-[project]
-name = "my-game"
-[engine]
-version = "0.1.0"
-"#,
-        )
-        .unwrap();
-        std::fs::create_dir_all(project_dir.join("web/assets")).unwrap();
-        std::fs::write(project_dir.join("web/index.html"), "custom index").unwrap();
-        std::fs::write(project_dir.join("web/assets/shell.css"), "body{}").unwrap();
-
-        let ctx =
-            BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Web).unwrap();
-        let linked_dir = ctx.build_dir.join("linked");
-        std::fs::create_dir_all(&linked_dir).unwrap();
-        std::fs::write(linked_dir.join("app.wasm"), "fake").unwrap();
-
-        let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(bundle_dir.join("index.html")).unwrap(),
-            "custom index"
-        );
-        assert_eq!(
-            std::fs::read_to_string(bundle_dir.join("assets/shell.css")).unwrap(),
-            "body{}"
-        );
-        assert!(bundle_dir.join("loader.js").exists());
     }
 
     #[test]

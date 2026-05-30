@@ -41,8 +41,6 @@ thiserror.workspace = true
 toml.workspace = true
 uuid.workspace = true
 glam.workspace = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-animation = { path = "../acacia-animation" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-audio = { path = "../acacia-audio" }
@@ -60,50 +58,7 @@ acacia-render = { path = "../acacia-render" }
 acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
+acacia-tween = { path = "../acacia-tween" }
 acacia-ui = { path = "../acacia-ui" }
 acacia-window = { path = "../acacia-window" }
 acacia-winit = { path = "../acacia-winit" }
-
-# On wasm32 we ship the renderer, input, scripting, persistence, and 2D plugin
-# groups. Audio, physics3d, and UI are not yet wired up for the web; the
-# runtime treats those missing modules as no-ops at boot.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-acacia-animation = { path = "../acacia-animation" }
-acacia-asset = { path = "../acacia-asset" }
-acacia-gpu = { path = "../acacia-gpu" }
-acacia-image = { path = "../acacia-image" }
-acacia-input = { path = "../acacia-input", default-features = false }
-acacia-loader = { path = "../acacia-loader" }
-acacia-material = { path = "../acacia-material" }
-acacia-mesh = { path = "../acacia-mesh" }
-acacia-node = { path = "../acacia-node" }
-acacia-physics2d = { path = "../acacia-physics2d" }
-acacia-render = { path = "../acacia-render" }
-acacia-scripting = { path = "../acacia-scripting" }
-acacia-sprite = { path = "../acacia-sprite" }
-acacia-tilemap = { path = "../acacia-tilemap" }
-acacia-window = { path = "../acacia-window" }
-acacia-winit = { path = "../acacia-winit" }
-wgpu = { workspace = true, features = ["webgl", "webgpu", "fragile-send-sync-non-atomic-wasm"] }
-wasm-bindgen.workspace = true
-wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = [
-    "Document",
-    "DomRect",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlCanvasElement",
-    "KeyboardEvent",
-    "MouseEvent",
-    "Window",
-    "WheelEvent",
-    "Response",
-    "Request",
-    "RequestInit",
-    "RequestMode",
-    "Headers",
-    "Performance",
-] }
-js-sys.workspace = true
-console_error_panic_hook.workspace = true

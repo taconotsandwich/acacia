@@ -1,4 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
 use std::io::{Cursor, Read};
 
 use acacia_core::AssetId;
@@ -32,14 +31,9 @@ impl GroupCompression {
         match self {
             GroupCompression::None => Ok(data.to_vec()),
             GroupCompression::Lz4 => Ok(lz4_flex::compress_prepend_size(data)),
-            #[cfg(not(target_arch = "wasm32"))]
             GroupCompression::Zstd => {
                 zstd::encode_all(Cursor::new(data), 3).map_err(AssetRegistryError::Io)
             }
-            #[cfg(target_arch = "wasm32")]
-            GroupCompression::Zstd => Err(AssetRegistryError::Import(
-                "zstd compression is not supported on wasm32".to_string(),
-            )),
         }
     }
 
@@ -76,7 +70,6 @@ impl GroupCompression {
                 }
                 Ok(out)
             }
-            #[cfg(not(target_arch = "wasm32"))]
             GroupCompression::Zstd => {
                 let mut decoder = zstd::stream::read::Decoder::new(Cursor::new(data))
                     .map_err(AssetRegistryError::Io)?;
@@ -98,13 +91,6 @@ impl GroupCompression {
                     )));
                 }
                 Ok(out)
-            }
-            #[cfg(target_arch = "wasm32")]
-            GroupCompression::Zstd => {
-                let _ = (data, expected_size);
-                Err(AssetRegistryError::Import(
-                    "zstd decompression is not supported on wasm32".to_string(),
-                ))
             }
         }
     }
@@ -393,7 +379,6 @@ mod tests {
         assert_eq!(extracted, data);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn round_trip_zstd_compression() {
         let id = make_id();

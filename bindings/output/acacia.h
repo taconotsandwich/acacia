@@ -607,6 +607,12 @@ typedef struct acacia_ffi_ui_event {
 uint8_t acacia_entity_get_active(acacia_entity entity);
 acacia_status_code acacia_entity_set_active(acacia_entity entity, uint8_t active);
 uint8_t acacia_entity_get_active_in_hierarchy(acacia_entity entity);
+acacia_status_code acacia_animated_sprite_player_play(acacia_entity entity, const uint8_t* asset_id_ptr);
+acacia_status_code acacia_animated_sprite_player_pause(acacia_entity entity);
+acacia_status_code acacia_animated_sprite_player_resume(acacia_entity entity);
+acacia_status_code acacia_animated_sprite_player_set_speed(acacia_entity entity, float speed);
+acacia_status_code acacia_animated_sprite_player_just_finished(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animated_sprite_player_current_frame(acacia_entity entity, int32_t* out);
 acacia_status_code acacia_animator_set_float(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float value);
 acacia_status_code acacia_animator_set_bool(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t value);
 acacia_status_code acacia_animator_set_int(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t value);
