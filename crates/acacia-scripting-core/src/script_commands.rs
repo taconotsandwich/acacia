@@ -47,6 +47,10 @@ pub enum CoreCommand {
         entity: Entity,
         rotation: f32,
     },
+    SetCamera2D {
+        entity: Entity,
+        camera: PendingCamera2D,
+    },
     SetName {
         entity: Entity,
         name: String,
@@ -177,6 +181,25 @@ pub struct PendingRigidbody2D {
     pub interpolation: u8,
 }
 
+/// Per-entity pending `Camera2D` write for the currently-dispatching script.
+///
+/// The only deferred 2D-camera value-write (`acacia_camera_2d_set`) always
+/// replaces the *whole* component, so the overlay mirrors that granularity:
+/// presence of an entry means this script replaced the entire `Camera2D`.
+/// `Camera2D` (`acacia_sprite::Camera2D`) lives in a crate this module cannot
+/// depend on, so the fields are stored here as primitives (mirroring
+/// [`PendingCamera`]/[`PendingRigidbody2D`]); the FFI boundary converts to/from
+/// the layout-compatible `FfiCamera2D`.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingCamera2D {
+    pub zoom: f32,
+    pub background_color_r: f32,
+    pub background_color_g: f32,
+    pub background_color_b: f32,
+    pub background_color_a: f32,
+    pub priority: i32,
+}
+
 thread_local! {
     /// Read-through overlay holding ONLY the currently-dispatching script's
     /// pending writes. Cleared at each script scope boundary so cross-script
@@ -202,6 +225,10 @@ thread_local! {
     /// alongside [`OVERLAY`] at every script scope boundary.
     static RIGIDBODY_2D_OVERLAY: RefCell<HashMap<Entity, PendingRigidbody2D>> =
         RefCell::new(HashMap::new());
+    /// Per-script 2D camera overlay; see [`PendingCamera2D`]. Cleared alongside
+    /// [`OVERLAY`] at every script scope boundary.
+    static CAMERA_2D_OVERLAY: RefCell<HashMap<Entity, PendingCamera2D>> =
+        RefCell::new(HashMap::new());
 }
 
 /// Begin a per-script overlay scope, discarding any prior script's pending
@@ -212,6 +239,7 @@ pub fn begin_script_overlay() {
     CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// End the current per-script overlay scope, discarding this script's pending
@@ -222,6 +250,7 @@ pub fn end_script_overlay() {
     CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// Record a pending full-transform write into the overlay (from `SetTransform`).
@@ -314,6 +343,19 @@ pub fn overlay_get_rigidbody_2d(entity: Entity) -> Option<PendingRigidbody2D> {
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+/// Record a pending whole-`Camera2D` write into the overlay (from the 2D
+/// `acacia_camera_2d_set`).
+pub fn overlay_record_camera_2d(entity: Entity, camera: PendingCamera2D) {
+    CAMERA_2D_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, camera);
+    });
+}
+
+/// Return this script's pending `Camera2D` write for `entity`, if any.
+pub fn overlay_get_camera_2d(entity: Entity) -> Option<PendingCamera2D> {
+    CAMERA_2D_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
 /// Apply a vector of core commands to the world.
 pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) {
     for cmd in commands {
@@ -401,6 +443,11 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     {
                         lt.rotation = rotation;
                     }
+                }
+            }
+            CoreCommand::SetCamera2D { entity, camera } => {
+                if world.is_alive(entity) {
+                    crate::ffi::camera_2d::write_camera_2d(world, entity, camera);
                 }
             }
             CoreCommand::SetName { entity, name } => {
@@ -1044,6 +1091,54 @@ mod tests {
         assert!(
             overlay_get_rigidbody_2d(a).is_none(),
             "begin_script_overlay must clear any prior pending 2D rigidbody writes"
+        );
+        end_script_overlay();
+    }
+
+    fn sample_camera_2d(zoom: f32) -> PendingCamera2D {
+        PendingCamera2D {
+            zoom,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn overlay_camera_2d_record_get_round_trips() {
+        begin_script_overlay();
+        let entity = Entity::new(18, 1);
+        let cam = sample_camera_2d(5.5);
+        overlay_record_camera_2d(entity, cam);
+
+        assert_eq!(overlay_get_camera_2d(entity), Some(cam));
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_2d_camera_begin_end_clears_and_isolates() {
+        let a = Entity::new(19, 1);
+        let b = Entity::new(26, 1);
+
+        begin_script_overlay();
+        overlay_record_camera_2d(a, sample_camera_2d(1.0));
+        assert!(overlay_get_camera_2d(a).is_some());
+        assert!(
+            overlay_get_camera_2d(b).is_none(),
+            "writing camera for A must not create a pending entry for B"
+        );
+        end_script_overlay();
+
+        assert!(
+            overlay_get_camera_2d(a).is_none(),
+            "end_script_overlay must clear pending 2D camera writes"
+        );
+
+        // A fresh begin must also start empty even without an intervening end.
+        begin_script_overlay();
+        overlay_record_camera_2d(a, sample_camera_2d(2.0));
+        begin_script_overlay();
+        assert!(
+            overlay_get_camera_2d(a).is_none(),
+            "begin_script_overlay must clear any prior pending 2D camera writes"
         );
         end_script_overlay();
     }
