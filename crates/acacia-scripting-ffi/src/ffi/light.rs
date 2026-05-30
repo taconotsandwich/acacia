@@ -106,6 +106,15 @@ pub unsafe extern "C" fn acacia_light_get(entity: FfiEntity, out: *mut FfiLight)
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        // Read-through overlay: during deferred dispatch, return this script's own
+        // pending whole-light write so it observes its own writes within the same
+        // callback (even before the deferred command is flushed to the world).
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(light) = acacia_scripting_core::script_commands::overlay_get_light(e) {
+                unsafe { *out = light };
+                return StatusCode::Ok;
+            }
+        }
         match read_light(world, e) {
             Some(light) => {
                 unsafe { *out = light };
@@ -138,9 +147,13 @@ pub unsafe extern "C" fn acacia_light_set(entity: FfiEntity, data: *const FfiLig
     let ffi_light = unsafe { *data };
 
     if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        // Read-your-writes: record this script's pending whole-light write so a
+        // later getter in the same callback observes it.
+        acacia_scripting_core::script_commands::overlay_record_light(e, ffi_light);
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetLight {
-                entity: acacia_core::Entity::from(entity),
+                entity: e,
                 data: ffi_light,
             },
         );
@@ -385,5 +398,90 @@ mod tests {
         };
         let status = unsafe { acacia_light_get(FfiEntity(1), &mut out as *mut FfiLight) };
         assert_eq!(status, StatusCode::InternalError);
+    }
+
+    // --- Deferred read-through overlay (read-your-writes) ---
+
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+    };
+
+    fn reset_dispatch_state() {
+        clear_world_ptr();
+        exit_deferred();
+        end_script_overlay();
+        let _ = crate::domain_commands::take_domain_commands();
+    }
+
+    /// Read-your-writes: in deferred mode, `acacia_light_set` then
+    /// `acacia_light_get` returns the freshly written value within the same
+    /// overlay scope, while the live world stays untouched.
+    #[test]
+    fn deferred_light_read_your_writes() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        write_light(
+            &mut world,
+            e,
+            &FfiLight {
+                light_type: FfiLightType::POINT,
+                color_r: 0.0,
+                color_g: 0.0,
+                color_b: 0.0,
+                intensity: 1.0,
+                range: 5.0,
+                inner_angle: 0.0,
+                outer_angle: 0.0,
+                enabled: 1,
+            },
+        );
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let written = FfiLight {
+            light_type: FfiLightType::POINT,
+            color_r: 1.0,
+            color_g: 0.5,
+            color_b: 0.25,
+            intensity: 9.0,
+            range: 20.0,
+            inner_angle: 0.0,
+            outer_angle: 0.0,
+            enabled: 1,
+        };
+        let status = unsafe { acacia_light_set(entity, &written as *const FfiLight) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut out = FfiLight {
+            light_type: FfiLightType::DIRECTIONAL,
+            color_r: 0.0,
+            color_g: 0.0,
+            color_b: 0.0,
+            intensity: 0.0,
+            range: 0.0,
+            inner_angle: 0.0,
+            outer_angle: 0.0,
+            enabled: 0,
+        };
+        let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            out.intensity, 9.0,
+            "getter must read its own deferred write"
+        );
+        assert_eq!(out.range, 20.0);
+
+        // Live component is untouched (write was only deferred + overlaid).
+        let live = read_light(&world, e).unwrap();
+        assert_eq!(live.intensity, 1.0, "live world must not be mutated");
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
     }
 }

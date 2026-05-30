@@ -117,6 +117,15 @@ pub unsafe extern "C" fn acacia_light2d_get(entity: FfiEntity, out: *mut FfiLigh
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        // Read-through overlay: during deferred dispatch, return this script's own
+        // pending whole-light write so it observes its own writes within the same
+        // callback (even before the deferred command is flushed to the world).
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(light) = acacia_scripting_core::script_commands::overlay_get_light2d(e) {
+                unsafe { *out = light };
+                return StatusCode::Ok;
+            }
+        }
         match read_light2d(world, e) {
             Some(light) => {
                 unsafe { *out = light };
@@ -157,9 +166,13 @@ pub unsafe extern "C" fn acacia_light2d_set(
     let ffi_light = unsafe { *data };
 
     if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        // Read-your-writes: record this script's pending whole-light write so a
+        // later getter in the same callback observes it.
+        acacia_scripting_core::script_commands::overlay_record_light2d(e, ffi_light);
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetLight2D {
-                entity: acacia_core::Entity::from(entity),
+                entity: e,
                 data: ffi_light,
             },
         );
@@ -212,6 +225,28 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return usize::MAX;
+        }
+        // Read-through overlay: during deferred dispatch, serve this script's own
+        // pending polygon so it observes its own writes within the same callback.
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(shape) =
+                acacia_scripting_core::script_commands::overlay_get_shadow_caster2d(e)
+            {
+                let count = shape.len();
+                if buf.is_null() || cap == 0 {
+                    return count;
+                }
+                let to_write = count.min(cap);
+                for i in 0..to_write {
+                    unsafe {
+                        *buf.add(i) = FfiVec2 {
+                            x: shape[i].x,
+                            y: shape[i].y,
+                        };
+                    }
+                }
+                return to_write;
+            }
         }
         let Some(sc) = world.get_component::<ShadowCaster2D>(e) else {
             set_last_error("entity has no ShadowCaster2D component");
@@ -275,9 +310,16 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
     };
 
     if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        // Read-your-writes: record this script's pending polygon so a later getter
+        // in the same callback observes it.
+        acacia_scripting_core::script_commands::overlay_record_shadow_caster2d(
+            e,
+            new_shape.clone(),
+        );
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetShadowCaster2D {
-                entity: acacia_core::Entity::from(entity),
+                entity: e,
                 shape: new_shape,
             },
         );
@@ -314,9 +356,13 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        // Read-your-writes: record the emptied polygon so a later getter in the
+        // same callback observes the clear.
+        acacia_scripting_core::script_commands::overlay_record_shadow_caster2d(e, Vec::new());
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetShadowCaster2D {
-                entity: acacia_core::Entity::from(entity),
+                entity: e,
                 shape: Vec::new(),
             },
         );

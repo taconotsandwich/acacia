@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use crate::types::{FfiRigidbody, FfiTransform, FfiTransform2D};
+use crate::types::{FfiLight, FfiLight2D, FfiRigidbody, FfiTransform, FfiTransform2D};
 use acacia_core::{ComponentTypeId, Entity};
 use glam::{Quat, Vec2, Vec3};
 
@@ -229,6 +229,22 @@ thread_local! {
     /// [`OVERLAY`] at every script scope boundary.
     static CAMERA_2D_OVERLAY: RefCell<HashMap<Entity, PendingCamera2D>> =
         RefCell::new(HashMap::new());
+    /// Per-script 3D light overlay. The only deferred light value-write
+    /// (`acacia_light_set`) replaces the whole component, so the overlay stores
+    /// the whole pending [`FfiLight`]. Cleared alongside [`OVERLAY`] at every
+    /// script scope boundary.
+    static LIGHT_OVERLAY: RefCell<HashMap<Entity, FfiLight>> = RefCell::new(HashMap::new());
+    /// Per-script 2D light overlay. The only deferred 2D-light value-write
+    /// (`acacia_light2d_set`) replaces the whole component, so the overlay stores
+    /// the whole pending [`FfiLight2D`]. Cleared alongside [`OVERLAY`] at every
+    /// script scope boundary.
+    static LIGHT_2D_OVERLAY: RefCell<HashMap<Entity, FfiLight2D>> = RefCell::new(HashMap::new());
+    /// Per-script 2D shadow-caster overlay. The deferred shadow-caster writes
+    /// (`acacia_shadow_caster2d_set`, `acacia_shadow_caster2d_clear`) replace the
+    /// whole polygon, so the overlay stores the pending vertex buffer. Cleared
+    /// alongside [`OVERLAY`] at every script scope boundary.
+    static SHADOW_CASTER_2D_OVERLAY: RefCell<HashMap<Entity, Vec<Vec2>>> =
+        RefCell::new(HashMap::new());
 }
 
 /// Begin a per-script overlay scope, discarding any prior script's pending
@@ -240,6 +256,9 @@ pub fn begin_script_overlay() {
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
+    LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// End the current per-script overlay scope, discarding this script's pending
@@ -251,6 +270,9 @@ pub fn end_script_overlay() {
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
+    LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// Record a pending full-transform write into the overlay (from `SetTransform`).
@@ -354,6 +376,44 @@ pub fn overlay_record_camera_2d(entity: Entity, camera: PendingCamera2D) {
 /// Return this script's pending `Camera2D` write for `entity`, if any.
 pub fn overlay_get_camera_2d(entity: Entity) -> Option<PendingCamera2D> {
     CAMERA_2D_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+/// Record a pending whole-light write into the overlay (from `acacia_light_set`).
+pub fn overlay_record_light(entity: Entity, light: FfiLight) {
+    LIGHT_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, light);
+    });
+}
+
+/// Return this script's pending 3D light write for `entity`, if any.
+pub fn overlay_get_light(entity: Entity) -> Option<FfiLight> {
+    LIGHT_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+/// Record a pending whole 2D-light write into the overlay (from
+/// `acacia_light2d_set`).
+pub fn overlay_record_light2d(entity: Entity, light: FfiLight2D) {
+    LIGHT_2D_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, light);
+    });
+}
+
+/// Return this script's pending 2D light write for `entity`, if any.
+pub fn overlay_get_light2d(entity: Entity) -> Option<FfiLight2D> {
+    LIGHT_2D_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+/// Record a pending 2D shadow-caster polygon write into the overlay (from
+/// `acacia_shadow_caster2d_set` / `acacia_shadow_caster2d_clear`).
+pub fn overlay_record_shadow_caster2d(entity: Entity, shape: Vec<Vec2>) {
+    SHADOW_CASTER_2D_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, shape);
+    });
+}
+
+/// Return this script's pending 2D shadow-caster polygon for `entity`, if any.
+pub fn overlay_get_shadow_caster2d(entity: Entity) -> Option<Vec<Vec2>> {
+    SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow().get(&entity).cloned())
 }
 
 /// Apply a vector of core commands to the world.
@@ -1044,6 +1104,163 @@ mod tests {
         overlay_record_rigidbody(entity, rb);
 
         assert_eq!(overlay_get_rigidbody(entity), Some(rb));
+        end_script_overlay();
+    }
+
+    fn sample_light(intensity: f32) -> FfiLight {
+        FfiLight {
+            light_type: crate::types::FfiLightType::POINT,
+            color_r: 0.5,
+            color_g: 0.6,
+            color_b: 0.7,
+            intensity,
+            range: 10.0,
+            inner_angle: 0.1,
+            outer_angle: 0.2,
+            enabled: 1,
+        }
+    }
+
+    #[test]
+    fn overlay_light_record_get_round_trips() {
+        begin_script_overlay();
+        let entity = Entity::new(30, 1);
+        assert!(overlay_get_light(entity).is_none());
+        let light = sample_light(2.0);
+        overlay_record_light(entity, light);
+
+        assert_eq!(overlay_get_light(entity), Some(light));
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_light_begin_end_clears_and_isolates() {
+        let a = Entity::new(31, 1);
+        let b = Entity::new(32, 1);
+
+        begin_script_overlay();
+        overlay_record_light(a, sample_light(1.0));
+        assert!(overlay_get_light(a).is_some());
+        assert!(
+            overlay_get_light(b).is_none(),
+            "writing light for A must not create a pending entry for B"
+        );
+        end_script_overlay();
+
+        assert!(
+            overlay_get_light(a).is_none(),
+            "end_script_overlay must clear pending light writes"
+        );
+
+        // A fresh begin must also start empty even without an intervening end.
+        begin_script_overlay();
+        overlay_record_light(a, sample_light(2.0));
+        begin_script_overlay();
+        assert!(
+            overlay_get_light(a).is_none(),
+            "begin_script_overlay must clear any prior pending light writes"
+        );
+        end_script_overlay();
+    }
+
+    fn sample_light2d(intensity: f32) -> FfiLight2D {
+        FfiLight2D {
+            light_type: crate::types::FfiLight2DType::POINT,
+            color_r: 0.1,
+            color_g: 0.2,
+            color_b: 0.3,
+            intensity,
+            radius: 5.0,
+            falloff: 1.5,
+            direction_x: 0.0,
+            direction_y: 0.0,
+            enabled: 1,
+        }
+    }
+
+    #[test]
+    fn overlay_light2d_record_get_round_trips() {
+        begin_script_overlay();
+        let entity = Entity::new(33, 1);
+        assert!(overlay_get_light2d(entity).is_none());
+        let light = sample_light2d(3.0);
+        overlay_record_light2d(entity, light);
+
+        assert_eq!(overlay_get_light2d(entity), Some(light));
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_light2d_begin_end_clears_and_isolates() {
+        let a = Entity::new(34, 1);
+        let b = Entity::new(35, 1);
+
+        begin_script_overlay();
+        overlay_record_light2d(a, sample_light2d(1.0));
+        assert!(overlay_get_light2d(a).is_some());
+        assert!(
+            overlay_get_light2d(b).is_none(),
+            "writing 2D light for A must not create a pending entry for B"
+        );
+        end_script_overlay();
+
+        assert!(
+            overlay_get_light2d(a).is_none(),
+            "end_script_overlay must clear pending 2D light writes"
+        );
+
+        begin_script_overlay();
+        overlay_record_light2d(a, sample_light2d(2.0));
+        begin_script_overlay();
+        assert!(
+            overlay_get_light2d(a).is_none(),
+            "begin_script_overlay must clear any prior pending 2D light writes"
+        );
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_shadow_caster2d_record_get_round_trips() {
+        begin_script_overlay();
+        let entity = Entity::new(36, 1);
+        assert!(overlay_get_shadow_caster2d(entity).is_none());
+        let shape = vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(1.0, 0.0),
+            Vec2::new(0.5, 1.0),
+        ];
+        overlay_record_shadow_caster2d(entity, shape.clone());
+
+        assert_eq!(overlay_get_shadow_caster2d(entity), Some(shape));
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_shadow_caster2d_begin_end_clears_and_isolates() {
+        let a = Entity::new(37, 1);
+        let b = Entity::new(38, 1);
+
+        begin_script_overlay();
+        overlay_record_shadow_caster2d(a, vec![Vec2::ONE]);
+        assert!(overlay_get_shadow_caster2d(a).is_some());
+        assert!(
+            overlay_get_shadow_caster2d(b).is_none(),
+            "writing a shadow caster for A must not create a pending entry for B"
+        );
+        end_script_overlay();
+
+        assert!(
+            overlay_get_shadow_caster2d(a).is_none(),
+            "end_script_overlay must clear pending shadow caster writes"
+        );
+
+        begin_script_overlay();
+        overlay_record_shadow_caster2d(a, vec![Vec2::ZERO]);
+        begin_script_overlay();
+        assert!(
+            overlay_get_shadow_caster2d(a).is_none(),
+            "begin_script_overlay must clear any prior pending shadow caster writes"
+        );
         end_script_overlay();
     }
 
