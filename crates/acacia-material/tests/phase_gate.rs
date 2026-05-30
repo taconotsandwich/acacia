@@ -1233,3 +1233,549 @@ fn gpu_full_pipeline_renders_nonblack() {
     );
     assert_pixel_near(corner, [0, 0, 0, 255], 3);
 }
+
+// ---------------------------------------------------------------------------
+// GPU integration: full deferred shadow path (gbuffer -> CSM -> lighting)
+//
+// Correctness gate for the multiview-shadow change: this drives a real
+// directional shadow through the deferred lighting pass (`HAS_SHADOWS`) and
+// asserts that a receiver pixel inside the occluder's shadow is measurably
+// darker than a receiver pixel on the lit part of the same surface.
+// ---------------------------------------------------------------------------
+
+/// Read back an `Rgba16Float` texture and decode it to `f32` RGBA pixels.
+fn read_rgba16f_texture(
+    gpu: &acacia_gpu::GpuDevice,
+    textures: &acacia_gpu::TextureStore,
+    handle: acacia_gpu::TextureHandle,
+    width: u32,
+    height: u32,
+) -> Vec<[f32; 4]> {
+    let unpadded_bytes_per_row = width * 8; // 4 channels * 2 bytes (f16)
+    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
+    let total_bytes = (padded_bytes_per_row * height) as u64;
+    let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("hdr_readback_staging"),
+        size: total_bytes,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    let texture = textures.texture(handle).unwrap();
+    let mut encoder = gpu
+        .device()
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded_bytes_per_row),
+                rows_per_image: Some(height),
+            },
+        },
+        wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+    );
+    gpu.submit(encoder.finish());
+
+    let slice = staging.slice(..);
+    let (tx, rx) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        tx.send(result).unwrap();
+    });
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
+    rx.recv().unwrap().unwrap();
+
+    let mapped = slice.get_mapped_range();
+    let mut result = vec![[0f32; 4]; (width * height) as usize];
+    for row in 0..height as usize {
+        let src_start = row * padded_bytes_per_row as usize;
+        for column in 0..width as usize {
+            let offset = src_start + column * 8;
+            let mut px = [0f32; 4];
+            for channel in 0..4 {
+                let off = offset + channel * 2;
+                let bits = u16::from_le_bytes([mapped[off], mapped[off + 1]]);
+                px[channel] = half_to_f32(bits);
+            }
+            result[row * width as usize + column] = px;
+        }
+    }
+    result
+}
+
+/// Decode an IEEE-754 binary16 value into `f32`.
+fn half_to_f32(bits: u16) -> f32 {
+    let sign = (bits >> 15) & 0x1;
+    let exponent = (bits >> 10) & 0x1f;
+    let mantissa = bits & 0x3ff;
+    let sign_f = if sign == 1 { -1.0 } else { 1.0 };
+    if exponent == 0 {
+        // Subnormal / zero.
+        sign_f * (mantissa as f32) * 2f32.powi(-24)
+    } else if exponent == 0x1f {
+        if mantissa == 0 {
+            sign_f * f32::INFINITY
+        } else {
+            f32::NAN
+        }
+    } else {
+        sign_f * (1.0 + (mantissa as f32) / 1024.0) * 2f32.powi(exponent as i32 - 15)
+    }
+}
+
+/// Build a flat `position+normal+uv+color` (48-byte stride) quad with the given
+/// world-space corners and a constant normal/color. Corners are listed CCW when
+/// viewed from the side the normal faces, producing two front-facing triangles.
+fn quad_vertex_data(
+    corners: [[f32; 3]; 4],
+    normal: [f32; 3],
+    color: [f32; 4],
+) -> (Vec<u8>, Vec<u32>) {
+    let uvs = [[0.0f32, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    let mut data = Vec::new();
+    for (i, corner) in corners.iter().enumerate() {
+        data.extend_from_slice(bytemuck::bytes_of(corner));
+        data.extend_from_slice(bytemuck::bytes_of(&normal));
+        data.extend_from_slice(bytemuck::bytes_of(&uvs[i]));
+        data.extend_from_slice(bytemuck::bytes_of(&color));
+    }
+    let indices = vec![0u32, 1, 2, 0, 2, 3];
+    (data, indices)
+}
+
+/// End-to-end deferred directional-shadow pixel test.
+///
+/// Scene (top-down camera at y=12 looking at the origin):
+/// * Receiver: a large ground quad in the XZ plane at y=0, normal +Y.
+/// * Occluder: a small quad at y=2, normal +Y, centered over the origin.
+/// * Light: directional, traveling `(+1,-1,0)` so the occluder's shadow is cast
+///   to +X along the ground (landing near world x=2), keeping the shadowed
+///   ground visible to the straight-down camera (the occluder only covers screen
+///   center). Single CSM cascade covering the whole atlas.
+///
+/// Asserts the shadowed receiver pixel is much darker than the lit receiver
+/// pixel, the shadowed pixel still has ambient light (not fully black), and the
+/// lit pixel is not saturated.
+#[test]
+fn gpu_deferred_directional_shadow_darkens_receiver() {
+    use acacia_material::{
+        CameraUniformBuffer, CameraUniforms, DeferredLightingFeature, DeferredLightingPipelineRes,
+        GBufferFeature, GpuLight, LightBuffer, PbrMaterial, PbrPipelineRes, ShadowDepthPipelineRes,
+        ShadowFeature,
+    };
+    use acacia_render::shadow::{CascadeData, ShadowConfig, ShadowState};
+    use acacia_render::RenderTargetSettings;
+    use glam::{Mat4, Vec3, Vec4};
+
+    let Some(gpu) = try_init_gpu() else { return };
+
+    let width = 128u32;
+    let height = 128u32;
+    let atlas_size = 1024u32;
+
+    let mut textures = acacia_gpu::TextureStore::new();
+    let mut buffers = acacia_gpu::BufferStore::new();
+    let mut pool = acacia_gpu::TexturePool::new();
+    let pipelines = acacia_gpu::PipelineCache::new();
+    let mut bind_groups = acacia_gpu::BindGroupStore::new();
+    let mut samplers = acacia_gpu::SamplerCache::new();
+
+    let target_settings = RenderTargetSettings::default();
+
+    // ---- Camera: straight down at the origin ----
+    let eye = Vec3::new(0.0, 12.0, 0.0);
+    let view = Mat4::look_at_rh(eye, Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0));
+    let proj = Mat4::perspective_rh(60f32.to_radians(), 1.0, 0.1, 100.0);
+    let view_proj = proj * view;
+    let inv_view_proj = view_proj.inverse();
+
+    let camera_ub = CameraUniformBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    camera_ub.upload(
+        gpu,
+        &buffers,
+        &CameraUniforms {
+            view: view.to_cols_array_2d(),
+            proj: proj.to_cols_array_2d(),
+            view_proj: view_proj.to_cols_array_2d(),
+            inv_view_proj: inv_view_proj.to_cols_array_2d(),
+            camera_position: eye.to_array(),
+            near: 0.1,
+            far: 100.0,
+            _pad_before_vec3: [0.0; 3],
+            _padding: [0.0; 4],
+        },
+    );
+
+    // ---- Pipelines ----
+    let model_bg_layout = acacia_material::create_model_bind_group_layout(gpu, &mut bind_groups);
+    let mut light_buffer = LightBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    let pbr_pipeline = PbrPipelineRes::new(
+        gpu,
+        &mut bind_groups,
+        camera_ub.layout,
+        light_buffer.bind_group_layout,
+        model_bg_layout,
+        &target_settings,
+    );
+    let deferred_pipeline = DeferredLightingPipelineRes::new(
+        gpu,
+        camera_ub.layout,
+        light_buffer.bind_group_layout,
+        &bind_groups,
+        &target_settings,
+    );
+    let shadow_config = ShadowConfig {
+        // Single cascade so the whole shadow atlas is one tile (uv_rect [0,0,1,1]).
+        cascade_count: 1,
+        atlas_size,
+        // Small constant bias; geometry is well separated so acne is not a risk.
+        depth_bias: 0.001,
+        slope_bias: 1.0,
+        normal_bias: 0.0,
+        filter_radius: 1,
+        ..ShadowConfig::default()
+    };
+    let shadow_pipeline = ShadowDepthPipelineRes::new(
+        gpu,
+        &mut buffers,
+        &bind_groups,
+        model_bg_layout,
+        &shadow_config,
+    );
+
+    // ---- Geometry (world-space; identity model matrices) ----
+    let white_fallback = create_white_fallback_texture(gpu, &mut textures);
+    let material_sampler = samplers.get_or_create(
+        gpu,
+        &wgpu::SamplerDescriptor {
+            label: Some("material_sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        },
+    );
+    let mat_bg_layout = pbr_pipeline.material_bg_layout;
+
+    // Mid-gray, fully rough, non-metal: maximizes diffuse response, kills
+    // specular highlights so brightness reads cleanly as the lit/shadow signal.
+    let ground_mat = PbrMaterial {
+        base_color: [0.8, 0.8, 0.8, 1.0],
+        metallic: 0.0,
+        roughness: 0.95,
+        ..PbrMaterial::default()
+    };
+    let (_g_mat_buf, ground_mat_bg) = ground_mat.create_bind_group(
+        gpu,
+        &mut buffers,
+        &mut bind_groups,
+        &textures,
+        &samplers,
+        mat_bg_layout,
+        white_fallback,
+        material_sampler,
+    );
+    let (_o_mat_buf, occluder_mat_bg) = ground_mat.create_bind_group(
+        gpu,
+        &mut buffers,
+        &mut bind_groups,
+        &textures,
+        &samplers,
+        mat_bg_layout,
+        white_fallback,
+        material_sampler,
+    );
+
+    let identity = Mat4::IDENTITY;
+    let (_g_model_buf, ground_model_bg) = acacia_material::create_model_bind_group(
+        gpu,
+        &mut buffers,
+        &mut bind_groups,
+        model_bg_layout,
+        &identity,
+    );
+    let (_o_model_buf, occluder_model_bg) = acacia_material::create_model_bind_group(
+        gpu,
+        &mut buffers,
+        &mut bind_groups,
+        model_bg_layout,
+        &identity,
+    );
+
+    // Ground quad: XZ plane at y=0, normal +Y, CCW from above.
+    let (ground_vd, ground_idx) = quad_vertex_data(
+        [
+            [-4.0, 0.0, 4.0],
+            [4.0, 0.0, 4.0],
+            [4.0, 0.0, -4.0],
+            [-4.0, 0.0, -4.0],
+        ],
+        [0.0, 1.0, 0.0],
+        [1.0, 1.0, 1.0, 1.0],
+    );
+    // Occluder quad: smaller, at y=2, same orientation, centered on the origin.
+    // The shadow depth pipeline culls front faces (Face::Front), so a single
+    // flat quad facing the light would be culled and cast no shadow. Emit both
+    // windings to make the occluder two-sided: the back-facing triangles survive
+    // front-face culling and write the atlas, while the camera still sees the
+    // top (front) face in the gbuffer.
+    let (occ_vd, mut occ_idx) = quad_vertex_data(
+        [
+            [-0.5, 2.0, 1.0],
+            [0.5, 2.0, 1.0],
+            [0.5, 2.0, -1.0],
+            [-0.5, 2.0, -1.0],
+        ],
+        [0.0, 1.0, 0.0],
+        [1.0, 1.0, 1.0, 1.0],
+    );
+    occ_idx.extend_from_slice(&[0u32, 2, 1, 0, 3, 2]);
+
+    let ground_vb = buffers.create_init(gpu, "ground_vb", &ground_vd, wgpu::BufferUsages::VERTEX);
+    let ground_ib = buffers.create_init(
+        gpu,
+        "ground_ib",
+        bytemuck::cast_slice::<u32, u8>(&ground_idx),
+        wgpu::BufferUsages::INDEX,
+    );
+    let occ_vb = buffers.create_init(gpu, "occ_vb", &occ_vd, wgpu::BufferUsages::VERTEX);
+    let occ_ib = buffers.create_init(
+        gpu,
+        "occ_ib",
+        bytemuck::cast_slice::<u32, u8>(&occ_idx),
+        wgpu::BufferUsages::INDEX,
+    );
+
+    let ground_mesh = acacia_render::GpuMesh {
+        vertex_buffer: ground_vb,
+        index_buffer: ground_ib,
+        vertex_count: 4,
+        index_count: 6,
+        vertex_format: acacia_mesh::VertexFormat::PositionNormalUv,
+    };
+    let occ_mesh = acacia_render::GpuMesh {
+        vertex_buffer: occ_vb,
+        index_buffer: occ_ib,
+        vertex_count: 4,
+        index_count: occ_idx.len() as u32,
+        vertex_format: acacia_mesh::VertexFormat::PositionNormalUv,
+    };
+
+    // Gbuffer + shadow passes consume `draw_lists.gbuffer`. Both surfaces write
+    // the gbuffer; only the occluder casts a shadow (so it alone writes the
+    // atlas, eliminating ground self-shadow ambiguity at the receiver).
+    let gbuffer_passes = acacia_material::MaterialPassMask::GBUFFER;
+    let occluder_passes =
+        acacia_material::MaterialPassMask::GBUFFER.union(acacia_material::MaterialPassMask::SHADOW);
+
+    let mut draw_lists = DrawLists::new();
+    draw_lists.gbuffer.push(acacia_material::DrawCommand {
+        entity_index: 0,
+        gpu_mesh: ground_mesh,
+        vertex_buffer_override: None,
+        model_matrix: identity,
+        material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
+            gbuffer_passes,
+            ground_mat_bg,
+        ),
+        model_bind_group: ground_model_bg,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: acacia_material::MaterialPipelineKind::Pbr,
+        material_passes: gbuffer_passes,
+        casts_shadows: false,
+        indirect_args_offset: None,
+        sort_key: acacia_material::SortKey::default(),
+    });
+    draw_lists.gbuffer.push(acacia_material::DrawCommand {
+        entity_index: 1,
+        gpu_mesh: occ_mesh,
+        vertex_buffer_override: None,
+        model_matrix: identity,
+        material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
+            occluder_passes,
+            occluder_mat_bg,
+        ),
+        model_bind_group: occluder_model_bg,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: acacia_material::MaterialPipelineKind::Pbr,
+        material_passes: occluder_passes,
+        casts_shadows: true,
+        indirect_args_offset: None,
+        sort_key: acacia_material::SortKey::default(),
+    });
+
+    // ---- Light: directional, traveling (+1,-1,0); shadow enabled ----
+    let light_dir = Vec3::new(1.0, -1.0, 0.0).normalize();
+    let directional = GpuLight {
+        position_range: [0.0, 0.0, 0.0, 0.0],
+        direction_type: [light_dir.x, light_dir.y, light_dir.z, 0.0],
+        color_intensity: [1.0, 1.0, 1.0, 3.0],
+        spot_angles: [0.0, 0.0, 0.0, 0.0],
+    }
+    .with_shadow_slot(0, 1);
+    light_buffer.upload_lights(gpu, &buffers, &[directional]);
+
+    // ---- Shadow state: one cascade whose ortho VP covers the whole scene ----
+    // Mirrors the engine's `compute_cascade_view_proj` construction (look from a
+    // point along -light_dir, then a tight orthographic AABB of the scene).
+    let light_view = Mat4::look_at_rh(-light_dir * 50.0, Vec3::ZERO, Vec3::Y);
+    let scene_pts = [
+        Vec3::new(-4.0, 0.0, -4.0),
+        Vec3::new(4.0, 0.0, -4.0),
+        Vec3::new(-4.0, 0.0, 4.0),
+        Vec3::new(4.0, 0.0, 4.0),
+        Vec3::new(-0.5, 2.0, -1.0),
+        Vec3::new(0.5, 2.0, 1.0),
+        Vec3::new(-0.5, 2.0, 1.0),
+        Vec3::new(0.5, 2.0, -1.0),
+    ];
+    let (mut min, mut max) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for p in scene_pts {
+        let v = (light_view * Vec4::new(p.x, p.y, p.z, 1.0)).truncate();
+        min = min.min(v);
+        max = max.max(v);
+    }
+    let light_proj = Mat4::orthographic_rh(
+        min.x - 0.5,
+        max.x + 0.5,
+        min.y - 0.5,
+        max.y + 0.5,
+        -(max.z + 5.0),
+        -(min.z - 5.0),
+    );
+    let light_vp = light_proj * light_view;
+
+    let mut shadow_state = ShadowState::default();
+    shadow_state.light_direction = light_dir;
+    shadow_state.cascades.push(CascadeData {
+        view_proj: light_vp,
+        // Far split so cascade 0 is always selected for any receiver depth.
+        split_depth: 1000.0,
+        viewport: [0, 0, atlas_size, atlas_size],
+        uv_rect: [0.0, 0.0, 1.0, 1.0],
+    });
+    shadow_pipeline.upload_shadow_uniforms(gpu, &buffers, &shadow_state, &shadow_config);
+
+    // ---- Imported textures: shadow atlas + HDR readback target ----
+    let shadow_atlas = textures.create(
+        gpu,
+        &acacia_gpu::TextureDescriptor {
+            label: "shadow_atlas",
+            size: wgpu::Extent3d {
+                width: atlas_size,
+                height: atlas_size,
+                depth_or_array_layers: 1,
+            },
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+        },
+    );
+    let hdr_output = textures.create(
+        gpu,
+        &acacia_gpu::TextureDescriptor {
+            label: "hdr",
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            format: target_settings.hdr_format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+        },
+    );
+
+    // ---- Resources + graph ----
+    let mut world = World::new();
+    world.insert_resource(target_settings);
+    world.insert_resource(camera_ub);
+    world.insert_resource(light_buffer);
+    world.insert_resource(pbr_pipeline);
+    world.insert_resource(deferred_pipeline);
+    world.insert_resource(shadow_pipeline);
+    world.insert_resource(shadow_config);
+    world.insert_resource(shadow_state);
+    world.insert_resource(draw_lists);
+
+    let mut graph = RenderGraph::new(width, height);
+    graph.import_texture("shadow_atlas", shadow_atlas);
+    graph.import_texture("hdr", hdr_output);
+    GBufferFeature.build(&mut graph, &world);
+    ShadowFeature.build(&mut graph, &world);
+    DeferredLightingFeature.build(&mut graph, &world);
+    graph.set_output("hdr");
+
+    graph
+        .execute_with_world(
+            gpu,
+            &mut pool,
+            &mut textures,
+            &mut buffers,
+            &pipelines,
+            &bind_groups,
+            &samplers,
+            &world,
+        )
+        .expect("deferred shadow graph should execute");
+
+    // ---- Readback + assertions ----
+    let pixels = read_rgba16f_texture(gpu, &textures, hdr_output, width, height);
+    // Light is white and the ground is gray, so total irradiance tracks evenly
+    // across RGB; average the channels for a robust brightness scalar.
+    let brightness = |x: u32, y: u32| -> f32 {
+        let p = pixels[(y * width + x) as usize];
+        (p[0] + p[1] + p[2]) / 3.0
+    };
+
+    // Sample pixels (camera is top-down over the origin at 128x128; the occluder
+    // covers only screen center, so both samples see the receiver, not the
+    // occluder). The occluder's shadow lands as a solid band near world x=2 ->
+    // screen columns ~72..81 on the y=64 centerline; the lit sample sits on
+    // clear ground near world x=-2. Both confirmed by the rendered output.
+    let shadowed = brightness(76, 64);
+    let lit = brightness(46, 64);
+
+    // The lit receiver must be clearly lit but not saturated.
+    assert!(
+        lit > 0.2,
+        "lit receiver pixel should be clearly lit, got {lit:.4}"
+    );
+    assert!(
+        lit < 0.95,
+        "lit receiver pixel should not be saturated, got {lit:.4}"
+    );
+    // The shadowed receiver must retain ambient light (not fully black) ...
+    assert!(
+        shadowed > 0.001,
+        "shadowed receiver pixel should keep ambient light, got {shadowed:.4}"
+    );
+    // ... yet be far darker than the lit pixel. Measured: lit ~0.55, shadowed
+    // ~0.02 (ambient only), a ~27x margin; require at least 3x to gate against
+    // a broken shadow path while staying robust to filtering/precision noise.
+    assert!(
+        shadowed < lit * 0.33,
+        "shadowed receiver pixel ({shadowed:.4}) must be much darker than the lit pixel ({lit:.4})"
+    );
+}
