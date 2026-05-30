@@ -6,6 +6,19 @@ pub const MAX_LOCAL_SHADOW_SLOTS: usize = 64;
 pub const POINT_SHADOW_FACE_COUNT: u32 = 6;
 pub const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
 
+/// Build-time capability flag: whether the device supports multiview render
+/// passes (`Features::MULTIVIEW`).
+///
+/// Seeded into the world from `GpuDevice::supports_multiview()` before the
+/// render graph is built, so shadow/lighting features can choose the multiview
+/// cascade-array path vs the single-atlas fallback path *at graph-build time*
+/// without reaching for the (non-`Clone`, sometimes-absent) `GpuDevice`.
+/// Defaults to `false` when the resource is missing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MultiviewSupport(pub bool);
+
+impl Resource for MultiviewSupport {}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShadowQuality {
     Low,
@@ -130,7 +143,12 @@ pub struct ShadowBuffer {
     pub bias: f32,
     pub normal_bias: f32,
     pub filter_radius: u32,
-    pub _padding: [u32; 3],
+    /// When `1`, directional cascades live in the `shadow_cascades`
+    /// `texture_depth_2d_array` (one cascade per array layer, multiview path).
+    /// When `0`, cascades are tiled into the `shadow_atlas` `texture_depth_2d`
+    /// (fallback path) and `cascade_uv_rects` selects each cascade's tile.
+    pub use_cascade_array: u32,
+    pub _padding: [u32; 2],
     pub local_light_vp: [[[f32; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
     pub local_uv_rects: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
 }
@@ -518,6 +536,7 @@ mod tests {
         assert_eq!(buf.bias, 0.0);
         assert_eq!(buf.normal_bias, 0.0);
         assert_eq!(buf.filter_radius, 0);
+        assert_eq!(buf.use_cascade_array, 0);
     }
 
     #[test]

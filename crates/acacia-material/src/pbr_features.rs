@@ -185,10 +185,18 @@ impl RenderFeature for DeferredLightingFeature {
                 b.read("volumetric_result");
             }
 
-            // Optional: Shadow atlas
+            // Optional: Shadow atlas (2D: locals + fallback cascades)
             let has_shadow_atlas = b.has_resource("shadow_atlas");
             if has_shadow_atlas {
                 b.read("shadow_atlas");
+            }
+
+            // Optional: directional cascade depth array (multiview path). Reading
+            // it gives the array TEXTURE_BINDING usage and orders this pass after
+            // the multiview cascade pass.
+            let has_shadow_cascades = b.has_resource("shadow_cascades");
+            if has_shadow_cascades {
+                b.read("shadow_cascades");
             }
 
             b.write_color("hdr", hdr_format);
@@ -270,6 +278,26 @@ impl RenderFeature for DeferredLightingFeature {
                     None
                 };
 
+                // Resolve the directional cascade depth array (multiview path).
+                // Build an explicit `D2Array` view: wgpu's *default* view of a
+                // texture is `D2` when it has a single array layer (the gate's
+                // 1-cascade case), which would not satisfy the `D2Array` binding.
+                let shadow_cascades_view = if has_shadow_cascades {
+                    res.resource_names
+                        .get("shadow_cascades")
+                        .and_then(|&id| res.allocations.texture_handle(id))
+                        .and_then(|handle| res.textures.texture(handle).ok())
+                        .map(|texture| {
+                            texture.create_view(&wgpu::TextureViewDescriptor {
+                                label: Some("shadow_cascades_array_view"),
+                                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                                ..Default::default()
+                            })
+                        })
+                } else {
+                    None
+                };
+
                 let sampler = res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
                     label: Some("gbuffer_sampler"),
                     mag_filter: wgpu::FilterMode::Nearest,
@@ -308,6 +336,36 @@ impl RenderFeature for DeferredLightingFeature {
                         ],
                     });
 
+                // A guaranteed 1-layer `D2Array` depth view used for binding 3
+                // when no real cascade array exists (fallback path), so the
+                // single lit pipeline's layout is always satisfied. The shader
+                // never samples it because `use_cascade_array` is 0 there.
+                let dummy_cascade_array = if shadow_cascades_view.is_none() {
+                    let texture = res.gpu.device().create_texture(&wgpu::TextureDescriptor {
+                        label: Some("shadow_cascades_dummy"),
+                        size: wgpu::Extent3d {
+                            width: 1,
+                            height: 1,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::Depth32Float,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    });
+                    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+                        label: Some("shadow_cascades_dummy_view"),
+                        dimension: Some(wgpu::TextureViewDimension::D2Array),
+                        array_layer_count: Some(1),
+                        ..Default::default()
+                    });
+                    Some(view)
+                } else {
+                    None
+                };
+
                 let shadow_bg = shadow_atlas_view.and_then(|atlas_view| {
                     let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>()
                     else {
@@ -324,6 +382,11 @@ impl RenderFeature for DeferredLightingFeature {
                         );
                         return None;
                     };
+
+                    let cascade_array_view = shadow_cascades_view
+                        .as_ref()
+                        .or(dummy_cascade_array.as_ref())
+                        .expect("cascade array view: real or dummy is always present");
 
                     let shadow_sampler =
                         res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
@@ -352,6 +415,12 @@ impl RenderFeature for DeferredLightingFeature {
                                     wgpu::BindGroupEntry {
                                         binding: 2,
                                         resource: shadow_ub.as_entire_binding(),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 3,
+                                        resource: wgpu::BindingResource::TextureView(
+                                            cascade_array_view,
+                                        ),
                                     },
                                 ],
                             }),

@@ -1012,6 +1012,7 @@ impl DeferredLightingPipelineRes {
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                     label: Some("shadow_data"),
                     entries: &[
+                        // binding 0: 2D shadow atlas (locals + fallback cascades)
                         wgpu::BindGroupLayoutEntry {
                             binding: 0,
                             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -1035,6 +1036,20 @@ impl DeferredLightingPipelineRes {
                                 ty: wgpu::BufferBindingType::Uniform,
                                 has_dynamic_offset: false,
                                 min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        // binding 3: directional cascade depth array (multiview
+                        // path). Bound to a 1-layer dummy on the fallback path so
+                        // the single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_cascade_array` gates its use.
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::D2Array,
+                                multisampled: false,
                             },
                             count: None,
                         },

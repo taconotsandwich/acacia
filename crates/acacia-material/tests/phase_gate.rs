@@ -1370,18 +1370,43 @@ fn quad_vertex_data(
 /// Asserts the shadowed receiver pixel is much darker than the lit receiver
 /// pixel, the shadowed pixel still has ambient light (not fully black), and the
 /// lit pixel is not saturated.
+///
+/// The gate runs on BOTH shadow paths via `MultiviewSupport`:
+/// * `multiview = true` exercises the directional cascade-array (multiview) path,
+/// * `multiview = false` exercises the single-atlas fallback path.
+///
+/// Both must show an equivalent shadow margin. The assertions are identical and
+/// are never weakened by the path choice.
 #[test]
 fn gpu_deferred_directional_shadow_darkens_receiver() {
+    // Multiview cascade-array path (runs for real on this Metal machine).
+    run_deferred_directional_shadow(true);
+}
+
+/// Fallback (single 2D shadow atlas) path of the directional-shadow gate.
+#[test]
+fn gpu_deferred_directional_shadow_darkens_receiver_fallback() {
+    run_deferred_directional_shadow(false);
+}
+
+fn run_deferred_directional_shadow(multiview: bool) {
     use acacia_material::{
         CameraUniformBuffer, CameraUniforms, DeferredLightingFeature, DeferredLightingPipelineRes,
         GBufferFeature, GpuLight, LightBuffer, PbrMaterial, PbrPipelineRes, ShadowDepthPipelineRes,
         ShadowFeature,
     };
-    use acacia_render::shadow::{CascadeData, ShadowConfig, ShadowState};
+    use acacia_render::shadow::{CascadeData, MultiviewSupport, ShadowConfig, ShadowState};
     use acacia_render::RenderTargetSettings;
     use glam::{Mat4, Vec3, Vec4};
 
     let Some(gpu) = try_init_gpu() else { return };
+
+    // The multiview path requires device support; skip that run if absent (the
+    // fallback run still gates the deferred shadow path).
+    if multiview && !gpu.supports_multiview() {
+        eprintln!("skipping multiview shadow run: device lacks Features::MULTIVIEW");
+        return;
+    }
 
     let width = 128u32;
     let height = 128u32;
@@ -1667,7 +1692,11 @@ fn gpu_deferred_directional_shadow_darkens_receiver() {
         viewport: [0, 0, atlas_size, atlas_size],
         uv_rect: [0.0, 0.0, 1.0, 1.0],
     });
-    shadow_pipeline.upload_shadow_uniforms(gpu, &buffers, &shadow_state, &shadow_config);
+    // `use_cascade_array` must match the path `ShadowFeature::build` will take
+    // (driven by `MultiviewSupport` inserted below). On the multiview run the
+    // cascade VP array is uploaded and the lit shader samples `shadow_cascades`;
+    // on the fallback run cascades are tiled into `shadow_atlas`.
+    shadow_pipeline.upload_shadow_uniforms(gpu, &buffers, &shadow_state, &shadow_config, multiview);
 
     // ---- Imported textures: shadow atlas + HDR readback target ----
     let shadow_atlas = textures.create(
@@ -1718,6 +1747,9 @@ fn gpu_deferred_directional_shadow_darkens_receiver() {
     world.insert_resource(shadow_config);
     world.insert_resource(shadow_state);
     world.insert_resource(draw_lists);
+    // Build-time gate: `true` -> multiview cascade-array path (allocates
+    // `shadow_cascades` + a multiview pass); `false` -> single-atlas fallback.
+    world.insert_resource(MultiviewSupport(multiview));
 
     let mut graph = RenderGraph::new(width, height);
     graph.import_texture("shadow_atlas", shadow_atlas);
@@ -1726,6 +1758,19 @@ fn gpu_deferred_directional_shadow_darkens_receiver() {
     ShadowFeature.build(&mut graph, &world);
     DeferredLightingFeature.build(&mut graph, &world);
     graph.set_output("hdr");
+
+    // Prove the two runs take different code paths: the multiview run emits a
+    // dedicated `shadow_cascades` (depth-array) pass; the fallback run does not
+    // (cascades are tiled into the single `shadow_csm`/`shadow_atlas` pass).
+    {
+        let compiled = graph.compile().expect("shadow graph should compile");
+        let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
+        assert_eq!(
+            names.contains(&"shadow_cascades"),
+            multiview,
+            "multiview={multiview} should gate the shadow_cascades pass; got passes {names:?}"
+        );
+    }
 
     graph
         .execute_with_world(

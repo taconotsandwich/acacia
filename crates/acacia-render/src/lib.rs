@@ -82,8 +82,8 @@ pub use pipeline::RenderPipeline;
 pub use plugin::RenderGraphPlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use shadow::{
-    compute_cascade_splits, compute_cascade_view_proj, CascadeData, ShadowAtlas, ShadowBuffer,
-    ShadowConfig, ShadowState, MAX_CASCADES,
+    compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,
+    ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
 };
 pub use skybox::Skybox;
 pub use systems::frustum_cull_system;

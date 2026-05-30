@@ -71,7 +71,9 @@ struct ShadowUniforms {
     bias:               f32,
     normal_bias:        f32,
     filter_radius:      u32,
-    _padding0:          u32,
+    // 1 = directional cascades live in `shadow_cascades` (one per array layer,
+    // multiview path); 0 = cascades are tiled into `shadow_atlas` (fallback).
+    use_cascade_array:  u32,
     _padding1:          u32,
     _padding2:          u32,
     local_light_vp:     array<mat4x4<f32>, 64>,
@@ -81,6 +83,10 @@ struct ShadowUniforms {
 @group(3) @binding(0) var shadow_atlas: texture_depth_2d;
 @group(3) @binding(1) var shadow_sampler: sampler_comparison;
 @group(3) @binding(2) var<uniform> shadow_uniforms: ShadowUniforms;
+// Directional cascades, one cascade per array layer (multiview path). When the
+// fallback atlas path is active, this is bound to a 1-layer dummy so the single
+// lit pipeline layout is always satisfied; `use_cascade_array` gates its use.
+@group(3) @binding(3) var shadow_cascades: texture_depth_2d_array;
 
 fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
     if light_clip.w <= 0.0 {
@@ -127,6 +133,54 @@ fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
     return total / max(count, 1.0);
 }
 
+// PCF-sample a directional cascade stored at array layer `layer` of the
+// `shadow_cascades` depth array. The full layer is the cascade (no atlas tile
+// remap), so the light-space NDC maps directly to the layer's UV.
+fn sample_cascade_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
+    if light_clip.w <= 0.0 {
+        return 1.0;
+    }
+
+    let light_ndc = light_clip.xyz / light_clip.w;
+    if light_ndc.z < 0.0 || light_ndc.z > 1.0 {
+        return 1.0;
+    }
+
+    let layer_uv = vec2<f32>(
+        light_ndc.x * 0.5 + 0.5,
+        -light_ndc.y * 0.5 + 0.5,
+    );
+
+    if layer_uv.x < 0.0 || layer_uv.x > 1.0 || layer_uv.y < 0.0 || layer_uv.y > 1.0 {
+        return 1.0;
+    }
+
+    let compare_depth = light_ndc.z - shadow_uniforms.bias;
+    let layer_dim = vec2<f32>(textureDimensions(shadow_cascades).xy);
+    let texel = 1.0 / layer_dim;
+    let radius = min(shadow_uniforms.filter_radius, 2u);
+    if radius == 0u {
+        return textureSampleCompare(shadow_cascades, shadow_sampler, layer_uv, layer, compare_depth);
+    }
+
+    var total = 0.0;
+    var count = 0.0;
+    let signed_radius = i32(radius);
+    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
+        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
+            total = total + textureSampleCompare(
+                shadow_cascades,
+                shadow_sampler,
+                layer_uv + vec2<f32>(f32(x), f32(y)) * texel,
+                layer,
+                compare_depth,
+            );
+            count = count + 1.0;
+        }
+    }
+    return total / max(count, 1.0);
+}
+
 fn shadow_sample_position(world_pos: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     return world_pos + normalize(normal) * shadow_uniforms.normal_bias;
 }
@@ -148,6 +202,11 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f3
     // Project world position into light space
     let sample_pos = shadow_sample_position(world_pos, normal);
     let light_clip = shadow_uniforms.light_vp[cascade_idx] * vec4<f32>(sample_pos, 1.0);
+    if shadow_uniforms.use_cascade_array != 0u {
+        // Multiview path: each cascade occupies a full array layer.
+        return sample_cascade_layer(light_clip, cascade_idx);
+    }
+    // Fallback path: cascades are tiled into the 2D shadow atlas.
     return sample_projected_shadow(light_clip, shadow_uniforms.cascade_uv_rects[cascade_idx]);
 }
 

@@ -1586,6 +1586,16 @@ fn render_one_camera_output(
         draws_skybox: output.draws_skybox,
     });
 
+    // Seed the build-time multiview capability flag from the device *before*
+    // building the graph. Shadow/lighting features read this to pick the
+    // multiview cascade-array path vs the single-atlas fallback; `GpuDevice`
+    // is still present here but is removed below before graph execution.
+    let multiview_support = world
+        .get_resource::<GpuDevice>()
+        .map(|gpu| gpu.supports_multiview())
+        .unwrap_or(false);
+    world.insert_resource(acacia_render::MultiviewSupport(multiview_support));
+
     let pipeline = world.resource::<RenderPipeline>();
     pipeline.build_graph(graph, world);
     graph.set_output(frame_target.output_resource());
