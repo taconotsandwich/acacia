@@ -1,0 +1,154 @@
+using System.Collections.Generic;
+using System.Numerics;
+using Acacia.Engine.Tweening;
+
+namespace Acacia.Engine.Cinemachine;
+
+/// <summary>
+/// The single resolver that lives on the real camera entity. Each
+/// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
+/// highest-priority one (tie broken by lowest entity index), drives a
+/// <see cref="BlendStateMachine"/> toward that VCam's state, and writes the result to
+/// <see cref="Camera.Main"/>.
+/// <para>
+/// The resolve-and-blend logic is factored into the pure, App-free
+/// <see cref="Resolve(IReadOnlyList{Candidate}, float)"/> so it can be unit tested
+/// without a running world. The lifecycle method is only the thin glue that gathers
+/// candidates and writes the camera; it is exercised by the registration test and the
+/// standard write APIs rather than by the logic tests.
+/// </para>
+/// </summary>
+public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
+{
+    /// <summary>
+    /// A single resolution input: the priority, the tiebreak key, and the VCam's
+    /// already-evaluated <see cref="CameraState"/>. Plain data so the core needs no
+    /// engine types.
+    /// </summary>
+    public readonly struct Candidate
+    {
+        public Candidate(int priority, ulong entityIndex, CameraState state)
+        {
+            Priority = priority;
+            EntityIndex = entityIndex;
+            State = state;
+        }
+
+        /// <summary>Higher wins.</summary>
+        public int Priority { get; }
+
+        /// <summary>Lower wins on a priority tie ("created earlier").</summary>
+        public ulong EntityIndex { get; }
+
+        /// <summary>The candidate VCam's evaluated camera state.</summary>
+        public CameraState State { get; }
+    }
+
+    /// <summary>Default blend duration, in seconds, when transitioning between VCams.</summary>
+    public float DefaultBlendDuration = 2f;
+
+    /// <summary>Default easing curve applied to blends.</summary>
+    public Ease DefaultBlendEase = Ease.InOutQuad;
+
+    private readonly BlendStateMachine _blend = new();
+    private ulong _activeEntityIndex;
+    private bool _hasActive;
+
+    /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
+    public ulong ActiveVCam => _hasActive ? _activeEntityIndex : 0UL;
+
+    /// <summary>True while the brain is blending between two VCams.</summary>
+    public bool IsBlending => _blend.IsBlending;
+
+    /// <summary>Normalized blend progress in [0, 1]; 1 when settled.</summary>
+    public float BlendProgress => _blend.Progress;
+
+    /// <summary>The most recently resolved output state.</summary>
+    public CameraState OutputState => _blend.Output;
+
+    /// <summary>
+    /// Pure resolution core. Selects the winning candidate (highest priority, then
+    /// lowest entity index), updates the internal blend toward it, advances by
+    /// <paramref name="dt"/>, and returns the output state.
+    /// <para>
+    /// With zero candidates the brain holds its last output (or
+    /// <see cref="CameraState.Default"/> if it has never resolved one) and never
+    /// throws — this is the documented no-VCams no-op.
+    /// </para>
+    /// </summary>
+    public CameraState Resolve(IReadOnlyList<Candidate> candidates, float dt)
+    {
+        if (candidates is null || candidates.Count == 0)
+        {
+            _hasActive = false;
+            // Hold the current output; advancing keeps any in-flight blend coherent
+            // but, with no new target, simply settles on the last target.
+            return _blend.Advance(dt);
+        }
+
+        Candidate winner = candidates[0];
+        for (int i = 1; i < candidates.Count; i++)
+        {
+            Candidate c = candidates[i];
+            if (c.Priority > winner.Priority ||
+                (c.Priority == winner.Priority && c.EntityIndex < winner.EntityIndex))
+            {
+                winner = c;
+            }
+        }
+
+        _activeEntityIndex = winner.EntityIndex;
+        _hasActive = true;
+
+        _blend.SetTarget(winner.State, DefaultBlendDuration, DefaultBlendEase);
+        return _blend.Advance(dt);
+    }
+
+    /// <summary>
+    /// Engine glue: gather enabled VCams, resolve, and write the result to the main
+    /// camera. Safely no-ops when there is no main camera or no virtual cameras.
+    /// </summary>
+    public void LateUpdate()
+    {
+        float dt = Time.DeltaTime;
+
+        IReadOnlyList<VirtualCamera> vcams = VirtualCamera.All;
+        if (vcams.Count == 0)
+            return;
+
+        var candidates = new List<Candidate>(vcams.Count);
+        for (int i = 0; i < vcams.Count; i++)
+        {
+            VirtualCamera vcam = vcams[i];
+            if (!vcam.Enabled)
+                continue;
+            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate(dt)));
+        }
+
+        if (candidates.Count == 0)
+            return;
+
+        CameraState output = Resolve(candidates, dt);
+
+        EntityRef mainEntity = Camera.Main;
+        if (!mainEntity.IsAlive)
+            return;
+
+        WriteToCamera(mainEntity, output);
+    }
+
+    private static void WriteToCamera(EntityRef cameraEntity, in CameraState state)
+    {
+        var transform = new Transform(cameraEntity.Inner);
+        transform.SetLocalTransform(state.Position, state.Rotation, Vector3.One);
+
+        if (cameraEntity.Node?.TryGet<Camera>(out var camera) == true && camera is not null)
+        {
+            // CameraState.FieldOfView is in degrees; the Camera component's Fov is in
+            // radians.
+            camera.Fov = state.FieldOfView * (MathF.PI / 180f);
+            camera.Near = state.NearClip;
+            camera.Far = state.FarClip;
+        }
+    }
+}
