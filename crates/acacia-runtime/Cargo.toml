@@ -58,6 +58,7 @@ acacia-render = { path = "../acacia-render" }
 acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
+acacia-tween = { path = "../acacia-tween" }
 acacia-ui = { path = "../acacia-ui" }
 acacia-window = { path = "../acacia-window" }
 acacia-winit = { path = "../acacia-winit" }

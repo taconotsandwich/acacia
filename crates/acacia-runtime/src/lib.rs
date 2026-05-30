@@ -134,6 +134,14 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_held);
     retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_up);
     retain!(acacia_scripting::ffi::input::acacia_input_mouse_delta);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_is_down);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_is_held);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_is_up);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_position);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_scroll_delta);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_locked);
+    retain!(acacia_scripting::ffi::input::acacia_input_mouse_visible);
+    retain!(acacia_scripting::ffi::input::acacia_input_has_mouse);
     // Action-map lookup: `Input.ResolveAction(...).IsValid` calls
     // `acacia_input_find_action` and the three value-metadata helpers it
     // forwards to from `Input.FindActionCached`. Without these retained the
@@ -143,6 +151,60 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::input::acacia_input_action_value_kind);
     retain!(acacia_scripting::ffi::input::acacia_input_action_value_type_id);
     retain!(acacia_scripting::ffi::input::acacia_input_action_value_schema_hash);
+    // Action value reads + phase/edge queries: once an action resolves, the
+    // managed `InputAction` API reads its value (`Value`, `TryReadVector2`,
+    // ...) and lifecycle (`StartedThisFrame`, `IsActuated`, `Phase`, ...)
+    // through these. Same retention requirement as `acacia_input_find_action`
+    // above -- without them the first `InputAction.StartedThisFrame` etc. from
+    // a gameplay script crashes with `EntryPointNotFoundException` because the
+    // linker strips the otherwise-unreferenced symbols from the binary.
+    retain!(acacia_scripting::ffi::input::acacia_input_is_pressed);
+    retain!(acacia_scripting::ffi::input::acacia_input_was_pressed);
+    retain!(acacia_scripting::ffi::input::acacia_input_was_released);
+    retain!(acacia_scripting::ffi::input::acacia_input_was_performed);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_value);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_value_bool);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_value_vec2);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_value_tagged);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_value_custom);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_phase);
+    retain!(acacia_scripting::ffi::input::acacia_input_was_performed_within);
+    retain!(acacia_scripting::ffi::input::acacia_input_was_released_within);
+    retain!(acacia_scripting::ffi::input::acacia_input_phase_duration);
+    retain!(acacia_scripting::ffi::input::acacia_input_press_count);
+    retain!(acacia_scripting::ffi::input::acacia_input_read_history);
+    retain!(acacia_scripting::ffi::input::acacia_input_read_history_with_payloads);
+    retain!(acacia_scripting::ffi::input::acacia_input_consume);
+    retain!(acacia_scripting::ffi::input::acacia_input_read_control);
+    retain!(acacia_scripting::ffi::input::acacia_input_read_control_custom);
+    // Scheme / context / frame helpers on the `Input` static surface.
+    retain!(acacia_scripting::ffi::input::acacia_input_active_scheme);
+    retain!(acacia_scripting::ffi::input::acacia_input_set_scheme);
+    retain!(acacia_scripting::ffi::input::acacia_input_push_context);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_frame_number);
+    retain!(acacia_scripting::ffi::input::acacia_input_get_frame_timestamp);
+
+    retain!(acacia_scripting::ffi::tween::acacia_tween_init);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_create_position);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_create_rotation);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_create_scale);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_create_uniform_scale);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_create_float);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_create_color);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_set_ease);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_set_delay);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_set_loops);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_set_from);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_pause);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_resume);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_kill);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_complete);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_is_active);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_set_on_complete);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_kill_all_for_entity);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_active_count);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_drain_completions);
+    retain!(acacia_scripting::ffi::tween::acacia_tween_debug_list);
 
     retain!(acacia_scripting::ffi::physics_query::acacia_physics_get_gravity);
     retain!(acacia_scripting::ffi::physics_query::acacia_physics_set_gravity);
@@ -214,6 +276,16 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_y);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_x);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_y);
+    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_play);
+    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_pause);
+    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_resume);
+    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_set_speed);
+    retain!(
+        acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_just_finished
+    );
+    retain!(
+        acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_current_frame
+    );
     retain!(acacia_scripting::ffi::component_probe::acacia_component_exists);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_first);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_count);
@@ -300,6 +372,7 @@ fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_physics::PhysicsPlugin);
     app.add_plugin(acacia_animation::AnimationPlugin);
     app.add_plugin(acacia_scripting::ScriptingPlugin);
+    app.add_plugin(acacia_tween::TweenPlugin::default());
     app.add_plugin(acacia_audio::AudioPlugin);
     app.add_plugin(acacia_render::RenderGraphPlugin);
     app.add_plugin(acacia_gpu::GpuPlugin);
@@ -414,6 +487,13 @@ fn boot_project(app: &mut App) {
 
     configure_persistence(app, &config);
     mount_asset_data(app, &data_dir);
+    // Apply project settings (e.g. the InputSettings action map) from
+    // `<data_dir>/ProjectSettings/*.acaciadata`. The CLI stages this directory
+    // under `data/` so the action-map lookups (`Input.ResolveAction`) used by
+    // gameplay scripts resolve against the project's authored bindings instead
+    // of defaults. `load_all_settings` scans `<project_path>/ProjectSettings/`,
+    // so the directory that *contains* `ProjectSettings/` is `data_dir`.
+    acacia_app::load_all_settings(&mut app.world, &data_dir);
     load_managed_scripts(app, &data_dir);
     // Pre-populate DataBridge with every .acaciadata before scripts run so
     // Assets.Load<T : AcaciaData> from inside Update short-circuits at
