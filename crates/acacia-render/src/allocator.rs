@@ -42,7 +42,11 @@ impl ResourceAllocations {
         for &res_id in compiled.resource_lifetimes.keys() {
             let resource = &graph.resources[res_id.0 as usize];
             let physical = match &resource.desc {
-                VirtualResourceDesc::Texture { format, sizing } => {
+                VirtualResourceDesc::Texture {
+                    format,
+                    sizing,
+                    array_layers,
+                } => {
                     let (width, height) = resolve_size(sizing, graph);
                     let usage = accumulate_texture_usage(graph, compiled, res_id);
                     let sampled = pool.acquire(
@@ -53,7 +57,7 @@ impl ResourceAllocations {
                             size: wgpu::Extent3d {
                                 width,
                                 height,
-                                depth_or_array_layers: 1,
+                                depth_or_array_layers: *array_layers,
                             },
                             format: *format,
                             usage,
@@ -84,7 +88,7 @@ impl ResourceAllocations {
                                 size: wgpu::Extent3d {
                                     width,
                                     height,
-                                    depth_or_array_layers: 1,
+                                    depth_or_array_layers: *array_layers,
                                 },
                                 format: *format,
                                 usage: msaa_usage,

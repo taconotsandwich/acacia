@@ -3,7 +3,7 @@ use acacia_ecs::World;
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
-use crate::pass::{PassId, PassKind, StencilPassConfig};
+use crate::pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
 /// Builder for declaring a pass's resource inputs and outputs.
@@ -39,7 +39,33 @@ impl<'g> PassBuilder<'g> {
     /// Declare a depth attachment output at viewport resolution.
     pub fn write_depth(&mut self, name: &str, format: wgpu::TextureFormat) {
         let res_id =
-            self.get_or_create_texture(name, format, ResourceSizing::ViewportRelative(1.0));
+            self.get_or_create_texture(name, format, ResourceSizing::ViewportRelative(1.0), 1);
+        self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
+    }
+
+    /// Declare a square, multi-layer depth array attachment output.
+    ///
+    /// Creates an array texture of `layer_count` square layers, each
+    /// `layer_resolution x layer_resolution`, and sets it as this pass's depth
+    /// output. The physical texture is `D2` with `depth_or_array_layers =
+    /// layer_count`; its default view is `D2Array`, which a multiview pass
+    /// renders to across all layers at once. Pair with `set_multiview(layer_count)`.
+    pub fn write_depth_array(
+        &mut self,
+        name: &str,
+        format: wgpu::TextureFormat,
+        layer_resolution: u32,
+        layer_count: u32,
+    ) {
+        let res_id = self.get_or_create_texture(
+            name,
+            format,
+            ResourceSizing::Fixed {
+                width: layer_resolution,
+                height: layer_resolution,
+            },
+            layer_count,
+        );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
     }
 
@@ -59,6 +85,7 @@ impl<'g> PassBuilder<'g> {
                 width: region.width,
                 height: region.height,
             },
+            1,
         );
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
         pass.depth_output = Some(res_id);
@@ -183,6 +210,18 @@ impl<'g> PassBuilder<'g> {
         self.graph.passes[self.pass_id.0 as usize].stencil_config = Some(config);
     }
 
+    /// Enable multiview rendering for this pass over `layer_count` contiguous
+    /// array layers.
+    ///
+    /// The pass's attachments must be a `D2Array` view spanning exactly
+    /// `layer_count` layers (e.g. the default view of a texture created via
+    /// `write_depth_array(.., layer_count)`), and the pipeline used to draw must
+    /// be built with `multiview_mask = NonZeroU32::new((1 << layer_count) - 1)`.
+    pub fn set_multiview(&mut self, layer_count: u32) {
+        self.graph.passes[self.pass_id.0 as usize].multiview =
+            Some(MultiviewConfig { layer_count });
+    }
+
     /// Write to an existing resource (e.g., an imported swapchain texture).
     ///
     /// Unlike `write_color`, this does not create a new resource. The resource
@@ -291,7 +330,7 @@ impl<'g> PassBuilder<'g> {
         format: wgpu::TextureFormat,
         sizing: ResourceSizing,
     ) {
-        let res_id = self.get_or_create_texture(name, format, sizing);
+        let res_id = self.get_or_create_texture(name, format, sizing, 1);
         self.graph.passes[self.pass_id.0 as usize]
             .color_outputs
             .push(res_id);
@@ -304,6 +343,7 @@ impl<'g> PassBuilder<'g> {
         name: &str,
         format: wgpu::TextureFormat,
         sizing: ResourceSizing,
+        array_layers: u32,
     ) -> VirtualResourceId {
         if let Some(&res_id) = self.graph.resource_names.get(name) {
             // Resource already exists; create ordering dependency on previous writer
@@ -318,8 +358,14 @@ impl<'g> PassBuilder<'g> {
                 .push(self.pass_id);
             res_id
         } else {
-            let res_id =
-                self.create_resource(name, VirtualResourceDesc::Texture { format, sizing });
+            let res_id = self.create_resource(
+                name,
+                VirtualResourceDesc::Texture {
+                    format,
+                    sizing,
+                    array_layers,
+                },
+            );
             self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
             self.graph.resources[res_id.0 as usize]
                 .writers

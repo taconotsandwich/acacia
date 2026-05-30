@@ -18,6 +18,17 @@ pub struct StencilPassConfig {
     pub store: wgpu::StoreOp,
 }
 
+/// Multiview configuration for a render pass.
+///
+/// When set, the pass renders to `layer_count` contiguous layers of an array
+/// attachment in a single pass, broadcasting each draw across all layers with
+/// `@builtin(view_index)` selecting the layer in the shader. The matching
+/// pipeline must be built with the same `multiview_mask` of `(1 << layer_count) - 1`.
+#[derive(Debug, Clone, Copy)]
+pub struct MultiviewConfig {
+    pub layer_count: u32,
+}
+
 /// Describes a pass's declared inputs and outputs.
 pub struct PassDescriptor {
     pub(crate) name: String,
@@ -26,6 +37,7 @@ pub struct PassDescriptor {
     pub(crate) depth_output: Option<VirtualResourceId>,
     pub(crate) depth_region: Option<wgpu::Extent3d>,
     pub(crate) stencil_config: Option<StencilPassConfig>,
+    pub(crate) multiview: Option<MultiviewConfig>,
     pub(crate) reads: Vec<VirtualResourceId>,
     pub(crate) buffer_writes: Vec<VirtualResourceId>,
     pub(crate) buffer_reads: Vec<VirtualResourceId>,
@@ -40,6 +52,7 @@ impl PassDescriptor {
             depth_output: None,
             depth_region: None,
             stencil_config: None,
+            multiview: None,
             reads: Vec::new(),
             buffer_writes: Vec::new(),
             buffer_reads: Vec::new(),

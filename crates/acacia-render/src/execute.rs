@@ -308,11 +308,28 @@ impl RenderGraph {
                                 stencil_ops: plan.stencil_ops,
                             });
 
+                    // For a multiview pass, every draw is broadcast across all N
+                    // contiguous array layers of the (D2Array) attachment, with
+                    // `@builtin(view_index)` selecting the layer in the shader.
+                    // Plain MULTIVIEW (no SELECTIVE_MULTIVIEW) requires the full
+                    // mask `(1 << N) - 1`; this must match the pipeline's
+                    // `multiview_mask` exactly. The attachment views remain the
+                    // default (D2Array) view, so no per-layer loop is needed.
+                    let multiview_mask = pass_desc
+                        .multiview
+                        .and_then(|mv| std::num::NonZeroU32::new((1u32 << mv.layer_count) - 1));
+                    debug_assert!(
+                        multiview_mask.is_none() || gpu.supports_multiview(),
+                        "pass \"{}\" requests multiview but the device lacks Features::MULTIVIEW",
+                        pass_desc.name
+                    );
+
                     {
                         let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some(&pass_desc.name),
                             color_attachments: &color_attachments,
                             depth_stencil_attachment: depth_attachment,
+                            multiview_mask,
                             ..Default::default()
                         });
 

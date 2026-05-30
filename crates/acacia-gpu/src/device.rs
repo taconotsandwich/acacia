@@ -139,6 +139,13 @@ impl GpuDevice {
         self.features.contains(wgpu::Features::TIMESTAMP_QUERY)
     }
 
+    /// Whether the device enabled multiview render passes (and the
+    /// `@builtin(view_index)` shader builtin). Required to render to an array
+    /// target's layers in a single pass.
+    pub fn supports_multiview(&self) -> bool {
+        self.features.contains(wgpu::Features::MULTIVIEW)
+    }
+
     pub fn is_device_lost(&self) -> bool {
         self.device_lost.load(Ordering::Acquire)
     }
@@ -207,6 +214,7 @@ impl GpuDevice {
             wgpu::Features::TEXTURE_COMPRESSION_BC,
             wgpu::Features::TEXTURE_COMPRESSION_ETC2,
             wgpu::Features::TEXTURE_COMPRESSION_ASTC,
+            wgpu::Features::MULTIVIEW,
         ] {
             if supported.contains(feature) {
                 features |= feature;
@@ -218,8 +226,14 @@ impl GpuDevice {
     fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
         let adapter_limits = adapter.limits();
         let adapter_max_bind_groups = adapter_limits.max_bind_groups;
+        let adapter_max_multiview = adapter_limits.max_multiview_view_count;
         let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter_limits);
         limits.max_bind_groups = limits.max_bind_groups.max(5).min(adapter_max_bind_groups);
+        // `downlevel_defaults` leaves the multiview view-count limit at 0, which
+        // would reject any multiview pass even when the MULTIVIEW feature is
+        // enabled. Raise it to the adapter's advertised maximum so array-target
+        // multiview passes (e.g. multiview shadows) are usable.
+        limits.max_multiview_view_count = adapter_max_multiview;
         limits
     }
 }
