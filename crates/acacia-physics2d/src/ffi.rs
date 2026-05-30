@@ -23,12 +23,12 @@ use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
 use crate::components::{
-    BodyType, CharacterController2D, Collider2D, ColliderProps2D, ForceMode2D, Interpolation2D,
-    Joint2D, JointMotor2D, JointType2D, Rigidbody2D, World2DId,
+    BodyType, CharacterController2D, Collider2D, ColliderProps2D, Interpolation2D, Joint2D,
+    JointMotor2D, JointType2D, Rigidbody2D, World2DId,
 };
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::queries::{PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
-use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorld2D, PhysicsWorlds2D};
+use crate::resources::{Physics2DConfig, PhysicsWorld2D, PhysicsWorlds2D};
 use crate::systems::CharacterMotionBuffer2D;
 
 // ---------------------------------------------------------------------------
@@ -187,15 +187,15 @@ fn interpolation_to_u8(value: Interpolation2D) -> u8 {
     }
 }
 
-fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
+pub fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
     Vec2::new(v.x, v.y)
 }
 
-fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
+pub fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
 }
 
-pub(crate) fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
+pub fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
     let (has_mass_override, mass_override) = match rb.mass_override {
         Some(m) => (1u8, m),
         None => (0u8, 0.0),
@@ -218,7 +218,7 @@ pub(crate) fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
     }
 }
 
-pub(crate) fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Rigidbody2D {
+pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Rigidbody2D {
     Rigidbody2D {
         body_type: body_type_from_u8(ffi.body_type),
         gravity_scale: ffi.gravity_scale,
@@ -335,420 +335,11 @@ fn copy_overlap_entities_to_buf(
     count as i32
 }
 
-// ---------------------------------------------------------------------------
-// Rigidbody2D component get / set
-// ---------------------------------------------------------------------------
-
-/// Copy the entity's `Rigidbody2D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiRigidbody2D`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_get(
-    entity: FfiEntity,
-    out: *mut FfiRigidbody2D,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<Rigidbody2D>(e) {
-            Some(rb) => {
-                unsafe { *out = rigidbody_to_ffi(*rb) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no Rigidbody2D");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Write the entity's `Rigidbody2D`. Adds the component if missing.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiRigidbody2D`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_set(
-    entity: FfiEntity,
-    data: *const FfiRigidbody2D,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let new_rb = rigidbody_from_ffi(ffi);
-        // Match 3D behavior: if the body is being moved between worlds (or its
-        // body_type changes such that rapier needs to rebuild), drop the live
-        // rapier body so sync rebuilds it cleanly on the next step.
-        let prev_meta = world
-            .get_component::<Rigidbody2D>(e)
-            .map(|prev| (prev.world, prev.body_type));
-        let needs_rebuild = prev_meta
-            .map(|(prev_world, prev_body_type)| {
-                prev_world != new_rb.world || prev_body_type != new_rb.body_type
-            })
-            .unwrap_or(false);
-        if needs_rebuild {
-            let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
-            if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
-                if let Some(pw) = worlds.get_mut(prev_world) {
-                    if pw.lookup_body(e).is_some() {
-                        pw.remove_body(e);
-                    }
-                }
-            }
-        }
-        world.add_component(e, new_rb);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Force application
-// ---------------------------------------------------------------------------
-
-fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> StatusCode {
-    match with_world_mut(|world| {
-        if !world.is_alive(entity) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_resource_mut::<ForceBuffer2D>() {
-            Some(buf) => {
-                push(buf);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("ForceBuffer2D resource not found");
-                StatusCode::InternalError
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Queue a force (or impulse, depending on `mode`) for the next physics step.
-///
-/// `mode` is one of:
-/// * 0 — `ForceMode2D::Force` (continuous force).
-/// * 1 — `ForceMode2D::Impulse` (instant impulse).
-///
-/// # Safety
-///
-/// `force` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_apply_force(
-    entity: FfiEntity,
-    force: *const FfiVec2,
-    mode: u8,
-) -> StatusCode {
-    if force.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let f = unsafe { *force };
-    let mode = match mode {
-        FORCE_MODE_2D_IMPULSE => ForceMode2D::Impulse,
-        _ => ForceMode2D::Force,
-    };
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add(Entity::from(entity), vec2_from_ffi(f), mode);
-    })
-}
-
-/// Queue an instant impulse. Equivalent to `apply_force` with mode = Impulse.
-///
-/// # Safety
-///
-/// `impulse` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_apply_impulse(
-    entity: FfiEntity,
-    impulse: *const FfiVec2,
-) -> StatusCode {
-    if impulse.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let i = unsafe { *impulse };
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_impulse(Entity::from(entity), vec2_from_ffi(i));
-    })
-}
-
-/// Queue a continuous torque (scalar in 2D).
-#[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_torque(Entity::from(entity), torque);
-    })
-}
-
-/// Queue an instant torque impulse (scalar in 2D).
-#[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_apply_torque_impulse(
-    entity: FfiEntity,
-    impulse: f32,
-) -> StatusCode {
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_torque_impulse(Entity::from(entity), impulse);
-    })
-}
-
-// ---------------------------------------------------------------------------
-// Linear / angular velocity get & set
-// ---------------------------------------------------------------------------
-
-fn entity_world_id(world: &World, entity: Entity) -> World2DId {
-    world
-        .get_component::<Rigidbody2D>(entity)
-        .map(|rb| rb.world)
-        .unwrap_or_default()
-}
-
-/// Read the linear velocity from the live rapier body.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_get_linear_velocity(
-    entity: FfiEntity,
-    out: *mut FfiVec2,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        match pw.linear_velocity(e) {
-            Some(v) => {
-                unsafe { *out = vec2_to_ffi(v) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no 2D physics body");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Set the linear velocity on the live rapier body.
-///
-/// # Safety
-///
-/// `velocity` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_set_linear_velocity(
-    entity: FfiEntity,
-    velocity: *const FfiVec2,
-) -> StatusCode {
-    if velocity.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let v = unsafe { *velocity };
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get_mut(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        if pw.lookup_body(e).is_none() {
-            set_last_error("entity has no 2D physics body");
-            return StatusCode::ComponentNotFound;
-        }
-        pw.set_linear_velocity(e, vec2_from_ffi(v));
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Read the angular velocity (scalar in 2D) from the live rapier body.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `f32`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_get_angular_velocity(
-    entity: FfiEntity,
-    out: *mut f32,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        match pw.angular_velocity(e) {
-            Some(av) => {
-                unsafe { *out = av };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no 2D physics body");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Set the angular velocity (scalar in 2D) on the live rapier body.
-#[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_set_angular_velocity(
-    entity: FfiEntity,
-    velocity: f32,
-) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get_mut(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        if pw.lookup_body(e).is_none() {
-            set_last_error("entity has no 2D physics body");
-            return StatusCode::ComponentNotFound;
-        }
-        pw.set_angular_velocity(e, velocity);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Wake a sleeping rigid body.
-#[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_wake_up(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get_mut(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        if pw.lookup_body(e).is_none() {
-            set_last_error("entity has no 2D physics body");
-            return StatusCode::ComponentNotFound;
-        }
-        pw.wake_up(e);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
+// The `Rigidbody2D` get/set, force/torque application, linear/angular
+// velocity get/set, and wake-up FFI live in `acacia-scripting-ffi`
+// (`src/ffi/rigidbody_2d.rs`) alongside the 3D rigidbody FFI so they share
+// the `DomainCommand` deferral path. See that module for the deferral
+// surface.
 
 // ---------------------------------------------------------------------------
 // Collider2D + ColliderProps2D
@@ -2371,6 +1962,7 @@ pub extern "C" fn acacia_character_controller_2d_set_step_height(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::resources::ForceBuffer2D;
     use acacia_ecs::World;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
@@ -2479,47 +2071,6 @@ mod tests {
     }
 
     #[test]
-    fn rigidbody_2d_set_and_get_round_trip() {
-        let mut world = setup_world();
-        set_world_ptr(&mut world as *mut World);
-        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
-        let rb = FfiRigidbody2D {
-            gravity_scale: 0.5,
-            linear_damping: 0.1,
-            angular_damping: 0.2,
-            mass_override: 7.5,
-            world_id: 0,
-            freeze_position: FfiBVec2 { x: 1, y: 0 },
-            body_type: 1,
-            freeze_rotation: 1,
-            ccd_enabled: 1,
-            has_mass_override: 1,
-            interpolation: 1,
-        };
-        assert_eq!(unsafe { acacia_rigidbody_2d_set(e, &rb) }, StatusCode::Ok);
-        let mut out = rb;
-        out.gravity_scale = 0.0;
-        assert_eq!(
-            unsafe { acacia_rigidbody_2d_get(e, &mut out) },
-            StatusCode::Ok
-        );
-        assert_eq!(out.gravity_scale, 0.5);
-        assert_eq!(out.linear_damping, 0.1);
-        assert_eq!(out.angular_damping, 0.2);
-        assert_eq!(out.mass_override, 7.5);
-        assert_eq!(out.body_type, 1);
-        assert_eq!(out.freeze_rotation, 1);
-        assert_eq!(out.freeze_position.x, 1);
-        assert_eq!(out.freeze_position.y, 0);
-        assert_eq!(out.ccd_enabled, 1);
-        assert_eq!(out.has_mass_override, 1);
-        assert_eq!(out.interpolation, 1);
-
-        clear_world_ptr();
-    }
-
-    #[test]
     fn collider_2d_set_then_get_type() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -2601,23 +2152,6 @@ mod tests {
             StatusCode::Ok
         );
         assert_eq!(out.y, -42.0);
-
-        clear_world_ptr();
-    }
-
-    #[test]
-    fn apply_force_buffer_round_trip() {
-        let mut world = setup_world();
-        set_world_ptr(&mut world as *mut World);
-        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
-        let f = FfiVec2 { x: 1.0, y: 2.0 };
-        assert_eq!(
-            unsafe { acacia_rigidbody_2d_apply_force(e, &f, FORCE_MODE_2D_IMPULSE) },
-            StatusCode::Ok
-        );
-        let buf = world.get_resource::<ForceBuffer2D>().unwrap();
-        assert_eq!(buf.len(), 1);
 
         clear_world_ptr();
     }

@@ -32,6 +32,7 @@ pub mod physics_query;
 pub mod profiler;
 pub mod render_pipeline;
 pub mod rigidbody;
+pub mod rigidbody_2d;
 pub mod script;
 pub mod sprite;
 pub mod sprite_renderer;

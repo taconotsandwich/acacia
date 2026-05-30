@@ -815,6 +815,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-physics",
+ "acacia-physics2d",
  "acacia-post",
  "acacia-profiler",
  "acacia-render",

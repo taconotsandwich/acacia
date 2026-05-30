@@ -3,6 +3,8 @@ use std::cell::RefCell;
 use crate::ffi::camera::FfiCamera;
 use acacia_animation::root_motion::RootMotionMode;
 use acacia_core::Entity;
+use acacia_physics2d::ForceMode2D;
+use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiLight, FfiLight2D, FfiRigidbody};
 use glam::Vec2;
 
@@ -75,6 +77,36 @@ pub enum DomainCommand {
     AddTorqueImpulse {
         entity: Entity,
         impulse: [f32; 3],
+    },
+    // --- 2D rigidbody (mirrors the 3D variants above; applied to the
+    // entity's PhysicsWorlds2D world / ForceBuffer2D) ---
+    SetRigidbody2D {
+        entity: Entity,
+        data: PendingRigidbody2D,
+    },
+    SetLinearVelocity2D {
+        entity: Entity,
+        velocity: [f32; 2],
+    },
+    SetAngularVelocity2D {
+        entity: Entity,
+        velocity: f32,
+    },
+    ApplyForce2D {
+        entity: Entity,
+        force: [f32; 2],
+        mode: ForceMode2D,
+    },
+    ApplyTorque2D {
+        entity: Entity,
+        torque: f32,
+    },
+    ApplyTorqueImpulse2D {
+        entity: Entity,
+        impulse: f32,
+    },
+    WakeUp2D {
+        entity: Entity,
     },
     // Animation
     SetAnimatorFloat {
@@ -153,6 +185,20 @@ pub fn push_domain_command(cmd: DomainCommand) {
 /// Take all buffered domain commands.
 pub fn take_domain_commands() -> Vec<DomainCommand> {
     COMMANDS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
+/// Resolve the `World2DId` the entity's 2D body lives in, reading the live
+/// `Rigidbody2D` component. Mirrors `ffi::rigidbody_2d::entity_world_id`;
+/// during a flush a preceding `SetRigidbody2D` is already live, so a later
+/// velocity/wake command resolves against the updated world id.
+fn entity_world_id_2d(
+    world: &acacia_ecs::World,
+    entity: Entity,
+) -> acacia_physics2d::components::World2DId {
+    world
+        .get_component::<acacia_physics2d::Rigidbody2D>(entity)
+        .map(|rb| rb.world)
+        .unwrap_or_default()
 }
 
 /// Apply domain commands to the world.
@@ -284,6 +330,112 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                             entity,
                             glam::Vec3::new(impulse[0], impulse[1], impulse[2]),
                         );
+                    }
+                }
+            }
+            // --- 2D rigidbody ---
+            DomainCommand::SetRigidbody2D { entity, data } => {
+                if world.is_alive(entity) {
+                    let new_rb = acacia_physics2d::ffi::rigidbody_from_ffi(
+                        crate::ffi::rigidbody_2d::rigidbody_from_overlay(data),
+                    );
+                    // Mirror the immediate path: if the body moved between
+                    // worlds or changed body_type such that rapier must
+                    // rebuild, drop the live rapier body so sync rebuilds it
+                    // cleanly on the next step.
+                    let prev_meta = world
+                        .get_component::<acacia_physics2d::Rigidbody2D>(entity)
+                        .map(|prev| (prev.world, prev.body_type));
+                    let needs_rebuild = prev_meta
+                        .map(|(prev_world, prev_body_type)| {
+                            prev_world != new_rb.world || prev_body_type != new_rb.body_type
+                        })
+                        .unwrap_or(false);
+                    if needs_rebuild {
+                        let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
+                        if let Some(worlds) =
+                            world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
+                        {
+                            if let Some(pw) = worlds.get_mut(prev_world) {
+                                if pw.lookup_body(entity).is_some() {
+                                    pw.remove_body(entity);
+                                }
+                            }
+                        }
+                    }
+                    world.add_component(entity, new_rb);
+                }
+            }
+            DomainCommand::SetLinearVelocity2D { entity, velocity } => {
+                if world.is_alive(entity) {
+                    let world_id = entity_world_id_2d(world, entity);
+                    if let Some(worlds) =
+                        world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
+                    {
+                        if let Some(pw) = worlds.get_mut(world_id) {
+                            if pw.lookup_body(entity).is_some() {
+                                pw.set_linear_velocity(entity, Vec2::new(velocity[0], velocity[1]));
+                            }
+                        }
+                    }
+                }
+            }
+            DomainCommand::SetAngularVelocity2D { entity, velocity } => {
+                if world.is_alive(entity) {
+                    let world_id = entity_world_id_2d(world, entity);
+                    if let Some(worlds) =
+                        world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
+                    {
+                        if let Some(pw) = worlds.get_mut(world_id) {
+                            if pw.lookup_body(entity).is_some() {
+                                pw.set_angular_velocity(entity, velocity);
+                            }
+                        }
+                    }
+                }
+            }
+            DomainCommand::ApplyForce2D {
+                entity,
+                force,
+                mode,
+            } => {
+                if world.is_alive(entity) {
+                    if let Some(buf) =
+                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
+                    {
+                        buf.add(entity, Vec2::new(force[0], force[1]), mode);
+                    }
+                }
+            }
+            DomainCommand::ApplyTorque2D { entity, torque } => {
+                if world.is_alive(entity) {
+                    if let Some(buf) =
+                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
+                    {
+                        buf.add_torque(entity, torque);
+                    }
+                }
+            }
+            DomainCommand::ApplyTorqueImpulse2D { entity, impulse } => {
+                if world.is_alive(entity) {
+                    if let Some(buf) =
+                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
+                    {
+                        buf.add_torque_impulse(entity, impulse);
+                    }
+                }
+            }
+            DomainCommand::WakeUp2D { entity } => {
+                if world.is_alive(entity) {
+                    let world_id = entity_world_id_2d(world, entity);
+                    if let Some(worlds) =
+                        world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
+                    {
+                        if let Some(pw) = worlds.get_mut(world_id) {
+                            if pw.lookup_body(entity).is_some() {
+                                pw.wake_up(entity);
+                            }
+                        }
                     }
                 }
             }

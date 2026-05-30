@@ -294,17 +294,17 @@ fn retain_managed_pinvoke_exports() {
     // 2D physics FFI — required for C# Rigidbody2D / Collider2D / queries to
     // resolve their P/Invoke entry points on macOS/Windows where the linker
     // strips unreferenced symbols from the executable.
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_get);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_set);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_force);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_impulse);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_torque);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_apply_torque_impulse);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_get_linear_velocity);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_set_linear_velocity);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_get_angular_velocity);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_set_angular_velocity);
-    retain!(acacia_physics2d::ffi::acacia_rigidbody_2d_wake_up);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_get);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_set);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_force);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_impulse);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_torque);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_torque_impulse);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_get_linear_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_set_linear_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_get_angular_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_set_angular_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_wake_up);
     retain!(acacia_physics2d::ffi::acacia_collider_2d_get_type);
     retain!(acacia_physics2d::ffi::acacia_physics_2d_get_gravity);
     retain!(acacia_physics2d::ffi::acacia_physics_2d_set_gravity);

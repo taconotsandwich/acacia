@@ -152,6 +152,31 @@ pub struct PendingCamera {
     pub render_type: u8,
 }
 
+/// Per-entity pending `Rigidbody2D` write for the currently-dispatching script.
+///
+/// The only deferred 2D-rigidbody value-write (`acacia_rigidbody_2d_set`) always
+/// replaces the *whole* component, so the overlay mirrors that granularity:
+/// presence of an entry means this script replaced the entire `Rigidbody2D`.
+/// `Rigidbody2D`/`FfiRigidbody2D` live in the `acacia-physics2d` crate, so the
+/// fields are stored here as primitives (mirroring [`PendingCamera`]) to keep
+/// this module free of those types; the FFI boundary converts to/from
+/// `FfiRigidbody2D`.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingRigidbody2D {
+    pub gravity_scale: f32,
+    pub linear_damping: f32,
+    pub angular_damping: f32,
+    pub mass_override: f32,
+    pub world_id: u32,
+    pub freeze_position_x: u8,
+    pub freeze_position_y: u8,
+    pub body_type: u8,
+    pub freeze_rotation: u8,
+    pub ccd_enabled: u8,
+    pub has_mass_override: u8,
+    pub interpolation: u8,
+}
+
 thread_local! {
     /// Read-through overlay holding ONLY the currently-dispatching script's
     /// pending writes. Cleared at each script scope boundary so cross-script
@@ -173,6 +198,10 @@ thread_local! {
     /// at every script scope boundary.
     static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody>> =
         RefCell::new(HashMap::new());
+    /// Per-script 2D rigidbody overlay; see [`PendingRigidbody2D`]. Cleared
+    /// alongside [`OVERLAY`] at every script scope boundary.
+    static RIGIDBODY_2D_OVERLAY: RefCell<HashMap<Entity, PendingRigidbody2D>> =
+        RefCell::new(HashMap::new());
 }
 
 /// Begin a per-script overlay scope, discarding any prior script's pending
@@ -182,6 +211,7 @@ pub fn begin_script_overlay() {
     OVERLAY_2D.with(|o| o.borrow_mut().clear());
     CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
+    RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// End the current per-script overlay scope, discarding this script's pending
@@ -191,6 +221,7 @@ pub fn end_script_overlay() {
     OVERLAY_2D.with(|o| o.borrow_mut().clear());
     CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
+    RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// Record a pending full-transform write into the overlay (from `SetTransform`).
@@ -268,6 +299,19 @@ pub fn overlay_record_rigidbody(entity: Entity, rigidbody: FfiRigidbody) {
 /// Return this script's pending rigidbody write for `entity`, if any.
 pub fn overlay_get_rigidbody(entity: Entity) -> Option<FfiRigidbody> {
     RIGIDBODY_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+/// Record a pending whole-`Rigidbody2D` write into the overlay (from the 2D
+/// `acacia_rigidbody_2d_set`).
+pub fn overlay_record_rigidbody_2d(entity: Entity, rigidbody: PendingRigidbody2D) {
+    RIGIDBODY_2D_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, rigidbody);
+    });
+}
+
+/// Return this script's pending `Rigidbody2D` write for `entity`, if any.
+pub fn overlay_get_rigidbody_2d(entity: Entity) -> Option<PendingRigidbody2D> {
+    RIGIDBODY_2D_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
 /// Apply a vector of core commands to the world.
@@ -953,6 +997,54 @@ mod tests {
         overlay_record_rigidbody(entity, rb);
 
         assert_eq!(overlay_get_rigidbody(entity), Some(rb));
+        end_script_overlay();
+    }
+
+    fn sample_rigidbody_2d(gravity_scale: f32) -> PendingRigidbody2D {
+        PendingRigidbody2D {
+            gravity_scale,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn overlay_rigidbody_2d_record_get_round_trips() {
+        begin_script_overlay();
+        let entity = Entity::new(15, 1);
+        let rb = sample_rigidbody_2d(4.25);
+        overlay_record_rigidbody_2d(entity, rb);
+
+        assert_eq!(overlay_get_rigidbody_2d(entity), Some(rb));
+        end_script_overlay();
+    }
+
+    #[test]
+    fn overlay_2d_rigidbody_begin_end_clears_and_isolates() {
+        let a = Entity::new(16, 1);
+        let b = Entity::new(17, 1);
+
+        begin_script_overlay();
+        overlay_record_rigidbody_2d(a, sample_rigidbody_2d(1.0));
+        assert!(overlay_get_rigidbody_2d(a).is_some());
+        assert!(
+            overlay_get_rigidbody_2d(b).is_none(),
+            "writing rigidbody for A must not create a pending entry for B"
+        );
+        end_script_overlay();
+
+        assert!(
+            overlay_get_rigidbody_2d(a).is_none(),
+            "end_script_overlay must clear pending 2D rigidbody writes"
+        );
+
+        // A fresh begin must also start empty even without an intervening end.
+        begin_script_overlay();
+        overlay_record_rigidbody_2d(a, sample_rigidbody_2d(2.0));
+        begin_script_overlay();
+        assert!(
+            overlay_get_rigidbody_2d(a).is_none(),
+            "begin_script_overlay must clear any prior pending 2D rigidbody writes"
+        );
         end_script_overlay();
     }
 
