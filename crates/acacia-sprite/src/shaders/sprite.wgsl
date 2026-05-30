@@ -78,7 +78,15 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
     let region_min = in.region_uv.xy;
     let region_max = in.region_uv.zw;
-    let uv = mix(region_min, region_max, vec2<f32>(u, v));
+    // Invert V: the unit quad's corner.y (== v) is 1 at world-top, but atlas
+    // rows are top-left origin (+Y down), so region_min.y is the sprite's top
+    // texel. Map world-top -> region_min.y to render right-side-up. This
+    // mirrors the tilemap shader's V handling; without it every sprite draws
+    // upside down. flip_y still applies by mirroring `v` above.
+    let uv = vec2<f32>(
+        mix(region_min.x, region_max.x, u),
+        mix(region_max.y, region_min.y, v),
+    );
 
     var out: VertexOutput;
     out.clip_position = clip;

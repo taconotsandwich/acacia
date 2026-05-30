@@ -99,7 +99,12 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
     let region_min = in.region_uv.xy;
     let region_max = in.region_uv.zw;
-    let uv = mix(region_min, region_max, vec2<f32>(u, v));
+    // Invert V to match world-space +Y-up vs atlas +Y-down (see sprite.wgsl).
+    // Kept verbatim-in-sync with sprite.wgsl's vs_main per the note above.
+    let uv = vec2<f32>(
+        mix(region_min.x, region_max.x, u),
+        mix(region_max.y, region_min.y, v),
+    );
 
     var out: VertexOutput;
     out.clip_position = clip;
