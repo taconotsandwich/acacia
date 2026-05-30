@@ -327,6 +327,15 @@ impl ApplicationHandler for AcaciaApp {
         };
         let _ = window.set_cursor_grab(grab);
 
+        // Make the new window the key/focused window on launch. Without this,
+        // a freshly-created window receives passive mouse-move tracking but no
+        // keyboard or click events until the user manually activates it (macOS
+        // delivers moved events to the view under the cursor via its tracking
+        // area regardless of key status, but routes key/mouse-down events only
+        // to the key window). Requesting focus here makes the app controllable
+        // immediately after launch.
+        window.focus_window();
+
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
             let size = window.inner_size();
             match Surface::new(gpu, window.clone(), size.width.max(1), size.height.max(1)) {
