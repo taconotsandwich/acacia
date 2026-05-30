@@ -1053,6 +1053,20 @@ impl DeferredLightingPipelineRes {
                             },
                             count: None,
                         },
+                        // binding 4: point-light depth cube-array (multiview
+                        // path). Bound to a 6-layer 1x1 dummy on the fallback path
+                        // so the single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_point_cube_array` gates its use.
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::CubeArray,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
                     ],
                 });
 

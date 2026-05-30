@@ -154,6 +154,13 @@ impl GpuDevice {
         self.limits.max_multiview_view_count
     }
 
+    /// Required byte alignment for a uniform buffer binding's offset. Offsets
+    /// passed to `BufferBinding`/dynamic bind groups must be a multiple of this
+    /// (256 on most adapters). Used to stride per-light uniform sub-ranges.
+    pub fn min_uniform_buffer_offset_alignment(&self) -> u32 {
+        self.limits.min_uniform_buffer_offset_alignment
+    }
+
     pub fn is_device_lost(&self) -> bool {
         self.device_lost.load(Ordering::Acquire)
     }

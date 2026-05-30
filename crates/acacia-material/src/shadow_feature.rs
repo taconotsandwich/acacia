@@ -7,11 +7,11 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::light::{DirectionalLight, PointLight, SpotLight};
 use acacia_render::shadow::{
-    compute_cascade_splits, compute_cascade_view_proj, compute_point_light_view_proj,
-    compute_shadow_atlas_layout, compute_spot_light_view_proj, shadow_tile_uv_rect,
-    shadow_tile_viewport, CascadeData, LocalShadowData, LocalShadowKind, MultiviewSupport,
-    ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
-    POINT_SHADOW_FACE_COUNT,
+    compute_cascade_splits, compute_cascade_view_proj, compute_point_cube_face_view_proj,
+    compute_point_light_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj,
+    shadow_tile_uv_rect, shadow_tile_viewport, CascadeData, LocalShadowData, LocalShadowKind,
+    MultiviewSupport, ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
+    MAX_LOCAL_SHADOW_SLOTS, MAX_POINT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
 };
 use acacia_render::IndirectDrawBuffer;
 use glam::{Mat4, Vec3, Vec4};
@@ -27,6 +27,28 @@ use crate::material::MaterialPassMask;
 pub fn cascade_array_resolution(config: &ShadowConfig, cascade_count: u32) -> u32 {
     let layout = compute_shadow_atlas_layout(config.atlas_size.max(1), cascade_count.max(1));
     layout.tile_size.max(1)
+}
+
+/// Per-face resolution (square) of the point-light depth cube-array used by the
+/// multiview path. Matches the atlas tile size a point face would get in the
+/// fallback path (the atlas packs `MAX_LOCAL_SHADOW_SLOTS` tiles), so the cube
+/// faces carry the same detail as the fallback tiles.
+pub fn point_cube_resolution(config: &ShadowConfig) -> u32 {
+    let layout =
+        compute_shadow_atlas_layout(config.atlas_size.max(1), MAX_LOCAL_SHADOW_SLOTS as u32);
+    layout.tile_size.max(1)
+}
+
+/// Per-light stride (in bytes) of the cube-face view-projection uniform buffer.
+///
+/// Each point light's six face VPs (`6 * 64` bytes) are bound as a non-dynamic
+/// uniform sub-range; the binding offset must be a multiple of the device's
+/// `min_uniform_buffer_offset_alignment`, so the per-light block is padded up to
+/// that alignment.
+fn point_cube_vp_stride(gpu: &GpuDevice) -> u64 {
+    let block = (POINT_SHADOW_FACE_COUNT as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
+    let align = gpu.min_uniform_buffer_offset_alignment().max(1) as u64;
+    block.div_ceil(align) * align
 }
 
 /// GPU resources for the shadow depth pass and the shadow uniform consumed by
@@ -54,6 +76,21 @@ pub struct ShadowDepthPipelineRes {
     pub cascade_count: u32,
     /// Per-layer resolution of the cascade depth array.
     pub cascade_resolution: u32,
+    /// Multiview point-cube depth pipeline, built with
+    /// `multiview_mask = (1 << 6) - 1` (six cube faces per pass). `Some` whenever
+    /// the device supports multiview; used to render each point light's six faces
+    /// into its window of the `shadow_point_cubes` depth cube-array.
+    pub point_cube_pipeline: Option<wgpu::RenderPipeline>,
+    /// Bind group layout for the per-light cube-face view-projection uniform
+    /// (group 0 of `point_cube_pipeline`).
+    pub point_cube_vp_bg_layout: wgpu::BindGroupLayout,
+    /// Uniform buffer holding, per point light, six face VPs padded to the
+    /// device's uniform-offset alignment (`point_cube_vp_stride` bytes each).
+    pub point_cube_vp_buffer: BufferHandle,
+    /// Per-light stride (bytes) within `point_cube_vp_buffer`.
+    pub point_cube_vp_stride: u64,
+    /// Per-face resolution of the point-cube depth array.
+    pub point_cube_resolution: u32,
 }
 
 impl Resource for ShadowDepthPipelineRes {}
@@ -243,6 +280,92 @@ impl ShadowDepthPipelineRes {
             )
         };
 
+        // --- Multiview point-cube pipeline (one draw broadcast across the six
+        // cube faces of a point light, indexed by `@builtin(view_index)`). ---
+        let point_cube_vp_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("shadow_point_cube_vp"),
+                    entries: &[wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    }],
+                });
+
+        let point_cube_vp_stride = point_cube_vp_stride(gpu);
+        let point_cube_vp_buffer = buffers.create(
+            gpu,
+            &acacia_gpu::BufferDescriptor {
+                label: "shadow_point_cube_vp",
+                size: point_cube_vp_stride * MAX_POINT_SHADOWS as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
+        let point_cube_resolution = point_cube_resolution(config);
+
+        let point_cube_pipeline = {
+            let point_cube_pipeline_layout =
+                gpu.device()
+                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("shadow_point_cube_multiview_pipeline"),
+                        bind_group_layouts: &[&point_cube_vp_bg_layout, model_layout],
+                        immediate_size: 0,
+                    });
+
+            let cube_shader_source =
+                include_str!("../../../shaders/light/shadow_depth_cube_multiview.wgsl");
+            let cube_shader_module =
+                gpu.device()
+                    .create_shader_module(wgpu::ShaderModuleDescriptor {
+                        label: Some("shadow_depth_cube_multiview_shader"),
+                        source: wgpu::ShaderSource::Wgsl(cube_shader_source.into()),
+                    });
+
+            // Six views (cube faces); plain MULTIVIEW requires the full mask.
+            let multiview_mask = std::num::NonZeroU32::new((1u32 << POINT_SHADOW_FACE_COUNT) - 1);
+
+            Some(
+                gpu.device()
+                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some("shadow_depth_cube_multiview"),
+                        layout: Some(&point_cube_pipeline_layout),
+                        vertex: wgpu::VertexState {
+                            module: &cube_shader_module,
+                            entry_point: Some("vs_main"),
+                            buffers: std::slice::from_ref(&vertex_layout),
+                            compilation_options: Default::default(),
+                        },
+                        fragment: None,
+                        primitive: wgpu::PrimitiveState {
+                            topology: wgpu::PrimitiveTopology::TriangleList,
+                            front_face: wgpu::FrontFace::Ccw,
+                            cull_mode: Some(wgpu::Face::Front),
+                            ..Default::default()
+                        },
+                        depth_stencil: Some(wgpu::DepthStencilState {
+                            format: wgpu::TextureFormat::Depth32Float,
+                            depth_write_enabled: true,
+                            depth_compare: wgpu::CompareFunction::Less,
+                            stencil: wgpu::StencilState::default(),
+                            bias: wgpu::DepthBiasState {
+                                constant: (config.depth_bias * 1000.0).round() as i32,
+                                slope_scale: config.slope_bias,
+                                clamp: 0.0,
+                            },
+                        }),
+                        multisample: wgpu::MultisampleState::default(),
+                        multiview_mask,
+                        cache: None,
+                    }),
+            )
+        };
+
         Self {
             pipeline,
             light_vp_bg_layout,
@@ -253,6 +376,11 @@ impl ShadowDepthPipelineRes {
             cascade_vp_buffer,
             cascade_count,
             cascade_resolution,
+            point_cube_pipeline,
+            point_cube_vp_bg_layout,
+            point_cube_vp_buffer,
+            point_cube_vp_stride,
+            point_cube_resolution,
         }
     }
 
@@ -264,6 +392,11 @@ impl ShadowDepthPipelineRes {
     /// of the 2D `shadow_atlas` (fallback path). It must match the path that
     /// `ShadowFeature::build` chose for this frame. When `true`, the cascade
     /// view-projection array uniform is uploaded as well.
+    ///
+    /// `use_point_cube_array` likewise selects the point-light sampling path:
+    /// `true` samples the `shadow_point_cubes` `texture_depth_cube_array`
+    /// (multiview path), `false` tiles point faces into the 2D `shadow_atlas`
+    /// (fallback path). It must match `ShadowFeature::build`'s choice.
     pub fn upload_shadow_uniforms(
         &self,
         gpu: &GpuDevice,
@@ -271,6 +404,7 @@ impl ShadowDepthPipelineRes {
         state: &ShadowState,
         config: &ShadowConfig,
         use_cascade_array: bool,
+        use_point_cube_array: bool,
     ) {
         let mut buf = ShadowBuffer {
             light_vp: [[[0.0; 4]; 4]; MAX_CASCADES],
@@ -282,7 +416,8 @@ impl ShadowDepthPipelineRes {
             normal_bias: config.normal_bias,
             filter_radius: config.filter_radius,
             use_cascade_array: use_cascade_array as u32,
-            _padding: [0; 2],
+            use_point_cube_array: use_point_cube_array as u32,
+            _padding: 0,
             local_light_vp: [[[0.0; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
             local_uv_rects: [[0.0; 4]; MAX_LOCAL_SHADOW_SLOTS],
         };
@@ -321,6 +456,37 @@ impl ShadowDepthPipelineRes {
                 )
                 .expect("failed to upload cascade view-projection array");
         }
+    }
+
+    /// Upload one point light's six cube-face view-projections into its padded
+    /// sub-range of `point_cube_vp_buffer`. `cube_index` is the light's index in
+    /// `[0, MAX_POINT_SHADOWS)`. Uses the cube-convention face VPs so the stored
+    /// depth aligns with hardware cube sampling in the lit shader.
+    pub fn upload_point_cube_view_projections(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &BufferStore,
+        cube_index: u32,
+        position: Vec3,
+        range: f32,
+    ) {
+        if cube_index >= MAX_POINT_SHADOWS {
+            return;
+        }
+        let mut face_vps = [[[0.0f32; 4]; 4]; POINT_SHADOW_FACE_COUNT as usize];
+        for (face, slot) in face_vps.iter_mut().enumerate() {
+            *slot =
+                compute_point_cube_face_view_proj(position, face as u32, range).to_cols_array_2d();
+        }
+        let offset = cube_index as u64 * self.point_cube_vp_stride;
+        buffers
+            .write(
+                gpu,
+                self.point_cube_vp_buffer,
+                offset,
+                bytemuck::cast_slice(&face_vps),
+            )
+            .expect("failed to upload point-cube view-projection array");
     }
 }
 
@@ -398,6 +564,12 @@ pub fn prepare_shadows(
     // choice from `MultiviewSupport` (seeded from this same device capability),
     // so the depth render path and the lit sampling path always agree.
     let use_cascade_array = gpu.supports_multiview() && cascade_count > 0;
+
+    // Point lights render their six faces into the `shadow_point_cubes` depth
+    // cube-array (one multiview pass per light) when the device supports
+    // multiview; otherwise the faces tile the 2D atlas (fallback). Same gate as
+    // the cascades so `ShadowFeature::build`'s build-time choice always agrees.
+    let use_point_cube_array = gpu.supports_multiview();
 
     let mut planned_local_slots = 0u32;
     for (light, _) in point_lights.iter() {
@@ -498,6 +670,7 @@ pub fn prepare_shadows(
     }
 
     let mut next_local_shadow_slot = 0u32;
+    let mut next_point_cube_index = 0u32;
     for (light, transform) in point_lights.iter() {
         if !light.enabled {
             continue;
@@ -516,22 +689,67 @@ pub fn prepare_shadows(
         }
         .without_shadow();
 
-        if next_local_shadow_slot + POINT_SHADOW_FACE_COUNT <= MAX_LOCAL_SHADOW_SLOTS as u32 {
+        // The cube path budgets `MAX_POINT_SHADOWS` lights (six layers each); the
+        // atlas path budgets `MAX_LOCAL_SHADOW_SLOTS` face tiles. Each point light
+        // still consumes six consecutive local slots in both paths so the
+        // shader's `slot_start / 6` recovers the cube array index.
+        let fits = if use_point_cube_array {
+            next_point_cube_index < MAX_POINT_SHADOWS
+        } else {
+            next_local_shadow_slot + POINT_SHADOW_FACE_COUNT <= MAX_LOCAL_SHADOW_SLOTS as u32
+        };
+
+        if fits {
             let slot_start = next_local_shadow_slot;
+            let cube_index = next_point_cube_index;
             for face_index in 0..POINT_SHADOW_FACE_COUNT {
                 let local_slot = slot_start + face_index;
                 let tile_index = atlas_tile_offset + local_slot;
+                // Cube path: the face occupies a full cube-array layer, so its
+                // viewport spans the layer and the uv_rect is the full square
+                // (the lit shader samples by direction, not uv). Fallback path:
+                // each face is an atlas tile.
+                let (viewport, uv_rect) = if use_point_cube_array {
+                    (
+                        [
+                            0,
+                            0,
+                            shadow_pipeline.point_cube_resolution,
+                            shadow_pipeline.point_cube_resolution,
+                        ],
+                        [0.0, 0.0, 1.0, 1.0],
+                    )
+                } else {
+                    (
+                        shadow_tile_viewport(layout, tile_index),
+                        shadow_tile_uv_rect(layout, tile_index),
+                    )
+                };
                 state.local_shadows.push(LocalShadowData {
                     view_proj: compute_point_light_view_proj(position, face_index, light.range),
-                    viewport: shadow_tile_viewport(layout, tile_index),
-                    uv_rect: shadow_tile_uv_rect(layout, tile_index),
+                    viewport,
+                    uv_rect,
                     light_index,
                     face_index,
                     kind: LocalShadowKind::PointFace,
+                    point_cube_index: cube_index,
                 });
             }
             next_local_shadow_slot += POINT_SHADOW_FACE_COUNT;
             gpu_light = gpu_light.with_shadow_slot(slot_start, POINT_SHADOW_FACE_COUNT);
+
+            if use_point_cube_array {
+                // Upload this light's six cube-convention face VPs into its
+                // padded sub-range of the point-cube VP uniform buffer.
+                shadow_pipeline.upload_point_cube_view_projections(
+                    &gpu,
+                    &buffers,
+                    cube_index,
+                    position,
+                    light.range,
+                );
+                next_point_cube_index += 1;
+            }
         }
 
         gpu_lights.push(gpu_light);
@@ -571,6 +789,7 @@ pub fn prepare_shadows(
                 light_index,
                 face_index: 0,
                 kind: LocalShadowKind::Spot,
+                point_cube_index: 0,
             });
             next_local_shadow_slot += 1;
             gpu_light = gpu_light.with_shadow_slot(slot_start, 1);
@@ -583,7 +802,14 @@ pub fn prepare_shadows(
         light_buffer.upload_lights(&gpu, &buffers, &gpu_lights);
     }
 
-    shadow_pipeline.upload_shadow_uniforms(&gpu, &buffers, &state, &config, use_cascade_array);
+    shadow_pipeline.upload_shadow_uniforms(
+        &gpu,
+        &buffers,
+        &state,
+        &config,
+        use_cascade_array,
+        use_point_cube_array,
+    );
 }
 
 /// Shadow map depth passes for directional cascades and local lights.
@@ -633,6 +859,33 @@ impl RenderFeature for ShadowFeature {
         let cascade_count = config.cascade_count.clamp(1, MAX_CASCADES as u32);
         let use_multiview = multiview_support && config.cascade_count >= 1;
         let cascade_resolution = cascade_array_resolution(&config, cascade_count);
+
+        // Point lights render their cube faces into the `shadow_point_cubes`
+        // cube-array on the multiview path (same gate as the cascades). The atlas
+        // pass then skips point faces; only spot tiles remain local on the atlas.
+        let use_point_cube_array = multiview_support;
+        let point_cube_resolution = point_cube_resolution(&config);
+        // Distinct point-light cube indices present this frame (read from the
+        // per-frame state populated by `prepare_shadows` in PreRender). One
+        // windowed multiview pass is emitted per cube index.
+        let point_cube_indices: Vec<u32> = if use_point_cube_array {
+            let mut indices: Vec<u32> = world
+                .get_resource::<ShadowState>()
+                .map(|state| {
+                    state
+                        .local_shadows
+                        .iter()
+                        .filter(|s| s.kind == LocalShadowKind::PointFace)
+                        .map(|s| s.point_cube_index)
+                        .collect()
+                })
+                .unwrap_or_default();
+            indices.sort_unstable();
+            indices.dedup();
+            indices
+        } else {
+            Vec::new()
+        };
 
         // Multiview cascade pass: one draw broadcast across all cascade layers of
         // the `shadow_cascades` depth array, each layer receiving its cascade's
@@ -694,6 +947,80 @@ impl RenderFeature for ShadowFeature {
             });
         }
 
+        // Multiview point-cube passes: one per shadowed point light, each
+        // broadcasting its casters across the light's six cube faces (a window of
+        // the shared `shadow_point_cubes` depth cube-array). `@builtin(view_index)`
+        // selects the face; the six face VPs come from the light's sub-range of
+        // the point-cube VP uniform. All passes target windows of the same array,
+        // declared at its full `POINT_CUBE_ARRAY_LAYERS` layer count so they share
+        // one physical texture.
+        for &cube_index in &point_cube_indices {
+            let base_layer = cube_index * POINT_SHADOW_FACE_COUNT;
+            let pass_name = format!("shadow_point_cube_{cube_index}");
+            graph.add_pass(&pass_name, move |b| {
+                b.write_depth_array_window(
+                    "shadow_point_cubes",
+                    wgpu::TextureFormat::Depth32Float,
+                    point_cube_resolution,
+                    POINT_CUBE_ARRAY_LAYERS,
+                    base_layer,
+                    POINT_SHADOW_FACE_COUNT,
+                );
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>()
+                    else {
+                        return;
+                    };
+                    let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                        return;
+                    };
+                    let Some(cube_pipeline) = shadow_pipeline.point_cube_pipeline.as_ref() else {
+                        return;
+                    };
+                    if draw_lists_empty(draw_lists) {
+                        return;
+                    }
+
+                    let indirect_args = indirect_args_buffer(world, res);
+                    let Ok(cube_vp_buf) = res.buffers.get(shadow_pipeline.point_cube_vp_buffer)
+                    else {
+                        return;
+                    };
+
+                    // Bind this light's six-face sub-range. The offset is a
+                    // multiple of the uniform-offset alignment (the stride is
+                    // padded to it); the bound size is exactly the six matrices.
+                    let stride = shadow_pipeline.point_cube_vp_stride;
+                    let vp_bytes = (POINT_SHADOW_FACE_COUNT as u64)
+                        * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
+                    let cube_vp_bg =
+                        res.gpu
+                            .device()
+                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                                label: Some("shadow_point_cube_vp"),
+                                layout: &shadow_pipeline.point_cube_vp_bg_layout,
+                                entries: &[wgpu::BindGroupEntry {
+                                    binding: 0,
+                                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                                        buffer: cube_vp_buf,
+                                        offset: cube_index as u64 * stride,
+                                        size: std::num::NonZeroU64::new(vp_bytes),
+                                    }),
+                                }],
+                            });
+
+                    let pass = ctx.wgpu_pass();
+                    pass.set_pipeline(cube_pipeline);
+                    let res_f = point_cube_resolution as f32;
+                    pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
+                    pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
+                    pass.set_bind_group(0, &cube_vp_bg, &[]);
+                    // One draw per caster, broadcast across the light's six faces.
+                    draw_shadow_casters(pass, draw_lists, res, indirect_args);
+                });
+            });
+        }
+
         // 2D atlas pass: always produced (the lit pipeline binds `shadow_atlas`).
         // In the multiview path it carries only local (point/spot) tiles; in the
         // fallback path it also carries the directional cascade tiles.
@@ -727,7 +1054,14 @@ impl RenderFeature for ShadowFeature {
                     &shadow_state.cascades
                 };
 
-                if (cascade_tiles.is_empty() && shadow_state.local_shadows.is_empty())
+                // On the cube path, point faces render into `shadow_point_cubes`,
+                // not the atlas, so the atlas pass skips them; spot tiles always
+                // remain on the atlas.
+                let local_tiles = shadow_state.local_shadows.iter().filter(|shadow| {
+                    !(use_point_cube_array && shadow.kind == LocalShadowKind::PointFace)
+                });
+
+                if (cascade_tiles.is_empty() && local_tiles.clone().next().is_none())
                     || draw_lists_empty(draw_lists)
                 {
                     return;
@@ -739,12 +1073,7 @@ impl RenderFeature for ShadowFeature {
                 let shadow_views = cascade_tiles
                     .iter()
                     .map(|cascade| (cascade.view_proj, cascade.viewport))
-                    .chain(
-                        shadow_state
-                            .local_shadows
-                            .iter()
-                            .map(|shadow| (shadow.view_proj, shadow.viewport)),
-                    );
+                    .chain(local_tiles.map(|shadow| (shadow.view_proj, shadow.viewport)));
 
                 for (vp, viewport) in shadow_views {
                     let [x, y, w, h] = viewport;

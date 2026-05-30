@@ -74,7 +74,10 @@ struct ShadowUniforms {
     // 1 = directional cascades live in `shadow_cascades` (one per array layer,
     // multiview path); 0 = cascades are tiled into `shadow_atlas` (fallback).
     use_cascade_array:  u32,
-    _padding1:          u32,
+    // 1 = point lights sample `shadow_point_cubes` (six faces per light, hardware
+    // cube selection, multiview path); 0 = point faces are tiled into
+    // `shadow_atlas` and `local_uv_rects` selects each face (fallback path).
+    use_point_cube_array: u32,
     _padding2:          u32,
     local_light_vp:     array<mat4x4<f32>, 64>,
     local_uv_rects:     array<vec4<f32>, 64>,
@@ -87,6 +90,12 @@ struct ShadowUniforms {
 // fallback atlas path is active, this is bound to a 1-layer dummy so the single
 // lit pipeline layout is always satisfied; `use_cascade_array` gates its use.
 @group(3) @binding(3) var shadow_cascades: texture_depth_2d_array;
+// Point-light shadows, six cube faces per light (multiview path). The hardware
+// selects the face from the light-space direction; `array_index` selects the
+// light. When the fallback atlas path is active, this is bound to a 6-layer 1x1
+// dummy so the single lit pipeline layout is always satisfied;
+// `use_point_cube_array` gates its use.
+@group(3) @binding(4) var shadow_point_cubes: texture_depth_cube_array;
 
 fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
     if light_clip.w <= 0.0 {
@@ -248,11 +257,95 @@ fn sample_local_shadow_slot(world_pos: vec3<f32>, normal: vec3<f32>, slot_idx: u
     return sample_projected_shadow(light_clip, shadow_uniforms.local_uv_rects[slot_idx]);
 }
 
+// Near plane shared by every local (point/spot) shadow projection. Must match
+// `LOCAL_SHADOW_NEAR_PLANE` in `acacia-render/src/shadow.rs`.
+const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
+
+// Reconstruct the perspective-projected NDC depth that the point light's face
+// view-projection wrote for a fragment, from the cube-space direction and the
+// light's range. `compute_point_light_view_proj` builds each face with
+// `perspective_rh(FRAC_PI_2, 1, near, far)`, whose looked-down (-Z) axis aligns
+// with the cube face's major axis. For such a projection the eye-space distance
+// along that axis equals the largest absolute component of the light-space
+// direction, and the stored NDC depth is `far*(1 - near/dist)/(far - near)` --
+// identical to the engine's `linear_depth_to_ndc`. Reconstructing the same
+// value yields a comparison coherent with what hardware cube selection samples.
+fn point_cube_compare_depth(local_dir: vec3<f32>, range: f32) -> f32 {
+    let near = LOCAL_SHADOW_NEAR_PLANE;
+    let far = max(range, near + 0.001);
+    let dist = max(max(abs(local_dir.x), abs(local_dir.y)), abs(local_dir.z));
+    if dist <= near {
+        // Closer than the near plane: nothing can occlude it.
+        return 0.0;
+    }
+    return far * (1.0 - near / dist) / (far - near);
+}
+
+// PCF-sample the point light's cube shadow. The hardware selects the cube face
+// from `dir`; `array_index` selects the light's six-face block. PCF taps perturb
+// the sample direction along two tangents to the dominant axis, matching the
+// atlas path's screen-space-equivalent filter footprint.
+fn sample_point_cube(dir: vec3<f32>, array_index: u32, compare_depth: f32) -> f32 {
+    let radius = min(shadow_uniforms.filter_radius, 2u);
+    if radius == 0u {
+        return textureSampleCompareLevel(
+            shadow_point_cubes,
+            shadow_sampler,
+            dir,
+            i32(array_index),
+            compare_depth,
+        );
+    }
+
+    // Build an orthonormal tangent basis around the sample direction so PCF
+    // offsets stay on the cube surface regardless of which face is selected.
+    let n = normalize(dir);
+    var up = vec3<f32>(0.0, 1.0, 0.0);
+    if abs(n.y) > 0.99 {
+        up = vec3<f32>(1.0, 0.0, 0.0);
+    }
+    let tangent = normalize(cross(up, n));
+    let bitangent = cross(n, tangent);
+    // Offset magnitude scaled to roughly one texel of the cube face.
+    let dim = f32(textureDimensions(shadow_point_cubes).x);
+    let step = (length(dir) / max(dim, 1.0));
+
+    var total = 0.0;
+    var count = 0.0;
+    let signed_radius = i32(radius);
+    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
+        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
+            let offset = (tangent * f32(x) + bitangent * f32(y)) * step;
+            total = total + textureSampleCompareLevel(
+                shadow_point_cubes,
+                shadow_sampler,
+                dir + offset,
+                i32(array_index),
+                compare_depth,
+            );
+            count = count + 1.0;
+        }
+    }
+    return total / max(count, 1.0);
+}
+
 fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight) -> f32 {
     if !local_shadow_enabled(light, 6u) {
         return 1.0;
     }
 
+    if shadow_uniforms.use_point_cube_array != 0u {
+        // Multiview cube-array path: hardware selects the face; the light's six
+        // faces live at array index `slot_start / 6`.
+        let sample_pos = shadow_sample_position(world_pos, normal);
+        let local_dir = sample_pos - light.position_range.xyz;
+        let array_index = shadow_slot_start(light) / 6u;
+        let compare_depth =
+            point_cube_compare_depth(local_dir, light.position_range.w) - shadow_uniforms.bias;
+        return sample_point_cube(local_dir, array_index, compare_depth);
+    }
+
+    // Fallback path: each face is an atlas tile selected by major axis.
     let light_to_fragment = world_pos - light.position_range.xyz;
     let face_idx = point_shadow_face_index(light_to_fragment);
     return sample_local_shadow_slot(world_pos, normal, shadow_slot_start(light) + face_idx);

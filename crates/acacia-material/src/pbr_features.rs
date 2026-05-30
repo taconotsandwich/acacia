@@ -199,6 +199,14 @@ impl RenderFeature for DeferredLightingFeature {
                 b.read("shadow_cascades");
             }
 
+            // Optional: point-light depth cube-array (multiview path). Reading it
+            // gives the array TEXTURE_BINDING usage and orders this pass after the
+            // per-light cube passes.
+            let has_shadow_point_cubes = b.has_resource("shadow_point_cubes");
+            if has_shadow_point_cubes {
+                b.read("shadow_point_cubes");
+            }
+
             b.write_color("hdr", hdr_format);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<DeferredLightingPipelineRes>() else {
@@ -298,6 +306,26 @@ impl RenderFeature for DeferredLightingFeature {
                     None
                 };
 
+                // Resolve the point-light cube-array (multiview path) as an
+                // explicit `CubeArray` sample view of the same `shadow_point_cubes`
+                // texture the per-light windowed passes rendered (which used
+                // `D2Array` render views of the same layers).
+                let shadow_point_cubes_view = if has_shadow_point_cubes {
+                    res.resource_names
+                        .get("shadow_point_cubes")
+                        .and_then(|&id| res.allocations.texture_handle(id))
+                        .and_then(|handle| res.textures.texture(handle).ok())
+                        .map(|texture| {
+                            texture.create_view(&wgpu::TextureViewDescriptor {
+                                label: Some("shadow_point_cubes_cube_array_view"),
+                                dimension: Some(wgpu::TextureViewDimension::CubeArray),
+                                ..Default::default()
+                            })
+                        })
+                } else {
+                    None
+                };
+
                 let sampler = res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
                     label: Some("gbuffer_sampler"),
                     mag_filter: wgpu::FilterMode::Nearest,
@@ -366,6 +394,37 @@ impl RenderFeature for DeferredLightingFeature {
                     None
                 };
 
+                // A guaranteed 6-layer (one cube) 1x1 `CubeArray` depth view used
+                // for binding 4 when no real point-cube array exists (fallback
+                // path), so the single lit pipeline's layout is always satisfied.
+                // The shader never samples it because `use_point_cube_array` is 0
+                // there.
+                let dummy_point_cube_array = if shadow_point_cubes_view.is_none() {
+                    let texture = res.gpu.device().create_texture(&wgpu::TextureDescriptor {
+                        label: Some("shadow_point_cubes_dummy"),
+                        size: wgpu::Extent3d {
+                            width: 1,
+                            height: 1,
+                            depth_or_array_layers: 6,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::Depth32Float,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    });
+                    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+                        label: Some("shadow_point_cubes_dummy_view"),
+                        dimension: Some(wgpu::TextureViewDimension::CubeArray),
+                        array_layer_count: Some(6),
+                        ..Default::default()
+                    });
+                    Some(view)
+                } else {
+                    None
+                };
+
                 let shadow_bg = shadow_atlas_view.and_then(|atlas_view| {
                     let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>()
                     else {
@@ -387,6 +446,11 @@ impl RenderFeature for DeferredLightingFeature {
                         .as_ref()
                         .or(dummy_cascade_array.as_ref())
                         .expect("cascade array view: real or dummy is always present");
+
+                    let point_cube_array_view = shadow_point_cubes_view
+                        .as_ref()
+                        .or(dummy_point_cube_array.as_ref())
+                        .expect("point cube array view: real or dummy is always present");
 
                     let shadow_sampler =
                         res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
@@ -420,6 +484,12 @@ impl RenderFeature for DeferredLightingFeature {
                                         binding: 3,
                                         resource: wgpu::BindingResource::TextureView(
                                             cascade_array_view,
+                                        ),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 4,
+                                        resource: wgpu::BindingResource::TextureView(
+                                            point_cube_array_view,
                                         ),
                                     },
                                 ],
