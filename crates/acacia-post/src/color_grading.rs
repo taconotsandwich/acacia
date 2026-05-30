@@ -3,10 +3,14 @@
 //! The feature applies exposure, contrast, saturation, temperature, and tint to
 //! a new HDR target consumed by downstream tonemapping.
 
+use std::sync::Arc;
+
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use wgpu::util::DeviceExt;
+
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 
 const COLOR_GRADING_SHADER: &str = include_str!("../../../shaders/post/color_grading.wgsl");
 
@@ -75,20 +79,52 @@ impl ColorGradingSettings {
     }
 }
 
+/// Build-once GPU pipeline for the color-grading pass.
+///
+/// The pipeline (with its shader module and bind group layout) is created on the
+/// first frame and reused thereafter; only the per-frame sampler, uniform
+/// buffer, and bind group are rebuilt each frame. The shader has no `f16`
+/// variant, so the bundle is keyed solely on the HDR target format.
+struct ColorGradingPipeline {
+    layout: wgpu::BindGroupLayout,
+    pipeline: wgpu::RenderPipeline,
+}
+
+impl ColorGradingPipeline {
+    fn build(device: &wgpu::Device, hdr_format: wgpu::TextureFormat) -> Self {
+        let layout = texture_params_layout(device, "color_grading_bgl");
+        let pipeline = render_pipeline(
+            device,
+            "color_grading_pipeline",
+            &layout,
+            hdr_format,
+            "fs_grade",
+        );
+        Self { layout, pipeline }
+    }
+}
+
 /// HDR color grading render feature that produces `color_graded_hdr`.
 pub struct ColorGradingFeature {
     config: ColorGradingConfig,
+    /// Build-once cache for the color-grading pipeline. Keyed on the HDR target
+    /// format (the shader has no `f16` variant).
+    pipeline: Arc<PostPipelineCell<ColorGradingPipeline>>,
 }
 
 impl ColorGradingFeature {
     pub fn new() -> Self {
         Self {
             config: ColorGradingConfig::default(),
+            pipeline: PostPipelineCell::new(),
         }
     }
 
     pub fn with_config(config: ColorGradingConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            pipeline: PostPipelineCell::new(),
+        }
     }
 
     pub fn config(&self) -> ColorGradingConfig {
@@ -135,7 +171,8 @@ impl RenderFeature for ColorGradingFeature {
             .hdr_format;
         let settings = ColorGradingSettings::from_config(self.config);
 
-        graph.add_pass("color_grading", |b| {
+        let cell = Arc::clone(&self.pipeline);
+        graph.add_pass("color_grading", move |b| {
             let input = if b.has_resource("bloomed_hdr") {
                 "bloomed_hdr"
             } else {
@@ -158,6 +195,15 @@ impl RenderFeature for ColorGradingFeature {
                 };
 
                 let device = res.gpu.device();
+                // Build (once) or fetch the cached color-grading pipeline. The
+                // HDR target format is the only pipeline determinant.
+                let pipeline = cell.get_or_build(
+                    PostPipelineKey {
+                        supports_f16: res.gpu.supports_f16(),
+                        target_format: hdr_format,
+                    },
+                    || ColorGradingPipeline::build(device, hdr_format),
+                );
                 let sampler = linear_sampler(device, "color_grading_sampler");
                 let params = ColorGradingParamsGpu {
                     post_exposure: settings.post_exposure,
@@ -170,25 +216,17 @@ impl RenderFeature for ColorGradingFeature {
                     _pad2: 0.0,
                 };
                 let params_buffer = uniform_buffer(device, "color_grading_params", &params);
-                let bind_group_layout = texture_params_layout(device, "color_grading_bgl");
                 let bind_group = texture_params_bind_group(
                     device,
                     "color_grading_bg",
-                    &bind_group_layout,
+                    &pipeline.layout,
                     hdr_view,
                     &sampler,
                     &params_buffer,
                 );
-                let pipeline = render_pipeline(
-                    device,
-                    "color_grading_pipeline",
-                    &bind_group_layout,
-                    hdr_format,
-                    "fs_grade",
-                );
 
                 let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline);
+                pass.set_pipeline(&pipeline.pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
             });
