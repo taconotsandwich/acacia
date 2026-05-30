@@ -96,6 +96,7 @@ impl ImporterRegistry {
         registry.register(crate::tiled_map_importer::TiledMapImporter);
         registry.register(crate::tile_data_importer::TileDataImporter);
         registry.register(crate::ui_document_importer::UIDocumentImporter);
+        registry.register(crate::node_importer::NodeImporter);
         registry
     }
 
