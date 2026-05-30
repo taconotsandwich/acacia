@@ -207,6 +207,14 @@ impl RenderFeature for DeferredLightingFeature {
                 b.read("shadow_point_cubes");
             }
 
+            // Optional: spot-light depth 2D-array (multiview path). Reading it
+            // gives the array TEXTURE_BINDING usage and orders this pass after the
+            // windowed spot passes.
+            let has_shadow_spot_array = b.has_resource("shadow_spot_array");
+            if has_shadow_spot_array {
+                b.read("shadow_spot_array");
+            }
+
             b.write_color("hdr", hdr_format);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<DeferredLightingPipelineRes>() else {
@@ -326,6 +334,26 @@ impl RenderFeature for DeferredLightingFeature {
                     None
                 };
 
+                // Resolve the spot-light depth 2D-array (multiview path). Build an
+                // explicit `D2Array` view of the same `shadow_spot_array` texture
+                // the windowed spot passes rendered (they used `D2Array` render
+                // views over disjoint layer windows of this texture).
+                let shadow_spot_array_view = if has_shadow_spot_array {
+                    res.resource_names
+                        .get("shadow_spot_array")
+                        .and_then(|&id| res.allocations.texture_handle(id))
+                        .and_then(|handle| res.textures.texture(handle).ok())
+                        .map(|texture| {
+                            texture.create_view(&wgpu::TextureViewDescriptor {
+                                label: Some("shadow_spot_array_view"),
+                                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                                ..Default::default()
+                            })
+                        })
+                } else {
+                    None
+                };
+
                 let sampler = res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
                     label: Some("gbuffer_sampler"),
                     mag_filter: wgpu::FilterMode::Nearest,
@@ -425,6 +453,36 @@ impl RenderFeature for DeferredLightingFeature {
                     None
                 };
 
+                // A guaranteed 1-layer 1x1 `D2Array` depth view used for binding 5
+                // when no real spot array exists (fallback path), so the single lit
+                // pipeline's layout is always satisfied. The shader never samples
+                // it because `use_spot_array` is 0 there.
+                let dummy_spot_array = if shadow_spot_array_view.is_none() {
+                    let texture = res.gpu.device().create_texture(&wgpu::TextureDescriptor {
+                        label: Some("shadow_spot_array_dummy"),
+                        size: wgpu::Extent3d {
+                            width: 1,
+                            height: 1,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::Depth32Float,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    });
+                    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+                        label: Some("shadow_spot_array_dummy_view"),
+                        dimension: Some(wgpu::TextureViewDimension::D2Array),
+                        array_layer_count: Some(1),
+                        ..Default::default()
+                    });
+                    Some(view)
+                } else {
+                    None
+                };
+
                 let shadow_bg = shadow_atlas_view.and_then(|atlas_view| {
                     let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>()
                     else {
@@ -451,6 +509,11 @@ impl RenderFeature for DeferredLightingFeature {
                         .as_ref()
                         .or(dummy_point_cube_array.as_ref())
                         .expect("point cube array view: real or dummy is always present");
+
+                    let spot_array_view = shadow_spot_array_view
+                        .as_ref()
+                        .or(dummy_spot_array.as_ref())
+                        .expect("spot array view: real or dummy is always present");
 
                     let shadow_sampler =
                         res.gpu.device().create_sampler(&wgpu::SamplerDescriptor {
@@ -490,6 +553,12 @@ impl RenderFeature for DeferredLightingFeature {
                                         binding: 4,
                                         resource: wgpu::BindingResource::TextureView(
                                             point_cube_array_view,
+                                        ),
+                                    },
+                                    wgpu::BindGroupEntry {
+                                        binding: 5,
+                                        resource: wgpu::BindingResource::TextureView(
+                                            spot_array_view,
                                         ),
                                     },
                                 ],

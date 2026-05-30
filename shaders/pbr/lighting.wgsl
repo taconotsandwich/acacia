@@ -78,7 +78,10 @@ struct ShadowUniforms {
     // cube selection, multiview path); 0 = point faces are tiled into
     // `shadow_atlas` and `local_uv_rects` selects each face (fallback path).
     use_point_cube_array: u32,
-    _padding2:          u32,
+    // 1 = spot lights sample `shadow_spot_array` (one layer per spot, multiview
+    // path) with the spot's layer in `local_uv_rects[slot].x`; 0 = spots are
+    // tiled into `shadow_atlas` and `local_uv_rects` selects each tile (fallback).
+    use_spot_array:     u32,
     local_light_vp:     array<mat4x4<f32>, 64>,
     local_uv_rects:     array<vec4<f32>, 64>,
 };
@@ -96,6 +99,11 @@ struct ShadowUniforms {
 // dummy so the single lit pipeline layout is always satisfied;
 // `use_point_cube_array` gates its use.
 @group(3) @binding(4) var shadow_point_cubes: texture_depth_cube_array;
+// Spot-light shadows, one perspective view per spot at its array layer
+// (multiview path). The spot's layer is read from `local_uv_rects[slot].x`. When
+// the fallback atlas path is active, this is bound to a 1-layer 1x1 dummy so the
+// single lit pipeline layout is always satisfied; `use_spot_array` gates its use.
+@group(3) @binding(5) var shadow_spot_array: texture_depth_2d_array;
 
 fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
     if light_clip.w <= 0.0 {
@@ -351,12 +359,78 @@ fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight)
     return sample_local_shadow_slot(world_pos, normal, shadow_slot_start(light) + face_idx);
 }
 
+// PCF-sample a spot shadow stored at array layer `layer` of the
+// `shadow_spot_array` depth array (multiview path). The full layer is the spot's
+// perspective view (no atlas tile remap), so the light-space NDC maps directly
+// to the layer's UV -- the same projection the fallback path's atlas tile uses,
+// so both paths shadow identically. Bias and filter behavior match
+// `sample_projected_shadow`.
+fn sample_spot_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
+    if light_clip.w <= 0.0 {
+        return 1.0;
+    }
+
+    let light_ndc = light_clip.xyz / light_clip.w;
+    if light_ndc.z < 0.0 || light_ndc.z > 1.0 {
+        return 1.0;
+    }
+
+    let layer_uv = vec2<f32>(
+        light_ndc.x * 0.5 + 0.5,
+        -light_ndc.y * 0.5 + 0.5,
+    );
+
+    if layer_uv.x < 0.0 || layer_uv.x > 1.0 || layer_uv.y < 0.0 || layer_uv.y > 1.0 {
+        return 1.0;
+    }
+
+    let compare_depth = light_ndc.z - shadow_uniforms.bias;
+    let layer_dim = vec2<f32>(textureDimensions(shadow_spot_array).xy);
+    let texel = 1.0 / layer_dim;
+    let radius = min(shadow_uniforms.filter_radius, 2u);
+    if radius == 0u {
+        return textureSampleCompare(shadow_spot_array, shadow_sampler, layer_uv, layer, compare_depth);
+    }
+
+    var total = 0.0;
+    var count = 0.0;
+    let signed_radius = i32(radius);
+    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
+        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
+            total = total + textureSampleCompare(
+                shadow_spot_array,
+                shadow_sampler,
+                layer_uv + vec2<f32>(f32(x), f32(y)) * texel,
+                layer,
+                compare_depth,
+            );
+            count = count + 1.0;
+        }
+    }
+    return total / max(count, 1.0);
+}
+
 fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight) -> f32 {
     if !local_shadow_enabled(light, 1u) {
         return 1.0;
     }
 
-    return sample_local_shadow_slot(world_pos, normal, shadow_slot_start(light));
+    let slot = shadow_slot_start(light);
+    if shadow_uniforms.use_spot_array != 0u {
+        // Multiview 2D-array path: the spot occupies a full array layer, read
+        // from `local_uv_rects[slot].x`. The VP is the same `local_light_vp[slot]`
+        // the atlas path projects with, so both paths shadow identically.
+        if slot >= shadow_uniforms.local_shadow_count {
+            return 1.0;
+        }
+        let sample_pos = shadow_sample_position(world_pos, normal);
+        let light_clip = shadow_uniforms.local_light_vp[slot] * vec4<f32>(sample_pos, 1.0);
+        let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
+        return sample_spot_layer(light_clip, layer);
+    }
+
+    // Fallback path: the spot is an atlas tile.
+    return sample_local_shadow_slot(world_pos, normal, slot);
 }
 #endif
 

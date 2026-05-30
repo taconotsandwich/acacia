@@ -17,6 +17,42 @@ pub const MAX_POINT_SHADOWS: u32 = 8;
 /// Total layer count of the point-light depth cube-array (`6 * MAX_POINT_SHADOWS`).
 pub const POINT_CUBE_ARRAY_LAYERS: u32 = POINT_SHADOW_FACE_COUNT * MAX_POINT_SHADOWS;
 
+/// Number of views (array layers) a single spot-shadow multiview pass renders.
+/// Spot lights batch into windowed multiview passes of this width, so a pass
+/// covers the spot layer window `[w * SPOT_MULTIVIEW_VIEWS, (w+1) *
+/// SPOT_MULTIVIEW_VIEWS)`. It must be `<= GpuDevice::max_multiview_view_count()`
+/// (8 on this Metal adapter); the spot-array path is adapter-gated on that bound
+/// and falls back to the atlas when the cap is smaller, so the window width is a
+/// stable build-time constant (no runtime-variable pipeline mask is needed).
+pub const SPOT_MULTIVIEW_VIEWS: u32 = 8;
+
+/// Maximum number of spot lights that receive a 2D-array-layer shadow on the
+/// multiview path. Each spot owns one layer of the `shadow_spot_array` depth
+/// `Texture2dArray`. Chosen so the atlas FALLBACK still fits every local light
+/// within the shared budget: points can take up to `POINT_CUBE_ARRAY_LAYERS`
+/// (`6 * MAX_POINT_SHADOWS == 48`) atlas tiles, leaving
+/// `MAX_LOCAL_SHADOW_SLOTS - POINT_CUBE_ARRAY_LAYERS == 64 - 48 == 16` for spots.
+/// A multiple of `SPOT_MULTIVIEW_VIEWS` so the spot layers partition into exactly
+/// `MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS` full-width multiview windows.
+pub const MAX_SPOT_SHADOWS: u32 = MAX_LOCAL_SHADOW_SLOTS as u32 - POINT_CUBE_ARRAY_LAYERS;
+
+const _: () = assert!(
+    MAX_SPOT_SHADOWS.is_multiple_of(SPOT_MULTIVIEW_VIEWS),
+    "MAX_SPOT_SHADOWS must be a multiple of SPOT_MULTIVIEW_VIEWS so spot layers \
+     partition into full-width multiview windows"
+);
+
+const _: () = assert!(
+    POINT_CUBE_ARRAY_LAYERS + MAX_SPOT_SHADOWS <= MAX_LOCAL_SHADOW_SLOTS as u32,
+    "atlas fallback budget exceeded: point face tiles + spot tiles must fit in \
+     MAX_LOCAL_SHADOW_SLOTS"
+);
+
+/// Number of spot-shadow multiview windows the `shadow_spot_array` partitions
+/// into (`MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS`). One windowed pass is emitted
+/// per window that holds at least one shadowed spot this frame.
+pub const SPOT_MULTIVIEW_WINDOWS: u32 = MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS;
+
 /// Build-time capability flag: whether the device supports multiview render
 /// passes (`Features::MULTIVIEW`).
 ///
@@ -125,6 +161,11 @@ pub struct LocalShadowData {
     /// the `shadow_point_cubes` layer window `[6*n, 6*n + 6)`. Unused (`0`) by
     /// the atlas fallback path and by spot slots.
     pub point_cube_index: u32,
+    /// For `Spot` on the 2D-array multiview path: the spot light's layer in
+    /// `[0, MAX_SPOT_SHADOWS)` of the `shadow_spot_array` depth `Texture2dArray`.
+    /// Spots batch into multiview windows of `SPOT_MULTIVIEW_VIEWS` layers. Unused
+    /// (`0`) by the atlas fallback path and by point-face slots.
+    pub spot_array_index: u32,
 }
 
 /// Per-frame shadow state computed from the camera and directional light.
@@ -169,7 +210,13 @@ pub struct ShadowBuffer {
     /// multiview path). When `0`, point faces are tiled into the `shadow_atlas`
     /// and `local_uv_rects` selects each face tile (fallback path).
     pub use_point_cube_array: u32,
-    pub _padding: u32,
+    /// When `1`, spot lights sample the `shadow_spot_array`
+    /// `texture_depth_2d_array` (one layer per spot, multiview path), with the
+    /// spot's layer read from `local_uv_rects[slot].x`. When `0`, spot shadows are
+    /// tiled into the `shadow_atlas` and `local_uv_rects` selects each tile
+    /// (fallback path). Repurposes the last padding word, so `ShadowBuffer` stays
+    /// 5488 bytes.
+    pub use_spot_array: u32,
     pub local_light_vp: [[[f32; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
     pub local_uv_rects: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
 }
