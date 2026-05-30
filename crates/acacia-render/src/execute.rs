@@ -198,6 +198,17 @@ impl RenderGraph {
                             allocations
                                 .resolve_target_handle(res_id)
                                 .and_then(|resolve_handle| {
+                                    // The resolve target is the single-sample
+                                    // companion that later passes sample/read.
+                                    // It must never be TRANSIENT (memoryless),
+                                    // or that read would observe undefined data.
+                                    debug_assert!(
+                                        !textures
+                                            .usage(resolve_handle)
+                                            .map(|u| u.contains(wgpu::TextureUsages::TRANSIENT))
+                                            .unwrap_or(false),
+                                        "resolve target (a sampled texture) must not be TRANSIENT"
+                                    );
                                     let resolve_texture = textures.texture(resolve_handle).ok()?;
                                     let resolve_view = resolve_texture
                                         .create_view(&wgpu::TextureViewDescriptor::default());
@@ -205,6 +216,19 @@ impl RenderGraph {
                                     attachment_views.push(resolve_view);
                                     Some(resolve_index)
                                 });
+
+                        // Invariant: a TRANSIENT attachment is discarded after
+                        // use, so it must be paired with a resolve target that
+                        // captures its result. Marking it TRANSIENT without a
+                        // resolve would store nothing usable downstream.
+                        debug_assert!(
+                            resolve_index.is_some()
+                                || !textures
+                                    .usage(attachment_handle)
+                                    .map(|u| u.contains(wgpu::TextureUsages::TRANSIENT))
+                                    .unwrap_or(false),
+                            "TRANSIENT color attachment must have a resolve target"
+                        );
                         color_plans.push(ColorAttachmentPlan {
                             view_index,
                             resolve_index,
@@ -216,6 +240,19 @@ impl RenderGraph {
                         color_plans
                             .iter()
                             .map(|plan| {
+                                // When a resolve target is present the attachment
+                                // is a multisampled (and TRANSIENT) intermediate
+                                // whose samples are fully captured by the resolve;
+                                // discard them afterward. wgpu 28 *requires*
+                                // StoreOp::Discard for TRANSIENT color attachments,
+                                // and the resolve target retains the result for
+                                // later sampling. Non-resolved attachments are the
+                                // real, potentially-sampled targets and must Store.
+                                let store = if plan.resolve_index.is_some() {
+                                    wgpu::StoreOp::Discard
+                                } else {
+                                    wgpu::StoreOp::Store
+                                };
                                 Some(wgpu::RenderPassColorAttachment {
                                     view: &attachment_views[plan.view_index],
                                     depth_slice: None,
@@ -224,7 +261,7 @@ impl RenderGraph {
                                         .map(|index| &attachment_views[index]),
                                     ops: wgpu::Operations {
                                         load: plan.load,
-                                        store: wgpu::StoreOp::Store,
+                                        store,
                                     },
                                 })
                             })

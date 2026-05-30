@@ -63,6 +63,19 @@ impl ResourceAllocations {
                         },
                     );
                     let attachment = if needs_msaa_attachment(graph, res_id) {
+                        // A multisampled color attachment is resolved into its
+                        // single-sample `sampled` companion and its own samples
+                        // are never sampled or read back, so it can be allocated
+                        // as a TRANSIENT (memoryless on Apple/mobile) target that
+                        // is discarded after the resolve. Multisampled depth has
+                        // no resolve target and is stored, so it must NOT be
+                        // transient. `execute.rs` pairs this with
+                        // `StoreOp::Discard`, which wgpu 28 requires for TRANSIENT
+                        // color attachments.
+                        let mut msaa_usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+                        if is_resolved_color_attachment(graph, res_id) {
+                            msaa_usage |= wgpu::TextureUsages::TRANSIENT;
+                        }
                         Some(pool.acquire(
                             textures,
                             gpu,
@@ -74,7 +87,7 @@ impl ResourceAllocations {
                                     depth_or_array_layers: 1,
                                 },
                                 format: *format,
-                                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                                usage: msaa_usage,
                                 mip_level_count: 1,
                                 sample_count: graph.sample_count(),
                                 dimension: wgpu::TextureDimension::D2,
@@ -243,6 +256,26 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
         .passes
         .iter()
         .any(|pass| pass.depth_output == Some(depth_id) && pass.color_outputs.contains(&res_id))
+}
+
+/// Whether a virtual resource's multisampled attachment is a *color* attachment
+/// that gets resolved into its single-sample companion.
+///
+/// Only such attachments are eligible for `TextureUsages::TRANSIENT`: their
+/// multisample contents are consumed entirely by the resolve and then discarded,
+/// so they are never sampled or read back. Multisampled *depth* attachments have
+/// no resolve target and are stored (`StoreOp::Store`), so they are excluded.
+fn is_resolved_color_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
+    if !needs_msaa_attachment(graph, res_id) {
+        return false;
+    }
+    // A resource is depth iff some pass declares it as its depth output. Such a
+    // resource is never the resolve source for a color attachment.
+    let is_depth = graph
+        .passes
+        .iter()
+        .any(|pass| pass.depth_output == Some(res_id));
+    !is_depth
 }
 
 /// Accumulate usage flags for a texture based on how it's used across passes.
