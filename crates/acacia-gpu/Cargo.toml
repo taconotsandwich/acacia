@@ -15,7 +15,7 @@ acacia-app = { path = "../acacia-app" }
 tracing.workspace = true
 bytemuck.workspace = true
 thiserror.workspace = true
-wgpu = { workspace = true, features = ["metal", "dx12", "webgpu"] }
+wgpu = { workspace = true, features = ["metal", "dx12"] }
 pollster.workspace = true
 
 [dev-dependencies]

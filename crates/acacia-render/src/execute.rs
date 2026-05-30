@@ -218,6 +218,7 @@ impl RenderGraph {
                             .map(|plan| {
                                 Some(wgpu::RenderPassColorAttachment {
                                     view: &attachment_views[plan.view_index],
+                                    depth_slice: None,
                                     resolve_target: plan
                                         .resolve_index
                                         .map(|index| &attachment_views[index]),
@@ -730,7 +731,9 @@ mod tests {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).unwrap();
         });
-        gpu.device().poll(wgpu::Maintain::Wait);
+        gpu.device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
         rx.recv().unwrap().unwrap();
 
         let data = slice.get_mapped_range();

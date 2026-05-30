@@ -297,7 +297,7 @@ impl RenderFeature for Shadow2DRenderFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("shadow2d_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = include_str!("../../../shaders/light2d/shadow2d.wgsl");

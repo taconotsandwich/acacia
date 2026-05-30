@@ -257,7 +257,7 @@ impl RenderFeature for SsaoFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("ssao_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = include_str!("../../../shaders/post/ssao.wgsl");
@@ -375,7 +375,7 @@ impl RenderFeature for SsaoFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("ssao_blur_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = include_str!("../../../shaders/post/ssao_blur.wgsl");

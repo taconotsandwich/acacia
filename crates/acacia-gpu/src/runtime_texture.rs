@@ -524,12 +524,16 @@ mod tests {
         let mut textures = TextureStore::new();
         let h = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
         let gpu_texture = reg.ensure_gpu_texture(h, gpu, &mut textures).unwrap();
-        gpu.device().poll(wgpu::Maintain::Wait);
+        gpu.device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
 
         assert!(!reg.destroy(h));
         assert!(textures.view(gpu_texture).is_ok());
         assert!(reg.destroy_with_gpu_texture(h, &mut textures));
-        gpu.device().poll(wgpu::Maintain::Wait);
+        gpu.device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
         assert!(textures.view(gpu_texture).is_err());
     }
 

@@ -13,8 +13,6 @@
 //! storage buffer (binding 2), and the per-cell grid-coord storage buffer
 //! (binding 3, only consumed by isometric layers).
 
-use std::collections::HashMap;
-
 use wgpu::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
     BlendFactor, BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites,
@@ -124,7 +122,7 @@ pub fn create_tilemap_pipeline(
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.tilemap.pipeline_layout"),
         bind_group_layouts: &[view_bgl, info_tiles_bgl, atlas_bgl],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     let fragment_constants = target_color_constants(desc.color_format);
 
@@ -160,14 +158,14 @@ pub fn create_tilemap_pipeline(
             mask: !0,
             alpha_to_coverage_enabled: false,
         },
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }
 
-fn target_color_constants(color_format: TextureFormat) -> HashMap<String, f64> {
-    HashMap::from([(
-        "TARGET_NEEDS_SRGB_ENCODE".to_string(),
+fn target_color_constants(color_format: TextureFormat) -> [(&'static str, f64); 1] {
+    [(
+        "TARGET_NEEDS_SRGB_ENCODE",
         if color_format.is_srgb() { 0.0 } else { 1.0 },
-    )])
+    )]
 }

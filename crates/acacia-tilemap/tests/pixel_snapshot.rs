@@ -169,7 +169,7 @@ fn read_pixel(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
     let off = (y * padded_bpr + x * 4) as usize;

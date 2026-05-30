@@ -214,7 +214,7 @@ fn readback_pixels(gpu: &GpuDevice, target: &wgpu::Texture) -> Vec<u8> {
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
 
@@ -318,6 +318,7 @@ fn render_single_sprite_center_pixel(
             label: Some("single_sprite_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &target_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -327,6 +328,7 @@ fn render_single_sprite_center_pixel(
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &view_bg, &[]);
@@ -454,6 +456,7 @@ fn single_sprite_renders_centre_pixel_non_black() {
             label: Some("smoke_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &target_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -463,6 +466,7 @@ fn single_sprite_renders_centre_pixel_non_black() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &view_bg, &[]);
@@ -610,6 +614,7 @@ fn two_sprites_two_atlases_render_to_separate_halves() {
             label: Some("multi_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &target_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -619,6 +624,7 @@ fn two_sprites_two_atlases_render_to_separate_halves() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &view_bg, &[]);
@@ -777,6 +783,7 @@ fn rotated_sprite_swaps_top_to_left_and_bottom_to_right() {
             label: Some("rot_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &target_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -786,6 +793,7 @@ fn rotated_sprite_swaps_top_to_left_and_bottom_to_right() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &view_bg, &[]);

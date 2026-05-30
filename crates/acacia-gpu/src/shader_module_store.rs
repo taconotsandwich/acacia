@@ -26,7 +26,7 @@ impl ShaderModuleStore {
     ) -> Result<ShaderModuleHandle, GpuError> {
         let _guard = gpu.error_scope_lock();
 
-        gpu.device().push_error_scope(wgpu::ErrorFilter::Validation);
+        let scope = gpu.device().push_error_scope(wgpu::ErrorFilter::Validation);
 
         let module = gpu
             .device()
@@ -35,7 +35,7 @@ impl ShaderModuleStore {
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             });
 
-        if let Some(err) = pollster::block_on(gpu.device().pop_error_scope()) {
+        if let Some(err) = pollster::block_on(scope.pop()) {
             return Err(GpuError::ShaderCompilation(format!("{err}")));
         }
 

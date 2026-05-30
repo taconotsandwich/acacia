@@ -328,7 +328,9 @@ fn gpu_pixel_readback_proves_clear() {
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let data = slice.get_mapped_range();

@@ -181,7 +181,7 @@ impl SkyboxPipelineRes {
             label: Some("skybox_sampler"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
 
@@ -216,7 +216,7 @@ impl SkyboxPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("skybox_pipeline"),
                     bind_group_layouts: &[camera_bg_layout_ref, &bg_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let pipeline = gpu
@@ -255,7 +255,7 @@ impl SkyboxPipelineRes {
                     count: sample_count,
                     ..Default::default()
                 },
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             });
 

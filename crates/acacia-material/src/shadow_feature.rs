@@ -61,7 +61,7 @@ impl ShadowDepthPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("shadow_depth_pipeline"),
                     bind_group_layouts: &[&light_vp_bg_layout, model_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let shader_source = include_str!("../../../shaders/light/shadow_depth.wgsl");
@@ -112,7 +112,7 @@ impl ShadowDepthPipelineRes {
                     },
                 }),
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             });
 

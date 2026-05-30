@@ -386,7 +386,7 @@ impl UnlitPipelineRes {
                         model_layout,
                         material_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let vertex_layout = wgpu::VertexBufferLayout {
@@ -457,7 +457,7 @@ impl UnlitPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 })
         };
@@ -561,7 +561,7 @@ impl FullscreenPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("tonemap_pipeline"),
                     bind_group_layouts: &[&tonemap_bg_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let tonemap_pipeline = Self::create_tonemap_pipeline(
@@ -625,7 +625,7 @@ impl FullscreenPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("composite_pipeline"),
                     bind_group_layouts: &[&composite_bg_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let composite_pipeline = Self::create_composite_pipeline(
@@ -707,7 +707,7 @@ impl FullscreenPipelineRes {
                 },
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
     }
@@ -744,7 +744,7 @@ impl FullscreenPipelineRes {
                 },
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
     }

@@ -194,7 +194,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     buffer_slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let data = buffer_slice.get_mapped_range();
@@ -415,6 +417,7 @@ fn fs_main() -> @location(0) vec4<f32> {
             label: Some("triangle_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: tex_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -457,7 +460,9 @@ fn fs_main() -> @location(0) vec4<f32> {
     buffer_slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let data = buffer_slice.get_mapped_range();
@@ -541,6 +546,7 @@ fn surface_clear_offscreen() {
             label: Some("clear_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: tex_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color {
@@ -558,7 +564,9 @@ fn surface_clear_offscreen() {
     }
 
     gpu.submit(encoder.finish());
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
 
     assert!(!gpu.is_device_lost());
 }
@@ -756,6 +764,7 @@ fn fs_main() -> @location(0) vec4<f32> {
                     label: Some($pass_label),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: tex_view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -797,7 +806,9 @@ fn fs_main() -> @location(0) vec4<f32> {
             slice.map_async(wgpu::MapMode::Read, move |r| {
                 tx.send(r).unwrap();
             });
-            gpu.device().poll(wgpu::Maintain::Wait);
+            gpu.device()
+                .poll(wgpu::PollType::wait_indefinitely())
+                .unwrap();
             rx.recv().unwrap().unwrap();
             let mapped = slice.get_mapped_range();
             let out = mapped.to_vec();

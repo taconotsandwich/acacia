@@ -155,7 +155,7 @@ impl RenderFeature for HiZBuildFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("hiz_build_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = include_str!("../../../shaders/post/hiz_build.wgsl");

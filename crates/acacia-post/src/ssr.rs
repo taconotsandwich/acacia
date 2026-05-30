@@ -325,7 +325,7 @@ impl RenderFeature for SsrFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("ssr_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = include_str!("../../../shaders/post/ssr.wgsl");
@@ -436,7 +436,7 @@ impl RenderFeature for SsrFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("ssr_composite_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = include_str!("../../../shaders/post/ssr_composite.wgsl");
@@ -470,7 +470,7 @@ impl RenderFeature for SsrFeature {
                         })],
                         compilation_options: Default::default(),
                     }),
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 

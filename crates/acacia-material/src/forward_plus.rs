@@ -233,7 +233,7 @@ impl RenderFeature for ForwardPlusLightingFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("forward_plus_cluster_pipeline_layout"),
                         bind_group_layouts: &[camera_layout, light_layout, &cluster_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
                 let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("forward_plus_cluster"),

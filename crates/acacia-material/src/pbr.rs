@@ -757,7 +757,7 @@ impl PbrPipelineRes {
                         model_layout,
                         material_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
         let transparent_pipeline_layout =
             gpu.device()
@@ -769,7 +769,7 @@ impl PbrPipelineRes {
                         model_layout,
                         material_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let vertex_layout = wgpu::VertexBufferLayout {
@@ -855,7 +855,7 @@ impl PbrPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 
@@ -897,7 +897,7 @@ impl PbrPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 
@@ -1051,7 +1051,7 @@ impl DeferredLightingPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("deferred_lighting_pipeline"),
                     bind_group_layouts: &[&gbuffer_bg_layout, camera_layout, light_buffer_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let shadow_pipeline_layout =
@@ -1064,7 +1064,7 @@ impl DeferredLightingPipelineRes {
                         light_buffer_layout,
                         &shadow_bg_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let pipeline = Self::create_pipeline(
@@ -1123,7 +1123,7 @@ impl DeferredLightingPipelineRes {
                 },
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
     }

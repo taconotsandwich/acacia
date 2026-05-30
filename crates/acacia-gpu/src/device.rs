@@ -15,7 +15,7 @@ pub struct GpuDevice {
     limits: wgpu::Limits,
     features: wgpu::Features,
     device_lost: Arc<AtomicBool>,
-    /// Serializes `push_error_scope` / `pop_error_scope` pairs so they don't
+    /// Serializes `push_error_scope` / scope `.pop()` pairs so they don't
     /// interleave when multiple threads share a single device (e.g. tests).
     error_scope_lock: Mutex<()>,
 }
@@ -48,15 +48,13 @@ impl GpuDevice {
 
         let requested_features = Self::required_features() | Self::optional_features(&adapter);
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("acacia"),
                 required_features: requested_features,
                 required_limits: Self::required_limits(&adapter),
                 ..Default::default()
-            },
-            None,
-        ))?;
+            }))?;
 
         device.set_device_lost_callback(move |_reason, _msg| {
             device_lost_clone.store(true, Ordering::Release);
@@ -146,7 +144,9 @@ impl GpuDevice {
     }
 
     pub fn poll_wait(&self) {
-        self.device.poll(wgpu::Maintain::Wait);
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("device poll");
     }
 
     /// Poll the device to completion, then destroy it. Used by test cleanup
@@ -156,7 +156,7 @@ impl GpuDevice {
         self.device.destroy();
     }
 
-    /// Lock that serializes `push_error_scope`/`pop_error_scope` pairs.
+    /// Lock that serializes `push_error_scope` / scope `.pop()` pairs.
     pub fn error_scope_lock(&self) -> std::sync::MutexGuard<'_, ()> {
         self.error_scope_lock.lock().unwrap()
     }
@@ -175,10 +175,10 @@ impl GpuDevice {
             }));
 
         match hint_adapter {
-            Some(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
+            Ok(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
             _ => {
                 let mut all: Vec<wgpu::Adapter> =
-                    instance.enumerate_adapters(wgpu::Backends::PRIMARY);
+                    pollster::block_on(instance.enumerate_adapters(wgpu::Backends::PRIMARY));
                 all.sort_by_key(|a| match a.get_info().device_type {
                     wgpu::DeviceType::DiscreteGpu => 0,
                     wgpu::DeviceType::IntegratedGpu => 1,

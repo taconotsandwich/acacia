@@ -7,8 +7,6 @@
 //! the pipeline can be built without filesystem access (works in headless
 //! tests and downstream consumers without a shader directory).
 
-use std::collections::HashMap;
-
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
@@ -275,13 +273,13 @@ pub fn create_sprite_pipeline(
         device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.sprite.pipeline_layout_lit"),
             bind_group_layouts: &[view_bgl, atlas_bgl, normal_bgl],
-            push_constant_ranges: &[],
+            immediate_size: 0,
         })
     } else {
         device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.sprite.pipeline_layout"),
             bind_group_layouts: &[view_bgl, atlas_bgl],
-            push_constant_ranges: &[],
+            immediate_size: 0,
         })
     };
 
@@ -344,14 +342,14 @@ pub fn create_sprite_pipeline(
             mask: !0,
             alpha_to_coverage_enabled: false,
         },
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }
 
-fn target_color_constants(color_format: TextureFormat) -> HashMap<String, f64> {
-    HashMap::from([(
-        "TARGET_NEEDS_SRGB_ENCODE".to_string(),
+fn target_color_constants(color_format: TextureFormat) -> [(&'static str, f64); 1] {
+    [(
+        "TARGET_NEEDS_SRGB_ENCODE",
         if color_format.is_srgb() { 0.0 } else { 1.0 },
-    )])
+    )]
 }
