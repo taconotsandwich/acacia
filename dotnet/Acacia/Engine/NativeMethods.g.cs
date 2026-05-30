@@ -20,6 +20,30 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_entity_get_active_in_hierarchy(Entity entity);
 
+    /// <summary>Bind a SpriteAnimation clip (by asset id) to an entity's AnimatedSpritePlayer and start playback from time 0. Inserts the component when absent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animated_sprite_player_play(Entity entity, IntPtr asset_id_ptr);
+
+    /// <summary>Pause playback on an entity's AnimatedSpritePlayer. Playhead time is preserved.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animated_sprite_player_pause(Entity entity);
+
+    /// <summary>Resume playback on an entity's AnimatedSpritePlayer from the current playhead time.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animated_sprite_player_resume(Entity entity);
+
+    /// <summary>Set playback speed on an entity's AnimatedSpritePlayer. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animated_sprite_player_set_speed(Entity entity, float speed);
+
+    /// <summary>Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animated_sprite_player_just_finished(Entity entity, IntPtr @out);
+
+    /// <summary>Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animated_sprite_player_current_frame(Entity entity, IntPtr @out);
+
     /// <summary>Set a float animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_animator_set_float(Entity entity, IntPtr name_ptr, int name_len, float value);

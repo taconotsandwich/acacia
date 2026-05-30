@@ -1,0 +1,51 @@
+[[functions]]
+name = "acacia_animated_sprite_player_play"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Bind a SpriteAnimation clip (by asset id) to an entity's AnimatedSpritePlayer and start playback from time 0. Inserts the component when absent."
+
+[[functions]]
+name = "acacia_animated_sprite_player_pause"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Pause playback on an entity's AnimatedSpritePlayer. Playhead time is preserved."
+
+[[functions]]
+name = "acacia_animated_sprite_player_resume"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Resume playback on an entity's AnimatedSpritePlayer from the current playhead time."
+
+[[functions]]
+name = "acacia_animated_sprite_player_set_speed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "speed", type = "f32" },
+]
+doc = "Set playback speed on an entity's AnimatedSpritePlayer. 1.0 = forward normal, negative = reverse, 0.0 = freeze."
+
+[[functions]]
+name = "acacia_animated_sprite_player_just_finished"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise."
+
+[[functions]]
+name = "acacia_animated_sprite_player_current_frame"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut i32" },
+]
+doc = "Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading."
