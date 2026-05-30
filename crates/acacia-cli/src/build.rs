@@ -86,6 +86,7 @@ pub fn cmd_build(
     step_pack_content_groups(&ctx)?;
     step_generate_catalog(&ctx)?;
     step_write_runtime_manifest(&ctx)?;
+    step_copy_project_settings(&ctx)?;
     step_generate_project_audio_buses(&ctx)?;
     let scripts_dir = step_compile_csharp(&ctx)?;
     let runtime_dir = step_compile_runtime(&ctx)?;
@@ -404,6 +405,45 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
     let toml = toml::to_string_pretty(&manifest)
         .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
     std::fs::write(data_dir.join("runtime.toml"), toml)?;
+    Ok(())
+}
+
+/// Stage `<project>/ProjectSettings/*.acaciadata` into `<build>/data/ProjectSettings/`
+/// so the runtime can apply project settings (e.g. the InputSettings action
+/// map) at boot. The runtime's `load_all_settings` scans
+/// `<data_dir>/ProjectSettings/`, and `step_link` copies `build/data` into the
+/// staged payload, so this is where authored bindings need to land. Only
+/// `.acaciadata` files are copied; other ProjectSettings artifacts (e.g.
+/// `audio_mixer.toml`) are consumed by their own build steps.
+fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2.8: staging project settings...");
+
+    let src_dir = ctx.project_dir.join("ProjectSettings");
+    if !src_dir.is_dir() {
+        eprintln!("  no ProjectSettings/ directory, skipping");
+        return Ok(());
+    }
+
+    let dst_dir = ctx.build_dir.join("data/ProjectSettings");
+    std::fs::create_dir_all(&dst_dir)?;
+
+    let mut count = 0;
+    for entry in std::fs::read_dir(&src_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
+            continue;
+        }
+        if let Some(file_name) = path.file_name() {
+            std::fs::copy(&path, dst_dir.join(file_name))?;
+            count += 1;
+        }
+    }
+
+    eprintln!("  staged {count} project settings files");
     Ok(())
 }
 
