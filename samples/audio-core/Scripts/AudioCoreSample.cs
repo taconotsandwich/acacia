@@ -82,7 +82,7 @@ public sealed partial class AudioCoreSample : AcaciaScript, IStart, IUpdate, IOn
         _orbitSeconds += Time.DeltaTime;
         float x = MathF.Cos(_orbitSeconds * 0.35f) * 2.5f;
         float z = MathF.Sin(_orbitSeconds * 0.35f) * 2.5f;
-        _musicSource.Transform.WorldPosition = new Vector3(x, 1.5f, z);
+        _musicSource.Transform3D.WorldPosition = new Vector3(x, 1.5f, z);
     }
 
     private void PlayImpact()

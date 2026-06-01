@@ -1,11 +1,17 @@
 [[assets]]
 id = "00000000-0000-0000-0000-000000000001"
 path = "audio/music_loop.wav"
+key = "project://assets/audio/music_loop.wav"
+type_name = "AudioClip"
 
 [[assets]]
 id = "00000000-0000-0000-0000-000000000002"
 path = "audio/impact.wav"
+key = "project://assets/audio/impact.wav"
+type_name = "AudioClip"
 
 [[assets]]
 id = "00000000-0000-0000-0000-000000000003"
 path = "audio/ui_confirm.wav"
+key = "project://assets/audio/ui_confirm.wav"
+type_name = "AudioClip"
