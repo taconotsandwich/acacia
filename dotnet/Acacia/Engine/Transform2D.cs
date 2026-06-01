@@ -9,21 +9,6 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class Transform2D : Component2D
 {
-    public static class Fields
-    {
-        private const string ComponentName = "Transform2D";
-        private const string ComponentKey = "acacia.core.Transform2D";
-
-        public static readonly NodeOverrideField<Vector2> Position =
-            NodeOverrideField.Vector2(ComponentName, "position", ComponentKey);
-
-        public static readonly NodeOverrideField<float> Rotation =
-            NodeOverrideField.Float(ComponentName, "rotation", ComponentKey);
-
-        public static readonly NodeOverrideField<Vector2> Scale =
-            NodeOverrideField.Vector2(ComponentName, "scale", ComponentKey);
-    }
-
     internal readonly Entity _entity;
 
     internal Transform2D(Entity entity)

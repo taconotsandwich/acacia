@@ -1,7 +1,7 @@
 pub mod binary;
 pub mod error;
 pub mod file;
-pub mod instance;
+mod instance;
 pub mod lazy;
 pub mod load;
 pub mod merge;
@@ -13,15 +13,7 @@ pub mod schema;
 
 pub use error::NodeError;
 pub use file::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
-pub use instance::{
-    apply_node_override_to_file, apply_node_overrides_to_file, diff_node_instance_overrides,
-    insert_node_override, instantiate_node_asset_with_override_set,
-    instantiate_node_asset_with_overrides, load_instance, node_override_set_from_binary,
-    remove_node_override, validate_node_override_set, validate_node_overrides, AssetServerResolver,
-    FileSystemResolver, NodeAsset, NodeAssetLoader, NodeInstance, NodeInstanceSource, NodeOverride,
-    NodeOverrideDiagnostic, NodeOverrideDiagnosticKind, NodeOverrideDiagnosticSeverity,
-    NodeOverrideDiagnostics, NodeOverrideSet, NodePropertyPath, NodeResolver,
-};
+pub use instance::{NodeAsset, NodeAssetLoader};
 pub use lazy::{LazyNodeFile, NodeSkeleton};
 pub use load::{
     instantiate_node_asset, instantiate_node_asset_with_sources, instantiate_node_file,

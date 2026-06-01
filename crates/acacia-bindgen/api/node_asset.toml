@@ -22,26 +22,3 @@ params = [
     { name = "transform", type = "Transform3D" },
 ]
 doc = "Instantiate a node asset at the given 3D transform."
-
-[[functions]]
-name = "acacia_node_asset_instantiate_with_overrides"
-returns = "Entity"
-params = [
-    { name = "handle", type = "u64" },
-    { name = "transform", type = "Transform3D" },
-    { name = "overrides_ptr", type = "*const u8" },
-    { name = "overrides_len", type = "i32" },
-]
-doc = "Instantiate a node asset at the given 3D transform with a binary node override stream."
-
-[[functions]]
-name = "acacia_node_asset_validate_overrides"
-returns = "i32"
-params = [
-    { name = "handle", type = "u64" },
-    { name = "overrides_ptr", type = "*const u8" },
-    { name = "overrides_len", type = "i32" },
-    { name = "out_ptr", type = "*mut u8" },
-    { name = "out_len", type = "i32" },
-]
-doc = "Validate a binary node override stream against a loaded node asset and return diagnostics JSON."

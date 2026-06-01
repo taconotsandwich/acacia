@@ -1083,8 +1083,6 @@ acacia_status_code acacia_node_clone(uint64_t source_entity, uint64_t parent_ent
 uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
 acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform3_d transform);
-acacia_entity acacia_node_asset_instantiate_with_overrides(uint64_t handle, acacia_transform3_d transform, const uint8_t* overrides_ptr, int32_t overrides_len);
-int32_t acacia_node_asset_validate_overrides(uint64_t handle, const uint8_t* overrides_ptr, int32_t overrides_len, uint8_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_options_load(uint32_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
 acacia_status_code acacia_options_save(uint32_t type_id, const uint8_t* data, uint32_t data_len);
 acacia_status_code acacia_options_reset(uint32_t type_id);

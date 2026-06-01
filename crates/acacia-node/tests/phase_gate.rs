@@ -1,9 +1,8 @@
 //! Phase gate integration test from the architecture doc (4a_node-system.md):
 //!
 //! "Create a node file programmatically: 10 entities, 3-deep hierarchy, mixed engine
-//!  and script components, one node instance with property overrides. Save to
-//!  `.acacia`. Load back. Assert every entity, field, hierarchy relationship,
-//!  and override matches the original."
+//!  and script components. Save to `.acacia`. Load back. Assert every entity,
+//!  field, and hierarchy relationship matches the original."
 //!
 //! This test is a black-box exercise of the public API. It does NOT peek at
 //! internals -- it only uses the crate's public types and functions.
@@ -16,9 +15,8 @@ use acacia_ecs::tags::Layers;
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
 use acacia_node::{
-    load_instance, load_node, register_layers_node_descriptor, save_node, three_way_merge,
-    to_toml_string, MergeResult, NodeComponentRegistry, NodeData, NodeError, NodeFile, NodeHeader,
-    NodeInstanceSource, NodeOverrideSet, NodePropertyPath, NodeResolver, NodeSettings,
+    load_node, register_layers_node_descriptor, save_node, three_way_merge, to_toml_string,
+    MergeResult, NodeComponentRegistry, NodeData, NodeFile, NodeHeader, NodeSettings,
     Transform3DData,
 };
 use glam::{Quat, Vec3};
@@ -81,36 +79,6 @@ fn setup_registry() -> NodeComponentRegistry {
     );
     register_layers_node_descriptor(&mut r);
     r
-}
-
-fn override_table(component: &str, field: &str, value: toml::Value) -> toml::Table {
-    let mut set = NodeOverrideSet::new();
-    set.set_property(
-        None,
-        NodePropertyPath::new(component, field).unwrap(),
-        value,
-    );
-    set.to_table().unwrap()
-}
-
-fn merge_override_tables(first: toml::Table, second: toml::Table) -> toml::Table {
-    let mut set = NodeOverrideSet::from_table(&first).unwrap();
-    let second = NodeOverrideSet::from_table(&second).unwrap();
-    for operation in second.operations {
-        set.push(operation);
-    }
-    set.to_table().unwrap()
-}
-
-fn entity_with_source_node(world: &World, source_node: Uuid) -> acacia_core::Entity {
-    world
-        .all_entities()
-        .find(|&entity| {
-            world
-                .get_component::<NodeInstanceSource>(entity)
-                .is_some_and(|source| source.source_node == source_node)
-        })
-        .expect("source node should be materialized")
 }
 
 // -- The actual phase gate test ------------------------------------------------
@@ -672,197 +640,6 @@ fn all_node_uuids_unique() {
     assert_eq!(uuid_set.len(), 20, "all 20 UUIDs must be unique");
 }
 
-/// In-memory NodeResolver backed by a HashMap of node file names to NodeFiles.
-struct MemoryResolver {
-    node_files: std::collections::HashMap<String, NodeFile>,
-}
-
-impl NodeResolver for MemoryResolver {
-    fn load_node_data(&self, path: &str) -> Result<NodeFile, NodeError> {
-        self.node_files.get(path).cloned().ok_or_else(|| {
-            NodeError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("node file not found: {path}"),
-            ))
-        })
-    }
-}
-
-/// Verify that applying three levels of overrides sequentially produces the
-/// same result regardless of the order of individual override application.
-/// This tests associativity: (A then B) then C == A then (B then C).
-#[test]
-fn override_associativity_three_levels() {
-    let mut world = setup_world();
-    let registry = setup_registry();
-
-    let root = world.spawn();
-    world.assign_id(root);
-    world.add_component(root, LocalTransform3D::default());
-    world.add_component(
-        root,
-        Health {
-            hp: 100,
-            max_hp: 200,
-        },
-    );
-
-    let node_file_id = Uuid::new_v4();
-    let base_node_file = save_node(&world, &registry, node_file_id, "Base", &[root]).unwrap();
-
-    let mut node_files = std::collections::HashMap::new();
-    node_files.insert("base".to_string(), base_node_file);
-    let resolver = MemoryResolver { node_files };
-
-    // Override A: hp -> 80
-    let overrides_a = override_table("Health", "hp", toml::Value::Integer(80));
-
-    // Override B: hp -> 60
-    let _overrides_b = override_table("Health", "hp", toml::Value::Integer(60));
-
-    // Override C: hp -> 40
-    let overrides_c = override_table("Health", "hp", toml::Value::Integer(40));
-
-    // Load base instance, then apply A, B, C in sequence.
-    let mut world_seq = setup_world();
-    let entities_seq = load_instance(
-        &mut world_seq,
-        &registry,
-        &resolver,
-        "base",
-        &overrides_a,
-        None,
-        &mut HashSet::new(),
-    )
-    .unwrap();
-    // Apply B on top.
-    let root_uuid = world.get_entity_id(root).unwrap();
-    let entity_seq = entity_with_source_node(&world_seq, root_uuid);
-    world_seq
-        .get_component_mut::<Health>(entity_seq)
-        .unwrap()
-        .hp = 60;
-    // Apply C on top.
-    world_seq
-        .get_component_mut::<Health>(entity_seq)
-        .unwrap()
-        .hp = 40;
-
-    let final_hp_seq = world_seq.get_component::<Health>(entity_seq).unwrap().hp;
-
-    // Load again with only the final override C directly (same final state).
-    let mut world_direct = setup_world();
-    let entities_direct = load_instance(
-        &mut world_direct,
-        &registry,
-        &resolver,
-        "base",
-        &overrides_c,
-        None,
-        &mut HashSet::new(),
-    )
-    .unwrap();
-    let entity_direct = entity_with_source_node(&world_direct, root_uuid);
-    let final_hp_direct = world_direct
-        .get_component::<Health>(entity_direct)
-        .unwrap()
-        .hp;
-
-    assert_eq!(
-        final_hp_seq, final_hp_direct,
-        "sequential overrides and direct final override must agree"
-    );
-    assert_eq!(final_hp_seq, 40);
-
-    // Both loads should have spawned the same number of entities.
-    assert_eq!(entities_seq.len(), entities_direct.len());
-}
-
-/// Load a reusable node file via load_instance and verify that property overrides
-/// applied during instantiation propagate correctly to the spawned entities.
-#[test]
-fn nested_reference_node_instance_override_propagation() {
-    let mut world = setup_world();
-    let registry = setup_registry();
-
-    // Build the reference_node: a root with Health(100, 200) and two children.
-    let reference_node_root = world.spawn();
-    let reference_node_root_uuid = world.assign_id(reference_node_root);
-    world.add_component(reference_node_root, LocalTransform3D::default());
-    world.add_component(
-        reference_node_root,
-        Health {
-            hp: 100,
-            max_hp: 200,
-        },
-    );
-
-    let reference_node_child = world.spawn();
-    world.assign_id(reference_node_child);
-    world.add_component(
-        reference_node_child,
-        LocalTransform3D {
-            position: Vec3::new(1.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
-    );
-    world.add_component(reference_node_child, Speed { value: 3.0 });
-    world.set_parent(reference_node_child, reference_node_root);
-
-    let node_file_id = Uuid::new_v4();
-    let reference_node_file = save_node(
-        &world,
-        &registry,
-        node_file_id,
-        "EnemyNode",
-        &[reference_node_root, reference_node_child],
-    )
-    .unwrap();
-
-    let mut node_files = std::collections::HashMap::new();
-    node_files.insert("enemy".to_string(), reference_node_file);
-    let resolver = MemoryResolver { node_files };
-
-    // Instantiate with overrides: override root's hp to 42 and child's speed to 9.0.
-    let overrides = merge_override_tables(
-        override_table("Health", "hp", toml::Value::Integer(42)),
-        override_table("Speed", "value", toml::Value::Float(9.0)),
-    );
-
-    let mut instance_world = setup_world();
-    let entities = load_instance(
-        &mut instance_world,
-        &registry,
-        &resolver,
-        "enemy",
-        &overrides,
-        None,
-        &mut HashSet::new(),
-    )
-    .unwrap();
-
-    assert_eq!(entities.len(), 2, "reference_node should spawn 2 entities");
-
-    // The root entity should have the overridden health.
-    let loaded_root = entity_with_source_node(&instance_world, reference_node_root_uuid);
-    let health = instance_world.get_component::<Health>(loaded_root).unwrap();
-    assert_eq!(health.hp, 42, "hp override must propagate to instance root");
-    assert_eq!(
-        health.max_hp, 200,
-        "max_hp must remain from base reference_node"
-    );
-
-    // The child entity should have the overridden speed.
-    let reference_node_child_uuid = world.get_entity_id(reference_node_child).unwrap();
-    let loaded_child = entity_with_source_node(&instance_world, reference_node_child_uuid);
-    let speed = instance_world.get_component::<Speed>(loaded_child).unwrap();
-    assert_eq!(
-        speed.value, 9.0,
-        "Speed override must propagate to instance child"
-    );
-}
-
 /// Create a canonical 2-entity node file, save it to a TOML string, and snapshot
 /// it. The tree uses fixed UUIDs so the snapshot is deterministic.
 #[test]
@@ -922,11 +699,10 @@ fn reference_tree_toml_snapshot() {
 /// loading succeeds (graceful degradation). The entity is spawned but carries no
 /// instance data or components from the missing reference_node.
 ///
-/// Note: `load_node` does not automatically resolve `instance` fields -- that
-/// requires `load_instance`. This test verifies that a TOML with an `instance`
-/// field on a node round-trips cleanly: the node is loaded, the `instance`
-/// field is preserved in the parsed structure, and no panic or hard error
-/// occurs.
+/// Note: runtime `load_node` does not automatically resolve `instance` fields.
+/// This test verifies that a TOML with an `instance` field on a node
+/// round-trips cleanly: the node is loaded, the `instance` field is preserved
+/// in the parsed structure, and no panic or hard error occurs.
 #[test]
 fn missing_reference_node_asset_graceful() {
     let registry = setup_registry();

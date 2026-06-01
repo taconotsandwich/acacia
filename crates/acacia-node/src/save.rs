@@ -118,18 +118,10 @@ pub fn save_node(
         let scripts = collect_script_tables(world, entity);
 
         // Persist node instance data if the entity is a node instance root.
-        let (instance, overrides) = if let Some(inst) = world.get_component::<NodeInstance>(entity)
-        {
-            (
-                Some(inst.source_path.clone()),
-                if inst.overrides.is_empty() {
-                    None
-                } else {
-                    Some(inst.overrides.to_table()?)
-                },
-            )
+        let instance = if let Some(inst) = world.get_component::<NodeInstance>(entity) {
+            Some(inst.source_path.clone())
         } else {
-            (None, None)
+            None
         };
 
         nodes.push(NodeData {
@@ -142,7 +134,7 @@ pub fn save_node(
             components,
             scripts,
             instance,
-            overrides,
+            overrides: None,
         });
     }
 

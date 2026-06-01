@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 using System.Threading;
 
 namespace Acacia.Engine;
@@ -64,53 +63,9 @@ public sealed class NodeAsset : Asset, IDisposable
         EnsureNotDisposed();
         options.Parent?.EnsureAlive();
 
-        var node = _isEmptyAsset ? SpawnEmptyNode() : SpawnLoadedAsset(options.WorldPose, overrides: null);
+        var node = _isEmptyAsset ? SpawnEmptyNode() : SpawnLoadedAsset(options.WorldPose);
         ApplySpawnOptions(node, options);
         return node;
-    }
-
-    /// <summary>Spawn this loaded asset with node overrides into the current world.</summary>
-    public Node Spawn(NodeOverrideSet overrides, SpawnOptions options = default)
-    {
-        ArgumentNullException.ThrowIfNull(overrides);
-        EnsureNotDisposed();
-        options.Parent?.EnsureAlive();
-
-        if (_isEmptyAsset && !overrides.IsEmpty)
-            throw new InvalidOperationException("Empty node assets cannot be spawned with node overrides.");
-        if (!_isEmptyAsset && !overrides.IsEmpty)
-        {
-            var diagnostics = Validate(overrides);
-            if (diagnostics.HasErrors)
-                throw new InvalidOperationException($"Node asset overrides are invalid: {diagnostics}");
-        }
-
-        var node = _isEmptyAsset ? SpawnEmptyNode() : SpawnLoadedAsset(options.WorldPose, overrides);
-        ApplySpawnOptions(node, options);
-        return node;
-    }
-
-    /// <summary>Validate node overrides against this loaded asset.</summary>
-    public NodeOverrideDiagnostics Validate(NodeOverrideSet overrides)
-    {
-        ArgumentNullException.ThrowIfNull(overrides);
-        EnsureNotDisposed();
-
-        if (_isEmptyAsset)
-        {
-            return overrides.IsEmpty
-                ? NodeOverrideDiagnostics.Empty
-                : new NodeOverrideDiagnostics([
-                    new NodeOverrideDiagnostic(
-                        NodeOverrideDiagnosticSeverity.Error,
-                        NodeOverrideDiagnosticKind.InvalidSchema,
-                        "Empty node assets cannot have node overrides.",
-                        null,
-                        null),
-                ]);
-        }
-
-        return ValidateLoadedAsset(overrides);
     }
 
     /// <summary>Spawn this loaded asset on a later engine tick and return the spawned root.</summary>
@@ -122,21 +77,6 @@ public sealed class NodeAsset : Asset, IDisposable
         options.Parent?.EnsureAlive();
 
         var continuation = new DeferredValueContinuation<Node>(() => Spawn(options));
-        ContinuationScheduler.Add(continuation.CreatePending(ct));
-        return new AcaciaAwaitable<Node>(continuation);
-    }
-
-    /// <summary>Spawn this loaded asset with node overrides on a later engine tick.</summary>
-    public AcaciaAwaitable<Node> SpawnAsync(
-        NodeOverrideSet overrides,
-        SpawnOptions options = default,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(overrides);
-        EnsureNotDisposed();
-        options.Parent?.EnsureAlive();
-
-        var continuation = new DeferredValueContinuation<Node>(() => Spawn(overrides, options));
         ContinuationScheduler.Add(continuation.CreatePending(ct));
         return new AcaciaAwaitable<Node>(continuation);
     }
@@ -154,63 +94,13 @@ public sealed class NodeAsset : Asset, IDisposable
         _disposed = true;
     }
 
-    private unsafe Node SpawnLoadedAsset(NodePose? worldPose, NodeOverrideSet? overrides)
+    private Node SpawnLoadedAsset(NodePose? worldPose)
     {
         var pose = worldPose ?? NodePose.Identity;
-        Entity entity;
-        if (overrides is null || overrides.IsEmpty)
-        {
-            entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(pose));
-        }
-        else
-        {
-            byte[] overrideBytes = overrides.ToBinaryBytes();
-            fixed (byte* ptr = overrideBytes)
-            {
-                entity = NativeMethods.acacia_node_asset_instantiate_with_overrides(
-                    _handle,
-                    ToFfiTransform(pose),
-                    (IntPtr)ptr,
-                    overrideBytes.Length);
-            }
-        }
+        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(pose));
         if (entity.Bits == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Node asset spawn failed."));
         return new Node(entity);
-    }
-
-    private unsafe NodeOverrideDiagnostics ValidateLoadedAsset(NodeOverrideSet overrides)
-    {
-        byte[] overrideBytes = overrides.ToBinaryBytes();
-        fixed (byte* overridePtr = overrideBytes)
-        {
-            int required = NativeMethods.acacia_node_asset_validate_overrides(
-                _handle,
-                (IntPtr)overridePtr,
-                overrideBytes.Length,
-                IntPtr.Zero,
-                0);
-            if (required < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Node override validation failed."));
-            if (required == 0)
-                return NodeOverrideDiagnostics.Empty;
-
-            byte[] jsonBytes = new byte[required];
-            fixed (byte* jsonPtr = jsonBytes)
-            {
-                int written = NativeMethods.acacia_node_asset_validate_overrides(
-                    _handle,
-                    (IntPtr)overridePtr,
-                    overrideBytes.Length,
-                    (IntPtr)jsonPtr,
-                    jsonBytes.Length);
-                if (written < 0)
-                    throw new InvalidOperationException(NativeErrors.Describe("Node override validation failed."));
-            }
-
-            string json = Encoding.UTF8.GetString(jsonBytes);
-            return NodeOverrideDiagnostics.FromJson(json);
-        }
     }
 
     private static Node SpawnEmptyNode()
