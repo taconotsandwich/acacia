@@ -9,6 +9,8 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class DataBridge
 {
+    private const string BehaviorGraphAssetTypeName = "Acacia.Engine.Behavior.BehaviorGraphAsset";
+
     private static readonly Dictionary<AssetId, AcaciaData> _cache = new();
     private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
     private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
@@ -71,6 +73,13 @@ public static class DataBridge
     private static int CacheDataAsset(AssetId assetId, ulong typeId, string toml)
     {
         var (typeName, fields) = TomlReader.Parse(toml);
+        if (TryCreateSpecialDataAsset(typeName, fields, out var special))
+        {
+            special.Id = assetId;
+            _cache[assetId] = special;
+            return 0;
+        }
+
         var registration = ResolveRegistration(typeId, typeName);
         if (registration == null)
             return -1;
@@ -118,6 +127,19 @@ public static class DataBridge
         GetCached(asset.Id) as T;
 
     /// <summary>
+    /// Seeds the cache with an already-constructed managed data asset, for in-memory data assets
+    /// (such as code- or test-built behavior graphs) that bypass the TOML loader. The asset's
+    /// <see cref="Asset.Id"/> is set to <paramref name="assetId"/> so a subsequent
+    /// <see cref="Assets.Load{T}"/> returns this same instance.
+    /// </summary>
+    internal static void CacheManaged(AssetId assetId, AcaciaData asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        asset.Id = assetId;
+        _cache[assetId] = asset;
+    }
+
+    /// <summary>
     /// Hot-reload: re-parse TOML into existing cached instance (no stale references).
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_data_reload")]
@@ -137,14 +159,7 @@ public static class DataBridge
             var assetId = ParseAssetId(Marshal.PtrToStringUTF8(assetIdPtr, assetIdLen)!);
             var toml = Marshal.PtrToStringUTF8(tomlPtr, tomlLen)!;
 
-            if (!_cache.TryGetValue(assetId, out var instance)) return -1;
-
-            var (typeName, fields) = TomlReader.Parse(toml);
-            var registration = ResolveRegistration(0, typeName);
-            if (registration == null) return -1;
-
-            registration.Populate(instance, fields);
-            return 0;
+            return ReloadDataAsset(assetId, toml);
         }
         catch
         {
@@ -155,6 +170,23 @@ public static class DataBridge
     internal static void ClearCache()
     {
         _cache.Clear();
+    }
+
+    internal static int ReloadDataAsset(AssetId assetId, string toml)
+    {
+        if (!_cache.TryGetValue(assetId, out var instance)) return -1;
+
+        var (typeName, fields) = TomlReader.Parse(toml);
+        if (TryReloadSpecialDataAsset(instance, typeName, fields))
+        {
+            return 0;
+        }
+
+        var registration = ResolveRegistration(0, typeName);
+        if (registration == null) return -1;
+
+        registration.Populate(instance, fields);
+        return 0;
     }
 
     private static AssetId ParseAssetId(string value) =>
@@ -169,6 +201,46 @@ public static class DataBridge
 
         return _typesByName.TryGetValue(typeName, out var byName) ? byName : null;
     }
+
+    private static bool TryCreateSpecialDataAsset(
+        string typeName,
+        Dictionary<string, object> fields,
+        out AcaciaData asset)
+    {
+        if (IsBehaviorGraphAssetType(typeName))
+        {
+            asset = DecodeBehaviorGraphAsset(fields);
+            return true;
+        }
+
+        asset = null!;
+        return false;
+    }
+
+    private static bool TryReloadSpecialDataAsset(
+        AcaciaData instance,
+        string typeName,
+        Dictionary<string, object> fields)
+    {
+        if (instance is Behavior.BehaviorGraphAsset target && IsBehaviorGraphAssetType(typeName))
+        {
+            var decoded = DecodeBehaviorGraphAsset(fields);
+            target.Descriptor = decoded.Descriptor;
+            target.TargetBrain = decoded.TargetBrain;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static Behavior.BehaviorGraphAsset DecodeBehaviorGraphAsset(Dictionary<string, object> fields)
+    {
+        return Behavior.BehaviorGraphAsset.FromAcaciaDataFields(fields);
+    }
+
+    private static bool IsBehaviorGraphAssetType(string typeName) =>
+        string.Equals(typeName, Behavior.BehaviorGraphAsset.AcaciaDataTypeName, StringComparison.Ordinal)
+        || string.Equals(typeName, BehaviorGraphAssetTypeName, StringComparison.Ordinal);
 
     private sealed record DataTypeRegistration(
         Func<AcaciaData> Create,

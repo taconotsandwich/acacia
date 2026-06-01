@@ -328,69 +328,86 @@ namespace Acacia.SourceGenerator
         private static List<SyncFieldInfo> CollectSyncFields(INamedTypeSymbol symbol)
         {
             List<SyncFieldInfo> syncFields = new List<SyncFieldInfo>();
-            foreach (ISymbol member in symbol.GetMembers())
+            HashSet<string> seenNames = new HashSet<string>();
+            INamedTypeSymbol? current = symbol;
+            while (current != null && current.Name != "AcaciaScript")
             {
-                if (member is not IFieldSymbol field)
-                    continue;
-                if (field.IsStatic || field.IsConst)
-                    continue;
-
-                // [NonSerialized] -> excluded from everything
-                if (HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
-                    continue;
-
-                bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
-                bool useAccessor = RequiresFieldAccessor(field);
-
-                // Not serialized: non-public without [SerializeField]
-                if (!isPublic && !hasSerializeField)
-                    continue;
-
-                // This field should be synced. Resolve its type.
-                string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
-
-                if (TryGetAssetRefType(field.Type, out _, out _))
+                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
+                foreach (ISymbol member in current.GetMembers())
                 {
-                    syncFields.Add(new SyncFieldInfo(
-                        field.Name,
-                        "assetRef",
-                        assetRefTypeName: codeTypeName,
-                        useAccessor: useAccessor));
-                    continue;
-                }
+                    if (member is not IFieldSymbol field)
+                        continue;
+                    if (field.IsStatic || field.IsConst)
+                        continue;
+                    if (!seenNames.Add(field.Name))
+                        continue;
 
-                // Enum: resolve underlying type
-                if (field.Type.TypeKind == TypeKind.Enum)
-                {
-                    var namedType = (INamedTypeSymbol)field.Type;
-                    var underlyingType = namedType.EnumUnderlyingType;
-                    if (underlyingType != null)
+                    // [NonSerialized] -> excluded from everything
+                    if (HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
+                        continue;
+
+                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
+                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
+                    bool useAccessor = RequiresFieldAccessor(field);
+
+                    // Not serialized: non-public without [SerializeField]. Inherited non-public fields
+                    // must be protected so generated partial accessors on the derived script can reach them.
+                    if (isDerived)
                     {
-                        string underlyingName = underlyingType.ToDisplayString(ClrTypeFormat)
-                            .Replace("global::", string.Empty);
-                        if (SupportedSyncTypes.TryGetValue(underlyingName, out string? mappedName))
-                        {
-                            string enumCodeName = field.Type.ToDisplayString(
-                                SymbolDisplayFormat.FullyQualifiedFormat);
-                            syncFields.Add(new SyncFieldInfo(
-                                field.Name, mappedName, enumCodeName, isEnum: true, useAccessor: useAccessor));
+                        if (!isPublic && !(hasSerializeField && IsInheritedFieldAccessible(field)))
                             continue;
+                    }
+                    else if (!isPublic && !hasSerializeField)
+                    {
+                        continue;
+                    }
+
+                    // This field should be synced. Resolve its type.
+                    string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                    string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
+                        .Replace("global::", string.Empty);
+
+                    if (TryGetAssetRefType(field.Type, out _, out _))
+                    {
+                        syncFields.Add(new SyncFieldInfo(
+                            field.Name,
+                            "assetRef",
+                            assetRefTypeName: codeTypeName,
+                            useAccessor: useAccessor));
+                        continue;
+                    }
+
+                    // Enum: resolve underlying type
+                    if (field.Type.TypeKind == TypeKind.Enum)
+                    {
+                        var namedType = (INamedTypeSymbol)field.Type;
+                        var underlyingType = namedType.EnumUnderlyingType;
+                        if (underlyingType != null)
+                        {
+                            string underlyingName = underlyingType.ToDisplayString(ClrTypeFormat)
+                                .Replace("global::", string.Empty);
+                            if (SupportedSyncTypes.TryGetValue(underlyingName, out string? mappedName))
+                            {
+                                string enumCodeName = field.Type.ToDisplayString(
+                                    SymbolDisplayFormat.FullyQualifiedFormat);
+                                syncFields.Add(new SyncFieldInfo(
+                                    field.Name, mappedName, enumCodeName, isEnum: true, useAccessor: useAccessor));
+                                continue;
+                            }
                         }
                     }
-                }
 
-                // Known fixed-size unmanaged types
-                if (SupportedSyncTypes.TryGetValue(fullTypeName, out string? mapped))
-                {
-                    syncFields.Add(new SyncFieldInfo(field.Name, mapped, useAccessor: useAccessor));
-                    continue;
-                }
+                    // Known fixed-size unmanaged types
+                    if (SupportedSyncTypes.TryGetValue(fullTypeName, out string? mapped))
+                    {
+                        syncFields.Add(new SyncFieldInfo(field.Name, mapped, useAccessor: useAccessor));
+                        continue;
+                    }
 
-                // Variable-size fields are handled by CollectDynamicFields; unsupported
-                // fields are caught by the violation checker.
+                    // Variable-size fields are handled by CollectDynamicFields; unsupported
+                    // fields are caught by the violation checker.
+                }
+                current = current.BaseType;
             }
             return syncFields;
         }
@@ -398,39 +415,55 @@ namespace Acacia.SourceGenerator
         private static List<SerializableFieldInfo> CollectDynamicFields(INamedTypeSymbol symbol)
         {
             List<SerializableFieldInfo> dynamicFields = new List<SerializableFieldInfo>();
-            foreach (ISymbol member in symbol.GetMembers())
+            HashSet<string> seenNames = new HashSet<string>();
+            INamedTypeSymbol? current = symbol;
+            while (current != null && current.Name != "AcaciaScript")
             {
-                if (member is not IFieldSymbol field)
-                    continue;
-                if (field.IsStatic || field.IsConst)
-                    continue;
-
-                if (HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
-                    continue;
-
-                bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
-
-                if (!isPublic && !hasSerializeField)
-                    continue;
-
-                if (IsFixedSyncField(field))
-                    continue;
-
-                string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                    .Replace("global::", string.Empty);
-
-                SerializableFieldInfo? info = ClassifySerializableField(
-                    field.Name,
-                    codeTypeName,
-                    fullTypeName,
-                    field.Type,
-                    useAccessor: RequiresFieldAccessor(field));
-                if (info != null && IsSupportedDynamicField(info))
+                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
+                foreach (ISymbol member in current.GetMembers())
                 {
-                    dynamicFields.Add(info);
+                    if (member is not IFieldSymbol field)
+                        continue;
+                    if (field.IsStatic || field.IsConst)
+                        continue;
+                    if (!seenNames.Add(field.Name))
+                        continue;
+
+                    if (HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
+                        continue;
+
+                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
+                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
+
+                    if (isDerived)
+                    {
+                        if (!isPublic && !(hasSerializeField && IsInheritedFieldAccessible(field)))
+                            continue;
+                    }
+                    else if (!isPublic && !hasSerializeField)
+                    {
+                        continue;
+                    }
+
+                    if (IsFixedSyncField(field))
+                        continue;
+
+                    string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                    string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
+                        .Replace("global::", string.Empty);
+
+                    SerializableFieldInfo? info = ClassifySerializableField(
+                        field.Name,
+                        codeTypeName,
+                        fullTypeName,
+                        field.Type,
+                        useAccessor: RequiresFieldAccessor(field));
+                    if (info != null && IsSupportedDynamicField(info))
+                    {
+                        dynamicFields.Add(info);
+                    }
                 }
+                current = current.BaseType;
             }
             return dynamicFields;
         }
@@ -499,13 +532,11 @@ namespace Acacia.SourceGenerator
                     bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
                     bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
 
-                    // For base types, only collect public fields (reflection doesn't
-                    // return inherited private fields unless the declaring type is
-                    // explicitly searched, and [SerializeField] on a private base
-                    // field is not visible to the derived class).
+                    // Inherited non-public serialized fields must be protected so generated partial
+                    // accessors on the derived script can reach them.
                     if (isDerived)
                     {
-                        if (!isPublic)
+                        if (!isPublic && !(hasSerializeField && IsInheritedFieldAccessible(field)))
                             continue;
                     }
                     else
@@ -537,6 +568,18 @@ namespace Acacia.SourceGenerator
                 current = current.BaseType;
             }
             return fields;
+        }
+
+        private static bool IsInheritedFieldAccessible(IFieldSymbol field)
+        {
+            switch (field.DeclaredAccessibility)
+            {
+                case Accessibility.Protected:
+                case Accessibility.ProtectedOrInternal:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>
@@ -1226,21 +1269,37 @@ namespace Acacia.SourceGenerator
             }
 
             var fields = new List<string>();
-            foreach (ISymbol member in symbol.GetMembers())
+            var seenNames = new HashSet<string>();
+            INamedTypeSymbol? current = symbol;
+            while (current != null && current.Name != "AcaciaScript")
             {
-                if (member is not IFieldSymbol field)
-                    continue;
-                if (field.IsStatic || field.IsConst)
-                    continue;
-                if (HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
-                    continue;
-
-                bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
-                bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
-                if (isPublic || hasSerializeField)
+                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
+                foreach (ISymbol member in current.GetMembers())
                 {
-                    fields.Add(field.Name);
+                    if (member is not IFieldSymbol field)
+                        continue;
+                    if (field.IsStatic || field.IsConst)
+                        continue;
+                    if (!seenNames.Add(field.Name))
+                        continue;
+                    if (HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
+                        continue;
+
+                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
+                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
+                    if (isDerived)
+                    {
+                        if (isPublic || (hasSerializeField && IsInheritedFieldAccessible(field)))
+                        {
+                            fields.Add(field.Name);
+                        }
+                    }
+                    else if (isPublic || hasSerializeField)
+                    {
+                        fields.Add(field.Name);
+                    }
                 }
+                current = current.BaseType;
             }
 
             if (fields.Count == 0)

@@ -1,0 +1,437 @@
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using Acacia.Engine.Behavior;
+
+namespace Acacia.Engine.Gameplay;
+
+/// <summary>
+/// An ECS-resident, self-ticking behavior brain. Attach a concrete subclass that declares its leaves
+/// with <c>[Condition]</c>/<c>[Task]</c>/<c>[Action]</c> (the source generator binds them), assign a
+/// <see cref="BehaviorGraphAsset"/>, and the engine's script Update will drive the graph each frame.
+/// </summary>
+/// <remarks>
+/// <para>
+/// On its first tick (or via <see cref="EnsureInitialized"/>) the brain loads its assigned asset,
+/// binds this instance's leaves into a fresh <see cref="LeafTable"/> through the generated
+/// <see cref="ILeafProvider"/>, validates the asset's <see cref="BehaviorGraphAsset.RequiredLeaves"/>
+/// against the bound table, and constructs a <see cref="BehaviorRunner"/>.
+/// </para>
+/// <para>
+/// <b>Deferred graph swaps.</b> <see cref="SetGraph"/> validates the candidate graph immediately and
+/// returns whether it is compatible, but defers the actual swap to the top of the next
+/// <see cref="IUpdate.Update"/>. This makes it safe to request a swap from inside a leaf: the running
+/// graph is never mutated mid-tick.
+/// </para>
+/// <para>
+/// <b>Blackboard vs ECS.</b> Leaves may read and write ECS components on the owning node through the
+/// inherited <c>Get&lt;T&gt;()</c>/<c>Require&lt;T&gt;()</c>/<c>TryGet&lt;T&gt;()</c> accessors, or use
+/// <see cref="Scratch"/> for graph-private working memory.
+/// </para>
+/// </remarks>
+public abstract class AgentBrain : AcaciaScript, IUpdate
+{
+    [SerializeField]
+    protected AssetRef<BehaviorGraphAsset> _graph;
+
+    private BehaviorRunner? _runner;
+    private BehaviorGraphAsset? _activeAsset;
+    private bool _initialized;
+
+    // A swap requested via SetGraph, applied at the top of the next Update.
+    private PendingSwap? _pendingSwap;
+
+    /// <summary>Raised after any FSM region within this brain's graph transitions between states.</summary>
+    public event EventHandler<Behavior.StateChangedEventArgs>? OnStateChanged;
+
+    /// <summary>Raised after the brain's graph is replaced via a successful <see cref="SetGraph"/>.</summary>
+    public event EventHandler<GraphChangedEventArgs>? OnGraphChanged;
+
+    /// <summary>Invoked when a running leaf or subtree is torn down before completing (forwarded from the runner).</summary>
+    public event Action<string>? OnLeafAbort;
+
+    /// <summary>Gets or sets the assigned graph asset reference. Assigning routes through <see cref="SetGraph"/>.</summary>
+    /// <remarks>
+    /// Before the brain is initialized, the setter simply records the reference. After initialization,
+    /// the setter performs a (deferred) swap with <c>preserveState: false</c>; use <see cref="SetGraph"/>
+    /// directly when you need to preserve state or observe the success result.
+    /// </remarks>
+    public AssetRef<BehaviorGraphAsset> Graph
+    {
+        get => _graph;
+        set
+        {
+            if (!_initialized)
+            {
+                _graph = value;
+                return;
+            }
+
+            SetGraph(value);
+        }
+    }
+
+    /// <summary>Gets the asset currently driving the brain, or <see langword="null"/> before initialization.</summary>
+    public BehaviorGraphAsset? ActiveAsset => _activeAsset;
+
+    /// <summary>Gets the current state of the root FSM region, or <see langword="null"/> before the first tick / for a BT root.</summary>
+    public string? CurrentState => _runner?.CurrentState;
+
+    /// <summary>Gets the previous state of the root FSM region, or <see langword="null"/>.</summary>
+    public string? PreviousState => _runner?.PreviousState;
+
+    /// <summary>Gets the root region's most recently reported status, or <see cref="LayerStatus.Running"/> before the first tick.</summary>
+    public LayerStatus Status => _runner?.Status ?? LayerStatus.Running;
+
+    /// <summary>
+    /// Gets a value indicating whether the leaf currently being ticked became active this tick. Only
+    /// meaningful when queried from within one of this brain's task leaves.
+    /// </summary>
+    protected bool LeafJustEntered => _runner?.LeafJustEntered ?? false;
+
+    /// <summary>Gets the elapsed time, in seconds, of the current frame (convenience for leaves).</summary>
+    protected float DeltaTime => Time.DeltaTime;
+
+    /// <summary>Gets the per-brain blackboard for graph-private working memory.</summary>
+    protected Blackboard Scratch { get; } = new();
+
+    /// <summary>Drives the graph by one tick, after applying any pending deferred graph swap.</summary>
+    void IUpdate.Update()
+    {
+        EnsureInitialized();
+        ApplyPendingSwap();
+        _runner?.Tick(Time.DeltaTime);
+    }
+
+    /// <summary>
+    /// Forces the root FSM region to the specified state, bypassing transition conditions.
+    /// </summary>
+    /// <param name="state">The destination state key.</param>
+    /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
+    /// <exception cref="ArgumentException">The root region is not an FSM, or the state is not registered.</exception>
+    public void ForceState(string state)
+    {
+        EnsureInitialized();
+        RequireRunner().ForceState(state);
+    }
+
+    /// <summary>Forces a named FSM region to the specified state, bypassing transition conditions.</summary>
+    /// <param name="region">The region to force.</param>
+    /// <param name="state">The destination state key.</param>
+    /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
+    /// <exception cref="ArgumentException">The region is unknown, is not an FSM, or the state is not registered.</exception>
+    public void ForceState(string region, string state)
+    {
+        EnsureInitialized();
+        RequireRunner().ForceState(region, state);
+    }
+
+    /// <summary>Resets the graph to its uninitialized state, aborting any running leaves/subtrees.</summary>
+    /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
+    public void Reset()
+    {
+        EnsureInitialized();
+        RequireRunner().Reset();
+    }
+
+    /// <summary>Captures a debugging snapshot of the current runtime.</summary>
+    /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
+    public BehaviorSnapshot CaptureSnapshot()
+    {
+        EnsureInitialized();
+        return RequireRunner().CaptureSnapshot();
+    }
+
+    /// <summary>
+    /// Requests a replacement graph. The candidate is validated immediately (loaded, its leaves bound,
+    /// and its <see cref="BehaviorGraphAsset.RequiredLeaves"/> checked against this brain); the actual
+    /// swap is deferred to the top of the next <see cref="IUpdate.Update"/>, so this is safe to call
+    /// from inside a leaf.
+    /// </summary>
+    /// <param name="graph">The replacement graph asset reference.</param>
+    /// <param name="preserveState">Whether to re-enter a same-named root FSM state in the new graph.</param>
+    /// <returns>
+    /// <see langword="true"/> if the candidate is compatible and a swap has been scheduled (or applied,
+    /// when the brain was not yet initialized); <see langword="false"/> if it is incompatible, in which
+    /// case the current graph is kept.
+    /// </returns>
+    public bool SetGraph(AssetRef<BehaviorGraphAsset> graph, bool preserveState = false)
+    {
+        // Validate eagerly so we can report success synchronously while deferring the swap itself.
+        BehaviorGraphAsset asset;
+        LeafTable table;
+        try
+        {
+            asset = LoadAsset(graph);
+            table = BuildLeafTable();
+            ValidateContract(asset, table);
+        }
+        catch (BehaviorContractException ex)
+        {
+            Debug.LogError($"AgentBrain.SetGraph rejected graph '{graph}': {ex.Message}");
+            return false;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Debug.LogError($"AgentBrain.SetGraph could not load graph '{graph}': {ex.Message}");
+            return false;
+        }
+
+        if (asset.Descriptor is null)
+        {
+            Debug.LogError($"AgentBrain.SetGraph rejected graph '{graph}': the asset has no descriptor.");
+            return false;
+        }
+
+        if (!_initialized || _runner is null)
+        {
+            // Not yet running: adopt the graph directly so the first tick uses it.
+            _graph = graph;
+            AdoptGraph(asset, table, raiseEvent: false);
+            _initialized = true;
+            return true;
+        }
+
+        // Running: defer the prepared swap to the next Update so leaves can request it safely.
+        _pendingSwap = new PendingSwap(graph, asset, table, preserveState);
+        return true;
+    }
+
+    /// <summary>
+    /// Ensures the brain has loaded its asset, bound its leaves, validated the contract, and built its
+    /// runner. Invoked automatically on the first tick; call it explicitly to surface configuration
+    /// errors eagerly (for example from a Start hook).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No graph is assigned, or the asset failed to load.</exception>
+    /// <exception cref="BehaviorContractException">The asset references leaves this brain does not define.</exception>
+    public void EnsureInitialized()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
+        if (_graph.IsEmpty)
+        {
+            throw new InvalidOperationException(
+                $"AgentBrain '{GetType().Name}' has no behavior graph assigned.");
+        }
+
+        var asset = LoadAsset(_graph);
+        if (asset.Descriptor is null)
+        {
+            throw new InvalidOperationException(
+                $"AgentBrain '{GetType().Name}' graph asset '{_graph}' has no descriptor.");
+        }
+
+        var table = BuildLeafTable();
+        ValidateContract(asset, table);
+        AdoptGraph(asset, table, raiseEvent: false);
+        _initialized = true;
+    }
+
+    private void ApplyPendingSwap()
+    {
+        if (_pendingSwap is not { } pending)
+        {
+            return;
+        }
+
+        _pendingSwap = null;
+
+        if (_runner is null)
+        {
+            // Brain was reset/uninitialized between request and apply: adopt directly.
+            _graph = pending.Ref;
+            AdoptGraph(pending.Asset, pending.Table, raiseEvent: true);
+            _initialized = true;
+            return;
+        }
+
+        var previousAsset = _activeAsset;
+
+        // SwapGraph re-binds the descriptor against the existing LeafTable in place. The candidate was
+        // validated against the same table at request time, so this should succeed; guard defensively
+        // and keep the old graph if the kernel rejects it. Because the runner instance is unchanged,
+        // its forwarding handlers stay attached -- we deliberately do NOT rebind them here.
+        if (!_runner.SwapGraph(pending.Asset.Descriptor!, pending.PreserveState))
+        {
+            Debug.LogError(
+                $"AgentBrain '{GetType().Name}' deferred swap to '{pending.Ref}' was rejected by the runner; keeping current graph.");
+            return;
+        }
+
+        _graph = pending.Ref;
+        _activeAsset = pending.Asset;
+        OnGraphChanged?.Invoke(this, new GraphChangedEventArgs(previousAsset, pending.Asset));
+    }
+
+    private void AdoptGraph(BehaviorGraphAsset asset, LeafTable table, bool raiseEvent)
+    {
+        // Direct adoption always constructs a fresh runner starting from the graph's initial state;
+        // there is no prior runtime to preserve. State preservation across graphs is handled by the
+        // deferred SwapGraph path (which honors preserveState on the running instance).
+        var previousAsset = _activeAsset;
+        _runner = new BehaviorRunner(asset.Descriptor!, table);
+        _activeAsset = asset;
+        RebindRunnerEvents();
+
+        if (raiseEvent)
+        {
+            OnGraphChanged?.Invoke(this, new GraphChangedEventArgs(previousAsset, asset));
+        }
+    }
+
+    private void RebindRunnerEvents()
+    {
+        var runner = _runner;
+        if (runner is null)
+        {
+            return;
+        }
+
+        // Events are bound once per runner instance. A new runner (construction or post-swap) needs
+        // fresh forwarding handlers; old runners are discarded so their handlers go with them.
+        runner.OnStateChanged += ForwardStateChanged;
+        runner.OnLeafAbort += ForwardLeafAbort;
+    }
+
+    private void ForwardStateChanged(object? sender, Behavior.StateChangedEventArgs e) =>
+        OnStateChanged?.Invoke(this, e);
+
+    private void ForwardLeafAbort(string leaf) => OnLeafAbort?.Invoke(leaf);
+
+    private LeafTable BuildLeafTable()
+    {
+        var table = new LeafTable();
+        if (this is ILeafProvider provider)
+        {
+            provider.BindLeaves(table);
+        }
+
+        return table;
+    }
+
+    private void ValidateContract(BehaviorGraphAsset asset, LeafTable table)
+    {
+        // The generated per-class LeafCatalog is a static member and therefore not reachable
+        // polymorphically without reflection; validating the asset's required leaves against the
+        // leaves actually bound into the table is the AOT-safe, equivalent check at bind time.
+        List<LeafRequirement>? missing = null;
+        foreach (var requirement in asset.RequiredLeaves)
+        {
+            if (!table.Contains(requirement.Name, requirement.Kind))
+            {
+                (missing ??= new List<LeafRequirement>()).Add(requirement);
+            }
+        }
+
+        if (missing is not null)
+        {
+            throw new BehaviorContractException(GetType(), asset, missing);
+        }
+    }
+
+    private static BehaviorGraphAsset LoadAsset(AssetRef<BehaviorGraphAsset> graph)
+    {
+        if (graph.IsEmpty)
+        {
+            throw new InvalidOperationException("No behavior graph is assigned.");
+        }
+
+        using var handle = Assets.Load(graph);
+        if (!handle.IsLoaded)
+        {
+            throw new InvalidOperationException(
+                handle.Error ?? $"Behavior graph asset '{graph}' could not be loaded.");
+        }
+
+        return handle.Asset;
+    }
+
+    private BehaviorRunner RequireRunner() =>
+        _runner ?? throw new InvalidOperationException(
+            $"AgentBrain '{GetType().Name}' has no active behavior graph.");
+
+    private readonly struct PendingSwap
+    {
+        public PendingSwap(
+            AssetRef<BehaviorGraphAsset> @ref,
+            BehaviorGraphAsset asset,
+            LeafTable table,
+            bool preserveState)
+        {
+            Ref = @ref;
+            Asset = asset;
+            Table = table;
+            PreserveState = preserveState;
+        }
+
+        public AssetRef<BehaviorGraphAsset> Ref { get; }
+
+        public BehaviorGraphAsset Asset { get; }
+
+        public LeafTable Table { get; }
+
+        public bool PreserveState { get; }
+    }
+}
+
+/// <summary>Provides data for the <see cref="AgentBrain.OnGraphChanged"/> event.</summary>
+public sealed class GraphChangedEventArgs : EventArgs
+{
+    /// <summary>Initializes a new instance of the <see cref="GraphChangedEventArgs"/> class.</summary>
+    /// <param name="previousAsset">The graph asset that was previously active, or <see langword="null"/>.</param>
+    /// <param name="newAsset">The graph asset now driving the brain.</param>
+    public GraphChangedEventArgs(BehaviorGraphAsset? previousAsset, BehaviorGraphAsset newAsset)
+    {
+        PreviousAsset = previousAsset;
+        NewAsset = newAsset;
+    }
+
+    /// <summary>Gets the graph asset that was previously active, or <see langword="null"/>.</summary>
+    public BehaviorGraphAsset? PreviousAsset { get; }
+
+    /// <summary>Gets the graph asset now driving the brain.</summary>
+    public BehaviorGraphAsset NewAsset { get; }
+}
+
+/// <summary>
+/// Thrown when a <see cref="BehaviorGraphAsset"/> assigned to an <see cref="AgentBrain"/> references
+/// leaves the brain does not define. The exception message names every missing leaf.
+/// </summary>
+public sealed class BehaviorContractException : InvalidOperationException
+{
+    /// <summary>Initializes a new instance of the <see cref="BehaviorContractException"/> class.</summary>
+    /// <param name="brainType">The brain type that is missing leaves.</param>
+    /// <param name="asset">The offending graph asset.</param>
+    /// <param name="missingLeaves">The leaf names referenced by the asset but not bound by the brain.</param>
+    public BehaviorContractException(Type brainType, BehaviorGraphAsset asset, IReadOnlyList<LeafRequirement> missingLeaves)
+        : base(BuildMessage(brainType, asset, missingLeaves))
+    {
+        BrainType = brainType;
+        Asset = asset;
+        MissingLeaves = missingLeaves;
+    }
+
+    /// <summary>Gets the brain type that is missing leaves.</summary>
+    public Type BrainType { get; }
+
+    /// <summary>Gets the offending graph asset.</summary>
+    public BehaviorGraphAsset Asset { get; }
+
+    /// <summary>Gets the leaves referenced by the asset but not bound by the brain with the required kind.</summary>
+    public IReadOnlyList<LeafRequirement> MissingLeaves { get; }
+
+    private static string BuildMessage(Type brainType, BehaviorGraphAsset asset, IReadOnlyList<LeafRequirement> missingLeaves)
+    {
+        var names = string.Join(", ", missingLeaves.Select(static leaf => $"{leaf.Kind} '{leaf.Name}'"));
+        var target = asset.TargetBrain is { Length: > 0 } authored
+            ? $" (authored for '{authored}')"
+            : string.Empty;
+        return $"Behavior graph{target} references leaves not defined by brain '{brainType.FullName}': {names}. " +
+            "Declare matching [Condition]/[Task]/[Action] methods, or assign a graph that matches this brain.";
+    }
+}

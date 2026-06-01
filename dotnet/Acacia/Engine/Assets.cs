@@ -22,6 +22,7 @@ public static class Assets
         RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
         RegisterAssetServerAsset<AnimationClip2D>("AnimationClip2D", static (id, handle) => new AnimationClip2D(id, handle));
         RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");
+        RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");
     }
 
     private static class AssetSlot<T> where T : Asset

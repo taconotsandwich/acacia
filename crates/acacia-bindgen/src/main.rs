@@ -18,13 +18,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let audio_bus_class =
         get_arg(&args, "--audio-bus-class").unwrap_or_else(|| "ProjectAudioBuses".to_string());
 
-    let sm_input_dir = get_arg(&args, "--state-machine-input-dir").map(PathBuf::from);
-    let sm_out = get_arg(&args, "--state-machine-out").map(PathBuf::from);
-    let sm_namespace =
-        get_arg(&args, "--state-machine-namespace").unwrap_or_else(|| "Acacia.Game".to_string());
-    let sm_class_suffix =
-        get_arg(&args, "--state-machine-class-suffix").unwrap_or_else(|| "SM".to_string());
-
     let requires_api_model = rust_out.is_some() || csharp_out.is_some() || header_out.is_some();
     let model = if requires_api_model {
         match acacia_bindgen::loader::ApiModel::load_dir(&api_dir) {
@@ -143,33 +136,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "--audio-bus-config requires --audio-bus-csharp-out, --csharp-out, or --audio-bus-next-id",
             )
             .into());
-        }
-    }
-
-    if let Some(input_dir) = &sm_input_dir {
-        let out_dir = sm_out.as_ref().ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "--state-machine-input-dir requires --state-machine-out",
-            )
-        })?;
-
-        let units =
-            match acacia_bindgen::state_machine_loader::load_dir(input_dir, &sm_class_suffix) {
-                Ok(u) => u,
-                Err(e) => {
-                    eprintln!("State machine load error: {}", e);
-                    std::process::exit(1);
-                }
-            };
-
-        std::fs::create_dir_all(out_dir)?;
-        for (file_name, source) in
-            acacia_bindgen::emit_state_machine::emit_units(&units, &sm_namespace)
-        {
-            let path = out_dir.join(&file_name);
-            std::fs::write(&path, source)?;
-            eprintln!("Wrote {}", path.display());
         }
     }
 

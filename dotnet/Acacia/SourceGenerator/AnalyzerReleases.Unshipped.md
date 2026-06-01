@@ -15,3 +15,6 @@ ACACIA101 | Acacia.Networking | Error | Unsupported [NetMessage] field type
 ACACIA102 | Acacia.Networking | Error | [ServerRpc] / [ClientRpc] methods must return void
 ACACIA103 | Acacia.Networking | Warning | [ServerOnly] / [ClientOnly] requires AcaciaScript
 ACACIA104 | Acacia.Networking | Error | Unsupported [ServerRpc] / [ClientRpc] parameter type
+ACACIA201 | Acacia.Behavior | Error | Behavior leaf method has an invalid signature
+ACACIA202 | Acacia.Behavior | Error | Duplicate behavior leaf name
+ACACIA203 | Acacia.Behavior | Error | Behavior leaf class must be partial
