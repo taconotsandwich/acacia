@@ -33,7 +33,7 @@
 
 use acacia_core::AssetId;
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
@@ -293,7 +293,7 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<Parent>("Parent");
     world.register_component::<Camera>("Camera");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let settings = RenderTargetSettings::default();
     let mut render_resources =
@@ -398,7 +398,7 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
     let centre = opts.tile_world_size * 0.5;
     world.add_component(
         camera_entity,
-        GlobalTransform {
+        GlobalTransform3D {
             position: Vec3::new(centre, opts.tile_world_size, centre),
             rotation: glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
             scale: Vec3::ONE,

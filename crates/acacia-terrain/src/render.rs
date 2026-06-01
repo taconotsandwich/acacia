@@ -855,7 +855,7 @@ mod tests {
     use crate::view_buffer::prepare_terrain_view_uniform_system;
     use acacia_core::AssetId;
     use acacia_ecs::hierarchy::Parent;
-    use acacia_ecs::GlobalTransform;
+    use acacia_ecs::GlobalTransform3D;
     use acacia_ecs::World;
     use acacia_gpu::{
         BindGroupStore, BufferStore, PipelineCache, SamplerCache, TextureDescriptor, TexturePool,
@@ -1054,7 +1054,7 @@ mod tests {
         world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
         world.register_component::<Parent>("Parent");
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let settings = RenderTargetSettings::default();
         let mut render_resources = TerrainRenderResources::from_device(
@@ -1161,7 +1161,7 @@ mod tests {
         );
         world.add_component(
             camera_entity,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: glam::Vec3::new(32.0, 64.0, 32.0),
                 rotation: glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
                 scale: glam::Vec3::ONE,

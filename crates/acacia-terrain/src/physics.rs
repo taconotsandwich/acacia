@@ -41,7 +41,7 @@
 //! `all_holes_produces_all_sentinel_heights_without_panic` test.
 
 use acacia_core::Entity;
-use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::Component;
 use acacia_physics::{Collider, ColliderProps, Layers, PhysicsMaterial};
@@ -262,7 +262,7 @@ struct ColliderAction {
 enum ColliderActionKind {
     /// New collider plus the tile's world-space XZ origin (the
     /// `(0, 0)` corner of its heightfield), used to position the
-    /// `LocalTransform` so Rapier sees the tile at the right
+    /// `LocalTransform3D` so Rapier sees the tile at the right
     /// world location. Without the transform every tile collider
     /// would sit at world origin — fine for a 1-tile terrain, broken
     /// for anything else.
@@ -278,7 +278,7 @@ enum ColliderActionKind {
     /// Re-decode the heightmap and overwrite the existing
     /// [`Collider`] in place. Emitted when the upload system has
     /// just cleared a `dirty_region` on an `Active` tile (i.e. an
-    /// authoring stroke ended). The `LocalTransform`,
+    /// authoring stroke ended). The `LocalTransform3D`,
     /// [`ColliderProps`], [`Layers`], and [`TerrainCollider`]
     /// marker are left untouched so other systems observing the
     /// tile do not see a transient teardown.
@@ -402,7 +402,7 @@ fn build_collider_for_tile(
     let (props, layers) = create_terrain_physics_props(&terrain_data);
     // Position the tile entity at its world-space `(0, 0)` corner
     // plus the parent terrain's `world_origin_xz`. Rapier's
-    // `HeightField` is sized to one tile, so this LocalTransform
+    // `HeightField` is sized to one tile, so this LocalTransform3D
     // is what places it correctly in the physics world.
     let origin = tile_collider_origin(tile.coord, tile_world_size, world_origin);
     Some((collider, origin, props, layers))
@@ -430,7 +430,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             world.add_component(action.entity, layers);
             world.add_component(
                 action.entity,
-                LocalTransform {
+                LocalTransform3D {
                     position: origin,
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -452,7 +452,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             // existing component of the same type, so in-flight
             // physics queries observe either the pre-edit or the
             // post-edit collider — never a partially-initialised
-            // shape. ColliderProps / Layers / LocalTransform /
+            // shape. ColliderProps / Layers / LocalTransform3D /
             // TerrainCollider marker are reused as-is (none of
             // them change on an edit).
             world.add_component(action.entity, collider);
@@ -477,7 +477,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             let _ = world.remove_component::<ColliderProps>(action.entity);
             let _ = world.remove_component::<Layers>(action.entity);
             let _ = world.remove_component::<TerrainCollider>(action.entity);
-            // LocalTransform stays — it's a generic position
+            // LocalTransform3D stays — it's a generic position
             // component the scene system may have wired elsewhere.
             // Removing it would risk breaking tile entities that
             // serve other purposes after they leave the Active
@@ -488,7 +488,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
 
 /// Convenience: world-space XZ origin (the `(0, 0)` corner) of a tile.
 /// The collider expects to be transformed by this position; the
-/// physics-sync system / node-tree system places a `LocalTransform`
+/// physics-sync system / node-tree system places a `LocalTransform3D`
 /// on the tile entity using this value.
 ///
 /// `world_origin_xz` is the parent terrain's
@@ -981,7 +981,7 @@ mod tests {
         world.register_component::<Collider>("Collider");
         world.register_component::<ColliderProps>("ColliderProps");
         world.register_component::<Layers>("Layers");
-        world.register_component::<LocalTransform>("LocalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
         world.register_component::<Parent>("Parent");
     }
 

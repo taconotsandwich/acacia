@@ -328,7 +328,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
             world.remove_parent(tile_entity);
         }
         // Despawn the tile entity. This drops every component
-        // (TerrainTile, TerrainCollider, Collider, LocalTransform,
+        // (TerrainTile, TerrainCollider, Collider, LocalTransform3D,
         // ...). When the parent was dead, its `Children` row was
         // dropped with it, so no extra hierarchy cleanup is needed.
         world.despawn(tile_entity);

@@ -81,7 +81,7 @@ fn register_components(world: &mut World) {
     world.register_component::<Collider>("Collider");
     world.register_component::<ColliderProps>("ColliderProps");
     world.register_component::<Layers>("Layers");
-    world.register_component::<acacia_ecs::transform::LocalTransform>("LocalTransform");
+    world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
 }

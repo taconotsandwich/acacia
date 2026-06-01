@@ -12,7 +12,7 @@
 //! Mirrors `acacia_material::systems::active_camera_settings` and
 //! [`crate::plugin::TerrainPlugin`]'s streaming-camera adapter: pick
 //! the highest-priority enabled `Base` camera carrying both
-//! [`acacia_render::camera::Camera`] and `GlobalTransform`. When no
+//! [`acacia_render::camera::Camera`] and `GlobalTransform3D`. When no
 //! such camera exists the system writes a zeroed `ViewUniform` so
 //! the bind group stays bound and the draw closure short-circuits
 //! cleanly (degenerate transform == no visible draws).
@@ -24,7 +24,7 @@
 //! pass executes. Registered by
 //! [`crate::render_plugin::TerrainRenderPlugin`].
 
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::camera::{Camera, CameraRenderType, Frustum};
 use bytemuck::Zeroable;
@@ -67,7 +67,7 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
 /// as before frustum culling was wired in.
 pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
     let mut best: Option<(i32, Frustum)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled || camera.render_type != CameraRenderType::Base {
             return;
         }
@@ -88,7 +88,7 @@ pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
 /// fallback in [`crate::plugin::TerrainPlugin`].
 pub fn active_camera_world_position(world: &World) -> Vec3 {
     let mut best: Option<(i32, Vec3)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled || camera.render_type != CameraRenderType::Base {
             return;
         }
@@ -155,7 +155,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
 /// unspecified.
 fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
     let mut best: Option<(i32, Mat4, Vec3)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled || camera.render_type != CameraRenderType::Base {
             return;
         }
@@ -202,7 +202,7 @@ mod tests {
 
     fn register_components(world: &mut World) {
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     }
 
     #[test]
@@ -219,7 +219,7 @@ mod tests {
         let mut cam = perspective_camera(0);
         cam.enabled = false;
         world.add_component(e, cam);
-        world.add_component(e, GlobalTransform::default());
+        world.add_component(e, GlobalTransform3D::default());
         assert!(active_camera_view_uniform(&world).is_none());
     }
 
@@ -231,7 +231,7 @@ mod tests {
         let mut cam = perspective_camera(0);
         cam.render_type = CameraRenderType::Overlay;
         world.add_component(e, cam);
-        world.add_component(e, GlobalTransform::default());
+        world.add_component(e, GlobalTransform3D::default());
         assert!(active_camera_view_uniform(&world).is_none());
     }
 
@@ -244,7 +244,7 @@ mod tests {
         world.add_component(low_priority, perspective_camera(0));
         world.add_component(
             low_priority,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(1.0, 2.0, 3.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -255,7 +255,7 @@ mod tests {
         world.add_component(high_priority, perspective_camera(10));
         world.add_component(
             high_priority,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(100.0, 200.0, 300.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -274,7 +274,7 @@ mod tests {
         register_components(&mut world);
         let e = world.spawn();
         world.add_component(e, perspective_camera(0));
-        world.add_component(e, GlobalTransform::default());
+        world.add_component(e, GlobalTransform3D::default());
         let uniform = active_camera_view_uniform(&world).unwrap();
         assert_eq!(uniform.camera_world[3], 1.0);
     }
@@ -285,7 +285,7 @@ mod tests {
         register_components(&mut world);
         let e = world.spawn();
         let cam = perspective_camera(0);
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             position: Vec3::new(10.0, 5.0, -3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -305,7 +305,7 @@ mod tests {
         // without panicking, even with a spawned camera.
         let e = world.spawn();
         world.add_component(e, perspective_camera(0));
-        world.add_component(e, GlobalTransform::default());
+        world.add_component(e, GlobalTransform3D::default());
         prepare_terrain_view_uniform_system(&mut world);
     }
 
@@ -322,7 +322,7 @@ mod tests {
         register_components(&mut world);
         let e = world.spawn();
         world.add_component(e, perspective_camera(0));
-        world.add_component(e, GlobalTransform::default());
+        world.add_component(e, GlobalTransform3D::default());
         let frustum = active_camera_frustum(&world).expect("frustum");
         // The 6 planes should be normalised / non-zero.
         for plane in &frustum.planes {

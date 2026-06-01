@@ -10,7 +10,7 @@
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics::{Collider, ColliderProps, Layers};
@@ -29,7 +29,7 @@ fn register_components(world: &mut World) {
     world.register_component::<ColliderProps>("ColliderProps");
     world.register_component::<Layers>("Layers");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
-    world.register_component::<LocalTransform>("LocalTransform");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
 }
