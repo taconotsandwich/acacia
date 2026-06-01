@@ -226,7 +226,6 @@ internal static class BrainTestHarness
         var brain = new T
         {
             Entity = new EntityRef(entity),
-            Transform = new Transform(entity),
         };
         ManagedComponentStore.Track(brain);
 
@@ -503,12 +502,10 @@ public class AgentBrainIndependenceTests
         var enemy = new EnemyBrain
         {
             Entity = new EntityRef(entity),
-            Transform = new Transform(entity),
         };
         var patrol = new PatrolBrain
         {
             Entity = new EntityRef(entity),
-            Transform = new Transform(entity),
         };
         ManagedComponentStore.Track(enemy);
         ManagedComponentStore.Track(patrol);
@@ -582,7 +579,6 @@ public class AgentBrainValidatorTests
         var brain = new EnemyBrain
         {
             Entity = new EntityRef(entity),
-            Transform = new Transform(entity),
         };
         ManagedComponentStore.Track(brain);
 

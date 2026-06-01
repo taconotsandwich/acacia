@@ -28,7 +28,7 @@ public class VirtualCameraRegistryTests
         return new VirtualCamera
         {
             Entity = new EntityRef(entity),
-            Transform = new Transform(entity),
+            Transform3D = Transform3D.For(entity),
             Priority = priority,
         };
     }

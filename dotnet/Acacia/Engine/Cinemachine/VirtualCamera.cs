@@ -10,7 +10,7 @@ namespace Acacia.Engine.Cinemachine;
 /// blends between them.
 /// <para>
 /// For Commit 2 the evaluation is a straight passthrough: the world pose comes from
-/// this entity's <see cref="Component.Transform"/> and the lens from the inspector
+/// this entity's <see cref="Component3D.Transform3D"/> and the lens from the inspector
 /// fields. The Body/Aim/Noise pipeline arrives in later commits.
 /// </para>
 /// <para>
@@ -19,7 +19,7 @@ namespace Acacia.Engine.Cinemachine;
 /// candidates without scanning the world.
 /// </para>
 /// </summary>
-public sealed partial class VirtualCamera : AcaciaScript, IOnEnable, IOnDisable
+public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisable
 {
     private static readonly List<VirtualCamera> s_all = new();
     private static readonly object s_lock = new();
@@ -91,10 +91,10 @@ public sealed partial class VirtualCamera : AcaciaScript, IOnEnable, IOnDisable
         Vector3 position = Vector3.Zero;
         Quaternion rotation = Quaternion.Identity;
 
-        if (Transform is not null)
+        if (Transform3D is not null)
         {
-            position = Transform.WorldPosition;
-            rotation = Transform.WorldRotation;
+            position = Transform3D.WorldPosition;
+            rotation = Transform3D.WorldRotation;
         }
 
         return new CameraState

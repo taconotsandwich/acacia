@@ -139,11 +139,10 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
 
     private static void WriteToCamera(EntityRef cameraEntity, in CameraState state)
     {
-        var transform = new Transform(cameraEntity.Inner);
-        transform.SetLocalTransform(state.Position, state.Rotation, Vector3.One);
-
         if (cameraEntity.Node?.TryGet<Camera>(out var camera) == true && camera is not null)
         {
+            camera.Transform3D.SetLocalTransform(state.Position, state.Rotation, Vector3.One);
+
             // CameraState.FieldOfView is in degrees; the Camera component's Fov is in
             // radians.
             camera.Fov = state.FieldOfView * (MathF.PI / 180f);
