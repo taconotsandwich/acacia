@@ -1924,14 +1924,6 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform);
 
-    /// <summary>Instantiate a node asset at the given 3D transform with a binary node override stream.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern Entity acacia_node_asset_instantiate_with_overrides(ulong handle, FfiTransform3D transform, IntPtr overrides_ptr, int overrides_len);
-
-    /// <summary>Validate a binary node override stream against a loaded node asset and return diagnostics JSON.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int acacia_node_asset_validate_overrides(ulong handle, IntPtr overrides_ptr, int overrides_len, IntPtr out_ptr, int out_len);
-
     /// <summary>Load persisted options for a generated options type.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_options_load(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);

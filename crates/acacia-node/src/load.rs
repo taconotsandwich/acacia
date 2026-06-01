@@ -18,7 +18,7 @@ use crate::file::{
     decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
     NodeFile, Transform2DData, Transform3DData,
 };
-use crate::instance::{NodeInstance, NodeInstanceSource, NodeOverrideSet};
+use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
@@ -511,16 +511,11 @@ pub fn load_node(
                     return Err(err);
                 }
             };
-            let overrides = match node.overrides.as_ref() {
-                Some(overrides) => NodeOverrideSet::from_table(overrides)?,
-                None => NodeOverrideSet::new(),
-            };
             world.register_component::<NodeInstance>("NodeInstance");
             world.add_component(
                 entity,
                 NodeInstance {
                     source_path: instance_path.clone(),
-                    overrides,
                 },
             );
         }

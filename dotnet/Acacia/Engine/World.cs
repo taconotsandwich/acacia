@@ -40,17 +40,6 @@ public static class World
         return loaded.Asset.Spawn(options);
     }
 
-    /// <summary>Spawn a node asset with node overrides into the current world.</summary>
-    public static Node Spawn(
-        AssetRef<NodeAsset> asset,
-        NodeOverrideSet overrides,
-        SpawnOptions options = default)
-    {
-        ArgumentNullException.ThrowIfNull(overrides);
-        using var loaded = Assets.Load(asset);
-        return loaded.Asset.Spawn(overrides, options);
-    }
-
     /// <summary>Spawn a node asset on a later engine tick and return the spawned root.</summary>
     public static AcaciaAwaitable<Node> SpawnAsync(
         AssetRef<NodeAsset> asset,
@@ -64,37 +53,11 @@ public static class World
         return new AcaciaAwaitable<Node>(continuation);
     }
 
-    /// <summary>Spawn a node asset with node overrides on a later engine tick.</summary>
-    public static AcaciaAwaitable<Node> SpawnAsync(
-        AssetRef<NodeAsset> asset,
-        NodeOverrideSet overrides,
-        SpawnOptions options = default,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(overrides);
-        options.Parent?.EnsureAlive();
-
-        var continuation = new DeferredValueContinuation<Node>(() => Spawn(asset, overrides, options));
-        ContinuationScheduler.Add(continuation.CreatePending(ct));
-        return new AcaciaAwaitable<Node>(continuation);
-    }
-
     /// <summary>Spawn a preloaded node asset into the current world.</summary>
     public static Node Spawn(NodeAsset asset, SpawnOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(asset);
         return asset.Spawn(options);
-    }
-
-    /// <summary>Spawn a preloaded node asset with node overrides into the current world.</summary>
-    public static Node Spawn(
-        NodeAsset asset,
-        NodeOverrideSet overrides,
-        SpawnOptions options = default)
-    {
-        ArgumentNullException.ThrowIfNull(asset);
-        ArgumentNullException.ThrowIfNull(overrides);
-        return asset.Spawn(overrides, options);
     }
 
     /// <summary>Spawn a preloaded node asset on a later engine tick and return the spawned root.</summary>
@@ -105,18 +68,6 @@ public static class World
     {
         ArgumentNullException.ThrowIfNull(asset);
         return asset.SpawnAsync(options, ct);
-    }
-
-    /// <summary>Spawn a preloaded node asset with node overrides on a later engine tick.</summary>
-    public static AcaciaAwaitable<Node> SpawnAsync(
-        NodeAsset asset,
-        NodeOverrideSet overrides,
-        SpawnOptions options = default,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(asset);
-        ArgumentNullException.ThrowIfNull(overrides);
-        return asset.SpawnAsync(overrides, options, ct);
     }
 
     /// <summary>Resolve a live node by stable id.</summary>

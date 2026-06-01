@@ -7,21 +7,6 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class Transform3D : Component3D
 {
-    public static class Fields
-    {
-        private const string ComponentName = "Transform3D";
-        private const string ComponentKey = "acacia.core.Transform3D";
-
-        public static readonly NodeOverrideField<System.Numerics.Vector3> Position =
-            NodeOverrideField.Vector3(ComponentName, "position", ComponentKey);
-
-        public static readonly NodeOverrideField<System.Numerics.Quaternion> Rotation =
-            NodeOverrideField.Quaternion(ComponentName, "rotation", ComponentKey);
-
-        public static readonly NodeOverrideField<System.Numerics.Vector3> Scale =
-            NodeOverrideField.Vector3(ComponentName, "scale", ComponentKey);
-    }
-
     internal readonly Entity _entity;
 
     internal Transform3D(Entity entity)

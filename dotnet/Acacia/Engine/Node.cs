@@ -185,18 +185,6 @@ public sealed class Node : IEquatable<Node>
         return World.Spawn(asset, childOptions);
     }
 
-    /// <summary>Spawn a node asset with node overrides as a child of this node.</summary>
-    public Node SpawnChild(
-        AssetRef<NodeAsset> asset,
-        NodeOverrideSet overrides,
-        SpawnOptions options = default)
-    {
-        EnsureAlive();
-        ArgumentNullException.ThrowIfNull(overrides);
-        var childOptions = options with { Parent = this };
-        return World.Spawn(asset, overrides, childOptions);
-    }
-
     /// <summary>Spawn a node asset as a child on a later engine tick.</summary>
     public AcaciaAwaitable<Node> SpawnChildAsync(
         AssetRef<NodeAsset> asset,
@@ -206,19 +194,6 @@ public sealed class Node : IEquatable<Node>
         EnsureAlive();
         var childOptions = options with { Parent = this };
         return World.SpawnAsync(asset, childOptions, ct);
-    }
-
-    /// <summary>Spawn a node asset with node overrides as a child on a later engine tick.</summary>
-    public AcaciaAwaitable<Node> SpawnChildAsync(
-        AssetRef<NodeAsset> asset,
-        NodeOverrideSet overrides,
-        SpawnOptions options = default,
-        CancellationToken ct = default)
-    {
-        EnsureAlive();
-        ArgumentNullException.ThrowIfNull(overrides);
-        var childOptions = options with { Parent = this };
-        return World.SpawnAsync(asset, overrides, childOptions, ct);
     }
 
     /// <summary>Deep-clone this live subtree, including runtime state.</summary>

@@ -538,26 +538,4 @@ partial class AssetSpawner : AcaciaScript
         Assert.Contains("assetRef", generated);
     }
 
-    [Fact]
-    public void GeneratedScriptOverrideFields_UseScriptOwnedFieldTokens()
-    {
-        string source = FieldStubs + @"
-namespace Game
-{
-partial class AssetSpawner : AcaciaScript
-{
-    [SerializeField] private AssetRef<NodeAsset> _prefab;
-    public float Speed;
-}
-}
-";
-        string? generated = RunGeneratorAndGetSource(source, "GeneratedScriptOverrideFields.g.cs");
-        Assert.NotNull(generated);
-        Assert.Contains("namespace Game", generated);
-        Assert.Contains("partial class AssetSpawner", generated);
-        Assert.Contains("public static class Fields", generated);
-        Assert.Contains("private const string ComponentKey = \"script://GameAssembly/Game.AssetSpawner\";", generated);
-        Assert.Contains("NodeOverrideField.AssetRef<global::Acacia.Engine.NodeAsset>(ComponentName, \"_prefab\", ComponentKey)", generated);
-        Assert.Contains("NodeOverrideField.Float(ComponentName, \"Speed\", ComponentKey)", generated);
-    }
 }

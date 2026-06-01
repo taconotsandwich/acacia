@@ -2,27 +2,6 @@ namespace Acacia.Engine;
 
 public sealed partial class MeshRenderer3D : Renderer3D
 {
-    public static class Fields
-    {
-        private const string ComponentName = "MeshRenderer3D";
-        private const string ComponentKey = "acacia.render.MeshRenderer3D";
-
-        public static readonly NodeOverrideField<Material> Material =
-            NodeOverrideField.Material(ComponentName, "Material", ComponentKey);
-
-        public static readonly NodeOverrideField<bool> Enabled =
-            NodeOverrideField.Bool(ComponentName, "Enabled", ComponentKey);
-
-        public static readonly NodeOverrideField<byte> SortLayer =
-            NodeOverrideField.Byte(ComponentName, "SortLayer", ComponentKey);
-
-        public static readonly NodeOverrideField<ushort> SortOrder =
-            NodeOverrideField.UInt16(ComponentName, "SortOrder", ComponentKey);
-
-        public static readonly NodeOverrideField<bool> CastsShadows =
-            NodeOverrideField.Bool(ComponentName, "CastsShadows", ComponentKey);
-    }
-
     internal MeshRenderer3D(EntityRef entity) : base(entity) { }
 
     public override bool Enabled

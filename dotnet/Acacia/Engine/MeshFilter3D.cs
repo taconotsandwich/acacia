@@ -3,15 +3,6 @@ namespace Acacia.Engine;
 /// <summary>References the mesh rendered by a <see cref="MeshRenderer3D"/>.</summary>
 public sealed partial class MeshFilter3D : Component3D
 {
-    public static class Fields
-    {
-        private const string ComponentName = "MeshFilter3D";
-        private const string ComponentKey = "acacia.render.MeshFilter3D";
-
-        public static readonly NodeOverrideField<AssetRef<MeshAsset>> Mesh =
-            NodeOverrideField.AssetRef<MeshAsset>(ComponentName, "Mesh", ComponentKey);
-    }
-
     internal MeshFilter3D(EntityRef entity)
     {
         Entity = entity;

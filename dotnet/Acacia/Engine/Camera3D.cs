@@ -48,63 +48,6 @@ public readonly record struct CameraViewport(float X, float Y, float Width, floa
 
 public sealed partial class Camera3D : Component3D
 {
-    public static class Fields
-    {
-        private const string ComponentName = "Camera3D";
-        private const string ComponentKey = "acacia.render.Camera3D";
-
-        public static readonly NodeOverrideField<ProjectionType> Projection =
-            NodeOverrideField.Enum<ProjectionType>(ComponentName, "ProjectionType", ComponentKey);
-
-        public static readonly NodeOverrideField<float> FovDegrees =
-            NodeOverrideField.Float(ComponentName, "Fov", ComponentKey);
-
-        public static readonly NodeOverrideField<float> Near =
-            NodeOverrideField.Float(ComponentName, "Near", ComponentKey);
-
-        public static readonly NodeOverrideField<float> Far =
-            NodeOverrideField.Float(ComponentName, "Far", ComponentKey);
-
-        public static readonly NodeOverrideField<bool> Enabled =
-            NodeOverrideField.Bool(ComponentName, "Enabled", ComponentKey);
-
-        public static readonly NodeOverrideField<int> Priority =
-            NodeOverrideField.Int32(ComponentName, "Priority", ComponentKey);
-
-        public static readonly NodeOverrideField<CameraClearMode> ClearMode =
-            NodeOverrideField.Enum<CameraClearMode>(ComponentName, "ClearMode", ComponentKey);
-
-        public static readonly NodeOverrideField<CameraRenderType> RenderType =
-            NodeOverrideField.Enum<CameraRenderType>(ComponentName, "RenderType", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ClearColorR =
-            NodeOverrideField.Float(ComponentName, "ClearColorR", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ClearColorG =
-            NodeOverrideField.Float(ComponentName, "ClearColorG", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ClearColorB =
-            NodeOverrideField.Float(ComponentName, "ClearColorB", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ClearColorA =
-            NodeOverrideField.Float(ComponentName, "ClearColorA", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ViewportX =
-            NodeOverrideField.Float(ComponentName, "ViewportX", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ViewportY =
-            NodeOverrideField.Float(ComponentName, "ViewportY", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ViewportWidth =
-            NodeOverrideField.Float(ComponentName, "ViewportWidth", ComponentKey);
-
-        public static readonly NodeOverrideField<float> ViewportHeight =
-            NodeOverrideField.Float(ComponentName, "ViewportHeight", ComponentKey);
-
-        public static readonly NodeOverrideField<uint> CullingMask =
-            NodeOverrideField.UInt32(ComponentName, "CullingMask", ComponentKey);
-    }
-
     internal Camera3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     private static FfiCamera3D DefaultCameraData => new()
