@@ -2,7 +2,7 @@
 //!
 //! Where slice 1's `production_gpu_driven_equivalence` hand-builds the batch
 //! inputs and the draw list, THIS test drives the **live production path**: a
-//! real ECS `World` with real `MeshFilter` / `MeshRenderer` / `GlobalTransform`
+//! real ECS `World` with real `MeshFilter` / `MeshRenderer` / `GlobalTransform3D`
 //! components and a real `Camera`, the real `UnlitPlugin` schedule
 //! (`collect_draw_lists` + `extract_instance_buffer` + the new
 //! `build_gpu_driven_unlit_batches` producer), and the real `RenderPipeline`
@@ -36,7 +36,7 @@
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform;
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, Tex2DRegistry,
     TextureDescriptor, TextureHandle, TexturePool, TextureStore,
@@ -342,7 +342,7 @@ fn render_scene(
     // RenderGraphPlugin registers Camera / MeshFilter / MeshRenderer; the core
     // transform is not auto-registered, so do it before spawning.
     app.world
-        .register_component::<GlobalTransform>("GlobalTransform");
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     // Two meshes (small + large quad). Materials come from the caller's specs:
     // each carries its own albedo plus the group-3 uniform fields that decide
@@ -396,7 +396,7 @@ fn render_scene(
     );
     app.world.add_component(
         camera_entity,
-        GlobalTransform {
+        GlobalTransform3D {
             position: cam_pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -426,7 +426,7 @@ fn render_scene(
         );
         app.world.add_component(
             entity,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: item.position,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,

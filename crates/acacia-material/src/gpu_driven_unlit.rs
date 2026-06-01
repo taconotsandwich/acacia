@@ -56,7 +56,7 @@
 //! legacy unlit draw list. With nothing eligible the builder returns `None` and
 //! the caller runs the pure legacy path.
 
-use acacia_ecs::{GlobalTransform, Resource, World};
+use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{
     BindGroupHandle, BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore,
 };
@@ -824,7 +824,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
         any_unlit = true;
 
         let eligible = || -> Option<UnlitBatchInput> {
-            let transform = world.get_component::<GlobalTransform>(entity)?;
+            let transform = world.get_component::<GlobalTransform3D>(entity)?;
             let mesh_filter = world.get_component::<MeshFilter>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.

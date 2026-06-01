@@ -28,7 +28,7 @@
 
 use std::sync::OnceLock;
 
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
@@ -440,7 +440,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
         enabled: true,
         ..Default::default()
     };
-    let cam_transform = GlobalTransform {
+    let cam_transform = GlobalTransform3D {
         position: cam_pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -477,7 +477,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
     // BindlessTextures registry + BindlessDraw flag).
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let camera_entity = world.spawn();
     world.add_component(camera_entity, cam.clone());
     world.add_component(camera_entity, cam_transform);

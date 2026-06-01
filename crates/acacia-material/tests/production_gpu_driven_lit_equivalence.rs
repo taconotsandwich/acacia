@@ -34,7 +34,7 @@
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform;
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, Tex2DRegistry,
     TextureDescriptor, TextureHandle, TexturePool, TextureStore,
@@ -355,7 +355,7 @@ fn render_scene(
     app.add_plugin(acacia_material::UnlitPlugin);
     app.add_plugin(acacia_material::LitPlugin);
     app.world
-        .register_component::<GlobalTransform>("GlobalTransform");
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let mesh_handles = [facing_quad_handle(0.30), facing_quad_handle(0.55)];
     let material_ids: Vec<MaterialId> = materials
@@ -420,7 +420,7 @@ fn render_scene(
     );
     app.world.add_component(
         camera_entity,
-        GlobalTransform {
+        GlobalTransform3D {
             position: cam_pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -450,7 +450,7 @@ fn render_scene(
                 );
                 app.world.add_component(
                     entity,
-                    GlobalTransform {
+                    GlobalTransform3D {
                         position: Vec3::ZERO,
                         rotation,
                         scale: Vec3::ONE,
@@ -474,7 +474,7 @@ fn render_scene(
                 );
                 app.world.add_component(
                     entity,
-                    GlobalTransform {
+                    GlobalTransform3D {
                         position,
                         rotation: Quat::IDENTITY,
                         scale: Vec3::ONE,
@@ -507,7 +507,7 @@ fn render_scene(
         );
         app.world.add_component(
             entity,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: item.position,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,

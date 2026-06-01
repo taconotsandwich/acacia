@@ -38,7 +38,7 @@
 
 use std::sync::OnceLock;
 
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
@@ -473,7 +473,7 @@ fn render_scene(gpu: &'static GpuDevice, items: &[SceneItem], gpu_driven: bool) 
 
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let camera = Camera {
         projection: Projection::Perspective {
             fov_y,
@@ -485,7 +485,7 @@ fn render_scene(gpu: &'static GpuDevice, items: &[SceneItem], gpu_driven: bool) 
         enabled: true,
         ..Default::default()
     };
-    let cam_transform = GlobalTransform {
+    let cam_transform = GlobalTransform3D {
         position: cam_pos,
         rotation: glam::Quat::IDENTITY,
         scale: Vec3::ONE,

@@ -46,7 +46,7 @@
 //! per-material `base_color` / `shininess` / tiling / offset / cutoff can only be
 //! reproduced byte-identically via the group-6 `MaterialParams`).
 
-use acacia_ecs::{GlobalTransform, Resource, World};
+use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupHandle, BufferStore, GpuDevice, TextureStore};
 use acacia_mesh::VertexFormat;
 use acacia_render::components::{MeshFilter, MeshRenderer};
@@ -514,7 +514,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
         any_lit = true;
 
         let eligible = || -> Option<UnlitBatchInput> {
-            let transform = world.get_component::<GlobalTransform>(entity)?;
+            let transform = world.get_component::<GlobalTransform3D>(entity)?;
             let mesh_filter = world.get_component::<MeshFilter>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.
