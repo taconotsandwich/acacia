@@ -274,6 +274,10 @@ impl EditorService {
         self.state.snapshot()
     }
 
+    pub fn component_manifest(&self) -> Option<&DescriptorManifest> {
+        self.state.component_manifest()
+    }
+
     pub fn jobs(&self) -> Vec<EditorJobSnapshot> {
         self.jobs.clone()
     }
@@ -589,6 +593,21 @@ impl EditorService {
         )
     }
 
+    pub fn clear_selection(&mut self) -> EditorCommandResult {
+        self.state.clear_selection();
+        EditorCommandResult::succeeded(
+            "Selection cleared.",
+            "editor",
+            vec![
+                EditorRefreshHint::Scene,
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
     pub fn refresh_assets(&mut self) -> EditorCommandResult {
         match project::refresh_project_assets(&mut self.state) {
             Ok(()) => EditorCommandResult::succeeded(
@@ -797,6 +816,22 @@ impl EditorService {
         }
     }
 
+    pub fn set_asset_labels(&mut self, asset_id: &str, labels: Vec<String>) -> EditorCommandResult {
+        match project::set_project_asset_labels(&mut self.state, asset_id, labels) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Updated labels for asset {asset_id}."),
+                "assets",
+                vec![
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => self.report_project_error("Asset label update failed", "assets", err),
+        }
+    }
+
     pub fn open_selected_asset(&mut self) -> EditorCommandResult {
         let snapshot = self.snapshot();
         if let Some(asset) = snapshot
@@ -900,6 +935,45 @@ impl EditorService {
         )
     }
 
+    pub fn create_scene_node_with_options(
+        &mut self,
+        name: Option<&str>,
+        parent_id: Option<&str>,
+        transform: Option<([f32; 3], [f32; 4], [f32; 3])>,
+    ) -> (EditorCommandResult, Option<String>) {
+        match self
+            .state
+            .create_scene_node_with_options(name, parent_id, transform)
+        {
+            Ok(node_id) => (
+                EditorCommandResult::succeeded(
+                    "Created scene node.",
+                    "hierarchy",
+                    vec![
+                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                ),
+                Some(node_id),
+            ),
+            Err(err) => {
+                let message = format!("Create node failed: {err}");
+                self.state.report_error(&message, "hierarchy");
+                (
+                    EditorCommandResult::failed(
+                        message,
+                        "hierarchy",
+                        EditorCommandErrorKind::State,
+                        vec![EditorRefreshHint::Console],
+                    ),
+                    None,
+                )
+            }
+        }
+    }
+
     pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
         self.state.duplicate_selected_node();
         EditorCommandResult::succeeded(
@@ -992,6 +1066,100 @@ impl EditorService {
         }
     }
 
+    pub fn reorder_node(&mut self, node_id: &str, sibling_index: i32) -> EditorCommandResult {
+        let before_nodes = self.snapshot().scene_nodes;
+        match self.state.reorder_node(node_id, sibling_index) {
+            Ok(()) => {
+                if self.snapshot().scene_nodes == before_nodes {
+                    return EditorCommandResult::no_op(
+                        format!("Node {node_id} already has that sibling index."),
+                        "hierarchy",
+                        vec![EditorRefreshHint::Console],
+                    );
+                }
+                EditorCommandResult::succeeded(
+                    format!("Reordered node {node_id}."),
+                    "hierarchy",
+                    vec![
+                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                )
+            }
+            Err(err) => {
+                let message = format!("Reorder failed: {err}");
+                self.state.report_error(&message, "hierarchy");
+                EditorCommandResult::failed(
+                    message,
+                    "hierarchy",
+                    EditorCommandErrorKind::Validation,
+                    vec![EditorRefreshHint::Console],
+                )
+            }
+        }
+    }
+
+    pub fn set_node_transform(
+        &mut self,
+        node_id: &str,
+        position: [f32; 3],
+        rotation: [f32; 4],
+        scale: [f32; 3],
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .set_node_transform(node_id, position, rotation, scale)
+        {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Edited node {node_id} transform."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Transform edit blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
+    pub fn set_node_active(&mut self, node_id: &str, active: bool) -> EditorCommandResult {
+        match self.state.set_node_active(node_id, active) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Updated node {node_id} active state."),
+                "hierarchy",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Active state edit blocked: {err}");
+                self.state.report_error(&message, "hierarchy");
+                EditorCommandResult::failed(
+                    message,
+                    "hierarchy",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
     pub fn flush_selected_node_inspector(
         &mut self,
         name: &str,
@@ -1036,6 +1204,93 @@ impl EditorService {
 
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
         self.state.set_component_manifest(manifest);
+    }
+
+    pub fn attach_component_to_node(
+        &mut self,
+        node_id: &str,
+        component: &str,
+    ) -> EditorCommandResult {
+        match self.state.attach_component_to_node(node_id, component) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Attached {component}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Component attach blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
+    pub fn remove_component_from_node(
+        &mut self,
+        node_id: &str,
+        component: &str,
+    ) -> EditorCommandResult {
+        match self.state.remove_component_from_node(node_id, component) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Removed {component}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Component remove blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
+    pub fn reset_component_on_node(
+        &mut self,
+        node_id: &str,
+        component: &str,
+    ) -> EditorCommandResult {
+        match self.state.reset_component_on_node(node_id, component) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Reset {component}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Component reset blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
     }
 
     pub fn set_selected_node_component_field(

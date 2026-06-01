@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor;
 using Acacia.Editor.Assets;
@@ -322,6 +323,171 @@ public sealed class EditorApiSurfaceTests
             Assert.True(session.IsDirty);
             Assert.Equal(PlayModeState.Edit, session.PlayModeState);
         }
+    }
+
+    [Fact]
+    public void NativeEditorHost_MapsHeadlessSceneAndAssetResponses()
+    {
+        var transport = new RecordingTransport();
+        var asset = AssetId.New();
+        transport.ResponsesByApi["Acacia.Editor.Scene.SceneHierarchy.GetTransform"] = """
+            {
+              "value": {
+                "Object": {
+                  "position": { "List": [{ "F64": 1.0 }, { "F64": 2.0 }, { "F64": 3.0 }] },
+                  "rotation": { "List": [{ "F64": 0.0 }, { "F64": 0.0 }, { "F64": 0.0 }, { "F64": 1.0 }] },
+                  "scale": { "List": [{ "F64": 4.0 }, { "F64": 5.0 }, { "F64": 6.0 }] }
+                }
+              },
+              "error": null,
+              "message": "",
+              "refresh_hints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Assets.EditorAssets.Search"] = $$"""
+            {
+              "value": {
+                "Object": {
+                  "assets": {
+                    "List": [
+                      {
+                        "Object": {
+                          "id": { "String": "{{asset}}" },
+                          "name": { "String": "hero.png" },
+                          "path": { "String": "textures/hero.png" },
+                          "typeName": { "String": "Texture" },
+                          "lifecycleState": { "String": "Imported" }
+                        }
+                      }
+                    ]
+                  },
+                  "totalCount": { "U64": 1 }
+                }
+              },
+              "error": null,
+              "message": "",
+              "refresh_hints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorConsole.GetCommands"] = """
+            {
+              "value": {
+                "List": [
+                  {
+                    "Object": {
+                      "id": { "String": "clear" },
+                      "displayName": { "String": "Clear" },
+                      "description": { "String": "Clear editor console entries." },
+                      "usage": { "String": "clear" }
+                    }
+                  }
+                ]
+              },
+              "error": null,
+              "message": "",
+              "refresh_hints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorConsole.Execute"] = """
+            {
+              "value": {
+                "Object": {
+                  "success": { "Bool": true },
+                  "message": { "String": "Console cleared." }
+                }
+              },
+              "error": null,
+              "message": "",
+              "refresh_hints": []
+            }
+            """;
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var transform = SceneHierarchy.GetTransform(default);
+            Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), transform.Position);
+            Assert.Equal(new Vector3(4.0f, 5.0f, 6.0f), transform.Scale);
+
+            var search = EditorAssets.Search(new AssetSearchQuery("hero"));
+            Assert.Equal(1, search.TotalCount);
+            Assert.Equal(asset, search.Assets[0].Id);
+            Assert.Equal("textures/hero.png", search.Assets[0].Path);
+
+            var commands = EditorConsole.GetCommands();
+            Assert.Equal("clear", commands[0].Id);
+            var clear = EditorConsole.Execute("clear");
+            Assert.True(clear.Success);
+        }
+    }
+
+    [Fact]
+    public void NativeEditorHost_MapsHeadlessInspectorResponses()
+    {
+        var transport = new RecordingTransport();
+        var component = new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter");
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetComponentSchemas"] =
+            InspectorSchemaListJson();
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] =
+            PropertyValueJson("Double", "doubleValue", """{ "F64": 0.75 }""");
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.Inspect"] =
+            InspectorContextJson();
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var schemas = Inspector.GetComponentSchemas(default);
+            Assert.Single(schemas);
+            Assert.Equal(component, schemas[0].ComponentType);
+            Assert.Equal(InspectorFieldKind.Float, schemas[0].Properties[0].Kind);
+            Assert.Equal(new PropertyPath("gain"), schemas[0].Properties[0].Path);
+
+            var value = Inspector.GetValue(default, component, new PropertyPath("gain"));
+            Assert.Equal(PropertyValueKind.Double, value.Kind);
+            Assert.Equal(0.75, value.DoubleValue);
+
+            Inspector.SetValue(default, component, new PropertyPath("gain"), PropertyValue.Float(0.5));
+
+            var context = Inspector.Inspect(default(EntityRef));
+            Assert.Single(context.Targets);
+            Assert.Equal("Audio Emitter", context.Components[0].Schema.DisplayName);
+            Assert.Equal(PropertyValueKind.Double, context.Components[0].Properties[0].Value.Kind);
+        }
+
+        var setRequest = Assert.Single(
+            transport.RequestJsons,
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue");
+        using var document = JsonDocument.Parse(setRequest);
+        var arguments = document.RootElement.GetProperty("arguments");
+        Assert.Equal(
+            "acacia.audio.AudioEmitter",
+            arguments
+                .GetProperty("componentType")
+                .GetProperty("Object")
+                .GetProperty("stableId")
+                .GetProperty("String")
+                .GetString());
+        Assert.Equal(
+            "gain",
+            arguments
+                .GetProperty("path")
+                .GetProperty("String")
+                .GetString());
+        Assert.Equal(
+            "Double",
+            arguments
+                .GetProperty("value")
+                .GetProperty("Object")
+                .GetProperty("kind")
+                .GetProperty("String")
+                .GetString());
+        Assert.Equal(
+            0.5,
+            arguments
+                .GetProperty("value")
+                .GetProperty("Object")
+                .GetProperty("doubleValue")
+                .GetProperty("F64")
+                .GetDouble());
     }
 
     [Fact]
@@ -881,6 +1047,29 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void NativeEditorHost_BacksManagedInspectorEditorRegistry()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        var descriptor = new InspectorEditorDescriptor(
+            "audio-emitter",
+            new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter"),
+            "Audio Emitter Inspector",
+            Priority: 10);
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            InspectorEditorRegistry.Register(descriptor, () => new SampleInspectorEditor());
+
+            var registered = InspectorEditorRegistry.GetRegisteredEditors();
+
+            Assert.Equal(descriptor, Assert.Single(registered));
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
     public void StableIdTypes_ExposeEmptySentinels()
     {
         Assert.True(ComponentTypeRef.Empty.IsEmpty);
@@ -986,6 +1175,13 @@ public sealed class EditorApiSurfaceTests
         }
     }
 
+    private sealed class SampleInspectorEditor : InspectorEditor
+    {
+        public override void OnInspectorGUI(InspectorContext context)
+        {
+        }
+    }
+
     private sealed class RecordingHost : IEditorHost
     {
         public Dictionary<string, object?> ReturnValues { get; } = new();
@@ -1084,6 +1280,154 @@ public sealed class EditorApiSurfaceTests
             "kind": "{{kind}}",
             "message": "{{message}}"
           },
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+
+    private static string InspectorSchemaListJson() =>
+        """
+        {
+          "value": {
+            "List": [
+              {
+                "Object": {
+                  "componentType": {
+                    "Object": {
+                      "stableId": { "String": "acacia.audio.AudioEmitter" },
+                      "displayName": { "String": "Audio Emitter" }
+                    }
+                  },
+                  "displayName": { "String": "Audio Emitter" },
+                  "source": { "String": "Generated" },
+                  "allowMultiple": { "Bool": false },
+                  "properties": {
+                    "List": [
+                      {
+                        "Object": {
+                          "path": { "String": "gain" },
+                          "displayName": { "String": "Gain" },
+                          "kind": { "String": "Float" },
+                          "typeName": { "String": "f32" },
+                          "source": { "String": "Generated" },
+                          "isReadOnly": { "Bool": false },
+                          "isNullable": { "Bool": false },
+                          "group": "Null",
+                          "tooltip": "Null",
+                          "min": "Null",
+                          "max": "Null",
+                          "options": { "List": [] }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+
+    private static string PropertyValueJson(string kind, string fieldName, string fieldValueJson) =>
+        $$"""
+        {
+          "value": {
+            "Object": {
+              "kind": { "String": "{{kind}}" },
+              "{{fieldName}}": {{fieldValueJson}}
+            }
+          },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+
+    private static string InspectorContextJson() =>
+        """
+        {
+          "value": {
+            "Object": {
+              "targets": { "List": [{ "String": "root" }] },
+              "components": {
+                "List": [
+                  {
+                    "Object": {
+                      "schema": {
+                        "Object": {
+                          "componentType": {
+                            "Object": {
+                              "stableId": { "String": "acacia.audio.AudioEmitter" },
+                              "displayName": { "String": "Audio Emitter" }
+                            }
+                          },
+                          "displayName": { "String": "Audio Emitter" },
+                          "source": { "String": "Generated" },
+                          "allowMultiple": { "Bool": false },
+                          "properties": {
+                            "List": [
+                              {
+                                "Object": {
+                                  "path": { "String": "gain" },
+                                  "displayName": { "String": "Gain" },
+                                  "kind": { "String": "Float" },
+                                  "typeName": { "String": "f32" },
+                                  "source": { "String": "Generated" },
+                                  "isReadOnly": { "Bool": false },
+                                  "isNullable": { "Bool": false },
+                                  "group": "Null",
+                                  "tooltip": "Null",
+                                  "min": "Null",
+                                  "max": "Null",
+                                  "options": { "List": [] }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "properties": {
+                        "List": [
+                          {
+                            "Object": {
+                              "schema": {
+                                "Object": {
+                                  "path": { "String": "gain" },
+                                  "displayName": { "String": "Gain" },
+                                  "kind": { "String": "Float" },
+                                  "typeName": { "String": "f32" },
+                                  "source": { "String": "Generated" },
+                                  "isReadOnly": { "Bool": false },
+                                  "isNullable": { "Bool": false },
+                                  "group": "Null",
+                                  "tooltip": "Null",
+                                  "min": "Null",
+                                  "max": "Null",
+                                  "options": { "List": [] }
+                                }
+                              },
+                              "value": {
+                                "Object": {
+                                  "kind": { "String": "Double" },
+                                  "doubleValue": { "F64": 0.75 }
+                                }
+                              },
+                              "hasMultipleValues": { "Bool": false },
+                              "isOverridden": { "Bool": false }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "error": null,
           "message": "",
           "refresh_hints": []
         }

@@ -448,6 +448,30 @@ pub fn move_project_asset_journaled(
     })
 }
 
+pub fn set_project_asset_labels(
+    state: &mut EditorState,
+    asset_id: &str,
+    labels: Vec<String>,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let registry = read_asset_registry(&registry_path)?;
+    let id = parse_asset_id(asset_id)?;
+    let mut entries = registry.all_entries().to_vec();
+    let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) else {
+        return Err(EditorProjectError::AssetNotFound(asset_id.to_string()));
+    };
+    entry.labels = normalize_asset_labels(labels);
+    let registry = registry_from_entries(entries)?;
+    write_asset_registry(&registry_path, &registry)?;
+    state.replace_assets_undoable(
+        format!("Set labels for asset {asset_id}"),
+        asset_entries_from_registry(&project_dir, &registry)?,
+    );
+    state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
+    Ok(())
+}
+
 pub fn delete_project_asset(
     state: &mut EditorState,
     asset_id: &str,
@@ -850,12 +874,14 @@ fn asset_entry_from_registry_entry(
         kind.clone(),
         path.clone(),
     )
+    .with_labels(entry.labels.clone())
     .with_lifecycle_state(lifecycle_state.clone())
     .with_inspector_fields(vec![
         InspectorField::new("Asset", "Id", entry.id.to_string()),
         InspectorField::new("Asset", "Kind", kind),
         InspectorField::new("Asset", "Path", path),
         InspectorField::new("Asset", "Key", key),
+        InspectorField::new("Asset", "Labels", entry.labels.join(", ")),
         InspectorField::new("Import", "State", lifecycle_state.label()),
     ]))
 }
@@ -1208,6 +1234,17 @@ fn normalize_asset_path(path: &str) -> Result<String, EditorProjectError> {
     }
     AssetKey::project(&normalized).map_err(|_| EditorProjectError::InvalidAssetPath(value))?;
     Ok(normalized)
+}
+
+fn normalize_asset_labels(labels: Vec<String>) -> Vec<String> {
+    let mut labels = labels
+        .into_iter()
+        .map(|label| label.trim().to_string())
+        .filter(|label| !label.is_empty())
+        .collect::<Vec<_>>();
+    labels.sort();
+    labels.dedup();
+    labels
 }
 
 fn normalize_asset_file_name(name: &str) -> Result<String, EditorProjectError> {
@@ -2078,6 +2115,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
                 path: "assets/custom/multi.txt".to_string(),
                 key: AssetKey::project("assets/custom/multi.txt").ok(),
                 type_name: Some("TextAsset".to_string()),
+                labels: Vec::new(),
                 file_id: None,
             },
             RegistryEntry {
@@ -2085,6 +2123,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
                 path: "assets/custom/multi.txt#child".to_string(),
                 key: AssetKey::project("assets/custom/multi.txt#child").ok(),
                 type_name: Some("SubAsset".to_string()),
+                labels: Vec::new(),
                 file_id: None,
             },
         ])
@@ -2263,6 +2302,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
                 path: "assets/custom/multi.txt".to_string(),
                 key: AssetKey::project("assets/custom/multi.txt").ok(),
                 type_name: Some("TextAsset".to_string()),
+                labels: Vec::new(),
                 file_id: None,
             },
             RegistryEntry {
@@ -2270,6 +2310,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
                 path: "assets/custom/multi.txt#child".to_string(),
                 key: AssetKey::project("assets/custom/multi.txt#child").ok(),
                 type_name: Some("GeneratedTextAsset".to_string()),
+                labels: Vec::new(),
                 file_id: None,
             },
         ])
@@ -2480,6 +2521,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
                 path: "assets/custom/multi.txt".to_string(),
                 key: AssetKey::project("assets/custom/multi.txt").ok(),
                 type_name: Some("TextAsset".to_string()),
+                labels: Vec::new(),
                 file_id: None,
             },
             RegistryEntry {
@@ -2487,6 +2529,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
                 path: "assets/custom/multi.txt#child".to_string(),
                 key: AssetKey::project("assets/custom/multi.txt#child").ok(),
                 type_name: Some("GeneratedTextAsset".to_string()),
+                labels: Vec::new(),
                 file_id: None,
             },
         ])

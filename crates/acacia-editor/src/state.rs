@@ -1,10 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldType};
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, TransformData};
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
 use uuid::Uuid;
 
 const MAX_NODE_NAME_LEN: usize = 256;
+const EDITOR_METADATA_COMPONENT: &str = "__editor";
 
 #[derive(Debug, thiserror::Error)]
 pub enum EditorStateError {
@@ -52,6 +53,9 @@ pub enum EditorStateError {
 
     #[error("component '{component}' has no field '{field}'")]
     UnknownComponentField { component: String, field: String },
+
+    #[error("component '{0}' is not attached to the selected node")]
+    ComponentNotAttached(String),
 
     #[error("invalid value '{value}' for {component}.{field}: {message}")]
     InvalidComponentInput {
@@ -225,6 +229,8 @@ pub struct SceneNode {
     pub id: String,
     pub name: String,
     pub kind: String,
+    pub active: bool,
+    pub tag: Option<String>,
     pub parent_id: Option<String>,
     pub order: i32,
     pub position: [f32; 3],
@@ -244,6 +250,8 @@ impl SceneNode {
             id: id.into(),
             name: name.into(),
             kind: kind.into(),
+            active: true,
+            tag: None,
             parent_id: None,
             order: 0,
             position: [0.0, 0.0, 0.0],
@@ -261,15 +269,19 @@ impl SceneNode {
     }
 
     pub fn from_node_data(node: NodeData) -> Self {
+        let active = editor_metadata_bool(&node.components, "active").unwrap_or(true);
+        let tag = editor_metadata_string(&node.components, "tag");
         let mut scene_node = Self {
             id: node.id.to_string(),
             name: node.name,
             kind: "Node".to_string(),
+            active,
+            tag,
             parent_id: node.parent.map(|value| value.to_string()),
             order: node.order,
-            position: node.transform.position,
-            rotation: node.transform.rotation,
-            scale: node.transform.scale,
+            position: node.transform_3d.position,
+            rotation: node.transform_3d.rotation,
+            scale: node.transform_3d.scale,
             transform_2d: node.transform_2d,
             components: node.components,
             scripts: node.scripts,
@@ -331,7 +343,7 @@ impl SceneNode {
             name: self.name.clone(),
             order: self.order,
             parent,
-            transform: TransformData {
+            transform_3d: Transform3DData {
                 position: self.position,
                 rotation: self.rotation,
                 scale: self.scale,
@@ -393,6 +405,7 @@ pub struct AssetEntry {
     pub name: String,
     pub kind: String,
     pub path: String,
+    pub labels: Vec<String>,
     pub lifecycle_state: AssetLifecycleState,
     pub inspector_fields: Vec<InspectorField>,
 }
@@ -409,9 +422,15 @@ impl AssetEntry {
             name: name.into(),
             kind: kind.into(),
             path: path.into(),
+            labels: Vec::new(),
             lifecycle_state: AssetLifecycleState::Registered,
             inspector_fields: Vec::new(),
         }
+    }
+
+    pub fn with_labels(mut self, labels: Vec<String>) -> Self {
+        self.labels = normalized_labels(labels);
+        self
     }
 
     pub fn with_lifecycle_state(mut self, state: AssetLifecycleState) -> Self {
@@ -751,6 +770,21 @@ impl EditorState {
         });
     }
 
+    pub fn clear_selection(&mut self) {
+        let before = self.current_selection();
+        if before == SelectionState::empty() {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Selection {
+            label: "Clear selection".to_string(),
+            before,
+            before_status: self.viewport_status.clone(),
+            after: SelectionState::empty(),
+            after_status: "Selection cleared.".to_string(),
+        });
+    }
+
     pub fn activate_tool(&mut self, id: &str) {
         let Some(tool) = EditorTool::from_id(id) else {
             self.console_entries.push(ConsoleEntry::warn(
@@ -776,31 +810,61 @@ impl EditorState {
     }
 
     pub fn create_scene_node(&mut self) {
+        let _ = self.create_scene_node_with_options(None, None, None);
+    }
+
+    pub fn create_scene_node_with_options(
+        &mut self,
+        name: Option<&str>,
+        parent_id: Option<&str>,
+        transform: Option<([f32; 3], [f32; 4], [f32; 3])>,
+    ) -> Result<String, EditorStateError> {
         if self.scene_document.is_none() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Open a scene before creating nodes.",
                 "hierarchy",
             ));
-            return;
+            return Err(EditorStateError::NoSceneDocument);
         }
 
         let mut after_nodes = self.scene_nodes.clone();
-        let parent_id = match self.parent_for_new_node() {
-            Ok(parent_id) => parent_id,
-            Err(err) => {
-                self.console_entries
-                    .push(ConsoleEntry::warn(err.to_string(), "hierarchy"));
-                return;
+        let parent_id = match parent_id {
+            Some(parent_id) if !parent_id.is_empty() => {
+                if !self.scene_nodes.iter().any(|node| node.id == parent_id) {
+                    self.console_entries.push(ConsoleEntry::warn(
+                        format!("Parent node '{parent_id}' no longer exists."),
+                        "hierarchy",
+                    ));
+                    return Err(EditorStateError::InvalidParentNodeId(parent_id.to_string()));
+                }
+                Some(parent_id.to_string())
             }
+            Some(_) => None,
+            None => match self.parent_for_new_node() {
+                Ok(parent_id) => parent_id,
+                Err(err) => {
+                    self.console_entries
+                        .push(ConsoleEntry::warn(err.to_string(), "hierarchy"));
+                    return Err(err);
+                }
+            },
         };
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
-        let node_name = self.next_node_name("Node");
-        after_nodes.push(
-            SceneNode::new(node_id.clone(), node_name.clone(), "Node")
-                .with_parent_id(parent_id)
-                .with_order(order),
-        );
+        let node_name = name
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| self.next_node_name("Node"));
+        validate_scene_node_name(&node_id, &node_name)?;
+        let (position, rotation, scale) =
+            transform.unwrap_or(([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]));
+        let node = SceneNode::new(node_id.clone(), node_name.clone(), "Node")
+            .with_parent_id(parent_id)
+            .with_order(order)
+            .with_transform(position, rotation, scale);
+        validate_scene_node_transform(&node)?;
+        after_nodes.push(node);
 
         let mut after = self.current_scene_state();
         after.nodes = after_nodes;
@@ -812,6 +876,7 @@ impl EditorState {
             before: self.current_scene_state(),
             after,
         });
+        Ok(self.selected_node_id.clone())
     }
 
     pub fn duplicate_selected_node(&mut self) {
@@ -1004,6 +1069,259 @@ impl EditorState {
 
         self.execute_command(EditorCommand::Scene {
             label: format!("Reparent {child_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn reorder_node(
+        &mut self,
+        node_id: &str,
+        sibling_index: i32,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "hierarchy",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        let parent_id = self.scene_nodes[index].parent_id.clone();
+        let node_name = self.scene_nodes[index].name_or_fallback();
+        let mut sibling_ids = self
+            .scene_nodes
+            .iter()
+            .filter(|node| node.parent_id == parent_id && node.id != node_id)
+            .map(|node| (node.order, node.id.clone()))
+            .collect::<Vec<_>>();
+        sibling_ids.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
+
+        let insert_at = usize::try_from(sibling_index.max(0))
+            .unwrap_or_default()
+            .min(sibling_ids.len());
+        let mut ordered_ids = sibling_ids
+            .into_iter()
+            .map(|(_, id)| id)
+            .collect::<Vec<_>>();
+        ordered_ids.insert(insert_at, node_id.to_string());
+
+        let mut after = self.current_scene_state();
+        for (order, ordered_id) in ordered_ids.iter().enumerate() {
+            if let Some(node) = after.nodes.iter_mut().find(|node| node.id == *ordered_id) {
+                node.order = i32::try_from(order).unwrap_or(i32::MAX);
+                node.refresh_inspector_fields();
+            }
+        }
+        validate_scene_node_graph(&after.nodes)?;
+        if after.nodes == self.scene_nodes {
+            return Ok(());
+        }
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = format!("Reordered node: {node_name}");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Reorder {node_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn set_node_transform(
+        &mut self,
+        node_id: &str,
+        position: [f32; 3],
+        rotation: [f32; 4],
+        scale: [f32; 3],
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node.position = position;
+        next_node.rotation = rotation;
+        next_node.scale = scale;
+        validate_scene_node_transform(&next_node)?;
+
+        if next_node.position == self.scene_nodes[index].position
+            && next_node.rotation == self.scene_nodes[index].rotation
+            && next_node.scale == self.scene_nodes[index].scale
+        {
+            return Ok(());
+        }
+
+        next_node.refresh_inspector_fields();
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = format!("Edited {label_name} transform.");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Edit {label_name} transform"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn set_node_active(&mut self, node_id: &str, active: bool) -> Result<(), EditorStateError> {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        if self.scene_nodes[index].active == active {
+            return Ok(());
+        }
+
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node.active = active;
+        set_editor_metadata_bool(&mut next_node.components, "active", active);
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Set {label_name} active state to {active}.");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Set {label_name} active state"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn attach_component_to_node(
+        &mut self,
+        node_id: &str,
+        component: &str,
+    ) -> Result<(), EditorStateError> {
+        let descriptor = self
+            .find_component_descriptor(component)
+            .cloned()
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        if self.scene_nodes[index]
+            .components
+            .contains_key(&descriptor.name)
+        {
+            return Ok(());
+        }
+
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node.components.insert(
+            descriptor.name.clone(),
+            toml::Value::Table(component_default_table(&descriptor)),
+        );
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = format!("Attached {} to {label_name}.", descriptor.display_name);
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Attach {} to {label_name}", descriptor.display_name),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn remove_component_from_node(
+        &mut self,
+        node_id: &str,
+        component: &str,
+    ) -> Result<(), EditorStateError> {
+        let descriptor = self
+            .find_component_descriptor(component)
+            .cloned()
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        if !self.scene_nodes[index]
+            .components
+            .contains_key(&descriptor.name)
+        {
+            return Err(EditorStateError::ComponentNotAttached(descriptor.name));
+        }
+
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node.components.remove(&descriptor.name);
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = format!("Removed {} from {label_name}.", descriptor.display_name);
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Remove {} from {label_name}", descriptor.display_name),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub fn reset_component_on_node(
+        &mut self,
+        node_id: &str,
+        component: &str,
+    ) -> Result<(), EditorStateError> {
+        let descriptor = self
+            .find_component_descriptor(component)
+            .cloned()
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        if !self.scene_nodes[index]
+            .components
+            .contains_key(&descriptor.name)
+        {
+            return Err(EditorStateError::ComponentNotAttached(
+                descriptor.name.clone(),
+            ));
+        }
+
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node.components.insert(
+            descriptor.name.clone(),
+            toml::Value::Table(component_default_table(&descriptor)),
+        );
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = format!("Reset {} on {label_name}.", descriptor.display_name);
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Reset {} on {label_name}", descriptor.display_name),
             before: self.current_scene_state(),
             after,
         });
@@ -1460,12 +1778,20 @@ impl EditorState {
             .as_ref()?
             .components
             .iter()
-            .find(|descriptor| descriptor.name == name)
+            .find(|descriptor| {
+                descriptor.name == name
+                    || descriptor.key.as_str() == name
+                    || descriptor.id.to_string() == name
+                    || (!descriptor.display_name.is_empty() && descriptor.display_name == name)
+            })
     }
 
     fn component_inspector_fields(&self, node: &SceneNode) -> Vec<InspectorField> {
         let mut fields = Vec::new();
         for (component_name, component_value) in &node.components {
+            if component_name == EDITOR_METADATA_COMPONENT {
+                continue;
+            }
             let Some(descriptor) = self.find_component_descriptor(component_name) else {
                 fields.extend(raw_component_rows(component_name, component_value));
                 continue;
@@ -1989,6 +2315,148 @@ fn ensure_component_table<'a>(components: &'a mut toml::Table, name: &str) -> &'
     entry
         .as_table_mut()
         .expect("component entry was just ensured to be a table")
+}
+
+fn editor_metadata_bool(components: &toml::Table, field: &str) -> Option<bool> {
+    components
+        .get(EDITOR_METADATA_COMPONENT)
+        .and_then(toml::Value::as_table)
+        .and_then(|table| table.get(field))
+        .and_then(toml::Value::as_bool)
+}
+
+fn editor_metadata_string(components: &toml::Table, field: &str) -> Option<String> {
+    components
+        .get(EDITOR_METADATA_COMPONENT)
+        .and_then(toml::Value::as_table)
+        .and_then(|table| table.get(field))
+        .and_then(toml::Value::as_str)
+        .map(str::to_string)
+        .filter(|value| !value.is_empty())
+}
+
+fn set_editor_metadata_bool(components: &mut toml::Table, field: &str, value: bool) {
+    let table = ensure_component_table(components, EDITOR_METADATA_COMPONENT);
+    table.insert(field.to_string(), toml::Value::Boolean(value));
+}
+
+fn component_default_table(descriptor: &ComponentDescriptor) -> toml::Table {
+    let mut table = toml::Table::new();
+    for field in &descriptor.fields {
+        if !field.visibility.serializable {
+            continue;
+        }
+
+        let value = field
+            .default_value
+            .as_ref()
+            .and_then(|value| descriptor_value_to_toml(&value.0))
+            .or_else(|| field_type_default_toml(&field.ty));
+        if let Some(value) = value {
+            table.insert(field.name.clone(), value);
+        }
+    }
+    table
+}
+
+fn descriptor_value_to_toml(value: &serde_json::Value) -> Option<toml::Value> {
+    match value {
+        serde_json::Value::Null => None,
+        serde_json::Value::Bool(value) => Some(toml::Value::Boolean(*value)),
+        serde_json::Value::Number(value) => value
+            .as_i64()
+            .map(toml::Value::Integer)
+            .or_else(|| value.as_f64().map(toml::Value::Float)),
+        serde_json::Value::String(value) => Some(toml::Value::String(value.clone())),
+        serde_json::Value::Array(values) => Some(toml::Value::Array(
+            values.iter().filter_map(descriptor_value_to_toml).collect(),
+        )),
+        serde_json::Value::Object(values) => {
+            let mut table = toml::Table::new();
+            for (key, value) in values {
+                if let Some(value) = descriptor_value_to_toml(value) {
+                    table.insert(key.clone(), value);
+                }
+            }
+            Some(toml::Value::Table(table))
+        }
+    }
+}
+
+fn field_type_default_toml(ty: &FieldType) -> Option<toml::Value> {
+    match ty {
+        FieldType::Bool => Some(toml::Value::Boolean(false)),
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
+            Some(toml::Value::Integer(0))
+        }
+        FieldType::F32 | FieldType::F64 => Some(toml::Value::Float(0.0)),
+        FieldType::String => Some(toml::Value::String(String::new())),
+        FieldType::Vec2 => Some(toml::Value::Array(vec![
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+        ])),
+        FieldType::Vec3 => Some(toml::Value::Array(vec![
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+        ])),
+        FieldType::Vec4 => Some(toml::Value::Array(vec![
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+        ])),
+        FieldType::Quat => Some(toml::Value::Array(vec![
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+            toml::Value::Float(1.0),
+        ])),
+        FieldType::Color => Some(toml::Value::Array(vec![
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+            toml::Value::Float(0.0),
+            toml::Value::Float(1.0),
+        ])),
+        FieldType::Enum { variants } => variants
+            .first()
+            .cloned()
+            .map(toml::Value::String)
+            .or_else(|| Some(toml::Value::String(String::new()))),
+        FieldType::AssetRef { .. } | FieldType::EntityRef => {
+            Some(toml::Value::String(String::new()))
+        }
+        FieldType::Table { fields } => {
+            let mut table = toml::Table::new();
+            for field in fields {
+                if !field.visibility.serializable {
+                    continue;
+                }
+                let value = field
+                    .default_value
+                    .as_ref()
+                    .and_then(|value| descriptor_value_to_toml(&value.0))
+                    .or_else(|| field_type_default_toml(&field.ty));
+                if let Some(value) = value {
+                    table.insert(field.name.clone(), value);
+                }
+            }
+            Some(toml::Value::Table(table))
+        }
+        FieldType::Array { .. } => Some(toml::Value::Array(Vec::new())),
+        FieldType::Bytes | FieldType::Custom { .. } => None,
+    }
+}
+
+fn normalized_labels(labels: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut labels = labels
+        .into_iter()
+        .map(|label| label.trim().to_string())
+        .filter(|label| !label.is_empty())
+        .collect::<Vec<_>>();
+    labels.sort();
+    labels.dedup();
+    labels
 }
 
 fn invalid_component_input(
@@ -3304,8 +3772,8 @@ mod tests {
 
         assert_eq!(node_file.nodes[0].id, node_id);
         assert_eq!(node_file.nodes[0].name, "Player");
-        assert_eq!(node_file.nodes[0].transform.position, [1.0, 2.0, 3.0]);
-        assert_eq!(node_file.nodes[0].transform.scale, [2.0, 2.0, 2.0]);
+        assert_eq!(node_file.nodes[0].transform_3d.position, [1.0, 2.0, 3.0]);
+        assert_eq!(node_file.nodes[0].transform_3d.scale, [2.0, 2.0, 2.0]);
     }
 
     #[test]
@@ -3374,11 +3842,11 @@ mod tests {
         );
         assert_eq!(state.snapshot().selected_node_rotation, "0, 0, 0, 0.0001");
         assert_eq!(
-            node_file.nodes[0].transform.position,
+            node_file.nodes[0].transform_3d.position,
             [0.0001, 0.0002, 0.0003]
         );
         assert_eq!(
-            node_file.nodes[0].transform.rotation,
+            node_file.nodes[0].transform_3d.rotation,
             [0.0, 0.0, 0.0, 0.0001]
         );
     }

@@ -1,3 +1,7 @@
+use acacia_api_desc::{
+    ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorKey,
+    DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
+};
 use acacia_editor::{
     host::{EditorHost, EditorHostRequest, EditorHostValue},
     recent::{LauncherProjectAction, LauncherService},
@@ -6,6 +10,7 @@ use acacia_editor::{
     },
     state::AssetLifecycleState,
 };
+use std::collections::BTreeMap;
 
 #[test]
 fn project_script_attach_save_reopen_workflow() {
@@ -158,6 +163,68 @@ fn host_route_asset_job_undo_workflow() {
         AssetLifecycleState::Imported.label()
     );
 
+    let labels_set = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.SetLabels")
+            .with_argument("id", asset_id.clone().into())
+            .with_argument(
+                "labels",
+                EditorHostValue::List(vec!["audio".into(), "common".into(), "audio".into()]),
+            ),
+    );
+    assert!(labels_set.is_success());
+    let labels = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetLabels")
+            .with_argument("id", asset_id.clone().into()),
+    );
+    assert_eq!(
+        string_list(labels.value.as_ref().unwrap()),
+        vec!["audio", "common"]
+    );
+    let label_search = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Search").with_argument(
+            "query",
+            object_value([
+                ("text", "".into()),
+                ("labels", EditorHostValue::List(vec!["audio".into()])),
+            ]),
+        ),
+    );
+    let assets = list_object_field(label_search.value.as_ref().unwrap(), "assets");
+    assert!(assets
+        .iter()
+        .any(|asset| string_object_field(asset, "id") == asset_id));
+
+    let dependency_path = project_dir.join("assets/custom/dependency.txt");
+    std::fs::write(&dependency_path, "dependency").unwrap();
+    let imported_dependency = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Import")
+            .with_argument("path", "assets/custom/dependency.txt".into()),
+    );
+    assert!(imported_dependency.is_success());
+    let dependency_id = imported_dependency
+        .value
+        .as_ref()
+        .and_then(EditorHostValue::as_str)
+        .unwrap()
+        .to_string();
+    let import_manifest_dir = project_dir.join(".acacia-cache/imports");
+    std::fs::create_dir_all(&import_manifest_dir).unwrap();
+    std::fs::write(
+        import_manifest_dir.join("import.manifest"),
+        format!(
+            "[[entries]]\nasset_id = \"{asset_id}\"\nprofile_name = \"desktop\"\ninput_fingerprint = \"host\"\noutput_hash = \"host\"\ndependencies = [\"{dependency_id}\"]\n"
+        ),
+    )
+    .unwrap();
+    let dependencies = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetDependencies")
+            .with_argument("id", asset_id.clone().into()),
+    );
+    assert_eq!(
+        string_list_object_field(dependencies.value.as_ref().unwrap(), "directDependencies"),
+        vec![dependency_id]
+    );
+
     let renamed = host.dispatch(
         EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.Rename")
             .with_argument("id", asset_id.into())
@@ -173,6 +240,227 @@ fn host_route_asset_job_undo_workflow() {
     assert!(project_dir.join("assets/custom/host.txt").exists());
 }
 
+#[test]
+fn headless_host_scene_asset_and_console_routes_workflow() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("headless-project");
+    let mut host = EditorHost::new();
+
+    let created = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.CreateProject")
+            .with_argument("path", project_dir.display().to_string().into()),
+    );
+    assert!(created.is_success());
+    host.set_component_manifest(headless_component_manifest());
+
+    let root_id = host.service().snapshot().scene_nodes[0].id.clone();
+    let created_child = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.CreateEntity").with_argument(
+            "options",
+            object_value([
+                ("name", "Headless Child".into()),
+                ("parent", root_id.clone().into()),
+                (
+                    "transform",
+                    object_value([
+                        ("position", f64_list([1.0, 2.0, 3.0])),
+                        ("rotation", f64_list([0.0, 0.0, 0.0, 1.0])),
+                        ("scale", f64_list([2.0, 2.0, 2.0])),
+                    ]),
+                ),
+            ]),
+        ),
+    );
+    assert!(created_child.is_success());
+    let child_id = created_child
+        .value
+        .as_ref()
+        .and_then(EditorHostValue::as_str)
+        .unwrap()
+        .to_string();
+
+    let children = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.GetChildren")
+            .with_argument("entity", root_id.clone().into()),
+    );
+    let EditorHostValue::List(children) = children.value.unwrap() else {
+        panic!("expected children list");
+    };
+    assert_eq!(children.len(), 1);
+    assert_eq!(string_object_field(&children[0], "name"), "Headless Child");
+
+    let transform = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.GetTransform")
+            .with_argument("entity", child_id.clone().into()),
+    );
+    assert_eq!(
+        list_f64_object_field(transform.value.as_ref().unwrap(), "position"),
+        vec![1.0, 2.0, 3.0]
+    );
+
+    let edited = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Scene.SceneHierarchy.SetTransform")
+            .with_argument("entity", child_id.clone().into())
+            .with_argument(
+                "transform",
+                object_value([
+                    ("position", f64_list([4.0, 5.0, 6.0])),
+                    ("rotation", f64_list([0.0, 0.0, 0.0, 1.0])),
+                    ("scale", f64_list([1.0, 1.0, 1.0])),
+                ]),
+            ),
+    );
+    assert!(edited.is_success());
+
+    let deactivated = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Scene.SceneHierarchy.SetActive")
+            .with_argument("entity", child_id.clone().into())
+            .with_argument("active", false.into()),
+    );
+    assert!(deactivated.is_success());
+    let child_node = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.GetNode")
+            .with_argument("entity", child_id.clone().into()),
+    );
+    assert!(!bool_object_field(
+        child_node.value.as_ref().unwrap(),
+        "isActive"
+    ));
+
+    let component_type = object_value([
+        ("stableId", "acacia.test.HeadlessEmitter".into()),
+        ("displayName", "Headless Emitter".into()),
+    ]);
+    let attached = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachComponent")
+            .with_argument("entity", child_id.clone().into())
+            .with_argument("componentType", component_type.clone()),
+    );
+    assert!(attached.is_success());
+    let inspector_edit = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+            .with_argument("entity", child_id.clone().into())
+            .with_argument("componentType", component_type.clone())
+            .with_argument("path", "gain".into())
+            .with_argument(
+                "value",
+                object_value([
+                    ("kind", "Double".into()),
+                    ("doubleValue", EditorHostValue::F64(0.5)),
+                ]),
+            ),
+    );
+    assert!(inspector_edit.is_success());
+    let inspector_value = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+            .with_argument("entity", child_id.clone().into())
+            .with_argument("componentType", component_type)
+            .with_argument("path", "gain".into()),
+    );
+    assert_eq!(
+        f64_object_field(inspector_value.value.as_ref().unwrap(), "doubleValue"),
+        0.5
+    );
+
+    let folder = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.CreateFolder")
+            .with_argument("parent", "".into())
+            .with_argument("name", "headless".into()),
+    );
+    assert!(folder.is_success());
+    assert!(project_dir.join("assets/headless").is_dir());
+
+    let folders = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetFolders")
+            .with_argument("path", "".into()),
+    );
+    let EditorHostValue::List(folders) = folders.value.unwrap() else {
+        panic!("expected folder list");
+    };
+    assert!(folders
+        .iter()
+        .any(|folder| string_object_field(folder, "path") == "headless"));
+
+    let snapshot = host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+    assert!(snapshot.is_success());
+    assert_eq!(
+        string_object_field(snapshot.value.as_ref().unwrap(), "projectName"),
+        "headless-project"
+    );
+
+    let commands = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.Diagnostics.EditorConsole.GetCommands",
+    ));
+    let EditorHostValue::List(commands) = commands.value.unwrap() else {
+        panic!("expected console command list");
+    };
+    assert!(commands
+        .iter()
+        .any(|command| string_object_field(command, "id") == "clear"));
+
+    let help = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Diagnostics.EditorConsole.Execute")
+            .with_argument("commandLine", "help".into()),
+    );
+    assert!(bool_object_field(help.value.as_ref().unwrap(), "success"));
+
+    let clear_on_play = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay")
+            .with_argument("enabled", true.into()),
+    );
+    assert!(clear_on_play.is_success());
+    let enter_play = host.dispatch(EditorHostRequest::command(
+        "Acacia.Editor.EditorApplication.EnterPlayMode",
+    ));
+    assert!(enter_play.is_success());
+    let entries = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+    ));
+    assert!(matches!(
+        entries.value.as_ref().unwrap(),
+        EditorHostValue::List(entries) if entries.is_empty()
+    ));
+
+    let saved = host.dispatch(EditorHostRequest::command(
+        "Acacia.Editor.EditorApplication.SaveAll",
+    ));
+    assert!(saved.is_success());
+    let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
+    let reopened_snapshot = reopened.snapshot();
+    let persisted = reopened_snapshot
+        .scene_nodes
+        .iter()
+        .find(|node| node.id == child_id)
+        .unwrap();
+    assert_eq!(persisted.name, "Headless Child");
+    assert_eq!(persisted.position, [4.0, 5.0, 6.0]);
+    assert!(!persisted.active);
+    let gain = persisted
+        .components
+        .get("HeadlessEmitter")
+        .and_then(toml::Value::as_table)
+        .and_then(|table| table.get("gain"))
+        .and_then(toml::Value::as_float)
+        .unwrap();
+    assert_eq!(gain, 0.5);
+}
+
+fn headless_component_manifest() -> DescriptorManifest {
+    let mut descriptor = ComponentDescriptor::new(
+        DescriptorKey::new("acacia.test.HeadlessEmitter").unwrap(),
+        "HeadlessEmitter",
+        "Headless Emitter",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+    );
+    let mut gain = FieldDescriptor::new("gain", "Gain", FieldType::F32);
+    gain.default_value = Some(DescriptorValue::new(0.75));
+    descriptor.fields.push(gain);
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+    manifest
+}
+
 fn string_object_field<'a>(value: &'a EditorHostValue, name: &str) -> &'a str {
     let EditorHostValue::Object(fields) = value else {
         panic!("expected object");
@@ -181,4 +469,84 @@ fn string_object_field<'a>(value: &'a EditorHostValue, name: &str) -> &'a str {
         .get(name)
         .and_then(EditorHostValue::as_str)
         .expect("expected string field")
+}
+
+fn list_f64_object_field(value: &EditorHostValue, name: &str) -> Vec<f64> {
+    let EditorHostValue::Object(fields) = value else {
+        panic!("expected object");
+    };
+    let EditorHostValue::List(values) = fields.get(name).expect("expected list field") else {
+        panic!("expected list field");
+    };
+    values
+        .iter()
+        .map(|value| match value {
+            EditorHostValue::F64(value) => *value,
+            EditorHostValue::I64(value) => *value as f64,
+            EditorHostValue::U64(value) => *value as f64,
+            _ => panic!("expected numeric value"),
+        })
+        .collect()
+}
+
+fn list_object_field<'a>(value: &'a EditorHostValue, name: &str) -> &'a [EditorHostValue] {
+    let EditorHostValue::Object(fields) = value else {
+        panic!("expected object");
+    };
+    let EditorHostValue::List(values) = fields.get(name).expect("expected list field") else {
+        panic!("expected list field");
+    };
+    values
+}
+
+fn string_list(value: &EditorHostValue) -> Vec<String> {
+    let EditorHostValue::List(values) = value else {
+        panic!("expected list");
+    };
+    values
+        .iter()
+        .map(|value| value.as_str().expect("expected string item").to_string())
+        .collect()
+}
+
+fn string_list_object_field(value: &EditorHostValue, name: &str) -> Vec<String> {
+    list_object_field(value, name)
+        .iter()
+        .map(|value| value.as_str().expect("expected string item").to_string())
+        .collect()
+}
+
+fn bool_object_field(value: &EditorHostValue, name: &str) -> bool {
+    let EditorHostValue::Object(fields) = value else {
+        panic!("expected object");
+    };
+    fields
+        .get(name)
+        .and_then(EditorHostValue::as_bool)
+        .expect("expected bool field")
+}
+
+fn f64_object_field(value: &EditorHostValue, name: &str) -> f64 {
+    let EditorHostValue::Object(fields) = value else {
+        panic!("expected object");
+    };
+    fields
+        .get(name)
+        .and_then(EditorHostValue::as_f64)
+        .expect("expected number field")
+}
+
+fn object_value(
+    entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>,
+) -> EditorHostValue {
+    EditorHostValue::Object(
+        entries
+            .into_iter()
+            .map(|(key, value)| (key.to_string(), value))
+            .collect::<BTreeMap<_, _>>(),
+    )
+}
+
+fn f64_list<const N: usize>(values: [f64; N]) -> EditorHostValue {
+    EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
 }

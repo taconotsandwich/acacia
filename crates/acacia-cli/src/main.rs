@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 use acacia_cli::build::cmd_build;
+use acacia_cli::editor::{cmd_editor, EditorAction};
 use acacia_cli::import::cmd_import;
 use acacia_cli::import_fbx::cmd_import_fbx;
 use acacia_cli::merge_tool::cmd_merge_tool;
@@ -132,6 +133,16 @@ enum Commands {
     Pkg {
         #[command(subcommand)]
         action: PkgAction,
+    },
+
+    /// Run the editor backend without starting a UI.
+    Editor {
+        /// Project path to open before running the editor action.
+        #[arg(long)]
+        project: Option<PathBuf>,
+
+        #[command(subcommand)]
+        action: EditorAction,
     },
 }
 
@@ -316,6 +327,8 @@ fn main() {
             PkgAction::New { name } => pkg::cmd_pkg_new(&name),
             PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
         },
+
+        Commands::Editor { project, action } => cmd_editor(project.as_deref(), action),
     };
 
     if let Err(e) = result {

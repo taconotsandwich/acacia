@@ -1,8 +1,12 @@
 using System.Runtime.InteropServices;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Acacia.Editor.Assets;
+using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Inspection;
+using Acacia.Editor.Launcher;
 using Acacia.Editor.Scene;
 using Acacia.Engine;
 
@@ -19,6 +23,7 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly ManagedAssetExtensionRegistry managedAssetExtensions = new();
     private readonly ManagedEditorUiHost editorUi = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
+    private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
     private readonly NativeEditorHostEntityMap entities = new();
 
     public NativeEditorHost(IEditorHostTransport transport)
@@ -41,6 +46,11 @@ internal sealed class NativeEditorHost : IEditorHost
         if (editorWindows.TryDispatch(request, out var editorWindowResponse))
         {
             return editorWindowResponse;
+        }
+
+        if (inspectorEditors.TryDispatch(request, out var inspectorEditorResponse))
+        {
+            return inspectorEditorResponse;
         }
 
         if (request.Api == "Acacia.Editor.Assets.EditorAssets.Import"
@@ -140,6 +150,67 @@ internal sealed class NativeEditorHost : IEditorHost
                 .OrderBy(descriptor => descriptor.Id, StringComparer.Ordinal)
                 .ToArray());
     }
+}
+
+internal sealed class ManagedInspectorEditorRegistry
+{
+    private readonly Dictionary<string, RegisteredInspectorEditor> editors = new(StringComparer.Ordinal);
+
+    public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
+    {
+        try
+        {
+            response = request.Api switch
+            {
+                "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => Register(request),
+                "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors" =>
+                    EditorHostResponse.Success(
+                        editors
+                            .Values
+                            .Select(editor => editor.Descriptor)
+                            .OrderByDescending(descriptor => descriptor.Priority)
+                            .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
+                            .ToArray()),
+                _ => EditorHostResponse.Success(),
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
+            return true;
+        }
+
+        return request.Api is "Acacia.Editor.Inspection.InspectorEditorRegistry.Register"
+            or "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors";
+    }
+
+    private EditorHostResponse Register(EditorHostRequest request)
+    {
+        var descriptor = RequiredArgument<InspectorEditorDescriptor>(request, "descriptor");
+        var factory = RequiredArgument<Delegate>(request, "factory");
+        if (string.IsNullOrWhiteSpace(descriptor.Id))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.InvalidArguments,
+                "Inspector editor descriptor id cannot be empty.");
+        }
+
+        editors[descriptor.Id] = new RegisteredInspectorEditor(descriptor, factory);
+        return EditorHostResponse.Success();
+    }
+
+    private static T RequiredArgument<T>(EditorHostRequest request, string name)
+    {
+        if (request.Arguments.TryGetValue(name, out var value) && value is T typed)
+        {
+            return typed;
+        }
+
+        throw new ArgumentException(
+            $"Editor host route '{request.Api}' requires argument '{name}' of type {typeof(T).FullName}.");
+    }
+
+    private sealed record RegisteredInspectorEditor(InspectorEditorDescriptor Descriptor, Delegate Factory);
 }
 
 internal sealed class NativeEditorHostEntityMap
@@ -449,6 +520,94 @@ internal static class NativeEditorHostWire
             string typed => EditorHostWireValue.String(typed),
             AssetId typed => EditorHostWireValue.String(typed.ToString()),
             EntityRef typed => EditorHostWireValue.String(entities?.HostIdFor(typed) ?? typed.ToString()),
+            ComponentTypeRef typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["stableId"] = EditorHostWireValue.String(typed.StableId ?? string.Empty),
+                    ["displayName"] = EditorHostWireValue.String(typed.DisplayName ?? string.Empty),
+                }),
+            PropertyPath typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
+            PropertyValue typed => PropertyValueWireValue(typed, entities),
+            InspectorEditorDescriptor typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["id"] = EditorHostWireValue.String(typed.Id),
+                    ["componentType"] = FromClrValue(typed.ComponentType, entities),
+                    ["displayName"] = EditorHostWireValue.String(typed.DisplayName),
+                    ["priority"] = EditorHostWireValue.I64(typed.Priority),
+                }),
+            EditorTransform typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["position"] = ToWireVector3(typed.Position),
+                    ["rotation"] = ToWireQuaternion(typed.Rotation),
+                    ["scale"] = ToWireVector3(typed.Scale),
+                }),
+            EntityCreateOptions typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["name"] = EditorHostWireValue.String(typed.Name),
+                    ["parent"] = typed.Parent is { } parent
+                        ? EditorHostWireValue.String(entities?.HostIdFor(parent) ?? parent.ToString())
+                        : EditorHostWireValue.Null(),
+                    ["transform"] = typed.Transform is { } transform
+                        ? FromClrValue(transform, entities)
+                        : EditorHostWireValue.Null(),
+                }),
+            EntityDeleteOptions typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["keepChildren"] = EditorHostWireValue.Bool(typed.KeepChildren),
+                }),
+            ReparentOptions typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["mode"] = EditorHostWireValue.String(typed.Mode.ToString()),
+                    ["siblingIndex"] = typed.SiblingIndex is { } siblingIndex
+                        ? EditorHostWireValue.I64(siblingIndex)
+                        : EditorHostWireValue.Null(),
+                }),
+            AssetSearchQuery typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["text"] = EditorHostWireValue.String(typed.Text),
+                    ["folder"] = typed.Folder is { } folder
+                        ? EditorHostWireValue.String(folder)
+                        : EditorHostWireValue.Null(),
+                    ["typeName"] = typed.TypeName is { } typeName
+                        ? EditorHostWireValue.String(typeName)
+                        : EditorHostWireValue.Null(),
+                    ["labels"] = typed.Labels is { } labels
+                        ? EditorHostWireValue.List(labels.Select(EditorHostWireValue.String).ToArray())
+                        : EditorHostWireValue.Null(),
+                }),
+            ConsoleLogFilter typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["minimumLevel"] = typed.MinimumLevel is { } minimumLevel
+                        ? EditorHostWireValue.String(minimumLevel.ToString())
+                        : EditorHostWireValue.Null(),
+                    ["search"] = typed.Search is { } search
+                        ? EditorHostWireValue.String(search)
+                        : EditorHostWireValue.Null(),
+                    ["category"] = typed.Category is { } category
+                        ? EditorHostWireValue.String(category)
+                        : EditorHostWireValue.Null(),
+                    ["includeCollapsed"] = EditorHostWireValue.Bool(typed.IncludeCollapsed),
+                }),
+            LauncherSettings typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["defaultProjectDirectory"] = EditorHostWireValue.String(typed.DefaultProjectDirectory),
+                    ["theme"] = EditorHostWireValue.String(typed.Theme.ToString()),
+                }),
+            NewProjectOptions typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["name"] = EditorHostWireValue.String(typed.Name),
+                    ["location"] = EditorHostWireValue.String(typed.Location),
+                    ["templateId"] = EditorHostWireValue.String(typed.TemplateId),
+                }),
             ImportedAssetOutput typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
@@ -458,6 +617,11 @@ internal static class NativeEditorHostWire
                 }),
             IReadOnlyList<ImportedAssetOutput> typed => EditorHostWireValue.List(
                 typed.Select(output => FromClrValue(output, entities)).ToArray()),
+            IReadOnlyList<EntityRef> typed => EditorHostWireValue.List(
+                typed.Select(entity => EditorHostWireValue.String(
+                    entities?.HostIdFor(entity) ?? entity.ToString())).ToArray()),
+            IReadOnlyList<string> typed => EditorHostWireValue.List(
+                typed.Select(EditorHostWireValue.String).ToArray()),
             byte typed => EditorHostWireValue.U64(typed),
             ushort typed => EditorHostWireValue.U64(typed),
             uint typed => EditorHostWireValue.U64(typed),
@@ -480,6 +644,76 @@ internal static class NativeEditorHostWire
             _ => throw new NotSupportedException(
                 $"Editor host argument type {value.GetType().FullName} is not supported by the native transport."),
         };
+
+    private static EditorHostWireValue ToWireVector3(Vector3 value) =>
+        EditorHostWireValue.List(new[]
+        {
+            EditorHostWireValue.F64(value.X),
+            EditorHostWireValue.F64(value.Y),
+            EditorHostWireValue.F64(value.Z),
+        });
+
+    private static EditorHostWireValue ToWireVector2(Vector2 value) =>
+        EditorHostWireValue.List(new[]
+        {
+            EditorHostWireValue.F64(value.X),
+            EditorHostWireValue.F64(value.Y),
+        });
+
+    private static EditorHostWireValue ToWireVector4(Vector4 value) =>
+        EditorHostWireValue.List(new[]
+        {
+            EditorHostWireValue.F64(value.X),
+            EditorHostWireValue.F64(value.Y),
+            EditorHostWireValue.F64(value.Z),
+            EditorHostWireValue.F64(value.W),
+        });
+
+    private static EditorHostWireValue ToWireQuaternion(Quaternion value) =>
+        EditorHostWireValue.List(new[]
+        {
+            EditorHostWireValue.F64(value.X),
+            EditorHostWireValue.F64(value.Y),
+            EditorHostWireValue.F64(value.Z),
+            EditorHostWireValue.F64(value.W),
+        });
+
+    private static EditorHostWireValue ToWireColor(Color value) =>
+        EditorHostWireValue.List(new[]
+        {
+            EditorHostWireValue.F64(value.R),
+            EditorHostWireValue.F64(value.G),
+            EditorHostWireValue.F64(value.B),
+            EditorHostWireValue.F64(value.A),
+        });
+
+    private static EditorHostWireValue PropertyValueWireValue(
+        PropertyValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+        {
+            ["kind"] = EditorHostWireValue.String(value.Kind.ToString()),
+            ["boolValue"] = EditorHostWireValue.Bool(value.BoolValue),
+            ["int64Value"] = EditorHostWireValue.I64(value.Int64Value),
+            ["doubleValue"] = EditorHostWireValue.F64(value.DoubleValue),
+            ["textValue"] = value.TextValue is { } text
+                ? EditorHostWireValue.String(text)
+                : EditorHostWireValue.Null(),
+            ["vector2Value"] = ToWireVector2(value.Vector2Value),
+            ["vector3Value"] = ToWireVector3(value.Vector3Value),
+            ["vector4Value"] = ToWireVector4(value.Vector4Value),
+            ["quaternionValue"] = ToWireQuaternion(value.QuaternionValue),
+            ["colorValue"] = ToWireColor(value.ColorValue),
+            ["entityValue"] = EditorHostWireValue.String(
+                entities?.HostIdFor(value.EntityValue) ?? value.EntityValue.ToString()),
+            ["assetValue"] = EditorHostWireValue.String(value.AssetValue.ToString()),
+            ["typeName"] = value.TypeName is { } typeName
+                ? EditorHostWireValue.String(typeName)
+                : EditorHostWireValue.Null(),
+        };
+        return EditorHostWireValue.Object(fields);
+    }
 
     private static EditorHostWireValue AssetImportOptionsValue(AssetImportOptions options)
     {
@@ -570,9 +804,79 @@ internal static class NativeEditorHostWire
             return SessionValue(value);
         }
 
+        if (nonNullableExpectedType == typeof(EditorTransform))
+        {
+            return EditorTransformValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(ComponentTypeRef))
+        {
+            return ComponentTypeRefValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(PropertyPath))
+        {
+            return PropertyPathValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(PropertyValue))
+        {
+            return PropertyValueValue(value, entities);
+        }
+
+        if (nonNullableExpectedType == typeof(ComponentSchema))
+        {
+            return ComponentSchemaValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(InspectorContext))
+        {
+            return InspectorContextValue(value, entities);
+        }
+
+        if (nonNullableExpectedType == typeof(InspectorEditorDescriptor))
+        {
+            return InspectorEditorDescriptorValue(value);
+        }
+
         if (nonNullableExpectedType == typeof(AssetInfo))
         {
             return AssetInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(LauncherSettings))
+        {
+            return LauncherSettingsValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(LauncherProjectStatus))
+        {
+            return LauncherProjectStatusValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(LauncherProjectInfo))
+        {
+            return LauncherProjectInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetSearchResult))
+        {
+            return AssetSearchResultValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetPreview))
+        {
+            return AssetPreviewValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetDependencyInfo))
+        {
+            return AssetDependencyInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(ConsoleCommandResult))
+        {
+            return ConsoleCommandResultValue(value);
         }
 
         if (nonNullableExpectedType == typeof(SceneNodeInfo))
@@ -585,9 +889,54 @@ internal static class NativeEditorHostWire
             return value.AsList().Select(AssetImporterDescriptorValue).ToArray();
         }
 
+        if (expectedType == typeof(IReadOnlyList<LauncherProjectInfo>))
+        {
+            return value.AsList().Select(LauncherProjectInfoValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<AssetInfo>))
+        {
+            return value.AsList().Select(AssetInfoValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<AssetFolderInfo>))
+        {
+            return value.AsList().Select(AssetFolderInfoValue).ToArray();
+        }
+
         if (expectedType == typeof(IReadOnlyList<SceneNodeInfo>))
         {
             return value.AsList().Select(item => SceneNodeInfoValue(item, entities)).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ComponentSchema>))
+        {
+            return value.AsList().Select(ComponentSchemaValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<InspectorEditorDescriptor>))
+        {
+            return value.AsList().Select(InspectorEditorDescriptorValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<EntityRef>))
+        {
+            return value.AsList().Select(item => EntityValue(item, entities)).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<string>))
+        {
+            return value.AsList().Select(item => item.AsString()).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ConsoleLogEntry>))
+        {
+            return value.AsList().Select(ConsoleLogEntryValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ConsoleCommand>))
+        {
+            return value.AsList().Select(ConsoleCommandValue).ToArray();
         }
 
         throw new InvalidOperationException($"response type {expectedType.FullName} is not supported");
@@ -612,8 +961,306 @@ internal static class NativeEditorHostWire
             RequiredString(fields, "name"),
             RequiredString(fields, "path"),
             RequiredString(fields, "typeName"),
-            Array.Empty<string>(),
+            fields.TryGetValue("labels", out var labels)
+                ? labels.AsList().Select(item => item.AsString()).ToArray()
+                : Array.Empty<string>(),
             AssetStateFromHost(fields));
+    }
+
+    private static LauncherSettings LauncherSettingsValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new LauncherSettings(
+            RequiredString(fields, "defaultProjectDirectory"),
+            Enum.Parse<LauncherTheme>(RequiredString(fields, "theme")));
+    }
+
+    private static LauncherProjectStatus LauncherProjectStatusValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new LauncherProjectStatus(
+            Enum.Parse<LauncherProjectStatusKind>(RequiredString(fields, "kind")),
+            RequiredString(fields, "name"),
+            RequiredString(fields, "engineVersion"),
+            RequiredString(fields, "message"));
+    }
+
+    private static LauncherProjectInfo LauncherProjectInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new LauncherProjectInfo(
+            RequiredString(fields, "path"),
+            RequiredString(fields, "name"),
+            RequiredString(fields, "engineVersion"),
+            DateTimeOffset.Parse(RequiredString(fields, "lastOpened")),
+            Enum.Parse<LauncherProjectStatusKind>(RequiredString(fields, "status")));
+    }
+
+    private static AssetFolderInfo AssetFolderInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetFolderInfo(
+            RequiredString(fields, "path"),
+            RequiredString(fields, "name"),
+            (int)RequiredI64(fields, "assetCount"),
+            (int)RequiredI64(fields, "childFolderCount"));
+    }
+
+    private static AssetSearchResult AssetSearchResultValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetSearchResult(
+            RequiredList(fields, "assets").Select(AssetInfoValue).ToArray(),
+            (int)RequiredI64(fields, "totalCount"));
+    }
+
+    private static AssetPreview AssetPreviewValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetPreview(
+            AssetId.Parse(RequiredString(fields, "asset")),
+            (int)RequiredI64(fields, "width"),
+            (int)RequiredI64(fields, "height"),
+            Texture: null);
+    }
+
+    private static AssetDependencyInfo AssetDependencyInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetDependencyInfo(
+            AssetId.Parse(RequiredString(fields, "asset")),
+            RequiredList(fields, "directDependencies")
+                .Select(item => AssetId.Parse(item.AsString()))
+                .ToArray(),
+            RequiredList(fields, "referencedBy")
+                .Select(item => AssetId.Parse(item.AsString()))
+                .ToArray());
+    }
+
+    private static EditorTransform EditorTransformValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EditorTransform(
+            Vector3Value(fields["position"]),
+            QuaternionValue(fields["rotation"]),
+            Vector3Value(fields["scale"]));
+    }
+
+    private static ComponentTypeRef ComponentTypeRefValue(EditorHostWireValue value)
+    {
+        if (value.Kind == EditorHostWireValueKind.String)
+        {
+            var stableId = value.AsString();
+            return new ComponentTypeRef(stableId, stableId);
+        }
+
+        var fields = value.AsObject();
+        return new ComponentTypeRef(
+            RequiredString(fields, "stableId"),
+            OptionalString(fields, "displayName") ?? RequiredString(fields, "stableId"));
+    }
+
+    private static PropertyPath PropertyPathValue(EditorHostWireValue value) =>
+        value.Kind == EditorHostWireValueKind.String
+            ? new PropertyPath(value.AsString())
+            : new PropertyPath(RequiredString(value.AsObject(), "value"));
+
+    private static PropertyValue PropertyValueValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        var kind = Enum.Parse<PropertyValueKind>(RequiredString(fields, "kind"));
+        return kind switch
+        {
+            PropertyValueKind.Null => PropertyValue.Null,
+            PropertyValueKind.Bool => PropertyValue.Bool(RequiredBool(fields, "boolValue")),
+            PropertyValueKind.Int64 => PropertyValue.Int(RequiredI64(fields, "int64Value")),
+            PropertyValueKind.Double => PropertyValue.Float(RequiredF64(fields, "doubleValue")),
+            PropertyValueKind.String => PropertyValue.String(OptionalString(fields, "textValue") ?? string.Empty),
+            PropertyValueKind.Vector2 => PropertyValue.Vector2(Vector2Value(RequiredValue(fields, "vector2Value"))),
+            PropertyValueKind.Vector3 => PropertyValue.Vector3(Vector3Value(RequiredValue(fields, "vector3Value"))),
+            PropertyValueKind.Vector4 => PropertyValue.Vector4(Vector4Value(RequiredValue(fields, "vector4Value"))),
+            PropertyValueKind.Quaternion => PropertyValue.Quaternion(
+                QuaternionValue(RequiredValue(fields, "quaternionValue"))),
+            PropertyValueKind.Color => PropertyValue.Color(ColorValue(RequiredValue(fields, "colorValue"))),
+            PropertyValueKind.Entity => PropertyValue.Entity(RequiredEntity(fields, "entityValue", entities)),
+            PropertyValueKind.Asset => PropertyValue.Asset(
+                AssetId.Parse(RequiredString(fields, "assetValue")),
+                OptionalString(fields, "typeName")),
+            PropertyValueKind.Enum => PropertyValue.Enum(
+                OptionalString(fields, "textValue") ?? string.Empty,
+                OptionalString(fields, "typeName") ?? string.Empty),
+            _ => throw new InvalidOperationException($"unsupported property value kind '{kind}'"),
+        };
+    }
+
+    private static ComponentSchema ComponentSchemaValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ComponentSchema(
+            ComponentTypeRefValue(RequiredValue(fields, "componentType")),
+            RequiredString(fields, "displayName"),
+            Enum.Parse<InspectorSchemaSource>(RequiredString(fields, "source")),
+            RequiredBool(fields, "allowMultiple"),
+            RequiredList(fields, "properties").Select(PropertySchemaValue).ToArray());
+    }
+
+    private static PropertySchema PropertySchemaValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new PropertySchema(
+            PropertyPathValue(RequiredValue(fields, "path")),
+            RequiredString(fields, "displayName"),
+            Enum.Parse<InspectorFieldKind>(RequiredString(fields, "kind")),
+            RequiredString(fields, "typeName"),
+            Enum.Parse<InspectorSchemaSource>(RequiredString(fields, "source")),
+            RequiredBool(fields, "isReadOnly"),
+            RequiredBool(fields, "isNullable"),
+            OptionalString(fields, "group"),
+            OptionalString(fields, "tooltip"),
+            OptionalF64(fields, "min"),
+            OptionalF64(fields, "max"),
+            RequiredList(fields, "options").Select(PropertyOptionValue).ToArray());
+    }
+
+    private static PropertyOption PropertyOptionValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new PropertyOption(
+            RequiredString(fields, "value"),
+            RequiredString(fields, "displayName"));
+    }
+
+    private static InspectorContext InspectorContextValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new InspectorContext(
+            RequiredList(fields, "targets").Select(item => EntityValue(item, entities)).ToArray(),
+            RequiredList(fields, "components")
+                .Select(item => InspectorComponentStateValue(item, entities))
+                .ToArray());
+    }
+
+    private static InspectorComponentState InspectorComponentStateValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new InspectorComponentState(
+            ComponentSchemaValue(RequiredValue(fields, "schema")),
+            RequiredList(fields, "properties")
+                .Select(item => InspectorPropertyStateValue(item, entities))
+                .ToArray());
+    }
+
+    private static InspectorPropertyState InspectorPropertyStateValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new InspectorPropertyState(
+            PropertySchemaValue(RequiredValue(fields, "schema")),
+            PropertyValueValue(RequiredValue(fields, "value"), entities),
+            RequiredBool(fields, "hasMultipleValues"),
+            RequiredBool(fields, "isOverridden"));
+    }
+
+    private static InspectorEditorDescriptor InspectorEditorDescriptorValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new InspectorEditorDescriptor(
+            RequiredString(fields, "id"),
+            ComponentTypeRefValue(RequiredValue(fields, "componentType")),
+            RequiredString(fields, "displayName"),
+            (int)RequiredI64(fields, "priority"));
+    }
+
+    private static Vector2 Vector2Value(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Vector2(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64());
+    }
+
+    private static Vector3 Vector3Value(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Vector3(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64());
+    }
+
+    private static Vector4 Vector4Value(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Vector4(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64(),
+            (float)values[3].AsF64());
+    }
+
+    private static Quaternion QuaternionValue(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Quaternion(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64(),
+            (float)values[3].AsF64());
+    }
+
+    private static Color ColorValue(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Color(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64(),
+            (float)values[3].AsF64());
+    }
+
+    private static ConsoleLogEntry ConsoleLogEntryValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        var level = RequiredString(fields, "level") switch
+        {
+            "Warn" or "Warning" => ConsoleLogLevel.Warning,
+            "Error" => ConsoleLogLevel.Error,
+            _ => ConsoleLogLevel.Log,
+        };
+        return new ConsoleLogEntry(
+            Id: 0,
+            Timestamp: DateTimeOffset.UnixEpoch,
+            Frame: 0,
+            level,
+            Category: RequiredString(fields, "source"),
+            Message: RequiredString(fields, "message"),
+            Source: RequiredString(fields, "source"),
+            StackTrace: null);
+    }
+
+    private static ConsoleCommand ConsoleCommandValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ConsoleCommand(
+            RequiredString(fields, "id"),
+            RequiredString(fields, "displayName"),
+            RequiredString(fields, "description"),
+            RequiredString(fields, "usage"));
+    }
+
+    private static ConsoleCommandResult ConsoleCommandResultValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ConsoleCommandResult(
+            RequiredBool(fields, "success"),
+            RequiredString(fields, "message"));
     }
 
     private static SceneNodeInfo SceneNodeInfoValue(
@@ -678,12 +1325,26 @@ internal static class NativeEditorHostWire
             ? value.AsBool()
             : throw new InvalidOperationException($"missing bool field '{name}'");
 
+    private static EditorHostWireValue RequiredValue(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value
+            : throw new InvalidOperationException($"missing field '{name}'");
+
     private static long RequiredI64(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
         string name) =>
         fields.TryGetValue(name, out var value)
             ? value.AsI64()
             : throw new InvalidOperationException($"missing integer field '{name}'");
+
+    private static double RequiredF64(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsF64()
+            : throw new InvalidOperationException($"missing number field '{name}'");
 
     private static EntityRef RequiredEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
@@ -716,6 +1377,13 @@ internal static class NativeEditorHostWire
         string name) =>
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
             ? value.AsU64()
+            : null;
+
+    private static double? OptionalF64(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
+            ? value.AsF64()
             : null;
 
     private static EditorHostErrorKind MapErrorKind(string kind) =>
@@ -808,6 +1476,15 @@ internal sealed class EditorHostWireValue
             ulong typed => typed,
             long typed when typed >= 0 => checked((ulong)typed),
             _ => throw new InvalidOperationException($"expected unsigned integer, got {Kind}"),
+        };
+
+    public double AsF64() =>
+        Value switch
+        {
+            double typed => typed,
+            long typed => typed,
+            ulong typed => typed,
+            _ => throw new InvalidOperationException($"expected number, got {Kind}"),
         };
 
     public IReadOnlyList<EditorHostWireValue> AsList() =>

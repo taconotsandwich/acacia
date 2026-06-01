@@ -1,16 +1,114 @@
-use std::{collections::BTreeMap, ptr, slice, str};
+use std::{collections::BTreeMap, path::PathBuf, ptr, slice, str};
 
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_desc::{
+    ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
+};
+use acacia_asset::ImportManifest;
+use acacia_core::AssetId;
+use acacia_project::manifest::ProjectManifest;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    recent::{LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry},
+    recent::{
+        LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry,
+        RecentProjectStatus,
+    },
     service::{
         EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobId,
         EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorService,
     },
-    state::{AssetEntry, EditorPanelSnapshot, SceneNode},
+    state::{AssetEntry, ConsoleEntry, EditorPanelSnapshot, InspectorField, SceneNode},
 };
+
+const SUPPORTED_ROUTES: &[&str] = &[
+    "Acacia.Editor.Headless.Snapshot",
+    "Acacia.Editor.EditorApplication.Session",
+    "Acacia.Editor.EditorApplication.PlayModeState",
+    "Acacia.Editor.EditorApplication.EnterPlayMode",
+    "Acacia.Editor.EditorApplication.PausePlayMode",
+    "Acacia.Editor.EditorApplication.StepFrame",
+    "Acacia.Editor.EditorApplication.ExitPlayMode",
+    "Acacia.Editor.EditorApplication.SaveCurrentScene",
+    "Acacia.Editor.EditorApplication.SaveAll",
+    "Acacia.Editor.EditorApplication.RepaintAll",
+    "Acacia.Editor.Scene.SceneDocument.Save",
+    "Acacia.Editor.Launcher.Launcher.RecentProjects",
+    "Acacia.Editor.Launcher.Launcher.Settings",
+    "Acacia.Editor.Launcher.Launcher.ValidateProjectPath",
+    "Acacia.Editor.Launcher.Launcher.OpenProject",
+    "Acacia.Editor.Launcher.Launcher.CreateProject",
+    "Acacia.Editor.Launcher.Launcher.RegisterExistingProject",
+    "Acacia.Editor.Launcher.Launcher.RemoveRecentProject",
+    "Acacia.Editor.Assets.EditorAssets.Import",
+    "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
+    "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
+    "Acacia.Editor.Assets.EditorAssets.Refresh",
+    "Acacia.Editor.Assets.EditorAssets.GetFolders",
+    "Acacia.Editor.Assets.EditorAssets.GetAssets",
+    "Acacia.Editor.Assets.EditorAssets.GetAsset",
+    "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath",
+    "Acacia.Editor.Assets.EditorAssets.GetPath",
+    "Acacia.Editor.Assets.EditorAssets.Search",
+    "Acacia.Editor.Assets.EditorAssets.GetPreview",
+    "Acacia.Editor.Assets.EditorAssets.GetDependencies",
+    "Acacia.Editor.Assets.EditorAssets.Reimport",
+    "Acacia.Editor.Assets.EditorAssets.Rename",
+    "Acacia.Editor.Assets.EditorAssets.Move",
+    "Acacia.Editor.Assets.EditorAssets.Delete",
+    "Acacia.Editor.Assets.EditorAssets.CreateFolder",
+    "Acacia.Editor.Assets.EditorAssets.DeleteFolder",
+    "Acacia.Editor.Assets.EditorAssets.GetLabels",
+    "Acacia.Editor.Assets.EditorAssets.SetLabels",
+    "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
+    "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
+    "Acacia.Editor.Undo.EditorUndo.CanUndo",
+    "Acacia.Editor.Undo.EditorUndo.CanRedo",
+    "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
+    "Acacia.Editor.Undo.EditorUndo.NextRedoLabel",
+    "Acacia.Editor.Undo.EditorUndo.Undo",
+    "Acacia.Editor.Undo.EditorUndo.Redo",
+    "Acacia.Editor.Scene.Selection.Entities",
+    "Acacia.Editor.Scene.Selection.Active",
+    "Acacia.Editor.Scene.Selection.Set",
+    "Acacia.Editor.Scene.Selection.Clear",
+    "Acacia.Editor.Scene.SceneHierarchy.GetRootNodes",
+    "Acacia.Editor.Scene.SceneHierarchy.GetChildren",
+    "Acacia.Editor.Scene.SceneHierarchy.GetNode",
+    "Acacia.Editor.Scene.SceneHierarchy.Rename",
+    "Acacia.Editor.Scene.SceneHierarchy.CreateEntity",
+    "Acacia.Editor.Scene.SceneHierarchy.Duplicate",
+    "Acacia.Editor.Scene.SceneHierarchy.Delete",
+    "Acacia.Editor.Scene.SceneHierarchy.Reparent",
+    "Acacia.Editor.Scene.SceneHierarchy.Reorder",
+    "Acacia.Editor.Scene.SceneHierarchy.SetActive",
+    "Acacia.Editor.Scene.SceneHierarchy.GetTransform",
+    "Acacia.Editor.Scene.SceneHierarchy.SetTransform",
+    "Acacia.Editor.Scene.SceneHierarchy.FindByName",
+    "Acacia.Editor.Scene.SceneHierarchy.FindByTag",
+    "Acacia.Editor.Inspection.Inspector.Inspect",
+    "Acacia.Editor.Inspection.Inspector.GetComponentSchemas",
+    "Acacia.Editor.Inspection.Inspector.GetAttachableComponents",
+    "Acacia.Editor.Inspection.Inspector.AttachComponent",
+    "Acacia.Editor.Inspection.Inspector.RemoveComponent",
+    "Acacia.Editor.Inspection.Inspector.GetValue",
+    "Acacia.Editor.Inspection.Inspector.SetValue",
+    "Acacia.Editor.Inspection.Inspector.ResetComponent",
+    "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
+    "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
+    "Acacia.Editor.Scene.SceneInspector.SetComponentField",
+    "Acacia.Editor.Scene.SceneInspector.SetScriptField",
+    "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+    "Acacia.Editor.Diagnostics.EditorConsole.Clear",
+    "Acacia.Editor.Diagnostics.EditorConsole.SetPaused",
+    "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled",
+    "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay",
+    "Acacia.Editor.Diagnostics.EditorConsole.Execute",
+    "Acacia.Editor.Diagnostics.EditorConsole.GetCommands",
+    "Acacia.Editor.Service.Jobs.EnqueueImportAsset",
+    "Acacia.Editor.Service.Jobs.RunNext",
+    "Acacia.Editor.Service.Jobs.Run",
+    "Acacia.Editor.Service.Jobs.List",
+];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum EditorHostValue {
@@ -43,6 +141,23 @@ impl EditorHostValue {
         match self {
             Self::U64(value) => Some(*value),
             Self::I64(value) => (*value >= 0).then_some(*value as u64),
+            _ => None,
+        }
+    }
+
+    pub fn as_i64(&self) -> Option<i64> {
+        match self {
+            Self::I64(value) => Some(*value),
+            Self::U64(value) => i64::try_from(*value).ok(),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Self::F64(value) => Some(*value),
+            Self::I64(value) => Some(*value as f64),
+            Self::U64(value) => Some(*value as f64),
             _ => None,
         }
     }
@@ -160,6 +275,11 @@ impl EditorHostResponse {
 pub struct EditorHost {
     service: EditorService,
     launcher: LauncherService,
+    play_mode_state: String,
+    console_paused: bool,
+    console_collapse_enabled: bool,
+    console_clear_on_play: bool,
+    inspector_editor_registry: BTreeMap<String, EditorHostValue>,
     /// Built-in component descriptors injected by the shell. Retained so it can
     /// be re-applied to the freshly built service after a project open/create,
     /// which replaces `service` wholesale.
@@ -177,6 +297,11 @@ impl EditorHost {
         Self {
             service: EditorService::new(),
             launcher: LauncherService::new(),
+            play_mode_state: "Edit".to_string(),
+            console_paused: false,
+            console_collapse_enabled: false,
+            console_clear_on_play: false,
+            inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
         }
     }
@@ -185,6 +310,11 @@ impl EditorHost {
         Self {
             service,
             launcher: LauncherService::new(),
+            play_mode_state: "Edit".to_string(),
+            console_paused: false,
+            console_collapse_enabled: false,
+            console_clear_on_play: false,
+            inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
         }
     }
@@ -193,6 +323,11 @@ impl EditorHost {
         Self {
             service,
             launcher,
+            play_mode_state: "Edit".to_string(),
+            console_paused: false,
+            console_collapse_enabled: false,
+            console_clear_on_play: false,
+            inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
         }
     }
@@ -222,13 +357,69 @@ impl EditorHost {
         &mut self.service
     }
 
+    pub fn supported_routes() -> &'static [&'static str] {
+        SUPPORTED_ROUTES
+    }
+
     pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
         match request.api.as_str() {
-            "Acacia.Editor.EditorApplication.Session" => {
-                EditorHostResponse::success(Some(session_value(&self.service.snapshot())))
+            "Acacia.Editor.Headless.Snapshot" => {
+                EditorHostResponse::success(Some(snapshot_value(&self.service.snapshot())))
             }
+            "Acacia.Editor.EditorApplication.Session" => EditorHostResponse::success(Some(
+                session_value(&self.service.snapshot(), &self.play_mode_state),
+            )),
             "Acacia.Editor.EditorApplication.PlayModeState" => {
-                EditorHostResponse::success(Some("Edit".into()))
+                EditorHostResponse::success(Some(self.play_mode_state.clone().into()))
+            }
+            "Acacia.Editor.EditorApplication.EnterPlayMode" => {
+                if self.console_clear_on_play {
+                    let _ = self.service.clear_console();
+                }
+                self.play_mode_state = "Playing".to_string();
+                command_response(
+                    EditorCommandResult::succeeded(
+                        "Entered play mode.",
+                        "editor",
+                        vec![crate::service::EditorRefreshHint::Project],
+                    ),
+                    None,
+                )
+            }
+            "Acacia.Editor.EditorApplication.PausePlayMode" => {
+                self.play_mode_state = "Paused".to_string();
+                command_response(
+                    EditorCommandResult::succeeded(
+                        "Paused play mode.",
+                        "editor",
+                        vec![crate::service::EditorRefreshHint::Project],
+                    ),
+                    None,
+                )
+            }
+            "Acacia.Editor.EditorApplication.StepFrame" => {
+                if self.play_mode_state == "Edit" {
+                    self.play_mode_state = "Paused".to_string();
+                }
+                command_response(
+                    EditorCommandResult::succeeded(
+                        "Stepped one editor frame.",
+                        "editor",
+                        vec![crate::service::EditorRefreshHint::Project],
+                    ),
+                    None,
+                )
+            }
+            "Acacia.Editor.EditorApplication.ExitPlayMode" => {
+                self.play_mode_state = "Edit".to_string();
+                command_response(
+                    EditorCommandResult::succeeded(
+                        "Exited play mode.",
+                        "editor",
+                        vec![crate::service::EditorRefreshHint::Project],
+                    ),
+                    None,
+                )
             }
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
@@ -244,12 +435,24 @@ impl EditorHost {
                     self.launcher
                         .recent_projects()
                         .into_iter()
-                        .map(recent_project_value)
+                        .map(launcher_project_info_value)
                         .collect(),
                 )))
             }
+            "Acacia.Editor.Launcher.Launcher.Settings" => {
+                EditorHostResponse::success(Some(launcher_settings_value()))
+            }
+            "Acacia.Editor.Launcher.Launcher.ValidateProjectPath" => {
+                self.validate_project_path_route(&request)
+            }
             "Acacia.Editor.Launcher.Launcher.OpenProject" => self.open_project_route(&request),
             "Acacia.Editor.Launcher.Launcher.CreateProject" => self.create_project_route(&request),
+            "Acacia.Editor.Launcher.Launcher.RegisterExistingProject" => {
+                self.register_existing_project_route(&request)
+            }
+            "Acacia.Editor.Launcher.Launcher.RemoveRecentProject" => {
+                self.remove_recent_project_route(&request)
+            }
             "Acacia.Editor.Assets.EditorAssets.Import" => self.import_asset_route(&request),
             "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
@@ -266,14 +469,39 @@ impl EditorHost {
             "Acacia.Editor.Assets.EditorAssets.Refresh" => {
                 command_response(self.service.refresh_assets(), None)
             }
+            "Acacia.Editor.Assets.EditorAssets.GetFolders" => self.asset_folders_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.GetAssets" => self.assets_in_folder_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.GetAsset" => self.asset_by_id_route(&request),
             "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath" => {
                 self.asset_at_path_route(&request)
             }
             "Acacia.Editor.Assets.EditorAssets.GetPath" => self.asset_path_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.Search" => self.search_assets_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.GetPreview" => self.asset_preview_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.GetDependencies" => {
+                self.asset_dependencies_route(&request)
+            }
             "Acacia.Editor.Assets.EditorAssets.Reimport" => self.reimport_asset_route(&request),
             "Acacia.Editor.Assets.EditorAssets.Rename" => self.rename_asset_route(&request),
             "Acacia.Editor.Assets.EditorAssets.Move" => self.move_asset_route(&request),
             "Acacia.Editor.Assets.EditorAssets.Delete" => self.delete_asset_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.CreateFolder" => {
+                self.create_asset_folder_route(&request)
+            }
+            "Acacia.Editor.Assets.EditorAssets.DeleteFolder" => {
+                self.delete_asset_folder_route(&request)
+            }
+            "Acacia.Editor.Assets.EditorAssets.GetLabels" => self.asset_labels_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.SetLabels" => self.set_asset_labels_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
+            | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => command_response(
+                EditorCommandResult::no_op(
+                    "Asset editing batch boundary recorded.",
+                    "assets",
+                    Vec::new(),
+                ),
+                None,
+            ),
             "Acacia.Editor.Undo.EditorUndo.CanUndo" => {
                 EditorHostResponse::success(Some(self.service.snapshot().can_undo.into()))
             }
@@ -288,20 +516,42 @@ impl EditorHost {
             }
             "Acacia.Editor.Undo.EditorUndo.Undo" => command_response(self.service.undo(), None),
             "Acacia.Editor.Undo.EditorUndo.Redo" => command_response(self.service.redo(), None),
+            "Acacia.Editor.Scene.Selection.Entities" => {
+                let selected = self.service.snapshot().selected_node_id;
+                EditorHostResponse::success(Some(if selected.is_empty() {
+                    EditorHostValue::List(Vec::new())
+                } else {
+                    EditorHostValue::List(vec![selected.into()])
+                }))
+            }
+            "Acacia.Editor.Scene.Selection.Active" => {
+                let selected = self.service.snapshot().selected_node_id;
+                EditorHostResponse::success(Some(if selected.is_empty() {
+                    EditorHostValue::Null
+                } else {
+                    selected.into()
+                }))
+            }
+            "Acacia.Editor.Scene.Selection.Set" => self.set_selection_route(&request),
+            "Acacia.Editor.Scene.Selection.Clear" => {
+                command_response(self.service.clear_selection(), None)
+            }
             "Acacia.Editor.Scene.SceneHierarchy.GetRootNodes" => {
-                let roots = self
-                    .service
-                    .snapshot()
+                let snapshot = self.service.snapshot();
+                let roots = snapshot
                     .scene_nodes
-                    .into_iter()
+                    .iter()
                     .filter(|node| node.parent_id.is_none())
-                    .map(scene_node_value)
+                    .cloned()
+                    .map(|node| scene_node_value_with_children(&snapshot, node))
                     .collect::<Vec<_>>();
                 EditorHostResponse::success(Some(EditorHostValue::List(roots)))
             }
+            "Acacia.Editor.Scene.SceneHierarchy.GetChildren" => self.scene_children_route(&request),
+            "Acacia.Editor.Scene.SceneHierarchy.GetNode" => self.scene_node_route(&request),
             "Acacia.Editor.Scene.SceneHierarchy.Rename" => self.rename_scene_node_route(&request),
             "Acacia.Editor.Scene.SceneHierarchy.CreateEntity" => {
-                command_response(self.service.create_scene_node(), None)
+                self.create_scene_node_route(&request)
             }
             "Acacia.Editor.Scene.SceneHierarchy.Duplicate" => {
                 self.scene_node_command_route(&request, SceneNodeCommand::Duplicate)
@@ -310,11 +560,132 @@ impl EditorHost {
                 self.scene_node_command_route(&request, SceneNodeCommand::Delete)
             }
             "Acacia.Editor.Scene.SceneHierarchy.Reparent" => self.reparent_node_route(&request),
+            "Acacia.Editor.Scene.SceneHierarchy.Reorder" => self.reorder_node_route(&request),
+            "Acacia.Editor.Scene.SceneHierarchy.SetActive" => self.set_node_active_route(&request),
+            "Acacia.Editor.Scene.SceneHierarchy.GetTransform" => {
+                self.node_transform_route(&request)
+            }
+            "Acacia.Editor.Scene.SceneHierarchy.SetTransform" => {
+                self.set_node_transform_route(&request)
+            }
+            "Acacia.Editor.Scene.SceneHierarchy.FindByName" => {
+                let name = match string_arg(&request, "name") {
+                    Ok(name) => name,
+                    Err(response) => return response,
+                };
+                let value = self
+                    .service
+                    .snapshot()
+                    .scene_nodes
+                    .into_iter()
+                    .find(|node| node.name == name)
+                    .map(|node| node.id.into())
+                    .unwrap_or(EditorHostValue::Null);
+                EditorHostResponse::success(Some(value))
+            }
+            "Acacia.Editor.Scene.SceneHierarchy.FindByTag" => {
+                self.find_scene_nodes_by_tag_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.Inspect" => self.inspector_inspect_route(&request),
+            "Acacia.Editor.Inspection.Inspector.GetComponentSchemas" => {
+                self.inspector_component_schemas_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.GetAttachableComponents" => {
+                self.inspector_attachable_components_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.AttachComponent" => {
+                self.inspector_attach_component_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.RemoveComponent" => {
+                self.inspector_remove_component_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.GetValue" => {
+                self.inspector_get_value_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.SetValue" => {
+                self.inspector_set_value_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.ResetComponent" => {
+                self.inspector_reset_component_route(&request)
+            }
+            "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => {
+                self.register_inspector_editor_route(&request)
+            }
+            "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors" => {
+                self.registered_inspector_editors_route()
+            }
             "Acacia.Editor.Scene.SceneInspector.SetComponentField" => {
                 self.set_component_field_route(&request)
             }
             "Acacia.Editor.Scene.SceneInspector.SetScriptField" => {
                 self.set_script_field_route(&request)
+            }
+            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries" => {
+                self.console_entries_route(&request)
+            }
+            "Acacia.Editor.Diagnostics.EditorConsole.Clear" => {
+                command_response(self.service.clear_console(), None)
+            }
+            "Acacia.Editor.Diagnostics.EditorConsole.SetPaused" => {
+                self.console_paused = match bool_arg(&request, "paused") {
+                    Ok(value) => value,
+                    Err(response) => return response,
+                };
+                command_response(
+                    EditorCommandResult::succeeded(
+                        "Console paused state updated.",
+                        "console",
+                        vec![crate::service::EditorRefreshHint::Console],
+                    ),
+                    None,
+                )
+            }
+            "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled" => {
+                self.console_collapse_enabled = match bool_arg(&request, "enabled") {
+                    Ok(value) => value,
+                    Err(response) => return response,
+                };
+                command_response(
+                    EditorCommandResult::succeeded(
+                        "Console collapse state updated.",
+                        "console",
+                        vec![crate::service::EditorRefreshHint::Console],
+                    ),
+                    None,
+                )
+            }
+            "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay" => {
+                self.console_clear_on_play = match bool_arg(&request, "enabled") {
+                    Ok(value) => value,
+                    Err(response) => return response,
+                };
+                command_response(
+                    EditorCommandResult::succeeded(
+                        "Console clear-on-play state updated.",
+                        "console",
+                        vec![crate::service::EditorRefreshHint::Console],
+                    ),
+                    None,
+                )
+            }
+            "Acacia.Editor.Diagnostics.EditorConsole.Execute" => {
+                self.execute_console_command_route(&request)
+            }
+            "Acacia.Editor.Diagnostics.EditorConsole.GetCommands" => {
+                EditorHostResponse::success(Some(EditorHostValue::List(vec![
+                    console_command_value(
+                        "help",
+                        "Help",
+                        "List available editor console commands.",
+                        "help",
+                    ),
+                    console_command_value(
+                        "clear",
+                        "Clear",
+                        "Clear editor console entries.",
+                        "clear",
+                    ),
+                ])))
             }
             "Acacia.Editor.Service.Jobs.EnqueueImportAsset" => {
                 self.enqueue_import_asset_job_route(&request)
@@ -357,14 +728,17 @@ impl EditorHost {
             Ok((service, _)) => {
                 self.service = service;
                 self.reapply_component_manifest();
-                EditorHostResponse::success(Some(launcher_project_result_value(launcher_result)))
+                EditorHostResponse::success(
+                    launcher_result.project.map(launcher_project_info_value),
+                )
             }
             Err(err) => project_error_response("Open project failed", err),
         }
     }
 
     fn create_project_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
+        let path = match string_arg(request, "path").or_else(|_| project_path_from_options(request))
+        {
             Ok(path) => path,
             Err(response) => return response,
         };
@@ -379,6 +753,45 @@ impl EditorHost {
                 EditorHostResponse::success(Some(launcher_project_result_value(launcher_result)))
             }
             Err(err) => project_error_response("Create project failed", err),
+        }
+    }
+
+    fn validate_project_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = match string_arg(request, "path") {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        let status = self.launcher.validate_project_path(&path);
+        let (name, version) = ProjectManifest::load(&PathBuf::from(&path))
+            .map(|manifest| (manifest.project.name, manifest.engine.version))
+            .unwrap_or_else(|_| (String::new(), String::new()));
+        EditorHostResponse::success(Some(launcher_project_status_value(status, name, version)))
+    }
+
+    fn register_existing_project_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let path = match string_arg(request, "path") {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        match self.launcher.register_existing_project(&path) {
+            Ok(result) => {
+                EditorHostResponse::success(result.project.map(launcher_project_info_value))
+            }
+            Err(err) => launcher_error_response("Register project failed", err),
+        }
+    }
+
+    fn remove_recent_project_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = match string_arg(request, "path") {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        match self.launcher.remove_recent_project(&path) {
+            Ok(_) => EditorHostResponse::success(None),
+            Err(err) => launcher_error_response("Remove recent project failed", err),
         }
     }
 
@@ -410,6 +823,238 @@ impl EditorHost {
             Err(response) => return response,
         };
         EditorHostResponse::success(asset_by_path(&self.service.snapshot(), &path).map(asset_value))
+    }
+
+    fn asset_by_id_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let id = match string_arg(request, "id") {
+            Ok(id) => id,
+            Err(response) => return response,
+        };
+        let Some(asset) = asset_by_id(&self.service.snapshot(), &id) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::Asset,
+                format!("Asset '{id}' was not found."),
+            );
+        };
+        EditorHostResponse::success(Some(asset_value(asset)))
+    }
+
+    fn assets_in_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let folder = match string_arg(request, "folder") {
+            Ok(folder) => normalize_folder_arg(&folder),
+            Err(response) => return response,
+        };
+        let assets = self
+            .service
+            .snapshot()
+            .assets
+            .into_iter()
+            .filter(|asset| asset_parent_folder(&asset.path) == folder)
+            .map(asset_value)
+            .collect();
+        EditorHostResponse::success(Some(EditorHostValue::List(assets)))
+    }
+
+    fn asset_folders_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let folder = match string_arg(request, "path") {
+            Ok(folder) => normalize_folder_arg(&folder),
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        let mut folders = BTreeMap::<String, (u64, u64)>::new();
+        if let Ok(parent_path) = asset_folder_path_allow_root(&snapshot, &folder) {
+            if let Ok(entries) = std::fs::read_dir(parent_path) {
+                for entry in entries.flatten() {
+                    if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                        let name = entry.file_name().to_string_lossy().to_string();
+                        let child = join_asset_folder(&folder, &name);
+                        folders.entry(child).or_default();
+                    }
+                }
+            }
+        }
+        for asset in &snapshot.assets {
+            let parent = asset_parent_folder(&asset.path);
+            if parent == folder {
+                continue;
+            }
+            if let Some(child) = immediate_child_folder(&folder, &parent) {
+                folders.entry(child).or_default().1 += 1;
+            }
+        }
+        for asset in &snapshot.assets {
+            let parent = asset_parent_folder(&asset.path);
+            if let Some((asset_count, _)) = folders.get_mut(&parent) {
+                *asset_count += 1;
+            }
+        }
+        EditorHostResponse::success(Some(EditorHostValue::List(
+            folders
+                .into_iter()
+                .map(|(path, (asset_count, child_count))| {
+                    let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+                    object([
+                        ("path", path.into()),
+                        ("name", name.into()),
+                        ("assetCount", asset_count.into()),
+                        ("childFolderCount", child_count.into()),
+                    ])
+                })
+                .collect(),
+        )))
+    }
+
+    fn search_assets_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let query = request.arguments.get("query");
+        let text = query
+            .and_then(object_field)
+            .and_then(|fields| object_string_field(fields, "text"))
+            .or_else(|| optional_string_arg(request, "text"))
+            .unwrap_or_default()
+            .to_lowercase();
+        let folder = query
+            .and_then(object_field)
+            .and_then(|fields| object_string_field(fields, "folder"))
+            .or_else(|| optional_string_arg(request, "folder"))
+            .map(|folder| normalize_folder_arg(&folder));
+        let type_name = query
+            .and_then(object_field)
+            .and_then(|fields| object_string_field(fields, "typeName"))
+            .or_else(|| optional_string_arg(request, "typeName"));
+        let assets = self
+            .service
+            .snapshot()
+            .assets
+            .into_iter()
+            .filter(|asset| {
+                text.is_empty()
+                    || asset.name.to_lowercase().contains(&text)
+                    || asset.path.to_lowercase().contains(&text)
+            })
+            .filter(|asset| {
+                folder.as_ref().is_none_or(|folder| {
+                    asset.path == *folder || asset.path.starts_with(&format!("{folder}/"))
+                })
+            })
+            .filter(|asset| {
+                type_name
+                    .as_ref()
+                    .is_none_or(|type_name| &asset.kind == type_name)
+            })
+            .filter(|asset| {
+                let labels = query
+                    .and_then(object_field)
+                    .and_then(|fields| object_list_string_field(fields, "labels"));
+                labels
+                    .as_ref()
+                    .is_none_or(|labels| labels.iter().all(|label| asset.labels.contains(label)))
+            })
+            .map(asset_value)
+            .collect::<Vec<_>>();
+        EditorHostResponse::success(Some(object([
+            ("totalCount", (assets.len() as u64).into()),
+            ("assets", EditorHostValue::List(assets)),
+        ])))
+    }
+
+    fn asset_preview_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let id = match string_arg(request, "id") {
+            Ok(id) => id,
+            Err(response) => return response,
+        };
+        if asset_by_id(&self.service.snapshot(), &id).is_none() {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::Asset,
+                format!("Asset '{id}' was not found."),
+            );
+        }
+        EditorHostResponse::success(Some(object([
+            ("asset", id.into()),
+            ("width", 0_u64.into()),
+            ("height", 0_u64.into()),
+            ("texture", EditorHostValue::Null),
+        ])))
+    }
+
+    fn asset_dependencies_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let id = match string_arg(request, "id") {
+            Ok(id) => id,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        if asset_by_id(&snapshot, &id).is_none() {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::Asset,
+                format!("Asset '{id}' was not found."),
+            );
+        }
+        let Ok(asset_id) = id.parse::<AssetId>() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::Asset,
+                format!("Asset '{id}' has an invalid id."),
+            );
+        };
+        let manifest = read_editor_import_manifest(&snapshot);
+        let (direct_dependencies, referenced_by) = match manifest {
+            Ok(manifest) => (
+                manifest
+                    .dependencies_of(asset_id)
+                    .into_iter()
+                    .map(|id| EditorHostValue::String(id.to_string()))
+                    .collect(),
+                manifest
+                    .dependents_of(asset_id)
+                    .into_iter()
+                    .map(|id| EditorHostValue::String(id.to_string()))
+                    .collect(),
+            ),
+            Err(err) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::Asset,
+                    format!("Failed to read asset dependency manifest: {err}"),
+                );
+            }
+        };
+        EditorHostResponse::success(Some(object([
+            ("asset", id.into()),
+            (
+                "directDependencies",
+                EditorHostValue::List(direct_dependencies),
+            ),
+            ("referencedBy", EditorHostValue::List(referenced_by)),
+        ])))
+    }
+
+    fn asset_labels_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let id = match string_arg(request, "id") {
+            Ok(id) => id,
+            Err(response) => return response,
+        };
+        let Some(asset) = asset_by_id(&self.service.snapshot(), &id) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::Asset,
+                format!("Asset '{id}' was not found."),
+            );
+        };
+        EditorHostResponse::success(Some(EditorHostValue::List(
+            asset
+                .labels
+                .into_iter()
+                .map(EditorHostValue::String)
+                .collect(),
+        )))
+    }
+
+    fn set_asset_labels_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let id = match string_arg(request, "id") {
+            Ok(id) => id,
+            Err(response) => return response,
+        };
+        let labels = match list_string_arg(request, "labels") {
+            Ok(labels) => labels,
+            Err(response) => return response,
+        };
+        command_response(self.service.set_asset_labels(&id, labels), None)
     }
 
     fn asset_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -471,6 +1116,63 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(self.service.delete_asset(&id), None)
+    }
+
+    fn create_asset_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let parent = match string_arg(request, "parent") {
+            Ok(parent) => parent,
+            Err(response) => return response,
+        };
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        let folder = normalize_folder_arg(&join_asset_folder(&parent, &name));
+        let folder_path = match asset_folder_path(&snapshot, &folder) {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        match std::fs::create_dir_all(&folder_path) {
+            Ok(()) => command_response(
+                EditorCommandResult::succeeded(
+                    format!("Created asset folder {folder}."),
+                    "assets",
+                    vec![crate::service::EditorRefreshHint::Assets],
+                ),
+                None,
+            ),
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::Io,
+                format!("Create asset folder failed: {err}"),
+            ),
+        }
+    }
+
+    fn delete_asset_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = match string_arg(request, "path") {
+            Ok(path) => normalize_folder_arg(&path),
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        let folder_path = match asset_folder_path(&snapshot, &path) {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        match std::fs::remove_dir(&folder_path) {
+            Ok(()) => command_response(
+                EditorCommandResult::succeeded(
+                    format!("Deleted asset folder {path}."),
+                    "assets",
+                    vec![crate::service::EditorRefreshHint::Assets],
+                ),
+                None,
+            ),
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::Io,
+                format!("Delete asset folder failed: {err}"),
+            ),
+        }
     }
 
     fn commit_managed_import_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -553,6 +1255,43 @@ impl EditorHost {
         command_response(self.service.rename_selected_node(&name), None)
     }
 
+    fn create_scene_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let options = request.arguments.get("options").and_then(object_field);
+        let name = options
+            .and_then(|fields| object_string_field(fields, "name"))
+            .or_else(|| optional_string_arg(request, "name"));
+        let parent = options
+            .and_then(|fields| object_string_field(fields, "parent"))
+            .or_else(|| optional_string_arg(request, "parent"));
+        let transform_fields = options
+            .and_then(|fields| fields.get("transform"))
+            .and_then(object_field)
+            .or_else(|| request.arguments.get("transform").and_then(object_field));
+        let transform = if transform_fields.is_some() {
+            let position = match vec3_arg(request, transform_fields, "position") {
+                Ok(value) => value,
+                Err(response) => return response,
+            };
+            let rotation = match quat_arg(request, transform_fields, "rotation") {
+                Ok(value) => value,
+                Err(response) => return response,
+            };
+            let scale = match vec3_arg(request, transform_fields, "scale") {
+                Ok(value) => value,
+                Err(response) => return response,
+            };
+            Some((position, rotation, scale))
+        } else {
+            None
+        };
+        let (result, node_id) = self.service.create_scene_node_with_options(
+            name.as_deref(),
+            parent.as_deref(),
+            transform,
+        );
+        command_response(result, node_id.map(EditorHostValue::String))
+    }
+
     fn scene_node_command_route(
         &mut self,
         request: &EditorHostRequest,
@@ -567,20 +1306,582 @@ impl EditorHost {
             SceneNodeCommand::Duplicate => self.service.duplicate_selected_node(),
             SceneNodeCommand::Delete => self.service.delete_selected_node(),
         };
-        command_response(result, None)
+        let value = (matches!(command, SceneNodeCommand::Duplicate)
+            && result.status != EditorCommandStatus::Failed)
+            .then(|| self.service.snapshot().selected_node_id)
+            .filter(|id| !id.is_empty())
+            .map(EditorHostValue::String);
+        command_response(result, value)
     }
 
     fn reparent_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let child_id = match string_arg(request, "childId") {
-            Ok(child_id) => child_id,
-            Err(response) => return response,
-        };
-        let new_parent_id = optional_string_arg(request, "newParentId");
+        let child_id =
+            match string_arg(request, "childId").or_else(|_| string_arg(request, "entity")) {
+                Ok(child_id) => child_id,
+                Err(response) => return response,
+            };
+        let new_parent_id = optional_string_arg(request, "newParentId")
+            .or_else(|| optional_string_arg(request, "newParent"));
         command_response(
             self.service
                 .reparent_node(&child_id, new_parent_id.as_deref()),
             None,
         )
+    }
+
+    fn reorder_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let sibling_index = match i32_arg(request, "siblingIndex") {
+            Ok(sibling_index) => sibling_index,
+            Err(response) => return response,
+        };
+        command_response(self.service.reorder_node(&entity, sibling_index), None)
+    }
+
+    fn scene_children_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        if !snapshot.scene_nodes.iter().any(|node| node.id == entity) {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        }
+        let children = snapshot
+            .scene_nodes
+            .iter()
+            .filter(|node| node.parent_id.as_deref() == Some(entity.as_str()))
+            .cloned()
+            .map(|node| scene_node_value_with_children(&snapshot, node))
+            .collect();
+        EditorHostResponse::success(Some(EditorHostValue::List(children)))
+    }
+
+    fn scene_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        let Some(node) = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == entity)
+            .cloned()
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        };
+        EditorHostResponse::success(Some(scene_node_value_with_children(&snapshot, node)))
+    }
+
+    fn node_transform_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let Some(node) = self
+            .service
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == entity)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        };
+        EditorHostResponse::success(Some(transform_value(
+            node.position,
+            node.rotation,
+            node.scale,
+        )))
+    }
+
+    fn set_node_transform_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let transform = request.arguments.get("transform").and_then(object_field);
+        let position = match vec3_arg(request, transform, "position") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        let rotation = match quat_arg(request, transform, "rotation") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        let scale = match vec3_arg(request, transform, "scale") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_node_transform(&entity, position, rotation, scale),
+            None,
+        )
+    }
+
+    fn set_node_active_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let active = match bool_arg(request, "active") {
+            Ok(active) => active,
+            Err(response) => return response,
+        };
+        command_response(self.service.set_node_active(&entity, active), None)
+    }
+
+    fn find_scene_nodes_by_tag_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let tag = match string_arg(request, "tag") {
+            Ok(tag) => tag,
+            Err(response) => return response,
+        };
+        let values = self
+            .service
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .filter(|node| node.tag.as_deref() == Some(tag.as_str()))
+            .map(|node| EditorHostValue::String(node.id))
+            .collect();
+        EditorHostResponse::success(Some(EditorHostValue::List(values)))
+    }
+
+    fn set_selection_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = optional_string_arg(request, "entity").or_else(|| {
+            request
+                .arguments
+                .get("entities")
+                .and_then(|value| match value {
+                    EditorHostValue::List(values) => values.first(),
+                    _ => None,
+                })
+                .and_then(EditorHostValue::as_str)
+                .map(str::to_string)
+        });
+        match entity {
+            Some(entity) if !entity.is_empty() => {
+                command_response(self.service.select_node(&entity), None)
+            }
+            _ => EditorHostResponse::success(None),
+        }
+    }
+
+    fn console_entries_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let filter = request.arguments.get("filter").and_then(object_field);
+        let minimum_level = filter
+            .and_then(|fields| object_string_field(fields, "minimumLevel"))
+            .and_then(|value| console_level_rank(&value));
+        let search = filter
+            .and_then(|fields| object_string_field(fields, "search"))
+            .filter(|value| !value.is_empty())
+            .map(|value| value.to_lowercase());
+        let category = filter
+            .and_then(|fields| object_string_field(fields, "category"))
+            .filter(|value| !value.is_empty());
+        let entries = self
+            .service
+            .snapshot()
+            .console_entries
+            .into_iter()
+            .filter(|entry| {
+                minimum_level.is_none_or(|minimum| {
+                    console_level_rank(entry.level.label()).unwrap_or(1) >= minimum
+                })
+            })
+            .filter(|entry| {
+                search.as_ref().is_none_or(|search| {
+                    entry.message.to_lowercase().contains(search)
+                        || entry.source.to_lowercase().contains(search)
+                })
+            })
+            .filter(|entry| {
+                category
+                    .as_ref()
+                    .is_none_or(|category| &entry.source == category)
+            })
+            .map(console_entry_value)
+            .collect();
+        EditorHostResponse::success(Some(EditorHostValue::List(entries)))
+    }
+
+    fn execute_console_command_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let command_line = match string_arg(request, "commandLine") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        let command = command_line.trim();
+        match command {
+            "" => EditorHostResponse::success(Some(console_command_result_value(
+                false,
+                "No console command was provided.",
+            ))),
+            "clear" => {
+                let result = self.service.clear_console();
+                if result.status == EditorCommandStatus::Failed {
+                    command_response(result, None)
+                } else {
+                    EditorHostResponse::success(Some(console_command_result_value(
+                        true,
+                        "Console cleared.",
+                    )))
+                }
+            }
+            "help" => EditorHostResponse::success(Some(console_command_result_value(
+                true,
+                "Available commands: help, clear.",
+            ))),
+            _ => EditorHostResponse::success(Some(console_command_result_value(
+                false,
+                format!("Unknown console command '{command}'."),
+            ))),
+        }
+    }
+
+    fn inspector_inspect_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let targets = match entity_targets_arg(request) {
+            Ok(targets) => targets,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        for target in &targets {
+            if !snapshot.scene_nodes.iter().any(|node| node.id == *target) {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Node '{target}' was not found."),
+                );
+            }
+        }
+        let components = self
+            .service
+            .component_manifest()
+            .map(|manifest| inspector_context_value(&snapshot, manifest, &targets))
+            .unwrap_or_else(|| {
+                object([
+                    (
+                        "targets",
+                        EditorHostValue::List(
+                            targets
+                                .iter()
+                                .cloned()
+                                .map(EditorHostValue::String)
+                                .collect(),
+                        ),
+                    ),
+                    ("components", EditorHostValue::List(Vec::new())),
+                ])
+            });
+        EditorHostResponse::success(Some(components))
+    }
+
+    fn inspector_component_schemas_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        };
+        let schemas = self
+            .service
+            .component_manifest()
+            .map(|manifest| {
+                attached_component_descriptors(node, manifest)
+                    .into_iter()
+                    .map(component_schema_value)
+                    .collect()
+            })
+            .unwrap_or_default();
+        EditorHostResponse::success(Some(EditorHostValue::List(schemas)))
+    }
+
+    fn inspector_attachable_components_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        };
+        let schemas = self
+            .service
+            .component_manifest()
+            .map(|manifest| {
+                manifest
+                    .components
+                    .iter()
+                    .filter(|descriptor| {
+                        descriptor.classification.authoring
+                            && !descriptor.classification.hidden
+                            && !node.components.contains_key(&descriptor.name)
+                    })
+                    .map(component_schema_value)
+                    .collect()
+            })
+            .unwrap_or_default();
+        EditorHostResponse::success(Some(EditorHostValue::List(schemas)))
+    }
+
+    fn inspector_attach_component_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match self.inspector_component_name_arg(request) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service.attach_component_to_node(&entity, &component),
+            None,
+        )
+    }
+
+    fn inspector_remove_component_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match self.inspector_component_name_arg(request) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service.remove_component_from_node(&entity, &component),
+            None,
+        )
+    }
+
+    fn inspector_get_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match component_type_arg(request) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        let path = match property_path_arg(request) {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        let Some(manifest) = self.service.component_manifest() else {
+            return missing_component_manifest_response();
+        };
+        let Some(descriptor) = component_descriptor(manifest, &component) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Component '{component}' is not in the descriptor manifest."),
+            );
+        };
+        let Some(field) = descriptor.fields.iter().find(|field| field.name == path) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Component '{}' has no field '{path}'.", descriptor.name),
+            );
+        };
+        let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        };
+        let Some(table) = node
+            .components
+            .get(&descriptor.name)
+            .and_then(toml::Value::as_table)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!(
+                    "Component '{}' is not attached to node '{entity}'.",
+                    descriptor.name
+                ),
+            );
+        };
+        EditorHostResponse::success(Some(property_value_for_field(
+            &field.ty,
+            table.get(&field.name),
+            field.default_value.as_ref(),
+        )))
+    }
+
+    fn inspector_set_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match component_type_arg(request) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        let path = match property_path_arg(request) {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        let edit_value = match request
+            .arguments
+            .get("value")
+            .map(property_value_to_edit_string)
+            .transpose()
+        {
+            Ok(Some(value)) => value,
+            Ok(None) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!(
+                        "Route '{}' requires property value argument 'value'.",
+                        request.api
+                    ),
+                );
+            }
+            Err(message) => {
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
+            }
+        };
+        let descriptor_name = {
+            let snapshot = self.service.snapshot();
+            let Some(manifest) = self.service.component_manifest() else {
+                return missing_component_manifest_response();
+            };
+            let Some(descriptor) = component_descriptor(manifest, &component) else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Component '{component}' is not in the descriptor manifest."),
+                );
+            };
+            if !descriptor.fields.iter().any(|field| field.name == path) {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Component '{}' has no field '{path}'.", descriptor.name),
+                );
+            }
+            let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Node '{entity}' was not found."),
+                );
+            };
+            if !node.components.contains_key(&descriptor.name) {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!(
+                        "Component '{}' is not attached to node '{entity}'.",
+                        descriptor.name
+                    ),
+                );
+            }
+            descriptor.name.clone()
+        };
+        self.service.select_node(&entity);
+        command_response(
+            self.service
+                .set_selected_node_component_field(&descriptor_name, &path, &edit_value),
+            None,
+        )
+    }
+
+    fn inspector_reset_component_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match self.inspector_component_name_arg(request) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service.reset_component_on_node(&entity, &component),
+            None,
+        )
+    }
+
+    fn inspector_component_name_arg(
+        &self,
+        request: &EditorHostRequest,
+    ) -> Result<String, EditorHostResponse> {
+        let component = component_type_arg(request)?;
+        let Some(manifest) = self.service.component_manifest() else {
+            return Err(missing_component_manifest_response());
+        };
+        component_descriptor(manifest, &component)
+            .map(|descriptor| descriptor.name.clone())
+            .ok_or_else(|| {
+                EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Component '{component}' is not in the descriptor manifest."),
+                )
+            })
+    }
+
+    fn register_inspector_editor_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let descriptor = match inspector_editor_descriptor_arg(request) {
+            Ok(descriptor) => descriptor,
+            Err(response) => return response,
+        };
+        let EditorHostValue::Object(fields) = &descriptor else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "Inspector editor descriptor was not an object.",
+            );
+        };
+        let id =
+            object_string_field(fields, "id").unwrap_or_else(|| "inspector-editor".to_string());
+        self.inspector_editor_registry.insert(id, descriptor);
+        command_response(
+            EditorCommandResult::succeeded(
+                "Inspector editor registered.",
+                "inspector",
+                vec![crate::service::EditorRefreshHint::Inspector],
+            ),
+            None,
+        )
+    }
+
+    fn registered_inspector_editors_route(&self) -> EditorHostResponse {
+        EditorHostResponse::success(Some(EditorHostValue::List(
+            self.inspector_editor_registry.values().cloned().collect(),
+        )))
     }
 
     fn set_component_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -731,9 +2032,743 @@ pub unsafe extern "C" fn acacia_editor_host_free_buffer(buffer: AcaciaEditorHost
     drop(Vec::from_raw_parts(buffer.ptr, buffer.len, buffer.len));
 }
 
+#[derive(Clone, Copy)]
 enum SceneNodeCommand {
     Duplicate,
     Delete,
+}
+
+fn entity_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, EditorHostResponse> {
+    if let Some(entity) = optional_string_arg(request, "entity") {
+        return Ok(vec![entity]);
+    }
+
+    let Some(value) = request.arguments.get("entities") else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires string argument 'entity' or list argument 'entities'.",
+                request.api
+            ),
+        ));
+    };
+    let EditorHostValue::List(values) = value else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires 'entities' to be a list.", request.api),
+        ));
+    };
+
+    values
+        .iter()
+        .map(|value| {
+            value.as_str().map(str::to_string).ok_or_else(|| {
+                EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!(
+                        "Route '{}' requires every 'entities' item to be a string.",
+                        request.api
+                    ),
+                )
+            })
+        })
+        .collect()
+}
+
+fn component_type_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
+    let Some(value) = request
+        .arguments
+        .get("componentType")
+        .or_else(|| request.arguments.get("component"))
+    else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires component type argument 'componentType'.",
+                request.api
+            ),
+        ));
+    };
+
+    component_type_value(value)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("Route '{}' received an empty component type.", request.api),
+            )
+        })
+}
+
+fn component_type_value(value: &EditorHostValue) -> Option<String> {
+    match value {
+        EditorHostValue::String(value) => Some(value.clone()),
+        EditorHostValue::Object(fields) => object_string_field(fields, "stableId")
+            .filter(|value| !value.is_empty())
+            .or_else(|| object_string_field(fields, "displayName")),
+        _ => None,
+    }
+}
+
+fn property_path_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
+    let Some(value) = request.arguments.get("path") else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires property path argument 'path'.",
+                request.api
+            ),
+        ));
+    };
+    property_path_value(value)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("Route '{}' received an empty property path.", request.api),
+            )
+        })
+}
+
+fn property_path_value(value: &EditorHostValue) -> Option<String> {
+    match value {
+        EditorHostValue::String(value) => Some(value.clone()),
+        EditorHostValue::Object(fields) => object_string_field(fields, "value"),
+        _ => None,
+    }
+}
+
+fn inspector_editor_descriptor_arg(
+    request: &EditorHostRequest,
+) -> Result<EditorHostValue, EditorHostResponse> {
+    let Some(EditorHostValue::Object(fields)) = request.arguments.get("descriptor") else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires object argument 'descriptor'.",
+                request.api
+            ),
+        ));
+    };
+    let id = object_string_field(fields, "id").filter(|id| !id.is_empty());
+    let Some(id) = id else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            "Inspector editor descriptor id cannot be empty.",
+        ));
+    };
+    let component_type = fields
+        .get("componentType")
+        .and_then(component_type_value)
+        .ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "Inspector editor descriptor requires componentType.",
+            )
+        })?;
+    let display_name = object_string_field(fields, "displayName").unwrap_or_else(|| id.clone());
+    let priority = fields
+        .get("priority")
+        .and_then(EditorHostValue::as_i64)
+        .unwrap_or_default();
+    Ok(object([
+        ("id", id.into()),
+        (
+            "componentType",
+            object([
+                ("stableId", component_type.clone().into()),
+                ("displayName", component_type.into()),
+            ]),
+        ),
+        ("displayName", display_name.into()),
+        ("priority", EditorHostValue::I64(priority)),
+    ]))
+}
+
+fn component_descriptor<'a>(
+    manifest: &'a DescriptorManifest,
+    component: &str,
+) -> Option<&'a ComponentDescriptor> {
+    manifest.components.iter().find(|descriptor| {
+        descriptor.name == component
+            || descriptor.key.as_str() == component
+            || descriptor.id.to_string() == component
+            || (!descriptor.display_name.is_empty() && descriptor.display_name == component)
+    })
+}
+
+fn missing_component_manifest_response() -> EditorHostResponse {
+    EditorHostResponse::error(
+        EditorHostErrorKind::State,
+        "No component descriptor manifest is loaded.",
+    )
+}
+
+fn attached_component_descriptors<'a>(
+    node: &SceneNode,
+    manifest: &'a DescriptorManifest,
+) -> Vec<&'a ComponentDescriptor> {
+    node.components
+        .keys()
+        .filter_map(|component| component_descriptor(manifest, component))
+        .collect()
+}
+
+fn inspector_context_value(
+    snapshot: &EditorPanelSnapshot,
+    manifest: &DescriptorManifest,
+    targets: &[String],
+) -> EditorHostValue {
+    let target_values = EditorHostValue::List(
+        targets
+            .iter()
+            .cloned()
+            .map(EditorHostValue::String)
+            .collect(),
+    );
+    let Some(first_target) = targets.first() else {
+        return object([
+            ("targets", target_values),
+            ("components", EditorHostValue::List(Vec::new())),
+        ]);
+    };
+    let Some(first_node) = snapshot
+        .scene_nodes
+        .iter()
+        .find(|node| node.id == *first_target)
+    else {
+        return object([
+            ("targets", target_values),
+            ("components", EditorHostValue::List(Vec::new())),
+        ]);
+    };
+
+    let component_states = attached_component_descriptors(first_node, manifest)
+        .into_iter()
+        .map(|descriptor| inspector_component_state_value(snapshot, manifest, targets, descriptor))
+        .collect();
+    object([
+        ("targets", target_values),
+        ("components", EditorHostValue::List(component_states)),
+    ])
+}
+
+fn inspector_component_state_value(
+    snapshot: &EditorPanelSnapshot,
+    _manifest: &DescriptorManifest,
+    targets: &[String],
+    descriptor: &ComponentDescriptor,
+) -> EditorHostValue {
+    let properties = descriptor
+        .fields
+        .iter()
+        .filter(|field| field.visibility.editor_visible)
+        .map(|field| {
+            let values = targets
+                .iter()
+                .filter_map(|target| {
+                    snapshot
+                        .scene_nodes
+                        .iter()
+                        .find(|node| node.id == *target)
+                        .and_then(|node| node.components.get(&descriptor.name))
+                        .and_then(toml::Value::as_table)
+                        .map(|table| {
+                            property_value_for_field(
+                                &field.ty,
+                                table.get(&field.name),
+                                field.default_value.as_ref(),
+                            )
+                        })
+                })
+                .collect::<Vec<_>>();
+            let first = values.first().cloned().unwrap_or_else(|| {
+                property_value_for_field(&field.ty, None, field.default_value.as_ref())
+            });
+            let has_multiple_values = values.iter().any(|value| value != &first);
+            object([
+                ("schema", property_schema_value(field)),
+                ("value", first),
+                ("hasMultipleValues", has_multiple_values.into()),
+                ("isOverridden", false.into()),
+            ])
+        })
+        .collect();
+    object([
+        ("schema", component_schema_value(descriptor)),
+        ("properties", EditorHostValue::List(properties)),
+    ])
+}
+
+fn component_schema_value(descriptor: &ComponentDescriptor) -> EditorHostValue {
+    object([
+        ("componentType", component_type_ref_value(descriptor)),
+        (
+            "displayName",
+            component_display_name(descriptor).to_string().into(),
+        ),
+        ("source", "Generated".into()),
+        ("allowMultiple", false.into()),
+        (
+            "properties",
+            EditorHostValue::List(
+                descriptor
+                    .fields
+                    .iter()
+                    .filter(|field| field.visibility.editor_visible)
+                    .map(property_schema_value)
+                    .collect(),
+            ),
+        ),
+    ])
+}
+
+fn component_type_ref_value(descriptor: &ComponentDescriptor) -> EditorHostValue {
+    object([
+        ("stableId", descriptor.key.as_str().to_string().into()),
+        (
+            "displayName",
+            component_display_name(descriptor).to_string().into(),
+        ),
+    ])
+}
+
+fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
+    if descriptor.display_name.is_empty() {
+        descriptor.name.as_str()
+    } else {
+        descriptor.display_name.as_str()
+    }
+}
+
+fn property_schema_value(field: &FieldDescriptor) -> EditorHostValue {
+    object([
+        ("path", field.name.clone().into()),
+        ("displayName", field_display_name(field).to_string().into()),
+        ("kind", inspector_field_kind(&field.ty).into()),
+        ("typeName", inspector_type_name(&field.ty).into()),
+        ("source", "Generated".into()),
+        ("isReadOnly", (!field_is_inline_editable(&field.ty)).into()),
+        ("isNullable", false.into()),
+        ("group", EditorHostValue::Null),
+        ("tooltip", EditorHostValue::Null),
+        ("min", EditorHostValue::Null),
+        ("max", EditorHostValue::Null),
+        ("options", property_options_value(&field.ty)),
+    ])
+}
+
+fn field_display_name(field: &FieldDescriptor) -> &str {
+    if field.display_name.is_empty() {
+        field.name.as_str()
+    } else {
+        field.display_name.as_str()
+    }
+}
+
+fn inspector_field_kind(ty: &FieldType) -> &'static str {
+    match ty {
+        FieldType::Bool => "Bool",
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "Int",
+        FieldType::F32 | FieldType::F64 => "Float",
+        FieldType::String => "String",
+        FieldType::Vec2 => "Vector2",
+        FieldType::Vec3 => "Vector3",
+        FieldType::Vec4 => "Vector4",
+        FieldType::Quat => "Quaternion",
+        FieldType::Color => "Color",
+        FieldType::Enum { .. } => "Enum",
+        FieldType::AssetRef { .. } => "Asset",
+        FieldType::EntityRef => "Entity",
+        FieldType::Table { .. } => "Object",
+        FieldType::Array { .. } => "Array",
+        FieldType::Bytes | FieldType::Custom { .. } => "Object",
+    }
+}
+
+fn inspector_type_name(ty: &FieldType) -> String {
+    match ty {
+        FieldType::Bool => "bool".to_string(),
+        FieldType::I32 => "i32".to_string(),
+        FieldType::I64 => "i64".to_string(),
+        FieldType::U32 => "u32".to_string(),
+        FieldType::U64 => "u64".to_string(),
+        FieldType::F32 => "f32".to_string(),
+        FieldType::F64 => "f64".to_string(),
+        FieldType::String => "string".to_string(),
+        FieldType::Vec2 => "Vector2".to_string(),
+        FieldType::Vec3 => "Vector3".to_string(),
+        FieldType::Vec4 => "Vector4".to_string(),
+        FieldType::Quat => "Quaternion".to_string(),
+        FieldType::Color => "Color".to_string(),
+        FieldType::Enum { .. } => "enum".to_string(),
+        FieldType::AssetRef { asset_type } => asset_type
+            .as_ref()
+            .map(|asset_type| asset_type.key.as_str().to_string())
+            .unwrap_or_else(|| "Asset".to_string()),
+        FieldType::EntityRef => "EntityRef".to_string(),
+        FieldType::Table { .. } => "Table".to_string(),
+        FieldType::Array { element } => format!("Array<{}>", inspector_type_name(element)),
+        FieldType::Bytes => "bytes".to_string(),
+        FieldType::Custom { descriptor } => descriptor.key.as_str().to_string(),
+    }
+}
+
+fn property_options_value(ty: &FieldType) -> EditorHostValue {
+    match ty {
+        FieldType::Enum { variants } => EditorHostValue::List(
+            variants
+                .iter()
+                .map(|variant| {
+                    object([
+                        ("value", variant.clone().into()),
+                        ("displayName", variant.clone().into()),
+                    ])
+                })
+                .collect(),
+        ),
+        _ => EditorHostValue::List(Vec::new()),
+    }
+}
+
+fn field_is_inline_editable(ty: &FieldType) -> bool {
+    matches!(
+        ty,
+        FieldType::Bool
+            | FieldType::I32
+            | FieldType::I64
+            | FieldType::U32
+            | FieldType::U64
+            | FieldType::F32
+            | FieldType::F64
+            | FieldType::String
+            | FieldType::Vec2
+            | FieldType::Vec3
+            | FieldType::Vec4
+            | FieldType::Quat
+            | FieldType::Color
+            | FieldType::Enum { .. }
+            | FieldType::AssetRef { .. }
+            | FieldType::EntityRef
+    )
+}
+
+fn property_value_for_field(
+    ty: &FieldType,
+    stored: Option<&toml::Value>,
+    default: Option<&DescriptorValue>,
+) -> EditorHostValue {
+    stored
+        .map(|value| property_value_from_toml(ty, value))
+        .or_else(|| default.map(|value| property_value_from_json(ty, &value.0)))
+        .unwrap_or_else(|| property_default_value(ty))
+}
+
+fn property_value_from_toml(ty: &FieldType, value: &toml::Value) -> EditorHostValue {
+    match ty {
+        FieldType::Bool => {
+            property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into())
+        }
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_scalar_value(
+            "Int64",
+            "int64Value",
+            EditorHostValue::I64(value.as_integer().unwrap_or(0)),
+        ),
+        FieldType::F32 | FieldType::F64 => property_scalar_value(
+            "Double",
+            "doubleValue",
+            EditorHostValue::F64(toml_number(value).unwrap_or(0.0)),
+        ),
+        FieldType::String => property_text_value("String", value.as_str().unwrap_or_default()),
+        FieldType::Vec2 => {
+            property_vector_value("Vector2", "vector2Value", toml_number_list(value, 2))
+        }
+        FieldType::Vec3 => {
+            property_vector_value("Vector3", "vector3Value", toml_number_list(value, 3))
+        }
+        FieldType::Vec4 => {
+            property_vector_value("Vector4", "vector4Value", toml_number_list(value, 4))
+        }
+        FieldType::Quat => property_vector_value(
+            "Quaternion",
+            "quaternionValue",
+            Some(toml_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
+        ),
+        FieldType::Color => property_vector_value(
+            "Color",
+            "colorValue",
+            Some(toml_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
+        ),
+        FieldType::Enum { .. } => property_text_value("Enum", value.as_str().unwrap_or_default()),
+        FieldType::AssetRef { asset_type } => {
+            let mut fields = property_value_fields("Asset");
+            fields.insert(
+                "assetValue".to_string(),
+                value.as_str().unwrap_or_default().to_string().into(),
+            );
+            fields.insert(
+                "typeName".to_string(),
+                asset_type
+                    .as_ref()
+                    .map(|asset_type| asset_type.key.as_str().to_string().into())
+                    .unwrap_or(EditorHostValue::Null),
+            );
+            EditorHostValue::Object(fields)
+        }
+        FieldType::EntityRef => property_scalar_value(
+            "Entity",
+            "entityValue",
+            value.as_str().unwrap_or_default().to_string().into(),
+        ),
+        FieldType::Table { .. }
+        | FieldType::Array { .. }
+        | FieldType::Bytes
+        | FieldType::Custom { .. } => property_null_value(),
+    }
+}
+
+fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> EditorHostValue {
+    match ty {
+        FieldType::Bool => {
+            property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into())
+        }
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_scalar_value(
+            "Int64",
+            "int64Value",
+            EditorHostValue::I64(value.as_i64().unwrap_or_else(|| {
+                value
+                    .as_u64()
+                    .and_then(|value| i64::try_from(value).ok())
+                    .unwrap_or(0)
+            })),
+        ),
+        FieldType::F32 | FieldType::F64 => property_scalar_value(
+            "Double",
+            "doubleValue",
+            EditorHostValue::F64(value.as_f64().unwrap_or(0.0)),
+        ),
+        FieldType::String => property_text_value("String", value.as_str().unwrap_or_default()),
+        FieldType::Vec2 => {
+            property_vector_value("Vector2", "vector2Value", json_number_list(value, 2))
+        }
+        FieldType::Vec3 => {
+            property_vector_value("Vector3", "vector3Value", json_number_list(value, 3))
+        }
+        FieldType::Vec4 => {
+            property_vector_value("Vector4", "vector4Value", json_number_list(value, 4))
+        }
+        FieldType::Quat => property_vector_value(
+            "Quaternion",
+            "quaternionValue",
+            Some(json_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
+        ),
+        FieldType::Color => property_vector_value(
+            "Color",
+            "colorValue",
+            Some(json_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
+        ),
+        FieldType::Enum { .. } => property_text_value("Enum", value.as_str().unwrap_or_default()),
+        FieldType::AssetRef { asset_type } => {
+            let mut fields = property_value_fields("Asset");
+            fields.insert(
+                "assetValue".to_string(),
+                value.as_str().unwrap_or_default().to_string().into(),
+            );
+            fields.insert(
+                "typeName".to_string(),
+                asset_type
+                    .as_ref()
+                    .map(|asset_type| asset_type.key.as_str().to_string().into())
+                    .unwrap_or(EditorHostValue::Null),
+            );
+            EditorHostValue::Object(fields)
+        }
+        FieldType::EntityRef => property_scalar_value(
+            "Entity",
+            "entityValue",
+            value.as_str().unwrap_or_default().to_string().into(),
+        ),
+        FieldType::Table { .. }
+        | FieldType::Array { .. }
+        | FieldType::Bytes
+        | FieldType::Custom { .. } => property_null_value(),
+    }
+}
+
+fn property_default_value(ty: &FieldType) -> EditorHostValue {
+    match ty {
+        FieldType::Bool => property_scalar_value("Bool", "boolValue", false.into()),
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
+            property_scalar_value("Int64", "int64Value", EditorHostValue::I64(0))
+        }
+        FieldType::F32 | FieldType::F64 => {
+            property_scalar_value("Double", "doubleValue", EditorHostValue::F64(0.0))
+        }
+        FieldType::String => property_text_value("String", ""),
+        FieldType::Vec2 => property_vector_value("Vector2", "vector2Value", Some(vec![0.0, 0.0])),
+        FieldType::Vec3 => {
+            property_vector_value("Vector3", "vector3Value", Some(vec![0.0, 0.0, 0.0]))
+        }
+        FieldType::Vec4 => {
+            property_vector_value("Vector4", "vector4Value", Some(vec![0.0, 0.0, 0.0, 0.0]))
+        }
+        FieldType::Quat => property_vector_value(
+            "Quaternion",
+            "quaternionValue",
+            Some(vec![0.0, 0.0, 0.0, 1.0]),
+        ),
+        FieldType::Color => {
+            property_vector_value("Color", "colorValue", Some(vec![0.0, 0.0, 0.0, 1.0]))
+        }
+        FieldType::Enum { variants } => property_text_value(
+            "Enum",
+            variants.first().map(String::as_str).unwrap_or_default(),
+        ),
+        FieldType::AssetRef { asset_type } => {
+            let mut fields = property_value_fields("Asset");
+            fields.insert("assetValue".to_string(), String::new().into());
+            fields.insert(
+                "typeName".to_string(),
+                asset_type
+                    .as_ref()
+                    .map(|asset_type| asset_type.key.as_str().to_string().into())
+                    .unwrap_or(EditorHostValue::Null),
+            );
+            EditorHostValue::Object(fields)
+        }
+        FieldType::EntityRef => {
+            property_scalar_value("Entity", "entityValue", String::new().into())
+        }
+        FieldType::Table { .. }
+        | FieldType::Array { .. }
+        | FieldType::Bytes
+        | FieldType::Custom { .. } => property_null_value(),
+    }
+}
+
+fn property_value_fields(kind: &'static str) -> BTreeMap<String, EditorHostValue> {
+    BTreeMap::from([("kind".to_string(), kind.into())])
+}
+
+fn property_null_value() -> EditorHostValue {
+    EditorHostValue::Object(property_value_fields("Null"))
+}
+
+fn property_scalar_value(
+    kind: &'static str,
+    field: &'static str,
+    value: EditorHostValue,
+) -> EditorHostValue {
+    let mut fields = property_value_fields(kind);
+    fields.insert(field.to_string(), value);
+    EditorHostValue::Object(fields)
+}
+
+fn property_text_value(kind: &'static str, value: &str) -> EditorHostValue {
+    let mut fields = property_value_fields(kind);
+    fields.insert("textValue".to_string(), value.to_string().into());
+    EditorHostValue::Object(fields)
+}
+
+fn property_vector_value(
+    kind: &'static str,
+    field: &'static str,
+    values: Option<Vec<f64>>,
+) -> EditorHostValue {
+    let mut fields = property_value_fields(kind);
+    fields.insert(field.to_string(), f64_values(values.unwrap_or_default()));
+    EditorHostValue::Object(fields)
+}
+
+fn toml_number(value: &toml::Value) -> Option<f64> {
+    match value {
+        toml::Value::Integer(value) => Some(*value as f64),
+        toml::Value::Float(value) => Some(*value),
+        _ => None,
+    }
+}
+
+fn toml_number_list(value: &toml::Value, expected_len: usize) -> Option<Vec<f64>> {
+    let toml::Value::Array(values) = value else {
+        return None;
+    };
+    let numbers = values.iter().map(toml_number).collect::<Option<Vec<_>>>()?;
+    (numbers.len() == expected_len).then_some(numbers)
+}
+
+fn json_number_list(value: &serde_json::Value, expected_len: usize) -> Option<Vec<f64>> {
+    let serde_json::Value::Array(values) = value else {
+        return None;
+    };
+    let numbers = values
+        .iter()
+        .map(serde_json::Value::as_f64)
+        .collect::<Option<Vec<_>>>()?;
+    (numbers.len() == expected_len).then_some(numbers)
+}
+
+fn property_value_to_edit_string(value: &EditorHostValue) -> Result<String, String> {
+    match value {
+        EditorHostValue::String(value) => Ok(value.clone()),
+        EditorHostValue::Bool(value) => Ok(value.to_string()),
+        EditorHostValue::I64(value) => Ok(value.to_string()),
+        EditorHostValue::U64(value) => Ok(value.to_string()),
+        EditorHostValue::F64(value) => Ok(value.to_string()),
+        EditorHostValue::Object(fields) => {
+            let kind = object_string_field(fields, "kind")
+                .ok_or_else(|| "Property value object requires field 'kind'.".to_string())?;
+            match kind.as_str() {
+                "Null" => Ok(String::new()),
+                "Bool" => object_bool_field(fields, "boolValue")
+                    .map(|value| value.to_string())
+                    .ok_or_else(|| "Bool property value requires 'boolValue'.".to_string()),
+                "Int64" => object_i64_field(fields, "int64Value")
+                    .map(|value| value.to_string())
+                    .ok_or_else(|| "Int64 property value requires 'int64Value'.".to_string()),
+                "Double" => object_f64_field(fields, "doubleValue")
+                    .map(|value| value.to_string())
+                    .ok_or_else(|| "Double property value requires 'doubleValue'.".to_string()),
+                "String" | "Enum" => object_string_field(fields, "textValue")
+                    .ok_or_else(|| format!("{kind} property value requires 'textValue'.")),
+                "Vector2" => vector_edit_string(fields, "vector2Value", 2),
+                "Vector3" => vector_edit_string(fields, "vector3Value", 3),
+                "Vector4" => vector_edit_string(fields, "vector4Value", 4),
+                "Quaternion" => vector_edit_string(fields, "quaternionValue", 4),
+                "Color" => vector_edit_string(fields, "colorValue", 4),
+                "Entity" => object_string_field(fields, "entityValue")
+                    .ok_or_else(|| "Entity property value requires 'entityValue'.".to_string()),
+                "Asset" => object_string_field(fields, "assetValue")
+                    .ok_or_else(|| "Asset property value requires 'assetValue'.".to_string()),
+                _ => Err(format!("Unsupported property value kind '{kind}'.")),
+            }
+        }
+        _ => Err("Unsupported property value argument.".to_string()),
+    }
+}
+
+fn vector_edit_string(
+    fields: &BTreeMap<String, EditorHostValue>,
+    name: &str,
+    expected_len: usize,
+) -> Result<String, String> {
+    let Some(EditorHostValue::List(values)) = fields.get(name) else {
+        return Err(format!("Vector property value requires '{name}'."));
+    };
+    if values.len() != expected_len {
+        return Err(format!(
+            "Vector property value '{name}' requires {expected_len} numbers."
+        ));
+    }
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_f64()
+                .map(|value| value.to_string())
+                .ok_or_else(|| format!("Vector property value '{name}' contains a non-number."))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|values| values.join(" "))
 }
 
 fn string_arg(request: &EditorHostRequest, name: &str) -> Result<String, EditorHostResponse> {
@@ -758,6 +2793,60 @@ fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String
         .map(str::to_string)
 }
 
+fn list_string_arg(
+    request: &EditorHostRequest,
+    name: &str,
+) -> Result<Vec<String>, EditorHostResponse> {
+    let Some(EditorHostValue::List(values)) = request.arguments.get(name) else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires string list argument '{name}'.",
+                request.api
+            ),
+        ));
+    };
+    values
+        .iter()
+        .map(|value| {
+            value.as_str().map(str::to_string).ok_or_else(|| {
+                EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!(
+                        "Route '{}' requires every '{name}' item to be a string.",
+                        request.api
+                    ),
+                )
+            })
+        })
+        .collect()
+}
+
+fn project_path_from_options(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
+    let Some(options) = request.arguments.get("options").and_then(object_field) else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires string argument 'path' or object argument 'options'.",
+                request.api
+            ),
+        ));
+    };
+    let Some(name) = object_string_field(options, "name") else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires options.name.", request.api),
+        ));
+    };
+    let Some(location) = object_string_field(options, "location") else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires options.location.", request.api),
+        ));
+    };
+    Ok(PathBuf::from(location).join(name).display().to_string())
+}
+
 fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHostResponse> {
     request
         .arguments
@@ -774,11 +2863,168 @@ fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHostRes
         })
 }
 
+fn bool_arg(request: &EditorHostRequest, name: &str) -> Result<bool, EditorHostResponse> {
+    request
+        .arguments
+        .get(name)
+        .and_then(EditorHostValue::as_bool)
+        .ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires boolean argument '{name}'.",
+                    request.api
+                ),
+            )
+        })
+}
+
+fn i32_arg(request: &EditorHostRequest, name: &str) -> Result<i32, EditorHostResponse> {
+    request
+        .arguments
+        .get(name)
+        .and_then(EditorHostValue::as_i64)
+        .and_then(|value| i32::try_from(value).ok())
+        .ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires 32-bit integer argument '{name}'.",
+                    request.api
+                ),
+            )
+        })
+}
+
 fn object_string_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<String> {
     fields
         .get(name)
         .and_then(EditorHostValue::as_str)
         .map(str::to_string)
+}
+
+fn object_list_string_field(
+    fields: &BTreeMap<String, EditorHostValue>,
+    name: &str,
+) -> Option<Vec<String>> {
+    let EditorHostValue::List(values) = fields.get(name)? else {
+        return None;
+    };
+    values
+        .iter()
+        .map(|value| value.as_str().map(str::to_string))
+        .collect()
+}
+
+fn object_bool_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<bool> {
+    fields.get(name).and_then(EditorHostValue::as_bool)
+}
+
+fn object_i64_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<i64> {
+    fields.get(name).and_then(EditorHostValue::as_i64)
+}
+
+fn object_f64_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<f64> {
+    fields.get(name).and_then(EditorHostValue::as_f64)
+}
+
+fn object_field(value: &EditorHostValue) -> Option<&BTreeMap<String, EditorHostValue>> {
+    match value {
+        EditorHostValue::Object(fields) => Some(fields),
+        _ => None,
+    }
+}
+
+fn vec3_arg(
+    request: &EditorHostRequest,
+    object: Option<&BTreeMap<String, EditorHostValue>>,
+    name: &str,
+) -> Result<[f32; 3], EditorHostResponse> {
+    fixed_f32_arg(request, object, name).and_then(|values| {
+        values.try_into().map_err(|values: Vec<f32>| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires argument '{name}' to have 3 numbers, got {}.",
+                    request.api,
+                    values.len()
+                ),
+            )
+        })
+    })
+}
+
+fn quat_arg(
+    request: &EditorHostRequest,
+    object: Option<&BTreeMap<String, EditorHostValue>>,
+    name: &str,
+) -> Result<[f32; 4], EditorHostResponse> {
+    fixed_f32_arg(request, object, name).and_then(|values| {
+        values.try_into().map_err(|values: Vec<f32>| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires argument '{name}' to have 4 numbers, got {}.",
+                    request.api,
+                    values.len()
+                ),
+            )
+        })
+    })
+}
+
+fn fixed_f32_arg(
+    request: &EditorHostRequest,
+    object: Option<&BTreeMap<String, EditorHostValue>>,
+    name: &str,
+) -> Result<Vec<f32>, EditorHostResponse> {
+    let value = object
+        .and_then(|fields| fields.get(name))
+        .or_else(|| request.arguments.get(name))
+        .ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("Route '{}' requires argument '{name}'.", request.api),
+            )
+        })?;
+    match value {
+        EditorHostValue::List(values) => values
+            .iter()
+            .map(|value| {
+                value.as_f64().map(|value| value as f32).ok_or_else(|| {
+                    EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        format!(
+                            "Route '{}' requires numeric values in argument '{name}'.",
+                            request.api
+                        ),
+                    )
+                })
+            })
+            .collect(),
+        EditorHostValue::String(value) => value
+            .split(',')
+            .map(str::trim)
+            .map(|part| {
+                part.parse::<f32>().map_err(|err| {
+                    EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        format!(
+                            "Route '{}' has invalid numeric value in argument '{name}': {err}.",
+                            request.api
+                        ),
+                    )
+                })
+            })
+            .collect(),
+        _ => Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires argument '{name}' to be a number list or comma-separated string.",
+                request.api
+            ),
+        )),
+    }
 }
 
 fn command_response(
@@ -857,13 +3103,100 @@ fn nullable_string_response(value: String) -> EditorHostResponse {
     }
 }
 
-fn session_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
+fn session_value(snapshot: &EditorPanelSnapshot, play_mode_state: &str) -> EditorHostValue {
     object([
         ("projectPath", snapshot.project_path.clone().into()),
         ("projectName", snapshot.project_name.clone().into()),
         ("engineVersion", env!("CARGO_PKG_VERSION").into()),
         ("isDirty", snapshot.is_project_dirty.into()),
-        ("playModeState", "Edit".into()),
+        ("playModeState", play_mode_state.to_string().into()),
+    ])
+}
+
+fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
+    object([
+        ("projectName", snapshot.project_name.clone().into()),
+        ("projectPath", snapshot.project_path.clone().into()),
+        (
+            "sceneNodes",
+            EditorHostValue::List(
+                snapshot
+                    .scene_nodes
+                    .clone()
+                    .into_iter()
+                    .map(scene_node_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "inspectorFields",
+            EditorHostValue::List(
+                snapshot
+                    .inspector_fields
+                    .clone()
+                    .into_iter()
+                    .map(inspector_field_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "assets",
+            EditorHostValue::List(
+                snapshot
+                    .assets
+                    .clone()
+                    .into_iter()
+                    .map(asset_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "consoleEntries",
+            EditorHostValue::List(
+                snapshot
+                    .console_entries
+                    .clone()
+                    .into_iter()
+                    .map(console_entry_value)
+                    .collect(),
+            ),
+        ),
+        ("selectedNodeId", snapshot.selected_node_id.clone().into()),
+        (
+            "selectedNodeName",
+            snapshot.selected_node_name.clone().into(),
+        ),
+        (
+            "selectedNodePosition",
+            snapshot.selected_node_position.clone().into(),
+        ),
+        (
+            "selectedNodeRotation",
+            snapshot.selected_node_rotation.clone().into(),
+        ),
+        (
+            "selectedNodeScale",
+            snapshot.selected_node_scale.clone().into(),
+        ),
+        ("selectedAssetId", snapshot.selected_asset_id.clone().into()),
+        ("activeTool", snapshot.active_tool.id().into()),
+        ("viewportStatus", snapshot.viewport_status.clone().into()),
+        ("isSceneDirty", snapshot.is_scene_dirty.into()),
+        (
+            "isAssetRegistryDirty",
+            snapshot.is_asset_registry_dirty.into(),
+        ),
+        (
+            "isProjectSettingsDirty",
+            snapshot.is_project_settings_dirty.into(),
+        ),
+        ("areScriptsDirty", snapshot.are_scripts_dirty.into()),
+        ("isProjectDirty", snapshot.is_project_dirty.into()),
+        ("canSaveScene", snapshot.can_save_scene.into()),
+        ("canUndo", snapshot.can_undo.into()),
+        ("canRedo", snapshot.can_redo.into()),
+        ("undoLabel", snapshot.undo_label.clone().into()),
+        ("redoLabel", snapshot.redo_label.clone().into()),
     ])
 }
 
@@ -878,8 +3211,55 @@ fn scene_node_value(node: SceneNode) -> EditorHostValue {
                 .unwrap_or(EditorHostValue::Null),
         ),
         ("siblingIndex", EditorHostValue::I64(node.order.into())),
-        ("isActive", true.into()),
+        ("isActive", node.active.into()),
+        ("children", EditorHostValue::List(Vec::new())),
     ])
+}
+
+fn scene_node_value_with_children(
+    snapshot: &EditorPanelSnapshot,
+    node: SceneNode,
+) -> EditorHostValue {
+    let children = snapshot
+        .scene_nodes
+        .iter()
+        .filter(|child| child.parent_id.as_deref() == Some(node.id.as_str()))
+        .map(|child| EditorHostValue::String(child.id.clone()))
+        .collect();
+    object([
+        ("entity", node.id.into()),
+        ("name", node.name.into()),
+        (
+            "parent",
+            node.parent_id
+                .map(EditorHostValue::String)
+                .unwrap_or(EditorHostValue::Null),
+        ),
+        ("siblingIndex", EditorHostValue::I64(node.order.into())),
+        ("isActive", node.active.into()),
+        ("children", EditorHostValue::List(children)),
+    ])
+}
+
+fn transform_value(position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> EditorHostValue {
+    object([
+        ("position", f32_list(position)),
+        ("rotation", f32_list(rotation)),
+        ("scale", f32_list(scale)),
+    ])
+}
+
+fn f32_list<const N: usize>(values: [f32; N]) -> EditorHostValue {
+    EditorHostValue::List(
+        values
+            .into_iter()
+            .map(|value| EditorHostValue::F64(f64::from(value)))
+            .collect(),
+    )
+}
+
+fn f64_values(values: Vec<f64>) -> EditorHostValue {
+    EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
 }
 
 fn asset_value(asset: AssetEntry) -> EditorHostValue {
@@ -888,8 +3268,78 @@ fn asset_value(asset: AssetEntry) -> EditorHostValue {
         ("name", asset.name.into()),
         ("path", asset.path.into()),
         ("typeName", asset.kind.into()),
+        (
+            "labels",
+            EditorHostValue::List(
+                asset
+                    .labels
+                    .into_iter()
+                    .map(EditorHostValue::String)
+                    .collect(),
+            ),
+        ),
         ("lifecycleState", asset.lifecycle_state.label().into()),
     ])
+}
+
+fn inspector_field_value(field: InspectorField) -> EditorHostValue {
+    object([
+        ("group", field.group.into()),
+        ("name", field.name.into()),
+        ("value", field.value.into()),
+        ("editable", field.editable.into()),
+        ("fieldKey", field.field_key.into()),
+        ("component", field.component.into()),
+        ("editorKind", field.editor_kind.into()),
+        (
+            "enumVariants",
+            EditorHostValue::List(
+                field
+                    .enum_variants
+                    .into_iter()
+                    .map(EditorHostValue::String)
+                    .collect(),
+            ),
+        ),
+        ("isScript", field.is_script.into()),
+    ])
+}
+
+fn console_entry_value(entry: ConsoleEntry) -> EditorHostValue {
+    object([
+        ("level", entry.level.label().into()),
+        ("message", entry.message.into()),
+        ("source", entry.source.into()),
+    ])
+}
+
+fn console_command_value(
+    id: &'static str,
+    display_name: &'static str,
+    description: &'static str,
+    usage: &'static str,
+) -> EditorHostValue {
+    object([
+        ("id", id.into()),
+        ("displayName", display_name.into()),
+        ("description", description.into()),
+        ("usage", usage.into()),
+    ])
+}
+
+fn console_command_result_value(success: bool, message: impl Into<String>) -> EditorHostValue {
+    let message = message.into();
+    object([("success", success.into()), ("message", message.into())])
+}
+
+fn console_level_rank(level: &str) -> Option<u8> {
+    match level {
+        "Verbose" => Some(0),
+        "Info" | "Log" => Some(1),
+        "Warn" | "Warning" => Some(2),
+        "Error" | "Assert" => Some(3),
+        _ => None,
+    }
 }
 
 fn importer_descriptor_value(descriptor: acacia_import::ImporterDescriptor) -> EditorHostValue {
@@ -917,6 +3367,48 @@ fn importer_descriptor_value(descriptor: acacia_import::ImporterDescriptor) -> E
 
 fn recent_project_value(project: RecentProjectEntry) -> EditorHostValue {
     object([("name", project.name.into()), ("path", project.path.into())])
+}
+
+fn launcher_settings_value() -> EditorHostValue {
+    let default_project_directory = dirs::document_dir()
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
+        .display()
+        .to_string();
+    object([
+        ("defaultProjectDirectory", default_project_directory.into()),
+        ("theme", "System".into()),
+    ])
+}
+
+fn launcher_project_status_value(
+    status: RecentProjectStatus,
+    name: String,
+    engine_version: String,
+) -> EditorHostValue {
+    let (kind, message) = match status {
+        RecentProjectStatus::Valid => ("Valid", "Project is valid."),
+        RecentProjectStatus::DirectoryMissing => {
+            ("DirectoryMissing", "Project directory is missing.")
+        }
+        RecentProjectStatus::ManifestMissing => ("ManifestMissing", "Project manifest is missing."),
+        RecentProjectStatus::ManifestInvalid => ("ManifestInvalid", "Project manifest is invalid."),
+    };
+    object([
+        ("kind", kind.into()),
+        ("name", name.into()),
+        ("engineVersion", engine_version.into()),
+        ("message", message.into()),
+    ])
+}
+
+fn launcher_project_info_value(project: RecentProjectEntry) -> EditorHostValue {
+    object([
+        ("path", project.path.into()),
+        ("name", project.name.into()),
+        ("engineVersion", env!("CARGO_PKG_VERSION").into()),
+        ("lastOpened", "1970-01-01T00:00:00+00:00".into()),
+        ("status", "Valid".into()),
+    ])
 }
 
 fn launcher_project_result_value(result: LauncherProjectResult) -> EditorHostValue {
@@ -962,6 +3454,109 @@ fn asset_by_path(snapshot: &EditorPanelSnapshot, path: &str) -> Option<AssetEntr
         .cloned()
 }
 
+fn asset_by_id(snapshot: &EditorPanelSnapshot, id: &str) -> Option<AssetEntry> {
+    snapshot.assets.iter().find(|asset| asset.id == id).cloned()
+}
+
+fn read_editor_import_manifest(
+    snapshot: &EditorPanelSnapshot,
+) -> Result<ImportManifest, Box<dyn std::error::Error>> {
+    if snapshot.project_path.is_empty() {
+        return Ok(ImportManifest::new());
+    }
+    for manifest_path in [
+        PathBuf::from(&snapshot.project_path).join(".acacia-cache/imports/import.manifest"),
+        PathBuf::from(&snapshot.project_path).join(".acacia-cache/import.manifest"),
+    ] {
+        if !manifest_path.exists() {
+            continue;
+        }
+        let contents = std::fs::read_to_string(manifest_path)?;
+        return Ok(ImportManifest::from_toml(&contents)?);
+    }
+    Ok(ImportManifest::new())
+}
+
+fn normalize_folder_arg(folder: &str) -> String {
+    folder
+        .trim_matches('/')
+        .trim_start_matches("assets/")
+        .trim_end_matches('/')
+        .to_string()
+}
+
+fn asset_parent_folder(path: &str) -> String {
+    path.rsplit_once('/')
+        .map(|(parent, _)| parent.to_string())
+        .unwrap_or_default()
+}
+
+fn immediate_child_folder(parent: &str, candidate: &str) -> Option<String> {
+    let remainder = if parent.is_empty() {
+        candidate
+    } else {
+        candidate.strip_prefix(&format!("{parent}/"))?
+    };
+    let child = remainder.split('/').next().unwrap_or_default();
+    if child.is_empty() {
+        return None;
+    }
+    Some(if parent.is_empty() {
+        child.to_string()
+    } else {
+        format!("{parent}/{child}")
+    })
+}
+
+fn join_asset_folder(parent: &str, name: &str) -> String {
+    let parent = normalize_folder_arg(parent);
+    let name = normalize_folder_arg(name);
+    if parent.is_empty() {
+        name
+    } else if name.is_empty() {
+        parent
+    } else {
+        format!("{parent}/{name}")
+    }
+}
+
+fn asset_folder_path(
+    snapshot: &EditorPanelSnapshot,
+    folder: &str,
+) -> Result<PathBuf, EditorHostResponse> {
+    if folder.is_empty() {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            "Asset folder path cannot be empty.",
+        ));
+    }
+    asset_folder_path_allow_root(snapshot, folder)
+}
+
+fn asset_folder_path_allow_root(
+    snapshot: &EditorPanelSnapshot,
+    folder: &str,
+) -> Result<PathBuf, EditorHostResponse> {
+    if snapshot.project_path.is_empty() {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::Project,
+            "No project is open.",
+        ));
+    }
+    if folder
+        .split('/')
+        .any(|part| !part.is_empty() && (part == "." || part == ".."))
+    {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Invalid asset folder path '{folder}'."),
+        ));
+    }
+    Ok(PathBuf::from(&snapshot.project_path)
+        .join("assets")
+        .join(folder))
+}
+
 fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) -> EditorHostValue {
     EditorHostValue::Object(
         entries
@@ -999,7 +3594,7 @@ mod tests {
     use crate::state::EditorState;
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorKey,
-        DescriptorManifest, FieldDescriptor, FieldType,
+        DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
     };
 
     fn audio_listener_host() -> (EditorHost, String) {
@@ -1015,6 +3610,17 @@ mod tests {
             .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
         let mut manifest = DescriptorManifest::new();
         manifest.components.push(descriptor);
+        let mut emitter = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.audio.AudioEmitter").unwrap(),
+            "AudioEmitter",
+            "Audio Emitter",
+            ComponentCategory::Audio,
+            ComponentClassification::authoring(),
+        );
+        let mut gain = FieldDescriptor::new("gain", "Gain", FieldType::F32);
+        gain.default_value = Some(DescriptorValue::new(0.75));
+        emitter.fields.push(gain);
+        manifest.components.push(emitter);
 
         let node_id = uuid::Uuid::new_v4().to_string();
         let mut node = SceneNode::new(node_id.clone(), "Audio Core", "Node");
@@ -1040,6 +3646,26 @@ mod tests {
             .get(name)
             .and_then(EditorHostValue::as_str)
             .expect("expected string field")
+    }
+
+    fn list_field<'a>(value: &'a EditorHostValue, name: &str) -> &'a [EditorHostValue] {
+        let EditorHostValue::Object(fields) = value else {
+            panic!("expected object value");
+        };
+        let EditorHostValue::List(values) = fields.get(name).expect("expected list field") else {
+            panic!("expected list field");
+        };
+        values
+    }
+
+    fn f64_field(value: &EditorHostValue, name: &str) -> f64 {
+        let EditorHostValue::Object(fields) = value else {
+            panic!("expected object value");
+        };
+        fields
+            .get(name)
+            .and_then(EditorHostValue::as_f64)
+            .expect("expected number field")
     }
 
     #[test]
@@ -1233,6 +3859,137 @@ mod tests {
             response.error.unwrap().kind,
             EditorHostErrorKind::InvalidArguments
         );
+    }
+
+    #[test]
+    fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
+        let (mut host, node_id) = audio_listener_host();
+        let listener_ref = object([
+            ("stableId", "acacia.audio.AudioListener".into()),
+            ("displayName", "Audio Listener".into()),
+        ]);
+        let emitter_ref = object([
+            ("stableId", "acacia.audio.AudioEmitter".into()),
+            ("displayName", "Audio Emitter".into()),
+        ]);
+
+        let schemas = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
+                .with_argument("entity", node_id.clone().into()),
+        );
+        assert!(schemas.is_success());
+        let EditorHostValue::List(schemas) = schemas.value.unwrap() else {
+            panic!("expected schema list");
+        };
+        assert_eq!(schemas.len(), 1);
+        assert_eq!(string_field(&schemas[0], "displayName"), "Audio Listener");
+        let properties = list_field(&schemas[0], "properties");
+        assert_eq!(string_field(&properties[0], "kind"), "Float");
+
+        let value = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("componentType", listener_ref)
+                .with_argument("path", "volume".into()),
+        );
+        assert!(value.is_success());
+        assert_eq!(
+            string_field(value.value.as_ref().unwrap(), "kind"),
+            "Double"
+        );
+        assert_eq!(f64_field(value.value.as_ref().unwrap(), "doubleValue"), 1.0);
+
+        let attachable = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableComponents")
+                .with_argument("entity", node_id.clone().into()),
+        );
+        assert!(attachable.is_success());
+        let EditorHostValue::List(attachable) = attachable.value.unwrap() else {
+            panic!("expected attachable list");
+        };
+        assert!(attachable
+            .iter()
+            .any(|schema| string_field(schema, "displayName") == "Audio Emitter"));
+
+        let attached = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachComponent")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("componentType", emitter_ref.clone()),
+        );
+        assert!(attached.is_success());
+
+        let edited = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("componentType", emitter_ref.clone())
+                .with_argument("path", "gain".into())
+                .with_argument(
+                    "value",
+                    object([
+                        ("kind", "Double".into()),
+                        ("doubleValue", EditorHostValue::F64(0.5)),
+                    ]),
+                ),
+        );
+        assert!(edited.is_success());
+        let edited_value = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("componentType", emitter_ref.clone())
+                .with_argument("path", "gain".into()),
+        );
+        assert_eq!(
+            f64_field(edited_value.value.as_ref().unwrap(), "doubleValue"),
+            0.5
+        );
+
+        let reset = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.ResetComponent")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("componentType", emitter_ref.clone()),
+        );
+        assert!(reset.is_success());
+        let reset_value = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("componentType", emitter_ref.clone())
+                .with_argument("path", "gain".into()),
+        );
+        assert_eq!(
+            f64_field(reset_value.value.as_ref().unwrap(), "doubleValue"),
+            0.75
+        );
+
+        let context = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.Inspect")
+                .with_argument("entity", node_id.clone().into()),
+        );
+        assert!(context.is_success());
+        assert_eq!(
+            list_field(context.value.as_ref().unwrap(), "targets").len(),
+            1
+        );
+        assert_eq!(
+            list_field(context.value.as_ref().unwrap(), "components").len(),
+            2
+        );
+
+        let removed = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.RemoveComponent")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("componentType", emitter_ref),
+        );
+        assert!(removed.is_success());
+        let schemas = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
+                .with_argument("entity", node_id.into()),
+        );
+        let EditorHostValue::List(schemas) = schemas.value.unwrap() else {
+            panic!("expected schema list");
+        };
+        assert!(!schemas
+            .iter()
+            .any(|schema| string_field(schema, "displayName") == "Audio Emitter"));
     }
 
     #[test]
