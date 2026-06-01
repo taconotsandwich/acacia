@@ -1,9 +1,7 @@
 use std::cell::RefCell;
 
 use crate::ffi::camera::FfiCamera3D;
-use crate::ffi::mesh_renderer::{
-    FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer,
-};
+use crate::ffi::mesh_renderer::{FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer};
 use acacia_animation::root_motion::RootMotionMode;
 use acacia_core::{AssetId, Entity};
 use acacia_physics2d::ForceMode2D;

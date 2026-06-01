@@ -35,7 +35,7 @@ use std::collections::HashMap;
 use acacia_app::App;
 use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform, Phase};
+use acacia_ecs::{GlobalTransform3D, Phase};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -338,7 +338,7 @@ fn create_compute_pipeline(
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(label),
         bind_group_layouts: &[layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(label),
@@ -526,7 +526,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         }
         let effect = resolve_effect(world, emitter);
         let world_pos = world
-            .get_component::<GlobalTransform>(entity)
+            .get_component::<GlobalTransform3D>(entity)
             .map(|t| t.position)
             .unwrap_or(Vec3::ZERO);
         let variant = ParticleVariantKey::from_modifiers(&effect.modifiers);
@@ -993,7 +993,7 @@ fn create_gpu_billboard_pipeline(
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("acacia.vfx.gpu.billboard.pipeline_layout"),
         bind_group_layouts: &[view_layout, storage_layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     // Only slot 0 (the unit quad). The instance data is pulled from storage via
@@ -1040,7 +1040,7 @@ fn create_gpu_billboard_pipeline(
             mask: !0,
             alpha_to_coverage_enabled: false,
         },
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }

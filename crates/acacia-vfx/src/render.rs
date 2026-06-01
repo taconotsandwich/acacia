@@ -70,7 +70,7 @@ use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{Camera, CurrentRenderCamera};
+use acacia_render::{Camera3D, CurrentRenderCamera};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use wgpu::util::DeviceExt;
@@ -165,9 +165,9 @@ pub(crate) fn billboard_color_format(world: &World, target: &str) -> wgpu::Textu
 pub struct VfxViewUniform {
     /// Column-major view-projection matrix.
     pub view_projection: [[f32; 4]; 4],
-    /// Camera world-space right vector (`.xyz`; `.w` padding).
+    /// Camera3D world-space right vector (`.xyz`; `.w` padding).
     pub camera_right: [f32; 4],
-    /// Camera world-space up vector (`.xyz`; `.w` padding).
+    /// Camera3D world-space up vector (`.xyz`; `.w` padding).
     pub camera_up: [f32; 4],
     /// `x` = stretch factor for StretchedBillboard (0 = plain billboard).
     /// `y`/`z`/`w` reserved.
@@ -325,7 +325,7 @@ fn create_billboard_pipeline(
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("acacia.vfx.billboard.pipeline_layout"),
         bind_group_layouts: &[view_bgl, texture_bgl],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     let vertex_layouts = [
@@ -373,7 +373,7 @@ fn create_billboard_pipeline(
             mask: !0,
             alpha_to_coverage_enabled: false,
         },
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }
@@ -467,7 +467,7 @@ impl VfxRenderResources {
             label: Some("acacia.vfx.sampler"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
 
@@ -702,20 +702,20 @@ impl VfxViewBuffer {
 }
 
 // ---------------------------------------------------------------------------
-// Camera selection + view uniform math
+// Camera3D selection + view uniform math
 // ---------------------------------------------------------------------------
 
 /// Pick the camera to render particles against: the `CurrentRenderCamera` if
 /// the render pipeline set one, otherwise the highest-priority enabled
-/// `Camera` with a `GlobalTransform3D`. Returns `(Camera, GlobalTransform3D)`.
-fn active_camera(world: &World) -> Option<(Camera, GlobalTransform3D)> {
+/// `Camera3D` with a `GlobalTransform3D`. Returns `(Camera3D, GlobalTransform3D)`.
+fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
     // Prefer the camera the pipeline is actively rendering (set by the
     // material/render systems each frame), matching how decals resolve it.
     if let Some(entity) = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|c| c.entity)
     {
-        let cam = world.get_component::<Camera>(entity).cloned();
+        let cam = world.get_component::<Camera3D>(entity).cloned();
         let xf = world.get_component::<GlobalTransform3D>(entity).copied();
         if let (Some(cam), Some(xf)) = (cam, xf) {
             return Some((cam, xf));
@@ -724,15 +724,15 @@ fn active_camera(world: &World) -> Option<(Camera, GlobalTransform3D)> {
 
     // Fallback: highest-priority enabled camera (used by standalone / test
     // setups that haven't run the camera-stack systems).
-    let camera_tid = ComponentTypeId::of::<Camera>();
+    let camera_tid = ComponentTypeId::of::<Camera3D>();
     let transform_tid = ComponentTypeId::of::<GlobalTransform3D>();
-    let mut best: Option<(Camera, GlobalTransform3D)> = None;
+    let mut best: Option<(Camera3D, GlobalTransform3D)> = None;
     for table in world.archetypes().tables_iter() {
         if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
             continue;
         }
         for &entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera>(entity).cloned() else {
+            let Some(cam) = world.get_component::<Camera3D>(entity).cloned() else {
                 continue;
             };
             if !cam.enabled {
@@ -757,7 +757,7 @@ fn active_camera(world: &World) -> Option<(Camera, GlobalTransform3D)> {
 /// `right`/`up` basis from its rotation (the proven billboard basis: the quad
 /// faces the camera by spanning these axes).
 pub fn build_view_uniform(
-    camera: &Camera,
+    camera: &Camera3D,
     transform: &GlobalTransform3D,
     stretch: f32,
 ) -> VfxViewUniform {
@@ -1253,8 +1253,8 @@ mod tests {
     use acacia_render::Projection;
     use glam::Quat;
 
-    fn test_camera() -> Camera {
-        Camera {
+    fn test_camera() -> Camera3D {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 1.0,
@@ -1561,13 +1561,13 @@ mod tests {
     #[test]
     fn active_camera_picks_highest_priority() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let low = world.spawn();
         world.add_component(
             low,
-            Camera {
+            Camera3D {
                 priority: 0,
                 ..test_camera()
             },
@@ -1577,7 +1577,7 @@ mod tests {
         let high = world.spawn();
         world.add_component(
             high,
-            Camera {
+            Camera3D {
                 priority: 10,
                 ..test_camera()
             },
@@ -1591,12 +1591,12 @@ mod tests {
     #[test]
     fn active_camera_skips_disabled() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         let e = world.spawn();
         world.add_component(
             e,
-            Camera {
+            Camera3D {
                 enabled: false,
                 ..test_camera()
             },

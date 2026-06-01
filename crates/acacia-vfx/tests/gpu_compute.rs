@@ -197,7 +197,7 @@ fn readback_u32(gpu: &GpuDevice, buffer: &wgpu::Buffer, len_bytes: u64) -> Vec<u
     slice.map_async(wgpu::MapMode::Read, move |r| {
         tx.send(r).unwrap();
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let data = slice.get_mapped_range();
     bytemuck::cast_slice::<u8, u32>(&data).to_vec()
@@ -223,7 +223,7 @@ fn readback_particles(gpu: &GpuDevice, buffer: &wgpu::Buffer, count: usize) -> V
     slice.map_async(wgpu::MapMode::Read, move |r| {
         tx.send(r).unwrap();
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let data = slice.get_mapped_range();
     bytemuck::cast_slice::<u8, ParticleGpu>(&data).to_vec()
@@ -340,7 +340,7 @@ fn compact_pass_counts_alive_and_fills_indices_on_gpu() {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("compact_test_pl"),
         bind_group_layouts: &[&layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     let make_pipeline = |entry: &str| {
         device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -494,7 +494,7 @@ fn sim_base_variant_advances_position_on_gpu() {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("sim_test_pl"),
         bind_group_layouts: &[&layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("sim_test"),
@@ -2229,7 +2229,7 @@ fn run_sim_lut(
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("olt_sim_pl"),
         bind_group_layouts: &[&layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("olt_sim"),

@@ -32,7 +32,7 @@ use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::AssetId;
-use acacia_ecs::{EventWriter, GlobalTransform3D, GlobalTransform2D, Query, Res, ResMut};
+use acacia_ecs::{EventWriter, GlobalTransform2D, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 use glam::{Vec2, Vec3};
 

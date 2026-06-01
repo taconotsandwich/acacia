@@ -1374,7 +1374,6 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             };
             push_draw_command(&mut draw_lists, command, prepared.list);
         }
-
     }
 
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
@@ -2023,7 +2022,6 @@ mod tests {
         assert!((up - Vec3::Y * 2.0).length() < 1e-5);
         assert!((normal.normalize() - Vec3::Z).length() < 1e-5);
     }
-
 }
 
 #[cfg(test)]

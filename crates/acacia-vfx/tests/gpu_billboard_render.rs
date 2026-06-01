@@ -48,9 +48,9 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use acacia_ecs::GlobalTransform;
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render::{Camera, Projection};
+use acacia_render::{Camera3D, Projection};
 use acacia_vfx::gpu::PARTICLE_ALIVE;
 use acacia_vfx::render::{build_view_uniform, VfxViewUniform};
 use acacia_vfx::{
@@ -124,12 +124,12 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
 }
 
 // ---------------------------------------------------------------------------
-// Camera helpers (identical to gpu_render.rs)
+// Camera3D helpers (identical to gpu_render.rs)
 // ---------------------------------------------------------------------------
 
 /// Square perspective camera (aspect 1.0 for the square framebuffer).
-fn test_camera() -> Camera {
-    Camera {
+fn test_camera() -> Camera3D {
+    Camera3D {
         projection: Projection::Perspective {
             fov_y: std::f32::consts::FRAC_PI_3,
             aspect: 1.0,
@@ -144,7 +144,7 @@ fn test_camera() -> Camera {
 /// engine derives the view from the transform's *world* rotation as
 /// `forward = rotation * -Z`, so the camera world rotation is the conjugate of
 /// glam's world-to-view `look_at` rotation.
-fn camera_looking_at_origin(eye: Vec3) -> GlobalTransform {
+fn camera_looking_at_origin(eye: Vec3) -> GlobalTransform3D {
     let forward = (Vec3::ZERO - eye).normalize();
     let world_rot = Quat::look_at_rh(eye, Vec3::ZERO, Vec3::Y).conjugate();
     let facing = world_rot * Vec3::NEG_Z;
@@ -152,7 +152,7 @@ fn camera_looking_at_origin(eye: Vec3) -> GlobalTransform {
         facing.dot(forward) > 0.999,
         "camera world rotation must look at the origin: facing {facing:?}, want {forward:?}"
     );
-    GlobalTransform {
+    GlobalTransform3D {
         position: eye,
         rotation: world_rot,
         scale: Vec3::ONE,
@@ -316,7 +316,7 @@ fn read_instance_count(gpu: &GpuDevice, buffers: &ParticleGpuBuffers) -> u32 {
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let data = slice.get_mapped_range();
     bytemuck::cast_slice::<u8, u32>(&data)[1]
@@ -341,7 +341,7 @@ fn read_live_particles(gpu: &GpuDevice, buffers: &ParticleGpuBuffers) -> Vec<Par
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let data = slice.get_mapped_range();
     bytemuck::cast_slice::<u8, ParticleGpu>(&data)
@@ -440,6 +440,7 @@ fn render_gpu_billboards(
             label: Some("test.gpu_bb.render_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &color_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     // Opaque black background.
@@ -462,6 +463,7 @@ fn render_gpu_billboards(
             }),
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
 
         pass.set_pipeline(&draw.billboard.pipeline);
@@ -511,7 +513,7 @@ fn render_gpu_billboards(
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let data = slice.get_mapped_range();
 

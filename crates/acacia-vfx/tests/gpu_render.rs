@@ -29,9 +29,9 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use acacia_ecs::GlobalTransform;
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render::{Camera, Projection};
+use acacia_render::{Camera3D, Projection};
 use acacia_vfx::instance::{self, ParticleInstance3D};
 use acacia_vfx::render::{
     build_view_uniform, VfxQuadVertex, VfxViewUniform, BILLBOARD_SHADER_SRC, UNIT_QUAD_INDICES,
@@ -214,7 +214,7 @@ fn create_pipeline(
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("test.vfx.billboard.pipeline_layout"),
         bind_group_layouts: &[view_bgl, texture_bgl],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     let vertex_layouts = [
@@ -259,7 +259,7 @@ fn create_pipeline(
             mask: !0,
             alpha_to_coverage_enabled: false,
         },
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }
@@ -326,12 +326,12 @@ fn default_white_texture(
 }
 
 // ---------------------------------------------------------------------------
-// Camera helpers
+// Camera3D helpers
 // ---------------------------------------------------------------------------
 
 /// Square perspective camera (aspect 1.0 for the square framebuffer).
-fn test_camera() -> Camera {
-    Camera {
+fn test_camera() -> Camera3D {
+    Camera3D {
         projection: Projection::Perspective {
             fov_y: std::f32::consts::FRAC_PI_3,
             aspect: 1.0,
@@ -343,10 +343,10 @@ fn test_camera() -> Camera {
 }
 
 /// Build a `GlobalTransform` for a camera positioned at `eye` looking at the
-/// origin with up +Y. The engine's `Camera::view_matrix` derives the view from
+/// origin with up +Y. The engine's `Camera3D::view_matrix` derives the view from
 /// the transform's *world* rotation as `forward = rotation * -Z`, so the camera
 /// world rotation is the inverse of glam's world-to-view `look_at` rotation.
-fn camera_looking_at_origin(eye: Vec3) -> GlobalTransform {
+fn camera_looking_at_origin(eye: Vec3) -> GlobalTransform3D {
     let forward = (Vec3::ZERO - eye).normalize();
     // glam's look_at_rh yields the world->view rotation; the camera's world
     // orientation is its conjugate.
@@ -360,7 +360,7 @@ fn camera_looking_at_origin(eye: Vec3) -> GlobalTransform {
         "camera world rotation must look at the origin: facing {facing:?}, want {forward:?}"
     );
 
-    GlobalTransform {
+    GlobalTransform3D {
         position: eye,
         rotation: world_rot,
         scale: Vec3::ONE,
@@ -502,6 +502,7 @@ fn render_red_billboard(gpu: &GpuDevice, res: &BillboardGpu, uniform: &VfxViewUn
             label: Some("test.vfx.render_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &color_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     // Opaque black background.
@@ -524,6 +525,7 @@ fn render_red_billboard(gpu: &GpuDevice, res: &BillboardGpu, uniform: &VfxViewUn
             }),
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
 
         pass.set_pipeline(&res.pipeline);
@@ -571,7 +573,7 @@ fn render_red_billboard(gpu: &GpuDevice, res: &BillboardGpu, uniform: &VfxViewUn
     slice.map_async(wgpu::MapMode::Read, move |r| {
         tx.send(r).unwrap();
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let data = slice.get_mapped_range();
 
@@ -636,7 +638,7 @@ fn billboard_renders_red_quad_and_faces_camera_on_gpu() {
         label: Some("test.vfx.sampler"),
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
-        mipmap_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
         ..Default::default()
     });
     let (_white_view, texture_bind_group) =
