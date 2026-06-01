@@ -24,8 +24,8 @@ pub mod motion_matching;
 pub mod node_descriptors;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
-pub use clip::{AnimationClip, BoneTrack, LoopMode};
-pub use components::SkinRef;
+pub use clip::{AnimationClip3D, BoneTrack, LoopMode};
+pub use components::{Animator3D, SkinRef};
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 pub use graph::parameter::{AnimationParameters, ParameterLayout};
 pub use montage::MontageHandle;

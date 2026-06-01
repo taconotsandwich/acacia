@@ -51,7 +51,7 @@ impl PoseOutput {
 }
 
 // ---------------------------------------------------------------------------
-// Animator
+// Animator3D
 // ---------------------------------------------------------------------------
 
 /// Main animation component attached to entities that play animation graphs.
@@ -60,7 +60,7 @@ impl PoseOutput {
 /// instances, and tag tracking. Game code interacts with this component to
 /// drive parameters, play montages, and query active tags.
 #[derive(Debug, Clone, Component)]
-pub struct Animator {
+pub struct Animator3D {
     pub graph_instance: GraphInstance,
     pub parameters: AnimationParameters,
     pub parameter_layout: ParameterLayout,
@@ -73,7 +73,7 @@ pub struct Animator {
     next_montage_id: u64,
 }
 
-impl Animator {
+impl Animator3D {
     pub fn new(graph_id: AssetId, state_size: u32, layout: &ParameterLayout) -> Self {
         Self {
             graph_instance: GraphInstance::new(graph_id, state_size),
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn test_animator_creation() {
         let layout = make_layout();
-        let animator = Animator::new(AssetId::NIL, 64, &layout);
+        let animator = Animator3D::new(AssetId::NIL, 64, &layout);
 
         assert_eq!(animator.graph_instance.graph_id(), AssetId::NIL);
         assert_eq!(animator.speed, 1.0);
@@ -411,7 +411,7 @@ mod tests {
         handle.set_loading();
         assert!(handle.set_loaded(graph));
 
-        let animator = Animator::from_graph_handle(handle);
+        let animator = Animator3D::from_graph_handle(handle);
 
         assert_eq!(animator.graph_instance.graph_id(), graph_id);
         assert_eq!(animator.graph_instance.state.len(), 12);
@@ -428,7 +428,7 @@ mod tests {
         let handle = Handle::new(graph_id);
         handle.set_loading();
 
-        let animator = Animator::from_graph_handle(handle.clone());
+        let animator = Animator3D::from_graph_handle(handle.clone());
 
         assert_eq!(animator.graph_instance.graph_id(), graph_id);
         assert!(animator.graph_instance.graph.get().is_none());
@@ -454,7 +454,7 @@ mod tests {
     #[test]
     fn test_sync_to_graph_remaps_parameters_by_name() {
         let old_layout = make_layout();
-        let mut animator = Animator::new(AssetId::NIL, 4, &old_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, 4, &old_layout);
         assert!(animator.set_float(&old_layout, "speed", 3.5));
         assert!(animator.set_bool(&old_layout, "grounded", true));
         assert!(animator.set_int(&old_layout, "combo", 7));
@@ -490,7 +490,7 @@ mod tests {
     #[test]
     fn test_animator_montage_play_stop() {
         let layout = make_layout();
-        let mut animator = Animator::new(AssetId::NIL, 0, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, 0, &layout);
         let montage = make_montage();
 
         assert!(!animator.is_montage_active("UpperBody"));
@@ -519,7 +519,7 @@ mod tests {
     #[test]
     fn test_animator_tag_active() {
         let layout = make_layout();
-        let mut animator = Animator::new(AssetId::NIL, 0, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, 0, &layout);
 
         assert!(!animator.is_tag_active("attack"));
 

@@ -16,11 +16,11 @@ public static class Assets
         RegisterAssetServerAsset<ShaderAsset>("ShaderAsset", static (id, handle) => new ShaderAsset(id, handle));
         RegisterAssetServerAsset<MaterialAsset>("MaterialAsset", static (id, handle) => new MaterialAsset(id, handle));
         RegisterAssetServerAsset<AudioClipAsset>("AudioClipAsset", static (id, handle) => new AudioClipAsset(id, handle));
-        RegisterAssetServerAsset<AnimationClipAsset>("AnimationClipAsset", static (id, handle) => new AnimationClipAsset(id, handle));
+        RegisterAssetServerAsset<AnimationClip3D>("AnimationClip3D", static (id, handle) => new AnimationClip3D(id, handle));
         RegisterAssetServerAsset<MontageAsset>("MontageAsset", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
         RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
-        RegisterAssetServerAsset<SpriteAnimation>("SpriteAnimation", static (id, handle) => new SpriteAnimation(id, handle));
+        RegisterAssetServerAsset<AnimationClip2D>("AnimationClip2D", static (id, handle) => new AnimationClip2D(id, handle));
         RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");
     }
 

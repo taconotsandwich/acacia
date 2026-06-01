@@ -1,5 +1,5 @@
 //! Loaders that bridge on-disk `Stored*` TOML representations and the runtime
-//! `Sprite`, `TextureAtlas`, `SpriteAnimation` types.
+//! `Sprite`, `TextureAtlas`, `AnimationClip2D` types.
 //!
 //! The pattern mirrors `acacia-material`: deserialize the stored form,
 //! resolve every `AssetId` field through `LoadContext::add_dependency`, and
@@ -17,7 +17,7 @@ use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
 
 use crate::sprite_asset::{
-    AtlasSpriteEntry, Sprite, SpriteAnimation, SpriteMesh, StoredSprite, StoredSpriteAnimation,
+    AnimationClip2D, AtlasSpriteEntry, Sprite, SpriteMesh, StoredAnimationClip2D, StoredSprite,
     StoredTextureAtlas, TextureAtlas,
 };
 
@@ -153,16 +153,16 @@ impl AssetLoader for TextureAtlasLoader {
     }
 }
 
-/// Loads `.sprite-anim` TOML cache files into [`SpriteAnimation`].
-pub struct SpriteAnimationLoader;
+/// Loads `.sprite-anim` TOML cache files into [`AnimationClip2D`].
+pub struct AnimationClip2DLoader;
 
-impl AssetLoader for SpriteAnimationLoader {
-    type Asset = SpriteAnimation;
+impl AssetLoader for AnimationClip2DLoader {
+    type Asset = AnimationClip2D;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<SpriteAnimation, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip2D, AssetError> {
         let text =
             std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        let stored: StoredSpriteAnimation =
+        let stored: StoredAnimationClip2D =
             toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
 
         let frames: Vec<Handle<Sprite>> = stored
@@ -185,7 +185,7 @@ impl AssetLoader for SpriteAnimationLoader {
             _ => Vec::new(),
         };
 
-        Ok(SpriteAnimation {
+        Ok(AnimationClip2D {
             frames,
             frame_duration: stored.frame_duration,
             frame_offsets,
@@ -305,10 +305,10 @@ mod tests {
     }
 
     #[test]
-    fn sprite_animation_loader_resolves_handles_and_records_dependencies() {
+    fn animation_clip2d_loader_resolves_handles_and_records_dependencies() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
-        let stored = crate::sprite_asset::StoredSpriteAnimation {
+        let stored = crate::sprite_asset::StoredAnimationClip2D {
             frames: vec![frame_a, frame_b],
             frame_duration: 0.125,
             frame_durations: None,
@@ -318,7 +318,7 @@ mod tests {
         let bytes = load_stored(&stored);
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = SpriteAnimationLoader
+        let anim = AnimationClip2DLoader
             .load(&bytes, &mut ctx)
             .expect("load sprite animation");
         assert_eq!(anim.frames.len(), 2);
@@ -331,11 +331,11 @@ mod tests {
     }
 
     #[test]
-    fn sprite_animation_loader_converts_frame_durations_to_offsets() {
+    fn animation_clip2d_loader_converts_frame_durations_to_offsets() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
         let frame_c = AssetId::new();
-        let stored = crate::sprite_asset::StoredSpriteAnimation {
+        let stored = crate::sprite_asset::StoredAnimationClip2D {
             frames: vec![frame_a, frame_b, frame_c],
             frame_duration: 0.1,
             frame_durations: Some(vec![0.1, 0.2, 0.05]),
@@ -345,7 +345,7 @@ mod tests {
         let bytes = load_stored(&stored);
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = SpriteAnimationLoader
+        let anim = AnimationClip2DLoader
             .load(&bytes, &mut ctx)
             .expect("load sprite animation");
 
@@ -366,10 +366,10 @@ mod tests {
     }
 
     #[test]
-    fn sprite_animation_loader_ignores_mismatched_frame_durations() {
+    fn animation_clip2d_loader_ignores_mismatched_frame_durations() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
-        let stored = crate::sprite_asset::StoredSpriteAnimation {
+        let stored = crate::sprite_asset::StoredAnimationClip2D {
             frames: vec![frame_a, frame_b],
             frame_duration: 0.1,
             // length mismatch (3 durations vs 2 frames) -> falls back to uniform
@@ -380,7 +380,7 @@ mod tests {
         let bytes = load_stored(&stored);
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = SpriteAnimationLoader
+        let anim = AnimationClip2DLoader
             .load(&bytes, &mut ctx)
             .expect("load sprite animation");
         assert!(anim.frame_offsets.is_empty());
@@ -388,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn sprite_animation_loader_accepts_legacy_toml_without_frame_durations() {
+    fn animation_clip2d_loader_accepts_legacy_toml_without_frame_durations() {
         // TOML written before `frame_durations` existed must still deserialize
         // via #[serde(default)].
         let frame_a = AssetId::new();
@@ -401,7 +401,7 @@ mod tests {
         );
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = SpriteAnimationLoader
+        let anim = AnimationClip2DLoader
             .load(legacy_toml.as_bytes(), &mut ctx)
             .expect("legacy toml must still load");
         assert_eq!(anim.frames.len(), 2);
@@ -418,7 +418,7 @@ mod tests {
         let mut server = AssetServer::new();
         server.register_loader(SpriteLoader);
         server.register_loader(TextureAtlasLoader);
-        server.register_loader(SpriteAnimationLoader);
+        server.register_loader(AnimationClip2DLoader);
         let _ = server;
     }
 }

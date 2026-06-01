@@ -3,7 +3,7 @@ use std::sync::{Arc, OnceLock};
 
 use dashmap::DashMap;
 
-use acacia_animation::AnimationClip;
+use acacia_animation::AnimationClip3D;
 use acacia_audio::{AudioClip, AudioClipLoadType};
 use acacia_core::AssetId;
 use acacia_image::Image;
@@ -155,7 +155,8 @@ fn requested_asset_type_aliases(type_name: &str) -> &'static [&'static str] {
         "ShaderAsset" => &["Shader"],
         "MaterialAsset" => &["Material", "UnlitMaterial", "LitMaterial", "PbrMaterial"],
         "AudioClipAsset" => &["AudioClip", "Audio"],
-        "AnimationClipAsset" => &["AnimationClip", "AnimationClipAsset"],
+        "AnimationClip3D" => &["AnimationClip3D"],
+        "AnimationClip3D2D" => &["AnimationClip3D2D"],
         "MontageAsset" => &["Montage", "MontageAsset"],
         "NodeAsset" => &["Node", "NodeAsset"],
         "TextureAtlas" => &["TextureAtlas"],
@@ -1033,30 +1034,30 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
 
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
-    loaded_asset::<AnimationClip>(handle)
+    loaded_asset::<AnimationClip3D>(handle)
         .map(|asset| asset.duration)
         .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClipAsset");
+            set_last_error("handle is not a loaded AnimationClip3D");
             -1.0
         })
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
-    loaded_asset::<AnimationClip>(handle)
+    loaded_asset::<AnimationClip3D>(handle)
         .map(|asset| asset.sample_rate)
         .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClipAsset");
+            set_last_error("handle is not a loaded AnimationClip3D");
             -1.0
         })
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
-    loaded_asset::<AnimationClip>(handle)
+    loaded_asset::<AnimationClip3D>(handle)
         .map(|asset| (asset.tracks.len() + asset.morph_tracks.len()) as i32)
         .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClipAsset");
+            set_last_error("handle is not a loaded AnimationClip3D");
             -1
         })
 }

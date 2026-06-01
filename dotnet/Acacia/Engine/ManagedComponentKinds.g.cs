@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 
 internal enum ManagedComponentKind : uint
 {
-    Animator = 0,
+    Animator3D = 0,
     AudioSource3D = 1,
     AudioListener3D = 2,
     BoxCollider3D = 3,
@@ -42,7 +42,7 @@ internal enum ManagedComponentKind : uint
     Transform3D = 33,
     Camera2D = 34,
     Rigidbody2D = 35,
-    AnimatedSpritePlayer2D = 36,
+    Animator2D = 36,
     PointLight2D = 37,
     DirectionalLight2D = 38,
     AmbientLight2D = 39,
@@ -88,7 +88,7 @@ internal static partial class ComponentRegistry
 
     static ComponentRegistry()
     {
-        RegisterNativeKind<Animator>(ManagedComponentKind.Animator);
+        RegisterNativeKind<Animator3D>(ManagedComponentKind.Animator3D);
         RegisterNativeKind<AudioSource3D>(ManagedComponentKind.AudioSource3D);
         RegisterNativeKind<AudioListener3D>(ManagedComponentKind.AudioListener3D);
         RegisterNativeKind<BoxCollider3D>(ManagedComponentKind.BoxCollider3D);
@@ -124,7 +124,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
         RegisterNativeKind<Camera2D>(ManagedComponentKind.Camera2D);
         RegisterNativeKind<Rigidbody2D>(ManagedComponentKind.Rigidbody2D);
-        RegisterNativeKind<AnimatedSpritePlayer2D>(ManagedComponentKind.AnimatedSpritePlayer2D);
+        RegisterNativeKind<Animator2D>(ManagedComponentKind.Animator2D);
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.PointLight2D>(ManagedComponentKind.PointLight2D);
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.DirectionalLight2D>(ManagedComponentKind.DirectionalLight2D);
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.AmbientLight2D>(ManagedComponentKind.AmbientLight2D);
@@ -183,7 +183,7 @@ internal static partial class ComponentRegistry
         var entityRef = new EntityRef(entity);
         return kind switch
         {
-            ManagedComponentKind.Animator => new Animator(entityRef),
+            ManagedComponentKind.Animator3D => new Animator3D(entityRef),
             ManagedComponentKind.AudioSource3D => new AudioSource3D(entityRef),
             ManagedComponentKind.AudioListener3D => new AudioListener3D(entityRef),
             ManagedComponentKind.BoxCollider3D => new BoxCollider3D(entityRef),
@@ -219,7 +219,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Transform3D => new Transform3D(entityRef),
             ManagedComponentKind.Camera2D => new Camera2D(entityRef),
             ManagedComponentKind.Rigidbody2D => new Rigidbody2D(entityRef),
-            ManagedComponentKind.AnimatedSpritePlayer2D => new AnimatedSpritePlayer2D(entityRef),
+            ManagedComponentKind.Animator2D => new Animator2D(entityRef),
             ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entityRef),
             ManagedComponentKind.DirectionalLight2D => new global::Acacia.Engine.Lighting2D.DirectionalLight2D(entityRef),
             ManagedComponentKind.AmbientLight2D => new global::Acacia.Engine.Lighting2D.AmbientLight2D(entityRef),

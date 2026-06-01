@@ -9,10 +9,10 @@ public class AnimationGraphApiTests
     public void AnimationGraph_BuildsTypedLocomotionDescriptor()
     {
         var skeleton = AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero"));
-        var idleClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
-        var walkClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:walk"));
-        var runClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:run"));
-        var jumpClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:jump"));
+        var idleClip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:idle"));
+        var walkClip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:walk"));
+        var runClip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:run"));
+        var jumpClip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:jump"));
         var upperBodyMask = AnimationBoneMask.From(0f, 1f, 1f);
 
         var graph = AnimationGraph.Create("HeroLocomotion", skeleton);
@@ -72,7 +72,7 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_BuildsProceduralNodesWithTypedTargets()
     {
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:aim"));
+        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:aim"));
         var mirrorMap = AssetRef<MirrorMappingAsset>.From(AssetId.FromStableName("mirror:humanoid"));
         var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:locomotion"));
 
@@ -121,7 +121,7 @@ public class AnimationGraphApiTests
         graph.Float("speed");
 
         Assert.Throws<InvalidOperationException>(() => graph.Float("speed"));
-        Assert.Throws<ArgumentException>(() => graph.Clip(AssetRef<AnimationClipAsset>.Empty));
+        Assert.Throws<ArgumentException>(() => graph.Clip(AssetRef<AnimationClip3D>.Empty));
         Assert.Throws<InvalidOperationException>(() => AnimationGraph.Create("NoOutput").Build());
     }
 }

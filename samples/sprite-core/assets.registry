@@ -62,7 +62,7 @@ type_name = "Texture"
 id = "2241eec4-1f27-4cea-90e3-8e78c840b06c"
 path = "anims/hero_walk.spriteanim"
 key = "project://assets/anims/hero_walk.spriteanim"
-type_name = "SpriteAnimation"
+type_name = "AnimationClip2D"
 
 [[assets]]
 id = "42b6bccd-5ed2-5afa-bfe0-52c959c88d77"
@@ -212,7 +212,7 @@ type_name = "TextureAtlas"
 id = "1c0edf7d-8481-5976-9c17-1ad74a08d703"
 path = "aseprite/walk.aseprite#animation/walk"
 key = "project://assets/aseprite/walk.aseprite#animation/walk"
-type_name = "SpriteAnimation"
+type_name = "AnimationClip2D"
 
 [[assets]]
 id = "51c2448a-505b-50eb-bf2c-1ea47363518e"

@@ -1,8 +1,8 @@
-//! Asset type definitions: `Sprite`, `TextureAtlas`, `SpriteAnimation`.
+//! Asset type definitions: `Sprite`, `TextureAtlas`, `AnimationClip2D`.
 //!
 //! Foundation defines the data shapes. The sprite-sheet importer
 //! (`feature/sprite-pipeline`) populates `TextureAtlas` with packed sprites
-//! and emits `Sprite` + `SpriteAnimation` metadata; the sprite renderer
+//! and emits `Sprite` + `AnimationClip2D` metadata; the sprite renderer
 //! (`feature/sprite-rendering`) consumes them.
 //!
 //! These types contain `Handle<T>` fields and follow the same pattern as
@@ -251,7 +251,7 @@ pub struct AtlasSpriteEntry {
 /// `loop_mode` controls what happens when playback reaches the end;
 /// `direction` controls the per-cycle traversal order.
 #[derive(Debug, Clone)]
-pub struct SpriteAnimation {
+pub struct AnimationClip2D {
     pub frames: Vec<Handle<Sprite>>,
     /// Per-frame duration in seconds. Used when `frame_offsets` is empty.
     pub frame_duration: f32,
@@ -264,7 +264,7 @@ pub struct SpriteAnimation {
     pub direction: PlaybackDirection,
 }
 
-impl SpriteAnimation {
+impl AnimationClip2D {
     /// Total clip duration in seconds.
     pub fn total_duration(&self) -> f32 {
         if let Some(&total) = self.frame_offsets.last() {
@@ -302,10 +302,10 @@ impl SpriteAnimation {
     }
 }
 
-impl Resource for SpriteAnimation {}
-impl Asset for SpriteAnimation {}
+impl Resource for AnimationClip2D {}
+impl Asset for AnimationClip2D {}
 
-impl Default for SpriteAnimation {
+impl Default for AnimationClip2D {
     fn default() -> Self {
         Self {
             frames: Vec::new(),
@@ -383,7 +383,7 @@ pub struct StoredSpriteMesh {
     pub indices: Vec<u16>,
 }
 
-/// On-disk representation of a [`SpriteAnimation`]. Frames reference
+/// On-disk representation of a [`AnimationClip2D`]. Frames reference
 /// `Sprite` assets by id.
 ///
 /// `frame_durations`, when `Some`, holds per-frame durations in seconds and
@@ -393,7 +393,7 @@ pub struct StoredSpriteMesh {
 /// authoring tools (e.g. Aseprite) expose timing — per-frame in the file,
 /// SoA in the runtime.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StoredSpriteAnimation {
+pub struct StoredAnimationClip2D {
     pub frames: Vec<AssetId>,
     #[serde(default = "default_frame_duration")]
     pub frame_duration: f32,
@@ -525,10 +525,10 @@ mod tests {
     }
 
     #[test]
-    fn stored_sprite_animation_toml_round_trip() {
+    fn stored_animation_clip2d_toml_round_trip() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
-        let stored = StoredSpriteAnimation {
+        let stored = StoredAnimationClip2D {
             frames: vec![frame_a, frame_b],
             frame_duration: 0.125,
             frame_durations: None,
@@ -536,7 +536,7 @@ mod tests {
             direction: PlaybackDirection::PingPong,
         };
         let toml = toml::to_string(&stored).expect("serialize");
-        let parsed: StoredSpriteAnimation = toml::from_str(&toml).expect("deserialize");
+        let parsed: StoredAnimationClip2D = toml::from_str(&toml).expect("deserialize");
         assert_eq!(parsed.frames, vec![frame_a, frame_b]);
         assert_eq!(parsed.frame_duration, 0.125);
         assert!(parsed.frame_durations.is_none());
@@ -544,9 +544,9 @@ mod tests {
     }
 
     #[test]
-    fn stored_sprite_animation_toml_round_trip_with_frame_durations() {
+    fn stored_animation_clip2d_toml_round_trip_with_frame_durations() {
         let frames = vec![AssetId::new(), AssetId::new(), AssetId::new()];
-        let stored = StoredSpriteAnimation {
+        let stored = StoredAnimationClip2D {
             frames: frames.clone(),
             frame_duration: 0.1,
             frame_durations: Some(vec![0.1, 0.2, 0.05]),
@@ -554,14 +554,14 @@ mod tests {
             direction: PlaybackDirection::Forward,
         };
         let toml = toml::to_string(&stored).expect("serialize");
-        let parsed: StoredSpriteAnimation = toml::from_str(&toml).expect("deserialize");
+        let parsed: StoredAnimationClip2D = toml::from_str(&toml).expect("deserialize");
         assert_eq!(parsed.frames, frames);
         assert_eq!(parsed.frame_durations, Some(vec![0.1, 0.2, 0.05]));
     }
 
     #[test]
     fn uniform_animation_samples_via_frame_duration() {
-        let anim = SpriteAnimation {
+        let anim = AnimationClip2D {
             frames: vec![
                 Handle::<Sprite>::new(AssetId::new()),
                 Handle::<Sprite>::new(AssetId::new()),
@@ -583,7 +583,7 @@ mod tests {
 
     #[test]
     fn variable_animation_samples_via_frame_offsets() {
-        let anim = SpriteAnimation {
+        let anim = AnimationClip2D {
             frames: vec![
                 Handle::<Sprite>::new(AssetId::new()),
                 Handle::<Sprite>::new(AssetId::new()),
@@ -608,7 +608,7 @@ mod tests {
 
     #[test]
     fn empty_animation_frame_at_returns_zero() {
-        let anim = SpriteAnimation::default();
+        let anim = AnimationClip2D::default();
         assert_eq!(anim.frame_at(0.0), 0);
         assert_eq!(anim.frame_at(1.0), 0);
     }

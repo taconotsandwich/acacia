@@ -3,18 +3,18 @@
 //!
 //! Shipped here:
 //! - [`Camera2D`] + orthographic projection sync system
-//! - Asset types: [`Sprite`], [`TextureAtlas`], [`SpriteAnimation`]
+//! - Asset types: [`Sprite`], [`TextureAtlas`], [`AnimationClip2D`]
 //! - Stored types and TOML loaders bridging on-disk importer artifacts to
 //!   runtime handles (see [`loader::SpriteLoader`])
-//! - Components: [`SpriteRenderer2D`], [`AnimatedSpritePlayer`], [`ParallaxOffset`]
+//! - Components: [`SpriteRenderer2D`], [`Animator2D`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
 //! - Resources: [`SortLayers`], [`IsometricProjection`], [`PixelsPerUnit`], [`ScreenSize`],
 //!   [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`SpriteRenderPlugin`] — registers the sprite render feature; opt-in
 
-pub mod animated_sprite_player_serde;
 pub mod animation;
+pub mod animator2d_serde;
 pub mod atlas_upload;
 pub mod camera2d;
 pub mod camera2d_serde;
@@ -39,7 +39,7 @@ pub mod sprite_renderer_serde;
 pub mod view_uniform;
 pub mod visibility;
 
-pub use animation::{animated_sprite_tick_system, AnimatedSpritePlayer};
+pub use animation::{animator2d_tick_system, Animator2D};
 pub use atlas_upload::{
     upload_sprite_atlas_textures_system, SpriteAtlasTextures, SpriteAtlasUploadPlugin,
 };
@@ -56,7 +56,7 @@ pub use instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, vertex_buffer_layout,
     SpriteInstance, INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y,
 };
-pub use loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
+pub use loader::{AnimationClip2DLoader, SpriteLoader, TextureAtlasLoader};
 pub use parallax::{parallax_offset_system, ParallaxOffset};
 pub use pipeline::{
     atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
@@ -84,9 +84,9 @@ pub use sort_key::{
     MAX_ATLAS_INDEX,
 };
 pub use sprite_asset::{
-    AlphaMode, AtlasSpriteEntry, ColorSpace, FilterMode, PlaybackDirection, Sprite,
-    SpriteAnimation, SpriteFilter, SpriteMesh, SpriteWrap, StoredAtlasEntry, StoredSprite,
-    StoredSpriteAnimation, StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
+    AlphaMode, AnimationClip2D, AtlasSpriteEntry, ColorSpace, FilterMode, PlaybackDirection,
+    Sprite, SpriteFilter, SpriteMesh, SpriteWrap, StoredAnimationClip2D, StoredAtlasEntry,
+    StoredSprite, StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
 };
 pub use view_uniform::{build_view_projection, SpriteViewBuffer};
 pub use visibility::VisibilityBitset2D;

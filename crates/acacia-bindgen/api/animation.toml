@@ -30,7 +30,7 @@ fields = [
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_animator_set_float"
+name = "acacia_animator3d_set_float"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -41,7 +41,7 @@ params = [
 doc = "Set a float animation parameter by name."
 
 [[functions]]
-name = "acacia_animator_set_bool"
+name = "acacia_animator3d_set_bool"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -52,7 +52,7 @@ params = [
 doc = "Set a bool animation parameter by name (0 = false, non-zero = true)."
 
 [[functions]]
-name = "acacia_animator_set_int"
+name = "acacia_animator3d_set_int"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -63,7 +63,7 @@ params = [
 doc = "Set an int animation parameter by name."
 
 [[functions]]
-name = "acacia_animator_set_trigger"
+name = "acacia_animator3d_set_trigger"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -73,7 +73,7 @@ params = [
 doc = "Fire a trigger animation parameter by name."
 
 [[functions]]
-name = "acacia_animator_get_float"
+name = "acacia_animator3d_get_float"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -84,7 +84,7 @@ params = [
 doc = "Read a float animation parameter by name."
 
 [[functions]]
-name = "acacia_animator_get_bool"
+name = "acacia_animator3d_get_bool"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -95,7 +95,7 @@ params = [
 doc = "Read a bool animation parameter by name (writes 0 or 1)."
 
 [[functions]]
-name = "acacia_animator_get_int"
+name = "acacia_animator3d_get_int"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -106,7 +106,7 @@ params = [
 doc = "Read an int animation parameter by name."
 
 [[functions]]
-name = "acacia_animator_set_vec3"
+name = "acacia_animator3d_set_vec3"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -117,7 +117,7 @@ params = [
 doc = "Set a Vec3 animation parameter by name."
 
 [[functions]]
-name = "acacia_animator_get_vec3"
+name = "acacia_animator3d_get_vec3"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -128,47 +128,47 @@ params = [
 doc = "Read a Vec3 animation parameter by name."
 
 # ---------------------------------------------------------------------------
-# Animator properties
+# Animator3D properties
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_animator_get_speed"
+name = "acacia_animator3d_get_speed"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut f32" },
 ]
-doc = "Get the playback speed multiplier of the Animator."
+doc = "Get the playback speed multiplier of the Animator3D."
 
 [[functions]]
-name = "acacia_animator_set_speed"
+name = "acacia_animator3d_set_speed"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "speed", type = "f32" },
 ]
-doc = "Set the playback speed multiplier of the Animator."
+doc = "Set the playback speed multiplier of the Animator3D."
 
 [[functions]]
-name = "acacia_animator_get_enabled"
+name = "acacia_animator3d_get_enabled"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut u8" },
 ]
-doc = "Get whether the Animator is enabled (writes 0 or 1)."
+doc = "Get whether the Animator3D is enabled (writes 0 or 1)."
 
 [[functions]]
-name = "acacia_animator_set_enabled"
+name = "acacia_animator3d_set_enabled"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "enabled", type = "u8" },
 ]
-doc = "Enable or disable the Animator (0 = disabled, non-zero = enabled)."
+doc = "Enable or disable the Animator3D (0 = disabled, non-zero = enabled)."
 
 [[functions]]
-name = "acacia_animator_get_root_motion_mode"
+name = "acacia_animator3d_get_root_motion_mode"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -177,7 +177,7 @@ params = [
 doc = "Get the root motion mode as a RootMotionMode enum value."
 
 [[functions]]
-name = "acacia_animator_set_root_motion_mode"
+name = "acacia_animator3d_set_root_motion_mode"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -186,7 +186,7 @@ params = [
 doc = "Set the root motion mode from a RootMotionMode enum value."
 
 [[functions]]
-name = "acacia_animator_get_root_motion_delta"
+name = "acacia_animator3d_get_root_motion_delta"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -199,7 +199,7 @@ doc = "Read the root motion delta (translation + rotation) from the current fram
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_animator_is_tag_active"
+name = "acacia_animator3d_is_tag_active"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -214,7 +214,7 @@ doc = "Check if a named animation tag is currently active (writes 0 or 1)."
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_animator_play_montage"
+name = "acacia_animator3d_play_montage"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -222,10 +222,10 @@ params = [
     { name = "speed", type = "f32" },
     { name = "out", type = "*mut MontageHandle" },
 ]
-doc = "Play a montage on the entity's Animator. Returns a MontageHandle."
+doc = "Play a montage on the entity's Animator3D. Returns a MontageHandle."
 
 [[functions]]
-name = "acacia_animator_stop_montage"
+name = "acacia_animator3d_stop_montage"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -234,7 +234,7 @@ params = [
 doc = "Stop a playing montage, initiating its blend-out phase."
 
 [[functions]]
-name = "acacia_animator_is_montage_active"
+name = "acacia_animator3d_is_montage_active"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -245,7 +245,7 @@ params = [
 doc = "Check if a montage is active on the given slot (writes 0 or 1)."
 
 [[functions]]
-name = "acacia_animator_montage_jump"
+name = "acacia_animator3d_montage_jump"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

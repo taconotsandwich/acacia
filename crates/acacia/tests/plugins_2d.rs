@@ -7,8 +7,8 @@ use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_sprite::{
-    AnimatedSpritePlayer, Camera2D, IsometricSort, ParallaxLayer, ParallaxOffset, SortLayers,
-    Sprite, SpriteAnimation, SpriteRenderer2D, YSort,
+    AnimationClip2D, Animator2D, Camera2D, IsometricSort, ParallaxLayer, ParallaxOffset,
+    SortLayers, Sprite, SpriteRenderer2D, YSort,
 };
 
 #[test]
@@ -50,7 +50,7 @@ fn plugins_2d_registers_all_2d_components() {
     );
     app.world.add_component(
         entity,
-        AnimatedSpritePlayer::new(Handle::<SpriteAnimation>::new(AssetId::new())),
+        Animator2D::new(Handle::<AnimationClip2D>::new(AssetId::new())),
     );
 
     assert!(app
@@ -63,10 +63,7 @@ fn plugins_2d_registers_all_2d_components() {
         .world
         .get_component::<SpriteRenderer2D>(entity)
         .is_some());
-    assert!(app
-        .world
-        .get_component::<AnimatedSpritePlayer>(entity)
-        .is_some());
+    assert!(app.world.get_component::<Animator2D>(entity).is_some());
     assert!(app.world.get_component::<ParallaxOffset>(entity).is_some());
 }
 

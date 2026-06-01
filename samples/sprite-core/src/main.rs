@@ -15,11 +15,9 @@ use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_sprite::sprite_asset::{
-    SpriteAnimation, StoredSprite, StoredSpriteAnimation, StoredTextureAtlas,
+    AnimationClip2D, StoredAnimationClip2D, StoredSprite, StoredTextureAtlas,
 };
-use acacia_sprite::{
-    AnimatedSpritePlayer, SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader,
-};
+use acacia_sprite::{AnimationClip2DLoader, Animator2D, SpriteLoader, TextureAtlasLoader};
 use image::ImageEncoder;
 
 fn main() -> ExitCode {
@@ -106,8 +104,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             "sprite-anim" => {
                 let bytes = fs::read(&path)?;
                 let mut ctx = LoadContext::new(acacia_core::AssetId::new());
-                let anim = SpriteAnimationLoader.load(&bytes, &mut ctx)?;
-                let stored: StoredSpriteAnimation = toml::from_str(std::str::from_utf8(&bytes)?)?;
+                let anim = AnimationClip2DLoader.load(&bytes, &mut ctx)?;
+                let stored: StoredAnimationClip2D = toml::from_str(std::str::from_utf8(&bytes)?)?;
                 assert_eq!(anim.frames.len(), stored.frames.len());
                 for (handle, id) in anim.frames.iter().zip(stored.frames.iter()) {
                     assert_eq!(handle.id(), *id);
@@ -143,8 +141,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     );
 
     // End-to-end exercise: take the imported variable-duration animation
-    // (from the .aseprite source) and drive an AnimatedSpritePlayer through
-    // it. Proves StoredSpriteAnimation::frame_durations survives the full
+    // (from the .aseprite source) and drive an Animator2D through
+    // it. Proves StoredAnimationClip2D::frame_durations survives the full
     // importer -> loader -> animator path and lands on the correct frames at
     // boundary timestamps, not just that the cache files parse.
     exercise_variable_duration_animation(&profile_cache)?;
@@ -155,7 +153,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
 /// Walk the cache directory, find a `.sprite-anim` whose stored form has a
 /// non-uniform `frame_durations` array (the .aseprite walk tag's signature),
-/// load it, drive an `AnimatedSpritePlayer` through it, and assert
+/// load it, drive an `Animator2D` through it, and assert
 /// frame-boundary correctness.
 fn exercise_variable_duration_animation(cache_dir: &Path) -> Result<(), Box<dyn Error>> {
     let mut candidate: Option<Vec<u8>> = None;
@@ -165,7 +163,7 @@ fn exercise_variable_duration_animation(cache_dir: &Path) -> Result<(), Box<dyn 
             continue;
         }
         let bytes = fs::read(&path)?;
-        let stored: StoredSpriteAnimation = toml::from_str(std::str::from_utf8(&bytes)?)?;
+        let stored: StoredAnimationClip2D = toml::from_str(std::str::from_utf8(&bytes)?)?;
         if stored
             .frame_durations
             .as_ref()
@@ -180,7 +178,7 @@ fn exercise_variable_duration_animation(cache_dir: &Path) -> Result<(), Box<dyn 
     )?;
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let anim = SpriteAnimationLoader.load(&bytes, &mut ctx)?;
+    let anim = AnimationClip2DLoader.load(&bytes, &mut ctx)?;
     assert!(
         !anim.frame_offsets.is_empty(),
         "loader must convert frame_durations into cumulative frame_offsets"
@@ -192,10 +190,10 @@ fn exercise_variable_duration_animation(cache_dir: &Path) -> Result<(), Box<dyn 
     );
 
     // Wrap in a loaded Handle so the player resolves it.
-    let handle = Handle::<SpriteAnimation>::new(AssetId::new());
+    let handle = Handle::<AnimationClip2D>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(anim.clone()));
-    let mut player = AnimatedSpritePlayer::new(handle);
+    let mut player = Animator2D::new(handle);
 
     // Expected boundaries from durations [0.1, 0.2, 0.05]:
     //   frame 0 spans [0.00, 0.10)
@@ -414,7 +412,7 @@ sprite = "textures/hero.png#sprite/idle_1"
 
     // 4x4 RGBA Aseprite with three frames at non-uniform durations
     // (100ms/200ms/50ms) tagged as "walk". Drives the variable-duration
-    // path of the new aseprite importer + the StoredSpriteAnimation
+    // path of the new aseprite importer + the StoredAnimationClip2D
     // frame_durations field.
     write_if_changed(
         &assets.join("aseprite/walk.aseprite"),

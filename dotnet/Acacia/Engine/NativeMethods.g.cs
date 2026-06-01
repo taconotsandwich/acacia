@@ -20,113 +20,89 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_entity_get_active_in_hierarchy(Entity entity);
 
-    /// <summary>Bind a SpriteAnimation clip (by asset id) to an entity's AnimatedSpritePlayer2D and start playback from time 0. Inserts the component when absent.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animated_sprite_player_play(Entity entity, IntPtr asset_id_ptr);
-
-    /// <summary>Pause playback on an entity's AnimatedSpritePlayer2D. Playhead time is preserved.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animated_sprite_player_pause(Entity entity);
-
-    /// <summary>Resume playback on an entity's AnimatedSpritePlayer2D from the current playhead time.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animated_sprite_player_resume(Entity entity);
-
-    /// <summary>Set playback speed on an entity's AnimatedSpritePlayer2D. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animated_sprite_player_set_speed(Entity entity, float speed);
-
-    /// <summary>Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animated_sprite_player_just_finished(Entity entity, IntPtr @out);
-
-    /// <summary>Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animated_sprite_player_current_frame(Entity entity, IntPtr @out);
-
     /// <summary>Set a float animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_float(Entity entity, IntPtr name_ptr, int name_len, float value);
+    internal static extern StatusCode acacia_animator3d_set_float(Entity entity, IntPtr name_ptr, int name_len, float value);
 
     /// <summary>Set a bool animation parameter by name (0 = false, non-zero = true).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_bool(Entity entity, IntPtr name_ptr, int name_len, byte value);
+    internal static extern StatusCode acacia_animator3d_set_bool(Entity entity, IntPtr name_ptr, int name_len, byte value);
 
     /// <summary>Set an int animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_int(Entity entity, IntPtr name_ptr, int name_len, int value);
+    internal static extern StatusCode acacia_animator3d_set_int(Entity entity, IntPtr name_ptr, int name_len, int value);
 
     /// <summary>Fire a trigger animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_trigger(Entity entity, IntPtr name_ptr, int name_len);
+    internal static extern StatusCode acacia_animator3d_set_trigger(Entity entity, IntPtr name_ptr, int name_len);
 
     /// <summary>Read a float animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_float(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_float(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
 
     /// <summary>Read a bool animation parameter by name (writes 0 or 1).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_bool(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_bool(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
 
     /// <summary>Read an int animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_int(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_int(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
 
     /// <summary>Set a Vec3 animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr value);
+    internal static extern StatusCode acacia_animator3d_set_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr value);
 
     /// <summary>Read a Vec3 animation parameter by name.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
 
-    /// <summary>Get the playback speed multiplier of the Animator.</summary>
+    /// <summary>Get the playback speed multiplier of the Animator3D.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_speed(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_speed(Entity entity, IntPtr @out);
 
-    /// <summary>Set the playback speed multiplier of the Animator.</summary>
+    /// <summary>Set the playback speed multiplier of the Animator3D.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_speed(Entity entity, float speed);
+    internal static extern StatusCode acacia_animator3d_set_speed(Entity entity, float speed);
 
-    /// <summary>Get whether the Animator is enabled (writes 0 or 1).</summary>
+    /// <summary>Get whether the Animator3D is enabled (writes 0 or 1).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_enabled(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_enabled(Entity entity, IntPtr @out);
 
-    /// <summary>Enable or disable the Animator (0 = disabled, non-zero = enabled).</summary>
+    /// <summary>Enable or disable the Animator3D (0 = disabled, non-zero = enabled).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_enabled(Entity entity, byte enabled);
+    internal static extern StatusCode acacia_animator3d_set_enabled(Entity entity, byte enabled);
 
     /// <summary>Get the root motion mode as a RootMotionMode enum value.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_root_motion_mode(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_root_motion_mode(Entity entity, IntPtr @out);
 
     /// <summary>Set the root motion mode from a RootMotionMode enum value.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_set_root_motion_mode(Entity entity, byte mode);
+    internal static extern StatusCode acacia_animator3d_set_root_motion_mode(Entity entity, byte mode);
 
     /// <summary>Read the root motion delta (translation + rotation) from the current frame.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_get_root_motion_delta(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_get_root_motion_delta(Entity entity, IntPtr @out);
 
     /// <summary>Check if a named animation tag is currently active (writes 0 or 1).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_is_tag_active(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_is_tag_active(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
 
-    /// <summary>Play a montage on the entity's Animator. Returns a MontageHandle.</summary>
+    /// <summary>Play a montage on the entity's Animator3D. Returns a MontageHandle.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_play_montage(Entity entity, ulong montage_handle, float speed, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_play_montage(Entity entity, ulong montage_handle, float speed, IntPtr @out);
 
     /// <summary>Stop a playing montage, initiating its blend-out phase.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_stop_montage(Entity entity, FfiMontageHandle handle);
+    internal static extern StatusCode acacia_animator3d_stop_montage(Entity entity, FfiMontageHandle handle);
 
     /// <summary>Check if a montage is active on the given slot (writes 0 or 1).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_is_montage_active(Entity entity, IntPtr slot_ptr, int slot_len, IntPtr @out);
+    internal static extern StatusCode acacia_animator3d_is_montage_active(Entity entity, IntPtr slot_ptr, int slot_len, IntPtr @out);
 
     /// <summary>Jump to a named section within an active montage.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_animator_montage_jump(Entity entity, FfiMontageHandle handle, IntPtr section_ptr, int section_len);
+    internal static extern StatusCode acacia_animator3d_montage_jump(Entity entity, FfiMontageHandle handle, IntPtr section_ptr, int section_len);
 
     /// <summary>Get the number of bones in the entity's skeleton.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -135,6 +111,30 @@ internal static partial class NativeMethods
     /// <summary>Get the index of a bone by name. Writes -1 if not found.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_skeleton_get_bone_index(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    /// <summary>Bind an AnimationClip2D clip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animator2d_play(Entity entity, IntPtr asset_id_ptr);
+
+    /// <summary>Pause playback on an entity's Animator2D. Playhead time is preserved.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animator2d_pause(Entity entity);
+
+    /// <summary>Resume playback on an entity's Animator2D from the current playhead time.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animator2d_resume(Entity entity);
+
+    /// <summary>Set playback speed on an entity's Animator2D. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animator2d_set_speed(Entity entity, float speed);
+
+    /// <summary>Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animator2d_just_finished(Entity entity, IntPtr @out);
+
+    /// <summary>Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_animator2d_current_frame(Entity entity, IntPtr @out);
 
     /// <summary>Load an asset by key string. Returns a handle via out_handle.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -268,15 +268,15 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern float acacia_material_asset_roughness(ulong handle);
 
-    /// <summary>Duration of a loaded AnimationClipAsset.</summary>
+    /// <summary>Duration of a loaded AnimationClip3D.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern float acacia_animation_clip_duration(ulong handle);
 
-    /// <summary>Sample rate of a loaded AnimationClipAsset.</summary>
+    /// <summary>Sample rate of a loaded AnimationClip3D.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern float acacia_animation_clip_sample_rate(ulong handle);
 
-    /// <summary>Track count of a loaded AnimationClipAsset.</summary>
+    /// <summary>Track count of a loaded AnimationClip3D.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_animation_clip_track_count(ulong handle);
 

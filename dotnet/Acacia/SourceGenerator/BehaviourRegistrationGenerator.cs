@@ -3066,10 +3066,12 @@ namespace Acacia.SourceGenerator
                     return "acacia.line.LineRenderer3D";
                 case "TrailRenderer3D":
                     return "acacia.line.TrailRenderer3D";
+                case "Animator3D":
+                    return "acacia.animation.Animator3D";
                 case "SpriteRenderer2D":
                     return "acacia.sprite.SpriteRenderer2D";
-                case "AnimatedSpritePlayer2D":
-                    return "acacia.sprite.AnimatedSpritePlayer2D";
+                case "Animator2D":
+                    return "acacia.sprite.Animator2D";
                 case "Cloth3D":
                     return "acacia.cloth.Cloth3D";
                 case "Collider3D":

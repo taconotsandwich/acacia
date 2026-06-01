@@ -22,7 +22,7 @@ unsafe fn str_from_raw(ptr: *const u8, len: i32) -> Result<&'static str, StatusC
 }
 
 // ---------------------------------------------------------------------------
-// Helper: get Animator component (read-only)
+// Helper: get Animator3D component (read-only)
 // ---------------------------------------------------------------------------
 
 macro_rules! with_animator {
@@ -33,10 +33,10 @@ macro_rules! with_animator {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            match world.get_component::<acacia_animation::components::Animator>(e) {
+            match world.get_component::<acacia_animation::components::Animator3D>(e) {
                 Some($animator) => $body,
                 None => {
-                    set_last_error("entity has no Animator");
+                    set_last_error("entity has no Animator3D");
                     StatusCode::ComponentNotFound
                 }
             }
@@ -58,10 +58,10 @@ macro_rules! with_animator_mut {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            match world.get_component_mut::<acacia_animation::components::Animator>(e) {
+            match world.get_component_mut::<acacia_animation::components::Animator3D>(e) {
                 Some($animator) => $body,
                 None => {
-                    set_last_error("entity has no Animator");
+                    set_last_error("entity has no Animator3D");
                     StatusCode::ComponentNotFound
                 }
             }
@@ -103,7 +103,7 @@ fn resolve_montage_asset(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_float(
+pub unsafe extern "C" fn acacia_animator3d_set_float(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_animator_set_float(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorFloat {
+            crate::domain_commands::DomainCommand::SetAnimator3DFloat {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value,
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn acacia_animator_set_float(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_bool(
+pub unsafe extern "C" fn acacia_animator3d_set_bool(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn acacia_animator_set_bool(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorBool {
+            crate::domain_commands::DomainCommand::SetAnimator3DBool {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value: value != 0,
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn acacia_animator_set_bool(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_int(
+pub unsafe extern "C" fn acacia_animator3d_set_int(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_animator_set_int(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorInt {
+            crate::domain_commands::DomainCommand::SetAnimator3DInt {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value,
@@ -220,7 +220,7 @@ pub unsafe extern "C" fn acacia_animator_set_int(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_trigger(
+pub unsafe extern "C" fn acacia_animator3d_set_trigger(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn acacia_animator_set_trigger(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorTrigger {
+            crate::domain_commands::DomainCommand::SetAnimator3DTrigger {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
             },
@@ -258,7 +258,7 @@ pub unsafe extern "C" fn acacia_animator_set_trigger(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `value` must be a
 /// valid pointer to a `FfiVec3`.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_vec3(
+pub unsafe extern "C" fn acacia_animator3d_set_vec3(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn acacia_animator_set_vec3(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorVec3 {
+            crate::domain_commands::DomainCommand::SetAnimator3DVec3 {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value: [vec3.x, vec3.y, vec3.z],
@@ -309,7 +309,7 @@ pub unsafe extern "C" fn acacia_animator_set_vec3(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_float(
+pub unsafe extern "C" fn acacia_animator3d_get_float(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -342,7 +342,7 @@ pub unsafe extern "C" fn acacia_animator_get_float(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer. Writes 0 or 1.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_bool(
+pub unsafe extern "C" fn acacia_animator3d_get_bool(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -375,7 +375,7 @@ pub unsafe extern "C" fn acacia_animator_get_bool(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_int(
+pub unsafe extern "C" fn acacia_animator3d_get_int(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -408,7 +408,7 @@ pub unsafe extern "C" fn acacia_animator_get_int(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_vec3(
+pub unsafe extern "C" fn acacia_animator3d_get_vec3(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -442,16 +442,19 @@ pub unsafe extern "C" fn acacia_animator_get_vec3(
 }
 
 // ===========================================================================
-// Animator properties
+// Animator3D properties
 // ===========================================================================
 
-/// Get the playback speed multiplier of the Animator.
+/// Get the playback speed multiplier of the Animator3D.
 ///
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_speed(entity: FfiEntity, out: *mut f32) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_get_speed(
+    entity: FfiEntity,
+    out: *mut f32,
+) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
         return StatusCode::InvalidArgument;
@@ -462,16 +465,16 @@ pub unsafe extern "C" fn acacia_animator_get_speed(entity: FfiEntity, out: *mut 
     })
 }
 
-/// Set the playback speed multiplier of the Animator.
+/// Set the playback speed multiplier of the Animator3D.
 ///
 /// # Safety
 ///
 /// Caller must ensure a valid world pointer is set.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorSpeed {
+            crate::domain_commands::DomainCommand::SetAnimator3DSpeed {
                 entity: acacia_core::Entity::from(entity),
                 speed,
             },
@@ -485,13 +488,13 @@ pub unsafe extern "C" fn acacia_animator_set_speed(entity: FfiEntity, speed: f32
     })
 }
 
-/// Get whether the Animator is enabled.
+/// Get whether the Animator3D is enabled.
 ///
 /// # Safety
 ///
 /// `out` must be a valid writable pointer. Writes 0 or 1.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_enabled(
+pub unsafe extern "C" fn acacia_animator3d_get_enabled(
     entity: FfiEntity,
     out: *mut u8,
 ) -> StatusCode {
@@ -505,16 +508,19 @@ pub unsafe extern "C" fn acacia_animator_get_enabled(
     })
 }
 
-/// Enable or disable the Animator.
+/// Enable or disable the Animator3D.
 ///
 /// # Safety
 ///
 /// Caller must ensure a valid world pointer is set.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_enabled(entity: FfiEntity, enabled: u8) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_set_enabled(
+    entity: FfiEntity,
+    enabled: u8,
+) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorEnabled {
+            crate::domain_commands::DomainCommand::SetAnimator3DEnabled {
                 entity: acacia_core::Entity::from(entity),
                 enabled: enabled != 0,
             },
@@ -534,7 +540,7 @@ pub unsafe extern "C" fn acacia_animator_set_enabled(entity: FfiEntity, enabled:
 ///
 /// `out` must be a valid writable pointer.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_root_motion_mode(
+pub unsafe extern "C" fn acacia_animator3d_get_root_motion_mode(
     entity: FfiEntity,
     out: *mut u8,
 ) -> StatusCode {
@@ -554,7 +560,7 @@ pub unsafe extern "C" fn acacia_animator_get_root_motion_mode(
 ///
 /// Caller must ensure a valid world pointer is set.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_set_root_motion_mode(
+pub unsafe extern "C" fn acacia_animator3d_set_root_motion_mode(
     entity: FfiEntity,
     mode: u8,
 ) -> StatusCode {
@@ -562,7 +568,7 @@ pub unsafe extern "C" fn acacia_animator_set_root_motion_mode(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimatorRootMotionMode {
+            crate::domain_commands::DomainCommand::SetAnimator3DRootMotionMode {
                 entity: acacia_core::Entity::from(entity),
                 mode: rm_mode,
             },
@@ -582,7 +588,7 @@ pub unsafe extern "C" fn acacia_animator_set_root_motion_mode(
 ///
 /// `out` must be a valid writable pointer.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_get_root_motion_delta(
+pub unsafe extern "C" fn acacia_animator3d_get_root_motion_delta(
     entity: FfiEntity,
     out: *mut FfiRootMotionDelta,
 ) -> StatusCode {
@@ -635,7 +641,7 @@ pub unsafe extern "C" fn acacia_animator_get_root_motion_delta(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer. Writes 0 or 1.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_is_tag_active(
+pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
@@ -660,7 +666,7 @@ pub unsafe extern "C" fn acacia_animator_is_tag_active(
 // Montage control
 // ===========================================================================
 
-/// Play a montage on the entity's Animator.
+/// Play a montage on the entity's Animator3D.
 ///
 /// `montage_handle` is the asset handle (u64) for the Montage asset.
 ///
@@ -668,7 +674,7 @@ pub unsafe extern "C" fn acacia_animator_is_tag_active(
 ///
 /// `out` must be a valid writable pointer.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_play_montage(
+pub unsafe extern "C" fn acacia_animator3d_play_montage(
     entity: FfiEntity,
     montage_handle: u64,
     speed: f32,
@@ -716,7 +722,7 @@ pub unsafe extern "C" fn acacia_animator_play_montage(
 ///
 /// Caller must ensure a valid world pointer is set.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_stop_montage(
+pub unsafe extern "C" fn acacia_animator3d_stop_montage(
     entity: FfiEntity,
     handle: FfiMontageHandle,
 ) -> StatusCode {
@@ -743,7 +749,7 @@ pub unsafe extern "C" fn acacia_animator_stop_montage(
 /// `slot_ptr` must point to `slot_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer. Writes 0 or 1.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_is_montage_active(
+pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
     entity: FfiEntity,
     slot_ptr: *const u8,
     slot_len: i32,
@@ -770,7 +776,7 @@ pub unsafe extern "C" fn acacia_animator_is_montage_active(
 ///
 /// `section_ptr` must point to `section_len` valid UTF-8 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animator_montage_jump(
+pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     entity: FfiEntity,
     handle: FfiMontageHandle,
     section_ptr: *const u8,
@@ -806,14 +812,14 @@ pub unsafe extern "C" fn acacia_animator_montage_jump(
         let mh = acacia_animation::MontageHandle::from_raw(handle.id);
 
         // First pass (read-only): find the montage asset ID.
-        let montage_id = match world.get_component::<acacia_animation::components::Animator>(e) {
+        let montage_id = match world.get_component::<acacia_animation::components::Animator3D>(e) {
             Some(a) => a
                 .montage_instances()
                 .values()
                 .find(|inst| inst.handle == mh)
                 .map(|inst| inst.montage_id),
             None => {
-                set_last_error("entity has no Animator");
+                set_last_error("entity has no Animator3D");
                 return StatusCode::ComponentNotFound;
             }
         };
@@ -835,13 +841,13 @@ pub unsafe extern "C" fn acacia_animator_montage_jump(
         };
 
         // Second pass (mutable): perform the jump.
-        match world.get_component_mut::<acacia_animation::components::Animator>(e) {
+        match world.get_component_mut::<acacia_animation::components::Animator3D>(e) {
             Some(animator) => {
                 animator.montage_jump_to_section(mh, &montage_arc, section);
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no Animator");
+                set_last_error("entity has no Animator3D");
                 StatusCode::ComponentNotFound
             }
         }

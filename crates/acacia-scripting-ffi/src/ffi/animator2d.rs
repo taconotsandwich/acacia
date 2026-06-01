@@ -1,18 +1,18 @@
-//! FFI exports for the `AnimatedSpritePlayer` 2D component.
+//! FFI exports for the `Animator2D` 2D component.
 //!
 //! Scripts drive frame-based sprite-sheet playback through these entry
-//! points: bind a `SpriteAnimation` clip (by asset UUID) with
-//! `acacia_animated_sprite_player_play`, then `pause`/`resume`/`set_speed`
+//! points: bind an `AnimationClip2D` clip (by asset UUID) with
+//! `acacia_animator2d_play`, then `pause`/`resume`/`set_speed`
 //! and poll `just_finished` / `current_frame`. The tick system
-//! (`animated_sprite_tick_system`, `Phase::Update`) advances playback and the
+//! (`animator2d_tick_system`, `Phase::Update`) advances playback and the
 //! 2D render feature reads the resolved sprite at instance-emit time, so no
 //! per-frame `SpriteRenderer2D.sprite` writes are needed from script.
 //!
 //! `play` routes the clip handle through the world's [`AssetServer`] so the
-//! `Handle<SpriteAnimation>` participates in the catalog reference graph, the
+//! 2D clip handle participates in the catalog reference graph, the
 //! same way [`acacia_sprite_renderer2d_set_sprite`](super::sprite_renderer)
 //! resolves a `Sprite`. Unlike the sprite renderer setter, these entry points
-//! **get-or-insert** the `AnimatedSpritePlayer` component, so a script can
+//! **get-or-insert** the `Animator2D` component, so a script can
 //! attach playback to any live entity without authoring the component in the
 //! scene first.
 
@@ -21,12 +21,12 @@ use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_sprite::sprite_asset::SpriteAnimation;
-use acacia_sprite::AnimatedSpritePlayer;
+use acacia_sprite::sprite_asset::AnimationClip2D;
+use acacia_sprite::Animator2D;
 
 unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     if asset_id_ptr.is_null() {
-        set_last_error("null sprite animation id pointer");
+        set_last_error("null AnimationClip2D id pointer");
         return None;
     }
     let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
@@ -37,34 +37,31 @@ unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
 
 pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
     let handle = match world.get_resource::<AssetServer>() {
-        Some(server) => server.load::<SpriteAnimation>(id),
-        None => acacia_loader::Handle::<SpriteAnimation>::new(id),
+        Some(server) => server.load::<AnimationClip2D>(id),
+        None => acacia_loader::Handle::<AnimationClip2D>::new(id),
     };
-    if world
-        .get_component::<AnimatedSpritePlayer>(entity)
-        .is_none()
-    {
-        world.add_component(entity, AnimatedSpritePlayer::new(handle.clone()));
+    if world.get_component::<Animator2D>(entity).is_none() {
+        world.add_component(entity, Animator2D::new(handle.clone()));
     }
-    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+    if let Some(player) = world.get_component_mut::<Animator2D>(entity) {
         player.play(handle);
     }
 }
 
 pub(crate) fn write_pause(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
-    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+    if let Some(player) = world.get_component_mut::<Animator2D>(entity) {
         player.pause();
     }
 }
 
 pub(crate) fn write_resume(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
-    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+    if let Some(player) = world.get_component_mut::<Animator2D>(entity) {
         player.resume();
     }
 }
 
 pub(crate) fn write_speed(world: &mut acacia_ecs::World, entity: acacia_core::Entity, speed: f32) {
-    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+    if let Some(player) = world.get_component_mut::<Animator2D>(entity) {
         player.set_speed(speed);
     }
 }
@@ -90,7 +87,7 @@ fn defer_player_command(
     }
 }
 
-/// Bind a `SpriteAnimation` clip to an entity's `AnimatedSpritePlayer` and
+/// Bind an `AnimationClip2D` clip to an entity's `Animator2D` and
 /// start playback from time 0. The component is inserted on the entity when
 /// it is not already present.
 ///
@@ -103,7 +100,7 @@ fn defer_player_command(
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animated_sprite_player_play(
+pub unsafe extern "C" fn acacia_animator2d_play(
     entity: FfiEntity,
     asset_id_ptr: *const u8,
 ) -> StatusCode {
@@ -119,7 +116,7 @@ pub unsafe extern "C" fn acacia_animated_sprite_player_play(
                 return StatusCode::EntityDead;
             }
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::PlayAnimatedSprite {
+                crate::domain_commands::DomainCommand::PlayAnimator2D {
                     entity: e,
                     animation: id,
                 },
@@ -151,15 +148,15 @@ pub unsafe extern "C" fn acacia_animated_sprite_player_play(
     }
 }
 
-/// Pause playback on an entity's `AnimatedSpritePlayer`. Playhead time is
+/// Pause playback on an entity's `Animator2D`. Playhead time is
 /// preserved. Returns [`StatusCode::ComponentNotFound`] when the entity has
 /// no player.
 #[no_mangle]
-pub extern "C" fn acacia_animated_sprite_player_pause(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
             entity,
-            crate::domain_commands::DomainCommand::PauseAnimatedSprite {
+            crate::domain_commands::DomainCommand::PauseAnimator2D {
                 entity: acacia_core::Entity::from(entity),
             },
         );
@@ -171,8 +168,8 @@ pub extern "C" fn acacia_animated_sprite_player_pause(entity: FfiEntity) -> Stat
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world.get_component::<AnimatedSpritePlayer>(e).is_none() {
-            set_last_error("entity has no AnimatedSpritePlayer");
+        if world.get_component::<Animator2D>(e).is_none() {
+            set_last_error("entity has no Animator2D");
             return StatusCode::ComponentNotFound;
         }
         write_pause(world, e);
@@ -186,15 +183,15 @@ pub extern "C" fn acacia_animated_sprite_player_pause(entity: FfiEntity) -> Stat
     }
 }
 
-/// Resume playback on an entity's `AnimatedSpritePlayer` from the current
+/// Resume playback on an entity's `Animator2D` from the current
 /// playhead time. Returns [`StatusCode::ComponentNotFound`] when the entity
 /// has no player.
 #[no_mangle]
-pub extern "C" fn acacia_animated_sprite_player_resume(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
             entity,
-            crate::domain_commands::DomainCommand::ResumeAnimatedSprite {
+            crate::domain_commands::DomainCommand::ResumeAnimator2D {
                 entity: acacia_core::Entity::from(entity),
             },
         );
@@ -206,8 +203,8 @@ pub extern "C" fn acacia_animated_sprite_player_resume(entity: FfiEntity) -> Sta
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world.get_component::<AnimatedSpritePlayer>(e).is_none() {
-            set_last_error("entity has no AnimatedSpritePlayer");
+        if world.get_component::<Animator2D>(e).is_none() {
+            set_last_error("entity has no Animator2D");
             return StatusCode::ComponentNotFound;
         }
         write_resume(world, e);
@@ -221,18 +218,15 @@ pub extern "C" fn acacia_animated_sprite_player_resume(entity: FfiEntity) -> Sta
     }
 }
 
-/// Set playback speed on an entity's `AnimatedSpritePlayer`. `1.0` = forward
+/// Set playback speed on an entity's `Animator2D`. `1.0` = forward
 /// normal, `< 0` = reverse, `0.0` = freeze on current frame. Returns
 /// [`StatusCode::ComponentNotFound`] when the entity has no player.
 #[no_mangle]
-pub extern "C" fn acacia_animated_sprite_player_set_speed(
-    entity: FfiEntity,
-    speed: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
             entity,
-            crate::domain_commands::DomainCommand::SetAnimatedSpritePlayerSpeed {
+            crate::domain_commands::DomainCommand::SetAnimator2DSpeed {
                 entity: acacia_core::Entity::from(entity),
                 speed,
             },
@@ -245,8 +239,8 @@ pub extern "C" fn acacia_animated_sprite_player_set_speed(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world.get_component::<AnimatedSpritePlayer>(e).is_none() {
-            set_last_error("entity has no AnimatedSpritePlayer");
+        if world.get_component::<Animator2D>(e).is_none() {
+            set_last_error("entity has no Animator2D");
             return StatusCode::ComponentNotFound;
         }
         write_speed(world, e, speed);
@@ -268,7 +262,7 @@ pub extern "C" fn acacia_animated_sprite_player_set_speed(
 ///
 /// `out` must point to at least one writable byte.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animated_sprite_player_just_finished(
+pub unsafe extern "C" fn acacia_animator2d_just_finished(
     entity: FfiEntity,
     out: *mut u8,
 ) -> StatusCode {
@@ -282,8 +276,8 @@ pub unsafe extern "C" fn acacia_animated_sprite_player_just_finished(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(player) = world.get_component::<AnimatedSpritePlayer>(e) else {
-            set_last_error("entity has no AnimatedSpritePlayer");
+        let Some(player) = world.get_component::<Animator2D>(e) else {
+            set_last_error("entity has no Animator2D");
             return StatusCode::ComponentNotFound;
         };
         unsafe {
@@ -307,7 +301,7 @@ pub unsafe extern "C" fn acacia_animated_sprite_player_just_finished(
 ///
 /// `out` must point to a writable `i32`.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_animated_sprite_player_current_frame(
+pub unsafe extern "C" fn acacia_animator2d_current_frame(
     entity: FfiEntity,
     out: *mut i32,
 ) -> StatusCode {
@@ -321,8 +315,8 @@ pub unsafe extern "C" fn acacia_animated_sprite_player_current_frame(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(player) = world.get_component::<AnimatedSpritePlayer>(e) else {
-            set_last_error("entity has no AnimatedSpritePlayer");
+        let Some(player) = world.get_component::<Animator2D>(e) else {
+            set_last_error("entity has no Animator2D");
             return StatusCode::ComponentNotFound;
         };
         let frame = player.current_frame().map_or(-1, |f| f as i32);
@@ -349,7 +343,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
+        world.register_component::<Animator2D>("Animator2D");
         world
     }
 
@@ -362,12 +356,12 @@ mod tests {
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
 
-        let status = unsafe { acacia_animated_sprite_player_play(entity, bytes.as_ptr()) };
+        let status = unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
         assert_eq!(status, StatusCode::Ok);
 
         with_world_mut(|w| {
             let p = w
-                .get_component::<AnimatedSpritePlayer>(acacia_core::Entity::from(entity))
+                .get_component::<Animator2D>(acacia_core::Entity::from(entity))
                 .expect("player inserted");
             assert!(p.is_playing());
             assert_eq!(p.time(), 0.0);
@@ -385,21 +379,21 @@ mod tests {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        let status = unsafe { acacia_animated_sprite_player_play(entity, bytes.as_ptr()) };
+        let status = unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
         assert_eq!(status, StatusCode::Ok);
 
-        assert_eq!(acacia_animated_sprite_player_pause(entity), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_pause(entity), StatusCode::Ok);
         with_world_mut(|w| {
             let p = w
-                .get_component::<AnimatedSpritePlayer>(acacia_core::Entity::from(entity))
+                .get_component::<Animator2D>(acacia_core::Entity::from(entity))
                 .expect("player present");
             assert!(!p.is_playing());
         });
 
-        assert_eq!(acacia_animated_sprite_player_resume(entity), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_resume(entity), StatusCode::Ok);
         with_world_mut(|w| {
             let p = w
-                .get_component::<AnimatedSpritePlayer>(acacia_core::Entity::from(entity))
+                .get_component::<Animator2D>(acacia_core::Entity::from(entity))
                 .expect("player present");
             assert!(p.is_playing());
         });
@@ -415,15 +409,12 @@ mod tests {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        unsafe { acacia_animated_sprite_player_play(entity, bytes.as_ptr()) };
+        unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
 
-        assert_eq!(
-            acacia_animated_sprite_player_set_speed(entity, 2.5),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator2d_set_speed(entity, 2.5), StatusCode::Ok);
         with_world_mut(|w| {
             let p = w
-                .get_component::<AnimatedSpritePlayer>(acacia_core::Entity::from(entity))
+                .get_component::<Animator2D>(acacia_core::Entity::from(entity))
                 .expect("player present");
             assert_eq!(p.speed(), 2.5);
         });
@@ -439,11 +430,10 @@ mod tests {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        unsafe { acacia_animated_sprite_player_play(entity, bytes.as_ptr()) };
+        unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
 
         let mut frame: i32 = 12345;
-        let status =
-            unsafe { acacia_animated_sprite_player_current_frame(entity, &mut frame as *mut i32) };
+        let status = unsafe { acacia_animator2d_current_frame(entity, &mut frame as *mut i32) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(frame, -1, "unloaded clip resolves to -1");
 
@@ -458,12 +448,10 @@ mod tests {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        unsafe { acacia_animated_sprite_player_play(entity, bytes.as_ptr()) };
+        unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
 
         let mut finished: u8 = 0xAB;
-        let status = unsafe {
-            acacia_animated_sprite_player_just_finished(entity, &mut finished as *mut u8)
-        };
+        let status = unsafe { acacia_animator2d_just_finished(entity, &mut finished as *mut u8) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(finished, 0, "freshly played clip has not finished");
 
@@ -477,34 +465,32 @@ mod tests {
 
         let entity = acacia_entity_create();
         assert_eq!(
-            acacia_animated_sprite_player_pause(entity),
+            acacia_animator2d_pause(entity),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_animated_sprite_player_resume(entity),
+            acacia_animator2d_resume(entity),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_animated_sprite_player_set_speed(entity, 1.0),
+            acacia_animator2d_set_speed(entity, 1.0),
             StatusCode::ComponentNotFound
         );
 
         let mut frame: i32 = 0;
         assert_eq!(
-            unsafe { acacia_animated_sprite_player_current_frame(entity, &mut frame as *mut i32) },
+            unsafe { acacia_animator2d_current_frame(entity, &mut frame as *mut i32) },
             StatusCode::ComponentNotFound
         );
         let mut finished: u8 = 0;
         assert_eq!(
-            unsafe {
-                acacia_animated_sprite_player_just_finished(entity, &mut finished as *mut u8)
-            },
+            unsafe { acacia_animator2d_just_finished(entity, &mut finished as *mut u8) },
             StatusCode::ComponentNotFound
         );
 
         // Keep an unused import honest in case `Handle` is only needed by
         // direct-construction helpers in future tests.
-        let _ = Handle::<SpriteAnimation>::new(AssetId::new());
+        let _ = Handle::<AnimationClip2D>::new(AssetId::new());
 
         clear_world_ptr();
     }

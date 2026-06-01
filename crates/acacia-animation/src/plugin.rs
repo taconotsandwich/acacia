@@ -4,9 +4,9 @@ use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
-use crate::clip::AnimationClipLoader;
+use crate::clip::AnimationClip3DLoader;
 use crate::components::{
-    Animator, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
+    Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
 };
 use crate::graph::descriptor::AnimationGraphLoader;
 use crate::graph::node::MirrorMappingLoader;
@@ -34,7 +34,7 @@ impl Plugin for AnimationPlugin {
         // Register components with the ECS world.
         app.world.register_component::<SkeletonRef>("SkeletonRef");
         app.world.register_component::<SkinRef>("SkinRef");
-        let animator_type = app.world.register_component::<Animator>("Animator");
+        let animator_type = app.world.register_component::<Animator3D>("Animator3D");
         app.world.register_component::<PoseOutput>("PoseOutput");
         app.world.register_component::<SkinningData>("SkinningData");
         app.world
@@ -69,7 +69,7 @@ impl Plugin for AnimationPlugin {
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(AnimationClipLoader);
+            server.register_loader(AnimationClip3DLoader);
             server.register_loader(AnimationGraphLoader);
             server.register_loader(SkeletonLoader);
             server.register_loader(SkinLoader);
@@ -237,7 +237,7 @@ mod tests {
     use glam::{Quat, Vec3};
 
     use super::AnimationPlugin;
-    use crate::components::{Animator, SocketAttachment};
+    use crate::components::{Animator3D, SocketAttachment};
     use crate::graph::parameter::ParameterLayout;
     use crate::root_motion::RootMotionDelta;
     use crate::skeleton::BoneTransform;
@@ -260,7 +260,7 @@ mod tests {
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            Animator::new(AssetId::NIL, 0, &ParameterLayout::default()),
+            Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
         );
 
         assert!(app.world.get_component::<RootMotionDelta>(entity).is_some());

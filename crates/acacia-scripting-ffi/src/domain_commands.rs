@@ -61,17 +61,17 @@ pub enum DomainCommand {
         entity: Entity,
         order: i16,
     },
-    PlayAnimatedSprite {
+    PlayAnimator2D {
         entity: Entity,
         animation: AssetId,
     },
-    PauseAnimatedSprite {
+    PauseAnimator2D {
         entity: Entity,
     },
-    ResumeAnimatedSprite {
+    ResumeAnimator2D {
         entity: Entity,
     },
-    SetAnimatedSpritePlayerSpeed {
+    SetAnimator2DSpeed {
         entity: Entity,
         speed: f32,
     },
@@ -169,39 +169,39 @@ pub enum DomainCommand {
         entity: Entity,
     },
     // Animation
-    SetAnimatorFloat {
+    SetAnimator3DFloat {
         entity: Entity,
         name: String,
         value: f32,
     },
-    SetAnimatorBool {
+    SetAnimator3DBool {
         entity: Entity,
         name: String,
         value: bool,
     },
-    SetAnimatorInt {
+    SetAnimator3DInt {
         entity: Entity,
         name: String,
         value: i32,
     },
-    SetAnimatorTrigger {
+    SetAnimator3DTrigger {
         entity: Entity,
         name: String,
     },
-    SetAnimatorVec3 {
+    SetAnimator3DVec3 {
         entity: Entity,
         name: String,
         value: [f32; 3],
     },
-    SetAnimatorSpeed {
+    SetAnimator3DSpeed {
         entity: Entity,
         speed: f32,
     },
-    SetAnimatorEnabled {
+    SetAnimator3DEnabled {
         entity: Entity,
         enabled: bool,
     },
-    SetAnimatorRootMotionMode {
+    SetAnimator3DRootMotionMode {
         entity: Entity,
         mode: RootMotionMode,
     },
@@ -344,24 +344,24 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                     }
                 }
             }
-            DomainCommand::PlayAnimatedSprite { entity, animation } => {
+            DomainCommand::PlayAnimator2D { entity, animation } => {
                 if world.is_alive(entity) {
-                    crate::ffi::animated_sprite_player::write_play(world, entity, animation);
+                    crate::ffi::animator2d::write_play(world, entity, animation);
                 }
             }
-            DomainCommand::PauseAnimatedSprite { entity } => {
+            DomainCommand::PauseAnimator2D { entity } => {
                 if world.is_alive(entity) {
-                    crate::ffi::animated_sprite_player::write_pause(world, entity);
+                    crate::ffi::animator2d::write_pause(world, entity);
                 }
             }
-            DomainCommand::ResumeAnimatedSprite { entity } => {
+            DomainCommand::ResumeAnimator2D { entity } => {
                 if world.is_alive(entity) {
-                    crate::ffi::animated_sprite_player::write_resume(world, entity);
+                    crate::ffi::animator2d::write_resume(world, entity);
                 }
             }
-            DomainCommand::SetAnimatedSpritePlayerSpeed { entity, speed } => {
+            DomainCommand::SetAnimator2DSpeed { entity, speed } => {
                 if world.is_alive(entity) {
-                    crate::ffi::animated_sprite_player::write_speed(world, entity, speed);
+                    crate::ffi::animator2d::write_speed(world, entity, speed);
                 }
             }
             DomainCommand::SetMeshRenderer { entity, data } => {
@@ -589,66 +589,66 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                 }
             }
             // --- Animation ---
-            DomainCommand::SetAnimatorFloat {
+            DomainCommand::SetAnimator3DFloat {
                 entity,
                 name,
                 value,
             } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         let layout = animator.parameter_layout.clone();
                         animator.set_float(&layout, &name, value);
                     }
                 }
             }
-            DomainCommand::SetAnimatorBool {
+            DomainCommand::SetAnimator3DBool {
                 entity,
                 name,
                 value,
             } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         let layout = animator.parameter_layout.clone();
                         animator.set_bool(&layout, &name, value);
                     }
                 }
             }
-            DomainCommand::SetAnimatorInt {
+            DomainCommand::SetAnimator3DInt {
                 entity,
                 name,
                 value,
             } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         let layout = animator.parameter_layout.clone();
                         animator.set_int(&layout, &name, value);
                     }
                 }
             }
-            DomainCommand::SetAnimatorTrigger { entity, name } => {
+            DomainCommand::SetAnimator3DTrigger { entity, name } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         let layout = animator.parameter_layout.clone();
                         animator.set_trigger(&layout, &name);
                     }
                 }
             }
-            DomainCommand::SetAnimatorVec3 {
+            DomainCommand::SetAnimator3DVec3 {
                 entity,
                 name,
                 value,
             } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         let layout = animator.parameter_layout.clone();
                         animator
@@ -657,28 +657,28 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                     }
                 }
             }
-            DomainCommand::SetAnimatorSpeed { entity, speed } => {
+            DomainCommand::SetAnimator3DSpeed { entity, speed } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         animator.speed = speed;
                     }
                 }
             }
-            DomainCommand::SetAnimatorEnabled { entity, enabled } => {
+            DomainCommand::SetAnimator3DEnabled { entity, enabled } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         animator.enabled = enabled;
                     }
                 }
             }
-            DomainCommand::SetAnimatorRootMotionMode { entity, mode } => {
+            DomainCommand::SetAnimator3DRootMotionMode { entity, mode } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         animator.root_motion_mode = mode;
                     }
@@ -698,7 +698,7 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                         .and_then(|h| h.get());
                     if let (Some(montage_arc), Some(animator)) = (
                         montage_arc,
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity),
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity),
                     ) {
                         animator.play_montage(&montage_arc, montage_id, speed);
                     }
@@ -707,7 +707,7 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             DomainCommand::StopMontage { entity, handle } => {
                 if world.is_alive(entity) {
                     if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator>(entity)
+                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
                     {
                         animator.montage_stop(acacia_animation::MontageHandle::from_raw(handle));
                     }
@@ -722,7 +722,7 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                     let mh = acacia_animation::MontageHandle::from_raw(handle);
                     // Look up the montage asset ID from the animator's instances.
                     let montage_id = world
-                        .get_component::<acacia_animation::components::Animator>(entity)
+                        .get_component::<acacia_animation::components::Animator3D>(entity)
                         .and_then(|a| {
                             a.montage_instances()
                                 .values()
@@ -738,7 +738,7 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                             .and_then(|h| h.get());
                         if let (Some(montage_arc), Some(animator)) = (
                             montage_arc,
-                            world.get_component_mut::<acacia_animation::components::Animator>(
+                            world.get_component_mut::<acacia_animation::components::Animator3D>(
                                 entity,
                             ),
                         ) {

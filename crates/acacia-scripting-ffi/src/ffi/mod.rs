@@ -1,5 +1,5 @@
-pub mod animated_sprite_player;
 pub mod animation;
+pub mod animator2d;
 pub mod asset;
 pub mod audio;
 pub mod audio_mixer;

@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Opaque handle to an active montage playback instance.
-/// Obtained from <see cref="Animator.PlayMontage"/> and used to control
+/// Obtained from <see cref="Animator3D.PlayMontage"/> and used to control
 /// or query the montage.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]

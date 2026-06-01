@@ -275,7 +275,7 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     // Drive one full frame through the schedule. This runs:
     // - EarlyUpdate: prepare_sprite_render_resources_system,
     //                prepare_sprite_view_uniform_system
-    // - Update:      animated_sprite_tick_system, parallax_offset_system
+    // - Update:      animator2d_tick_system, parallax_offset_system
     // - PreRender:   transform propagation (the foundation's exclusive
     //                system), camera2d projection sync, then
     //                prepare_sprite_frame_system

@@ -12,7 +12,7 @@ use acacia_core::AssetId;
 use acacia_import::sprite_anim_importer::SpriteAnimImporter;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
-use acacia_sprite::sprite_asset::{StoredSprite, StoredSpriteAnimation, StoredTextureAtlas};
+use acacia_sprite::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
@@ -591,7 +591,7 @@ sprite = "textures/hero.png#sprite/idle1"
     assert_eq!(cache_entries.len(), 1, "exactly one cached animation file");
     let anim_toml =
         fs::read_to_string(cache_entries.pop().expect("anim cache file")).expect("read anim toml");
-    let stored: StoredSpriteAnimation = toml::from_str(&anim_toml).expect("parse anim");
+    let stored: StoredAnimationClip2D = toml::from_str(&anim_toml).expect("parse anim");
     assert_eq!(stored.frames, vec![idle0_id, idle1_id]);
 
     fs::remove_dir_all(&project).ok();

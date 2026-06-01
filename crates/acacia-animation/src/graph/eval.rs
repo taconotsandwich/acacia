@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::blend;
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::fbik;
 use crate::graph::node::*;
 use crate::graph::parameter::AnimationParameters;
@@ -230,18 +230,18 @@ fn copy_rest_pose_to_buffer(skeleton: &Skeleton, pose: &mut PoseBuffer) {
 fn resolve_clip_asset(
     asset_server: Option<&AssetServer>,
     clip_id: AssetId,
-) -> Option<Arc<AnimationClip>> {
+) -> Option<Arc<AnimationClip3D>> {
     if clip_id == AssetId::NIL {
         return None;
     }
     let server = asset_server?;
 
-    if let Some(handle) = server.get_handle::<AnimationClip>(clip_id) {
+    if let Some(handle) = server.get_handle::<AnimationClip3D>(clip_id) {
         return handle.get();
     }
 
     if server.has_catalog_entry(clip_id) {
-        return server.load::<AnimationClip>(clip_id).get();
+        return server.load::<AnimationClip3D>(clip_id).get();
     }
 
     None
@@ -394,7 +394,7 @@ fn transition_blend_pose_and_delta(
     }
 }
 
-fn clip_root_motion_delta(clip: &AnimationClip, cursor: f32, new_cursor: f32) -> RootMotionDelta {
+fn clip_root_motion_delta(clip: &AnimationClip3D, cursor: f32, new_cursor: f32) -> RootMotionDelta {
     let Some(root_motion) = &clip.root_motion else {
         return RootMotionDelta::default();
     };
@@ -621,8 +621,8 @@ fn sample_synced_entries_2d(
 fn synced_follower_cursor(
     previous_cursor: f32,
     leader_time: f32,
-    leader_clip: &AnimationClip,
-    follower_clip: &AnimationClip,
+    leader_clip: &AnimationClip3D,
+    follower_clip: &AnimationClip3D,
     sync: &SyncGroupConfig,
 ) -> f32 {
     let local_time = compute_sync_time(

@@ -16,8 +16,8 @@ use acacia_render::{
 };
 use glam::Mat4;
 
-use crate::clip::AnimationClip;
-use crate::components::{Animator, PoseOutput, SkeletonRef, SkinRef, SocketAttachment};
+use crate::clip::AnimationClip3D;
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment};
 use crate::graph::eval::{
     evaluate_detailed_with_instance, ActiveMontageSample, EvalContext, SampledClipRange,
 };
@@ -55,7 +55,7 @@ pub struct AnimationEvalTargets<'a> {
 type AnimationEvaluateItem<'a> = (
     Entity,
     &'a SkeletonRef,
-    &'a mut Animator,
+    &'a mut Animator3D,
     &'a mut PoseOutput,
     &'a mut SkinningData,
     Option<&'a mut MorphWeights>,
@@ -65,7 +65,7 @@ type AnimationEvaluateItem<'a> = (
 
 type RootMotionApplyItem<'a> = (
     Entity,
-    &'a Animator,
+    &'a Animator3D,
     &'a RootMotionDelta,
     Option<&'a mut LocalTransform3D>,
     Option<&'a mut GlobalTransform3D>,
@@ -155,7 +155,7 @@ struct SocketSourceTransformSnapshot {
 pub fn evaluate_single_entity(
     skeleton: &Skeleton,
     graph: &CompiledAnimationGraph,
-    animator: &mut Animator,
+    animator: &mut Animator3D,
     pose_output: &mut PoseOutput,
     skinning: &mut SkinningData,
     options: AnimationEvalOptions<'_>,
@@ -179,7 +179,7 @@ pub fn evaluate_single_entity(
 pub fn evaluate_single_entity_with_outputs(
     skeleton: &Skeleton,
     graph: &CompiledAnimationGraph,
-    animator: &mut Animator,
+    animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
     entity: Entity,
@@ -192,7 +192,7 @@ pub fn evaluate_single_entity_with_outputs(
 fn evaluate_single_entity_with_runtime(
     skeleton: &Skeleton,
     graph: &CompiledAnimationGraph,
-    animator: &mut Animator,
+    animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
     entity: Entity,
@@ -301,7 +301,7 @@ fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {
 
 fn resolve_graph_asset(
     server: &AssetServer,
-    animator: &mut Animator,
+    animator: &mut Animator3D,
 ) -> Option<Arc<CompiledAnimationGraph>> {
     let graph_id = animator.graph_instance.graph_id();
     if graph_id == AssetId::NIL {
@@ -327,7 +327,7 @@ fn resolve_graph_asset(
 }
 
 fn collect_active_montage_samples(
-    animator: &mut Animator,
+    animator: &mut Animator3D,
     asset_server: Option<&AssetServer>,
     dt: f32,
 ) -> HashMap<String, ActiveMontageSample> {
@@ -391,21 +391,21 @@ fn resolve_montage_asset(server: &AssetServer, montage_id: AssetId) -> Option<Ar
 fn resolve_animation_clip_asset(
     server: &AssetServer,
     clip_id: AssetId,
-) -> Option<Arc<AnimationClip>> {
+) -> Option<Arc<AnimationClip3D>> {
     if clip_id == AssetId::NIL {
         return None;
     }
-    if let Some(handle) = server.get_handle::<AnimationClip>(clip_id) {
+    if let Some(handle) = server.get_handle::<AnimationClip3D>(clip_id) {
         return handle.get();
     }
     if server.has_catalog_entry(clip_id) {
-        return server.load::<AnimationClip>(clip_id).get();
+        return server.load::<AnimationClip3D>(clip_id).get();
     }
     None
 }
 
 fn emit_sampled_clip_tag_events(
-    animator: &mut Animator,
+    animator: &mut Animator3D,
     entity: Entity,
     sampled_clips: &[SampledClipRange],
     asset_server: Option<&AssetServer>,
@@ -494,7 +494,7 @@ fn apply_sampled_clip_morph_tracks(
 
 /// Main animation evaluation system.
 ///
-/// For each entity with [`SkeletonRef`], [`Animator`], [`PoseOutput`], and
+/// For each entity with [`SkeletonRef`], [`Animator3D`], [`PoseOutput`], and
 /// [`SkinningData`], evaluate the animation graph and write results to
 /// `PoseOutput` and `SkinningData`.
 ///
@@ -1126,7 +1126,9 @@ fn global_transform_from_mat4(matrix: Mat4) -> GlobalTransform3D {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode, RootMotionTrack};
+    use crate::clip::{
+        AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode, RootMotionTrack,
+    };
     use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
     use crate::graph::node::{CompiledAnimationGraph, GraphNode, MotionMatchConfig};
     use crate::graph::parameter::ParameterLayout;
@@ -1243,8 +1245,8 @@ keys = ["graphs/test.acag-test"]
         Keyframe { time, value }
     }
 
-    fn make_translation_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationClip {
-        let mut clip = AnimationClip::new(clip_id, 1.0, 30.0);
+    fn make_translation_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
+        let mut clip = AnimationClip3D::new(clip_id, 1.0, 30.0);
         clip.loop_mode = LoopMode::Once;
         clip.tracks.push(BoneTrack {
             bone_index: 0,
@@ -1267,8 +1269,8 @@ keys = ["graphs/test.acag-test"]
         clip
     }
 
-    fn make_root_motion_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationClip {
-        let mut clip = AnimationClip::new(clip_id, 1.0, 30.0);
+    fn make_root_motion_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
+        let mut clip = AnimationClip3D::new(clip_id, 1.0, 30.0);
         clip.loop_mode = LoopMode::Once;
         clip.root_motion = Some(RootMotionTrack {
             translations: AnimationCurve::new(
@@ -1286,12 +1288,12 @@ keys = ["graphs/test.acag-test"]
         clip
     }
 
-    fn server_with_clips(clips: &[AnimationClip]) -> AssetServer {
+    fn server_with_clips(clips: &[AnimationClip3D]) -> AssetServer {
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         for clip in clips {
             let bytes = bincode::serialize(clip).expect("serialize clip");
-            let handle = server.load_from_bytes::<AnimationClip>(clip.skeleton_id, &bytes);
+            let handle = server.load_from_bytes::<AnimationClip3D>(clip.skeleton_id, &bytes);
             assert_eq!(handle.state(), HandleState::Loaded);
         }
         server
@@ -1329,7 +1331,7 @@ keys = ["{key}"]
         let graph = make_simple_graph();
         let layout = &graph.parameter_layout;
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, layout);
         let mut pose_output = PoseOutput::new(3);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -1384,12 +1386,12 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         let bytes = bincode::serialize(&clip).expect("serialize clip");
-        let handle = server.load_from_bytes::<AnimationClip>(clip_id, &bytes);
+        let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut pose_output = PoseOutput::new(2);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -1466,7 +1468,7 @@ keys = ["{key}"]
             state_size: 8,
             state_metadata: Vec::new(),
         };
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         animator.parameters.floats[0] = 0.25;
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -1553,7 +1555,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -1645,19 +1647,19 @@ keys = ["{key}"]
         };
 
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         server.register_loader(MontageLoader);
         add_asset_catalog(
             &mut server,
             &[
-                ("clips/source.acclip", source_id, "AnimationClip"),
-                ("clips/montage.acclip", montage_clip_id, "AnimationClip"),
+                ("clips/source.acclip", source_id, "AnimationClip3D"),
+                ("clips/montage.acclip", montage_clip_id, "AnimationClip3D"),
                 ("montages/attack.acmontage", montage_id, "Montage"),
             ],
         );
         for clip in [&source, &montage_clip] {
             let bytes = bincode::serialize(clip).expect("serialize clip");
-            let handle = server.load_from_bytes::<AnimationClip>(clip.skeleton_id, &bytes);
+            let handle = server.load_from_bytes::<AnimationClip3D>(clip.skeleton_id, &bytes);
             assert_eq!(handle.state(), HandleState::Loaded);
         }
         let montage_bytes = bincode::serialize(&montage).expect("serialize montage");
@@ -1688,7 +1690,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         animator.play_montage(&montage, montage_id, 1.0);
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -1738,17 +1740,17 @@ keys = ["{key}"]
         };
 
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         server.register_loader(MotionDatabaseLoader);
         add_asset_catalog(
             &mut server,
             &[
-                ("clips/motion.acclip", clip_id, "AnimationClip"),
+                ("clips/motion.acclip", clip_id, "AnimationClip3D"),
                 ("motion/database.acmotiondb", db_id, "MotionDatabase"),
             ],
         );
         let clip_bytes = bincode::serialize(&clip).expect("serialize clip");
-        let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
+        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), HandleState::Loaded);
         let database_bytes = bincode::serialize(&database).expect("serialize motion database");
         let database_handle = server.load_from_bytes::<MotionDatabase>(db_id, &database_bytes);
@@ -1783,7 +1785,7 @@ keys = ["{key}"]
             lod1_query_rate: 4,
             lod2_fallback: true,
         };
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -1843,12 +1845,12 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         let bytes = bincode::serialize(&clip).expect("serialize clip");
-        let handle = server.load_from_bytes::<AnimationClip>(clip_id, &bytes);
+        let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -1897,7 +1899,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -1950,7 +1952,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -2016,7 +2018,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "speed", 0.5));
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -2085,7 +2087,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "x", 0.5));
         assert!(animator.set_float(&layout, "y", 0.0));
         let mut pose_output = PoseOutput::new(1);
@@ -2153,7 +2155,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_int(&layout, "choice", 0));
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -2235,7 +2237,7 @@ keys = ["{key}"]
     #[test]
     fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
         let mut world = World::new();
-        world.register_component::<Animator>("Animator");
+        world.register_component::<Animator3D>("Animator3D");
         world.register_component::<RootMotionDelta>("RootMotionDelta");
         world.register_component::<LocalTransform3D>("LocalTransform3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
@@ -2254,7 +2256,7 @@ keys = ["{key}"]
         world.add_component(parent, GlobalTransform3D::identity());
 
         let animated = world.spawn();
-        let mut animator = Animator::new(AssetId::NIL, 0, &ParameterLayout::default());
+        let mut animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
         animator.root_motion_mode = RootMotionMode::Transform;
         world.add_component(animated, animator);
         world.add_component(
@@ -2577,7 +2579,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "speed", 0.5));
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -2656,7 +2658,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "speed", 1.0));
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -2733,7 +2735,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "x", 0.5));
         assert!(animator.set_float(&layout, "y", 0.0));
         let mut pose_output = PoseOutput::new(1);
@@ -2808,7 +2810,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "x", 0.5));
         assert!(animator.set_float(&layout, "y", 0.0));
         let mut pose_output = PoseOutput::new(1);
@@ -2883,7 +2885,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "x", 1.0));
         assert!(animator.set_float(&layout, "y", 0.0));
         let mut pose_output = PoseOutput::new(1);
@@ -2964,7 +2966,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "x", 0.0));
         assert!(animator.set_float(&layout, "y", 0.0));
         let mut pose_output = PoseOutput::new(1);
@@ -3029,7 +3031,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "x", 10_000.0));
         assert!(animator.set_float(&layout, "y", 0.0));
         let mut pose_output = PoseOutput::new(1);
@@ -3096,7 +3098,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "speed", 0.5));
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -3171,7 +3173,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "speed", 0.5));
         let mut pose_output = PoseOutput::new(1);
         let mut skinning = SkinningData {
@@ -3251,7 +3253,7 @@ keys = ["{key}"]
             state_metadata: Vec::new(),
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
         assert!(animator.set_float(&layout, "x", 0.5));
         assert!(animator.set_float(&layout, "y", 0.0));
         let mut pose_output = PoseOutput::new(1);
@@ -3318,7 +3320,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{clip_id}"
-type_name = "AnimationClip"
+type_name = "AnimationClip3D"
 content_group = 1
 offset = 0
 compressed_size = 5
@@ -3330,11 +3332,11 @@ keys = ["clips/walk.acclip"]
         let mut provider = MemoryProvider::new();
         provider.insert(clip_id, bincode::serialize(&clip).expect("serialize clip"));
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         server.add_catalog(catalog);
         server.add_provider(provider);
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut pose_output = PoseOutput::new(2);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -3356,7 +3358,7 @@ keys = ["clips/walk.acclip"]
         assert_eq!(pose_output.local_transforms, skeleton.rest_pose);
 
         let handle = server
-            .get_handle::<AnimationClip>(clip_id)
+            .get_handle::<AnimationClip3D>(clip_id)
             .expect("catalog clip should create an AssetServer handle");
         let start = std::time::Instant::now();
         while handle.state() != HandleState::Loaded {
@@ -3393,7 +3395,7 @@ keys = ["clips/walk.acclip"]
         let graph = make_simple_graph();
         let layout = &graph.parameter_layout;
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, layout);
         let mut pose_output = PoseOutput::new(2);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -3442,7 +3444,7 @@ keys = ["clips/walk.acclip"]
             ..graph
         };
 
-        let mut animator = Animator::new(AssetId::NIL, graph_with_trigger.state_size, &layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph_with_trigger.state_size, &layout);
         animator.set_trigger(&layout, "jump");
         assert!(animator.parameters.trigger(0));
 
@@ -3478,7 +3480,7 @@ keys = ["clips/walk.acclip"]
         let graph = make_simple_graph();
         let layout = &graph.parameter_layout;
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, layout);
         animator.speed = 2.0;
 
         let mut pose_output = PoseOutput::new(1);
@@ -3532,7 +3534,7 @@ keys = ["clips/walk.acclip"]
         };
         let layout = &graph.parameter_layout;
 
-        let mut animator = Animator::new(AssetId::NIL, graph.state_size, layout);
+        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, layout);
         let mut pose_output = PoseOutput::new(2);
         let mut skinning = SkinningData {
             matrices: Vec::new(),
@@ -3592,7 +3594,7 @@ keys = ["clips/walk.acclip"]
         );
         app.world.insert(
             entity,
-            Animator::new(graph_id, 0, &ParameterLayout::default()),
+            Animator3D::new(graph_id, 0, &ParameterLayout::default()),
         );
         app.world.insert(entity, PoseOutput::new(3));
         app.world.insert(
@@ -3604,7 +3606,7 @@ keys = ["clips/walk.acclip"]
 
         app.run_once();
 
-        let animator = app.world.get::<Animator>(entity).unwrap();
+        let animator = app.world.get::<Animator3D>(entity).unwrap();
         assert_eq!(animator.graph_instance.graph_id(), graph_id);
         assert_eq!(
             animator.graph_instance.state.len(),
@@ -3653,7 +3655,7 @@ keys = ["clips/walk.acclip"]
             let graph_handle = server.load_from_bytes::<CompiledAnimationGraph>(graph_id, b"graph");
             assert_eq!(graph_handle.state(), HandleState::Loaded);
             let clip_bytes = bincode::serialize(&clip).expect("serialize clip");
-            let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
+            let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
             assert_eq!(clip_handle.state(), HandleState::Loaded);
         }
 
@@ -3668,7 +3670,7 @@ keys = ["clips/walk.acclip"]
         );
         app.world.insert(
             entity,
-            Animator::new(graph_id, graph.state_size, &graph.parameter_layout),
+            Animator3D::new(graph_id, graph.state_size, &graph.parameter_layout),
         );
         app.world.insert(entity, PoseOutput::new(2));
         app.world.insert(
@@ -3733,7 +3735,7 @@ keys = ["graphs/simple.acag-test"]
         );
         app.world.insert(
             entity,
-            Animator::new(graph_id, 0, &ParameterLayout::default()),
+            Animator3D::new(graph_id, 0, &ParameterLayout::default()),
         );
         app.world.insert(entity, PoseOutput::new(2));
         app.world.insert(
@@ -3765,7 +3767,7 @@ keys = ["graphs/simple.acag-test"]
 
         app.update();
 
-        let animator = app.world.get::<Animator>(entity).unwrap();
+        let animator = app.world.get::<Animator3D>(entity).unwrap();
         assert_eq!(animator.graph_instance.graph_id(), graph_id);
         assert_eq!(
             animator.graph_instance.state.len(),
@@ -3795,7 +3797,7 @@ keys = ["graphs/simple.acag-test"]
             },
         );
         app.world
-            .insert(entity, Animator::from_graph_handle(graph_handle));
+            .insert(entity, Animator3D::from_graph_handle(graph_handle));
         app.world.insert(entity, PoseOutput::new(2));
         app.world.insert(
             entity,
@@ -3806,7 +3808,7 @@ keys = ["graphs/simple.acag-test"]
 
         app.run_once();
 
-        let animator = app.world.get::<Animator>(entity).unwrap();
+        let animator = app.world.get::<Animator3D>(entity).unwrap();
         assert_eq!(
             animator.graph_instance.state.len(),
             graph.state_size as usize
@@ -3834,7 +3836,7 @@ keys = ["graphs/simple.acag-test"]
         );
         app.world.insert(
             entity,
-            Animator::new(graph_id, 0, &ParameterLayout::default()),
+            Animator3D::new(graph_id, 0, &ParameterLayout::default()),
         );
         app.world.insert(entity, PoseOutput::new(2));
         app.world.insert(

@@ -22,11 +22,18 @@ internal struct FfiRootMotionDelta
 }
 
 /// <summary>
-/// Controls animation playback on an entity via a compiled animation graph.
+/// Controls skeletal 3D animation playback on an entity through a compiled
+/// animation graph.
 /// </summary>
-public sealed partial class Animator : Component3D
+public sealed partial class Animator3D : Component3D
 {
-    internal Animator(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal Animator3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+
+    /// <summary>Return the entity's native Animator3D wrapper, throwing if absent.</summary>
+    public static Animator3D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Animator3D>(entity.Inner, out var animator)
+            ? animator!
+            : throw new InvalidOperationException("Entity does not have an Animator3D component.");
 
     // -----------------------------------------------------------------------
     // Parameter API
@@ -94,7 +101,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_set_float(Entity.Inner, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_animator3d_set_float(Entity.Inner, (nint)ptr, bytes.Length, value),
                     "Animation float parameter write failed");
             }
         }
@@ -108,7 +115,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_set_bool(Entity.Inner, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
+                    NativeMethods.acacia_animator3d_set_bool(Entity.Inner, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
                     "Animation bool parameter write failed");
             }
         }
@@ -122,7 +129,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_set_int(Entity.Inner, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_animator3d_set_int(Entity.Inner, (nint)ptr, bytes.Length, value),
                     "Animation int parameter write failed");
             }
         }
@@ -136,7 +143,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_set_trigger(Entity.Inner, (nint)ptr, bytes.Length),
+                    NativeMethods.acacia_animator3d_set_trigger(Entity.Inner, (nint)ptr, bytes.Length),
                     "Animation trigger parameter write failed");
             }
         }
@@ -151,7 +158,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_set_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&v)),
+                    NativeMethods.acacia_animator3d_set_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&v)),
                     "Animation vector parameter write failed");
             }
         }
@@ -166,7 +173,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_get_float(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_float(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation float parameter read failed");
             }
             return result;
@@ -182,7 +189,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_get_bool(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_bool(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation bool parameter read failed");
             }
             return result != 0;
@@ -198,7 +205,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_get_int(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_int(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation int parameter read failed");
             }
             return result;
@@ -214,7 +221,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_get_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation vector parameter read failed");
             }
             return new Vector3(result.X, result.Y, result.Z);
@@ -232,11 +239,11 @@ public sealed partial class Animator : Component3D
             unsafe
             {
                 float result;
-                NativeMethods.acacia_animator_get_speed(Entity.Inner, (nint)(&result));
+                NativeMethods.acacia_animator3d_get_speed(Entity.Inner, (nint)(&result));
                 return result;
             }
         }
-        set => NativeMethods.acacia_animator_set_speed(Entity.Inner, value);
+        set => NativeMethods.acacia_animator3d_set_speed(Entity.Inner, value);
     }
 
     public override bool Enabled
@@ -246,11 +253,11 @@ public sealed partial class Animator : Component3D
             unsafe
             {
                 byte result;
-                NativeMethods.acacia_animator_get_enabled(Entity.Inner, (nint)(&result));
+                NativeMethods.acacia_animator3d_get_enabled(Entity.Inner, (nint)(&result));
                 return result != 0;
             }
         }
-        set => NativeMethods.acacia_animator_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0);
+        set => NativeMethods.acacia_animator3d_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0);
     }
 
     public RootMotionMode RootMotionMode
@@ -260,11 +267,11 @@ public sealed partial class Animator : Component3D
             unsafe
             {
                 byte result;
-                NativeMethods.acacia_animator_get_root_motion_mode(Entity.Inner, (nint)(&result));
+                NativeMethods.acacia_animator3d_get_root_motion_mode(Entity.Inner, (nint)(&result));
                 return (RootMotionMode)result;
             }
         }
-        set => NativeMethods.acacia_animator_set_root_motion_mode(Entity.Inner, (byte)value);
+        set => NativeMethods.acacia_animator3d_set_root_motion_mode(Entity.Inner, (byte)value);
     }
 
     // -----------------------------------------------------------------------
@@ -279,7 +286,7 @@ public sealed partial class Animator : Component3D
             unsafe
             {
                 FfiRootMotionDelta delta;
-                NativeMethods.acacia_animator_get_root_motion_delta(Entity.Inner, (nint)(&delta));
+                NativeMethods.acacia_animator3d_get_root_motion_delta(Entity.Inner, (nint)(&delta));
                 return new Vector3(delta.TranslationX, delta.TranslationY, delta.TranslationZ);
             }
         }
@@ -293,7 +300,7 @@ public sealed partial class Animator : Component3D
             unsafe
             {
                 FfiRootMotionDelta delta;
-                NativeMethods.acacia_animator_get_root_motion_delta(Entity.Inner, (nint)(&delta));
+                NativeMethods.acacia_animator3d_get_root_motion_delta(Entity.Inner, (nint)(&delta));
                 return new Quaternion(delta.RotationX, delta.RotationY, delta.RotationZ, delta.RotationW);
             }
         }
@@ -314,7 +321,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_is_tag_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_is_tag_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation tag query failed");
             }
             return result != 0;
@@ -342,7 +349,7 @@ public sealed partial class Animator : Component3D
         {
             FfiMontageHandle result;
             ThrowIfFailed(
-                NativeMethods.acacia_animator_play_montage(Entity.Inner, handle, speed, (nint)(&result)),
+                NativeMethods.acacia_animator3d_play_montage(Entity.Inner, handle, speed, (nint)(&result)),
                 "Montage play failed");
             return new MontageHandle(result.Id);
         }
@@ -353,7 +360,7 @@ public sealed partial class Animator : Component3D
     {
         var ffi = new FfiMontageHandle { Id = handle._id };
         ThrowIfFailed(
-            NativeMethods.acacia_animator_stop_montage(Entity.Inner, ffi),
+            NativeMethods.acacia_animator3d_stop_montage(Entity.Inner, ffi),
             "Montage stop failed");
     }
 
@@ -368,7 +375,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_is_montage_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_is_montage_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Montage active query failed");
             }
             return result != 0;
@@ -386,7 +393,7 @@ public sealed partial class Animator : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator_montage_jump(Entity.Inner, ffi, (nint)ptr, bytes.Length),
+                    NativeMethods.acacia_animator3d_montage_jump(Entity.Inner, ffi, (nint)ptr, bytes.Length),
                     "Montage section jump failed");
             }
         }

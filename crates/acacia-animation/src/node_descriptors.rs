@@ -5,7 +5,7 @@ use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::components::{Animator, PoseOutput, SkeletonRef, SkinRef};
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
 use crate::graph::node::CompiledAnimationGraph;
 use crate::graph::parameter::ParameterLayout;
 use crate::morph::{MorphTargetData, MorphTargetRef, MorphWeights};
@@ -17,7 +17,7 @@ pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry)
     register_skin_ref_descriptor(registry);
     register_morph_target_ref_descriptor(registry);
     register_morph_weights_descriptor(registry);
-    register_animator_descriptor(registry);
+    register_animator3d_descriptor(registry);
     register_pose_output_descriptor(registry);
     register_skinning_data_descriptor(registry);
 }
@@ -195,12 +195,12 @@ pub fn register_morph_weights_descriptor(registry: &mut NodeComponentRegistry) {
     ));
 }
 
-pub fn register_animator_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "Animator";
-    let type_id = ComponentTypeId::of::<Animator>();
+pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
+    let schema_name: &'static str = "Animator3D";
+    let type_id = ComponentTypeId::of::<Animator3D>();
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let animator = world.get_component::<Animator>(entity)?;
+        let animator = world.get_component::<Animator3D>(entity)?;
         let mut table = toml::map::Map::new();
         table.insert(
             "Graph".to_string(),
@@ -227,7 +227,7 @@ pub fn register_animator_descriptor(registry: &mut NodeComponentRegistry) {
         let speed = f32_field(schema_name, table, "Speed", 1.0)?;
         let enabled = bool_field(schema_name, table, "Enabled", true)?;
         let lod_level = integer_field(schema_name, table, "LodLevel", 0, u8::MAX as i64)? as u8;
-        let mut animator = Animator::new(graph, 0, &ParameterLayout::default());
+        let mut animator = Animator3D::new(graph, 0, &ParameterLayout::default());
         animator.set_graph_handle(Handle::<CompiledAnimationGraph>::new(graph));
         animator.speed = speed;
         animator.enabled = enabled;
@@ -239,8 +239,8 @@ pub fn register_animator_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         schema_name,
         animation_descriptor(
-            "Animator",
-            "Animator",
+            "Animator3D",
+            "Animator3D",
             desc::ComponentClassification::authoring(),
             vec![
                 asset_ref_field("Graph", "Graph"),
@@ -499,7 +499,7 @@ mod tests {
         let mut world = World::new();
         world.register_component::<SkeletonRef>("SkeletonRef");
         world.register_component::<SkinRef>("SkinRef");
-        world.register_component::<Animator>("Animator");
+        world.register_component::<Animator3D>("Animator3D");
         world.register_component::<PoseOutput>("PoseOutput");
         world.register_component::<SkinningData>("SkinningData");
 
@@ -522,7 +522,7 @@ mod tests {
         let skin_descriptor = registry.get_by_name("SkinRef").unwrap();
         (skin_descriptor.deserialize_fn)(&mut world, entity, &asset_table("Skin", skin)).unwrap();
 
-        let animator_descriptor = registry.get_by_name("Animator").unwrap();
+        let animator_descriptor = registry.get_by_name("Animator3D").unwrap();
         let mut animator_table = toml::map::Map::new();
         animator_table.insert("Graph".to_string(), toml::Value::String(graph.to_string()));
         animator_table.insert("Speed".to_string(), toml::Value::Float(0.5));
@@ -553,7 +553,7 @@ mod tests {
             world.get_component::<SkinRef>(entity).unwrap().skin.id(),
             skin
         );
-        let animator = world.get_component::<Animator>(entity).unwrap();
+        let animator = world.get_component::<Animator3D>(entity).unwrap();
         assert_eq!(animator.graph_instance.graph_id(), graph);
         assert_eq!(animator.speed, 0.5);
         assert!(!animator.enabled);

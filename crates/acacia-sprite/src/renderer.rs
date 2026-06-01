@@ -2,7 +2,7 @@
 //! newtype.
 //!
 //! Compose with `LocalTransform2D` / `GlobalTransform2D` for placement and
-//! with optional `AnimatedSpritePlayer` (in [crate::animation]) for frame-
+//! with optional `Animator2D` (in [crate::animation]) for frame-
 //! based playback.
 
 use acacia_ecs::Component;
@@ -65,7 +65,7 @@ impl Default for PivotMode {
 /// Per-entity sprite renderer.
 ///
 /// Compose with `GlobalTransform2D` for placement. Optionally compose with
-/// `AnimatedSpritePlayer` for frame playback (the player's effective sprite
+/// `Animator2D` for frame playback (the player's effective sprite
 /// replaces `self.sprite` at collect time without mutating this component).
 ///
 /// **Pivot storage**: when `flags.use_asset_pivot()` is true, the `pivot`

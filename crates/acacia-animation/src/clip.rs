@@ -1,4 +1,4 @@
-// Batch 2: AnimationClip, BoneTrack, LoopMode, AdditiveMode
+// Batch 2: AnimationClip3D, BoneTrack, LoopMode, AdditiveMode
 
 use serde::{Deserialize, Serialize};
 
@@ -210,7 +210,7 @@ fn repeat_transform_positive(transform: RootMotionTransform, count: u64) -> Root
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnimationClip {
+pub struct AnimationClip3D {
     pub skeleton_id: AssetId,
     pub duration: f32,
     pub sample_rate: f32,
@@ -223,15 +223,15 @@ pub struct AnimationClip {
     pub loop_mode: LoopMode,
 }
 
-impl acacia_core::Resource for AnimationClip {}
-impl acacia_core::Asset for AnimationClip {}
+impl acacia_core::Resource for AnimationClip3D {}
+impl acacia_core::Asset for AnimationClip3D {}
 
-pub struct AnimationClipLoader;
+pub struct AnimationClip3DLoader;
 
-impl AssetLoader for AnimationClipLoader {
-    type Asset = AnimationClip;
+impl AssetLoader for AnimationClip3DLoader {
+    type Asset = AnimationClip3D;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
         bincode::deserialize(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
     }
 
@@ -240,7 +240,7 @@ impl AssetLoader for AnimationClipLoader {
     }
 }
 
-impl AnimationClip {
+impl AnimationClip3D {
     /// Create a new empty animation clip.
     ///
     /// The clip starts with no tracks, no tags, `AdditiveMode::Normal`, and
@@ -349,8 +349,8 @@ mod tests {
         )
     }
 
-    fn make_clip(duration: f32, loop_mode: LoopMode) -> AnimationClip {
-        let mut clip = AnimationClip::new(AssetId::default(), duration, 30.0);
+    fn make_clip(duration: f32, loop_mode: LoopMode) -> AnimationClip3D {
+        let mut clip = AnimationClip3D::new(AssetId::default(), duration, 30.0);
         clip.loop_mode = loop_mode;
         clip
     }
@@ -474,7 +474,7 @@ mod tests {
         });
         let bytes = bincode::serialize(&clip).expect("serialize clip");
 
-        let loader = AnimationClipLoader;
+        let loader = AnimationClip3DLoader;
         let mut ctx = LoadContext::new(AssetId::new());
         let loaded = loader.load(&bytes, &mut ctx).expect("load clip");
 

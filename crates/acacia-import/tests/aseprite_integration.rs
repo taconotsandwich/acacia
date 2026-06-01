@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use acacia_asset::{ImportContext, Importer, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_import::aseprite_importer::AsepriteImporter;
-use acacia_sprite::sprite_asset::{PlaybackDirection, StoredSpriteAnimation};
+use acacia_sprite::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
 
 // --- fixture builder --------------------------------------------------------
 
@@ -209,7 +209,7 @@ fn run_importer(label: &str, bytes: &[u8]) -> acacia_asset::ImportResult {
     result
 }
 
-fn read_animation(path: &str) -> StoredSpriteAnimation {
+fn read_animation(path: &str) -> StoredAnimationClip2D {
     let text = fs::read_to_string(path).expect("read animation toml");
     toml::from_str(&text).expect("parse animation toml")
 }
@@ -259,7 +259,7 @@ fn imports_three_frames_with_single_tag() {
     let anim_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "SpriteAnimation")
+        .find(|o| o.type_name == "AnimationClip2D")
         .expect("animation output");
     let anim = read_animation(&anim_output.output_path);
     assert_eq!(anim.frames.len(), 3);
@@ -307,7 +307,7 @@ fn imports_variable_durations_into_frame_durations_vec() {
     let anim_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "SpriteAnimation")
+        .find(|o| o.type_name == "AnimationClip2D")
         .expect("animation output");
     let anim = read_animation(&anim_output.output_path);
     let durations = anim
@@ -361,7 +361,7 @@ fn maps_tag_direction_through_to_playback_direction() {
     let mut directions: Vec<PlaybackDirection> = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "SpriteAnimation")
+        .filter(|o| o.type_name == "AnimationClip2D")
         .map(|o| read_animation(&o.output_path).direction)
         .collect();
     directions.sort_by_key(|d| match d {
@@ -400,7 +400,7 @@ fn emits_one_default_animation_when_no_tags() {
     let anim_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "SpriteAnimation")
+        .find(|o| o.type_name == "AnimationClip2D")
         .expect("animation output");
     let anim = read_animation(&anim_output.output_path);
     assert_eq!(anim.frames.len(), 2);
@@ -421,7 +421,7 @@ fn type_counts(result: &acacia_asset::ImportResult) -> TypeCounts {
             "Texture" => c.texture += 1,
             "Sprite" => c.sprite += 1,
             "TextureAtlas" => c.atlas += 1,
-            "SpriteAnimation" => c.animation += 1,
+            "AnimationClip2D" => c.animation += 1,
             _ => {}
         }
     }

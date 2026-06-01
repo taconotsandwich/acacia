@@ -291,16 +291,12 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_y);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sorting_order);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
-    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_play);
-    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_pause);
-    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_resume);
-    retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_set_speed);
-    retain!(
-        acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_just_finished
-    );
-    retain!(
-        acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_current_frame
-    );
+    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_play);
+    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_pause);
+    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_resume);
+    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_set_speed);
+    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_just_finished);
+    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_current_frame);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_exists);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_first);
     retain!(acacia_scripting::ffi::component_probe::acacia_component_count);

@@ -3,8 +3,8 @@
 //! Reads a TOML descriptor that lists sprite references and per-frame
 //! durations, resolves each reference to an `AssetId` via
 //! [`ImportContext::resolve_asset_reference`], and emits a single
-//! `StoredSpriteAnimation` cached as a `.sprite-anim` TOML file (the
-//! extension the runtime [`acacia_sprite::SpriteAnimationLoader`] picks up).
+//! `StoredAnimationClip2D` cached as a `.sprite-anim` TOML file (the
+//! extension the runtime [`acacia_sprite::AnimationClip2DLoader`] picks up).
 
 use std::fs;
 use std::path::Path;
@@ -12,7 +12,7 @@ use std::path::Path;
 use acacia_asset::{
     hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
 };
-use acacia_sprite::sprite_asset::StoredSpriteAnimation;
+use acacia_sprite::sprite_asset::StoredAnimationClip2D;
 use acacia_sprite::{LoopMode, PlaybackDirection};
 use serde::Deserialize;
 
@@ -98,7 +98,7 @@ impl Importer for SpriteAnimImporter {
             .or_else(|| file.animation.frames.first().and_then(|f| f.duration))
             .unwrap_or(1.0 / 12.0);
 
-        let stored = StoredSpriteAnimation {
+        let stored = StoredAnimationClip2D {
             frames: frame_ids.clone(),
             frame_duration,
             frame_durations: None,
@@ -131,7 +131,7 @@ impl Importer for SpriteAnimImporter {
             outputs: vec![ImportOutput {
                 asset_id: ctx.asset_id,
                 subasset: None,
-                type_name: "SpriteAnimation".to_string(),
+                type_name: "AnimationClip2D".to_string(),
                 output_path: output_path.to_string_lossy().to_string(),
                 output_hash,
                 dependencies,

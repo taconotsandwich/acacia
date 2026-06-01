@@ -1,0 +1,96 @@
+namespace Acacia.Engine;
+
+/// <summary>
+/// Controls frame-based 2D sprite animation playback on an entity.
+/// </summary>
+/// <remarks>
+/// The native tick system advances playback every frame and the 2D render
+/// feature overrides the entity's <see cref="SpriteRenderer2D"/> sprite at draw
+/// time, so binding a clip with <see cref="Play"/> is all a script needs to do
+/// to start animation. The authored renderer sprite is not mutated.
+/// </remarks>
+public sealed class Animator2D : Component2D
+{
+    internal Animator2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+
+    /// <summary>Return the entity's native Animator2D wrapper, throwing if absent.</summary>
+    public static Animator2D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Animator2D>(entity.Inner, out var animator)
+            ? animator!
+            : throw new InvalidOperationException("Entity does not have an Animator2D component.");
+
+    /// <summary>
+    /// Bind an <see cref="AnimationClip2D"/> clip and start playback from the
+    /// first frame.
+    /// </summary>
+    /// <remarks>
+    /// The clip is resolved through the world's AssetServer so the new handle
+    /// participates in the catalog reference graph. Callers do not need to
+    /// pre-load the clip to keep it alive; the animator holds the reference
+    /// once set.
+    /// </remarks>
+    public unsafe void Play(AssetRef<AnimationClip2D> clip)
+    {
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(clip.Id.Value, idBytes);
+        StatusCode status = NativeMethods.acacia_animator2d_play(
+            Entity.Inner, (IntPtr)idBytes);
+        ThrowIfFailed(status);
+    }
+
+    /// <summary>Pause playback. The playhead position is preserved.</summary>
+    public void Pause() =>
+        ThrowIfFailed(NativeMethods.acacia_animator2d_pause(Entity.Inner));
+
+    /// <summary>Resume playback from the current playhead position.</summary>
+    public void Resume() =>
+        ThrowIfFailed(NativeMethods.acacia_animator2d_resume(Entity.Inner));
+
+    /// <summary>
+    /// Playback speed multiplier. <c>1.0</c> = forward normal, values below
+    /// zero play in reverse, and <c>0.0</c> freezes on the current frame.
+    /// </summary>
+    public float Speed
+    {
+        set => ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(
+            Entity.Inner, value));
+    }
+
+    /// <summary>
+    /// <c>true</c> only on the frame a <c>Once</c> clip finished.
+    /// </summary>
+    public unsafe bool JustFinished
+    {
+        get
+        {
+            byte finished = 0;
+            StatusCode status = NativeMethods.acacia_animator2d_just_finished(
+                Entity.Inner, (IntPtr)(&finished));
+            ThrowIfFailed(status);
+            return finished != 0;
+        }
+    }
+
+    /// <summary>
+    /// Index of the currently-resolved frame, or <c>-1</c> when the bound clip
+    /// has not finished loading.
+    /// </summary>
+    public unsafe int CurrentFrame
+    {
+        get
+        {
+            int frame = -1;
+            StatusCode status = NativeMethods.acacia_animator2d_current_frame(
+                Entity.Inner, (IntPtr)(&frame));
+            ThrowIfFailed(status);
+            return frame;
+        }
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Native Animator2D call failed", status));
+    }
+}

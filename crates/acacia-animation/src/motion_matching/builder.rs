@@ -1,9 +1,9 @@
-//! Motion database builder: construct MotionDatabase from a set of AnimationClip assets.
+//! Motion database builder: construct MotionDatabase from a set of AnimationClip3D assets.
 
 use acacia_core::AssetId;
 use glam::{Mat4, Vec2, Vec3};
 
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::motion_matching::database::{MotionDatabase, PoseFeature, TagMask, TrajectoryFeature};
 use crate::pose::PoseBuffer;
 use crate::skeleton::Skeleton;
@@ -33,7 +33,7 @@ impl Default for MotionDatabaseBuildConfig {
 pub fn build_database(
     skeleton_id: AssetId,
     skeleton: &Skeleton,
-    clips: &[(AssetId, &AnimationClip)],
+    clips: &[(AssetId, &AnimationClip3D)],
     config: &MotionDatabaseBuildConfig,
 ) -> MotionDatabase {
     let sample_rate = config.sample_rate.max(1.0);
@@ -65,7 +65,7 @@ pub fn build_database(
     db
 }
 
-fn sample_pose(skeleton: &Skeleton, clip: &AnimationClip, time: f32) -> PoseBuffer {
+fn sample_pose(skeleton: &Skeleton, clip: &AnimationClip3D, time: f32) -> PoseBuffer {
     let mut pose = PoseBuffer::from_rest_pose(skeleton);
     clip.sample(time, skeleton, &mut pose);
     pose
@@ -132,7 +132,7 @@ fn extract_pose_feature(
 
 fn extract_trajectory_feature(
     skeleton: &Skeleton,
-    clip: &AnimationClip,
+    clip: &AnimationClip3D,
     time: f32,
     config: &MotionDatabaseBuildConfig,
 ) -> TrajectoryFeature {
@@ -156,7 +156,7 @@ fn extract_trajectory_feature(
 
 fn build_tag_mask(
     tag_names: &mut Vec<String>,
-    clip: &AnimationClip,
+    clip: &AnimationClip3D,
     time: f32,
     sample_dt: f32,
 ) -> TagMask {
@@ -213,8 +213,8 @@ mod tests {
         )
     }
 
-    fn moving_clip(skeleton_id: AssetId) -> AnimationClip {
-        let mut clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
+    fn moving_clip(skeleton_id: AssetId) -> AnimationClip3D {
+        let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
         clip.loop_mode = LoopMode::Once;
         clip.tracks.push(BoneTrack {
             bone_index: 0,

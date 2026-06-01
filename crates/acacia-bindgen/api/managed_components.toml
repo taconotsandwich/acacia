@@ -1,8 +1,8 @@
 [[managed_components]]
 id = 0
-name = "Animator"
-csharp_type = "Animator"
-rust_probe = "world.get_component::<acacia_animation::components::Animator>(entity).is_some()"
+name = "Animator3D"
+csharp_type = "Animator3D"
+rust_probe = "world.get_component::<acacia_animation::components::Animator3D>(entity).is_some()"
 
 [[managed_components]]
 id = 1
@@ -149,9 +149,9 @@ rust_probe = "world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_so
 
 [[managed_components]]
 id = 36
-name = "AnimatedSpritePlayer2D"
-csharp_type = "AnimatedSpritePlayer2D"
-rust_probe = "world.get_component::<acacia_sprite::AnimatedSpritePlayer>(entity).is_some()"
+name = "Animator2D"
+csharp_type = "Animator2D"
+rust_probe = "world.get_component::<acacia_sprite::Animator2D>(entity).is_some()"
 
 [[managed_components]]
 id = 37

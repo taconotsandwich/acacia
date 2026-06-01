@@ -148,9 +148,9 @@ public sealed record AnimationParameterDescriptor(
 
 public abstract record AnimationNodeDescriptor(AnimationNodeId Id, AnimationNodeKind Kind);
 
-public sealed record AnimationClipNodeDescriptor(
+public sealed record AnimationClip3DNodeDescriptor(
     AnimationNodeId Id,
-    AssetRef<AnimationClipAsset> Clip,
+    AssetRef<AnimationClip3D> Clip,
     AnimationParameterId? SpeedParameter) : AnimationNodeDescriptor(Id, AnimationNodeKind.Clip);
 
 public sealed record AnimationBlendNodeDescriptor(
@@ -172,14 +172,14 @@ public sealed record AnimationLayerBlendNodeDescriptor(
     AnimationParameterId AlphaParameter,
     AnimationBoneMask? Mask) : AnimationNodeDescriptor(Id, AnimationNodeKind.LayerBlend);
 
-public sealed record AnimationBlendSpace1DEntry(float Position, AssetRef<AnimationClipAsset> Clip);
+public sealed record AnimationBlendSpace1DEntry(float Position, AssetRef<AnimationClip3D> Clip);
 
 public sealed record AnimationBlendSpace1DNodeDescriptor(
     AnimationNodeId Id,
     AnimationParameterId Parameter,
     IReadOnlyList<AnimationBlendSpace1DEntry> Entries) : AnimationNodeDescriptor(Id, AnimationNodeKind.BlendSpace1D);
 
-public sealed record AnimationBlendSpace2DEntry(Vector2 Position, AssetRef<AnimationClipAsset> Clip);
+public sealed record AnimationBlendSpace2DEntry(Vector2 Position, AssetRef<AnimationClip3D> Clip);
 
 public sealed record AnimationBlendSpace2DNodeDescriptor(
     AnimationNodeId Id,
@@ -506,12 +506,12 @@ public sealed class AnimationGraph
         return slot;
     }
 
-    public AnimationPose Clip(AssetRef<AnimationClipAsset> clip, AnimationFloat? speed = null)
+    public AnimationPose Clip(AssetRef<AnimationClip3D> clip, AnimationFloat? speed = null)
     {
         RequireAsset(clip, nameof(clip));
         if (speed.HasValue)
             RequireParameter(speed.Value.Id, nameof(speed));
-        return AddNode(new AnimationClipNodeDescriptor(NextNode(), clip, speed?.Id));
+        return AddNode(new AnimationClip3DNodeDescriptor(NextNode(), clip, speed?.Id));
     }
 
     public AnimationPose Blend(AnimationPose a, AnimationPose b, AnimationFloat alpha)
@@ -843,7 +843,7 @@ public sealed class AnimationBlendSpace1DBuilder
         _parameter = parameter;
     }
 
-    public AnimationBlendSpace1DBuilder Entry(float position, AssetRef<AnimationClipAsset> clip)
+    public AnimationBlendSpace1DBuilder Entry(float position, AssetRef<AnimationClip3D> clip)
     {
         if (clip.IsEmpty)
             throw new ArgumentException("Clip reference must not be empty.", nameof(clip));
@@ -871,7 +871,7 @@ public sealed class AnimationBlendSpace2DBuilder
         _y = y;
     }
 
-    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AssetRef<AnimationClipAsset> clip)
+    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AssetRef<AnimationClip3D> clip)
     {
         if (clip.IsEmpty)
             throw new ArgumentException("Clip reference must not be empty.", nameof(clip));
@@ -1019,7 +1019,7 @@ internal static class AnimationGraphBinary
 
         switch (node)
         {
-            case AnimationClipNodeDescriptor clip:
+            case AnimationClip3DNodeDescriptor clip:
                 WriteAsset(writer, clip.Clip.Id);
                 WriteOptionalParameter(writer, clip.SpeedParameter);
                 break;

@@ -304,7 +304,7 @@ returns = "f32"
 params = [
     { name = "handle", type = "u64" },
 ]
-doc = "Duration of a loaded AnimationClipAsset."
+doc = "Duration of a loaded AnimationClip3D."
 
 [[functions]]
 name = "acacia_animation_clip_sample_rate"
@@ -312,7 +312,7 @@ returns = "f32"
 params = [
     { name = "handle", type = "u64" },
 ]
-doc = "Sample rate of a loaded AnimationClipAsset."
+doc = "Sample rate of a loaded AnimationClip3D."
 
 [[functions]]
 name = "acacia_animation_clip_track_count"
@@ -320,7 +320,7 @@ returns = "i32"
 params = [
     { name = "handle", type = "u64" },
 ]
-doc = "Track count of a loaded AnimationClipAsset."
+doc = "Track count of a loaded AnimationClip3D."
 
 [[functions]]
 name = "acacia_texture_atlas_sprite_count"

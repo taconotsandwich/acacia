@@ -4,7 +4,7 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::{
-    graph::descriptor::encode_clip_graph_descriptor, AnimationClip, AnimationCurve, BoneTrack,
+    graph::descriptor::encode_clip_graph_descriptor, AnimationClip3D, AnimationCurve, BoneTrack,
     BoneTransform, InterpolationMode, Keyframe, LoopMode, MorphTarget, MorphTargetData, MorphTrack,
     Skeleton, Skin, SkinInfluence,
 };
@@ -169,7 +169,7 @@ impl Importer for FbxImporter {
                     ctx,
                     clip_id,
                     Some(fragment),
-                    "AnimationClip",
+                    "AnimationClip3D",
                     &bytes,
                     vec![skeleton_id],
                 )?);
@@ -3214,7 +3214,7 @@ fn add_animation_components(
 
     let graph_id = animation.graph_id.unwrap_or(AssetId::NIL);
     let (animator_component, animator_payload) = stable_component_payload(
-        "acacia.animation.Animator",
+        "acacia.animation.Animator3D",
         &[
             ("Graph", toml::Value::String(graph_id.to_string())),
             ("Speed", toml::Value::Float(1.0)),
@@ -3360,7 +3360,7 @@ fn extract_animation_clips(
     skeleton_id: acacia_core::AssetId,
     skeleton: &Skeleton,
     settings: &FbxImportSettings,
-) -> Result<Vec<AnimationClip>, AssetRegistryError> {
+) -> Result<Vec<AnimationClip3D>, AssetRegistryError> {
     let bone_lookup = skeleton
         .bone_names
         .iter()
@@ -3519,7 +3519,7 @@ fn extract_animation_clips(
             continue;
         }
         tracks.sort_by_key(|track| track.bone_index);
-        let mut clip = AnimationClip::new(skeleton_id, duration, settings.animation_sample_rate);
+        let mut clip = AnimationClip3D::new(skeleton_id, duration, settings.animation_sample_rate);
         clip.tracks = tracks;
         clip.morph_tracks = morph_tracks;
         clip.loop_mode = if settings.animation_loop {

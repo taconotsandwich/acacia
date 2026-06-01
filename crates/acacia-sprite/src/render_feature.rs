@@ -2,7 +2,7 @@
 //!
 //! The collect step iterates all entities with `SpriteRenderer2D +
 //! GlobalTransform2D`, culls against the active `Camera2D` viewport, resolves
-//! the effective sprite (via `AnimatedSpritePlayer` if present), applies the
+//! the effective sprite (via `Animator2D` if present), applies the
 //! `ParallaxOffset` (if present) at instance-emit time, derives the sort key
 //! (with `YSort` / `IsometricSort` markers interpreted here, *not* via a
 //! separate system that mutates the renderer's `order_in_layer`), and packs
@@ -29,7 +29,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
-use crate::animation::AnimatedSpritePlayer;
+use crate::animation::Animator2D;
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera2d::{
     active_camera2d_background, active_camera2d_clear_color, viewport_rect, Camera2D,
@@ -93,7 +93,7 @@ pub struct CollectedFrame {
 /// 3. For each entity with `SpriteRenderer2D + GlobalTransform2D + Sprite loaded`:
 ///    a. Compute effective world position (with `ParallaxOffset` if present).
 ///    b. Cull against the viewport using sprite bounds.
-///    c. Resolve effective sprite handle (via `AnimatedSpritePlayer` if present).
+///    c. Resolve effective sprite handle (via `Animator2D` if present).
 ///    d. Derive `order_in_layer` (YSort / IsometricSort interpreted here).
 ///    e. Build the `SpriteInstance` and `sort_key`.
 /// 4. Sort by `sort_key` ascending with `sort_unstable_by_key`.
@@ -188,7 +188,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     struct Candidate {
         renderer: SpriteRenderer2D,
         // Sprite handle resolved at collect time — the animator override if
-        // an `AnimatedSpritePlayer` was present, otherwise the renderer's
+        // an `Animator2D` was present, otherwise the renderer's
         // authored sprite. Built once during collect and reused at instance
         // build so the animator override doesn't get silently dropped.
         effective_sprite: Handle<Sprite>,
@@ -209,7 +209,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     let ysort_tid = ComponentTypeId::of::<YSort>();
     let iso_tid = ComponentTypeId::of::<IsometricSort>();
     let parallax_tid = ComponentTypeId::of::<ParallaxOffset>();
-    let animator_tid = ComponentTypeId::of::<AnimatedSpritePlayer>();
+    let animator_tid = ComponentTypeId::of::<Animator2D>();
 
     let mut candidates: Vec<Candidate> = Vec::new();
     let mut atlas_seen: std::collections::HashSet<AssetId> = Default::default();
@@ -239,7 +239,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             // authored), and check it's loaded.
             let sprite_handle = if has_animator {
                 world
-                    .get_component::<AnimatedSpritePlayer>(entity)
+                    .get_component::<Animator2D>(entity)
                     .and_then(|p| p.current_sprite())
                     .unwrap_or_else(|| renderer.sprite.clone())
             } else {
@@ -843,7 +843,7 @@ mod tests {
         world.register_component::<YSort>("YSort");
         world.register_component::<IsometricSort>("IsometricSort");
         world.register_component::<ParallaxOffset>("ParallaxOffset");
-        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
+        world.register_component::<Animator2D>("Animator2D");
         world.insert_resource(ScreenSize {
             width: view.0,
             height: view.1,
@@ -977,21 +977,21 @@ mod tests {
         let animated = loaded_sprite(atlas);
 
         // Build a tiny one-frame animation that resolves to `animated`.
-        let anim = crate::sprite_asset::SpriteAnimation {
+        let anim = crate::sprite_asset::AnimationClip2D {
             frames: vec![animated.clone()],
             frame_duration: 1.0,
             frame_offsets: Vec::new(),
             loop_mode: crate::LoopMode::Loop,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
-        let anim_handle = Handle::<crate::sprite_asset::SpriteAnimation>::new(AssetId::new());
+        let anim_handle = Handle::<crate::sprite_asset::AnimationClip2D>::new(AssetId::new());
         anim_handle.set_loading();
         anim_handle.set_loaded(anim);
 
         let e = world.spawn();
         world.add_component(e, SpriteRenderer2D::new(authored.clone()));
         world.add_component(e, make_global(Vec2::ZERO));
-        world.add_component(e, AnimatedSpritePlayer::new(anim_handle));
+        world.add_component(e, Animator2D::new(anim_handle));
 
         let frame = collect_sprites(&world);
         assert_eq!(frame.sprites.len(), 1);
@@ -1016,21 +1016,21 @@ mod tests {
         let authored = loaded_sprite(authored_atlas);
         let animated = loaded_sprite(animated_atlas);
 
-        let anim = crate::sprite_asset::SpriteAnimation {
+        let anim = crate::sprite_asset::AnimationClip2D {
             frames: vec![animated.clone()],
             frame_duration: 1.0,
             frame_offsets: Vec::new(),
             loop_mode: crate::LoopMode::Loop,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
-        let anim_handle = Handle::<crate::sprite_asset::SpriteAnimation>::new(AssetId::new());
+        let anim_handle = Handle::<crate::sprite_asset::AnimationClip2D>::new(AssetId::new());
         anim_handle.set_loading();
         anim_handle.set_loaded(anim);
 
         let e = world.spawn();
         world.add_component(e, SpriteRenderer2D::new(authored));
         world.add_component(e, make_global(Vec2::ZERO));
-        world.add_component(e, AnimatedSpritePlayer::new(anim_handle));
+        world.add_component(e, Animator2D::new(anim_handle));
 
         let frame = collect_sprites(&world);
         assert_eq!(frame.sprites.len(), 1);

@@ -1,6 +1,6 @@
-//! `NodeComponentDescriptor` registration for `AnimatedSpritePlayer`.
+//! `NodeComponentDescriptor` registration for `Animator2D`.
 //!
-//! Persists `Animation` (the bound clip handle) and `Speed`. The runtime
+//! Persists `Clip` (the bound clip handle) and `Speed`. The runtime
 //! cursor (`time`, `playing`, `finished_pulse`) is **not** persisted —
 //! editors save the intent to play, not the cursor. Users start playback
 //! explicitly via `play()` once the scene loads.
@@ -12,25 +12,25 @@ use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::animation::AnimatedSpritePlayer;
+use crate::animation::Animator2D;
 use crate::serde_helpers::{float_field, parse_asset_id_field};
-use crate::sprite_asset::SpriteAnimation;
+use crate::sprite_asset::AnimationClip2D;
 
-const SCHEMA_NAME: &str = "AnimatedSpritePlayer2D";
-const DESCRIPTOR_KEY: &str = "acacia.sprite.AnimatedSpritePlayer2D";
+const SCHEMA_NAME: &str = "Animator2D";
+const DESCRIPTOR_KEY: &str = "acacia.sprite.Animator2D";
 
-pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
         return;
     }
 
-    let type_id = ComponentTypeId::of::<AnimatedSpritePlayer>();
+    let type_id = ComponentTypeId::of::<Animator2D>();
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let p = world.get_component::<AnimatedSpritePlayer>(entity)?;
+        let p = world.get_component::<Animator2D>(entity)?;
         let mut t = toml::map::Map::new();
         t.insert(
-            "Animation".into(),
+            "Clip".into(),
             toml::Value::String(p.animation().id().to_string()),
         );
         t.insert("Speed".into(), toml::Value::Float(p.speed() as f64));
@@ -44,9 +44,9 @@ pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRe
                 component: SCHEMA_NAME.to_string(),
                 message: "expected TOML table".to_string(),
             })?;
-        let animation = parse_asset_id_field(SCHEMA_NAME, t, "Animation", AssetId::NIL)?;
+        let animation = parse_asset_id_field(SCHEMA_NAME, t, "Clip", AssetId::NIL)?;
         let speed = float_field(SCHEMA_NAME, t, "Speed", 1.0)?;
-        let mut player = AnimatedSpritePlayer::new(Handle::<SpriteAnimation>::new(animation));
+        let mut player = Animator2D::new(Handle::<AnimationClip2D>::new(animation));
         player.set_speed(speed);
         world.add_component(entity, player);
         Ok(())
@@ -54,10 +54,7 @@ pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRe
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = toml::map::Map::new();
-        t.insert(
-            "Animation".into(),
-            toml::Value::String(AssetId::NIL.to_string()),
-        );
+        t.insert("Clip".into(), toml::Value::String(AssetId::NIL.to_string()));
         t.insert("Speed".into(), toml::Value::Float(1.0));
         toml::Value::Table(t)
     }));
@@ -65,13 +62,13 @@ pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRe
     let mut cd = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
-        "Animated Sprite Player",
+        "Animator2D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
     );
     cd.fields.push(desc::FieldDescriptor::new(
-        "Animation",
-        "Animation",
+        "Clip",
+        "Clip",
         desc::FieldType::AssetRef { asset_type: None },
     ));
     cd.fields.push(desc::FieldDescriptor::new(
@@ -99,13 +96,13 @@ mod tests {
     #[test]
     fn descriptor_round_trips() {
         let mut world = World::new();
-        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
+        world.register_component::<Animator2D>("Animator2D");
         let mut registry = NodeComponentRegistry::new();
-        register_animated_sprite_player_descriptor(&mut registry);
+        register_animator2d_descriptor(&mut registry);
 
         let anim_id = AssetId::new();
         let e = world.spawn();
-        let mut p = AnimatedSpritePlayer::new(Handle::<SpriteAnimation>::new(anim_id));
+        let mut p = Animator2D::new(Handle::<AnimationClip2D>::new(anim_id));
         p.set_speed(2.0);
         world.add_component(e, p);
 
@@ -115,7 +112,7 @@ mod tests {
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
-        let p2 = world.get_component::<AnimatedSpritePlayer>(loaded).unwrap();
+        let p2 = world.get_component::<Animator2D>(loaded).unwrap();
         assert_eq!(p2.animation().id(), anim_id);
         assert_eq!(p2.speed(), 2.0);
         // Runtime cursor is reset on deserialize.

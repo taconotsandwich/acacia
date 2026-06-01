@@ -1,5 +1,5 @@
 //! `SpritePlugin` registers the 2D foundation + the renderer components:
-//! transforms, Camera2D, sort markers, SpriteRenderer2D, AnimatedSpritePlayer,
+//! transforms, Camera2D, sort markers, SpriteRenderer2D, Animator2D,
 //! ParallaxOffset, the animator/parallax systems, the importer-emitted asset
 //! loaders, and all `.node` descriptors.
 //!
@@ -13,12 +13,12 @@ use acacia_light2d::Light2DViewport;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
-use crate::animated_sprite_player_serde::register_animated_sprite_player_descriptor;
-use crate::animation::{animated_sprite_tick_system, AnimatedSpritePlayer};
+use crate::animation::{animator2d_tick_system, Animator2D};
+use crate::animator2d_serde::register_animator2d_descriptor;
 use crate::camera2d::{sync_camera2d_projection_system, Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera2d_descriptor;
 use crate::light2d_viewport::register_light2d_viewport_system;
-use crate::loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
+use crate::loader::{AnimationClip2DLoader, SpriteLoader, TextureAtlasLoader};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
 use crate::renderer::SpriteRenderer2D;
 use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
@@ -48,8 +48,7 @@ impl Plugin for SpritePlugin {
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
             .register_component::<SpriteRenderer2D>("SpriteRenderer2D");
-        app.world
-            .register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
+        app.world.register_component::<Animator2D>("Animator2D");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
@@ -60,7 +59,7 @@ impl Plugin for SpritePlugin {
             register_isometric_sort_descriptor(&mut registry);
             register_parallax_layer_descriptor(&mut registry);
             register_sprite_renderer_descriptor(&mut registry);
-            register_animated_sprite_player_descriptor(&mut registry);
+            register_animator2d_descriptor(&mut registry);
         }
 
         // Resource defaults.
@@ -95,16 +94,13 @@ impl Plugin for SpritePlugin {
             let server = app.world.resource_mut::<AssetServer>();
             server.register_loader(SpriteLoader);
             server.register_loader(TextureAtlasLoader);
-            server.register_loader(SpriteAnimationLoader);
+            server.register_loader(AnimationClip2DLoader);
         }
 
-        // Animator tick + parallax offset run in `Update` (they only write
+        // Animator2D tick + parallax offset run in `Update` (they only write
         // their own components — no cross-system hazards).
-        app.schedule.add_system_to_set(
-            Phase::Update,
-            "AnimatedSpriteTick",
-            animated_sprite_tick_system,
-        );
+        app.schedule
+            .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);
         app.add_exclusive_system(Phase::Update, parallax_offset_system);
 
         // Camera2D → Camera3D projection sync (data flow only; the 3D renderer
