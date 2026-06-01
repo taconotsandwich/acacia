@@ -4,7 +4,7 @@ using Acacia.Engine;
 
 namespace Acacia.Samples.AudioCore;
 
-[RequireComponent(typeof(AudioListener))]
+[RequireComponent(typeof(AudioListener3D))]
 public sealed partial class AudioCoreSample : AcaciaScript, IStart, IUpdate, IOnDestroy
 {
     public AssetRef<AudioClipAsset> MusicLoop;
@@ -14,7 +14,7 @@ public sealed partial class AudioCoreSample : AcaciaScript, IStart, IUpdate, IOn
     private AssetHandle<AudioClipAsset>? _musicHandle;
     private AssetHandle<AudioClipAsset>? _impactHandle;
     private AssetHandle<AudioClipAsset>? _uiHandle;
-    private AudioComponent? _musicSource;
+    private AudioSource3D? _musicSource;
     private float _orbitSeconds;
 
     public void Start()
@@ -53,7 +53,7 @@ public sealed partial class AudioCoreSample : AcaciaScript, IStart, IUpdate, IOn
         if (_musicSource != null || _musicHandle is not { IsLoaded: true } music)
             return;
 
-        _musicSource = Audio.SpawnAt(
+        _musicSource = Audio.SpawnAt3D(
             music.Asset,
             new Vector3(0f, 1.5f, 0f),
             new AudioSpawnOptions
@@ -90,7 +90,7 @@ public sealed partial class AudioCoreSample : AcaciaScript, IStart, IUpdate, IOn
         if (_impactHandle is not { IsLoaded: true } impact)
             return;
 
-        Audio.PlayAt(
+        Audio.PlayAt3D(
             impact.Asset,
             new Vector3(0f, 0.75f, 3f),
             new AudioPlayOptions
