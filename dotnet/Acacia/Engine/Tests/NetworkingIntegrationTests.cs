@@ -109,6 +109,21 @@ public struct ChatLine : INetMessage
     public string Text;
 }
 
+public sealed class RpcRoutingFixture : AcaciaScript
+{
+    [ClientRpc(RpcTarget.Owner)]
+    public void OwnerNotice(uint seq)
+    {
+        _ = seq;
+    }
+
+    [ClientRpc(RpcTarget.Single)]
+    public void SingleNotice(uint seq)
+    {
+        _ = seq;
+    }
+}
+
 public sealed class NetworkingIntegrationTests : IDisposable
 {
     // -----------------------------------------------------------------------
@@ -493,6 +508,18 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void StateMachine_ClientRpcOwnerAndSingleDoNotCrossFfiUnresolved()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            global::Acacia.Engine.Generated.NetworkRegistration
+                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_OwnerNotice(1));
+
+        Assert.Throws<ArgumentException>(() =>
+            global::Acacia.Engine.Generated.NetworkRegistration
+                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_SingleNotice(1));
+    }
+
+    [Fact]
     public void StateMachine_DisposedSession_ThrowsOnUse()
     {
         NetSession session = NetSession.Create();
@@ -535,7 +562,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
         // what the FFI convention requires; computing the same hash from
         // C# proves the generator did not silently drift the path.
         ulong expected = XxHash3.HashUtf8("Acacia.Engine.Tests::Ack");
-        Assert.Equal(expected, global::Acacia.Engine.Generated.Ack_Net.MessageTypeId);
+        Assert.Equal(global::Acacia.Engine.Generated.Ack_Net.MessageTypeId, expected);
     }
 
     [Fact]

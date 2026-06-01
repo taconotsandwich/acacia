@@ -33,7 +33,9 @@ use crate::core::message::{NetInbox, NetMessage};
 use crate::core::net::{Net, NetEvent};
 use crate::core::runtime::{self, NetRuntimeHandle};
 use crate::core::sender::Sender;
-use crate::core::transport::loopback::{LoopbackFabric, LoopbackTransport};
+use crate::core::transport::loopback::{
+    FaultyLoopbackTransport, LoopbackFabric, LoopbackTransport,
+};
 use crate::core::transport::quic::QuicTransport;
 
 #[cfg(feature = "tap")]
@@ -62,6 +64,8 @@ pub enum TransportChoice {
     BuiltQuic(Box<QuicTransport>),
     /// Pre-built loopback transport.
     BuiltLoopback(Box<LoopbackTransport>),
+    /// Pre-built loopback transport with deterministic fault injection.
+    BuiltFaultyLoopback(Box<FaultyLoopbackTransport>),
 }
 
 /// Type returned by `NetPlugin::send` / `bidir`. Resolves to a real
@@ -351,6 +355,16 @@ fn make_runtime(
             }
         }
         TransportChoice::BuiltLoopback(t) => {
+            let t = *t;
+            if same_thread {
+                let (h, p) = runtime::local(t);
+                (h, Pumper::SameThread(p))
+            } else {
+                let (h, join) = runtime::spawn(t);
+                (h, Pumper::Background(join))
+            }
+        }
+        TransportChoice::BuiltFaultyLoopback(t) => {
             let t = *t;
             if same_thread {
                 let (h, p) = runtime::local(t);

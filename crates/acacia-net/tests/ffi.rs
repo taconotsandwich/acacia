@@ -123,6 +123,23 @@ fn world_unavailable_when_pointer_not_set() {
     acacia_clear_error();
 }
 
+#[test]
+fn register_recv_rejects_channel_conflict_even_when_inbox_exists() {
+    let fabric = LoopbackFabric::new();
+    let mut app = boot_app(2000, &fabric);
+    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
+
+    let type_id = 0xCAFE_BABE_u64;
+    let first = ffi::acacia_net_register_recv(type_id, ChannelKind::ReliableOrdered as u8);
+    assert_eq!(first, StatusCode::Ok as u32);
+
+    let second = ffi::acacia_net_register_recv(type_id, ChannelKind::Unreliable as u8);
+    assert_eq!(second, net_status::Conflict);
+
+    clear_world_ptr();
+    acacia_clear_error();
+}
+
 // ---------------------------------------------------------------------------
 // 3. Listen / connect / connections flow.
 // ---------------------------------------------------------------------------

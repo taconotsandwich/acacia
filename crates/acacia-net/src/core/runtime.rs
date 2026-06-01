@@ -22,7 +22,7 @@ use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
 use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
-use crate::core::net::{ConnectionId, NetEvent};
+use crate::core::net::{ConnectionId, NetEvent, NetStats};
 use crate::core::transport::{Transport, TransportContext, TransportError, TransportEvent};
 
 #[cfg(feature = "tap")]
@@ -58,7 +58,7 @@ pub(crate) enum NetCommand {
 /// `NetInbox<T>` shared queue. Registered per-`T` when the engine calls
 /// `Net::open_recv` (or via the plugin builder).
 type DecoderFn =
-    Arc<dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) + Send + Sync + 'static>;
+    Arc<dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) -> bool + Send + Sync + 'static>;
 
 /// Raw-bytes inbox shared queue. Used by the C ABI to surface inbound
 /// frames to C# without ever monomorphising over the message type on the
@@ -83,6 +83,7 @@ pub(crate) struct RuntimeShared {
     /// Decoupling avoids forcing Rust-side monomorphisation for C# types.
     pub(crate) raw_inboxes: Mutex<HashMap<MessageTypeId, RawInboxQueue>>,
     pub(crate) event_buffer: Mutex<Vec<NetEvent>>,
+    pub(crate) stats: Mutex<NetStats>,
     /// Atomic engine-side connection-id allocator. Shared with the driver
     /// so `Net::connect` can return a `ConnectionId` synchronously.
     pub(crate) next_engine_id: std::sync::atomic::AtomicU64,
@@ -100,8 +101,12 @@ impl NetRuntimeHandle {
     pub(crate) fn send(&self, cmd: NetCommand) -> Result<(), NetError> {
         match self.inner.cmd_tx.try_send(cmd) {
             Ok(()) => Ok(()),
-            Err(flume::TrySendError::Full(_)) => Err(NetError::Backpressure),
+            Err(flume::TrySendError::Full(_)) => {
+                self.record_stats(|stats| stats.command_backpressure += 1);
+                Err(NetError::Backpressure)
+            }
             Err(flume::TrySendError::Disconnected(_)) => {
+                self.record_stats(|stats| stats.command_disconnected += 1);
                 Err(NetError::Transport("network thread is gone".into()))
             }
         }
@@ -159,6 +164,7 @@ impl NetRuntimeHandle {
                                 channel,
                                 message,
                             });
+                            true
                         }
                         Err(e) => {
                             tracing::warn!(
@@ -167,6 +173,7 @@ impl NetRuntimeHandle {
                                 header.type_id.raw(),
                                 e
                             );
+                            false
                         }
                     }
                 },
@@ -242,6 +249,18 @@ impl NetRuntimeHandle {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()),
         )
+    }
+
+    pub(crate) fn stats(&self) -> NetStats {
+        self.inner
+            .stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub(crate) fn record_stats(&self, f: impl FnOnce(&mut NetStats)) {
+        f(&mut self.inner.stats.lock().unwrap_or_else(|e| e.into_inner()));
     }
 }
 
@@ -320,6 +339,7 @@ impl<T: Transport> NetDriver<T> {
                     // at construction is already bound (or is a client).
                 }
                 NetCommand::Connect { eng_id, addr } => {
+                    self.record_stats(|stats| stats.connect_commands += 1);
                     // W8.5 fix A5: drop the connect entirely if cancelled
                     // before the network thread even got to it.
                     if self.cancelled_connects.remove(&eng_id).is_some() {
@@ -341,6 +361,7 @@ impl<T: Transport> NetDriver<T> {
                     }
                 }
                 NetCommand::CancelConnect(eng_id) => {
+                    self.record_stats(|stats| stats.cancel_connect_commands += 1);
                     // W8.5 fix A5: cancel a pending connect.
                     //
                     // Case 1: the connect command has not yet been processed
@@ -372,6 +393,7 @@ impl<T: Transport> NetDriver<T> {
                     }
                 }
                 NetCommand::Disconnect(conn) => {
+                    self.record_stats(|stats| stats.disconnect_commands += 1);
                     if let Some(tp) = self.eng_to_tport.remove(&conn) {
                         self.tport_to_eng.remove(&tp);
                         self.transport.disconnect(tp);
@@ -382,9 +404,16 @@ impl<T: Transport> NetDriver<T> {
                     channel,
                     bytes,
                 } => {
+                    self.record_stats(|stats| stats.send_commands += 1);
                     if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
+                        let len = bytes.len() as u64;
                         if let Err(e) = self.transport.send(tp, channel, bytes) {
                             self.report_error(Some(conn), e);
+                        } else {
+                            self.record_stats(|stats| {
+                                stats.frames_sent += 1;
+                                stats.bytes_sent += len;
+                            });
                         }
                     } else {
                         self.report_error(
@@ -394,9 +423,16 @@ impl<T: Transport> NetDriver<T> {
                     }
                 }
                 NetCommand::Broadcast { channel, bytes } => {
+                    self.record_stats(|stats| stats.broadcast_commands += 1);
                     for (eng, tp) in self.eng_to_tport.iter() {
+                        let len = bytes.len() as u64;
                         if let Err(e) = self.transport.send(*tp, channel, bytes.clone()) {
                             self.report_error(Some(*eng), e);
+                        } else {
+                            self.record_stats(|stats| {
+                                stats.frames_sent += 1;
+                                stats.bytes_sent += len;
+                            });
                         }
                     }
                 }
@@ -437,11 +473,13 @@ impl<T: Transport> NetDriver<T> {
                         continue;
                     }
                     self.push_event(NetEvent::Connected { conn: eng, addr });
+                    self.record_stats(|stats| stats.connections_opened += 1);
                 }
                 TransportEvent::Disconnected { conn: tp, reason } => {
                     if let Some(eng) = self.tport_to_eng.remove(&tp) {
                         self.eng_to_tport.remove(&eng);
                         self.push_event(NetEvent::Disconnected { conn: eng, reason });
+                        self.record_stats(|stats| stats.connections_closed += 1);
                     }
                 }
                 TransportEvent::Received {
@@ -465,10 +503,16 @@ impl<T: Transport> NetDriver<T> {
         // The bytes may contain one or more length-prefixed frames; the
         // transport already de-framed at the QUIC stream level, but the
         // codec frames sit on top. Decode all frames we can.
+        let payload_len = bytes.len() as u64;
+        self.record_stats(|stats| {
+            stats.transport_payloads_received += 1;
+            stats.bytes_received += payload_len;
+        });
         let mut buf = bytes;
         loop {
             match codec::try_decode_frame(&mut buf) {
                 Ok(Some(frame)) => {
+                    self.record_stats(|stats| stats.frames_received += 1);
                     // Tap (always logs the raw frame regardless of typed
                     // registration).
                     #[cfg(feature = "tap")]
@@ -507,6 +551,7 @@ impl<T: Transport> NetDriver<T> {
                     if let Some(queue) = raw_inbox {
                         let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                         q.push_back((from, channel, frame.payload.to_vec()));
+                        self.record_stats(|stats| stats.raw_messages_routed += 1);
                     }
 
                     let decoder = self
@@ -518,12 +563,17 @@ impl<T: Transport> NetDriver<T> {
                         .cloned();
                     match decoder {
                         Some(decoder) => {
-                            decoder(from, channel, &frame.header, &frame.payload);
+                            if decoder(from, channel, &frame.header, &frame.payload) {
+                                self.record_stats(|stats| stats.typed_messages_routed += 1);
+                            } else {
+                                self.record_stats(|stats| stats.typed_decode_errors += 1);
+                            }
                         }
                         None if raw_routed => {
                             // Handled by the raw inbox above; no warning.
                         }
                         None => {
+                            self.record_stats(|stats| stats.unknown_message_ids += 1);
                             // W10 #15: name the likely cause -- the receiver
                             // never called `NetPlugin::recv::<T>()` /
                             // `register_recv` / `OnMessage<T>`, so neither a
@@ -546,6 +596,7 @@ impl<T: Transport> NetDriver<T> {
                     // de-frames length-prefixed). If we see partial here
                     // it's a transport bug. Drop the remainder loudly.
                     if !buf.is_empty() {
+                        self.record_stats(|stats| stats.partial_frames += 1);
                         tracing::warn!(
                             target: "acacia_net",
                             "leftover {} bytes in frame from {:?} -- transport gave partial frame",
@@ -556,6 +607,7 @@ impl<T: Transport> NetDriver<T> {
                     break;
                 }
                 Err(e) => {
+                    self.record_stats(|stats| stats.frame_decode_errors += 1);
                     tracing::warn!(
                         target: "acacia_net",
                         "frame decode error from {:?}: {}",
@@ -588,10 +640,15 @@ impl<T: Transport> NetDriver<T> {
     }
 
     fn report_error(&self, conn: Option<ConnectionId>, err: TransportError) {
+        self.record_stats(|stats| stats.transport_errors += 1);
         self.push_event(NetEvent::Error {
             conn,
             error: format!("{err}"),
         });
+    }
+
+    fn record_stats(&self, f: impl FnOnce(&mut NetStats)) {
+        f(&mut self.shared.stats.lock().unwrap_or_else(|e| e.into_inner()));
     }
 }
 
@@ -615,6 +672,7 @@ pub(crate) fn spawn<T: Transport + Send + 'static>(
         inboxes: Mutex::new(HashMap::new()),
         raw_inboxes: Mutex::new(HashMap::new()),
         event_buffer: Mutex::new(Vec::new()),
+        stats: Mutex::new(NetStats::default()),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),
         #[cfg(feature = "tap")]
         tap: Mutex::new(None),
@@ -659,6 +717,7 @@ pub(crate) fn local<T: Transport + Send + 'static>(
         inboxes: Mutex::new(HashMap::new()),
         raw_inboxes: Mutex::new(HashMap::new()),
         event_buffer: Mutex::new(Vec::new()),
+        stats: Mutex::new(NetStats::default()),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),
         #[cfg(feature = "tap")]
         tap: Mutex::new(None),

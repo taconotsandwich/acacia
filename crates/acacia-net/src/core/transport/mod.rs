@@ -74,8 +74,7 @@ impl<'a, C> TransportContext<'a, C> {
     }
 }
 
-/// Wire-level transport. Implementations live in `loopback`, `quic`, and
-/// (eventually) `raw_udp` submodules.
+/// Wire-level transport. Implementations live in `loopback` and `quic`.
 pub trait Transport: Send + 'static {
     type ConnectionId: Copy + Eq + Hash + Send + Sync + Debug + 'static;
 

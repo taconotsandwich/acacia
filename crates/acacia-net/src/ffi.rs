@@ -498,6 +498,8 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
         return status_invalid("invalid channel kind");
     };
     match with_net(|net| {
+        net.register_raw_wire(MessageTypeId(type_id), channel.into())
+            .map_err(map_net_error)?;
         if net.has_raw_inbox(MessageTypeId(type_id)) {
             return Ok(());
         }

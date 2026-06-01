@@ -1,7 +1,7 @@
 //! The `Predicted` marker trait.
 //!
 //! Components opt into prediction by implementing `Predicted`. The trait
-//! captures the two operations rollback needs:
+//! captures the operations reconciliation needs:
 //!
 //! - `apply_input` -- advance the state by one fixed step given an input.
 //! - state cloning + equality, both inherited from `Clone + PartialEq`,
@@ -26,10 +26,10 @@
 /// - `apply_input(state, input, dt)` mutates `state` in place applying one
 ///   fixed-step's worth of `input`. Must be **deterministic**: given the
 ///   same `state`, `input`, and `dt`, the result is bit-identical.
-/// - `Clone` and `PartialEq` are required so rollback can snapshot state
+/// - `Clone` and `PartialEq` are required so reconciliation can snapshot state
 ///   at a given seq and compare it against the server snapshot.
 ///
-/// **Determinism contract.** Non-determinism breaks rollback. Forbidden:
+/// **Determinism contract.** Non-determinism breaks reconciliation. Forbidden:
 /// reading from external mutable globals, `Instant::now()`, RNG without
 /// a seeded-per-tick PRNG, IEEE-754 operations that vary across host CPUs
 /// (the platform target rules out variant ops on the x86_64/aarch64 builds

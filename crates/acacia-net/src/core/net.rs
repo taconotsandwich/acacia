@@ -46,6 +46,37 @@ pub enum NetEvent {
 
 impl Event for NetEvent {}
 
+/// Runtime counters for the engine-facing network handle.
+///
+/// This is intentionally a snapshot type: [`Net::stats`] clones the current
+/// counters out of the runtime, so reading stats never blocks the network
+/// driver for longer than one mutex acquisition. Counters are monotonic until
+/// the `Net` resource is rebuilt.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NetStats {
+    pub connect_commands: u64,
+    pub cancel_connect_commands: u64,
+    pub disconnect_commands: u64,
+    pub send_commands: u64,
+    pub broadcast_commands: u64,
+    pub command_backpressure: u64,
+    pub command_disconnected: u64,
+    pub transport_errors: u64,
+    pub connections_opened: u64,
+    pub connections_closed: u64,
+    pub frames_sent: u64,
+    pub bytes_sent: u64,
+    pub transport_payloads_received: u64,
+    pub bytes_received: u64,
+    pub frames_received: u64,
+    pub frame_decode_errors: u64,
+    pub partial_frames: u64,
+    pub unknown_message_ids: u64,
+    pub raw_messages_routed: u64,
+    pub typed_messages_routed: u64,
+    pub typed_decode_errors: u64,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Registration {
     kind: ChannelKind,
@@ -166,6 +197,11 @@ impl Net {
             .unwrap_or_else(|e| e.into_inner())
             .connections
             .clone()
+    }
+
+    /// Snapshot current runtime counters.
+    pub fn stats(&self) -> NetStats {
+        self.runtime.stats()
     }
 
     /// Open an outbound sender for type `T` on the given channel kind.

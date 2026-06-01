@@ -10,7 +10,7 @@
 //! the handshake. The accepting side can receive but cannot send. The
 //! prediction module's per-direction model (client sends inputs, server
 //! sends snapshots) exposes this latent core/transport gap for the
-//! first time. It is out of scope for W4; the deterministic-rollback
+//! first time. It is out of scope for W4; the deterministic-reconciliation
 //! and snap-and-reapply properties are exercised in the lib's unit tests
 //! (`src/prediction/systems.rs`) which inject inbox messages directly
 //! via the crate-private `NetInbox::handle()` API.
@@ -28,7 +28,7 @@ use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::prediction::{
     InputBuffer, InputEnvelope, Predicted, PredictedState, PredictionConfig, PredictionPlugin,
-    ServerSnapshot,
+    PredictionStats, ServerSnapshot,
 };
 use acacia_net::{ChannelKind, Net, NetInbox, NetMessage, NetPlugin};
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,7 @@ fn prediction_plugin_installs_resources_and_runs() {
         .get_resource::<InputBuffer<PlayerInput>>()
         .is_some());
     assert!(app.world.get_resource::<PredictionConfig>().is_some());
+    assert!(app.world.get_resource::<PredictionStats>().is_some());
     // NetPlugin registered the wire types.
     assert!(app
         .world
@@ -121,6 +122,7 @@ fn prediction_plugin_installs_resources_and_runs() {
 
     // Buffer should hold 10 inputs (none confirmed because no server).
     assert_eq!(app.world.resource::<InputBuffer<PlayerInput>>().len(), 10);
+    assert_eq!(app.world.resource::<PredictionStats>().inputs_produced, 10);
 
     // Net resource present (smoke check).
     assert!(app.world.get_resource::<Net>().is_some());

@@ -100,6 +100,21 @@ pub enum ValidationOutcome {
     Reject,
 }
 
+/// Runtime counters for the authority validation pipeline.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ValidationStats {
+    pub passes: u64,
+    pub owned_entities_seen: u64,
+    pub validator_invocations: u64,
+    pub missing_components: u64,
+    pub baselines_seeded: u64,
+    pub accepted: u64,
+    pub clamped: u64,
+    pub rejected: u64,
+}
+
+impl Resource for ValidationStats {}
+
 /// Per-component server-side validator.
 ///
 /// Implementors live in either the engine (default validators in
@@ -133,8 +148,21 @@ pub trait NetworkValidator: Component {
 /// Type-erased per-component runner. Closes over the concrete `T` so the
 /// pipeline can dispatch without knowing the validator types at compile
 /// time. Returns `true` if the value was modified (clamp / restore).
-pub(crate) type ValidatorRunFn =
-    Arc<dyn Fn(&mut World, Entity, &ValidatorContext<'_>) -> bool + Send + Sync + 'static>;
+pub(crate) type ValidatorRunFn = Arc<
+    dyn Fn(&mut World, Entity, &ValidatorContext<'_>) -> ValidationRunResult
+        + Send
+        + Sync
+        + 'static,
+>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ValidationRunResult {
+    MissingComponent,
+    SeededBaseline,
+    Accepted,
+    Clamped,
+    Rejected,
+}
 
 /// Inner context the registered runner receives. Mirrors `ValidationCtx`
 /// but is unaware of the world borrow lifetime gymnastics.
@@ -175,9 +203,10 @@ impl ValidatorRegistry {
         let comp_id = ComponentTypeId::of::<T>();
         self.rust_to_component.insert(TypeId::of::<T>(), comp_id);
         let runner: ValidatorRunFn = Arc::new(
-            move |world: &mut World, entity: Entity, ctx: &ValidatorContext<'_>| -> bool {
-                run_one::<T>(world, entity, ctx)
-            },
+            move |world: &mut World,
+                  entity: Entity,
+                  ctx: &ValidatorContext<'_>|
+                  -> ValidationRunResult { run_one::<T>(world, entity, ctx) },
         );
         self.runners.insert(comp_id, runner);
     }
@@ -204,7 +233,7 @@ impl Resource for ValidatorRegistry {}
 /// Run a single validator on a single (entity, T) tuple. Reads the
 /// baseline, calls validate, applies the outcome, and updates the baseline
 /// snapshot if the value changed.
-fn run_one<T>(world: &mut World, entity: Entity, ctx: &ValidatorContext<'_>) -> bool
+fn run_one<T>(world: &mut World, entity: Entity, ctx: &ValidatorContext<'_>) -> ValidationRunResult
 where
     T: NetworkValidator + Clone + Send + Sync + 'static,
 {
@@ -212,7 +241,7 @@ where
     // before issuing the validation call, which itself reads world).
     let current: T = match world.get_component::<T>(entity) {
         Some(v) => v.clone(),
-        None => return false,
+        None => return ValidationRunResult::MissingComponent,
     };
     // Read the baseline. If there is none, this is the first tick we are
     // seeing this (entity, T); we cannot validate without a baseline, so
@@ -222,7 +251,7 @@ where
         Some(p) => p,
         None => {
             ctx.baseline.put_typed::<T>(entity, current);
-            return false;
+            return ValidationRunResult::SeededBaseline;
         }
     };
 
@@ -253,7 +282,7 @@ where
                     ValidationOutcome::Reject => prev.clone(),
                     ValidationOutcome::Clamp => current.clamp(&prev, &validation_ctx),
                 };
-                Err(replacement)
+                Err((outcome, replacement))
             }
         }
     };
@@ -261,14 +290,17 @@ where
     match result {
         Ok(()) => {
             ctx.baseline.put_typed::<T>(entity, current);
-            false
+            ValidationRunResult::Accepted
         }
-        Err(replacement) => {
+        Err((outcome, replacement)) => {
             if let Some(slot) = world.get_component_mut::<T>(entity) {
                 *slot = replacement.clone();
             }
             ctx.baseline.put_typed::<T>(entity, replacement);
-            true
+            match outcome {
+                ValidationOutcome::Clamp => ValidationRunResult::Clamped,
+                ValidationOutcome::Reject => ValidationRunResult::Rejected,
+            }
         }
     }
 }

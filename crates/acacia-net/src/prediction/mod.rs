@@ -69,5 +69,5 @@ pub use seq::InputSeq;
 pub use snapshot::ServerSnapshot;
 pub use systems::{
     net_input_recv, net_predict_system, net_reconcile_system, InputEnvelope, InputProducer,
-    PredictedState, PredictionConfig, ServerInputHandler,
+    PredictedState, PredictionConfig, PredictionStats, ServerInputHandler,
 };

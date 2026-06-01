@@ -469,7 +469,7 @@ namespace Acacia.SourceGenerator
                         // Parse named `target` (RpcTarget enum) -- emit verbatim.
                         foreach (KeyValuePair<string, TypedConstant> kv in attr.NamedArguments)
                         {
-                            if (kv.Key == "target")
+                            if (kv.Key == "target" || kv.Key == "Target")
                             {
                                 rpcTargetExpr = FormatRpcTargetValue(kv.Value);
                             }
@@ -972,8 +972,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        // -------- per-RPC dispatchers --------");
             sb.AppendLine("        // Each [ServerRpc] / [ClientRpc] method produces an internal helper that");
             sb.AppendLine("        // bincode-encodes its parameters and forwards the bytes through the");
-            sb.AppendLine("        // acacia_net_rpc_send FFI stub (target routing handled Rust-side once");
-            sb.AppendLine("        // the W4c follow-up wires the stub).");
+            sb.AppendLine("        // acacia_net_rpc_send FFI stub. The public RpcTarget enum is not");
+            sb.AppendLine("        // the FFI discriminant: the ABI accepts Single=0, All=1 and");
+            sb.AppendLine("        // rejects Owner/Others unless the managed call site resolves them.");
             foreach (NetworkScriptInfo s in scripts)
             {
                 foreach (RpcMethodInfo r in s.RpcMethods)
@@ -999,11 +1000,15 @@ namespace Acacia.SourceGenerator
                         sb.AppendLine("            " + EmitEncodeStatement("w", p.Name, p.Classification, indent: ""));
                     }
                     sb.AppendLine("            byte[] bytes = w.ToArray();");
+                    if (r.Direction == RpcDirection.ClientRpc)
+                    {
+                        sb.AppendLine("            byte ffiTargetKind = ToFfiClientRpcTarget(targetKind, targetConn);");
+                    }
                     sb.AppendLine("            fixed (byte* p = bytes)");
                     sb.AppendLine("            {");
                     if (r.Direction == RpcDirection.ClientRpc)
                     {
-                        sb.AppendLine($"                return acacia_net_rpc_send(0x{r.DispatchId:X16}UL, targetKind, targetConn, p, bytes.Length);");
+                        sb.AppendLine($"                return acacia_net_rpc_send(0x{r.DispatchId:X16}UL, ffiTargetKind, targetConn, p, bytes.Length);");
                     }
                     else
                     {
@@ -1014,6 +1019,18 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine();
                 }
             }
+            sb.AppendLine("        private static byte ToFfiClientRpcTarget(byte rpcTarget, ulong targetConn)");
+            sb.AppendLine("        {");
+            sb.AppendLine("            return rpcTarget switch");
+            sb.AppendLine("            {");
+            sb.AppendLine("                0 => 1, // RpcTarget.All -> FFI All");
+            sb.AppendLine("                3 when targetConn != 0UL => 0, // RpcTarget.Single -> FFI Single");
+            sb.AppendLine("                3 => throw new global::System.ArgumentException(\"RpcTarget.Single requires a non-zero targetConn.\", nameof(targetConn)),");
+            sb.AppendLine("                1 or 2 => throw new global::System.InvalidOperationException(\"RpcTarget.Owner/Others must be resolved to Single or All before crossing the C ABI.\"),");
+            sb.AppendLine("                _ => throw new global::System.ArgumentOutOfRangeException(nameof(rpcTarget), rpcTarget, \"Invalid RpcTarget discriminant.\"),");
+            sb.AppendLine("            };");
+            sb.AppendLine("        }");
+            sb.AppendLine();
         }
 
         private static string GetRpcTargetByteLiteral(string expr)

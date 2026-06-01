@@ -15,7 +15,7 @@
 //!
 //! The `apply_input` implementation must be deterministic. Given the same
 //! `(state, input, dt)` it must produce bit-identical output. Tests
-//! `deterministic_rollback_property` and
+//! `deterministic_reconciliation_property` and
 //! `mismatch_triggers_snap_and_reapply` exercise both branches.
 
 use std::sync::{Arc, Mutex};
@@ -84,6 +84,22 @@ impl Default for PredictionConfig {
 
 impl Resource for PredictionConfig {}
 
+/// Runtime counters for client-side prediction and server-side input drain.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PredictionStats {
+    pub inputs_produced: u64,
+    pub inputs_sent: u64,
+    pub input_send_failures: u64,
+    pub snapshots_received: u64,
+    pub reconciliations: u64,
+    pub confirmed_inputs_dropped: u64,
+    pub inputs_replayed: u64,
+    pub disconnect_clears: u64,
+    pub server_inputs_received: u64,
+}
+
+impl Resource for PredictionStats {}
+
 // ---------------------------------------------------------------------------
 // The user-supplied input producer
 // ---------------------------------------------------------------------------
@@ -118,6 +134,7 @@ pub fn net_predict_system<S>(
     config: Res<PredictionConfig>,
     producer: Res<InputProducer<S::Input>>,
     sender: Option<Res<Sender<InputEnvelope<S::Input>>>>,
+    mut stats: Option<ResMut<PredictionStats>>,
 ) where
     S: Predicted,
     S::Input: Clone,
@@ -128,6 +145,9 @@ pub fn net_predict_system<S>(
         let mut p = producer.0.lock().expect("InputProducer mutex poisoned");
         (p)()
     };
+    if let Some(stats) = stats.as_mut() {
+        stats.inputs_produced += 1;
+    }
 
     // 2) Reserve a seq, buffer the frame, advance local state.
     let seq = buffer.next_seq();
@@ -146,10 +166,15 @@ pub fn net_predict_system<S>(
         // (we don't retry individual frames -- reliable ordering is the
         // channel's job, not ours).
         if let Err(e) = sender.send(conn, envelope) {
+            if let Some(stats) = stats.as_mut() {
+                stats.input_send_failures += 1;
+            }
             tracing::warn!(
                 target: "acacia_net::prediction",
                 "input send failed: {e}"
             );
+        } else if let Some(stats) = stats.as_mut() {
+            stats.inputs_sent += 1;
         }
     }
 }
@@ -162,6 +187,7 @@ pub fn net_reconcile_system<S>(
     mut state: ResMut<PredictedState<S>>,
     mut buffer: ResMut<InputBuffer<S::Input>>,
     config: Res<PredictionConfig>,
+    mut stats: Option<ResMut<PredictionStats>>,
 ) where
     S: Predicted + crate::core::message::NetMessage,
 {
@@ -169,6 +195,9 @@ pub fn net_reconcile_system<S>(
         return;
     };
     let drained = snapshots.drain();
+    if let Some(stats) = stats.as_mut() {
+        stats.snapshots_received += drained.len() as u64;
+    }
     let Some(latest) = drained.into_iter().max_by(|a, b| {
         a.message
             .last_processed_input
@@ -182,7 +211,15 @@ pub fn net_reconcile_system<S>(
     let server_state = latest.message.state.clone();
 
     // Drop confirmed inputs (<= snap_seq).
+    let before_drop = buffer.len();
     buffer.drop_up_to(snap_seq);
+    let after_drop = buffer.len();
+    let replay_count = buffer.iter_after(snap_seq).count() as u64;
+    if let Some(stats) = stats.as_mut() {
+        stats.reconciliations += 1;
+        stats.confirmed_inputs_dropped += before_drop.saturating_sub(after_drop) as u64;
+        stats.inputs_replayed += replay_count;
+    }
 
     // Compute what our predicted state *would* be at the snapshot seq.
     // Strategy: roll our predicted state back to the server state, then
@@ -337,6 +374,9 @@ where
     if let Some(cfg) = world.get_resource_mut::<PredictionConfig>() {
         cfg.server_conn = None;
     }
+    if let Some(stats) = world.get_resource_mut::<PredictionStats>() {
+        stats.disconnect_clears += 1;
+    }
 }
 
 /// Drain the per-tick `NetInbox<InputEnvelope<I>>` on the server. Each
@@ -360,6 +400,9 @@ where
         .drain();
     if incoming.is_empty() {
         return;
+    }
+    if let Some(stats) = world.get_resource_mut::<PredictionStats>() {
+        stats.server_inputs_received += incoming.len() as u64;
     }
     // Insert a default handler resource if the user did not provide one,
     // so unconfigured servers don't silently drop inputs without a hook.
@@ -388,10 +431,10 @@ mod tests {
     //!
     //! Three properties are verified:
     //!
-    //! 1. **Deterministic rollback**: given identical inputs, re-applying
+    //! 1. **Deterministic reconciliation**: given identical inputs, re-applying
     //!    from server state at seq N yields the same predicted state as
     //!    the original forward simulation through seq N+k.
-    //! 2. **Mismatch rollback**: a snapshot with a different server state
+    //! 2. **Mismatch reconciliation**: a snapshot with a different server state
     //!    snaps the predicted state and re-applies buffered inputs > N.
     //! 3. **Empty buffer**: a snapshot arriving with no buffered inputs
     //!    does not panic and snaps state to the server's view.
@@ -471,6 +514,7 @@ mod tests {
         let mut app = App::new();
         app.add_resource(PredictedState::<PlayerState>::new(initial));
         app.add_resource(InputBuffer::<PlayerInput>::with_capacity(64));
+        app.add_resource(PredictionStats::default());
         let mut config = PredictionConfig::new();
         config.fixed_dt = 1.0 / 50.0;
         app.add_resource(config);
@@ -516,10 +560,10 @@ mod tests {
         app.update();
     }
 
-    // ---- Test 1: deterministic rollback -------------------------------
+    // ---- Test 1: deterministic reconciliation -------------------------
 
     #[test]
-    fn deterministic_rollback_property() {
+    fn deterministic_reconciliation_property() {
         // Forward-simulate 10 ticks with a known input sequence.
         let inputs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -592,9 +636,15 @@ mod tests {
             5,
             "confirmed inputs should be dropped"
         );
+        let stats = app.world.resource::<PredictionStats>();
+        assert_eq!(stats.inputs_produced, 10);
+        assert_eq!(stats.snapshots_received, 1);
+        assert_eq!(stats.reconciliations, 1);
+        assert_eq!(stats.confirmed_inputs_dropped, 5);
+        assert_eq!(stats.inputs_replayed, 5);
     }
 
-    // ---- Test 2: mismatch rollback ------------------------------------
+    // ---- Test 2: mismatch reconciliation ------------------------------
 
     #[test]
     fn mismatch_triggers_snap_and_reapply() {

@@ -93,15 +93,15 @@ pub use crate::core::auth::{AuthHandler, AuthResult, ClientData, RejectReason};
 pub use crate::core::channel::ChannelKind;
 pub use crate::core::error::{DisconnectReason, NetError};
 pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
-pub use crate::core::net::{ConnectionId, Net, NetEvent};
+pub use crate::core::net::{ConnectionId, Net, NetEvent, NetStats};
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
 
 #[cfg(feature = "authority")]
 pub use crate::authority::{
     AuthorityPlugin, Health, NetworkAuthorityScope, NetworkOwner, NetworkValidator,
-    ValidationBaseline, ValidationCtx, ValidationOutcome, ValidatorRegistry, Velocity,
-    ViolationKind, NET_VALIDATE_SET,
+    ValidationBaseline, ValidationCtx, ValidationOutcome, ValidationStats, ValidatorRegistry,
+    Velocity, ViolationKind, NET_VALIDATE_SET,
 };
 
 #[cfg(feature = "tap")]
@@ -144,6 +144,13 @@ pub use crate::interpolation::{
 #[cfg(feature = "replication")]
 pub use crate::replication::{AppliedMessage, ReplicationApplied};
 
+#[cfg(feature = "prediction")]
+pub use crate::prediction::{
+    InputBuffer, InputEnvelope, InputFrame, InputProducer, InputSeq, Predicted, PredictedState,
+    PredictionConfig, PredictionPlugin, PredictionStats, ServerInputHandler,
+    ServerPredictionPlugin, ServerSnapshot,
+};
+
 // W6: prediction <-> replication bridge.
 #[cfg(all(feature = "prediction", feature = "replication"))]
 pub use crate::prediction::{
@@ -155,14 +162,15 @@ pub use crate::prediction::{
 // Plugin composition helper
 // ---------------------------------------------------------------------------
 
-/// Canonical-order plugin group. Adds the six W4-W5 plugins to an `App` in
-/// the order documented at the crate root, side-stepping the
-/// exclusive-systems-bypass-set-ordering limitation in `acacia-ecs`.
+/// Canonical networking plugin group. Adds the feature-gated modules to an
+/// `App` and lets their named system-set ordering edges define the runtime
+/// order.
 ///
 /// W6 INTEGRATION NOTE: this group is the canonical entry point for users
-/// who want all modules wired correctly. Order matters because exclusive
-/// systems run in plugin-add insertion order (see crate root TODO). The
-/// canonical order is:
+/// who want all modules wired correctly. The add order below mirrors the
+/// conceptual data flow, but correctness comes from each module's
+/// `configure_set_order` calls rather than relying on insertion order. The
+/// conceptual order is:
 ///
 /// ```text
 ///   1. NetPlugin                  // net_drain (EarlyUpdate), net_flush (LateUpdate)
@@ -175,7 +183,7 @@ pub use crate::prediction::{
 ///   6. RpcPlugin           (opt)  // rpc dispatch (Update) -- after net_drain
 /// ```
 ///
-/// Within `LateUpdate`, this yields: `net_validate -> net_interest ->
+/// Within `LateUpdate`, set ordering yields: `net_validate -> net_interest ->
 /// net_sync -> net_flush` (server) or `net_send_acks -> net_flush`
 /// (client). Within `Update`: `net_apply_client -> net_interp_ingest ->
 /// net_interp_apply -> rpc_dispatch`.
@@ -223,11 +231,9 @@ impl acacia_app::PluginGroup for AllPlugins {
         //    marker sets and the Net resource.
         app.add_plugin(self.net);
 
-        // 2-4. Authority -> Interest -> Replication. This is the
-        // ordering the spec requires for the LateUpdate pipeline:
-        // validate -> interest filter -> sync. Plugin-add order
-        // determines exclusive-system insertion order, which is what
-        // `acacia-ecs` honors today (see TODO at crate root).
+        // 2-4. Authority -> Interest -> Replication. Each plugin also
+        // declares named set-ordering edges for the LateUpdate pipeline:
+        // validate -> interest filter -> sync.
         #[cfg(feature = "authority")]
         if let Some(p) = self.authority {
             app.add_plugin(p);

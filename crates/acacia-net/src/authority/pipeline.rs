@@ -25,7 +25,9 @@ use acacia_ecs::{Phase, World};
 use crate::authority::baseline::ValidationBaseline;
 use crate::authority::defaults::register_default_validators;
 use crate::authority::owner::{NetworkAuthorityScope, NetworkOwner};
-use crate::authority::validator::{ValidatorContext, ValidatorRegistry};
+use crate::authority::validator::{
+    ValidationRunResult, ValidationStats, ValidatorContext, ValidatorRegistry,
+};
 use crate::core::net::ConnectionId;
 
 /// Named system set inside `LateUpdate` for the validation pipeline.
@@ -118,6 +120,9 @@ impl Plugin for AuthorityPlugin {
         }
         if app.world.get_resource::<ValidationBaseline>().is_none() {
             app.add_resource(ValidationBaseline::new());
+        }
+        if app.world.get_resource::<ValidationStats>().is_none() {
+            app.add_resource(ValidationStats::default());
         }
 
         // Component registrations. Without these, `World::iter_component_by_id`
@@ -214,6 +219,11 @@ fn net_validate_marker(_: acacia_ecs::ResMut<ValidatorRegistry>) {}
 /// delegates here; tests using [`AuthorityPlugin::without_system`] can
 /// call this directly via [`run_validation_once`].
 fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32, max_health: f32) {
+    let mut pass_stats = ValidationStats {
+        passes: 1,
+        ..ValidationStats::default()
+    };
+
     // Step 1: collect (entity, owner) tuples up front. We cannot iterate
     // components AND mutate them in the same borrow, so we snapshot
     // entity identity into a buffer.
@@ -226,7 +236,9 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
         let owner: &NetworkOwner = unsafe { &*(ptr as *const NetworkOwner) };
         owned.push((entity, owner.0));
     }
+    pass_stats.owned_entities_seen = owned.len() as u64;
     if owned.is_empty() {
+        merge_validation_stats(world, pass_stats);
         return;
     }
 
@@ -249,6 +261,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
             .collect::<Vec<_>>()
     };
     if runners.is_empty() {
+        merge_validation_stats(world, pass_stats);
         return;
     }
 
@@ -275,10 +288,31 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
             baseline: &baseline,
         };
         for (_cid, runner) in runners.iter() {
-            runner(world, entity, &ctx);
+            pass_stats.validator_invocations += 1;
+            match runner(world, entity, &ctx) {
+                ValidationRunResult::MissingComponent => pass_stats.missing_components += 1,
+                ValidationRunResult::SeededBaseline => pass_stats.baselines_seeded += 1,
+                ValidationRunResult::Accepted => pass_stats.accepted += 1,
+                ValidationRunResult::Clamped => pass_stats.clamped += 1,
+                ValidationRunResult::Rejected => pass_stats.rejected += 1,
+            }
         }
     }
     world.resources_mut().insert(baseline);
+    merge_validation_stats(world, pass_stats);
+}
+
+fn merge_validation_stats(world: &mut World, delta: ValidationStats) {
+    if let Some(stats) = world.get_resource_mut::<ValidationStats>() {
+        stats.passes += delta.passes;
+        stats.owned_entities_seen += delta.owned_entities_seen;
+        stats.validator_invocations += delta.validator_invocations;
+        stats.missing_components += delta.missing_components;
+        stats.baselines_seeded += delta.baselines_seeded;
+        stats.accepted += delta.accepted;
+        stats.clamped += delta.clamped;
+        stats.rejected += delta.rejected;
+    }
 }
 
 /// Convenience helper for tests using `AuthorityPlugin::without_system`.
@@ -295,7 +329,7 @@ pub fn run_validation_once(world: &mut World, dt: f32) {
 mod tests {
     use super::*;
     use crate::authority::components::{Health, Velocity};
-    use crate::authority::validator::ValidatorRegistry;
+    use crate::authority::validator::{ValidationStats, ValidatorRegistry};
     use crate::core::net::ConnectionId;
     use acacia_ecs::{LocalTransform3D, World};
     use glam::Vec3;
@@ -312,6 +346,7 @@ mod tests {
             r
         });
         w.insert_resource(ValidationBaseline::new());
+        w.insert_resource(ValidationStats::default());
         w
     }
 
@@ -339,6 +374,8 @@ mod tests {
         let bl = w.resource::<ValidationBaseline>();
         let stored = bl.get_typed::<LocalTransform3D>(e).expect("baseline set");
         assert_eq!(stored.position, Vec3::ZERO);
+        let stats = w.resource::<ValidationStats>();
+        assert_eq!(stats.baselines_seeded, 1);
     }
 
     #[test]
@@ -360,6 +397,8 @@ mod tests {
         // Validator rejects -> position restored to baseline (ZERO).
         let after = w.get_component::<LocalTransform3D>(e).expect("present");
         assert_eq!(after.position, Vec3::ZERO);
+        let stats = w.resource::<ValidationStats>();
+        assert_eq!(stats.rejected, 1);
     }
 
     #[test]
@@ -378,5 +417,7 @@ mod tests {
         let after = w.get_component::<Health>(e).expect("present");
         assert_eq!(after.current, 0.0);
         assert_eq!(after.max, 100.0);
+        let stats = w.resource::<ValidationStats>();
+        assert_eq!(stats.clamped, 1);
     }
 }

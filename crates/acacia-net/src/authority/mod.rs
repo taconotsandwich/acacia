@@ -42,5 +42,6 @@ pub use pipeline::{
     net_authority_handle_disconnect, run_validation_once, AuthorityPlugin, NET_VALIDATE_SET,
 };
 pub use validator::{
-    NetworkValidator, ValidationCtx, ValidationOutcome, ValidatorRegistry, ViolationKind,
+    NetworkValidator, ValidationCtx, ValidationOutcome, ValidationStats, ValidatorRegistry,
+    ViolationKind,
 };

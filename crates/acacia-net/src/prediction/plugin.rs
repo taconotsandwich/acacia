@@ -31,7 +31,7 @@ use crate::prediction::buffer::InputBuffer;
 use crate::prediction::predicted::Predicted;
 use crate::prediction::systems::{
     net_predict_handle_disconnect, net_predict_system, net_reconcile_system, InputEnvelope,
-    InputProducer, PredictedState, PredictionConfig,
+    InputProducer, PredictedState, PredictionConfig, PredictionStats,
 };
 
 /// Spec-compliant prediction plugin.
@@ -141,6 +141,7 @@ where
         config.fixed_dt = self.fixed_dt;
         app.add_resource(config);
         app.add_resource(InputProducer::<S::Input>(self.producer.clone()));
+        app.add_resource(PredictionStats::default());
 
         // Systems.
         // FixedUpdate: prediction. Set name "net_predict".
