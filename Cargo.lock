@@ -996,6 +996,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-render",
+ "acacia-sprite",
  "acacia-ui-layout",
  "acacia-ui-text",
  "bytemuck",

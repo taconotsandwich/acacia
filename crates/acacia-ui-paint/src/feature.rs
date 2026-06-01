@@ -1,10 +1,12 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_core::ComponentTypeId;
 use acacia_ecs::World;
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 use acacia_render::{Camera3D, CurrentRenderCamera};
-use glam::Mat4;
+use acacia_sprite::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
+use glam::{Mat4, Quat, Vec3};
 
 use crate::batch::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
@@ -127,16 +129,11 @@ fn render_ui_entries(
     }
 }
 
-fn world_canvas_matrix(
-    entry: &UiCanvasDrawEntry,
-    canvas_transform: &GlobalTransform3D,
-    camera: &Camera3D,
-    camera_transform: &GlobalTransform3D,
-) -> [f32; 16] {
+fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
     let pixels_per_unit = entry.pixels_per_unit.max(0.0001);
     let world_width = entry.world_size[0].max(0.0001);
     let world_height = entry.world_size[1].max(0.0001);
-    let local_from_pixels = Mat4::from_cols_array(&[
+    Mat4::from_cols_array(&[
         1.0 / pixels_per_unit,
         0.0,
         0.0,
@@ -153,7 +150,15 @@ fn world_canvas_matrix(
         world_height * 0.5,
         0.0,
         1.0,
-    ]);
+    ])
+}
+
+fn world_canvas_3d_matrix(
+    entry: &UiCanvasDrawEntry,
+    canvas_transform: &GlobalTransform3D,
+    camera: &Camera3D,
+    camera_transform: &GlobalTransform3D,
+) -> [f32; 16] {
     let rotation = if entry.face_camera {
         camera_transform.rotation
     } else {
@@ -165,7 +170,57 @@ fn world_canvas_matrix(
         canvas_transform.position,
     );
     let view_projection = camera.projection_matrix() * camera.view_matrix(camera_transform);
-    (view_projection * canvas_world * local_from_pixels).to_cols_array()
+    (view_projection * canvas_world * local_from_canvas_pixels(entry)).to_cols_array()
+}
+
+fn active_camera2d(world: &World) -> Option<(Camera2D, GlobalTransform2D)> {
+    let camera_tid = ComponentTypeId::of::<Camera2D>();
+    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
+    let mut active: Option<(Camera2D, GlobalTransform2D)> = None;
+
+    for table in world.archetypes().tables_iter() {
+        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(camera) = world.get_component::<Camera2D>(entity).copied() else {
+                continue;
+            };
+            let Some(transform) = world.get_component::<GlobalTransform2D>(entity).copied() else {
+                continue;
+            };
+            if active
+                .as_ref()
+                .map(|(current, _)| camera.priority > current.priority)
+                .unwrap_or(true)
+            {
+                active = Some((camera, transform));
+            }
+        }
+    }
+
+    active
+}
+
+fn world_canvas_2d_matrix(
+    entry: &UiCanvasDrawEntry,
+    canvas_transform: &GlobalTransform2D,
+    camera: &Camera2D,
+    camera_transform: &GlobalTransform2D,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> [f32; 16] {
+    let canvas_world = Mat4::from_scale_rotation_translation(
+        Vec3::new(canvas_transform.scale.x, canvas_transform.scale.y, 1.0),
+        Quat::from_rotation_z(canvas_transform.rotation),
+        Vec3::new(
+            canvas_transform.position.x,
+            canvas_transform.position.y,
+            0.0,
+        ),
+    );
+    let view_projection = build_view_projection(camera, camera_transform.position, screen, ppu);
+    (view_projection * canvas_world * local_from_canvas_pixels(entry)).to_cols_array()
 }
 
 pub struct UiOverlayFeature;
@@ -367,20 +422,26 @@ impl RenderFeature for UiWorldSpaceFeature {
                 if world_list.entries.is_empty() {
                     return;
                 }
-                let Some(current_camera) = world.get_resource::<CurrentRenderCamera>() else {
+                let camera3d_context = world
+                    .get_resource::<CurrentRenderCamera>()
+                    .and_then(|current| current.entity)
+                    .and_then(|camera_entity| {
+                        let camera = world.get_component::<Camera3D>(camera_entity)?;
+                        let transform = world.get_component::<GlobalTransform3D>(camera_entity)?;
+                        Some((camera, transform))
+                    });
+                let camera2d_context = active_camera2d(world);
+                if camera3d_context.is_none() && camera2d_context.is_none() {
                     return;
-                };
-                let Some(camera_entity) = current_camera.entity else {
-                    return;
-                };
-                let Some(camera) = world.get_component::<Camera3D>(camera_entity) else {
-                    return;
-                };
-                let Some(camera_transform) =
-                    world.get_component::<GlobalTransform3D>(camera_entity)
-                else {
-                    return;
-                };
+                }
+                let screen = world
+                    .get_resource::<ScreenSize>()
+                    .copied()
+                    .unwrap_or_default();
+                let ppu = world
+                    .get_resource::<PixelsPerUnit>()
+                    .copied()
+                    .unwrap_or_default();
 
                 let queue = res.gpu.queue();
                 let pass = ctx.wgpu_pass();
@@ -388,13 +449,36 @@ impl RenderFeature for UiWorldSpaceFeature {
                     if entry.batch_count == 0 {
                         continue;
                     }
-                    let Some(canvas_transform) =
-                        world.get_component::<GlobalTransform3D>(entry.entity)
-                    else {
+                    let matrix = if let Some((camera, camera_transform)) = camera3d_context {
+                        world.get_component::<GlobalTransform3D>(entry.entity).map(
+                            |canvas_transform| {
+                                world_canvas_3d_matrix(
+                                    entry,
+                                    canvas_transform,
+                                    camera,
+                                    camera_transform,
+                                )
+                            },
+                        )
+                    } else {
+                        None
+                    }
+                    .or_else(|| {
+                        let (camera, camera_transform) = camera2d_context?;
+                        let canvas_transform =
+                            world.get_component::<GlobalTransform2D>(entry.entity)?;
+                        Some(world_canvas_2d_matrix(
+                            entry,
+                            canvas_transform,
+                            &camera,
+                            &camera_transform,
+                            &screen,
+                            &ppu,
+                        ))
+                    });
+                    let Some(matrix) = matrix else {
                         continue;
                     };
-                    let matrix =
-                        world_canvas_matrix(entry, canvas_transform, camera, camera_transform);
                     let view_index = entry_index + 1;
                     gpu_buffers.upload_view_matrix_at(queue, view_index, &matrix);
                     let start = entry.batch_start.min(draw_list.batches.len());

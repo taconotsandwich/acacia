@@ -19,12 +19,11 @@ public enum RenderMode : byte
 /// A UICanvas component attached to an entity. Controls the render mode
 /// and sort order for an in-world or screen-space UI document.
 /// </summary>
-public sealed class UICanvas : Component3D
+public sealed class UICanvas : Component
 {
     internal UICanvas(EntityRef entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
     }
 
     /// <summary>
