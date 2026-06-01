@@ -49,7 +49,7 @@ params = [
     { name = "out_index", type = "*mut u32" },
     { name = "out_generation", type = "*mut u32" },
 ]
-doc = "Create a position tween from the entity's current LocalTransform.position to (to_x, to_y, to_z)."
+doc = "Create a position tween from the entity's current LocalTransform3D.position to (to_x, to_y, to_z)."
 
 [[functions]]
 name = "acacia_tween_create_rotation"
@@ -78,7 +78,7 @@ params = [
     { name = "out_index", type = "*mut u32" },
     { name = "out_generation", type = "*mut u32" },
 ]
-doc = "Create a non-uniform scale tween from the entity's current LocalTransform.scale to (to_x, to_y, to_z)."
+doc = "Create a non-uniform scale tween from the entity's current LocalTransform3D.scale to (to_x, to_y, to_z)."
 
 [[functions]]
 name = "acacia_tween_create_uniform_scale"
@@ -90,7 +90,7 @@ params = [
     { name = "out_index", type = "*mut u32" },
     { name = "out_generation", type = "*mut u32" },
 ]
-doc = "Create a uniform scale tween broadcast to every component of LocalTransform.scale."
+doc = "Create a uniform scale tween broadcast to every component of LocalTransform3D.scale."
 
 [[functions]]
 name = "acacia_tween_create_float"

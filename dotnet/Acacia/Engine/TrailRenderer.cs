@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 /// Renders a fading trail behind a moving entity. Trail points are automatically
 /// recorded as the entity moves and evicted after a configurable lifetime.
 /// </summary>
-public sealed class TrailRenderer : Renderer
+public sealed class TrailRenderer : Renderer3D
 {
     internal TrailRenderer(EntityRef entity) : base(entity) { }
 

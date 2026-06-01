@@ -1,5 +1,5 @@
 use acacia_app::{App, Plugin};
-use acacia_ecs::transform::GlobalTransform;
+use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
@@ -38,7 +38,7 @@ impl Plugin for AnimationPlugin {
         app.world.register_component::<PoseOutput>("PoseOutput");
         app.world.register_component::<SkinningData>("SkinningData");
         app.world
-            .register_component::<GlobalTransform>("GlobalTransform");
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
         app.world
             .register_component::<RootMotionDelta>("RootMotionDelta");
         let socket_type = app
@@ -48,7 +48,7 @@ impl Plugin for AnimationPlugin {
             info.add_required::<RootMotionDelta>("RootMotionDelta", RemovalPolicy::Prevent);
         }
         if let Some(info) = app.world.component_registry_mut().get_mut(socket_type) {
-            info.add_required::<GlobalTransform>("GlobalTransform", RemovalPolicy::Prevent);
+            info.add_required::<GlobalTransform3D>("GlobalTransform3D", RemovalPolicy::Prevent);
         }
         app.world.component_registry_mut().rebuild_required_by();
         app.world.register_component::<MorphWeights>("MorphWeights");
@@ -232,7 +232,7 @@ impl Plugin for AnimationPlugin {
 mod tests {
     use acacia_app::App;
     use acacia_core::AssetId;
-    use acacia_ecs::transform::GlobalTransform;
+    use acacia_ecs::transform3d::GlobalTransform3D;
     use acacia_node::NodePlugin;
     use glam::{Quat, Vec3};
 
@@ -286,7 +286,7 @@ mod tests {
 
         assert!(app
             .world
-            .get_component::<GlobalTransform>(socket_entity)
+            .get_component::<GlobalTransform3D>(socket_entity)
             .is_some());
     }
 }

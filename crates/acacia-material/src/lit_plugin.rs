@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform, Phase};
+use acacia_ecs::{GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_render::light::{DirectionalLight, PointLight, SpotLight};
 use glam::Vec3;
@@ -27,9 +27,9 @@ impl Plugin for LitPlugin {
 /// Runs in PreRender. Queries all enabled lights, packs them into GpuLight
 /// array, and uploads to the light buffer resource.
 pub fn prepare_lights(
-    dir_lights: Query<'_, (&DirectionalLight, &GlobalTransform)>,
-    point_lights: Query<'_, (&PointLight, &GlobalTransform)>,
-    spot_lights: Query<'_, (&SpotLight, &GlobalTransform)>,
+    dir_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D)>,
+    point_lights: Query<'_, (&PointLight, &GlobalTransform3D)>,
+    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D)>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     light_buf: Option<ResMut<LightBuffer>>,
@@ -117,7 +117,7 @@ mod tests {
             intensity: 2.0,
             enabled: true,
         };
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -142,7 +142,7 @@ mod tests {
             range: 20.0,
             enabled: true,
         };
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             position: Vec3::new(5.0, 10.0, 15.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

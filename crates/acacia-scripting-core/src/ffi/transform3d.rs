@@ -1,21 +1,21 @@
-use acacia_ecs::transform::{GlobalTransform, LocalTransform};
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 
 use crate::error_buffer::set_last_error;
 use crate::ffi::{access, world_ptr::with_world};
 use crate::status::StatusCode;
-use crate::types::{FfiEntity, FfiQuat, FfiTransform, FfiVec3};
+use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
 
-/// Copy the entity's `LocalTransform` into `out`.
+/// Copy the entity's `LocalTransform3D` into `out`.
 ///
 /// # Safety
 ///
-/// `out` must point to a valid, writable `FfiTransform`. Must not be null.
+/// `out` must point to a valid, writable `FfiTransform3D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_entity_get_transform(
+pub unsafe extern "C" fn acacia_entity_get_transform_3d(
     entity: FfiEntity,
-    out: *mut FfiTransform,
+    out: *mut FfiTransform3D,
 ) -> StatusCode {
-    tracing::trace!("acacia_entity_get_transform called entity={:?}", entity);
+    tracing::trace!("acacia_entity_get_transform_3d called entity={:?}", entity);
     if out.is_null() {
         set_last_error("null output pointer");
         return StatusCode::InvalidArgument;
@@ -27,7 +27,7 @@ pub unsafe extern "C" fn acacia_entity_get_transform(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<LocalTransform>(e) {
+        match world.get_component::<LocalTransform3D>(e) {
             Some(lt) => {
                 let mut lt = *lt;
                 // Read-through overlay: during deferred dispatch, return this
@@ -46,11 +46,11 @@ pub unsafe extern "C" fn acacia_entity_get_transform(
                         }
                     }
                 }
-                unsafe { *out = FfiTransform::from(lt) };
+                unsafe { *out = FfiTransform3D::from(lt) };
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no LocalTransform");
+                set_last_error("entity has no LocalTransform3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -63,18 +63,18 @@ pub unsafe extern "C" fn acacia_entity_get_transform(
     }
 }
 
-/// Overwrite the entity's `LocalTransform` with the value at `transform`.
-/// If the entity does not have a `LocalTransform`, one is added.
+/// Overwrite the entity's `LocalTransform3D` with the value at `transform`.
+/// If the entity does not have a `LocalTransform3D`, one is added.
 ///
 /// # Safety
 ///
-/// `transform` must point to a valid, readable `FfiTransform`. Must not be null.
+/// `transform` must point to a valid, readable `FfiTransform3D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_entity_set_transform(
+pub unsafe extern "C" fn acacia_entity_set_transform_3d(
     entity: FfiEntity,
-    transform: *const FfiTransform,
+    transform: *const FfiTransform3D,
 ) -> StatusCode {
-    tracing::trace!("acacia_entity_set_transform called entity={:?}", entity);
+    tracing::trace!("acacia_entity_set_transform_3d called entity={:?}", entity);
     if transform.is_null() {
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform(
 
     let e = acacia_core::Entity::from(entity);
     let ffi_t = unsafe { *transform };
-    match access::insert_component(e, LocalTransform::from(ffi_t)) {
+    match access::insert_component(e, LocalTransform3D::from(ffi_t)) {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
             set_last_error("entity is not alive");
@@ -107,17 +107,17 @@ pub unsafe extern "C" fn acacia_entity_set_transform(
     }
 }
 
-/// Copy the entity's position (from its `LocalTransform`) into `out`.
+/// Copy the entity's position (from its `LocalTransform3D`) into `out`.
 ///
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_entity_get_position(
+pub unsafe extern "C" fn acacia_entity_get_position_3d(
     entity: FfiEntity,
     out: *mut FfiVec3,
 ) -> StatusCode {
-    tracing::trace!("acacia_entity_get_position called entity={:?}", entity);
+    tracing::trace!("acacia_entity_get_position_3d called entity={:?}", entity);
     if out.is_null() {
         set_last_error("null output pointer");
         return StatusCode::InvalidArgument;
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_entity_get_position(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<LocalTransform>(e) {
+        match world.get_component::<LocalTransform3D>(e) {
             Some(lt) => {
                 let mut position = lt.position;
                 // Read-through overlay: return this script's own pending
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn acacia_entity_get_position(
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no LocalTransform");
+                set_last_error("entity has no LocalTransform3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -158,18 +158,18 @@ pub unsafe extern "C" fn acacia_entity_get_position(
     }
 }
 
-/// Set only the position field of the entity's `LocalTransform`.
-/// The entity must already have a `LocalTransform` component.
+/// Set only the position field of the entity's `LocalTransform3D`.
+/// The entity must already have a `LocalTransform3D` component.
 ///
 /// # Safety
 ///
 /// `position` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_entity_set_position(
+pub unsafe extern "C" fn acacia_entity_set_position_3d(
     entity: FfiEntity,
     position: *const FfiVec3,
 ) -> StatusCode {
-    tracing::trace!("acacia_entity_set_position called entity={:?}", entity);
+    tracing::trace!("acacia_entity_set_position_3d called entity={:?}", entity);
     if position.is_null() {
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
@@ -188,7 +188,7 @@ pub unsafe extern "C" fn acacia_entity_set_position(
 
     let e = acacia_core::Entity::from(entity);
     let pos: glam::Vec3 = unsafe { (*position).into() };
-    match access::write_component::<LocalTransform, _>(e, |lt| {
+    match access::write_component::<LocalTransform3D, _>(e, |lt| {
         lt.position = pos;
     }) {
         Ok(()) => StatusCode::Ok,
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn acacia_entity_set_position(
             StatusCode::EntityDead
         }
         Err(StatusCode::ComponentNotFound) => {
-            set_last_error("entity has no LocalTransform");
+            set_last_error("entity has no LocalTransform3D");
             StatusCode::ComponentNotFound
         }
         Err(StatusCode::InternalError) => {
@@ -208,15 +208,15 @@ pub unsafe extern "C" fn acacia_entity_set_position(
     }
 }
 
-/// Copy the entity's `GlobalTransform` into `out`.
+/// Copy the entity's `GlobalTransform3D` into `out`.
 ///
 /// # Safety
 ///
-/// `out` must point to a valid, writable `FfiTransform`. Must not be null.
+/// `out` must point to a valid, writable `FfiTransform3D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_entity_get_global_transform(
+pub unsafe extern "C" fn acacia_entity_get_global_transform_3d(
     entity: FfiEntity,
-    out: *mut FfiTransform,
+    out: *mut FfiTransform3D,
 ) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -228,10 +228,10 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<GlobalTransform>(e) {
+        match world.get_component::<GlobalTransform3D>(e) {
             Some(gt) => {
                 unsafe {
-                    *out = FfiTransform {
+                    *out = FfiTransform3D {
                         position: FfiVec3::from(gt.position),
                         rotation: FfiQuat::from(gt.rotation),
                         scale: FfiVec3::from(gt.scale),
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform(
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no GlobalTransform");
+                set_last_error("entity has no GlobalTransform3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -253,13 +253,13 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform(
     }
 }
 
-/// Copy the entity's world-space position (from its `GlobalTransform`) into `out`.
+/// Copy the entity's world-space position (from its `GlobalTransform3D`) into `out`.
 ///
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_entity_get_global_position(
+pub unsafe extern "C" fn acacia_entity_get_global_position_3d(
     entity: FfiEntity,
     out: *mut FfiVec3,
 ) -> StatusCode {
@@ -273,13 +273,13 @@ pub unsafe extern "C" fn acacia_entity_get_global_position(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<GlobalTransform>(e) {
+        match world.get_component::<GlobalTransform3D>(e) {
             Some(gt) => {
                 unsafe { *out = FfiVec3::from(gt.position) };
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no GlobalTransform");
+                set_last_error("entity has no GlobalTransform3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -292,13 +292,13 @@ pub unsafe extern "C" fn acacia_entity_get_global_position(
     }
 }
 
-/// Copy the entity's world-space rotation (from its `GlobalTransform`) into `out`.
+/// Copy the entity's world-space rotation (from its `GlobalTransform3D`) into `out`.
 ///
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiQuat`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_entity_get_global_rotation(
+pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d(
     entity: FfiEntity,
     out: *mut FfiQuat,
 ) -> StatusCode {
@@ -312,13 +312,13 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<GlobalTransform>(e) {
+        match world.get_component::<GlobalTransform3D>(e) {
             Some(gt) => {
                 unsafe { *out = FfiQuat::from(gt.rotation) };
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no GlobalTransform");
+                set_last_error("entity has no GlobalTransform3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -342,7 +342,7 @@ mod tests {
     use glam::{Quat, Vec3};
 
     /// Reset all thread-local dispatch state and build a world with a single
-    /// entity that owns an identity `LocalTransform`.
+    /// entity that owns an identity `LocalTransform3D`.
     fn setup() -> (World, FfiEntity) {
         clear_world_ptr();
         exit_deferred();
@@ -350,11 +350,11 @@ mod tests {
         end_script_overlay();
 
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
         let entity = world.spawn();
         world.add_component(
             entity,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(0.0, 0.0, 0.0),
                 rotation: Quat::from_rotation_z(1.0),
                 scale: Vec3::new(2.0, 3.0, 4.0),
@@ -369,13 +369,13 @@ mod tests {
             y: f32::NAN,
             z: f32::NAN,
         };
-        let status = unsafe { acacia_entity_get_position(entity, &mut out) };
+        let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
         assert_eq!(status, StatusCode::Ok);
         out
     }
 
-    fn get_transform(entity: FfiEntity) -> FfiTransform {
-        let mut out = FfiTransform {
+    fn get_transform(entity: FfiEntity) -> FfiTransform3D {
+        let mut out = FfiTransform3D {
             position: FfiVec3 {
                 x: f32::NAN,
                 y: f32::NAN,
@@ -393,14 +393,14 @@ mod tests {
                 z: f32::NAN,
             },
         };
-        let status = unsafe { acacia_entity_get_transform(entity, &mut out) };
+        let status = unsafe { acacia_entity_get_transform_3d(entity, &mut out) };
         assert_eq!(status, StatusCode::Ok);
         out
     }
 
     fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
         let pos = FfiVec3 { x, y, z };
-        let status = unsafe { acacia_entity_set_position(entity, &pos) };
+        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -427,7 +427,7 @@ mod tests {
 
         // The live world is still untouched (write was only deferred + overlaid).
         let live = world
-            .get_component::<LocalTransform>(acacia_core::Entity::from(entity))
+            .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
             .unwrap();
         assert_eq!(live.position, Vec3::ZERO, "live world must not be mutated");
 
@@ -561,7 +561,7 @@ mod tests {
             crate::script_commands::overlay_get(e).is_none(),
             "overlay must be cleared after the script scope"
         );
-        let before = world.get_component::<LocalTransform>(e).unwrap();
+        let before = world.get_component::<LocalTransform3D>(e).unwrap();
         assert_eq!(
             before.position,
             Vec3::ZERO,
@@ -575,7 +575,7 @@ mod tests {
         // Phase-boundary flush applies the buffered write to the live world.
         crate::script_commands::flush_core_commands(&mut world);
 
-        let after = world.get_component::<LocalTransform>(e).unwrap();
+        let after = world.get_component::<LocalTransform3D>(e).unwrap();
         assert_eq!(
             after.position,
             Vec3::new(5.0, 6.0, 7.0),
@@ -605,11 +605,11 @@ mod tests {
             end_script_overlay();
 
             let mut world = World::new();
-            world.register_component::<LocalTransform>("LocalTransform");
+            world.register_component::<LocalTransform3D>("LocalTransform3D");
             let a = world.spawn();
             world.add_component(
                 a,
-                LocalTransform {
+                LocalTransform3D {
                     position: Vec3::new(1.0, 0.0, 0.0),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -618,7 +618,7 @@ mod tests {
             let b = world.spawn();
             world.add_component(
                 b,
-                LocalTransform {
+                LocalTransform3D {
                     position: Vec3::new(2.0, 0.0, 0.0),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -649,7 +649,7 @@ mod tests {
 
         fn live_x(world: &World, entity: FfiEntity) -> f32 {
             world
-                .get_component::<LocalTransform>(acacia_core::Entity::from(entity))
+                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
                 .unwrap()
                 .position
                 .x
@@ -742,7 +742,7 @@ mod tests {
 
         // Live world reflects the write immediately.
         let live = world
-            .get_component::<LocalTransform>(acacia_core::Entity::from(entity))
+            .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
             .unwrap();
         assert_eq!(live.position, Vec3::new(3.0, 4.0, 5.0));
         // No command was buffered in the immediate path.

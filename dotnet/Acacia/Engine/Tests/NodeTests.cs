@@ -38,7 +38,7 @@ public class NodeTests
     {
         var source = new NodeId(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
         var overrides = new NodeOverrideSet()
-            .Set(source, Transform.Fields.Position, new Vector3(1f, 2f, 3f))
+            .Set(source, Transform3D.Fields.Position, new Vector3(1f, 2f, 3f))
             .Set(source, MeshFilter.Fields.Mesh, AssetRef<MeshAsset>.From(Guid.Parse("cccccccc-0000-0000-0000-000000000003")))
             .Set(source, MeshRenderer.Fields.Enabled, false)
             .Set(source, Camera.Fields.ClearColorR, Color.Red.R)

@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::{
     system::param::{Query, ResMut},
-    GlobalTransform, Resource,
+    GlobalTransform3D, Resource,
 };
 use acacia_material::SortKey;
 use glam::Vec3;
@@ -71,8 +71,8 @@ impl LineDrawLists {
 
 /// Collect line renderer mesh caches into frame-local transparent draw commands.
 pub fn line_renderer_collect_draws(
-    lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform>)>,
-    cameras: Query<'_, (&acacia_render::Camera, &GlobalTransform)>,
+    lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>)>,
+    cameras: Query<'_, (&acacia_render::Camera, &GlobalTransform3D)>,
     mut draw_lists: ResMut<'_, LineDrawLists>,
 ) {
     let camera_position = active_camera_position(cameras);
@@ -120,7 +120,7 @@ mod tests {
 
     fn rebuild_line(
         points: &[Vec3],
-        transform: Option<&GlobalTransform>,
+        transform: Option<&GlobalTransform3D>,
         camera: Vec3,
     ) -> LineRendererData {
         let mut line = LineRendererData::default();
@@ -175,19 +175,19 @@ mod tests {
     fn collect_draws_sorts_back_to_front() {
         let mut world = World::new();
         world.register_component::<LineRendererData>("LineRendererData");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<acacia_render::Camera>("Camera");
         world.insert_resource(LineDrawLists::new());
 
         let camera = world.spawn();
         world.add_component(camera, acacia_render::Camera::default());
-        world.add_component(camera, GlobalTransform::default());
+        world.add_component(camera, GlobalTransform3D::default());
 
         let near = world.spawn();
         world.add_component(near, rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::ZERO));
         world.add_component(
             near,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(0.0, 0.0, 1.0),
                 ..Default::default()
             },
@@ -197,7 +197,7 @@ mod tests {
         world.add_component(far, rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::ZERO));
         world.add_component(
             far,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(0.0, 0.0, 5.0),
                 ..Default::default()
             },

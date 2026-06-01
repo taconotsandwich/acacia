@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_ecs::{GlobalTransform, Layers, World};
+use acacia_ecs::{GlobalTransform3D, Layers, World};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
@@ -252,7 +252,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         if channel_bits == DecalChannels::NONE.bits() {
             continue;
         }
-        let Some(transform) = world.get_component::<GlobalTransform>(entity) else {
+        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
         };
         let Some(uniforms) = decal_uniforms(world, decal, transform) else {
@@ -274,7 +274,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
 fn decal_uniforms(
     world: &World,
     decal: &Decal,
-    transform: &GlobalTransform,
+    transform: &GlobalTransform3D,
 ) -> Option<DecalUniforms> {
     if !transform.scale.x.is_finite()
         || !transform.scale.y.is_finite()
@@ -536,11 +536,11 @@ mod tests {
     #[test]
     fn collect_decal_render_items_sorts_by_priority_then_entity() {
         let mut world = World::new();
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Decal>("Decal");
 
         let low = world.spawn();
-        world.add_component(low, GlobalTransform::identity());
+        world.add_component(low, GlobalTransform3D::identity());
         world.add_component(
             low,
             Decal {
@@ -552,7 +552,7 @@ mod tests {
         );
 
         let high = world.spawn();
-        world.add_component(high, GlobalTransform::identity());
+        world.add_component(high, GlobalTransform3D::identity());
         world.add_component(
             high,
             Decal {
@@ -564,7 +564,7 @@ mod tests {
         );
 
         let also_high = world.spawn();
-        world.add_component(also_high, GlobalTransform::identity());
+        world.add_component(also_high, GlobalTransform3D::identity());
         world.add_component(
             also_high,
             Decal {
@@ -594,11 +594,11 @@ mod tests {
     #[test]
     fn collect_decal_render_items_skips_empty_channels() {
         let mut world = World::new();
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Decal>("Decal");
 
         let entity = world.spawn();
-        world.add_component(entity, GlobalTransform::identity());
+        world.add_component(entity, GlobalTransform3D::identity());
         world.add_component(
             entity,
             Decal {
@@ -615,12 +615,12 @@ mod tests {
     #[test]
     fn collect_decal_render_items_filters_layer_mask() {
         let mut world = World::new();
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Layers>("Layers");
         world.register_component::<Decal>("Decal");
 
         let rejected = world.spawn();
-        world.add_component(rejected, GlobalTransform::identity());
+        world.add_component(rejected, GlobalTransform3D::identity());
         world.add_component(rejected, Layers(0b0010));
         world.add_component(
             rejected,
@@ -633,7 +633,7 @@ mod tests {
         );
 
         let accepted = world.spawn();
-        world.add_component(accepted, GlobalTransform::identity());
+        world.add_component(accepted, GlobalTransform3D::identity());
         world.add_component(accepted, Layers(0b0100));
         world.add_component(
             accepted,

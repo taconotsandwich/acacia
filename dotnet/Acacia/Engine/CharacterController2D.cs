@@ -8,12 +8,12 @@ namespace Acacia.Engine;
 /// for the 2D physics world; the queued motion is resolved by the engine
 /// during the Update phase with slide, step, and ground detection logic.
 /// </summary>
-public sealed partial class CharacterController2D : Component
+public sealed partial class CharacterController2D : Component2D
 {
     internal CharacterController2D(EntityRef entity)
     {
         Entity = entity;
-        Transform = new Transform(entity.Inner);
+        Transform2D = Transform2D.For(entity.Inner);
     }
 
     /// <summary>Queue a 2D character movement. The actual motion is resolved by the

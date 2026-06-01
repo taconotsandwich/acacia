@@ -20,9 +20,9 @@ public enum CombineMode : byte
     Multiply = 3,
 }
 
-public abstract partial class Collider : Component
+public abstract partial class Collider : Component3D
 {
-    internal Collider(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Collider(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     /// <summary>The shape type of this collider (Box, Sphere, Capsule, etc.).</summary>
     public ColliderShapeType ShapeType

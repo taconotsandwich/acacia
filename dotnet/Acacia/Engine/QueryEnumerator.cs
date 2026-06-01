@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 /// <see cref="Column2"/> as <see cref="Span{T}"/> views directly into engine
 /// memory. Must be disposed before the next world mutation.
 /// <code>
-/// using var query = Ecs.Query&lt;Transform, Rigidbody&gt;();
+/// using var query = Ecs.Query&lt;Transform3D, Rigidbody&gt;();
 /// foreach (var chunk in query) {
 ///     for (int i = 0; i &lt; chunk.Column1.Length; i++) {
 ///         ref var transform = ref chunk.Column1[i];

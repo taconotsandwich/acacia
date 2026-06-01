@@ -102,10 +102,39 @@ public abstract class AcaciaScript : Component
         _disableCts = new CancellationTokenSource();
     }
 
+    internal void BindDimensionalTransform(Entity entity)
+    {
+        if (this is AcaciaScript3D script3D)
+        {
+            if (!ComponentRegistry.TryGet<Transform3D>(entity, out var transform3D))
+                throw new InvalidOperationException(
+                    $"Script {GetType().FullName} requires Transform3D, but its node does not have one.");
+            script3D.Transform3D = transform3D!;
+        }
+
+        if (this is AcaciaScript2D script2D)
+        {
+            if (!ComponentRegistry.TryGet<Transform2D>(entity, out var transform2D))
+                throw new InvalidOperationException(
+                    $"Script {GetType().FullName} requires Transform2D, but its node does not have one.");
+            script2D.Transform2D = transform2D!;
+        }
+    }
+
     protected AcaciaScript()
     {
         _disableCts = new CancellationTokenSource();
         Events.Track(this);
         ScriptSerializer.Track(this);
     }
+}
+
+public abstract class AcaciaScript3D : AcaciaScript, IComponent3D
+{
+    public Transform3D Transform3D { get; internal set; } = null!;
+}
+
+public abstract class AcaciaScript2D : AcaciaScript, IComponent2D
+{
+    public Transform2D Transform2D { get; internal set; } = null!;
 }

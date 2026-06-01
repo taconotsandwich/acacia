@@ -706,10 +706,10 @@ pub unsafe extern "C" fn acacia_camera_world_to_screen(
                 return StatusCode::ComponentNotFound;
             }
         };
-        let gt = match world.get_component::<acacia_ecs::GlobalTransform>(e) {
+        let gt = match world.get_component::<acacia_ecs::GlobalTransform3D>(e) {
             Some(t) => *t,
             None => {
-                set_last_error("entity has no GlobalTransform");
+                set_last_error("entity has no GlobalTransform3D");
                 return StatusCode::ComponentNotFound;
             }
         };
@@ -777,10 +777,10 @@ pub unsafe extern "C" fn acacia_camera_screen_to_world(
                 return StatusCode::ComponentNotFound;
             }
         };
-        let gt = match world.get_component::<acacia_ecs::GlobalTransform>(e) {
+        let gt = match world.get_component::<acacia_ecs::GlobalTransform3D>(e) {
             Some(t) => *t,
             None => {
-                set_last_error("entity has no GlobalTransform");
+                set_last_error("entity has no GlobalTransform3D");
                 return StatusCode::ComponentNotFound;
             }
         };

@@ -123,7 +123,7 @@ mod tests {
     use crate::layers::CollisionMatrix;
     use crate::resources::debug::{DebugDrawBuffer, PhysicsDebugConfig};
     use crate::resources::{ForceBuffer, PhysicsConfig, PhysicsWorld};
-    use acacia_ecs::{GlobalTransform, LocalTransform};
+    use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 
     fn make_app() -> App {
         let mut app = App::new();
@@ -132,16 +132,16 @@ mod tests {
         app
     }
 
-    fn make_transform(pos: Vec3) -> LocalTransform {
-        LocalTransform {
+    fn make_transform(pos: Vec3) -> LocalTransform3D {
+        LocalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         }
     }
 
-    fn make_global_transform(pos: Vec3) -> GlobalTransform {
-        GlobalTransform {
+    fn make_global_transform(pos: Vec3) -> GlobalTransform3D {
+        GlobalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -295,7 +295,7 @@ mod tests {
             app.update();
         }
 
-        let transform = app.world.get::<LocalTransform>(entity).unwrap();
+        let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
         assert!(
             transform.position.y < 10.0,
             "Body should fall under gravity, y was {}",
@@ -326,7 +326,7 @@ mod tests {
             app.update();
         }
 
-        let transform = app.world.get::<LocalTransform>(entity).unwrap();
+        let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
         assert!(
             (transform.position.y - 5.0).abs() < 1e-4,
             "Static body should not move, y was {}",
@@ -356,7 +356,7 @@ mod tests {
             app.update();
         }
 
-        let transform = app.world.get::<LocalTransform>(entity).unwrap();
+        let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
         assert!(
             (transform.position.y - 5.0).abs() < 1e-4,
             "Kinematic body should not be pulled by gravity, y was {}",
@@ -440,7 +440,7 @@ mod tests {
             app.update();
         }
 
-        let transform = app.world.get::<LocalTransform>(entity).unwrap();
+        let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
         assert!(
             transform.position.x > 0.0,
             "Body should move in +X due to force, x was {}",

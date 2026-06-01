@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>Renders a single camera-facing quad from the owning node transform.</summary>
-public sealed partial class BillboardRenderer : Renderer
+public sealed partial class BillboardRenderer : Renderer3D
 {
     internal BillboardRenderer(EntityRef entity) : base(entity) { }
 

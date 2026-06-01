@@ -18,24 +18,15 @@ public enum Interpolation2D : byte
 /// 2D rigid body component. Wraps the native <c>Rigidbody2D</c> backed by rapier2d.
 /// Mirrors <see cref="Rigidbody"/> for the 2D physics world.
 /// </summary>
-public sealed partial class Rigidbody2D : Component
+public sealed partial class Rigidbody2D : Component2D
 {
-    internal Rigidbody2D(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Rigidbody2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
-    /// <summary>
-    /// Wrap an entity's Rigidbody2D for FFI access. The wrapper itself is
-    /// always valid; reading or writing its properties will only succeed if
-    /// the underlying entity actually carries a <c>Rigidbody2D</c> component
-    /// (declare it in the scene file or insert it via the editor).
-    /// </summary>
-    /// <remarks>
-    /// 2D physics components aren't yet exposed through <see cref="Component.Get{T}"/>
-    /// / <see cref="Component.Require{T}"/> (those go through the auto-generated
-    /// <c>ManagedComponentKind</c> table, which currently only covers 3D
-    /// components). Use this helper from a script when you know a node has a
-    /// <c>Rigidbody2D</c> attached.
-    /// </remarks>
-    public static Rigidbody2D Of(EntityRef entity) => new(entity);
+    /// <summary>Return the entity's native Rigidbody2D wrapper, throwing if absent.</summary>
+    public static Rigidbody2D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Rigidbody2D>(entity.Inner, out var rigidbody)
+            ? rigidbody!
+            : throw new InvalidOperationException("Entity does not have a Rigidbody2D component.");
 
     /// <summary>Gravity scale applied to this body. <c>0</c> disables gravity for this body.</summary>
     [Range(0f, 10f)]

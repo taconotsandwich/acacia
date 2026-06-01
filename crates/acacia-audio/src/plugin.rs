@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use acacia_app::{App, Plugin};
 use acacia_core::Entity;
-use acacia_ecs::{Added, GlobalTransform, Phase, Query, Res, ResMut, With};
+use acacia_ecs::{Added, GlobalTransform3D, Phase, Query, Res, ResMut, With};
 use acacia_loader::server::AssetServer;
 
 use crate::command::AudioCommand;
@@ -259,7 +259,7 @@ fn audio_command_drain() {}
 /// system is a no-op. When multiple listeners are present, the first found is
 /// used (matching the spec).
 fn audio_listener_sync(
-    listeners: Query<'_, (&'static AudioListener, &'static GlobalTransform)>,
+    listeners: Query<'_, (&'static AudioListener, &'static GlobalTransform3D)>,
     listener_state: Option<ResMut<'_, ListenerState>>,
     state: Option<Res<'_, AudioState>>,
 ) {
@@ -289,7 +289,7 @@ fn audio_listener_sync(
 /// `SetVoiceSpatial` commands to update their world-space position on the
 /// audio thread.
 fn audio_component_spatial_update(
-    audio_components: Query<'_, (&'static AudioComponent, &'static GlobalTransform)>,
+    audio_components: Query<'_, (&'static AudioComponent, &'static GlobalTransform3D)>,
     state: Option<Res<'_, AudioState>>,
 ) {
     let Some(state) = state else { return };
@@ -435,7 +435,7 @@ mod tests {
         app.world
             .register_component::<AudioComponent>("AudioComponent");
         app.world
-            .register_component::<acacia_ecs::GlobalTransform>("GlobalTransform");
+            .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
         let (tx, rx) = crossbeam_channel::unbounded();
         app.add_resource(AudioState {
             command_tx: tx,
@@ -728,7 +728,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            acacia_ecs::GlobalTransform {
+            acacia_ecs::GlobalTransform3D {
                 position: glam::Vec3::new(5.0, 6.0, 7.0),
                 ..Default::default()
             },

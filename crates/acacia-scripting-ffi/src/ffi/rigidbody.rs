@@ -658,7 +658,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get_center_of_mass(
             unsafe { *out = FfiVec3::from(center) };
             return StatusCode::Ok;
         }
-        if let Some(t) = world.get_component::<acacia_ecs::transform::LocalTransform>(e) {
+        if let Some(t) = world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(e) {
             unsafe {
                 *out = FfiVec3 {
                     x: t.position.x,

@@ -224,7 +224,7 @@ public sealed class NodeAsset : Asset, IDisposable
     private static void ApplySpawnOptions(Node node, SpawnOptions options)
     {
         if (options.WorldPose is { } pose)
-            node.Transform.SetWorldPose(pose);
+            node.Transform3D.SetWorldPose(pose);
 
         if (options.Parent != null)
             node.Reparent(
@@ -240,12 +240,12 @@ public sealed class NodeAsset : Asset, IDisposable
             throw new ObjectDisposedException(nameof(NodeAsset));
     }
 
-    private static FfiTransform ToFfiTransform(NodePose pose)
+    private static FfiTransform3D ToFfiTransform(NodePose pose)
     {
         Vector3 position = pose.Position;
         Quaternion rotation = pose.Rotation;
         Vector3 scale = pose.Scale;
-        return new FfiTransform
+        return new FfiTransform3D
         {
             Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z },
             Rotation = new Quat { X = rotation.X, Y = rotation.Y, Z = rotation.Z, W = rotation.W },

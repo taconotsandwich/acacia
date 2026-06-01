@@ -160,6 +160,7 @@ public static class ScriptBridge
         ContinuationScheduler.PurgeEntity(entityBits);
         ((IOnDestroy)behaviour).OnDestroy();
         ManagedComponentStore.Untrack(behaviour);
+        NativeComponentCache.RemoveEntity(new Entity { Bits = entityBits });
         MarshalHelper.Free(gcHandle);
     }
 
@@ -287,7 +288,7 @@ public static class ScriptBridge
 
         var entity = new Entity { Bits = entityBits };
         behaviour.Entity = new EntityRef(entity);
-        behaviour.Transform = new Transform(entity);
+        behaviour.BindDimensionalTransform(entity);
         ManagedComponentStore.Track(behaviour);
     }
 

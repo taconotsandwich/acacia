@@ -4,7 +4,7 @@ use glam::{Quat, Vec3};
 use smallvec::SmallVec;
 
 use crate::disable::{Disabled, DisabledByParent};
-use crate::transform::LocalTransform;
+use crate::transform3d::LocalTransform3D;
 use crate::world::World;
 
 /// Marks an entity as a child of another entity.
@@ -118,7 +118,7 @@ impl World {
 
         // Apply transform override on the root clone.
         if let Some((pos, rot)) = transform_override {
-            if let Some(lt) = self.get_component_mut::<LocalTransform>(cloned_root) {
+            if let Some(lt) = self.get_component_mut::<LocalTransform3D>(cloned_root) {
                 lt.position = pos;
                 lt.rotation = rot;
             }

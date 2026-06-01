@@ -7,9 +7,9 @@ namespace Acacia.Engine;
 /// Cloth simulation component providing Position-Based Dynamics (PBD) cloth
 /// solving for fabric, capes, flags, banners, and soft-body deformation.
 /// </summary>
-public sealed class Cloth : Component
+public sealed class Cloth : Component3D
 {
-    internal Cloth(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Cloth(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     /// <summary>Stretch constraint stiffness (0..1). Default 1.0.</summary>
     [Range(0f, 1f)]

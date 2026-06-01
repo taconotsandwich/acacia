@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
-use acacia_ecs::transform::{GlobalTransform, LocalTransform};
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::{Mesh, VertexFormat};
@@ -59,7 +59,7 @@ type AnimationEvaluateItem<'a> = (
     &'a mut PoseOutput,
     &'a mut SkinningData,
     Option<&'a mut MorphWeights>,
-    Option<&'a GlobalTransform>,
+    Option<&'a GlobalTransform3D>,
     Option<&'a mut RootMotionDelta>,
 );
 
@@ -67,8 +67,8 @@ type RootMotionApplyItem<'a> = (
     Entity,
     &'a Animator,
     &'a RootMotionDelta,
-    Option<&'a mut LocalTransform>,
-    Option<&'a mut GlobalTransform>,
+    Option<&'a mut LocalTransform3D>,
+    Option<&'a mut GlobalTransform3D>,
 );
 
 type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);
@@ -86,16 +86,16 @@ type MorphTargetSyncItem<'a> = (
 );
 type SocketTransformItem<'a> = (
     Entity,
-    Option<&'a LocalTransform>,
-    Option<&'a GlobalTransform>,
+    Option<&'a LocalTransform3D>,
+    Option<&'a GlobalTransform3D>,
     Option<&'a Parent>,
     Option<&'a SocketAttachment>,
 );
-type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment, &'a mut GlobalTransform);
+type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment, &'a mut GlobalTransform3D);
 type TransformPropagateItem<'a> = (
     Entity,
-    Option<&'a LocalTransform>,
-    Option<&'a mut GlobalTransform>,
+    Option<&'a LocalTransform3D>,
+    Option<&'a mut GlobalTransform3D>,
     Option<&'a Parent>,
     Option<&'a SocketAttachment>,
 );
@@ -111,13 +111,13 @@ impl acacia_core::Resource for SocketAttachmentCache {}
 struct SocketAttachmentSource {
     skeleton: Arc<Skeleton>,
     pose: Vec<BoneTransform>,
-    global: GlobalTransform,
+    global: GlobalTransform3D,
 }
 
 #[derive(Clone, Copy)]
 struct TransformSnapshot {
-    local: Option<LocalTransform>,
-    global: Option<GlobalTransform>,
+    local: Option<LocalTransform3D>,
+    global: Option<GlobalTransform3D>,
     parent: Option<Entity>,
     global_override: bool,
 }
@@ -130,8 +130,8 @@ struct SocketSourceSnapshot {
 
 #[derive(Clone)]
 struct SocketSourceTransformSnapshot {
-    local: Option<LocalTransform>,
-    global: Option<GlobalTransform>,
+    local: Option<LocalTransform3D>,
+    global: Option<GlobalTransform3D>,
     parent: Option<Entity>,
     socket: Option<SocketAttachment>,
 }
@@ -817,7 +817,7 @@ fn push_f32x4_bytes(bytes: &mut Vec<u8>, values: [f32; 4]) {
 /// Apply root motion deltas to entity transforms.
 ///
 /// Reads [`RootMotionDelta`] produced by animation evaluation and applies it to
-/// the entity's `LocalTransform` according to the animator's
+/// the entity's `LocalTransform3D` according to the animator's
 /// [`RootMotionMode`](crate::root_motion::RootMotionMode).
 ///
 /// Scheduled in `Phase::PreRender` as `"RootMotionApply"`, after
@@ -839,7 +839,7 @@ pub fn root_motion_apply(mut query: Query<RootMotionApplyItem<'_>>) {
 pub fn apply_root_motion_to_transform(
     mode: RootMotionMode,
     delta: &RootMotionDelta,
-    transform: &mut LocalTransform,
+    transform: &mut LocalTransform3D,
 ) {
     if mode != RootMotionMode::Transform {
         return;
@@ -852,7 +852,7 @@ pub fn apply_root_motion_to_transform(
 pub fn apply_root_motion_to_global(
     mode: RootMotionMode,
     delta: &RootMotionDelta,
-    transform: &mut GlobalTransform,
+    transform: &mut GlobalTransform3D,
 ) {
     if mode != RootMotionMode::Transform {
         return;
@@ -864,7 +864,7 @@ pub fn apply_root_motion_to_global(
 
 /// Recompute render-visible globals after animation mutates transforms.
 ///
-/// Socket attachments own their `GlobalTransform` directly, so they are treated
+/// Socket attachments own their `GlobalTransform3D` directly, so they are treated
 /// as world-space roots for this propagation pass.
 pub fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>>) {
     let mut snapshots = HashMap::new();
@@ -910,7 +910,7 @@ pub fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>
 ///
 /// Scheduled in `Phase::PreRender` after root motion. The source pass snapshots
 /// skeleton poses and current transforms, then the update pass writes socket
-/// `GlobalTransform`s before culling and draw-list collection.
+/// `GlobalTransform3D`s before culling and draw-list collection.
 pub fn collect_socket_attachment_sources(
     transforms: Query<SocketTransformItem<'_>>,
     skeletons: Query<SocketSourceItem<'_>>,
@@ -986,9 +986,9 @@ fn entity_global_transform_for_socket_sources(
     entity: Entity,
     snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
     sources: &HashMap<Entity, SocketSourceSnapshot>,
-    computed: &mut HashMap<Entity, GlobalTransform>,
+    computed: &mut HashMap<Entity, GlobalTransform3D>,
     visiting: &mut HashSet<Entity>,
-) -> Option<GlobalTransform> {
+) -> Option<GlobalTransform3D> {
     if let Some(global) = computed.get(&entity) {
         return Some(*global);
     }
@@ -1028,9 +1028,9 @@ fn compute_socket_global_from_snapshots(
     socket: &SocketAttachment,
     snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
     sources: &HashMap<Entity, SocketSourceSnapshot>,
-    computed: &mut HashMap<Entity, GlobalTransform>,
+    computed: &mut HashMap<Entity, GlobalTransform3D>,
     visiting: &mut HashSet<Entity>,
-) -> Option<GlobalTransform> {
+) -> Option<GlobalTransform3D> {
     let source = sources.get(&socket.skeleton_entity)?;
     if socket.bone_index as usize >= source.skeleton.bone_count as usize {
         return None;
@@ -1053,7 +1053,7 @@ fn compute_socket_global_from_snapshots(
 fn compute_socket_global_transform(
     source: &SocketAttachmentSource,
     socket: &SocketAttachment,
-) -> Option<GlobalTransform> {
+) -> Option<GlobalTransform3D> {
     if socket.bone_index as usize >= source.skeleton.bone_count as usize {
         return None;
     }
@@ -1068,9 +1068,9 @@ fn compute_socket_global_transform(
 fn entity_global_transform_from_snapshots(
     entity: Entity,
     snapshots: &HashMap<Entity, TransformSnapshot>,
-    computed: &mut HashMap<Entity, GlobalTransform>,
+    computed: &mut HashMap<Entity, GlobalTransform3D>,
     depth: usize,
-) -> Option<GlobalTransform> {
+) -> Option<GlobalTransform3D> {
     if let Some(global) = computed.get(&entity) {
         return Some(*global);
     }
@@ -1102,17 +1102,17 @@ fn entity_global_transform_from_snapshots(
     result
 }
 
-fn local_transform_to_mat4(transform: LocalTransform) -> Mat4 {
+fn local_transform_to_mat4(transform: LocalTransform3D) -> Mat4 {
     Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
 }
 
-fn global_transform_to_mat4(transform: GlobalTransform) -> Mat4 {
+fn global_transform_to_mat4(transform: GlobalTransform3D) -> Mat4 {
     Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
 }
 
-fn global_transform_from_mat4(matrix: Mat4) -> GlobalTransform {
+fn global_transform_from_mat4(matrix: Mat4) -> GlobalTransform3D {
     let (scale, rotation, position) = matrix.to_scale_rotation_translation();
-    GlobalTransform {
+    GlobalTransform3D {
         position,
         rotation,
         scale,
@@ -2187,7 +2187,7 @@ keys = ["{key}"]
             translation: Vec3::new(0.0, 0.0, 2.0),
             rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         };
-        let mut transform = LocalTransform {
+        let mut transform = LocalTransform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
             scale: Vec3::ONE,
@@ -2208,11 +2208,11 @@ keys = ["{key}"]
             translation: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::from_rotation_y(1.0),
         };
-        let mut transform = LocalTransform::identity();
+        let mut transform = LocalTransform3D::identity();
 
         apply_root_motion_to_transform(RootMotionMode::None, &delta, &mut transform);
 
-        assert_eq!(transform, LocalTransform::identity());
+        assert_eq!(transform, LocalTransform3D::identity());
     }
 
     #[test]
@@ -2221,7 +2221,7 @@ keys = ["{key}"]
             translation: Vec3::new(3.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
         };
-        let mut global = GlobalTransform {
+        let mut global = GlobalTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -2237,21 +2237,21 @@ keys = ["{key}"]
         let mut world = World::new();
         world.register_component::<Animator>("Animator");
         world.register_component::<RootMotionDelta>("RootMotionDelta");
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<SocketAttachment>("SocketAttachment");
 
         let parent = world.spawn();
         world.add_component(
             parent,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(2.0),
             },
         );
-        world.add_component(parent, GlobalTransform::identity());
+        world.add_component(parent, GlobalTransform3D::identity());
 
         let animated = world.spawn();
         let mut animator = Animator::new(AssetId::NIL, 0, &ParameterLayout::default());
@@ -2266,25 +2266,25 @@ keys = ["{key}"]
         );
         world.add_component(
             animated,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(1.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
-        world.add_component(animated, GlobalTransform::identity());
+        world.add_component(animated, GlobalTransform3D::identity());
         world.add_component(animated, Parent(parent));
 
         let child = world.spawn();
         world.add_component(
             child,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(0.0, 0.0, 1.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
-        world.add_component(child, GlobalTransform::identity());
+        world.add_component(child, GlobalTransform3D::identity());
         world.add_component(child, Parent(animated));
 
         let mut apply_root_motion = root_motion_apply.into_system();
@@ -2296,12 +2296,12 @@ keys = ["{key}"]
         propagate.run(&mut world);
 
         let animated_global = world
-            .get_component::<GlobalTransform>(animated)
+            .get_component::<GlobalTransform3D>(animated)
             .expect("animated global should be propagated");
         assert!((animated_global.position.x - 4.0).abs() < 1e-5);
 
         let child_global = world
-            .get_component::<GlobalTransform>(child)
+            .get_component::<GlobalTransform3D>(child)
             .expect("child global should be propagated");
         assert!((child_global.position.x - 4.0).abs() < 1e-5);
         assert!((child_global.position.z - 2.0).abs() < 1e-5);
@@ -2327,8 +2327,8 @@ keys = ["{key}"]
         world.register_component::<SkeletonRef>("SkeletonRef");
         world.register_component::<PoseOutput>("PoseOutput");
         world.register_component::<SocketAttachment>("SocketAttachment");
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.insert_resource(SocketAttachmentCache::default());
 
@@ -2360,7 +2360,7 @@ keys = ["{key}"]
         );
         world.add_component(
             skeleton_entity,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(12.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -2368,7 +2368,7 @@ keys = ["{key}"]
         );
         world.add_component(
             skeleton_entity,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(10.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -2388,18 +2388,18 @@ keys = ["{key}"]
                 },
             },
         );
-        world.add_component(socket_entity, GlobalTransform::identity());
+        world.add_component(socket_entity, GlobalTransform3D::identity());
 
         let child_entity = world.spawn();
         world.add_component(
             child_entity,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(0.0, 0.0, 4.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
-        world.add_component(child_entity, GlobalTransform::identity());
+        world.add_component(child_entity, GlobalTransform3D::identity());
         world.add_component(child_entity, Parent(socket_entity));
 
         let mut collect_sources = collect_socket_attachment_sources.into_system();
@@ -2415,14 +2415,14 @@ keys = ["{key}"]
         propagate.run(&mut world);
 
         let global = world
-            .get_component::<GlobalTransform>(socket_entity)
+            .get_component::<GlobalTransform3D>(socket_entity)
             .expect("socket global transform should be written");
         assert!((global.position.x - 13.0).abs() < 1e-5);
         assert!((global.position.y - 2.0).abs() < 1e-5);
         assert!((global.position.z - 3.0).abs() < 1e-5);
 
         let child_global = world
-            .get_component::<GlobalTransform>(child_entity)
+            .get_component::<GlobalTransform3D>(child_entity)
             .expect("socket child global transform should be propagated");
         assert!((child_global.position.x - 13.0).abs() < 1e-5);
         assert!((child_global.position.y - 2.0).abs() < 1e-5);
@@ -2435,8 +2435,8 @@ keys = ["{key}"]
         world.register_component::<SkeletonRef>("SkeletonRef");
         world.register_component::<PoseOutput>("PoseOutput");
         world.register_component::<SocketAttachment>("SocketAttachment");
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.insert_resource(SocketAttachmentCache::default());
 
@@ -2460,13 +2460,13 @@ keys = ["{key}"]
         );
         world.add_component(
             character,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(10.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
-        world.add_component(character, GlobalTransform::identity());
+        world.add_component(character, GlobalTransform3D::identity());
 
         let weapon_skeleton = make_test_skeleton(1);
         let weapon = world.spawn();
@@ -2498,7 +2498,7 @@ keys = ["{key}"]
                 },
             },
         );
-        world.add_component(weapon, GlobalTransform::identity());
+        world.add_component(weapon, GlobalTransform3D::identity());
 
         let muzzle = world.spawn();
         world.add_component(
@@ -2513,7 +2513,7 @@ keys = ["{key}"]
                 },
             },
         );
-        world.add_component(muzzle, GlobalTransform::identity());
+        world.add_component(muzzle, GlobalTransform3D::identity());
 
         let mut collect_sources = collect_socket_attachment_sources.into_system();
         collect_sources.initialize(&mut world);
@@ -2524,14 +2524,14 @@ keys = ["{key}"]
         update_sockets.run(&mut world);
 
         let weapon_global = world
-            .get_component::<GlobalTransform>(weapon)
+            .get_component::<GlobalTransform3D>(weapon)
             .expect("weapon socket global should be written");
         assert!((weapon_global.position.x - 11.0).abs() < 1e-5);
         assert!(weapon_global.position.y.abs() < 1e-5);
         assert!((weapon_global.position.z - 3.0).abs() < 1e-5);
 
         let muzzle_global = world
-            .get_component::<GlobalTransform>(muzzle)
+            .get_component::<GlobalTransform3D>(muzzle)
             .expect("muzzle socket global should be written");
         assert!((muzzle_global.position.x - 11.0).abs() < 1e-5);
         assert!((muzzle_global.position.y - 2.0).abs() < 1e-5);

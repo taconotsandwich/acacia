@@ -1545,10 +1545,17 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             sb.AppendLine("            try");
             sb.AppendLine("            {");
-            sb.AppendLine("                ScriptRuntime.TryLoadFieldMap();");
-            sb.AppendLine("                ScriptRegistration.RegisterAll();");
+            sb.AppendLine("                if (ScriptRuntime.HasNativeRegistrationHost)");
+            sb.AppendLine("                {");
+            sb.AppendLine("                    ScriptRegistration.RegisterAll();");
+            sb.AppendLine("                    ScriptRuntime.LoadFieldMapForRegisteredScripts();");
+            sb.AppendLine("                    DataRegistration.RegisterAll();");
+            sb.AppendLine("                }");
+            sb.AppendLine("                else");
+            sb.AppendLine("                {");
+            sb.AppendLine("                    ScriptRegistration.RegisterManagedFactories();");
+            sb.AppendLine("                }");
             sb.AppendLine("                ScriptSync.RegisterAll();");
-            sb.AppendLine("                DataRegistration.RegisterAll();");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
@@ -3017,11 +3024,14 @@ namespace Acacia.SourceGenerator
         {
             switch (name)
             {
-                case "LocalTransform":
-                case "Transform":
-                    return "acacia.core.Transform";
-                case "GlobalTransform":
-                    return "acacia.core.GlobalTransform";
+                case "LocalTransform3D":
+                case "Transform3D":
+                    return "acacia.core.Transform3D";
+                case "LocalTransform2D":
+                case "Transform2D":
+                    return "acacia.core.Transform2D";
+                case "GlobalTransform3D":
+                    return "acacia.core.GlobalTransform3D";
                 case "Layers":
                     return "acacia.core.Layers";
                 case "Parent":

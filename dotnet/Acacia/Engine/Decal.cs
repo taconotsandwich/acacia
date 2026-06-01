@@ -12,12 +12,12 @@ public enum DecalChannels : byte
 }
 
 /// <summary>Projects a material decal from the owning node transform.</summary>
-public sealed partial class Decal : Component
+public sealed partial class Decal : Component3D
 {
     internal Decal(EntityRef entity)
     {
         Entity = entity;
-        Transform = new Transform(entity.Inner);
+        Transform3D = Transform3D.For(entity.Inner);
     }
 
     /// <summary>The material asset projected by this decal.</summary>

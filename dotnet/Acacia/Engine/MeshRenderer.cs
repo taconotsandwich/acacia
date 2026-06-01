@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed partial class MeshRenderer : Renderer
+public sealed partial class MeshRenderer : Renderer3D
 {
     public static class Fields
     {

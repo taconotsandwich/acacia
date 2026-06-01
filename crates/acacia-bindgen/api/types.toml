@@ -70,9 +70,9 @@ fields = [
 ]
 
 [[types]]
-name = "Transform"
+name = "Transform3D"
 kind = "struct"
-csharp_name = "FfiTransform"
+csharp_name = "FfiTransform3D"
 fields = [
     { name = "position", type = "Vec3" },
     { name = "rotation", type = "Quat" },

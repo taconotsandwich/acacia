@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{Component, GlobalTransform, Resource};
+use acacia_ecs::{Component, GlobalTransform3D, Resource};
 use glam::{Mat4, Vec3, Vec4};
 use std::collections::HashMap;
 
@@ -141,7 +141,7 @@ pub struct CameraViewportPixels {
     pub height: u32,
 }
 
-/// Camera component. Attached to an entity with GlobalTransform.
+/// Camera component. Attached to an entity with GlobalTransform3D.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
 pub struct Camera {
     pub projection: Projection,
@@ -288,13 +288,13 @@ impl Camera {
         }
     }
 
-    pub fn view_matrix(&self, transform: &GlobalTransform) -> Mat4 {
+    pub fn view_matrix(&self, transform: &GlobalTransform3D) -> Mat4 {
         let forward = transform.rotation * Vec3::NEG_Z;
         let up = transform.rotation * Vec3::Y;
         Mat4::look_at_rh(transform.position, transform.position + forward, up)
     }
 
-    pub fn frustum(&self, transform: &GlobalTransform) -> Frustum {
+    pub fn frustum(&self, transform: &GlobalTransform3D) -> Frustum {
         let view = self.view_matrix(transform);
         let proj = self.projection_matrix();
         Frustum::from_view_proj(proj * view)
@@ -376,8 +376,8 @@ mod tests {
         }
     }
 
-    fn identity_transform() -> GlobalTransform {
-        GlobalTransform::identity()
+    fn identity_transform() -> GlobalTransform3D {
+        GlobalTransform3D::identity()
     }
 
     #[test]

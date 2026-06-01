@@ -16,6 +16,8 @@ namespace Acacia.Engine;
 public static class ReloadBridge
 {
     private static byte[]? _serializedSnapshot;
+    private static System.Runtime.InteropServices.GCHandle _serializedSnapshotHandle;
+    private static bool _serializedSnapshotPinned;
 
     /// <summary>
     /// Cached structural fingerprint of the currently loaded gameplay assembly.
@@ -30,15 +32,17 @@ public static class ReloadBridge
     {
         try
         {
+            ClearSerializedSnapshot();
             var data = ScriptSerializer.SerializeAll();
             _serializedSnapshot = data;
             if (data.Length > 0)
             {
-                fixed (byte* p = data)
-                {
-                    *bufferPtr = p;
-                    *bufferLen = data.Length;
-                }
+                _serializedSnapshotHandle = System.Runtime.InteropServices.GCHandle.Alloc(
+                    data,
+                    GCHandleType.Pinned);
+                _serializedSnapshotPinned = true;
+                *bufferPtr = (byte*)_serializedSnapshotHandle.AddrOfPinnedObject();
+                *bufferLen = data.Length;
             }
             else
             {
@@ -47,8 +51,9 @@ public static class ReloadBridge
             }
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine("Acacia reload serialize failed: " + ex);
             *bufferPtr = null;
             *bufferLen = 0;
             return -1;
@@ -64,13 +69,28 @@ public static class ReloadBridge
             if (bufferPtr == null || bufferLen <= 0) return 0;
             var span = new ReadOnlySpan<byte>(bufferPtr, bufferLen);
             ScriptSerializer.DeserializeAll(span);
-            _serializedSnapshot = null;
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine("Acacia reload deserialize failed: " + ex);
             return -1;
         }
+        finally
+        {
+            ClearSerializedSnapshot();
+        }
+    }
+
+    private static void ClearSerializedSnapshot()
+    {
+        if (_serializedSnapshotPinned)
+        {
+            _serializedSnapshotHandle.Free();
+            _serializedSnapshotHandle = default;
+            _serializedSnapshotPinned = false;
+        }
+        _serializedSnapshot = null;
     }
 
     /// <summary>Applies a metadata/IL delta patch to a loaded assembly for EnC hot-reload.</summary>

@@ -20,7 +20,7 @@ id = "10000000-0000-0000-0000-000000000001"
 name = "Root"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [
     1.0,
     2.0,
@@ -44,7 +44,7 @@ name = "Child"
 order = 0
 parent = "10000000-0000-0000-0000-000000000001"
 
-[node.transform]
+[node.transform_3d]
 position = [
     0.0,
     1.0,

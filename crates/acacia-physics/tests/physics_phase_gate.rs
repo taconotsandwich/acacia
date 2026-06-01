@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform, LocalTransform, World};
+use acacia_ecs::{GlobalTransform3D, LocalTransform3D, World};
 use acacia_node::NodePlugin;
 use acacia_physics::{
     BodyType, Collider, ColliderProps, CollisionEventKind, CollisionMatrix, Joint, JointType,
@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
     world.insert(
         entity,
-        LocalTransform {
+        LocalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -19,7 +19,7 @@ fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
     );
     world.insert(
         entity,
-        GlobalTransform {
+        GlobalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -70,7 +70,7 @@ fn gravity_trace_300_ticks() {
     for tick in 1..=300 {
         app.update();
         if tick % 50 == 0 {
-            let t = app.world.get::<LocalTransform>(entity).unwrap();
+            let t = app.world.get::<LocalTransform3D>(entity).unwrap();
             samples.push(t.position.y);
         }
     }
@@ -106,7 +106,7 @@ fn gravity_trace_300_ticks() {
         app2.update();
     }
 
-    let t2 = app2.world.get::<LocalTransform>(e2).unwrap();
+    let t2 = app2.world.get::<LocalTransform3D>(e2).unwrap();
     assert!(
         (t2.position.y - final_y).abs() < 1e-3,
         "simulation must be deterministic: run1={final_y}, run2={}",
@@ -249,14 +249,14 @@ fn static_body_acts_as_floor() {
         app.update();
     }
 
-    let floor_t = app.world.get::<LocalTransform>(floor).unwrap();
+    let floor_t = app.world.get::<LocalTransform3D>(floor).unwrap();
     assert!(
         (floor_t.position.y - 0.0).abs() < 1e-3,
         "static floor must not move, y={}",
         floor_t.position.y
     );
 
-    let ball_t = app.world.get::<LocalTransform>(ball).unwrap();
+    let ball_t = app.world.get::<LocalTransform3D>(ball).unwrap();
     assert!(
         ball_t.position.y >= 0.0,
         "ball should rest above floor, y={}",
@@ -315,7 +315,7 @@ fn multi_body_stability_1000_ticks() {
     }
 
     for e in &dynamic_entities {
-        let t = app.world.get::<LocalTransform>(*e).unwrap();
+        let t = app.world.get::<LocalTransform3D>(*e).unwrap();
         assert!(
             t.position.y < 10.0,
             "dynamic body should have moved from y=10, got y={}",
@@ -324,7 +324,7 @@ fn multi_body_stability_1000_ticks() {
     }
 
     for (e, original_pos) in &static_entities {
-        let t = app.world.get::<LocalTransform>(*e).unwrap();
+        let t = app.world.get::<LocalTransform3D>(*e).unwrap();
         assert!(
             (t.position.y - original_pos.y).abs() < 1e-3,
             "static body at y={} should not move, got y={}",
@@ -480,16 +480,16 @@ fn kinematic_move_position() {
     app.update();
 
     let target = Vec3::new(5.0, 0.0, 0.0);
-    let t = app.world.get_mut::<LocalTransform>(entity).unwrap();
+    let t = app.world.get_mut::<LocalTransform3D>(entity).unwrap();
     t.position = target;
-    let gt = app.world.get_mut::<GlobalTransform>(entity).unwrap();
+    let gt = app.world.get_mut::<GlobalTransform3D>(entity).unwrap();
     gt.position = target;
 
     for _ in 0..5 {
         app.update();
     }
 
-    let final_t = app.world.get::<LocalTransform>(entity).unwrap();
+    let final_t = app.world.get::<LocalTransform3D>(entity).unwrap();
     assert!(
         (final_t.position.x - 5.0).abs() < 0.1,
         "kinematic body should be near x=5 after ECS transform update, got x={}",
@@ -537,9 +537,9 @@ fn trigger_enter_exit_cycle() {
         "trigger Enter event should fire when mover overlaps sensor"
     );
 
-    let t = app.world.get_mut::<LocalTransform>(mover).unwrap();
+    let t = app.world.get_mut::<LocalTransform3D>(mover).unwrap();
     t.position = Vec3::new(100.0, 0.0, 0.0);
-    let gt = app.world.get_mut::<GlobalTransform>(mover).unwrap();
+    let gt = app.world.get_mut::<GlobalTransform3D>(mover).unwrap();
     gt.position = Vec3::new(100.0, 0.0, 0.0);
 
     for _ in 0..10 {
@@ -769,7 +769,7 @@ fn gravity_trace_snapshot() {
     for tick in 1..=300_u32 {
         app.update();
         if tick % 50 == 0 {
-            let t = app.world.get::<LocalTransform>(entity).unwrap();
+            let t = app.world.get::<LocalTransform3D>(entity).unwrap();
             trace.push((t.position.y * 100.0).round() / 100.0);
         }
     }

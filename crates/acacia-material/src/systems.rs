@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform, Layers};
+use acacia_ecs::{GlobalTransform3D, Layers};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, SamplerCache, Tex2DRegistry, TextureStore,
 };
@@ -160,7 +160,7 @@ fn safe_normalize(value: Vec3, fallback: Vec3) -> Vec3 {
     }
 }
 
-fn billboard_basis(camera_transform: &GlobalTransform, center: Vec3) -> (Vec3, Vec3, Vec3) {
+fn billboard_basis(camera_transform: &GlobalTransform3D, center: Vec3) -> (Vec3, Vec3, Vec3) {
     let camera_forward = camera_transform.rotation * Vec3::NEG_Z;
     let normal = safe_normalize(
         camera_transform.position - center,
@@ -198,7 +198,7 @@ fn billboard_model_matrix(
     center: Vec3,
     size: Vec2,
     transform_scale: Vec3,
-    camera_transform: &GlobalTransform,
+    camera_transform: &GlobalTransform3D,
 ) -> Mat4 {
     let (right, up, normal) = billboard_basis(camera_transform, center);
     let size = sanitized_size(size);
@@ -230,14 +230,14 @@ fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand, list: Dra
     }
 }
 
-fn particle_world_center(transform: &GlobalTransform, local_position: Vec3) -> Vec3 {
+fn particle_world_center(transform: &GlobalTransform3D, local_position: Vec3) -> Vec3 {
     transform.position + transform.rotation * (transform.scale * local_position)
 }
 
 fn particle_billboard_vertices(
     system: &ParticleSystem,
-    transform: &GlobalTransform,
-    camera_transform: &GlobalTransform,
+    transform: &GlobalTransform3D,
+    camera_transform: &GlobalTransform3D,
 ) -> Vec<BillboardVertex> {
     let mut particles = system.particles().iter().collect::<Vec<_>>();
     particles.sort_by(|a, b| {
@@ -276,7 +276,7 @@ fn particle_billboard_vertices(
     vertices
 }
 
-fn camera_uniforms(camera: &Camera, transform: &GlobalTransform) -> CameraUniforms {
+fn camera_uniforms(camera: &Camera, transform: &GlobalTransform3D) -> CameraUniforms {
     let view = camera.view_matrix(transform);
     let proj = camera.projection_matrix();
     let view_proj = proj * view;
@@ -297,7 +297,7 @@ fn camera_uniforms(camera: &Camera, transform: &GlobalTransform) -> CameraUnifor
 /// Runs in PreRender. Selects the highest-priority enabled camera and uploads
 /// its view/projection matrices to the GPU uniform buffer.
 pub fn prepare_camera_uniforms(
-    cameras: Query<'_, (&Camera, &GlobalTransform)>,
+    cameras: Query<'_, (&Camera, &GlobalTransform3D)>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     camera_buf: Option<ResMut<CameraUniformBuffer>>,
@@ -467,7 +467,7 @@ pub fn collect_draw_lists(
         '_,
         (
             Entity,
-            &GlobalTransform,
+            &GlobalTransform3D,
             &MeshFilter,
             &MeshRenderer,
             Option<&SkinnedMeshRenderer>,
@@ -477,7 +477,7 @@ pub fn collect_draw_lists(
         '_,
         (
             Entity,
-            &GlobalTransform,
+            &GlobalTransform3D,
             &MeshFilter,
             &MeshRenderer,
             &SkinnedMeshRenderer,
@@ -793,7 +793,7 @@ struct ActiveCameraSettings {
 struct CameraRenderJob {
     entity: Entity,
     camera: Camera,
-    transform: GlobalTransform,
+    transform: GlobalTransform3D,
     settings: ActiveCameraSettings,
     is_main: bool,
 }
@@ -860,7 +860,7 @@ fn overlay_camera_settings(camera: &Camera) -> ActiveCameraSettings {
 
 fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, _)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, _)| {
         if camera.enabled
             && camera.render_type == CameraRenderType::Base
             && best
@@ -885,7 +885,7 @@ fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
 fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
-    world.query_each::<(Entity, &Camera, &GlobalTransform), ()>(|(entity, camera, transform)| {
+    world.query_each::<(Entity, &Camera, &GlobalTransform3D), ()>(|(entity, camera, transform)| {
         if !camera.enabled {
             return;
         }
@@ -992,7 +992,7 @@ fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
 
     let entities = world.all_entities().collect::<Vec<_>>();
     for entity in entities {
-        let Some(transform) = world.get_component::<GlobalTransform>(entity) else {
+        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
         };
         let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
@@ -1070,7 +1070,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
 
         for entity in &entities {
             let entity = *entity;
-            let Some(transform) = world.get_component::<GlobalTransform>(entity) else {
+            let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
             let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
@@ -1178,7 +1178,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
         if let Some(store) = skinned_gpu_store.as_mut() {
             for entity in &entities {
                 let entity = *entity;
-                let Some(transform) = world.get_component::<GlobalTransform>(entity) else {
+                let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                     continue;
                 };
                 let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
@@ -1304,7 +1304,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
 
         for entity in &entities {
             let entity = *entity;
-            let Some(transform) = world.get_component::<GlobalTransform>(entity) else {
+            let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
             let Some(renderer) = world.get_component::<BillboardRenderer>(entity) else {
@@ -1391,7 +1391,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
 
         for entity in &entities {
             let entity = *entity;
-            let Some(transform) = world.get_component::<GlobalTransform>(entity) else {
+            let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
             let Some(system) = world.get_component::<ParticleSystem>(entity) else {
@@ -1750,7 +1750,7 @@ mod tests {
     fn active_camera_viewport_uses_highest_priority_camera() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let low = world.spawn();
         world.add_component(
@@ -1766,7 +1766,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(low, GlobalTransform::identity());
+        world.add_component(low, GlobalTransform3D::identity());
 
         let high = world.spawn();
         world.add_component(
@@ -1782,7 +1782,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(high, GlobalTransform::identity());
+        world.add_component(high, GlobalTransform3D::identity());
 
         let output = active_camera_settings(&world).output_for_target(1920, 1080);
         assert_eq!(
@@ -1800,7 +1800,7 @@ mod tests {
     fn active_camera_output_carries_render_texture_handle() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = world.spawn();
         world.add_component(
@@ -1810,7 +1810,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(camera, GlobalTransform::identity());
+        world.add_component(camera, GlobalTransform3D::identity());
 
         let output = active_camera_settings(&world);
         assert_eq!(output.target_texture, Some(42));
@@ -1820,7 +1820,7 @@ mod tests {
     fn camera_render_jobs_are_sorted_by_priority() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         for priority in [5, -1, 10] {
             let entity = world.spawn();
@@ -1831,7 +1831,7 @@ mod tests {
                     ..make_camera()
                 },
             );
-            world.add_component(entity, GlobalTransform::identity());
+            world.add_component(entity, GlobalTransform3D::identity());
         }
 
         let priorities = camera_render_jobs(&world)
@@ -1845,7 +1845,7 @@ mod tests {
     fn camera_render_jobs_render_overlay_stack_after_base() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let base = world.spawn();
         world.add_component(
@@ -1855,7 +1855,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(base, GlobalTransform::identity());
+        world.add_component(base, GlobalTransform3D::identity());
 
         let overlay = world.spawn();
         world.add_component(
@@ -1867,7 +1867,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(overlay, GlobalTransform::identity());
+        world.add_component(overlay, GlobalTransform3D::identity());
 
         let mut stack = CameraOverlayStack::default();
         stack.add_overlay(base, overlay);
@@ -1890,7 +1890,7 @@ mod tests {
     fn camera_render_jobs_skip_unstacked_overlay_camera() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let overlay = world.spawn();
         world.add_component(
@@ -1901,7 +1901,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(overlay, GlobalTransform::identity());
+        world.add_component(overlay, GlobalTransform3D::identity());
         world.insert_resource(CameraOverlayStack::default());
 
         assert!(camera_render_jobs(&world).is_empty());
@@ -1911,7 +1911,7 @@ mod tests {
     fn active_camera_output_uses_solid_clear_color() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = world.spawn();
         world.add_component(
@@ -1922,7 +1922,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(camera, GlobalTransform::identity());
+        world.add_component(camera, GlobalTransform3D::identity());
 
         let output = active_camera_settings(&world).output_for_target(1920, 1080);
         assert_eq!(
@@ -1942,11 +1942,11 @@ mod tests {
     fn active_camera_output_draws_skybox_only_for_skybox_clear() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = world.spawn();
         world.add_component(camera, make_camera());
-        world.add_component(camera, GlobalTransform::identity());
+        world.add_component(camera, GlobalTransform3D::identity());
 
         let output = active_camera_settings(&world).output_for_target(1920, 1080);
         assert!(output.draws_skybox);
@@ -1967,7 +1967,7 @@ mod tests {
     fn active_camera_output_honors_depth_only_and_dont_clear() {
         let mut world = World::new();
         world.register_component::<Camera>("Camera");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let depth_only = world.spawn();
         world.add_component(
@@ -1978,7 +1978,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(depth_only, GlobalTransform::identity());
+        world.add_component(depth_only, GlobalTransform3D::identity());
 
         let output = active_camera_settings(&world).output_for_target(1920, 1080);
         assert_eq!(output.color_clear, None);
@@ -1993,7 +1993,7 @@ mod tests {
                 ..make_camera()
             },
         );
-        world.add_component(dont_clear, GlobalTransform::identity());
+        world.add_component(dont_clear, GlobalTransform3D::identity());
 
         let output = active_camera_settings(&world).output_for_target(1920, 1080);
         assert_eq!(output.color_clear, None);
@@ -2045,7 +2045,7 @@ mod tests {
     #[test]
     fn camera_uniforms_computation() {
         let camera = make_camera();
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             position: Vec3::new(0.0, 5.0, 10.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -2099,7 +2099,7 @@ mod tests {
 
     #[test]
     fn billboard_model_matrix_faces_camera() {
-        let camera_transform = GlobalTransform {
+        let camera_transform = GlobalTransform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -2120,8 +2120,8 @@ mod tests {
     fn particle_billboard_vertices_expand_live_particles() {
         let mut system = ParticleSystem::default();
         system.emit(1);
-        let transform = GlobalTransform::identity();
-        let camera_transform = GlobalTransform {
+        let transform = GlobalTransform3D::identity();
+        let camera_transform = GlobalTransform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

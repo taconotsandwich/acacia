@@ -13,13 +13,13 @@ use std::collections::HashSet;
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::Layers;
-use acacia_ecs::transform::{GlobalTransform, LocalTransform};
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
 use acacia_node::{
     load_instance, load_node, register_layers_node_descriptor, save_node, three_way_merge,
     to_toml_string, MergeResult, NodeComponentRegistry, NodeData, NodeError, NodeFile, NodeHeader,
     NodeInstanceSource, NodeOverrideSet, NodePropertyPath, NodeResolver, NodeSettings,
-    TransformData,
+    Transform3DData,
 };
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -48,8 +48,8 @@ struct Damage {
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform>("LocalTransform");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world.register_component::<Layers>("Layers");
@@ -137,7 +137,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(root_a);
     world.add_component(
         root_a,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -156,7 +156,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(child_a1);
     world.add_component(
         child_a1,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 1.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -175,7 +175,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(grandchild_a1a);
     world.add_component(
         grandchild_a1a,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 0.0, 1.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -188,7 +188,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(grandchild_a1b);
     world.add_component(
         grandchild_a1b,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 0.0, 2.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -202,7 +202,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(child_a2);
     world.add_component(
         child_a2,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 2.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -228,7 +228,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(root_b);
     world.add_component(
         root_b,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -241,7 +241,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(child_b1);
     world.add_component(
         child_b1,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 3.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -254,7 +254,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(child_b2);
     world.add_component(
         child_b2,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 4.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -266,7 +266,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(grandchild_b2a);
     world.add_component(
         grandchild_b2a,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -293,7 +293,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.assign_id(root_c);
     world.add_component(
         root_c,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(20.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -374,9 +374,11 @@ fn phase_gate_10_entity_full_round_trip() {
         let loaded_entity = world2.lookup_by_id(uuid).unwrap();
 
         // Transform
-        let orig_lt = world.get_component::<LocalTransform>(orig_entity).unwrap();
+        let orig_lt = world
+            .get_component::<LocalTransform3D>(orig_entity)
+            .unwrap();
         let loaded_lt = world2
-            .get_component::<LocalTransform>(loaded_entity)
+            .get_component::<LocalTransform3D>(loaded_entity)
             .unwrap();
         assert_eq!(
             orig_lt.position, loaded_lt.position,
@@ -552,7 +554,7 @@ fn toml_format_matches_spec() {
     world.assign_id(root);
     world.add_component(
         root,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 1.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -570,7 +572,7 @@ fn toml_format_matches_spec() {
     world.assign_id(child);
     world.add_component(
         child,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 2.0, -5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -601,8 +603,8 @@ fn toml_format_matches_spec() {
     );
     assert!(toml_str.contains("[[node]]"), "missing [[node]] array");
     assert!(
-        toml_str.contains("[node.transform]"),
-        "missing [node.transform]"
+        toml_str.contains("[node.transform_3d]"),
+        "missing [node.transform_3d]"
     );
     assert!(
         toml_str.contains("[node.components."),
@@ -640,7 +642,7 @@ fn all_node_uuids_unique() {
         world.assign_id(e);
         world.add_component(
             e,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(i as f32, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -696,7 +698,7 @@ fn override_associativity_three_levels() {
 
     let root = world.spawn();
     world.assign_id(root);
-    world.add_component(root, LocalTransform::default());
+    world.add_component(root, LocalTransform3D::default());
     world.add_component(
         root,
         Health {
@@ -786,7 +788,7 @@ fn nested_reference_node_instance_override_propagation() {
     // Build the reference_node: a root with Health(100, 200) and two children.
     let reference_node_root = world.spawn();
     let reference_node_root_uuid = world.assign_id(reference_node_root);
-    world.add_component(reference_node_root, LocalTransform::default());
+    world.add_component(reference_node_root, LocalTransform3D::default());
     world.add_component(
         reference_node_root,
         Health {
@@ -799,7 +801,7 @@ fn nested_reference_node_instance_override_propagation() {
     world.assign_id(reference_node_child);
     world.add_component(
         reference_node_child,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -882,7 +884,7 @@ fn reference_tree_toml_snapshot() {
                 name: "Root".to_string(),
                 order: 0,
                 parent: None,
-                transform: TransformData {
+                transform_3d: Transform3DData {
                     position: [1.0, 2.0, 3.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -898,7 +900,7 @@ fn reference_tree_toml_snapshot() {
                 name: "Child".to_string(),
                 order: 0,
                 parent: Some(root_uuid),
-                transform: TransformData {
+                transform_3d: Transform3DData {
                     position: [0.0, 1.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -945,7 +947,7 @@ name = "PrefabInstance"
 order = 0
 instance = "reference_nodes/does_not_exist"
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -984,7 +986,7 @@ fn merge_concurrent_edits_real_trees() {
 
     let node_a = world.spawn();
     world.assign_id(node_a);
-    world.add_component(node_a, LocalTransform::default());
+    world.add_component(node_a, LocalTransform3D::default());
     world.add_component(
         node_a,
         Health {
@@ -995,7 +997,7 @@ fn merge_concurrent_edits_real_trees() {
 
     let node_b = world.spawn();
     world.assign_id(node_b);
-    world.add_component(node_b, LocalTransform::default());
+    world.add_component(node_b, LocalTransform3D::default());
     world.add_component(node_b, Speed { value: 5.0 });
     world.set_parent(node_b, node_a);
 

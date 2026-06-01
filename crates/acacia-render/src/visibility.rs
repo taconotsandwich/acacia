@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform;
+use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Resource;
 use acacia_mesh::BoundingBox;
 use glam::Vec3;
@@ -61,8 +61,8 @@ impl Default for VisibilityBitset {
     }
 }
 
-/// Compute a world-space bounding sphere from an AABB and a GlobalTransform.
-pub fn bounding_sphere(bounds: &BoundingBox, transform: &GlobalTransform) -> (Vec3, f32) {
+/// Compute a world-space bounding sphere from an AABB and a GlobalTransform3D.
+pub fn bounding_sphere(bounds: &BoundingBox, transform: &GlobalTransform3D) -> (Vec3, f32) {
     let local_center = Vec3::new(
         (bounds.min[0] + bounds.max[0]) * 0.5,
         (bounds.min[1] + bounds.max[1]) * 0.5,
@@ -147,7 +147,7 @@ mod tests {
             min: [-1.0, -1.0, -1.0],
             max: [1.0, 1.0, 1.0],
         };
-        let transform = GlobalTransform::identity();
+        let transform = GlobalTransform3D::identity();
         let (center, radius) = bounding_sphere(&bounds, &transform);
         assert!((center - Vec3::ZERO).length() < 1e-5);
         assert!((radius - 3.0f32.sqrt()).abs() < 1e-5);
@@ -159,9 +159,9 @@ mod tests {
             min: [-1.0, -1.0, -1.0],
             max: [1.0, 1.0, 1.0],
         };
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             scale: Vec3::new(2.0, 2.0, 2.0),
-            ..GlobalTransform::identity()
+            ..GlobalTransform3D::identity()
         };
         let (_, radius) = bounding_sphere(&bounds, &transform);
         assert!((radius - 2.0 * 3.0f32.sqrt()).abs() < 1e-5);
@@ -173,9 +173,9 @@ mod tests {
             min: [0.0, 0.0, 0.0],
             max: [2.0, 2.0, 2.0],
         };
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
-            ..GlobalTransform::identity()
+            ..GlobalTransform3D::identity()
         };
         let (center, _) = bounding_sphere(&bounds, &transform);
         assert!((center.x - 11.0).abs() < 1e-5);

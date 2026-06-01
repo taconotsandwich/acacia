@@ -5,12 +5,12 @@ namespace Acacia.Engine;
 /// All access goes through FFI; read-your-writes during deferred script
 /// dispatch is provided by the native read-through overlay.
 /// </summary>
-public sealed partial class Transform
+public sealed class Transform3D : Component3D
 {
     public static class Fields
     {
-        private const string ComponentName = "Transform";
-        private const string ComponentKey = "acacia.core.Transform";
+        private const string ComponentName = "Transform3D";
+        private const string ComponentKey = "acacia.core.Transform3D";
 
         public static readonly NodeOverrideField<System.Numerics.Vector3> Position =
             NodeOverrideField.Vector3(ComponentName, "position", ComponentKey);
@@ -24,10 +24,29 @@ public sealed partial class Transform
 
     internal readonly Entity _entity;
 
-    internal Transform(Entity entity) => _entity = entity;
+    internal Transform3D(Entity entity)
+    {
+        _entity = entity;
+        Entity = new EntityRef(entity);
+        Transform3D = this;
+    }
+
+    internal Transform3D(EntityRef entity)
+        : this(entity.Inner)
+    {
+    }
+
+    internal static Transform3D For(Entity entity)
+    {
+        return (Transform3D)(NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Transform3D,
+            () => new Transform3D(entity)) ?? throw new InvalidOperationException(
+            "Cannot create a Transform3D wrapper for a null entity."));
+    }
 
     /// <summary>Whether this transform's node is still alive.</summary>
-    public bool IsAlive => EntityGuards.IsAlive(_entity);
+    public new bool IsAlive => EntityGuards.IsAlive(_entity);
 
     /// <summary>Get or set this node's world-space position.</summary>
     public System.Numerics.Vector3 WorldPosition
@@ -38,7 +57,7 @@ public sealed partial class Transform
             unsafe
             {
                 Vec3 v;
-                NativeMethods.acacia_entity_get_global_position(_entity, (IntPtr)(&v));
+                NativeMethods.acacia_entity_get_global_position_3d(_entity, (IntPtr)(&v));
                 return new System.Numerics.Vector3(v.X, v.Y, v.Z);
             }
         }
@@ -66,7 +85,7 @@ public sealed partial class Transform
             unsafe
             {
                 Vec3 v;
-                NativeMethods.acacia_entity_get_position(_entity, (IntPtr)(&v));
+                NativeMethods.acacia_entity_get_position_3d(_entity, (IntPtr)(&v));
                 return new System.Numerics.Vector3(v.X, v.Y, v.Z);
             }
         }
@@ -76,7 +95,7 @@ public sealed partial class Transform
             unsafe
             {
                 var v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
-                NativeMethods.acacia_entity_set_position(_entity, (IntPtr)(&v));
+                NativeMethods.acacia_entity_set_position_3d(_entity, (IntPtr)(&v));
             }
         }
     }
@@ -87,8 +106,8 @@ public sealed partial class Transform
         EnsureAlive();
         unsafe
         {
-            FfiTransform t;
-            NativeMethods.acacia_entity_get_global_transform(_entity, (IntPtr)(&t));
+            FfiTransform3D t;
+            NativeMethods.acacia_entity_get_global_transform_3d(_entity, (IntPtr)(&t));
             return FromFfiTransform(t);
         }
     }
@@ -99,8 +118,8 @@ public sealed partial class Transform
         EnsureAlive();
         unsafe
         {
-            FfiTransform t;
-            NativeMethods.acacia_entity_get_transform(_entity, (IntPtr)(&t));
+            FfiTransform3D t;
+            NativeMethods.acacia_entity_get_transform_3d(_entity, (IntPtr)(&t));
             return FromFfiTransform(t);
         }
     }
@@ -115,7 +134,7 @@ public sealed partial class Transform
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
-            NativeMethods.acacia_entity_set_transform(_entity, (IntPtr)(&t));
+            NativeMethods.acacia_entity_set_transform_3d(_entity, (IntPtr)(&t));
         }
     }
 
@@ -156,7 +175,7 @@ public sealed partial class Transform
             unsafe
             {
                 Quat q;
-                NativeMethods.acacia_entity_get_global_rotation(_entity, (IntPtr)(&q));
+                NativeMethods.acacia_entity_get_global_rotation_3d(_entity, (IntPtr)(&q));
                 return new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W);
             }
         }
@@ -303,8 +322,8 @@ public sealed partial class Transform
 
         unsafe
         {
-            FfiTransform t;
-            NativeMethods.acacia_entity_get_global_transform(parent, (IntPtr)(&t));
+            FfiTransform3D t;
+            NativeMethods.acacia_entity_get_global_transform_3d(parent, (IntPtr)(&t));
             (position, rotation, scale) = FromFfiTransform(t);
             return true;
         }
@@ -315,7 +334,7 @@ public sealed partial class Transform
     private static (
         System.Numerics.Vector3 Position,
         System.Numerics.Quaternion Rotation,
-        System.Numerics.Vector3 Scale) FromFfiTransform(FfiTransform t)
+        System.Numerics.Vector3 Scale) FromFfiTransform(FfiTransform3D t)
     {
         return (
             new System.Numerics.Vector3(t.Position.X, t.Position.Y, t.Position.Z),
@@ -324,12 +343,12 @@ public sealed partial class Transform
         );
     }
 
-    private static FfiTransform ToFfiTransform(
+    private static FfiTransform3D ToFfiTransform(
         System.Numerics.Vector3 position,
         System.Numerics.Quaternion rotation,
         System.Numerics.Vector3 scale)
     {
-        return new FfiTransform
+        return new FfiTransform3D
         {
             Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z },
             Rotation = new Quat { X = rotation.X, Y = rotation.Y, Z = rotation.Z, W = rotation.W },

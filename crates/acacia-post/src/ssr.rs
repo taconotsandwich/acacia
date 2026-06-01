@@ -2,7 +2,7 @@
 //! hierarchical ray marching in screen space, then composites the result
 //! back into the HDR buffer.
 
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_render::camera::Camera;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -27,7 +27,7 @@ struct SsrParamsGpu {
 
 fn active_camera_projection(world: &World) -> (Mat4, Mat4) {
     let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera, &GlobalTransform), ()>(|(camera, _)| {
+    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, _)| {
         if !camera.enabled {
             return;
         }

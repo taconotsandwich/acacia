@@ -36,6 +36,22 @@ internal static class NativeLibraryResolver
             out _);
     });
 
+    internal static bool MainProgramHasFfi => _mainProgramHasFfi.Value;
+
+    private static readonly Lazy<bool> _mainProgramHasNativeRegistrationFfi = new(() =>
+    {
+        if (!_mainProgramHasFfi.Value)
+            return false;
+
+        return NativeLibrary.TryGetExport(
+            NativeLibrary.GetMainProgramHandle(),
+            "acacia_data_register_type",
+            out _);
+    });
+
+    internal static bool MainProgramHasNativeRegistrationFfi =>
+        _mainProgramHasNativeRegistrationFfi.Value;
+
     internal static void EnsureInstalled()
     {
         lock (Gate)

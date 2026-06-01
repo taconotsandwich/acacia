@@ -97,7 +97,7 @@ public static class PlayModeRuntime
                     // Bind entity.
                     var entity = new Entity { Bits = entityBits };
                     behaviour.Entity = new EntityRef(entity);
-                    behaviour.Transform = new Transform(entity);
+                    behaviour.BindDimensionalTransform(entity);
 
                     // Allocate GCHandle.
                     ulong gcHandle = MarshalHelper.Alloc(behaviour);

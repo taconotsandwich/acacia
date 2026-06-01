@@ -423,8 +423,9 @@ internal readonly record struct NodeOverrideFieldIdentity(
     public static string DefaultDescriptorKeyForComponent(string component) =>
         component switch
         {
-            "LocalTransform" or "Transform" => "acacia.core.Transform",
-            "GlobalTransform" => "acacia.core.GlobalTransform",
+            "LocalTransform3D" or "Transform3D" => "acacia.core.Transform3D",
+            "LocalTransform2D" or "Transform2D" => "acacia.core.Transform2D",
+            "GlobalTransform3D" => "acacia.core.GlobalTransform3D",
             "Layers" => "acacia.core.Layers",
             "Parent" => "acacia.core.Parent",
             "Children" => "acacia.core.Children",

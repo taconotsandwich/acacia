@@ -1,0 +1,182 @@
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public class NativeComponentCacheTests
+{
+    [Fact]
+    public void GetOrCreate_ReturnsSameWrapper_ForSameEntityAndKind()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+        int created = 0;
+
+        var first = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody,
+            () =>
+            {
+                created++;
+                return new Rigidbody(new EntityRef(entity));
+            });
+        var second = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody,
+            () =>
+            {
+                created++;
+                return new Rigidbody(new EntityRef(entity));
+            });
+
+        Assert.Same(first, second);
+        Assert.Equal(1, created);
+    }
+
+    [Fact]
+    public void GetOrCreate_SeparatesEntityGenerations()
+    {
+        NativeComponentCache.ClearForTests();
+        var firstGeneration = new Entity { Bits = 0x0000000100000001UL };
+        var secondGeneration = new Entity { Bits = 0x0000000200000001UL };
+
+        var first = NativeComponentCache.GetOrCreate(
+            firstGeneration,
+            ManagedComponentKind.Rigidbody,
+            () => new Rigidbody(new EntityRef(firstGeneration)));
+        var second = NativeComponentCache.GetOrCreate(
+            secondGeneration,
+            ManagedComponentKind.Rigidbody,
+            () => new Rigidbody(new EntityRef(secondGeneration)));
+
+        Assert.NotSame(first, second);
+    }
+
+    [Fact]
+    public void GetOrCreate_SeparatesComponentKinds()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var rigidbody = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody,
+            () => new Rigidbody(new EntityRef(entity)));
+        var camera = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Camera,
+            () => new Camera(new EntityRef(entity)));
+
+        Assert.NotSame(rigidbody, camera);
+    }
+
+    [Fact]
+    public void Transform3DFor_ReturnsSameWrapper_ForSameEntity()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var first = Transform3D.For(entity);
+        var second = Transform3D.For(entity);
+
+        Assert.Same(first, second);
+        Assert.Same(first, first.Transform3D);
+    }
+
+    [Fact]
+    public void Transform2DFor_ReturnsSameWrapper_ForSameEntity()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var first = Transform2D.For(entity);
+        var second = Transform2D.For(entity);
+
+        Assert.Same(first, second);
+        Assert.Same(first, first.Transform2D);
+    }
+
+    [Fact]
+    public void Transform3DAndTransform2D_AreSeparateCachedWrappers()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var transform3D = Transform3D.For(entity);
+        var transform2D = Transform2D.For(entity);
+
+        Assert.NotSame(transform3D, transform2D);
+    }
+
+    [Fact]
+    public void NativeComponentConstructors_ShareCachedTransform()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var transform = Transform3D.For(entity);
+        var rigidbody = new Rigidbody(new EntityRef(entity));
+
+        Assert.Same(transform, rigidbody.Transform3D);
+    }
+
+    [Fact]
+    public void Native2DComponentConstructors_ShareCachedTransform2D()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var transform = Transform2D.For(entity);
+        var rigidbody = new Rigidbody2D(new EntityRef(entity));
+
+        Assert.Same(transform, rigidbody.Transform2D);
+    }
+
+    [Fact]
+    public void Remove_DropsCachedWrapper()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var first = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody,
+            () => new Rigidbody(new EntityRef(entity)));
+        NativeComponentCache.Remove(entity, ManagedComponentKind.Rigidbody);
+        var second = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody,
+            () => new Rigidbody(new EntityRef(entity)));
+
+        Assert.NotSame(first, second);
+    }
+
+    [Fact]
+    public void RemoveEntity_DropsAllWrappersForEntity()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var rigidbody = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody,
+            () => new Rigidbody(new EntityRef(entity)));
+        var camera = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Camera,
+            () => new Camera(new EntityRef(entity)));
+
+        NativeComponentCache.RemoveEntity(entity);
+
+        var nextRigidbody = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody,
+            () => new Rigidbody(new EntityRef(entity)));
+        var nextCamera = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Camera,
+            () => new Camera(new EntityRef(entity)));
+
+        Assert.NotSame(rigidbody, nextRigidbody);
+        Assert.NotSame(camera, nextCamera);
+    }
+}

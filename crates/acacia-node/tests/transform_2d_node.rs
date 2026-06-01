@@ -6,8 +6,8 @@
 //! - 3D child under 2D parent -> `MixedDimensionHierarchy`
 //! - Pure 2D parent + 2D child -> loads cleanly, both spawned with LocalTransform2D
 
-use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::World;
 use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{load_node, NodeComponentRegistry, NodeError};
@@ -34,7 +34,7 @@ format_version = 1
 id = "22222222-0000-0000-0000-000000000001"
 name = "Bad"
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -66,7 +66,7 @@ format_version = 1
 id = "aaaaaaaa-0000-0000-0000-000000000001"
 name = "ParentIs3D"
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -113,7 +113,7 @@ id = "dddddddd-0000-0000-0000-000000000002"
 name = "ChildIs3D"
 parent = "cccccccc-0000-0000-0000-000000000001"
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -161,15 +161,15 @@ scale = [1.0, 1.0]
     assert_eq!(result.all_entities.len(), 2);
     assert_eq!(result.root_entities.len(), 1);
 
-    // Every entity should have LocalTransform2D and none should have LocalTransform.
+    // Every entity should have LocalTransform2D and none should have LocalTransform3D.
     for entity in &result.all_entities {
         assert!(
             world.get_component::<LocalTransform2D>(*entity).is_some(),
             "2D entity missing LocalTransform2D"
         );
         assert!(
-            world.get_component::<LocalTransform>(*entity).is_none(),
-            "2D entity should not have 3D LocalTransform"
+            world.get_component::<LocalTransform3D>(*entity).is_none(),
+            "2D entity should not have 3D LocalTransform3D"
         );
     }
 
@@ -201,7 +201,7 @@ format_version = 1
 id = "11112222-0000-0000-0000-000000000001"
 name = "Solo3D"
 
-[node.transform]
+[node.transform_3d]
 position = [1.0, 2.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -212,8 +212,8 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(result.all_entities.len(), 1);
     let entity = result.all_entities[0];
     let lt = world
-        .get_component::<LocalTransform>(entity)
-        .expect("3D entity has LocalTransform");
+        .get_component::<LocalTransform3D>(entity)
+        .expect("3D entity has LocalTransform3D");
     assert_eq!(lt.position.x, 1.0);
     assert_eq!(lt.position.y, 2.0);
     assert_eq!(lt.position.z, 3.0);

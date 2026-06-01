@@ -42,7 +42,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "{node_name}"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]

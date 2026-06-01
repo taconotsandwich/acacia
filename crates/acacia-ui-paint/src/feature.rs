@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform;
+use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -129,9 +129,9 @@ fn render_ui_entries(
 
 fn world_canvas_matrix(
     entry: &UiCanvasDrawEntry,
-    canvas_transform: &GlobalTransform,
+    canvas_transform: &GlobalTransform3D,
     camera: &Camera,
-    camera_transform: &GlobalTransform,
+    camera_transform: &GlobalTransform3D,
 ) -> [f32; 16] {
     let pixels_per_unit = entry.pixels_per_unit.max(0.0001);
     let world_width = entry.world_size[0].max(0.0001);
@@ -376,7 +376,8 @@ impl RenderFeature for UiWorldSpaceFeature {
                 let Some(camera) = world.get_component::<Camera>(camera_entity) else {
                     return;
                 };
-                let Some(camera_transform) = world.get_component::<GlobalTransform>(camera_entity)
+                let Some(camera_transform) =
+                    world.get_component::<GlobalTransform3D>(camera_entity)
                 else {
                     return;
                 };
@@ -388,7 +389,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                         continue;
                     }
                     let Some(canvas_transform) =
-                        world.get_component::<GlobalTransform>(entry.entity)
+                        world.get_component::<GlobalTransform3D>(entry.entity)
                     else {
                         continue;
                     };

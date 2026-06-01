@@ -263,7 +263,7 @@ params = [
     { name = "rot_y", type = "f32" },
     { name = "rot_z", type = "f32" },
     { name = "rot_w", type = "f32" },
-    { name = "has_transform", type = "u8" },
+    { name = "has_transform_3d", type = "u8" },
     { name = "out_entity", type = "*mut u64" },
 ]
 doc = "Clone a node and its entire subtree. Writes the cloned root entity to out_entity."

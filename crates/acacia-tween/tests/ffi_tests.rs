@@ -5,7 +5,7 @@
 //! pointer on the way out so other tests start clean.
 
 use acacia_core::Entity;
-use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -40,7 +40,7 @@ fn ffi_entity(entity: Entity) -> FfiEntity {
 
 fn make_world(capacity: u32) -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform>("LocalTransform");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_event::<TweenCompleted>();
     world.insert_resource(TweenPool::new(capacity));
     world.insert_resource(TweenRegistry::default());
@@ -57,14 +57,14 @@ fn enter(world: &mut World) -> WorldGuard {
 
 fn spawn_with_transform(world: &mut World) -> Entity {
     let e = world.spawn();
-    world.add_component(e, LocalTransform::identity());
+    world.add_component(e, LocalTransform3D::identity());
     e
 }
 
 #[test]
 fn init_inserts_resources() {
     let mut world = World::new();
-    world.register_component::<LocalTransform>("LocalTransform");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
     let _guard = enter(&mut world);
 
     assert_eq!(acacia_tween_init(64), StatusCode::Ok);
@@ -213,12 +213,12 @@ fn pause_resume_kill_round_trip() {
 
     // A paused tween must not advance on tick.
     let pos_before = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     tween_system_tick(&mut world, 0.5);
     let pos_after_pause = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(
@@ -230,7 +230,7 @@ fn pause_resume_kill_round_trip() {
     assert_eq!(acacia_tween_resume(index, generation), StatusCode::Ok);
     tween_system_tick(&mut world, 0.1);
     let pos_after_resume = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(pos_after_resume.x > 0.0, "resumed tween must advance");
@@ -270,7 +270,7 @@ fn complete_jumps_to_target() {
     assert_eq!(acacia_tween_complete(index, generation), StatusCode::Ok);
 
     let pos = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(

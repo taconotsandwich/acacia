@@ -49,11 +49,11 @@ fn default_ambient_color() -> [f32; 3] {
 ///
 /// **Transform mutual exclusion**: when `[node.transform_2d]` is present in
 /// the source TOML, the node is a 2D node and the renderer uses
-/// `transform_2d`. Otherwise the node is 3D and uses `transform`. The pre-parse
+/// `transform_2d`. Otherwise the node is 3D and uses `transform_3d`. The pre-parse
 /// pass [`crate::load::detect_transform_conflicts`] rejects files where both
 /// tables explicitly appear on the same `[[node]]` entry with
 /// [`crate::error::NodeError::ConflictingTransforms`]; once that passes,
-/// `transform` is always populated (either explicitly or as identity) and
+/// `transform_3d` is always populated (either explicitly or as identity) and
 /// `transform_2d` is `Some` iff the node is 2D.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct NodeData {
@@ -64,7 +64,7 @@ pub struct NodeData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Uuid>,
     #[serde(default)]
-    pub transform: TransformData,
+    pub transform_3d: Transform3DData,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform_2d: Option<Transform2DData>,
     #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
@@ -81,7 +81,7 @@ pub struct NodeData {
 
 /// Transform data as stored in TOML.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct TransformData {
+pub struct Transform3DData {
     #[serde(default = "default_position")]
     pub position: [f32; 3],
     #[serde(default = "default_rotation")]
@@ -90,7 +90,7 @@ pub struct TransformData {
     pub scale: [f32; 3],
 }
 
-impl Default for TransformData {
+impl Default for Transform3DData {
     fn default() -> Self {
         Self {
             position: default_position(),

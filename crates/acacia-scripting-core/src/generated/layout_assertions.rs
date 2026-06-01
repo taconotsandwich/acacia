@@ -14,10 +14,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiQuat, y) == 4);
     assert!(std::mem::offset_of!(FfiQuat, z) == 8);
     assert!(std::mem::offset_of!(FfiQuat, w) == 12);
-    assert!(std::mem::size_of::<FfiTransform>() == 40);
-    assert!(std::mem::offset_of!(FfiTransform, position) == 0);
-    assert!(std::mem::offset_of!(FfiTransform, rotation) == 12);
-    assert!(std::mem::offset_of!(FfiTransform, scale) == 28);
+    assert!(std::mem::size_of::<FfiTransform3D>() == 40);
+    assert!(std::mem::offset_of!(FfiTransform3D, position) == 0);
+    assert!(std::mem::offset_of!(FfiTransform3D, rotation) == 12);
+    assert!(std::mem::offset_of!(FfiTransform3D, scale) == 28);
     assert!(std::mem::size_of::<FfiComponentTypeId>() == std::mem::size_of::<usize>());
     assert!(std::mem::offset_of!(FfiComponentTypeId, 0) == 0);
     assert!(std::mem::size_of::<FfiScriptTypeId>() == 8);

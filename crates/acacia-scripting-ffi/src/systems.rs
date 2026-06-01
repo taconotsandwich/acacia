@@ -26,6 +26,7 @@ impl Drop for DeferredDispatchGuard {
         if std::thread::panicking() {
             let _ = script_commands::take_commands();
             let _ = crate::domain_commands::take_domain_commands();
+            script_commands::clear_world_commands();
         }
         script_commands::exit_deferred();
     }
@@ -235,6 +236,7 @@ pub fn script_update(world: &mut World, delta_time: f32) {
     }
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
+    script_commands::flush_world_commands(world);
 }
 
 /// Run the fixed-timestep script dispatch with exclusive World access.
@@ -260,6 +262,7 @@ pub fn script_fixed_update(world: &mut World, fixed_delta_time: f32) {
     }
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
+    script_commands::flush_world_commands(world);
 }
 
 /// Run the late-update script dispatch with exclusive World access.
@@ -285,6 +288,7 @@ pub fn script_late_update(world: &mut World, delta_time: f32) {
     }
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
+    script_commands::flush_world_commands(world);
 }
 
 // ---------------------------------------------------------------------------
@@ -339,6 +343,7 @@ pub fn script_fixed_update_parallel(world: &mut World, fixed_delta_time: f32) {
     }
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
+    script_commands::flush_world_commands(world);
 }
 
 /// Run the late-update compatibility parallel entry point.
@@ -378,6 +383,7 @@ pub fn script_late_update_parallel(world: &mut World, delta_time: f32) {
     }
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
+    script_commands::flush_world_commands(world);
 }
 
 /// Dispatch a tick callback (FixedUpdate or LateUpdate) for globally sorted

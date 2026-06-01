@@ -3,7 +3,7 @@
 //! Parallel to [`crate::transform`] (3D) but with `Vec2` positions, scalar
 //! rotation in radians, and `glam::Affine2` for composition. Entities with
 //! `LocalTransform2D` live in disjoint archetypes from entities with the 3D
-//! `LocalTransform`, so [`World::propagate_transforms_2d`] and
+//! `LocalTransform3D`, so [`World::propagate_transforms_2d`] and
 //! [`World::propagate_transforms`] never touch the same entity and can be
 //! scheduled in parallel.
 //!

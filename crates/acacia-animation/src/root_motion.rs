@@ -36,7 +36,7 @@ pub enum RootMotionMode {
     /// Root motion is discarded.
     #[default]
     None,
-    /// Root motion is applied directly to `LocalTransform`.
+    /// Root motion is applied directly to `LocalTransform3D`.
     Transform,
     /// Root motion is converted to rigidbody velocity via the physics system.
     Physics,

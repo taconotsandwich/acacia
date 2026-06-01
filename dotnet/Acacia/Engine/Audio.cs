@@ -73,7 +73,7 @@ public static class Audio
     public static AudioComponent SpawnAt(AudioAsset sound, Vector3 position, in AudioSpawnOptions options = default)
     {
         var component = CreateRuntimeComponent(sound);
-        component.Transform.WorldPosition = position;
+        component.Transform3D.WorldPosition = position;
         PlaySpawned(component, sound, options, destroyOwnedNode: true);
         return component;
     }

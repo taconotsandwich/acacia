@@ -19,20 +19,20 @@ name = "acacia_node_asset_instantiate"
 returns = "Entity"
 params = [
     { name = "handle", type = "u64" },
-    { name = "transform", type = "Transform" },
+    { name = "transform", type = "Transform3D" },
 ]
-doc = "Instantiate a node asset at the given transform."
+doc = "Instantiate a node asset at the given 3D transform."
 
 [[functions]]
 name = "acacia_node_asset_instantiate_with_overrides"
 returns = "Entity"
 params = [
     { name = "handle", type = "u64" },
-    { name = "transform", type = "Transform" },
+    { name = "transform", type = "Transform3D" },
     { name = "overrides_ptr", type = "*const u8" },
     { name = "overrides_len", type = "i32" },
 ]
-doc = "Instantiate a node asset at the given transform with a binary node override stream."
+doc = "Instantiate a node asset at the given 3D transform with a binary node override stream."
 
 [[functions]]
 name = "acacia_node_asset_validate_overrides"

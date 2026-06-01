@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>CPU-emitted 3D particles rendered as camera-facing quads.</summary>
-public sealed partial class ParticleSystem : Renderer
+public sealed partial class ParticleSystem : Renderer3D
 {
     internal ParticleSystem(EntityRef entity) : base(entity) { }
 

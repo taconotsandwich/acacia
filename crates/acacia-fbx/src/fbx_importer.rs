@@ -14,7 +14,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 use acacia_mesh::{encode_mesh, generate_tangents, BoundingBox, Mesh, VertexFormat};
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData};
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
 use fbxcel::tree::v7400::NodeHandle;
 use fbxcel_dom::any::AnyDocument;
 use fbxcel_dom::v7400::data::mesh::layer::{
@@ -2594,7 +2594,7 @@ struct ExtractedModelNode {
     object_id: ObjectId,
     parent_id: Option<ObjectId>,
     name: String,
-    transform: TransformData,
+    transform: Transform3DData,
     geometry_id: Option<ObjectId>,
     camera: Option<ExtractedCamera>,
     light: Option<ExtractedLight>,
@@ -2663,7 +2663,7 @@ fn generate_node_asset(
         name: source_name.to_string(),
         order: 0,
         parent: None,
-        transform: TransformData::default(),
+        transform_3d: Transform3DData::default(),
         transform_2d: None,
         components: toml::Table::new(),
         scripts: toml::Table::new(),
@@ -2689,7 +2689,7 @@ fn generate_node_asset(
             name: model.name.clone(),
             order: order as i32,
             parent: Some(parent),
-            transform: model.transform.clone(),
+            transform_3d: model.transform.clone(),
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
@@ -2738,7 +2738,7 @@ fn generate_node_asset(
                             name: format!("{} Material {}", model.name, binding_index),
                             order: binding_index as i32,
                             parent: Some(node_id),
-                            transform: TransformData::default(),
+                            transform_3d: Transform3DData::default(),
                             transform_2d: None,
                             components: toml::Table::new(),
                             scripts: toml::Table::new(),
@@ -2785,7 +2785,7 @@ fn generate_node_asset(
                 },
                 order: (model_nodes.len() + index + binding_index) as i32,
                 parent: Some(root_id),
-                transform: TransformData::default(),
+                transform_3d: Transform3DData::default(),
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
@@ -3270,8 +3270,8 @@ fn stable_component_payload(
     Ok((key.descriptor_id().to_string(), toml::Value::Table(payload)))
 }
 
-fn transform_data(transform: BoneTransform) -> TransformData {
-    TransformData {
+fn transform_data(transform: BoneTransform) -> Transform3DData {
+    Transform3DData {
         position: transform.translation.to_array(),
         rotation: transform.rotation.to_array(),
         scale: transform.scale.to_array(),

@@ -74,13 +74,13 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::hierarchy::acacia_entity_remove_parent);
     retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_child_count);
     retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_child);
-    retain!(acacia_scripting::ffi::transform::acacia_entity_get_transform);
-    retain!(acacia_scripting::ffi::transform::acacia_entity_set_transform);
-    retain!(acacia_scripting::ffi::transform::acacia_entity_get_position);
-    retain!(acacia_scripting::ffi::transform::acacia_entity_set_position);
-    retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_transform);
-    retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_position);
-    retain!(acacia_scripting::ffi::transform::acacia_entity_get_global_rotation);
+    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_transform_3d);
+    retain!(acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d);
+    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d);
+    retain!(acacia_scripting::ffi::transform3d::acacia_entity_set_position_3d);
+    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_global_transform_3d);
+    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_global_position_3d);
+    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_global_rotation_3d);
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_transform_2d);
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_set_transform_2d);
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_position_2d);
@@ -276,6 +276,8 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_y);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_x);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_y);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_sorting_order);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_sorting_order);
     retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_play);
     retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_pause);
     retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_resume);
@@ -1113,14 +1115,14 @@ fn ensure_visible_scene(app: &mut App) {
 
 fn spawn_default_camera(app: &mut App) {
     let entity = acacia_node::create_node(&mut app.world);
-    let transform = acacia_ecs::GlobalTransform {
+    let transform = acacia_ecs::GlobalTransform3D {
         position: glam::Vec3::new(0.0, 0.0, 4.0),
         rotation: glam::Quat::IDENTITY,
         scale: glam::Vec3::ONE,
     };
     app.world.add_component(
         entity,
-        acacia_ecs::LocalTransform {
+        acacia_ecs::LocalTransform3D {
             position: transform.position,
             rotation: transform.rotation,
             scale: transform.scale,

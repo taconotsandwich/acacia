@@ -3,12 +3,12 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-public sealed partial class CharacterController : Component
+public sealed partial class CharacterController : Component3D
 {
     internal CharacterController(EntityRef entity)
     {
         Entity = entity;
-        Transform = new Transform(entity.Inner);
+        Transform3D = Transform3D.For(entity.Inner);
     }
 
     /// <summary>Queue a character movement. The actual movement is resolved by the engine

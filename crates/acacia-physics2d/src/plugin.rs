@@ -284,7 +284,7 @@ mod tests {
         // No LocalTransform2D added: acacia-node's save_node writes the legacy
         // default 3D transform alongside transform_2d, which the loader's
         // conflict detector rejects. The 3D crate's analogous test sidesteps
-        // this by also omitting LocalTransform. Transform round-trip belongs to
+        // this by also omitting LocalTransform3D. Transform round-trip belongs to
         // acacia-node's own tests anyway; this test focuses on physics
         // component fields.
 

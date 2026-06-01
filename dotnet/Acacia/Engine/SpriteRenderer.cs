@@ -1,12 +1,15 @@
 namespace Acacia.Engine;
 
 /// <summary>Renders a 2D sprite in the scene.</summary>
-public sealed class SpriteRenderer : Renderer
+public sealed class SpriteRenderer : Renderer2D
 {
     internal SpriteRenderer(EntityRef entity) : base(entity) { }
 
-    /// <summary>Wrap an entity's native SpriteRenderer for direct FFI access.</summary>
-    public static SpriteRenderer Of(EntityRef entity) => new(entity);
+    /// <summary>Return the entity's native SpriteRenderer wrapper, throwing if absent.</summary>
+    public static SpriteRenderer Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<SpriteRenderer>(entity.Inner, out var renderer)
+            ? renderer!
+            : throw new InvalidOperationException("Entity does not have a SpriteRenderer component.");
 
     /// <summary>Horizontal flip.</summary>
     public bool FlipX
@@ -27,7 +30,13 @@ public sealed class SpriteRenderer : Renderer
     }
 
     /// <summary>Sorting order within the same layer.</summary>
-    public int SortingOrder { get; set; }
+    public int SortingOrder
+    {
+        get => NativeMethods.acacia_sprite_renderer_get_sorting_order(Entity.Inner);
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sorting_order(
+            Entity.Inner,
+            value));
+    }
 
     /// <summary>The displayed <see cref="Sprite"/> asset.</summary>
     /// <remarks>

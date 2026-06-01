@@ -105,29 +105,159 @@ rust_probe = "world.get_component::<acacia_render::SpotLight>(entity).is_some()"
 id = 16
 name = "LineRenderer"
 csharp_type = "LineRenderer"
-csharp_bases = ["Renderer"]
+csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_line::LineRendererData>(entity).is_some()"
 
 [[managed_components]]
 id = 17
 name = "TrailRenderer"
 csharp_type = "TrailRenderer"
-csharp_bases = ["Renderer"]
+csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_line::TrailRendererData>(entity).is_some()"
 
 [[managed_components]]
 id = 18
 name = "MeshRenderer"
 csharp_type = "MeshRenderer"
-csharp_bases = ["Renderer"]
+csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_render::MeshRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 32
 name = "SpriteRenderer"
 csharp_type = "SpriteRenderer"
-csharp_bases = ["Renderer"]
+csharp_bases = ["Renderer", "Renderer2D"]
 rust_probe = "world.get_component::<acacia_sprite::SpriteRenderer>(entity).is_some()"
+
+[[managed_components]]
+id = 33
+name = "Transform3D"
+csharp_type = "Transform3D"
+rust_probe = "world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()"
+
+[[managed_components]]
+id = 34
+name = "Camera2D"
+csharp_type = "Camera2D"
+rust_probe = "world.get_component::<acacia_sprite::Camera2D>(entity).is_some()"
+
+[[managed_components]]
+id = 35
+name = "Rigidbody2D"
+csharp_type = "Rigidbody2D"
+rust_probe = "world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_some()"
+
+[[managed_components]]
+id = 36
+name = "AnimatedSpritePlayer"
+csharp_type = "AnimatedSpritePlayer"
+rust_probe = "world.get_component::<acacia_sprite::AnimatedSpritePlayer>(entity).is_some()"
+
+[[managed_components]]
+id = 37
+name = "PointLight2D"
+csharp_type = "global::Acacia.Engine.Lighting2D.PointLight2D"
+rust_probe = "world.get_component::<acacia_light2d::PointLight2D>(entity).is_some()"
+
+[[managed_components]]
+id = 38
+name = "DirectionalLight2D"
+csharp_type = "global::Acacia.Engine.Lighting2D.DirectionalLight2D"
+rust_probe = "world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()"
+
+[[managed_components]]
+id = 39
+name = "AmbientLight2D"
+csharp_type = "global::Acacia.Engine.Lighting2D.AmbientLight2D"
+rust_probe = "world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()"
+
+[[managed_components]]
+id = 40
+name = "ShadowCaster2D"
+csharp_type = "global::Acacia.Engine.Lighting2D.ShadowCaster2D"
+rust_probe = "world.get_component::<acacia_light2d::ShadowCaster2D>(entity).is_some()"
+
+[[managed_components]]
+id = 41
+name = "Layers2D"
+csharp_type = "Layers2D"
+rust_probe = "world.get_component::<acacia_physics2d::Layers2D>(entity).is_some()"
+
+[[managed_components]]
+id = 42
+name = "CharacterController2D"
+csharp_type = "CharacterController2D"
+rust_probe = "world.get_component::<acacia_physics2d::CharacterController2D>(entity).is_some()"
+
+[[managed_components]]
+id = 43
+name = "CircleCollider2D"
+csharp_type = "CircleCollider2D"
+csharp_bases = ["Collider2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Circle { .. }))"
+
+[[managed_components]]
+id = 44
+name = "BoxCollider2D"
+csharp_type = "BoxCollider2D"
+csharp_bases = ["Collider2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Box { .. }))"
+
+[[managed_components]]
+id = 45
+name = "CapsuleCollider2D"
+csharp_type = "CapsuleCollider2D"
+csharp_bases = ["Collider2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Capsule { .. }))"
+
+[[managed_components]]
+id = 46
+name = "PolygonCollider2D"
+csharp_type = "PolygonCollider2D"
+csharp_bases = ["Collider2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Polygon { .. }))"
+
+[[managed_components]]
+id = 47
+name = "EdgeCollider2D"
+csharp_type = "EdgeCollider2D"
+csharp_bases = ["Collider2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Collider2D>(entity), Some(acacia_physics2d::Collider2D::Edge { .. }))"
+
+[[managed_components]]
+id = 48
+name = "FixedJoint2D"
+csharp_type = "FixedJoint2D"
+csharp_bases = ["Joint2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity), Some(acacia_physics2d::Joint2D { joint_type: acacia_physics2d::JointType2D::Fixed, .. }))"
+
+[[managed_components]]
+id = 49
+name = "RevoluteJoint2D"
+csharp_type = "RevoluteJoint2D"
+csharp_bases = ["Joint2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity), Some(acacia_physics2d::Joint2D { joint_type: acacia_physics2d::JointType2D::Revolute { .. }, .. }))"
+
+[[managed_components]]
+id = 50
+name = "PrismaticJoint2D"
+csharp_type = "PrismaticJoint2D"
+csharp_bases = ["Joint2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity), Some(acacia_physics2d::Joint2D { joint_type: acacia_physics2d::JointType2D::Prismatic { .. }, .. }))"
+
+[[managed_components]]
+id = 51
+name = "DistanceJoint2D"
+csharp_type = "DistanceJoint2D"
+csharp_bases = ["Joint2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity), Some(acacia_physics2d::Joint2D { joint_type: acacia_physics2d::JointType2D::Distance { .. }, .. }))"
+
+[[managed_components]]
+id = 52
+name = "SpringJoint2D"
+csharp_type = "SpringJoint2D"
+csharp_bases = ["Joint2D"]
+rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity), Some(acacia_physics2d::Joint2D { joint_type: acacia_physics2d::JointType2D::Spring { .. }, .. }))"
 
 [[managed_components]]
 id = 27
@@ -145,21 +275,21 @@ rust_probe = "world.get_component::<acacia_render::Decal>(entity).is_some()"
 id = 29
 name = "SkinnedMeshRenderer"
 csharp_type = "SkinnedMeshRenderer"
-csharp_bases = ["Renderer"]
+csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 30
 name = "BillboardRenderer"
 csharp_type = "BillboardRenderer"
-csharp_bases = ["Renderer"]
+csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 31
 name = "ParticleSystem"
 csharp_type = "ParticleSystem"
-csharp_bases = ["Renderer"]
+csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_render::ParticleSystem>(entity).is_some()"
 
 [[managed_components]]
@@ -215,3 +345,9 @@ name = "SpringJoint"
 csharp_type = "SpringJoint"
 csharp_bases = ["Joint"]
 rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Spring { .. }, .. }))"
+
+[[managed_components]]
+id = 53
+name = "Transform2D"
+csharp_type = "Transform2D"
+rust_probe = "world.get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity).is_some()"

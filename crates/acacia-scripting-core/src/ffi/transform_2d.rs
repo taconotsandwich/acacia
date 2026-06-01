@@ -1,4 +1,4 @@
-//! FFI for 2D transform components. Parallels `ffi/transform.rs` (3D).
+//! FFI for 2D transform components. Parallels `ffi/transform3d.rs`.
 //!
 //! All rotation values cross the FFI in **radians**. C# wrappers convert to
 //! degrees on the managed side per the pinned 2D conventions.

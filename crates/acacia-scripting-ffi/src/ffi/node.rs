@@ -965,9 +965,9 @@ pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
 /// `source_entity`: the entity to clone.
 /// `parent_entity`: the parent for the cloned root (ignored if `has_parent == 0`).
 /// `has_parent`: non-zero if `parent_entity` should be used.
-/// `pos_x`, `pos_y`, `pos_z`: position override (ignored if `has_transform == 0`).
-/// `rot_x`, `rot_y`, `rot_z`, `rot_w`: rotation override (ignored if `has_transform == 0`).
-/// `has_transform`: non-zero to apply position/rotation override.
+/// `pos_x`, `pos_y`, `pos_z`: 3D position override (ignored if `has_transform_3d == 0`).
+/// `rot_x`, `rot_y`, `rot_z`, `rot_w`: 3D rotation override (ignored if `has_transform_3d == 0`).
+/// `has_transform_3d`: non-zero to apply the 3D position/rotation override.
 /// `out_entity`: receives the cloned root entity on success.
 ///
 /// # Safety
@@ -985,7 +985,7 @@ pub unsafe extern "C" fn acacia_node_clone(
     rot_y: f32,
     rot_z: f32,
     rot_w: f32,
-    has_transform: u8,
+    has_transform_3d: u8,
     out_entity: *mut acacia_scripting_core::FfiEntity,
 ) -> acacia_scripting_core::StatusCode {
     use acacia_core::Entity;
@@ -1004,7 +1004,7 @@ pub unsafe extern "C" fn acacia_node_clone(
         None
     };
 
-    let transform = if has_transform != 0 {
+    let transform = if has_transform_3d != 0 {
         Some((
             glam::Vec3::new(pos_x, pos_y, pos_z),
             glam::Quat::from_xyzw(rot_x, rot_y, rot_z, rot_w),

@@ -1,5 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiVec3};
 
@@ -13,6 +14,14 @@ pub const COLLIDER_TYPE_CONE: u8 = 4;
 pub const COLLIDER_TYPE_CONVEX_HULL: u8 = 5;
 pub const COLLIDER_TYPE_TRIMESH: u8 = 6;
 pub const COLLIDER_TYPE_HEIGHTFIELD: u8 = 7;
+
+const COLLIDER_KIND_KEY: &str = "acacia.collider3d.kind";
+const COLLIDER_PROPS_KEY: &str = "acacia.collider3d.props";
+const COLLIDER_BOX_KEY: &str = "acacia.collider3d.box";
+const COLLIDER_SPHERE_KEY: &str = "acacia.collider3d.sphere";
+const COLLIDER_CAPSULE_KEY: &str = "acacia.collider3d.capsule";
+const COLLIDER_CYLINDER_KEY: &str = "acacia.collider3d.cylinder";
+const COLLIDER_CONE_KEY: &str = "acacia.collider3d.cone";
 
 /// FFI-safe collider properties (flattened PhysicsMaterial into top-level fields).
 #[repr(C)]
@@ -121,6 +130,14 @@ impl From<FfiColliderProps> for ColliderProps {
     }
 }
 
+fn pending_collider_kind(entity: acacia_core::Entity) -> Option<u8> {
+    script_commands::overlay_get_value(entity, COLLIDER_KIND_KEY)
+}
+
+fn defer_collider_kind(entity: acacia_core::Entity, kind: u8) {
+    script_commands::overlay_record_value(entity, COLLIDER_KIND_KEY, kind);
+}
+
 /// Copy the entity's `ColliderProps` into `out`.
 ///
 /// # Safety
@@ -141,6 +158,10 @@ pub unsafe extern "C" fn acacia_collider_props_get(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if let Some(props) = script_commands::overlay_get_value(e, COLLIDER_PROPS_KEY) {
+            unsafe { *out = props };
+            return StatusCode::Ok;
         }
         match world.get_component::<ColliderProps>(e) {
             Some(props) => {
@@ -177,13 +198,37 @@ pub unsafe extern "C" fn acacia_collider_props_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_props = unsafe { *data };
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            script_commands::overlay_record_value(e, COLLIDER_PROPS_KEY, ffi_props);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    let props: ColliderProps = ffi_props.into();
+                    world.add_component(e, props);
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi_props = unsafe { *data };
         let props: ColliderProps = ffi_props.into();
         world.add_component(e, props);
         StatusCode::Ok
@@ -213,6 +258,10 @@ pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if let Some(kind) = pending_collider_kind(e) {
+            unsafe { *out = kind };
+            return StatusCode::Ok;
         }
         match world.get_component::<Collider>(e) {
             Some(collider) => {
@@ -265,6 +314,16 @@ pub unsafe extern "C" fn acacia_box_collider_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        if let Some(kind) = pending_collider_kind(e) {
+            if kind == COLLIDER_TYPE_BOX {
+                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_BOX_KEY) {
+                    unsafe { *out = data };
+                    return StatusCode::Ok;
+                }
+            }
+            set_last_error("collider is not a Box");
+            return StatusCode::ComponentNotFound;
+        }
         match world.get_component::<Collider>(e) {
             Some(Collider::Box { half_extents }) => {
                 unsafe {
@@ -311,13 +370,46 @@ pub unsafe extern "C" fn acacia_box_collider_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi = unsafe { *data };
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            defer_collider_kind(e, COLLIDER_TYPE_BOX);
+            script_commands::overlay_record_value(e, COLLIDER_BOX_KEY, ffi);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    world.add_component(
+                        e,
+                        Collider::Box {
+                            half_extents: glam::Vec3::new(
+                                ffi.half_extents.x,
+                                ffi.half_extents.y,
+                                ffi.half_extents.z,
+                            ),
+                        },
+                    );
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi = unsafe { *data };
         let collider = Collider::Box {
             half_extents: glam::Vec3::new(
                 ffi.half_extents.x,
@@ -358,6 +450,16 @@ pub unsafe extern "C" fn acacia_sphere_collider_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        if let Some(kind) = pending_collider_kind(e) {
+            if kind == COLLIDER_TYPE_SPHERE {
+                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_SPHERE_KEY) {
+                    unsafe { *out = data };
+                    return StatusCode::Ok;
+                }
+            }
+            set_last_error("collider is not a Sphere");
+            return StatusCode::ComponentNotFound;
+        }
         match world.get_component::<Collider>(e) {
             Some(Collider::Sphere { radius }) => {
                 unsafe { *out = FfiSphereCollider { radius: *radius } };
@@ -396,13 +498,37 @@ pub unsafe extern "C" fn acacia_sphere_collider_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi = unsafe { *data };
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            defer_collider_kind(e, COLLIDER_TYPE_SPHERE);
+            script_commands::overlay_record_value(e, COLLIDER_SPHERE_KEY, ffi);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    world.add_component(e, Collider::Sphere { radius: ffi.radius });
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi = unsafe { *data };
         let collider = Collider::Sphere { radius: ffi.radius };
         world.add_component(e, collider);
         StatusCode::Ok
@@ -436,6 +562,16 @@ pub unsafe extern "C" fn acacia_capsule_collider_get(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if let Some(kind) = pending_collider_kind(e) {
+            if kind == COLLIDER_TYPE_CAPSULE {
+                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CAPSULE_KEY) {
+                    unsafe { *out = data };
+                    return StatusCode::Ok;
+                }
+            }
+            set_last_error("collider is not a Capsule");
+            return StatusCode::ComponentNotFound;
         }
         match world.get_component::<Collider>(e) {
             Some(Collider::Capsule {
@@ -483,13 +619,43 @@ pub unsafe extern "C" fn acacia_capsule_collider_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi = unsafe { *data };
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            defer_collider_kind(e, COLLIDER_TYPE_CAPSULE);
+            script_commands::overlay_record_value(e, COLLIDER_CAPSULE_KEY, ffi);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    world.add_component(
+                        e,
+                        Collider::Capsule {
+                            half_height: ffi.half_height,
+                            radius: ffi.radius,
+                        },
+                    );
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi = unsafe { *data };
         let collider = Collider::Capsule {
             half_height: ffi.half_height,
             radius: ffi.radius,
@@ -526,6 +692,16 @@ pub unsafe extern "C" fn acacia_cylinder_collider_get(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if let Some(kind) = pending_collider_kind(e) {
+            if kind == COLLIDER_TYPE_CYLINDER {
+                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CYLINDER_KEY) {
+                    unsafe { *out = data };
+                    return StatusCode::Ok;
+                }
+            }
+            set_last_error("collider is not a Cylinder");
+            return StatusCode::ComponentNotFound;
         }
         match world.get_component::<Collider>(e) {
             Some(Collider::Cylinder {
@@ -573,13 +749,43 @@ pub unsafe extern "C" fn acacia_cylinder_collider_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi = unsafe { *data };
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            defer_collider_kind(e, COLLIDER_TYPE_CYLINDER);
+            script_commands::overlay_record_value(e, COLLIDER_CYLINDER_KEY, ffi);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    world.add_component(
+                        e,
+                        Collider::Cylinder {
+                            half_height: ffi.half_height,
+                            radius: ffi.radius,
+                        },
+                    );
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi = unsafe { *data };
         let collider = Collider::Cylinder {
             half_height: ffi.half_height,
             radius: ffi.radius,
@@ -616,6 +822,16 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if let Some(kind) = pending_collider_kind(e) {
+            if kind == COLLIDER_TYPE_CONE {
+                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CONE_KEY) {
+                    unsafe { *out = data };
+                    return StatusCode::Ok;
+                }
+            }
+            set_last_error("collider is not a Cone");
+            return StatusCode::ComponentNotFound;
         }
         match world.get_component::<Collider>(e) {
             Some(Collider::Cone {
@@ -663,13 +879,43 @@ pub unsafe extern "C" fn acacia_cone_collider_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi = unsafe { *data };
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            defer_collider_kind(e, COLLIDER_TYPE_CONE);
+            script_commands::overlay_record_value(e, COLLIDER_CONE_KEY, ffi);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    world.add_component(
+                        e,
+                        Collider::Cone {
+                            half_height: ffi.half_height,
+                            radius: ffi.radius,
+                        },
+                    );
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi = unsafe { *data };
         let collider = Collider::Cone {
             half_height: ffi.half_height,
             radius: ffi.radius,
@@ -709,28 +955,50 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
         return StatusCode::InvalidArgument;
     }
 
+    let vcount = vertex_count as usize;
+    let tcount = triangle_count as usize;
+
+    let raw_floats = unsafe { std::slice::from_raw_parts(vertices_ptr, vcount * 3) };
+    let vertices: Vec<glam::Vec3> = raw_floats
+        .chunks_exact(3)
+        .map(|c| glam::Vec3::new(c[0], c[1], c[2]))
+        .collect();
+
+    let raw_indices = unsafe { std::slice::from_raw_parts(indices_ptr, tcount * 3) };
+    let indices: Vec<[u32; 3]> = raw_indices
+        .chunks_exact(3)
+        .map(|c| [c[0], c[1], c[2]])
+        .collect();
+
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            defer_collider_kind(e, COLLIDER_TYPE_TRIMESH);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    world.add_component(e, Collider::TriMesh { vertices, indices });
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-
-        let vcount = vertex_count as usize;
-        let tcount = triangle_count as usize;
-
-        let raw_floats = unsafe { std::slice::from_raw_parts(vertices_ptr, vcount * 3) };
-        let vertices: Vec<glam::Vec3> = raw_floats
-            .chunks_exact(3)
-            .map(|c| glam::Vec3::new(c[0], c[1], c[2]))
-            .collect();
-
-        let raw_indices = unsafe { std::slice::from_raw_parts(indices_ptr, tcount * 3) };
-        let indices: Vec<[u32; 3]> = raw_indices
-            .chunks_exact(3)
-            .map(|c| [c[0], c[1], c[2]])
-            .collect();
-
         let collider = Collider::TriMesh { vertices, indices };
         world.add_component(e, collider);
         StatusCode::Ok
@@ -768,21 +1036,43 @@ pub unsafe extern "C" fn acacia_heightfield_collider_set(
         return StatusCode::InvalidArgument;
     }
 
+    let nrows = rows as usize;
+    let ncols = cols as usize;
+    let total = nrows * ncols;
+
+    let raw = unsafe { std::slice::from_raw_parts(heights_ptr, total) };
+    let heights: Vec<Vec<f32>> = raw.chunks_exact(ncols).map(|row| row.to_vec()).collect();
+    let scale = glam::Vec3::new(scale_x, scale_y, scale_z);
+
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            defer_collider_kind(e, COLLIDER_TYPE_HEIGHTFIELD);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(e) {
+                    world.add_component(e, Collider::Heightfield { heights, scale });
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-
-        let nrows = rows as usize;
-        let ncols = cols as usize;
-        let total = nrows * ncols;
-
-        let raw = unsafe { std::slice::from_raw_parts(heights_ptr, total) };
-        let heights: Vec<Vec<f32>> = raw.chunks_exact(ncols).map(|row| row.to_vec()).collect();
-
-        let scale = glam::Vec3::new(scale_x, scale_y, scale_z);
         let collider = Collider::Heightfield { heights, scale };
         world.add_component(e, collider);
         StatusCode::Ok
@@ -802,12 +1092,23 @@ mod tests {
     use super::*;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred,
+        exit_deferred, flush_world_commands, take_commands,
+    };
 
     fn setup_world() -> World {
         let mut world = World::new();
         world.register_component::<Collider>("Collider");
         world.register_component::<ColliderProps>("ColliderProps");
         world
+    }
+
+    fn reset_dispatch_state() {
+        exit_deferred();
+        end_script_overlay();
+        let _ = take_commands();
+        clear_world_commands();
     }
 
     #[test]
@@ -898,6 +1199,70 @@ mod tests {
         assert_eq!(out.half_extents.y, 2.0);
         assert_eq!(out.half_extents.z, 3.0);
 
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn deferred_box_collider_reads_through_and_flushes() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, Collider::Sphere { radius: 1.0 });
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let data = FfiBoxCollider {
+            half_extents: FfiVec3 {
+                x: 2.0,
+                y: 3.0,
+                z: 4.0,
+            },
+        };
+        let status = unsafe { acacia_box_collider_set(entity, &data as *const FfiBoxCollider) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut kind = 0;
+        assert_eq!(
+            unsafe { acacia_collider_get_type(entity, &mut kind as *mut u8) },
+            StatusCode::Ok
+        );
+        assert_eq!(kind, COLLIDER_TYPE_BOX);
+
+        let mut out = FfiBoxCollider {
+            half_extents: FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        assert_eq!(
+            unsafe { acacia_box_collider_get(entity, &mut out as *mut FfiBoxCollider) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.half_extents.x, 2.0);
+
+        assert!(
+            matches!(
+                world.get_component::<Collider>(e),
+                Some(Collider::Sphere { .. })
+            ),
+            "deferred collider write must not touch the live world before flush"
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        flush_world_commands(&mut world);
+
+        match world.get_component::<Collider>(e) {
+            Some(Collider::Box { half_extents }) => assert_eq!(half_extents.x, 2.0),
+            other => panic!("expected flushed box collider, got {other:?}"),
+        }
+
+        reset_dispatch_state();
         clear_world_ptr();
     }
 

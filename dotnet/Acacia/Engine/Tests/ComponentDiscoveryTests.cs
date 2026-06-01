@@ -128,7 +128,7 @@ public class ComponentDiscoveryTests
     {
         var info = FindType(nameof(InspectorTestComponent));
         Assert.NotNull(info);
-        // Component base has Entity and Transform as properties, not fields,
+        // Component base has Entity and transform accessors as properties, not fields,
         // but verify no infrastructure names leak through
         Assert.DoesNotContain(info.Fields, f => f.Name == "Entity");
         Assert.DoesNotContain(info.Fields, f => f.Name == "Transform");

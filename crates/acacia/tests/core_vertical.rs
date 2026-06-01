@@ -1,6 +1,6 @@
 use acacia::app::{App, MinimalPlugins, Time};
 use acacia::core::AssetId;
-use acacia::ecs::{GlobalTransform, LocalTransform};
+use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
 use acacia::physics::{Collider, ColliderProps, PhysicsPlugin, PhysicsWorld, Rigidbody};
@@ -147,11 +147,11 @@ fn core_node_round_trip_preserves_render_physics_audio_components() {
     assert!(is_node_entity(&loaded_app.world, loaded));
     assert!(loaded_app
         .world
-        .get_component::<LocalTransform>(loaded)
+        .get_component::<LocalTransform3D>(loaded)
         .is_some());
     assert!(loaded_app
         .world
-        .get_component::<GlobalTransform>(loaded)
+        .get_component::<GlobalTransform3D>(loaded)
         .is_some());
     assert!(loaded_app.world.get_component::<Camera>(loaded).is_some());
     assert!(loaded_app

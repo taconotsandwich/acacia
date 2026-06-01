@@ -1993,7 +1993,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "environment"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -2004,7 +2004,7 @@ name = "player"
 order = 1
 parent = "00000000-0000-0000-0000-000000000010"
 
-[node.transform]
+[node.transform_3d]
 position = [5.0, 0.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -2023,7 +2023,7 @@ name = "enemy-instance"
 order = 2
 instance = "assets://scenes/prefabs/enemy_grunt.acacia"
 
-[node.transform]
+[node.transform_3d]
 position = [10.0, 0.0, -5.0]
 rotation = [0.0, 0.7071, 0.0, 0.7071]
 scale = [1.0, 1.0, 1.0]

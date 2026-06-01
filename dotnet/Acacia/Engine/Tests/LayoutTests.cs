@@ -27,7 +27,7 @@ public class LayoutTests
     [Fact]
     public void Transform_Size_Is_40()
     {
-        Assert.Equal(40, Marshal.SizeOf<FfiTransform>());
+        Assert.Equal(40, Marshal.SizeOf<FfiTransform3D>());
     }
 
     [Fact]
@@ -45,19 +45,19 @@ public class LayoutTests
     [Fact]
     public void Transform_Position_Offset_Is_0()
     {
-        Assert.Equal(0, Marshal.OffsetOf<FfiTransform>("Position").ToInt32());
+        Assert.Equal(0, Marshal.OffsetOf<FfiTransform3D>("Position").ToInt32());
     }
 
     [Fact]
     public void Transform_Rotation_Offset_Is_12()
     {
-        Assert.Equal(12, Marshal.OffsetOf<FfiTransform>("Rotation").ToInt32());
+        Assert.Equal(12, Marshal.OffsetOf<FfiTransform3D>("Rotation").ToInt32());
     }
 
     [Fact]
     public void Transform_Scale_Offset_Is_28()
     {
-        Assert.Equal(28, Marshal.OffsetOf<FfiTransform>("Scale").ToInt32());
+        Assert.Equal(28, Marshal.OffsetOf<FfiTransform3D>("Scale").ToInt32());
     }
 
     [Fact]

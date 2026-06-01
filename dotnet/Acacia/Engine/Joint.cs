@@ -3,9 +3,9 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>Base class for all physics joints connecting two bodies.</summary>
-public abstract class Joint : Component
+public abstract class Joint : Component3D
 {
-    internal Joint(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Joint(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     /// <summary>The entity connected to this joint.</summary>
     public EntityRef ConnectedBody

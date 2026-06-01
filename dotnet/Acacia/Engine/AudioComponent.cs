@@ -1,12 +1,12 @@
 namespace Acacia.Engine;
 
 /// <summary>Controllable audio source component attached to a node.</summary>
-public sealed class AudioComponent : Component
+public sealed class AudioComponent : Component3D
 {
     internal AudioComponent(EntityRef entity)
     {
         Entity = entity;
-        Transform = new Transform(entity.Inner);
+        Transform3D = Transform3D.For(entity.Inner);
     }
 
     /// <summary>Whether this component has a default sound assigned.</summary>

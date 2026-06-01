@@ -1,8 +1,9 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::mem::{size_of, MaybeUninit};
 
-use crate::types::{FfiLight, FfiLight2D, FfiRigidbody, FfiTransform, FfiTransform2D};
-use acacia_core::{ComponentTypeId, Entity};
+use crate::types::{FfiLight, FfiLight2D, FfiRigidbody, FfiTransform2D, FfiTransform3D};
+use acacia_core::{AssetId, ComponentTypeId, Entity};
 use glam::{Quat, Vec2, Vec3};
 
 /// A deferred command recorded during script dispatch (core ECS operations only).
@@ -29,7 +30,7 @@ pub enum CoreCommand {
     },
     SetTransform {
         entity: Entity,
-        transform: FfiTransform,
+        transform: FfiTransform3D,
     },
     SetPosition {
         entity: Entity,
@@ -70,7 +71,10 @@ pub enum CoreCommand {
 thread_local! {
     static DEFERRED: Cell<bool> = const { Cell::new(false) };
     static COMMANDS: RefCell<Vec<CoreCommand>> = const { RefCell::new(Vec::new()) };
+    static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
 }
+
+pub type WorldCommand = Box<dyn FnOnce(&mut acacia_ecs::World)>;
 
 /// Returns `true` if structural FFI calls should be deferred.
 pub fn is_deferred() -> bool {
@@ -95,6 +99,23 @@ pub fn push_command(cmd: CoreCommand) {
 /// Take all buffered core commands, leaving the buffer empty.
 pub fn take_commands() -> Vec<CoreCommand> {
     COMMANDS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
+/// Push a domain-specific deferred world mutation that does not belong in
+/// [`CoreCommand`]. This is used by crates that cannot depend on
+/// `acacia-scripting-ffi`'s domain command enum.
+pub fn push_world_command(command: impl FnOnce(&mut acacia_ecs::World) + 'static) {
+    WORLD_COMMANDS.with(|c| c.borrow_mut().push(Box::new(command)));
+}
+
+/// Take all buffered domain-specific world commands, leaving the buffer empty.
+pub fn take_world_commands() -> Vec<WorldCommand> {
+    WORLD_COMMANDS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
+/// Drop all buffered domain-specific world commands without applying them.
+pub fn clear_world_commands() {
+    WORLD_COMMANDS.with(|c| c.borrow_mut().clear());
 }
 
 /// Per-entity pending transform writes for the currently-dispatching script.
@@ -200,6 +221,15 @@ pub struct PendingCamera2D {
     pub priority: i32,
 }
 
+/// Per-entity pending `SpriteRenderer` writes for the currently-dispatching script.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingSpriteRenderer {
+    pub sprite: Option<AssetId>,
+    pub flip_x: Option<bool>,
+    pub flip_y: Option<bool>,
+    pub order_in_layer: Option<i16>,
+}
+
 thread_local! {
     /// Read-through overlay holding ONLY the currently-dispatching script's
     /// pending writes. Cleared at each script scope boundary so cross-script
@@ -229,6 +259,9 @@ thread_local! {
     /// [`OVERLAY`] at every script scope boundary.
     static CAMERA_2D_OVERLAY: RefCell<HashMap<Entity, PendingCamera2D>> =
         RefCell::new(HashMap::new());
+    /// Per-script sprite-renderer overlay; see [`PendingSpriteRenderer`].
+    static SPRITE_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingSpriteRenderer>> =
+        RefCell::new(HashMap::new());
     /// Per-script 3D light overlay. The only deferred light value-write
     /// (`acacia_light_set`) replaces the whole component, so the overlay stores
     /// the whole pending [`FfiLight`]. Cleared alongside [`OVERLAY`] at every
@@ -245,6 +278,8 @@ thread_local! {
     /// alongside [`OVERLAY`] at every script scope boundary.
     static SHADOW_CASTER_2D_OVERLAY: RefCell<HashMap<Entity, Vec<Vec2>>> =
         RefCell::new(HashMap::new());
+    static BYTE_OVERLAY: RefCell<HashMap<(Entity, &'static str), Vec<u8>>> =
+        RefCell::new(HashMap::new());
 }
 
 /// Begin a per-script overlay scope, discarding any prior script's pending
@@ -256,9 +291,11 @@ pub fn begin_script_overlay() {
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    SPRITE_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// End the current per-script overlay scope, discarding this script's pending
@@ -270,13 +307,15 @@ pub fn end_script_overlay() {
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    SPRITE_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// Record a pending full-transform write into the overlay (from `SetTransform`).
-pub fn overlay_record_transform(entity: Entity, transform: FfiTransform) {
+pub fn overlay_record_transform(entity: Entity, transform: FfiTransform3D) {
     OVERLAY.with(|o| {
         let mut map = o.borrow_mut();
         let entry = map.entry(entity).or_default();
@@ -378,6 +417,34 @@ pub fn overlay_get_camera_2d(entity: Entity) -> Option<PendingCamera2D> {
     CAMERA_2D_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+pub fn overlay_record_sprite_renderer_sprite(entity: Entity, sprite: AssetId) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().sprite = Some(sprite);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_flip_x(entity: Entity, flip: bool) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().flip_x = Some(flip);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_flip_y(entity: Entity, flip: bool) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().flip_y = Some(flip);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_order(entity: Entity, order: i16) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().order_in_layer = Some(order);
+    });
+}
+
+pub fn overlay_get_sprite_renderer(entity: Entity) -> Option<PendingSpriteRenderer> {
+    SPRITE_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
 /// Record a pending whole-light write into the overlay (from `acacia_light_set`).
 pub fn overlay_record_light(entity: Entity, light: FfiLight) {
     LIGHT_OVERLAY.with(|o| {
@@ -414,6 +481,51 @@ pub fn overlay_record_shadow_caster2d(entity: Entity, shape: Vec<Vec2>) {
 /// Return this script's pending 2D shadow-caster polygon for `entity`, if any.
 pub fn overlay_get_shadow_caster2d(entity: Entity) -> Option<Vec<Vec2>> {
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow().get(&entity).cloned())
+}
+
+/// Record an arbitrary FFI value into the current script's read-through
+/// overlay. The `key` must be unique for the logical value, for example
+/// `"acacia.collider3d.box"`.
+pub fn overlay_record_value<T: Copy>(entity: Entity, key: &'static str, value: T) {
+    let ptr = &value as *const T as *const u8;
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, size_of::<T>()) }.to_vec();
+    BYTE_OVERLAY.with(|o| {
+        o.borrow_mut().insert((entity, key), bytes);
+    });
+}
+
+/// Record arbitrary bytes into the current script's read-through overlay.
+pub fn overlay_record_bytes(entity: Entity, key: &'static str, bytes: Vec<u8>) {
+    BYTE_OVERLAY.with(|o| {
+        o.borrow_mut().insert((entity, key), bytes);
+    });
+}
+
+/// Return an arbitrary FFI value from the current script's read-through
+/// overlay, if present and size-compatible with `T`.
+pub fn overlay_get_value<T: Copy>(entity: Entity, key: &'static str) -> Option<T> {
+    BYTE_OVERLAY.with(|o| {
+        let map = o.borrow();
+        let bytes = map.get(&(entity, key))?;
+        if bytes.len() != size_of::<T>() {
+            return None;
+        }
+
+        let mut value = MaybeUninit::<T>::uninit();
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                value.as_mut_ptr() as *mut u8,
+                bytes.len(),
+            );
+            Some(value.assume_init())
+        }
+    })
+}
+
+/// Return arbitrary bytes from the current script's read-through overlay.
+pub fn overlay_get_bytes(entity: Entity, key: &'static str) -> Option<Vec<u8>> {
+    BYTE_OVERLAY.with(|o| o.borrow().get(&(entity, key)).cloned())
 }
 
 /// Apply a vector of core commands to the world.
@@ -464,14 +576,14 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             }
             CoreCommand::SetTransform { entity, transform } => {
                 if world.is_alive(entity) {
-                    let lt: acacia_ecs::transform::LocalTransform = transform.into();
+                    let lt: acacia_ecs::transform3d::LocalTransform3D = transform.into();
                     world.add_component(entity, lt);
                 }
             }
             CoreCommand::SetPosition { entity, position } => {
                 if world.is_alive(entity) {
                     if let Some(lt) =
-                        world.get_component_mut::<acacia_ecs::transform::LocalTransform>(entity)
+                        world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
                     {
                         lt.position = glam::Vec3::new(position[0], position[1], position[2]);
                     }
@@ -550,10 +662,17 @@ pub fn flush_core_commands(world: &mut acacia_ecs::World) {
     apply_core_commands(world, commands);
 }
 
+/// Flush all buffered domain-specific world commands.
+pub fn flush_world_commands(world: &mut acacia_ecs::World) {
+    for command in take_world_commands() {
+        command(world);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_ecs::transform::LocalTransform;
+    use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_ecs::World;
 
     fn setup() -> World {
@@ -754,10 +873,10 @@ mod tests {
     #[test]
     fn flush_set_transform() {
         let mut world = setup();
-        world.register_component::<LocalTransform>("LocalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
         let entity = world.spawn();
 
-        let transform = FfiTransform {
+        let transform = FfiTransform3D {
             position: crate::types::FfiVec3 {
                 x: 1.0,
                 y: 2.0,
@@ -778,8 +897,8 @@ mod tests {
         push_command(CoreCommand::SetTransform { entity, transform });
         flush_core_commands(&mut world);
 
-        let lt = world.get_component::<LocalTransform>(entity);
-        assert!(lt.is_some(), "LocalTransform must exist after flush");
+        let lt = world.get_component::<LocalTransform3D>(entity);
+        assert!(lt.is_some(), "LocalTransform3D must exist after flush");
         let lt = lt.unwrap();
         assert_eq!(lt.position, glam::Vec3::new(1.0, 2.0, 3.0));
     }
@@ -787,10 +906,10 @@ mod tests {
     #[test]
     fn flush_set_position() {
         let mut world = setup();
-        world.register_component::<LocalTransform>("LocalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
         let entity = world.spawn();
 
-        let original = LocalTransform {
+        let original = LocalTransform3D {
             position: glam::Vec3::ZERO,
             rotation: glam::Quat::from_rotation_y(1.0),
             scale: glam::Vec3::new(2.0, 2.0, 2.0),
@@ -803,7 +922,7 @@ mod tests {
         });
         flush_core_commands(&mut world);
 
-        let lt = world.get_component::<LocalTransform>(entity).unwrap();
+        let lt = world.get_component::<LocalTransform3D>(entity).unwrap();
         assert_eq!(lt.position, glam::Vec3::new(5.0, 6.0, 7.0));
         assert_eq!(
             lt.scale,
@@ -999,7 +1118,7 @@ mod tests {
     fn overlay_records_transform_all_fields() {
         begin_script_overlay();
         let entity = Entity::new(4, 1);
-        let t = FfiTransform {
+        let t = FfiTransform3D {
             position: crate::types::FfiVec3 {
                 x: 1.0,
                 y: 2.0,

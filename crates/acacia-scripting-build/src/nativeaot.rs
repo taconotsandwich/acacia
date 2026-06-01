@@ -7,6 +7,8 @@ use crate::manifest::CSharpManifest;
 pub enum NativeAotError {
     #[error("dotnet publish failed: {0}")]
     PublishFailed(String),
+    #[error("source generator build failed: {0}")]
+    SourceGeneratorBuildFailed(String),
     #[error("output library not found at {0}")]
     OutputNotFound(String),
     #[error("project file not found at {0}")]
@@ -69,6 +71,8 @@ impl NativeAotBuilder {
             ));
         }
 
+        ensure_source_generator_dll(&self.project_path)?;
+
         let mut command = Command::new("dotnet");
         command
             .arg("publish")
@@ -82,6 +86,7 @@ impl NativeAotBuilder {
             // injected Directory.Build.targets (NativeLib=Shared + TrimmerRootAssembly
             // for the user game and Acacia.Engine).
             .arg("-p:AcaciaNativeAot=true")
+            .arg("-p:AcaciaUsePrebuiltSourceGenerator=true")
             .arg("-o")
             .arg(&self.output_dir);
         configure_nativeaot_env(&mut command);
@@ -204,10 +209,65 @@ fn find_native_library(output_dir: &Path, project_path: &Path) -> Option<PathBuf
     (candidates.len() == 1).then(|| candidates.remove(0))
 }
 
+fn ensure_source_generator_dll(project_path: &Path) -> Result<(), NativeAotError> {
+    let Some(generator_project) = find_source_generator_project(project_path) else {
+        return Ok(());
+    };
+
+    let output = Command::new("dotnet")
+        .arg("build")
+        .arg(&generator_project)
+        .arg("-c")
+        .arg("Release")
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .output()?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+
+    Err(NativeAotError::SourceGeneratorBuildFailed(format!(
+        "exit code: {:?}\nstdout: {}\nstderr: {}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    )))
+}
+
+fn find_source_generator_project(project_path: &Path) -> Option<PathBuf> {
+    let mut cursor = if project_path.is_file() {
+        project_path.parent()?
+    } else {
+        project_path
+    };
+
+    loop {
+        let sibling = cursor
+            .join("SourceGenerator")
+            .join("Acacia.SourceGenerator.csproj");
+        if sibling.exists() {
+            return Some(sibling);
+        }
+
+        let workspace = cursor
+            .join("dotnet")
+            .join("Acacia")
+            .join("SourceGenerator")
+            .join("Acacia.SourceGenerator.csproj");
+        if workspace.exists() {
+            return Some(workspace);
+        }
+
+        cursor = cursor.parent()?;
+    }
+}
+
 fn configure_nativeaot_env(command: &mut Command) {
     #[cfg(target_os = "macos")]
     {
-        let dirs = openssl_lib_dirs();
+        let dirs = macos_native_lib_dirs();
         if !dirs.is_empty() {
             prepend_env_path(command, "LIBRARY_PATH", &dirs);
         }
@@ -215,34 +275,50 @@ fn configure_nativeaot_env(command: &mut Command) {
 }
 
 #[cfg(target_os = "macos")]
-fn openssl_lib_dirs() -> Vec<PathBuf> {
+fn macos_native_lib_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    if let Ok(output) = Command::new("pkg-config")
-        .arg("--variable=libdir")
-        .arg("openssl")
-        .output()
-    {
-        if output.status.success() {
-            let text = String::from_utf8_lossy(&output.stdout);
-            let path = PathBuf::from(text.trim());
-            if path.exists() {
-                dirs.push(path);
-            }
+
+    for package in ["openssl", "libbrotlienc"] {
+        if let Some(path) = pkg_config_lib_dir(package) {
+            push_unique_path(&mut dirs, path);
         }
     }
 
     for path in [
         "/opt/homebrew/opt/openssl/lib",
         "/opt/homebrew/opt/openssl@3/lib",
+        "/opt/homebrew/opt/brotli/lib",
         "/usr/local/opt/openssl/lib",
         "/usr/local/opt/openssl@3/lib",
+        "/usr/local/opt/brotli/lib",
     ] {
-        let path = PathBuf::from(path);
-        if path.exists() && !dirs.iter().any(|dir| dir == &path) {
-            dirs.push(path);
-        }
+        push_unique_path(&mut dirs, PathBuf::from(path));
     }
+
     dirs
+}
+
+#[cfg(target_os = "macos")]
+fn pkg_config_lib_dir(package: &str) -> Option<PathBuf> {
+    let output = Command::new("pkg-config")
+        .arg("--variable=libdir")
+        .arg(package)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+
+    let text = String::from_utf8_lossy(&output.stdout);
+    let path = PathBuf::from(text.trim());
+    path.exists().then_some(path)
+}
+
+#[cfg(target_os = "macos")]
+fn push_unique_path(paths: &mut Vec<PathBuf>, path: PathBuf) {
+    if path.exists() && !paths.iter().any(|existing| existing == &path) {
+        paths.push(path);
+    }
 }
 
 #[cfg(target_os = "macos")]

@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::LocalTransform;
+use acacia_ecs::LocalTransform3D;
 use glam::Vec3;
 
 use crate::components::character::{CharacterController, CharacterShape};
@@ -23,7 +23,7 @@ type DebugQuery<'w> = Query<
         Option<&'static Collider>,
         Option<&'static ColliderProps>,
         Option<&'static CharacterController>,
-        &'static LocalTransform,
+        &'static LocalTransform3D,
     ),
 >;
 

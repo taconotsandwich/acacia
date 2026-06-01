@@ -1,8 +1,8 @@
 //! FFI surface for the Rust tween system. See spec 7f §5.
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::FfiEntity;
@@ -117,13 +117,13 @@ fn read_current_value(
                     vec3_val: lt2d.position.extend(0.0),
                 });
             }
-            let lt = world.get_component::<LocalTransform>(entity)?;
+            let lt = world.get_component::<LocalTransform3D>(entity)?;
             Some(TweenValue {
                 vec3_val: lt.position,
             })
         }
         TweenProperty::Rotation => {
-            let lt = world.get_component::<LocalTransform>(entity)?;
+            let lt = world.get_component::<LocalTransform3D>(entity)?;
             Some(TweenValue {
                 quat_val: lt.rotation,
             })
@@ -134,7 +134,7 @@ fn read_current_value(
                     vec3_val: lt2d.scale.extend(1.0),
                 });
             }
-            let lt = world.get_component::<LocalTransform>(entity)?;
+            let lt = world.get_component::<LocalTransform3D>(entity)?;
             Some(TweenValue { vec3_val: lt.scale })
         }
         TweenProperty::UniformScale => {
@@ -143,7 +143,7 @@ fn read_current_value(
                     f32_val: lt2d.scale.x,
                 });
             }
-            let lt = world.get_component::<LocalTransform>(entity)?;
+            let lt = world.get_component::<LocalTransform3D>(entity)?;
             // Use the x component as the scalar source; the property writer
             // broadcasts uniformly to all three components on each tick.
             Some(TweenValue {
@@ -258,7 +258,7 @@ pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
     result.unwrap_or(StatusCode::InternalError)
 }
 
-/// Create a position tween. Reads the entity's current `LocalTransform.position`
+/// Create a position tween. Reads the entity's current `LocalTransform3D.position`
 /// as the start value.
 #[no_mangle]
 pub extern "C" fn acacia_tween_create_position(
@@ -306,7 +306,7 @@ pub extern "C" fn acacia_tween_create_rotation(
     )
 }
 
-/// Create a non-uniform scale tween targeting `LocalTransform.scale`.
+/// Create a non-uniform scale tween targeting `LocalTransform3D.scale`.
 #[no_mangle]
 pub extern "C" fn acacia_tween_create_scale(
     entity: FfiEntity,
@@ -330,7 +330,7 @@ pub extern "C" fn acacia_tween_create_scale(
 }
 
 /// Create a uniform scale tween: scalar lerp broadcast to all three
-/// components of `LocalTransform.scale`.
+/// components of `LocalTransform3D.scale`.
 #[no_mangle]
 pub extern "C" fn acacia_tween_create_uniform_scale(
     entity: FfiEntity,

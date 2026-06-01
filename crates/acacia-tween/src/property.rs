@@ -2,8 +2,8 @@
 
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
-use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use glam::{Quat, Vec2, Vec3, Vec4};
 
@@ -13,13 +13,13 @@ use crate::pool::TweenValue;
 /// See spec 7f §4.2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TweenProperty {
-    /// `LocalTransform.position` (Vec3, component-wise lerp).
+    /// `LocalTransform3D.position` (Vec3, component-wise lerp).
     Position,
-    /// `LocalTransform.rotation` (Quat, slerp).
+    /// `LocalTransform3D.rotation` (Quat, slerp).
     Rotation,
-    /// `LocalTransform.scale` (Vec3, component-wise lerp).
+    /// `LocalTransform3D.scale` (Vec3, component-wise lerp).
     Scale,
-    /// `LocalTransform.scale`, scalar lerp broadcast to all three components.
+    /// `LocalTransform3D.scale`, scalar lerp broadcast to all three components.
     UniformScale,
     /// Arbitrary `f32` field at `byte_offset` within a registered component.
     Float {
@@ -70,7 +70,7 @@ pub fn write_interpolated_value(
             write_local_transform_field::<Quat>(
                 world,
                 entity,
-                core::mem::offset_of!(LocalTransform, rotation),
+                core::mem::offset_of!(LocalTransform3D, rotation),
                 q,
             )
         }
@@ -142,7 +142,7 @@ pub fn write_interpolated_value(
 }
 
 /// Write a value of type `T` at `field_offset` inside the entity's
-/// `LocalTransform`. Returns `false` if the entity is dead or the component is
+/// `LocalTransform3D`. Returns `false` if the entity is dead or the component is
 /// missing.
 fn write_local_transform_field<T>(
     world: &mut World,
@@ -150,15 +150,15 @@ fn write_local_transform_field<T>(
     field_offset: usize,
     value: T,
 ) -> bool {
-    let tid = ComponentTypeId::of::<LocalTransform>();
-    // SAFETY: ComponentTypeId resolves to the registered LocalTransform layout;
+    let tid = ComponentTypeId::of::<LocalTransform3D>();
+    // SAFETY: ComponentTypeId resolves to the registered LocalTransform3D layout;
     // we hold exclusive `&mut World`.
     let base = match unsafe { world.get_component_ptr_mut_by_id(entity, tid) } {
         Some(p) => p,
         None => return false,
     };
     // SAFETY: `field_offset` originates from `core::mem::offset_of!` against
-    // `LocalTransform`, so `base + field_offset` is in-bounds. `write_unaligned`
+    // `LocalTransform3D`, so `base + field_offset` is in-bounds. `write_unaligned`
     // does not require `T`-alignment of the destination.
     unsafe {
         let dst = base.add(field_offset) as *mut T;
@@ -169,7 +169,7 @@ fn write_local_transform_field<T>(
 
 /// Write a `Vec3` position into the entity's transform, preferring the 2D
 /// `LocalTransform2D` (writing the xy components) and falling back to the 3D
-/// `LocalTransform`. Returns `false` if neither component is present.
+/// `LocalTransform3D`. Returns `false` if neither component is present.
 fn write_position_field(world: &mut World, entity: Entity, value: Vec3) -> bool {
     if write_local_transform2d_field(
         world,
@@ -182,7 +182,7 @@ fn write_position_field(world: &mut World, entity: Entity, value: Vec3) -> bool 
     write_local_transform_field::<Vec3>(
         world,
         entity,
-        core::mem::offset_of!(LocalTransform, position),
+        core::mem::offset_of!(LocalTransform3D, position),
         value,
     )
 }
@@ -200,7 +200,7 @@ fn write_scale_field(world: &mut World, entity: Entity, value: Vec3) -> bool {
     write_local_transform_field::<Vec3>(
         world,
         entity,
-        core::mem::offset_of!(LocalTransform, scale),
+        core::mem::offset_of!(LocalTransform3D, scale),
         value,
     )
 }

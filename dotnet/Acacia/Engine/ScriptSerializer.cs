@@ -36,8 +36,6 @@ public static class ScriptSerializer
     /// <summary>Serialize all tracked instances to a byte array.</summary>
     public static byte[] SerializeAll()
     {
-        EnsureGeneratedSerializerRegistered();
-
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms, Encoding.UTF8);
 
@@ -51,6 +49,10 @@ public static class ScriptSerializer
         }
 
         writer.Write(liveCount);
+        if (liveCount == 0)
+            return ms.ToArray();
+
+        EnsureGeneratedSerializerRegistered();
 
         foreach (var wr in snapshot)
         {
@@ -69,12 +71,15 @@ public static class ScriptSerializer
         if (data.Length == 0)
             return;
 
-        EnsureGeneratedSerializerRegistered();
-
         using var ms = new MemoryStream(data.ToArray());
         using var reader = new BinaryReader(ms, Encoding.UTF8);
 
         int count = reader.ReadInt32();
+        if (count == 0)
+            return;
+
+        EnsureGeneratedSerializerRegistered();
+
         for (int i = 0; i < count; i++)
             DeserializeInstance(reader);
     }

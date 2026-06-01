@@ -1,17 +1,26 @@
 #![cfg(feature = "dotnet")]
 
 use std::path::Path;
+use std::sync::{Mutex, OnceLock};
 
 use acacia_scripting::hosting::nativeaot::NativeAotRuntime;
 
+static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
 fn build_nativeaot() -> std::path::PathBuf {
+    let _guard = BUILD_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .expect("nativeaot hosting build lock must not be poisoned");
+
     let engine_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
         .parent()
         .unwrap()
         .join("dotnet")
-        .join("Acacia.Engine");
+        .join("Acacia")
+        .join("Engine");
 
     let output_dir = std::env::temp_dir().join("acacia_nativeaot_test");
 

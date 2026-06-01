@@ -1,7 +1,7 @@
 //! Authority-level component types.
 //!
-//! The default validators for `LocalTransform`, `Velocity`, and `Health`
-//! ship in `defaults.rs`. `LocalTransform` lives in `acacia-ecs`; this
+//! The default validators for `LocalTransform3D`, `Velocity`, and `Health`
+//! ship in `defaults.rs`. `LocalTransform3D` lives in `acacia-ecs`; this
 //! module defines authority-level `Velocity` and `Health` that match the
 //! semantics the spec assumes (signed floating-point with `current`/`max`
 //! so range clamping is meaningful). The pre-existing `acacia_ecs::component::Health`

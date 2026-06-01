@@ -18,15 +18,24 @@ public static class NativeEntry
     {
         try
         {
-            ScriptRuntime.TryLoadFieldMap();
-            ScriptRegistration.RegisterAll();
+            if (ScriptRuntime.HasNativeRegistrationHost)
+            {
+                ScriptRegistration.RegisterAll();
+                ScriptRuntime.LoadFieldMapForRegisteredScripts();
+                DataRegistration.RegisterAll();
+            }
+            else
+            {
+                ScriptRegistration.RegisterManagedFactories();
+            }
+
             ScriptSync.RegisterAll();
-            DataRegistration.RegisterAll();
             GeneratedScriptSerializer.Register();
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine(ex);
             return -1;
         }
     }

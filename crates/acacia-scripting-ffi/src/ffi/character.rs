@@ -1,5 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiVec3};
 
@@ -154,6 +155,32 @@ pub unsafe extern "C" fn acacia_character_get_velocity(
 /// Set the skin width of the character controller.
 #[no_mangle]
 pub extern "C" fn acacia_character_set_skin_width(entity: FfiEntity, value: f32) -> StatusCode {
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<CharacterController>(e).is_none() {
+                set_last_error("entity has no CharacterController");
+                return StatusCode::ComponentNotFound;
+            }
+            script_commands::push_world_command(move |world| {
+                if let Some(cc) = world.get_component_mut::<CharacterController>(e) {
+                    cc.skin_width = value;
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -182,6 +209,32 @@ pub extern "C" fn acacia_character_set_skin_width(entity: FfiEntity, value: f32)
 /// Set the slope limit of the character controller (radians).
 #[no_mangle]
 pub extern "C" fn acacia_character_set_slope_limit(entity: FfiEntity, value: f32) -> StatusCode {
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<CharacterController>(e).is_none() {
+                set_last_error("entity has no CharacterController");
+                return StatusCode::ComponentNotFound;
+            }
+            script_commands::push_world_command(move |world| {
+                if let Some(cc) = world.get_component_mut::<CharacterController>(e) {
+                    cc.slope_limit = value;
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -210,6 +263,32 @@ pub extern "C" fn acacia_character_set_slope_limit(entity: FfiEntity, value: f32
 /// Set the step height of the character controller.
 #[no_mangle]
 pub extern "C" fn acacia_character_set_step_height(entity: FfiEntity, value: f32) -> StatusCode {
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<CharacterController>(e).is_none() {
+                set_last_error("entity has no CharacterController");
+                return StatusCode::ComponentNotFound;
+            }
+            script_commands::push_world_command(move |world| {
+                if let Some(cc) = world.get_component_mut::<CharacterController>(e) {
+                    cc.step_height = value;
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {

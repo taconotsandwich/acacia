@@ -8,24 +8,15 @@ namespace Acacia.Engine;
 /// <c>acacia_sprite::Camera2D</c>. Mirrors <see cref="Camera"/> for the
 /// 2D render pipeline.
 /// </summary>
-public sealed partial class Camera2D : Component
+public sealed partial class Camera2D : Component2D
 {
-    internal Camera2D(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Camera2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
-    /// <summary>
-    /// Wrap an entity's Camera2D for FFI access. The wrapper itself is always
-    /// valid; reading or writing its properties will only succeed if the
-    /// underlying entity actually carries a <c>Camera2D</c> component (declare
-    /// it in the scene file or insert it via the editor).
-    /// </summary>
-    /// <remarks>
-    /// 2D camera isn't yet exposed through <see cref="Component.Get{T}"/> /
-    /// <see cref="Component.Require{T}"/> (those go through the auto-generated
-    /// <c>ManagedComponentKind</c> table, which currently only covers 3D
-    /// components). Use this helper from a script when you know a node has a
-    /// <c>Camera2D</c> attached. Parallel to <see cref="Rigidbody2D.Of"/>.
-    /// </remarks>
-    public static Camera2D Of(EntityRef entity) => new(entity);
+    /// <summary>Return the entity's native Camera2D wrapper, throwing if absent.</summary>
+    public static Camera2D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Camera2D>(entity.Inner, out var camera)
+            ? camera!
+            : throw new InvalidOperationException("Entity does not have a Camera2D component.");
 
     /// <summary>
     /// Solid-color background the 2D pipeline clears the camera surface to

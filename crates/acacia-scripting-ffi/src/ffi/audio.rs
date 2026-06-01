@@ -11,6 +11,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_resource_optional, read_world as with_world, write_world as with_world_mut,
 };
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiVec3};
 use glam::Vec3;
@@ -26,6 +27,7 @@ const PLAY_OPT_LOOP: u32 = 1 << 5;
 const PLAY_OPT_PRIORITY: u32 = 1 << 6;
 const PLAY_OPT_FADE_IN: u32 = 1 << 7;
 const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
+const AUDIO_LISTENER_VOLUME_KEY: &str = "acacia.audio_listener.volume";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StreamingDecodeMode {
@@ -612,6 +614,9 @@ pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
 pub extern "C" fn acacia_audio_listener_get_volume(entity: FfiEntity) -> f32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
+        if let Some(volume) = script_commands::overlay_get_value(e, AUDIO_LISTENER_VOLUME_KEY) {
+            return volume;
+        }
         world
             .get_component::<acacia_audio::AudioListener>(e)
             .map(|r| r.volume)
@@ -623,6 +628,36 @@ pub extern "C" fn acacia_audio_listener_get_volume(entity: FfiEntity) -> f32 {
 /// Set the AudioListener volume for an entity.
 #[no_mangle]
 pub extern "C" fn acacia_audio_listener_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world
+                .get_component::<acacia_audio::AudioListener>(e)
+                .is_none()
+            {
+                set_last_error("entity does not have AudioListener component");
+                return StatusCode::ComponentNotFound;
+            }
+            script_commands::overlay_record_value(e, AUDIO_LISTENER_VOLUME_KEY, volume);
+            script_commands::push_world_command(move |world| {
+                if let Some(listener) = world.get_component_mut::<acacia_audio::AudioListener>(e) {
+                    listener.volume = volume;
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if let Some(listener) = world.get_component_mut::<acacia_audio::AudioListener>(e) {
@@ -649,6 +684,10 @@ mod tests {
     use acacia_loader::handle::{Handle, UntypedHandle};
 
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred,
+        exit_deferred, flush_world_commands, take_commands,
+    };
 
     use super::*;
 
@@ -664,6 +703,13 @@ mod tests {
         world.insert_resource(AudioMixerState::new_from_config(&AudioConfig::default()));
         world.insert_resource(DspClock::new(48000));
         (world, rx)
+    }
+
+    fn reset_dispatch_state() {
+        exit_deferred();
+        end_script_overlay();
+        let _ = take_commands();
+        clear_world_commands();
     }
 
     fn make_audio_handle() -> u64 {
@@ -999,6 +1045,53 @@ mod tests {
         let status = acacia_audio_listener_set_volume(entity, 0.3);
         assert_eq!(status, StatusCode::Ok);
         assert!((acacia_audio_listener_get_volume(entity) - 0.3).abs() < f32::EPSILON);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn deferred_listener_volume_reads_through_and_flushes() {
+        reset_dispatch_state();
+        let (mut world, _rx) = setup_world();
+        world.register_component::<acacia_audio::AudioListener>("AudioListener");
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, acacia_audio::AudioListener { volume: 0.25 });
+
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(
+            acacia_audio_listener_set_volume(entity, 0.75),
+            StatusCode::Ok
+        );
+        assert!((acacia_audio_listener_get_volume(entity) - 0.75).abs() < f32::EPSILON);
+        assert!(
+            (world
+                .get_component::<acacia_audio::AudioListener>(e)
+                .unwrap()
+                .volume
+                - 0.25)
+                .abs()
+                < f32::EPSILON
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        flush_world_commands(&mut world);
+
+        assert!(
+            (world
+                .get_component::<acacia_audio::AudioListener>(e)
+                .unwrap()
+                .volume
+                - 0.75)
+                .abs()
+                < f32::EPSILON
+        );
+
+        reset_dispatch_state();
         clear_world_ptr();
     }
 

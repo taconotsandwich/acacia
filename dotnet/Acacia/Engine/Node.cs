@@ -112,15 +112,11 @@ public sealed class Node : IEquatable<Node>
         }
     }
 
-    /// <summary>The transform attached to this node.</summary>
-    public Transform Transform
-    {
-        get
-        {
-            EnsureAlive();
-            return new Transform(Inner);
-        }
-    }
+    /// <summary>The 3D transform attached to this node.</summary>
+    public Transform3D Transform3D => Require<Transform3D>();
+
+    /// <summary>The 2D transform attached to this node.</summary>
+    public Transform2D Transform2D => Require<Transform2D>();
 
     /// <summary>The parent node, or null if this is a world root.</summary>
     public Node? Parent
@@ -178,7 +174,7 @@ public sealed class Node : IEquatable<Node>
             throw new InvalidOperationException(NativeErrors.Describe("Node reparent failed", status));
 
         if (savedPose is { } pose)
-            Transform.SetWorldPose(pose);
+            Transform3D.SetWorldPose(pose);
     }
 
     /// <summary>Spawn a node asset as a child of this node.</summary>
@@ -259,7 +255,7 @@ public sealed class Node : IEquatable<Node>
 
             var clone = new Node(new Entity { Bits = clonedBits });
             if (requestedPose is { } pose)
-                clone.Transform.WorldScale = pose.Scale;
+                clone.Transform3D.WorldScale = pose.Scale;
             if (!attachInNative && options.Parent != null)
                 clone.Reparent(options.Parent);
             return clone;
@@ -275,6 +271,8 @@ public sealed class Node : IEquatable<Node>
         var status = NativeMethods.acacia_node_destroy(Inner);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Node destroy failed", status));
+
+        NativeComponentCache.RemoveEntity(Inner);
     }
 
     /// <summary>Destroy this live node and its descendants on a later engine tick.</summary>
@@ -391,7 +389,7 @@ public sealed class Node : IEquatable<Node>
 
     private NodePose GetWorldPose()
     {
-        var (position, rotation, scale) = Transform.GetWorldTransform();
+        var (position, rotation, scale) = Transform3D.GetWorldTransform();
         return new NodePose(position, rotation, scale);
     }
 

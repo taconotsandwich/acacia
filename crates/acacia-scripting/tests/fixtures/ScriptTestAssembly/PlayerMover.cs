@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace ScriptTestAssembly;
 
-public partial class PlayerMover : AcaciaScript, IStart, IUpdate
+public partial class PlayerMover : AcaciaScript3D, IStart, IUpdate
 {
     public float Speed = 10.0f;
 
@@ -13,8 +13,8 @@ public partial class PlayerMover : AcaciaScript, IStart, IUpdate
 
     public void Update()
     {
-        var pos = Transform.LocalPosition;
+        var pos = Transform3D.LocalPosition;
         pos.X += Speed * Time.DeltaTime;
-        Transform.LocalPosition = pos;
+        Transform3D.LocalPosition = pos;
     }
 }

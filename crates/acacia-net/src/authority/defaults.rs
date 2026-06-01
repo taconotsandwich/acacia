@@ -17,7 +17,7 @@
 //! Default validators are not gateway-only: the same validator runs on
 //! every owned entity that has the component.
 
-use acacia_ecs::LocalTransform;
+use acacia_ecs::LocalTransform3D;
 
 use crate::authority::components::{Health, Velocity};
 use crate::authority::validator::{
@@ -25,17 +25,17 @@ use crate::authority::validator::{
 };
 
 // ---------------------------------------------------------------------------
-// LocalTransform: speed-hack detection.
+// LocalTransform3D: speed-hack detection.
 // ---------------------------------------------------------------------------
 
 /// Marker struct documenting that the engine ships a default validator
-/// for `LocalTransform`. The validator is registered on the
-/// `LocalTransform` type itself via the `NetworkValidator` impl below;
+/// for `LocalTransform3D`. The validator is registered on the
+/// `LocalTransform3D` type itself via the `NetworkValidator` impl below;
 /// this struct exists only so users can name the default in docs and so
 /// the re-export surface is symmetric with the other defaults.
 pub struct LocalTransformValidator;
 
-impl NetworkValidator for LocalTransform {
+impl NetworkValidator for LocalTransform3D {
     fn validate(&self, prev: &Self, dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
         let dist = (self.position - prev.position).length();
         // dt can be zero on the very first validation tick (or in
@@ -125,7 +125,7 @@ impl NetworkValidator for Health {
 /// Call this from your `App` setup (or rely on [`crate::authority::AuthorityPlugin`]
 /// which calls it for you).
 pub fn register_default_validators(registry: &mut ValidatorRegistry) {
-    registry.register::<LocalTransform>();
+    registry.register::<LocalTransform3D>();
     registry.register::<Velocity>();
     registry.register::<Health>();
 }
@@ -133,7 +133,7 @@ pub fn register_default_validators(registry: &mut ValidatorRegistry) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_ecs::{LocalTransform, World};
+    use acacia_ecs::{LocalTransform3D, World};
     use glam::{Quat, Vec3};
 
     fn ctx(world: &World) -> ValidationCtx<'_> {
@@ -143,8 +143,8 @@ mod tests {
     #[test]
     fn local_transform_validator_accepts_within_speed() {
         let world = World::new();
-        let prev = LocalTransform::identity();
-        let curr = LocalTransform {
+        let prev = LocalTransform3D::identity();
+        let curr = LocalTransform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -160,8 +160,8 @@ mod tests {
         let world = World::new();
         let mut c = ValidationCtx::defaults(&world);
         c.max_speed = 50.0;
-        let prev = LocalTransform::identity();
-        let curr = LocalTransform {
+        let prev = LocalTransform3D::identity();
+        let curr = LocalTransform3D {
             position: Vec3::new(100.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

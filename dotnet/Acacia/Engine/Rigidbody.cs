@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
-public sealed partial class Rigidbody : Component
+public sealed partial class Rigidbody : Component3D
 {
-    internal Rigidbody(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Rigidbody(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     [Range(0f, 10f)]
     public float GravityScale

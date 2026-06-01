@@ -2,9 +2,9 @@
 namespace Acacia.Engine;
 
 /// <summary>A spot light that emits light in a cone from a single point.</summary>
-public sealed class SpotLight : Component
+public sealed class SpotLight : Component3D
 {
-    internal SpotLight(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal SpotLight(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
     public float ColorR

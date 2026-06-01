@@ -24,9 +24,9 @@ internal struct FfiRootMotionDelta
 /// <summary>
 /// Controls animation playback on an entity via a compiled animation graph.
 /// </summary>
-public sealed partial class Animator : Component
+public sealed partial class Animator : Component3D
 {
-    internal Animator(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Animator(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     // -----------------------------------------------------------------------
     // Parameter API

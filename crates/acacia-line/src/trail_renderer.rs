@@ -2,7 +2,7 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::{
     system::param::{Query, Res},
-    Commands, Component, GlobalTransform,
+    Commands, Component, GlobalTransform3D,
 };
 use glam::Vec3;
 
@@ -319,7 +319,7 @@ pub struct TrailUpdate {
 /// Sample TrailRenderer entity positions, evict expired points, and queue
 /// autodestruct despawns when non-emitting trails have fully faded.
 pub fn trail_renderer_update(
-    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform)>,
+    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D)>,
     time: Option<Res<'_, Time>>,
     mut commands: Commands<'_>,
 ) {
@@ -557,7 +557,7 @@ mod tests {
     fn system_autodestructs_after_recorded_points_expire() {
         let mut world = World::new();
         world.register_component::<TrailRendererData>("TrailRendererData");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.insert_resource(Time::default());
         std::thread::sleep(std::time::Duration::from_millis(2));
         world.resource_mut::<Time>().update();
@@ -574,7 +574,7 @@ mod tests {
             .ring_buffer
             .record(Vec3::ZERO, initial_time - 0.0005, 0.0);
         world.add_component(entity, trail);
-        world.add_component(entity, GlobalTransform::default());
+        world.add_component(entity, GlobalTransform3D::default());
 
         let mut system = trail_renderer_update.into_system();
         system.initialize(&mut world);
@@ -609,12 +609,12 @@ mod tests {
     fn system_samples_transform_position() {
         let mut world = World::new();
         world.register_component::<TrailRendererData>("TrailRendererData");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         let entity = world.spawn();
         world.add_component(entity, TrailRendererData::default());
         world.add_component(
             entity,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(2.0, 3.0, 4.0),
                 ..Default::default()
             },
@@ -633,7 +633,7 @@ mod tests {
     fn system_autodestructs_empty_non_emitting_trail() {
         let mut world = World::new();
         world.register_component::<TrailRendererData>("TrailRendererData");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         let entity = world.spawn();
         world.add_component(
             entity,
@@ -643,7 +643,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        world.add_component(entity, GlobalTransform::default());
+        world.add_component(entity, GlobalTransform3D::default());
 
         let mut system = trail_renderer_update.into_system();
         system.initialize(&mut world);

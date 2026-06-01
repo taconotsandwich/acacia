@@ -6,9 +6,9 @@ namespace Acacia.Engine;
 /// this entity belongs to. Pair this with the global collision matrix to
 /// control which other entities it interacts with.
 /// </summary>
-public sealed partial class Layers2D : Component
+public sealed partial class Layers2D : Component2D
 {
-    internal Layers2D(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Layers2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
     /// <summary>Raw layer membership bitmask.</summary>
     public uint Bits

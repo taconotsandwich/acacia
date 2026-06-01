@@ -8,7 +8,7 @@
 use std::time::Instant;
 
 use acacia_core::Entity;
-use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_tween::completion::{CompletionTable, TweenCompleted};
 use acacia_tween::ease::EaseKind;
@@ -25,7 +25,7 @@ fn vec3_close(a: Vec3, b: Vec3, eps: f32) -> bool {
 
 fn make_world(pool_capacity: u32, completion_capacity: u32) -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform>("LocalTransform");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.insert_resource(TweenPool::new(pool_capacity));
     world.insert_resource(CompletionTable::new(completion_capacity));
     world.register_event::<TweenCompleted>();
@@ -80,7 +80,7 @@ fn tick_with_profiler_runs_a_tween_to_completion() {
     reset_profiler();
     let mut world = make_world(8, 4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let id = world.resource_mut::<TweenPool>().alloc(make_position_tween(
         entity,
@@ -97,7 +97,7 @@ fn tick_with_profiler_runs_a_tween_to_completion() {
     // One tick of dt=0.1 takes the tween to completion.
     tween_system_tick(&mut world, 0.1);
 
-    let lt = world.get_component::<LocalTransform>(entity).unwrap();
+    let lt = world.get_component::<LocalTransform3D>(entity).unwrap();
     assert!(
         vec3_close(lt.position, Vec3::new(10.0, 0.0, 0.0), EPS_TIGHT),
         "completed tween should lerp to value_to, got {:?}",
@@ -115,7 +115,7 @@ fn profiler_spans_recorded_for_tick() {
     reset_profiler();
     let mut world = make_world(8, 4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let id = world.resource_mut::<TweenPool>().alloc(make_position_tween(
         entity,

@@ -595,7 +595,7 @@ internal struct Quat
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiTransform
+internal struct FfiTransform3D
 {
     public Vec3 Position;
     public Quat Rotation;

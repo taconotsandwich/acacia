@@ -511,8 +511,9 @@ pub fn default_descriptor_ref_for_component(name: &str) -> DescriptorRef {
 
 pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
     let key = match name {
-        "LocalTransform" | "Transform" => "acacia.core.Transform".to_string(),
-        "GlobalTransform" => "acacia.core.GlobalTransform".to_string(),
+        "LocalTransform3D" | "Transform3D" => "acacia.core.Transform3D".to_string(),
+        "LocalTransform2D" | "Transform2D" => "acacia.core.Transform2D".to_string(),
+        "GlobalTransform3D" => "acacia.core.GlobalTransform3D".to_string(),
         "Layers" => "acacia.core.Layers".to_string(),
         "Parent" => "acacia.core.Parent".to_string(),
         "Children" => "acacia.core.Children".to_string(),

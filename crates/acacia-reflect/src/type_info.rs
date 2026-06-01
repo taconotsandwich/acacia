@@ -7,7 +7,7 @@ use std::any::TypeId;
 /// manual impl) and stored in a `&'static` reference so that every instance
 /// of the type can cheaply hand it back.
 pub struct TypeInfo {
-    /// The human-readable name of the type (e.g. `"Transform"`).
+    /// The human-readable name of the type (e.g. `"Transform3D"`).
     pub name: &'static str,
     /// The `std::any::TypeId` of the concrete type.
     pub type_id: TypeId,

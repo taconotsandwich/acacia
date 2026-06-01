@@ -40,7 +40,11 @@ internal static partial class ComponentRegistry
             uint kind;
             if (NativeMethods.acacia_component_first(entity, (uint)category, (nint)(&kind)) == StatusCode.Ok)
             {
-                component = CreateNativeComponent(entity, (ManagedComponentKind)kind) as T;
+                var managedKind = (ManagedComponentKind)kind;
+                component = NativeComponentCache.GetOrCreate(
+                    entity,
+                    managedKind,
+                    () => CreateNativeComponent(entity, managedKind)) as T;
                 return component != null;
             }
         }
@@ -52,8 +56,16 @@ internal static partial class ComponentRegistry
         where T : Component
     {
         if (NativeMethods.acacia_component_exists(entity, (uint)kind) != StatusCode.Ok)
+        {
+            NativeComponentCache.Remove(entity, kind);
             return null;
+        }
 
-        return CreateNativeComponent(entity, kind) is T typed ? typed : null;
+        return NativeComponentCache.GetOrCreate(
+            entity,
+            kind,
+            () => CreateNativeComponent(entity, kind)) is T typed
+            ? typed
+            : null;
     }
 }

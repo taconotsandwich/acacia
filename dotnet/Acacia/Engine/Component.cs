@@ -15,9 +15,6 @@ public abstract class Component
     [EditorBrowsable(EditorBrowsableState.Never)]
     public EntityRef Entity { get; internal set; }
 
-    /// <summary>The transform of the entity this component is attached to.</summary>
-    public Transform Transform { get; internal set; } = null!;
-
     /// <summary>The node this component is attached to.</summary>
     public Node Node => new(Entity.Inner);
 
@@ -36,4 +33,24 @@ public abstract class Component
     public T Require<T>() where T : Component =>
         Get<T>() ?? throw new InvalidOperationException(
             $"Node '{Node.Name}' does not have component {typeof(T).Name}.");
+}
+
+public interface IComponent3D
+{
+    Transform3D Transform3D { get; }
+}
+
+public interface IComponent2D
+{
+    Transform2D Transform2D { get; }
+}
+
+public abstract class Component3D : Component, IComponent3D
+{
+    public Transform3D Transform3D { get; internal set; } = null!;
+}
+
+public abstract class Component2D : Component, IComponent2D
+{
+    public Transform2D Transform2D { get; internal set; } = null!;
 }

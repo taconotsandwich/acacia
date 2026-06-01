@@ -43,7 +43,7 @@ pub enum NodeError {
         parent: uuid::Uuid,
     },
 
-    #[error("node {0} has both [node.transform] and [node.transform_2d]; pick one")]
+    #[error("node {0} has both [node.transform_3d] and [node.transform_2d]; pick one")]
     ConflictingTransforms(uuid::Uuid),
 
     #[error("node file must have exactly 1 root node, found {0}")]

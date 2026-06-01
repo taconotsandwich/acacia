@@ -8,11 +8,11 @@ use acacia_scripting::dispatch::ScriptDispatcher;
 use acacia_scripting::ffi::component::{acacia_entity_get_component, acacia_entity_has_component};
 use acacia_scripting::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_scripting::ffi::script::acacia_script_register_type;
-use acacia_scripting::ffi::transform::acacia_entity_set_transform;
+use acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d;
 use acacia_scripting::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting::status::StatusCode;
 use acacia_scripting::types::{
-    FfiBool, FfiComponentTypeId, FfiEntity, FfiGCHandle, FfiQuat, FfiScriptTypeId, FfiTransform,
+    FfiBool, FfiComponentTypeId, FfiEntity, FfiGCHandle, FfiQuat, FfiScriptTypeId, FfiTransform3D,
     FfiVec3,
 };
 
@@ -87,9 +87,9 @@ fn ffi_types_layout_snapshot() {
             std::mem::align_of::<FfiQuat>(),
         ),
         (
-            "FfiTransform",
-            std::mem::size_of::<FfiTransform>(),
-            std::mem::align_of::<FfiTransform>(),
+            "FfiTransform3D",
+            std::mem::size_of::<FfiTransform3D>(),
+            std::mem::align_of::<FfiTransform3D>(),
         ),
         (
             "FfiComponentTypeId",
@@ -234,15 +234,15 @@ fn hot_reload_non_serializable() {
 #[test]
 fn get_component_on_dead_entity_returns_entity_dead() {
     let mut world = setup_world();
-    // Register LocalTransform so the component type is known to the World.
-    world.register_component::<acacia_ecs::transform::LocalTransform>("LocalTransform");
+    // Register LocalTransform3D so the component type is known to the World.
+    world.register_component::<acacia_ecs::transform3d::LocalTransform3D>("LocalTransform3D");
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_entity_create();
     assert_ne!(entity, FfiEntity(0), "spawn must produce a valid entity");
 
-    // Add a LocalTransform component via set_transform.
-    let transform = FfiTransform {
+    // Add a LocalTransform3D component via set_transform.
+    let transform = FfiTransform3D {
         position: FfiVec3 {
             x: 1.0,
             y: 2.0,
@@ -260,7 +260,7 @@ fn get_component_on_dead_entity_returns_entity_dead() {
             z: 1.0,
         },
     };
-    unsafe { acacia_entity_set_transform(entity, &transform as *const FfiTransform) };
+    unsafe { acacia_entity_set_transform_3d(entity, &transform as *const FfiTransform3D) };
 
     // Destroy the entity.
     let status = acacia_entity_destroy(entity);
@@ -268,7 +268,7 @@ fn get_component_on_dead_entity_returns_entity_dead() {
 
     // Attempt to get the component from the dead entity.
     let type_id = FfiComponentTypeId(
-        acacia_core::ComponentTypeId::of::<acacia_ecs::transform::LocalTransform>().0,
+        acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::LocalTransform3D>().0,
     );
     let mut buf = [0u8; 256];
     let result =

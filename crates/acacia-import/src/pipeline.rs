@@ -522,7 +522,8 @@ mod tests {
 
             let fragment = "material/0.acaciadata";
             let material_id = ctx.subasset_id(fragment);
-            let material_bytes = b"type = \"acacia.material.unlit\"\nbase_color = [1.0, 1.0, 1.0, 1.0]";
+            let material_bytes =
+                b"type = \"acacia.material.unlit\"\nbase_color = [1.0, 1.0, 1.0, 1.0]";
             let material_path = ctx.cache_path(material_id);
             fs::write(&material_path, material_bytes)?;
 

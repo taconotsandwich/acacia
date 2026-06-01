@@ -563,7 +563,7 @@ mod tests {
     // -----------------------------------------------------------------------
 
     #[derive(Default)]
-    struct Transform {
+    struct Transform3D {
         x: f32,
         y: f32,
         z: f32,
@@ -572,12 +572,12 @@ mod tests {
     #[test]
     fn add_required_populates_field() {
         let mut info = ComponentInfo::of::<Position>("Camera");
-        info.add_required::<Transform>("Transform", RemovalPolicy::Prevent);
+        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
 
         assert_eq!(info.required_components.len(), 1);
         let req = &info.required_components[0];
-        assert_eq!(req.type_id, ComponentTypeId::of::<Transform>());
-        assert_eq!(req.name, "Transform");
+        assert_eq!(req.type_id, ComponentTypeId::of::<Transform3D>());
+        assert_eq!(req.name, "Transform3D");
         assert_eq!(req.removal_policy, RemovalPolicy::Prevent);
         assert!(req.default_fn.is_some());
     }
@@ -585,8 +585,8 @@ mod tests {
     #[test]
     fn add_required_by_id_populates_field() {
         let mut info = ComponentInfo::of::<Position>("Camera");
-        let transform_id = ComponentTypeId::of::<Transform>();
-        info.add_required_by_id(transform_id, "Transform", None, RemovalPolicy::Warn);
+        let transform_id = ComponentTypeId::of::<Transform3D>();
+        info.add_required_by_id(transform_id, "Transform3D", None, RemovalPolicy::Warn);
 
         assert_eq!(info.required_components.len(), 1);
         assert_eq!(info.required_components[0].type_id, transform_id);
@@ -600,14 +600,14 @@ mod tests {
     #[test]
     fn default_fn_writes_correct_bytes() {
         let mut info = ComponentInfo::of::<Position>("Camera");
-        info.add_required::<Transform>("Transform", RemovalPolicy::Prevent);
+        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
 
         let default_fn = info.required_components[0].default_fn.as_ref().unwrap();
         let mut buf = Vec::new();
         default_fn(&mut buf);
 
-        assert_eq!(buf.len(), std::mem::size_of::<Transform>());
-        let val = unsafe { &*(buf.as_ptr() as *const Transform) };
+        assert_eq!(buf.len(), std::mem::size_of::<Transform3D>());
+        let val = unsafe { &*(buf.as_ptr() as *const Transform3D) };
         assert_eq!(val.x, 0.0);
         assert_eq!(val.y, 0.0);
         assert_eq!(val.z, 0.0);
@@ -616,12 +616,12 @@ mod tests {
     #[test]
     fn required_by_reverse_map() {
         let mut reg = ComponentRegistry::new();
-        let transform_id = reg.register::<Transform>("Transform");
+        let transform_id = reg.register::<Transform3D>("Transform3D");
         let camera_id = reg.register::<Position>("Camera");
 
         reg.get_mut(camera_id).unwrap().add_required_by_id(
             transform_id,
-            "Transform",
+            "Transform3D",
             None,
             RemovalPolicy::Prevent,
         );
@@ -634,19 +634,19 @@ mod tests {
     #[test]
     fn required_by_multiple_dependents() {
         let mut reg = ComponentRegistry::new();
-        let transform_id = reg.register::<Transform>("Transform");
+        let transform_id = reg.register::<Transform3D>("Transform3D");
         let camera_id = reg.register::<Position>("Camera");
         let light_id = reg.register::<Velocity>("Light");
 
         reg.get_mut(camera_id).unwrap().add_required_by_id(
             transform_id,
-            "Transform",
+            "Transform3D",
             None,
             RemovalPolicy::Prevent,
         );
         reg.get_mut(light_id).unwrap().add_required_by_id(
             transform_id,
-            "Transform",
+            "Transform3D",
             None,
             RemovalPolicy::Prevent,
         );
@@ -667,12 +667,12 @@ mod tests {
     #[test]
     fn registry_clone_preserves_requirements() {
         let mut reg = ComponentRegistry::new();
-        let transform_id = reg.register::<Transform>("Transform");
+        let transform_id = reg.register::<Transform3D>("Transform3D");
         let camera_id = reg.register::<Position>("Camera");
 
         reg.get_mut(camera_id).unwrap().add_required_by_id(
             transform_id,
-            "Transform",
+            "Transform3D",
             None,
             RemovalPolicy::Cascade,
         );

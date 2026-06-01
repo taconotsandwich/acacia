@@ -1,63 +1,62 @@
 [[functions]]
-name = "acacia_entity_get_transform"
+name = "acacia_entity_get_transform_3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut Transform" },
+    { name = "out", type = "*mut Transform3D" },
 ]
-doc = "Read the entity's local transform into the output pointer."
+doc = "Read the entity's local 3D transform into the output pointer."
 
 [[functions]]
-name = "acacia_entity_set_transform"
+name = "acacia_entity_set_transform_3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "transform", type = "*const Transform" },
+    { name = "transform", type = "*const Transform3D" },
 ]
-doc = "Write a new local transform to the entity."
+doc = "Write a new local 3D transform to the entity."
 
 [[functions]]
-name = "acacia_entity_get_position"
+name = "acacia_entity_get_position_3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read just the position component of the entity's local transform."
+doc = "Read just the position component of the entity's local 3D transform."
 
 [[functions]]
-name = "acacia_entity_set_position"
+name = "acacia_entity_set_position_3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "position", type = "*const Vec3" },
 ]
-doc = "Write just the position component of the entity's local transform."
+doc = "Write just the position component of the entity's local 3D transform."
 
 [[functions]]
-name = "acacia_entity_get_global_transform"
+name = "acacia_entity_get_global_transform_3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut Transform" },
+    { name = "out", type = "*mut Transform3D" },
 ]
-doc = "Read the entity's computed world-space transform."
+doc = "Read the entity's computed world-space 3D transform."
 
 [[functions]]
-name = "acacia_entity_get_global_position"
+name = "acacia_entity_get_global_position_3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the entity's world-space position."
+doc = "Read the entity's world-space 3D position."
 
 [[functions]]
-name = "acacia_entity_get_global_rotation"
+name = "acacia_entity_get_global_rotation_3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Quat" },
 ]
-doc = "Read the entity's world-space rotation."
-
+doc = "Read the entity's world-space 3D rotation."

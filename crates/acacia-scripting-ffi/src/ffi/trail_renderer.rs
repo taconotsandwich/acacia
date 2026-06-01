@@ -1,5 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
@@ -8,8 +9,34 @@ use acacia_line::TrailRendererData;
 /// Helper: access the TrailRendererData on a live entity, mutably.
 fn with_trail_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut TrailRendererData) -> StatusCode,
+    F: FnOnce(&mut TrailRendererData) -> StatusCode + 'static,
 {
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<TrailRendererData>(e).is_none() {
+                set_last_error("entity has no TrailRendererData");
+                return StatusCode::ComponentNotFound;
+            }
+            script_commands::push_world_command(move |world| {
+                if let Some(tr) = world.get_component_mut::<TrailRendererData>(e) {
+                    let _ = f(tr);
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -34,7 +61,7 @@ where
 
 #[no_mangle]
 pub extern "C" fn acacia_trail_renderer_set_time(entity: FfiEntity, time: f32) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.time = time.max(0.0);
         StatusCode::Ok
     })
@@ -45,7 +72,7 @@ pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(
     entity: FfiEntity,
     dist: f32,
 ) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.min_vertex_distance = dist.max(0.0);
         StatusCode::Ok
     })
@@ -56,7 +83,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_width(
     entity: FfiEntity,
     width: f32,
 ) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.start_width = width;
         StatusCode::Ok
     })
@@ -64,7 +91,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_width(
 
 #[no_mangle]
 pub extern "C" fn acacia_trail_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.end_width = width;
         StatusCode::Ok
     })
@@ -78,7 +105,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.start_color = [r, g, b, a];
         StatusCode::Ok
     })
@@ -92,7 +119,7 @@ pub extern "C" fn acacia_trail_renderer_set_end_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.end_color = [r, g, b, a];
         StatusCode::Ok
     })
@@ -103,7 +130,7 @@ pub extern "C" fn acacia_trail_renderer_set_autodestruct(
     entity: FfiEntity,
     autodestruct: u8,
 ) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.autodestruct = autodestruct != 0;
         StatusCode::Ok
     })
@@ -114,7 +141,7 @@ pub extern "C" fn acacia_trail_renderer_set_emitting(
     entity: FfiEntity,
     emitting: u8,
 ) -> StatusCode {
-    with_trail_renderer_mut(entity, |tr| {
+    with_trail_renderer_mut(entity, move |tr| {
         tr.emitting = emitting != 0;
         StatusCode::Ok
     })
@@ -127,6 +154,10 @@ mod tests {
     use super::*;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred,
+        exit_deferred, flush_world_commands, take_commands,
+    };
 
     fn setup_world() -> World {
         let mut world = World::new();
@@ -140,6 +171,13 @@ mod tests {
         let e = acacia_core::Entity::from(entity);
         world.add_component(e, TrailRendererData::default());
         entity
+    }
+
+    fn reset_dispatch_state() {
+        exit_deferred();
+        end_script_overlay();
+        let _ = take_commands();
+        clear_world_commands();
     }
 
     #[test]
@@ -215,6 +253,42 @@ mod tests {
                 .emitting
         );
 
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn deferred_emitting_flushes_without_immediate_world_write() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        let entity = create_entity_with_trail(&mut world);
+        let e = acacia_core::Entity::from(entity);
+
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(
+            acacia_trail_renderer_set_emitting(entity, 0),
+            StatusCode::Ok
+        );
+        assert!(
+            world
+                .get_component::<TrailRendererData>(e)
+                .unwrap()
+                .emitting
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        flush_world_commands(&mut world);
+
+        assert!(
+            !world
+                .get_component::<TrailRendererData>(e)
+                .unwrap()
+                .emitting
+        );
+
+        reset_dispatch_state();
         clear_world_ptr();
     }
 

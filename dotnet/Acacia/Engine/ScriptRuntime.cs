@@ -42,6 +42,9 @@ public static class ScriptRuntime
         internal static ulong TypeId;
     }
 
+    public static bool HasNativeRegistrationHost =>
+        NativeLibraryResolver.MainProgramHasNativeRegistrationFfi;
+
     public static void RegisterScript(ulong typeId, string name, byte callbackMask)
     {
         unsafe
@@ -147,6 +150,14 @@ public static class ScriptRuntime
     {
         s_factoriesById.Clear();
         s_factoriesByName.Clear();
+    }
+
+    public static void LoadFieldMapForRegisteredScripts()
+    {
+        if (s_factoriesById.Count == 0)
+            return;
+
+        TryLoadFieldMap();
     }
 
     public static void SetScriptExecutionOrder(ulong typeId, int order)

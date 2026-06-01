@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::GlobalTransform;
+use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Layers;
 use acacia_loader::{AssetServer, HandleState};
 
@@ -51,8 +51,8 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 /// each renderable entity's bounding sphere against the frustum. Results are
 /// written to the `VisibilityBitset` resource -- one bit per entity index.
 pub fn frustum_cull_system(
-    cameras: Query<'_, (&Camera, &GlobalTransform)>,
-    renderables: Query<'_, (Entity, &GlobalTransform, &MeshFilter, Option<&Layers>)>,
+    cameras: Query<'_, (&Camera, &GlobalTransform3D)>,
+    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&Layers>)>,
     mut visibility: ResMut<VisibilityBitset>,
 ) {
     let Some((camera, cam_transform)) = cameras
@@ -82,7 +82,7 @@ pub fn frustum_cull_system(
 #[cfg(test)]
 mod tests {
     use acacia_core::AssetId;
-    use acacia_ecs::{GlobalTransform, Layers};
+    use acacia_ecs::{GlobalTransform3D, Layers};
     use acacia_loader::{AssetServer, Handle, HandleState};
     use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
     use glam::{Quat, Vec3};
@@ -143,10 +143,10 @@ mod tests {
     #[test]
     fn cull_visible_entity() {
         let camera = make_camera();
-        let cam_transform = GlobalTransform::identity();
+        let cam_transform = GlobalTransform3D::identity();
         let frustum = camera.frustum(&cam_transform);
 
-        let entity_transform = GlobalTransform {
+        let entity_transform = GlobalTransform3D {
             position: Vec3::new(0.0, 0.0, -5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -163,10 +163,10 @@ mod tests {
     #[test]
     fn cull_entity_behind_camera() {
         let camera = make_camera();
-        let cam_transform = GlobalTransform::identity();
+        let cam_transform = GlobalTransform3D::identity();
         let frustum = camera.frustum(&cam_transform);
 
-        let entity_transform = GlobalTransform {
+        let entity_transform = GlobalTransform3D {
             position: Vec3::new(0.0, 0.0, 50.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -183,10 +183,10 @@ mod tests {
     #[test]
     fn cull_entity_beyond_far_plane() {
         let camera = make_camera();
-        let cam_transform = GlobalTransform::identity();
+        let cam_transform = GlobalTransform3D::identity();
         let frustum = camera.frustum(&cam_transform);
 
-        let entity_transform = GlobalTransform {
+        let entity_transform = GlobalTransform3D {
             position: Vec3::new(0.0, 0.0, -200.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -206,10 +206,10 @@ mod tests {
     #[test]
     fn cull_entity_far_left() {
         let camera = make_camera();
-        let cam_transform = GlobalTransform::identity();
+        let cam_transform = GlobalTransform3D::identity();
         let frustum = camera.frustum(&cam_transform);
 
-        let entity_transform = GlobalTransform {
+        let entity_transform = GlobalTransform3D {
             position: Vec3::new(-1000.0, 0.0, -5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -243,7 +243,7 @@ mod tests {
             ..Default::default()
         };
 
-        let cameras = [(camera, GlobalTransform::identity())];
+        let cameras = [(camera, GlobalTransform3D::identity())];
         let selected = cameras
             .iter()
             .filter(|(c, _)| c.enabled)
@@ -265,8 +265,8 @@ mod tests {
         };
 
         let cameras = [
-            (&cam_low, GlobalTransform::identity()),
-            (&cam_high, GlobalTransform::identity()),
+            (&cam_low, GlobalTransform3D::identity()),
+            (&cam_high, GlobalTransform3D::identity()),
         ];
         let selected = cameras
             .iter()
@@ -281,10 +281,10 @@ mod tests {
             culling_mask: 0b0010,
             ..make_camera()
         };
-        let cam_transform = GlobalTransform::identity();
+        let cam_transform = GlobalTransform3D::identity();
         let frustum = camera.frustum(&cam_transform);
 
-        let entity_transform = GlobalTransform {
+        let entity_transform = GlobalTransform3D {
             position: Vec3::new(0.0, 0.0, -5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

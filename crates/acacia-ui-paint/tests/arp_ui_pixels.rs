@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform, World};
+use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureDimension, TextureHandle, TexturePool, TextureStore, TextureUsages,
@@ -450,7 +450,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
     let mut world_list = UiWorldSpaceDrawList::new();
     let mut world = World::new();
     world.register_component::<Camera>("Camera");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     camera_entity = world.spawn();
     canvas_entity = world.spawn();
     world_list.entries.push(UiCanvasDrawEntry {
@@ -477,12 +477,12 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
             ..Default::default()
         },
     );
-    world.add_component(camera_entity, GlobalTransform::identity());
+    world.add_component(camera_entity, GlobalTransform3D::identity());
     world.add_component(
         canvas_entity,
-        GlobalTransform {
+        GlobalTransform3D {
             position: glam::Vec3::new(0.0, 0.0, -2.0),
-            ..GlobalTransform::identity()
+            ..GlobalTransform3D::identity()
         },
     );
     world.insert_resource(CurrentRenderCamera {

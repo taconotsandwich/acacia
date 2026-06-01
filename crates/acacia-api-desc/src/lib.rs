@@ -575,9 +575,9 @@ mod tests {
 
     fn transform_descriptor() -> ComponentDescriptor {
         let mut descriptor = ComponentDescriptor::new(
-            DescriptorKey::new("acacia.core.Transform").unwrap(),
-            "Transform",
-            "Transform",
+            DescriptorKey::new("acacia.core.Transform3D").unwrap(),
+            "Transform3D",
+            "Transform3D",
             ComponentCategory::Core,
             ComponentClassification::authoring(),
         );
@@ -599,7 +599,7 @@ mod tests {
 
     #[test]
     fn descriptor_id_is_deterministic_from_key() {
-        let key = DescriptorKey::new("acacia.core.Transform").unwrap();
+        let key = DescriptorKey::new("acacia.core.Transform3D").unwrap();
         assert_eq!(DescriptorId::from_key(&key), DescriptorId::from_key(&key));
     }
 

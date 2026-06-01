@@ -1,12 +1,12 @@
 namespace Acacia.Engine;
 
 /// <summary>Spatial audio listener component attached to a node.</summary>
-public sealed class AudioListener : Component
+public sealed class AudioListener : Component3D
 {
     internal AudioListener(EntityRef entity)
     {
         Entity = entity;
-        Transform = new Transform(entity.Inner);
+        Transform3D = Transform3D.For(entity.Inner);
     }
 
     /// <summary>Listener volume multiplier.</summary>

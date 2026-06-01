@@ -20,7 +20,6 @@ public class UnifiedComponentLookupTests
         var script = new LookupScript
         {
             Entity = new EntityRef(entity),
-            Transform = new Transform(entity),
         };
 
         try

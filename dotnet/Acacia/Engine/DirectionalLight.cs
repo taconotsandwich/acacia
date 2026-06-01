@@ -2,9 +2,9 @@
 namespace Acacia.Engine;
 
 /// <summary>A directional light (like the sun) that illuminates all objects equally from a direction.</summary>
-public sealed class DirectionalLight : Component
+public sealed class DirectionalLight : Component3D
 {
-    internal DirectionalLight(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal DirectionalLight(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
     public float ColorR

@@ -238,7 +238,7 @@ pub fn viewport_rect_from_transform(
 ///
 /// Used by 2D render features writing directly to the swapchain to drive the
 /// graph clear color from the active 2D camera. The 3D path's
-/// `camera_render_jobs` filters on `(Camera, GlobalTransform)` — both 3D
+/// `camera_render_jobs` filters on `(Camera, GlobalTransform3D)` — both 3D
 /// components — so a 2D-only entity (`Camera2D + GlobalTransform2D`) is not
 /// matched and the empty-jobs fallback in `render_pipeline_system` falls back
 /// to a default `wgpu::Color::BLACK`. Features that target the swapchain call

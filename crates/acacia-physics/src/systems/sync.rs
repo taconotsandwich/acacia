@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform, LocalTransform};
+use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 
 use crate::components::Collider as EcsCollider;
 use crate::components::{BodyType, ColliderProps, Rigidbody};
@@ -15,7 +15,7 @@ type SyncQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody,
-        &'static GlobalTransform,
+        &'static GlobalTransform3D,
         Option<&'static EcsCollider>,
         Option<&'static ColliderProps>,
         Option<&'static Layers>,
@@ -30,7 +30,7 @@ type ChildColliderQuery<'w> = Query<
         Option<&'static ColliderProps>,
         Option<&'static Layers>,
         &'static Parent,
-        Option<&'static LocalTransform>,
+        Option<&'static LocalTransform3D>,
     ),
     Without<Rigidbody>,
 >;
@@ -330,7 +330,7 @@ fn body_type_to_rapier(bt: BodyType) -> rapier3d::prelude::RigidBodyType {
 
 fn build_rapier_body(
     rb: &Rigidbody,
-    transform: &GlobalTransform,
+    transform: &GlobalTransform3D,
     config: &PhysicsConfig,
 ) -> rapier3d::prelude::RigidBody {
     use rapier3d::prelude::*;
@@ -471,10 +471,10 @@ mod tests {
     use crate::layers::{CollisionMatrix, Layers};
     use crate::resources::{PhysicsConfig, PhysicsWorld};
     use crate::systems::sync::{body_type_to_rapier, build_rapier_body, build_rapier_collider};
-    use acacia_ecs::GlobalTransform;
+    use acacia_ecs::GlobalTransform3D;
 
-    fn make_transform(pos: Vec3) -> GlobalTransform {
-        GlobalTransform {
+    fn make_transform(pos: Vec3) -> GlobalTransform3D {
+        GlobalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

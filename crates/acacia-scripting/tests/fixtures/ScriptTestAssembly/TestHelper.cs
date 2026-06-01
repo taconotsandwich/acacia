@@ -6,6 +6,11 @@ namespace ScriptTestAssembly;
 
 public static class TestHelper
 {
+    private static void EnsureGeneratedRuntime()
+    {
+        GeneratedRuntimeBootstrap.Initialize();
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "create_player_mover")]
     public static ulong CreatePlayerMover(float speed)
     {
@@ -100,6 +105,7 @@ public static class TestHelper
 
         try
         {
+            EnsureGeneratedRuntime();
             var assetId = AssetId.From(UuidConvert.FromBigEndian(assetIdPtr));
             ScriptSerializer.CompleteReload();
 
@@ -217,7 +223,7 @@ public static class TestHelper
 
         var entity = new Acacia.Engine.Entity { Bits = entityBits };
         behaviour.Entity = new Acacia.Engine.EntityRef(entity);
-        behaviour.Transform = new Acacia.Engine.Transform(entity);
+        behaviour.BindDimensionalTransform(entity);
         Acacia.Engine.ManagedComponentStore.Track(behaviour);
     }
 
@@ -242,6 +248,7 @@ public static class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "serialize_tracked")]
     public static int SerializeTracked()
     {
+        EnsureGeneratedRuntime();
         _lastSerializedData = ScriptSerializer.SerializeAll();
         return _lastSerializedData.Length;
     }
@@ -283,6 +290,7 @@ public static class TestHelper
     {
         try
         {
+            EnsureGeneratedRuntime();
             if (_lastSerializedData == null || _lastSerializedData.Length == 0)
                 return -1;
             ScriptSerializer.DeserializeAll(_lastSerializedData);

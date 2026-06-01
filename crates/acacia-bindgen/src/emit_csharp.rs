@@ -617,7 +617,7 @@ mod tests {
             variants = ["Ok"]
 
             [[functions]]
-            name = "acacia_entity_get_transform"
+            name = "acacia_entity_get_transform_3d"
             returns = "StatusCode"
             params = [
                 { name = "entity", type = "Entity" },

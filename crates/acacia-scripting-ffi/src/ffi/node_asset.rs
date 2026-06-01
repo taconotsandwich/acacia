@@ -1,11 +1,11 @@
 use acacia_core::AssetId;
-use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_loader::handle::UntypedHandle;
 use acacia_loader::{AssetServer, HandleState};
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiTransform, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiTransform3D, StatusCode};
 
 fn loaded_node_asset(handle: u64) -> Result<acacia_node::NodeFile, String> {
     let Some(asset) = crate::ffi::asset::asset_handles().get(&handle) else {
@@ -113,7 +113,10 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 /// Returns the root entity of the instantiated node asset, or a null entity
 /// (bits == 0) on failure.
 #[no_mangle]
-pub extern "C" fn acacia_node_asset_instantiate(handle: u64, transform: FfiTransform) -> FfiEntity {
+pub extern "C" fn acacia_node_asset_instantiate(
+    handle: u64,
+    transform: FfiTransform3D,
+) -> FfiEntity {
     let tree_file = match loaded_node_asset(handle) {
         Ok(tree_file) => tree_file,
         Err(err) => {
@@ -122,7 +125,7 @@ pub extern "C" fn acacia_node_asset_instantiate(handle: u64, transform: FfiTrans
         }
     };
 
-    let local_transform: LocalTransform = transform.into();
+    let local_transform: LocalTransform3D = transform.into();
 
     match with_world_mut(|world| {
         let registry = match world.remove_resource::<acacia_node::NodeComponentRegistry>() {
@@ -179,7 +182,7 @@ pub extern "C" fn acacia_node_asset_instantiate(handle: u64, transform: FfiTrans
 #[no_mangle]
 pub unsafe extern "C" fn acacia_node_asset_instantiate_with_overrides(
     handle: u64,
-    transform: FfiTransform,
+    transform: FfiTransform3D,
     overrides_ptr: *const u8,
     overrides_len: i32,
 ) -> FfiEntity {
@@ -199,7 +202,7 @@ pub unsafe extern "C" fn acacia_node_asset_instantiate_with_overrides(
         }
     };
 
-    let local_transform: LocalTransform = transform.into();
+    let local_transform: LocalTransform3D = transform.into();
     let source_path = format!("asset://{}", tree_file.header.id);
 
     match with_world_mut(|world| {
@@ -401,7 +404,7 @@ name = "Root"
                 name: "Root".to_string(),
                 order: 0,
                 parent: None,
-                transform: Default::default(),
+                transform_3d: Default::default(),
                 transform_2d: None,
                 components,
                 scripts: toml::Table::new(),
@@ -573,7 +576,7 @@ name = "Root"
         let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
         assert_ne!(handle, 0);
 
-        let transform = FfiTransform {
+        let transform = FfiTransform3D {
             position: FfiVec3 {
                 x: 0.0,
                 y: 0.0,
@@ -620,7 +623,7 @@ name = "Root"
         let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
         assert_ne!(handle, 0);
 
-        let transform = FfiTransform {
+        let transform = FfiTransform3D {
             position: FfiVec3 {
                 x: 0.0,
                 y: 0.0,
@@ -640,7 +643,7 @@ name = "Root"
         };
         let overrides = binary_overrides(vec![binary_set_property(
             node_id,
-            "Transform",
+            "Transform3D",
             "position",
             value_f64_array(&[2.0, 3.0, 4.0]),
         )]);
@@ -656,7 +659,7 @@ name = "Root"
         assert_ne!(entity, FfiEntity(0));
         let entity: acacia_core::Entity = entity.into();
         let local = world
-            .get_component::<LocalTransform>(entity)
+            .get_component::<LocalTransform3D>(entity)
             .expect("spawned entity should have a transform");
         assert_eq!(local.position, glam::Vec3::new(2.0, 3.0, 4.0));
         assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
@@ -688,7 +691,7 @@ name = "Root"
 
         let overrides = binary_overrides(vec![binary_set_property(
             node_id,
-            "Transform",
+            "Transform3D",
             "position",
             value_i64(1),
         )]);
@@ -716,7 +719,7 @@ name = "Root"
         assert_eq!(written, required);
         let json = std::str::from_utf8(&bytes).unwrap();
         assert!(json.contains("\"InvalidSchema\""));
-        assert!(json.contains("Transform/position"));
+        assert!(json.contains("Transform3D/position"));
 
         assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
         assert!(clear_world_ptr());
@@ -754,7 +757,7 @@ name = "Root"
         let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
         assert_ne!(handle, 0);
 
-        let transform = FfiTransform {
+        let transform = FfiTransform3D {
             position: FfiVec3 {
                 x: 0.0,
                 y: 0.0,
@@ -868,7 +871,7 @@ name = "Root"
 
     #[test]
     fn node_asset_instantiate_no_world_returns_null_entity() {
-        let transform = FfiTransform {
+        let transform = FfiTransform3D {
             position: FfiVec3 {
                 x: 0.0,
                 y: 0.0,

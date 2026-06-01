@@ -53,6 +53,43 @@ public class ReloadTests
     }
 
     [Fact]
+    public void Serialize_Allows_Empty_Snapshot_Without_Generated_Registration()
+    {
+        ScriptSerializer.CompleteReload();
+        ScriptSerializer.GeneratedSerialize = null;
+        ScriptSerializer.GeneratedDeserialize = null;
+        ScriptSerializer.GeneratedTypeName = null;
+
+        var data = ScriptSerializer.SerializeAll();
+
+        using var ms = new MemoryStream(data);
+        using var reader = new BinaryReader(ms);
+        Assert.Equal(0, reader.ReadInt32());
+
+        ScriptSerializer.CompleteReload();
+        RegisterManualSerializer();
+    }
+
+    [Fact]
+    public void Deserialize_Allows_Empty_Snapshot_Without_Generated_Registration()
+    {
+        ScriptSerializer.CompleteReload();
+        ScriptSerializer.GeneratedSerialize = null;
+        ScriptSerializer.GeneratedDeserialize = null;
+        ScriptSerializer.GeneratedTypeName = null;
+
+        using var ms = new MemoryStream();
+        using var writer = new BinaryWriter(ms);
+        writer.Write(0);
+        writer.Flush();
+
+        ScriptSerializer.DeserializeAll(ms.ToArray());
+
+        ScriptSerializer.CompleteReload();
+        RegisterManualSerializer();
+    }
+
+    [Fact]
     public void PrepareForReload_Cleans_Dead_References()
     {
         ScriptSerializer.CompleteReload();

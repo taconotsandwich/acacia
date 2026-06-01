@@ -21,9 +21,12 @@
     <InternalsVisibleTo Include="Acacia.Engine.Tests" />
     <InternalsVisibleTo Include="ScriptTestAssembly" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true' and '$(AcaciaUsePrebuiltSourceGenerator)' != 'true'">
     <ProjectReference Include="../SourceGenerator/Acacia.SourceGenerator.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true' or '$(AcaciaUsePrebuiltSourceGenerator)' == 'true'">
+    <Analyzer Include="../SourceGenerator/bin/Release/netstandard2.0/Acacia.SourceGenerator.dll" />
   </ItemGroup>
 </Project>

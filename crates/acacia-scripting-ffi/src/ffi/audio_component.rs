@@ -3,6 +3,7 @@ use acacia_audio::{
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use glam::Vec3;
@@ -15,6 +16,8 @@ use crate::ffi::audio::{
 
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiFfiAudioComponent;
+
+const AUDIO_COMPONENT_KEY: &str = "acacia.audio_component.value";
 
 fn attenuation_model_to_ffi(model: &AttenuationModel) -> u8 {
     match model {
@@ -104,7 +107,7 @@ pub unsafe extern "C" fn acacia_audio_component_play(
             }
         };
         let position = world
-            .get_component::<acacia_ecs::GlobalTransform>(e)
+            .get_component::<acacia_ecs::GlobalTransform3D>(e)
             .map_or(Vec3::ZERO, |transform| transform.position);
         let resolved = unsafe { resolve_play_options(options, Some(&component_defaults), true) };
 
@@ -300,6 +303,10 @@ pub unsafe extern "C" fn acacia_audio_component_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        if let Some(component) = script_commands::overlay_get_value(e, AUDIO_COMPONENT_KEY) {
+            unsafe { *out = component };
+            return StatusCode::Ok;
+        }
         match world.get_component::<AudioComponent>(e) {
             Some(component) => {
                 unsafe {
@@ -350,6 +357,43 @@ pub unsafe extern "C" fn acacia_audio_component_set(
         return StatusCode::InvalidArgument;
     }
     let data = unsafe { *data };
+
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<AudioComponent>(e).is_none() {
+                set_last_error("entity has no AudioComponent");
+                return StatusCode::ComponentNotFound;
+            }
+            script_commands::overlay_record_value(e, AUDIO_COMPONENT_KEY, data);
+            script_commands::push_world_command(move |world| {
+                if let Some(component) = world.get_component_mut::<AudioComponent>(e) {
+                    component.volume = data.volume;
+                    component.bus = acacia_audio::BusId(data.bus_id);
+                    component.pitch = data.pitch;
+                    component.pan = data.pan;
+                    component.min_distance = data.min_distance;
+                    component.max_distance = data.max_distance;
+                    component.attenuation_model = attenuation_model_from_ffi(
+                        data.falloff_model,
+                        &component.attenuation_model,
+                    );
+                    component.loop_enabled = data.loop_enabled != 0;
+                }
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -452,13 +496,17 @@ mod tests {
     use acacia_loader::handle::{Handle, UntypedHandle};
 
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred,
+        exit_deferred, flush_world_commands, take_commands,
+    };
 
     use super::*;
 
     fn setup_world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
         let mut world = World::new();
         world.register_component::<AudioComponent>("AudioComponent");
-        world.register_component::<acacia_ecs::GlobalTransform>("GlobalTransform");
+        world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
         let (tx, rx) = crossbeam_channel::unbounded();
         world.insert_resource(AudioState {
             command_tx: tx,
@@ -466,6 +514,13 @@ mod tests {
             tracked_audio_components: std::collections::HashMap::new(),
         });
         (world, rx)
+    }
+
+    fn reset_dispatch_state() {
+        exit_deferred();
+        end_script_overlay();
+        let _ = take_commands();
+        clear_world_commands();
     }
 
     fn make_audio_handle() -> u64 {
@@ -620,6 +675,71 @@ mod tests {
     }
 
     #[test]
+    fn deferred_component_set_reads_through_and_flushes() {
+        reset_dispatch_state();
+        let (mut world, _rx) = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let mut component = AudioComponent::default();
+        component.volume = 0.2;
+        component.instances.push(VoiceId(3));
+        world.add_component(e, component);
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let data = FfiFfiAudioComponent {
+            bus_id: 2,
+            volume: 0.8,
+            pitch: 1.2,
+            pan: -0.25,
+            min_distance: 4.0,
+            max_distance: 40.0,
+            falloff_model: 2,
+            loop_enabled: 1,
+            is_playing: 1,
+        };
+        assert_eq!(
+            unsafe { acacia_audio_component_set(entity, &data as *const FfiFfiAudioComponent) },
+            StatusCode::Ok
+        );
+
+        let mut out = FfiFfiAudioComponent {
+            bus_id: 0,
+            volume: 0.0,
+            pitch: 0.0,
+            pan: 0.0,
+            min_distance: 0.0,
+            max_distance: 0.0,
+            falloff_model: 0,
+            loop_enabled: 0,
+            is_playing: 0,
+        };
+        assert_eq!(
+            unsafe { acacia_audio_component_get(entity, &mut out as *mut FfiFfiAudioComponent) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.volume, 0.8);
+        assert_eq!(
+            world.get_component::<AudioComponent>(e).unwrap().volume,
+            0.2
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        flush_world_commands(&mut world);
+
+        let flushed = world.get_component::<AudioComponent>(e).unwrap();
+        assert_eq!(flushed.volume, 0.8);
+        assert_eq!(flushed.instances, vec![VoiceId(3)]);
+
+        reset_dispatch_state();
+        clear_world_ptr();
+    }
+
+    #[test]
     fn component_set_preserves_existing_custom_attenuation_curve() {
         let (mut world, _rx) = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -714,7 +834,7 @@ mod tests {
             );
             w.add_component(
                 e,
-                acacia_ecs::GlobalTransform {
+                acacia_ecs::GlobalTransform3D {
                     position: Vec3::new(1.0, 2.0, 3.0),
                     ..Default::default()
                 },

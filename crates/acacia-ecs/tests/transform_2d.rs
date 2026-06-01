@@ -216,7 +216,7 @@ fn propagation_ignores_entities_without_local_transform_2d() {
         },
     );
 
-    // Entity with neither LocalTransform2D nor LocalTransform (e.g., an
+    // Entity with neither LocalTransform2D nor LocalTransform3D (e.g., an
     // organizational node). Propagation must not visit it.
     let bare = world.spawn();
 

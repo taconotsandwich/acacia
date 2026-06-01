@@ -5,8 +5,8 @@ use std::path::Path;
 
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
-use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::World;
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
@@ -16,7 +16,7 @@ use acacia_ecs::PendingScriptFields;
 use crate::error::NodeError;
 use crate::file::{
     decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
-    NodeFile, Transform2DData, TransformData,
+    NodeFile, Transform2DData, Transform3DData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource, NodeOverrideSet};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -100,7 +100,7 @@ fn validate_parent_refs(nodes: &[NodeData]) -> Result<(), NodeError> {
 
 fn transform_error(node_id: Uuid, message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {
-        component: "LocalTransform".to_string(),
+        component: "LocalTransform3D".to_string(),
         message: format!("node {node_id}: {}", message.into()),
     }
 }
@@ -171,12 +171,12 @@ fn normalize_rotation(node_id: Uuid, rotation: [f32; 4]) -> Result<Quat, NodeErr
 
 fn local_transform_from_data(
     node_id: Uuid,
-    transform: &TransformData,
-) -> Result<LocalTransform, NodeError> {
+    transform: &Transform3DData,
+) -> Result<LocalTransform3D, NodeError> {
     validate_finite_array(node_id, "position", &transform.position)?;
     validate_finite_array(node_id, "scale", &transform.scale)?;
 
-    Ok(LocalTransform {
+    Ok(LocalTransform3D {
         position: Vec3::new(
             transform.position[0],
             transform.position[1],
@@ -207,7 +207,7 @@ fn local_transform_2d_from_data(
 }
 
 /// Pre-parse pass: walk the raw TOML for `[[node]]` entries that explicitly
-/// declare both `[node.transform]` and `[node.transform_2d]` (rejected as
+/// declare both `[node.transform_3d]` and `[node.transform_2d]` (rejected as
 /// [`NodeError::ConflictingTransforms`]). Runs before the typed parse so the
 /// conflict-detection logic doesn't depend on serde resolution.
 fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
@@ -222,7 +222,7 @@ fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
         let Some(table) = node.as_table() else {
             continue;
         };
-        let has_3d = table.contains_key("transform");
+        let has_3d = table.contains_key("transform_3d");
         let has_2d = table.contains_key("transform_2d");
         if has_3d && has_2d {
             // Extract the id for the error so the user can locate the offender.
@@ -272,8 +272,8 @@ fn validate_dimensional_hierarchy(nodes: &[NodeData]) -> Result<(), NodeError> {
 
 fn validate_root_transform_override(
     node_id: Uuid,
-    transform: LocalTransform,
-) -> Result<LocalTransform, NodeError> {
+    transform: LocalTransform3D,
+) -> Result<LocalTransform3D, NodeError> {
     let position = transform.position.to_array();
     let rotation = transform.rotation.to_array();
     let scale = transform.scale.to_array();
@@ -281,7 +281,7 @@ fn validate_root_transform_override(
     validate_finite_array(node_id, "root_transform.position", &position)?;
     validate_finite_array(node_id, "root_transform.scale", &scale)?;
 
-    Ok(LocalTransform {
+    Ok(LocalTransform3D {
         position: transform.position,
         rotation: normalize_rotation(node_id, rotation)?,
         scale: transform.scale,
@@ -352,7 +352,7 @@ pub fn load_node(
     toml_str: &str,
 ) -> Result<NodeLoadResult, NodeError> {
     // Pre-parse pass: reject files that explicitly declare both
-    // `[node.transform]` and `[node.transform_2d]` on the same node.
+    // `[node.transform_3d]` and `[node.transform_2d]` on the same node.
     detect_transform_conflicts(toml_str)?;
 
     let node_file: NodeFile = toml::from_str(toml_str)?;
@@ -399,7 +399,7 @@ pub fn load_node(
             }
         };
 
-        // Branch on dimension: 2D nodes use LocalTransform2D, 3D use LocalTransform.
+        // Branch on dimension: 2D nodes use LocalTransform2D, 3D use LocalTransform3D.
         if let Some(t2) = &node.transform_2d {
             let local_2d = match local_transform_2d_from_data(node.id, t2) {
                 Ok(local) => local,
@@ -411,14 +411,14 @@ pub fn load_node(
             world.register_component::<LocalTransform2D>("LocalTransform2D");
             world.add_component(entity, local_2d);
         } else {
-            let local_transform = match local_transform_from_data(node.id, &node.transform) {
+            let local_transform = match local_transform_from_data(node.id, &node.transform_3d) {
                 Ok(local_transform) => local_transform,
                 Err(err) => {
                     despawn_entities(world, &all_entities);
                     return Err(err);
                 }
             };
-            world.register_component::<LocalTransform>("LocalTransform");
+            world.register_component::<LocalTransform3D>("LocalTransform3D");
             world.add_component(entity, local_transform);
         }
 
@@ -528,7 +528,7 @@ pub fn load_node(
 
     // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
     // both is safe and required when a single file mixes 2D and 3D root nodes.
-    world.propagate_transforms();
+    world.propagate_transforms_3d();
     world.propagate_transforms_2d();
 
     for warning in &warnings {
@@ -552,7 +552,7 @@ pub fn instantiate_node_asset(
     world: &mut World,
     registry: &NodeComponentRegistry,
     toml_str: &str,
-    root_transform: Option<LocalTransform>,
+    root_transform: Option<LocalTransform3D>,
 ) -> Result<NodeLoadResult, NodeError> {
     instantiate_node_asset_internal(world, registry, toml_str, root_transform, None)
         .map(|result| result.load)
@@ -562,7 +562,7 @@ pub fn instantiate_node_file(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
-    root_transform: Option<LocalTransform>,
+    root_transform: Option<LocalTransform3D>,
 ) -> Result<NodeLoadResult, NodeError> {
     instantiate_node_file_internal(world, registry, node_file.clone(), root_transform, None)
         .map(|result| result.load)
@@ -572,7 +572,7 @@ pub fn instantiate_node_asset_with_sources(
     world: &mut World,
     registry: &NodeComponentRegistry,
     toml_str: &str,
-    root_transform: Option<LocalTransform>,
+    root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     instantiate_node_asset_internal(world, registry, toml_str, root_transform, source_path)
@@ -582,7 +582,7 @@ pub fn instantiate_node_file_with_sources(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
-    root_transform: Option<LocalTransform>,
+    root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     instantiate_node_file_internal(
@@ -598,7 +598,7 @@ fn instantiate_node_asset_internal(
     world: &mut World,
     registry: &NodeComponentRegistry,
     toml_str: &str,
-    root_transform: Option<LocalTransform>,
+    root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     let node_file: NodeFile = toml::from_str(toml_str)?;
@@ -609,7 +609,7 @@ fn instantiate_node_file_internal(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: NodeFile,
-    root_transform: Option<LocalTransform>,
+    root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     validate_unique_node_ids(&node_file.nodes)?;
@@ -669,7 +669,7 @@ fn instantiate_node_file_internal(
                         }
                     }
                 } else {
-                    match local_transform_from_data(node.id, &node.transform) {
+                    match local_transform_from_data(node.id, &node.transform_3d) {
                         Ok(local_transform) => local_transform,
                         Err(err) => {
                             despawn_entities(world, &all_entities);
@@ -678,7 +678,7 @@ fn instantiate_node_file_internal(
                     }
                 }
             } else {
-                match local_transform_from_data(node.id, &node.transform) {
+                match local_transform_from_data(node.id, &node.transform_3d) {
                     Ok(local_transform) => local_transform,
                     Err(err) => {
                         despawn_entities(world, &all_entities);
@@ -686,7 +686,7 @@ fn instantiate_node_file_internal(
                     }
                 }
             };
-            world.register_component::<LocalTransform>("LocalTransform");
+            world.register_component::<LocalTransform3D>("LocalTransform3D");
             world.add_component(entity, local_transform);
         }
 
@@ -793,7 +793,7 @@ fn instantiate_node_file_internal(
 
     // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
     // both is safe and required when a single file mixes 2D and 3D root nodes.
-    world.propagate_transforms();
+    world.propagate_transforms_3d();
     world.propagate_transforms_2d();
 
     for warning in &warnings {
@@ -868,7 +868,7 @@ mod tests {
     use crate::save::{save_node, to_toml_string};
     use acacia_api_desc::{FieldDescriptor, FieldType};
     use acacia_ecs::hierarchy::{Children, Parent};
-    use acacia_ecs::transform::{GlobalTransform, LocalTransform};
+    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
     use acacia_ecs::World;
     use glam::{Quat, Vec3};
     use serde::{Deserialize, Serialize};
@@ -886,8 +886,8 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<Health>("Health");
@@ -921,7 +921,7 @@ mod tests {
         world.assign_id(root1);
         world.add_component(
             root1,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(1.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -937,7 +937,7 @@ mod tests {
 
         let root2 = world.spawn();
         world.assign_id(root2);
-        world.add_component(root2, LocalTransform::default());
+        world.add_component(root2, LocalTransform3D::default());
         world.set_parent(root2, root1);
 
         let mut entities = vec![root1, root2];
@@ -948,7 +948,7 @@ mod tests {
             world.assign_id(child);
             world.add_component(
                 child,
-                LocalTransform {
+                LocalTransform3D {
                     position: Vec3::new(0.0, i as f32, 0.0),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -970,7 +970,7 @@ mod tests {
             world.assign_id(child);
             world.add_component(
                 child,
-                LocalTransform {
+                LocalTransform3D {
                     position: Vec3::new(0.0, 0.0, i as f32),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -987,7 +987,7 @@ mod tests {
             world.assign_id(grandchild);
             world.add_component(
                 grandchild,
-                LocalTransform {
+                LocalTransform3D {
                     position: Vec3::new(i as f32, 0.0, 0.0),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -1019,9 +1019,9 @@ mod tests {
             assert!(world2.is_alive(loaded_entity));
 
             // Verify transforms match
-            let orig_lt = world.get_component::<LocalTransform>(entity).unwrap();
+            let orig_lt = world.get_component::<LocalTransform3D>(entity).unwrap();
             let loaded_lt = world2
-                .get_component::<LocalTransform>(loaded_entity)
+                .get_component::<LocalTransform3D>(loaded_entity)
                 .unwrap();
             assert_eq!(orig_lt.position, loaded_lt.position);
             assert_eq!(orig_lt.scale, loaded_lt.scale);
@@ -1049,7 +1049,7 @@ mod tests {
         world1.assign_id(root);
         world1.add_component(
             root,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(1.0, 2.0, 3.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -1067,7 +1067,7 @@ mod tests {
         world1.assign_id(child);
         world1.add_component(
             child,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(4.0, 5.0, 6.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -1121,7 +1121,7 @@ name = "Orphan"
 order = 0
 parent = "00000000-0000-0000-0000-fffffffffff0"
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1151,7 +1151,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "BadTransform"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [nan, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1163,7 +1163,7 @@ scale = [1.0, 1.0, 1.0]
         assert!(matches!(
             result,
             Err(NodeError::ComponentDeserialize { component, message })
-                if component == "LocalTransform" && message.contains("position[0]")
+                if component == "LocalTransform3D" && message.contains("position[0]")
         ));
         assert_eq!(world.alive_count(), 0);
     }
@@ -1182,7 +1182,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "BadRotation"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 0.0]
 scale = [1.0, 1.0, 1.0]
@@ -1194,7 +1194,7 @@ scale = [1.0, 1.0, 1.0]
         assert!(matches!(
             result,
             Err(NodeError::ComponentDeserialize { component, message })
-                if component == "LocalTransform" && message.contains("non-zero length")
+                if component == "LocalTransform3D" && message.contains("non-zero length")
         ));
         assert_eq!(world.alive_count(), 0);
     }
@@ -1213,7 +1213,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "ScaledRotation"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 2.0]
 scale = [1.0, 1.0, 1.0]
@@ -1222,7 +1222,7 @@ scale = [1.0, 1.0, 1.0]
         let mut world = setup_world();
         let result = load_node(&mut world, &registry, toml_str).unwrap();
         let entity = result.all_entities[0];
-        let transform = world.get_component::<LocalTransform>(entity).unwrap();
+        let transform = world.get_component::<LocalTransform3D>(entity).unwrap();
 
         assert!((transform.rotation.length() - 1.0).abs() < 1e-6);
         assert!(transform.rotation.abs_diff_eq(Quat::IDENTITY, 1e-6));
@@ -1242,7 +1242,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "Root"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1253,7 +1253,7 @@ scale = [1.0, 1.0, 1.0]
             &mut world,
             &registry,
             toml_str,
-            Some(LocalTransform {
+            Some(LocalTransform3D {
                 position: Vec3::new(f32::INFINITY, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -1263,7 +1263,7 @@ scale = [1.0, 1.0, 1.0]
         assert!(matches!(
             result,
             Err(NodeError::ComponentDeserialize { component, message })
-                if component == "LocalTransform" && message.contains("root_transform.position[0]")
+                if component == "LocalTransform3D" && message.contains("root_transform.position[0]")
         ));
         assert_eq!(world.alive_count(), 0);
     }
@@ -1283,7 +1283,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "RootA"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1293,7 +1293,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "RootB"
 order = 1
 
-[node.transform]
+[node.transform_3d]
 position = [1.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1323,7 +1323,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "RootA"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1333,7 +1333,7 @@ id = "00000000-0000-0000-0000-000000000011"
 name = "RootB"
 order = 1
 
-[node.transform]
+[node.transform_3d]
 position = [1.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1362,7 +1362,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "TestNode"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1397,7 +1397,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "bad/name"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1428,7 +1428,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "TestNode"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1462,7 +1462,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "Enemy"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 1.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1502,7 +1502,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "Plain"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1533,7 +1533,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "Enemy"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1578,7 +1578,7 @@ mod proptest_tests {
     use crate::save::{save_node, to_toml_string};
     use acacia_api_desc::{FieldDescriptor, FieldType};
     use acacia_ecs::hierarchy::{Children, Parent};
-    use acacia_ecs::transform::{GlobalTransform, LocalTransform};
+    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
     use acacia_ecs::World;
     use glam::{Quat, Vec3};
     use proptest::prelude::*;
@@ -1591,8 +1591,8 @@ mod proptest_tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<TestSpeed>("TestSpeed");
@@ -1625,7 +1625,7 @@ mod proptest_tests {
             let pos = positions.get(i).copied().unwrap_or((0.0, 0.0, 0.0));
             world.add_component(
                 e,
-                LocalTransform {
+                LocalTransform3D {
                     position: Vec3::new(pos.0, pos.1, pos.2),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,

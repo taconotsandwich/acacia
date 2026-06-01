@@ -21,9 +21,9 @@ public enum Collider2DShapeType : byte
 /// <see cref="ShapeType"/>; per-shape data is accessed via the shape-specific
 /// FFI getters/setters.
 /// </summary>
-public abstract partial class Collider2D : Component
+public abstract partial class Collider2D : Component2D
 {
-    internal Collider2D(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal Collider2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
     /// <summary>The shape type of this collider (Circle, Box, Capsule, Polygon, Edge).</summary>
     public Collider2DShapeType ShapeType

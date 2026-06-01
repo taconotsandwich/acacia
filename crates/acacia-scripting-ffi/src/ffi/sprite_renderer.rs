@@ -31,6 +31,24 @@ unsafe fn copy_uuid_bytes(uuid_bytes: &[u8; 16], out_ptr: *mut u8) {
     }
 }
 
+fn sprite_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handle<Sprite> {
+    match world.get_resource::<AssetServer>() {
+        Some(server) => server.load::<Sprite>(id),
+        None => acacia_loader::Handle::<Sprite>::new(id),
+    }
+}
+
+pub(crate) fn write_sprite_renderer_sprite(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    sprite: AssetId,
+) {
+    let handle = sprite_handle(world, sprite);
+    if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
+        renderer.sprite = handle;
+    }
+}
+
 /// Replace the `Sprite` handle on an entity's `SpriteRenderer` component.
 ///
 /// The sprite id is resolved through the world's [`AssetServer`] so the new
@@ -49,6 +67,18 @@ pub unsafe extern "C" fn acacia_sprite_renderer_set_sprite(
         return StatusCode::InvalidArgument;
     };
 
+    if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        acacia_scripting_core::script_commands::overlay_record_sprite_renderer_sprite(e, id);
+        crate::domain_commands::push_domain_command(
+            crate::domain_commands::DomainCommand::SetSpriteRendererSprite {
+                entity: e,
+                sprite: id,
+            },
+        );
+        return StatusCode::Ok;
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -60,22 +90,8 @@ pub unsafe extern "C" fn acacia_sprite_renderer_set_sprite(
             return StatusCode::ComponentNotFound;
         }
 
-        // Resolve through the AssetServer so the new handle participates in
-        // the catalog's reference graph. When no AssetServer resource is in
-        // the world (e.g. unit-test contexts) fall back to a bare handle so
-        // direct-construction tests still work.
-        let handle = match world.get_resource::<AssetServer>() {
-            Some(server) => server.load::<Sprite>(id),
-            None => acacia_loader::Handle::<Sprite>::new(id),
-        };
-
-        if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) {
-            renderer.sprite = handle;
-            StatusCode::Ok
-        } else {
-            set_last_error("entity has no SpriteRenderer");
-            StatusCode::ComponentNotFound
-        }
+        write_sprite_renderer_sprite(world, e, id);
+        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {
@@ -111,6 +127,18 @@ pub unsafe extern "C" fn acacia_sprite_renderer_get_sprite(
             set_last_error("entity has no SpriteRenderer");
             return StatusCode::ComponentNotFound;
         };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_sprite_renderer(e)
+            {
+                if let Some(sprite) = pending.sprite {
+                    unsafe {
+                        copy_uuid_bytes(sprite.uuid().as_bytes(), out_asset_id_ptr);
+                    }
+                    return StatusCode::Ok;
+                }
+            }
+        }
         unsafe {
             copy_uuid_bytes(renderer.sprite.id().uuid().as_bytes(), out_asset_id_ptr);
         }
@@ -136,6 +164,15 @@ pub extern "C" fn acacia_sprite_renderer_set_flip_x(
     flip: FfiBool,
 ) -> StatusCode {
     let flip = bool::from(flip);
+    if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_x(e, flip);
+        crate::domain_commands::push_domain_command(
+            crate::domain_commands::DomainCommand::SetSpriteRendererFlipX { entity: e, flip },
+        );
+        return StatusCode::Ok;
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -173,6 +210,15 @@ pub extern "C" fn acacia_sprite_renderer_get_flip_x(entity: FfiEntity) -> FfiBoo
             set_last_error("entity has no SpriteRenderer");
             return FfiBool::FALSE;
         };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_sprite_renderer(e)
+            {
+                if let Some(flip) = pending.flip_x {
+                    return FfiBool::from(flip);
+                }
+            }
+        }
         FfiBool::from(renderer.flip_x())
     }) {
         Some(value) => value,
@@ -193,6 +239,15 @@ pub extern "C" fn acacia_sprite_renderer_set_flip_y(
     flip: FfiBool,
 ) -> StatusCode {
     let flip = bool::from(flip);
+    if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_y(e, flip);
+        crate::domain_commands::push_domain_command(
+            crate::domain_commands::DomainCommand::SetSpriteRendererFlipY { entity: e, flip },
+        );
+        return StatusCode::Ok;
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -230,6 +285,15 @@ pub extern "C" fn acacia_sprite_renderer_get_flip_y(entity: FfiEntity) -> FfiBoo
             set_last_error("entity has no SpriteRenderer");
             return FfiBool::FALSE;
         };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_sprite_renderer(e)
+            {
+                if let Some(flip) = pending.flip_y {
+                    return FfiBool::from(flip);
+                }
+            }
+        }
         FfiBool::from(renderer.flip_y())
     }) {
         Some(value) => value,
@@ -240,12 +304,85 @@ pub extern "C" fn acacia_sprite_renderer_get_flip_y(entity: FfiEntity) -> FfiBoo
     }
 }
 
+#[no_mangle]
+pub extern "C" fn acacia_sprite_renderer_set_sorting_order(
+    entity: FfiEntity,
+    order: i32,
+) -> StatusCode {
+    let order = order.clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+    if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        acacia_scripting_core::script_commands::overlay_record_sprite_renderer_order(e, order);
+        crate::domain_commands::push_domain_command(
+            crate::domain_commands::DomainCommand::SetSpriteRendererSortingOrder {
+                entity: e,
+                order,
+            },
+        );
+        return StatusCode::Ok;
+    }
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
+            return StatusCode::ComponentNotFound;
+        };
+        renderer.order_in_layer = order;
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return 0;
+        }
+        let Some(renderer) = world.get_component::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
+            return 0;
+        };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_sprite_renderer(e)
+            {
+                if let Some(order) = pending.order_in_layer {
+                    return order as i32;
+                }
+            }
+        }
+        renderer.order_in_layer as i32
+    }) {
+        Some(value) => value,
+        None => {
+            set_last_error("no world pointer set");
+            0
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use acacia_ecs::World;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+    };
     use acacia_sprite::sprite_asset::Sprite;
     use acacia_sprite::SpriteRenderer;
 
@@ -253,6 +390,12 @@ mod tests {
         let mut world = World::new();
         world.register_component::<SpriteRenderer>("SpriteRenderer");
         world
+    }
+
+    fn reset_dispatch_state() {
+        exit_deferred();
+        end_script_overlay();
+        let _ = crate::domain_commands::take_domain_commands();
     }
 
     #[test]
@@ -375,5 +518,99 @@ mod tests {
         assert_eq!(acacia_sprite_renderer_get_flip_y(entity), FfiBool::FALSE);
 
         clear_world_ptr();
+    }
+
+    #[test]
+    fn sorting_order_round_trips_to_renderer_component() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        with_world_mut(|w| w.add_component(e, initial));
+
+        assert_eq!(
+            acacia_sprite_renderer_set_sorting_order(entity, 25),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 25);
+        assert_eq!(
+            world
+                .get_component::<SpriteRenderer>(e)
+                .expect("renderer present")
+                .order_in_layer,
+            25
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn deferred_sprite_renderer_read_through_and_flush() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let initial_id = AssetId::new();
+        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(initial_id));
+        with_world_mut(|w| w.add_component(e, initial));
+
+        let next_id = AssetId::new();
+        let next_bytes = *next_id.uuid().as_bytes();
+
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(
+            unsafe { acacia_sprite_renderer_set_sprite(entity, next_bytes.as_ptr()) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_sprite_renderer_set_flip_x(entity, FfiBool::TRUE),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_sprite_renderer_set_sorting_order(entity, 12),
+            StatusCode::Ok
+        );
+
+        let mut out = [0u8; 16];
+        assert_eq!(
+            unsafe { acacia_sprite_renderer_get_sprite(entity, out.as_mut_ptr()) },
+            StatusCode::Ok
+        );
+        assert_eq!(out, next_bytes);
+        assert_eq!(acacia_sprite_renderer_get_flip_x(entity), FfiBool::TRUE);
+        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 12);
+
+        let live = world
+            .get_component::<SpriteRenderer>(e)
+            .expect("renderer present");
+        assert_eq!(live.sprite.id(), initial_id);
+        assert!(!live.flip_x());
+        assert_eq!(live.order_in_layer, 0);
+
+        end_script_overlay();
+        assert!(
+            acacia_scripting_core::script_commands::overlay_get_sprite_renderer(e).is_none(),
+            "overlay must be cleared after the script scope"
+        );
+
+        exit_deferred();
+        crate::domain_commands::flush_domain_commands(&mut world);
+
+        let live = world
+            .get_component::<SpriteRenderer>(e)
+            .expect("renderer present");
+        assert_eq!(live.sprite.id(), next_id);
+        assert!(live.flip_x());
+        assert_eq!(live.order_in_layer, 12);
+
+        clear_world_ptr();
+        reset_dispatch_state();
     }
 }

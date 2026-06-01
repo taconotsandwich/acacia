@@ -4,7 +4,7 @@
 //! this out as a top-level slice A invariant.
 
 use acacia::app::App;
-use acacia::ecs::{GlobalTransform, GlobalTransform2D, LocalTransform, LocalTransform2D};
+use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
 use acacia::physics::{Collider, PhysicsPlugin, Rigidbody};
 use acacia::physics2d::{Collider2D, Physics2DPlugin, Rigidbody2D};
 use glam::{Quat, Vec2, Vec3};
@@ -25,7 +25,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(e3d, Collider::sphere(0.5));
     app.world.insert(
         e3d,
-        LocalTransform {
+        LocalTransform3D {
             position: Vec3::new(0.0, 10.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -33,7 +33,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     );
     app.world.insert(
         e3d,
-        GlobalTransform {
+        GlobalTransform3D {
             position: Vec3::new(0.0, 10.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -67,7 +67,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
 
     let y_3d = app
         .world
-        .get_component::<GlobalTransform>(e3d)
+        .get_component::<GlobalTransform3D>(e3d)
         .unwrap()
         .position
         .y;

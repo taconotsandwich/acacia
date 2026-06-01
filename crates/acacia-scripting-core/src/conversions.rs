@@ -62,9 +62,9 @@ impl From<FfiQuat> for Quat {
 
 // --- Transform ---
 
-impl From<acacia_ecs::transform::LocalTransform> for FfiTransform {
-    fn from(t: acacia_ecs::transform::LocalTransform) -> Self {
-        FfiTransform {
+impl From<acacia_ecs::transform3d::LocalTransform3D> for FfiTransform3D {
+    fn from(t: acacia_ecs::transform3d::LocalTransform3D) -> Self {
+        FfiTransform3D {
             position: t.position.into(),
             rotation: t.rotation.into(),
             scale: t.scale.into(),
@@ -72,9 +72,9 @@ impl From<acacia_ecs::transform::LocalTransform> for FfiTransform {
     }
 }
 
-impl From<FfiTransform> for acacia_ecs::transform::LocalTransform {
-    fn from(t: FfiTransform) -> Self {
-        acacia_ecs::transform::LocalTransform {
+impl From<FfiTransform3D> for acacia_ecs::transform3d::LocalTransform3D {
+    fn from(t: FfiTransform3D) -> Self {
+        acacia_ecs::transform3d::LocalTransform3D {
             position: t.position.into(),
             rotation: t.rotation.into(),
             scale: t.scale.into(),
@@ -185,13 +185,13 @@ mod tests {
 
     #[test]
     fn transform_round_trip() {
-        let t = acacia_ecs::transform::LocalTransform {
+        let t = acacia_ecs::transform3d::LocalTransform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 1.0),
             scale: Vec3::new(1.0, 1.0, 1.0),
         };
-        let ffi: FfiTransform = t.into();
-        let back: acacia_ecs::transform::LocalTransform = ffi.into();
+        let ffi: FfiTransform3D = t.into();
+        let back: acacia_ecs::transform3d::LocalTransform3D = ffi.into();
         assert_eq!(t.position, back.position);
         assert_eq!(t.scale, back.scale);
     }

@@ -39,7 +39,7 @@ public struct SkinInfluence
 }
 
 /// <summary>Renders a skinned mesh with skeletal animation support.</summary>
-public sealed partial class SkinnedMeshRenderer : Renderer
+public sealed partial class SkinnedMeshRenderer : Renderer3D
 {
     internal SkinnedMeshRenderer(EntityRef entity) : base(entity) { }
 

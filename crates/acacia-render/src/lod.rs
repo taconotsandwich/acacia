@@ -1,6 +1,6 @@
 use acacia_core::Resource;
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::{Component, GlobalTransform};
+use acacia_ecs::{Component, GlobalTransform3D};
 
 use crate::camera::{Camera, Projection};
 use crate::components::MeshFilter;
@@ -51,8 +51,8 @@ pub fn lod_screen_size(radius: f32, distance: f32, fov_y: f32, viewport_height: 
 /// For each visible entity with LOD meshes, computes the screen-space
 /// projected size and selects the appropriate LOD level.
 pub fn lod_select_system(
-    cameras: Query<'_, (&Camera, &GlobalTransform)>,
-    entities: Query<'_, (Entity, &GlobalTransform, &MeshFilter)>,
+    cameras: Query<'_, (&Camera, &GlobalTransform3D)>,
+    entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter)>,
     visibility: Res<VisibilityBitset>,
     config: Res<LodConfig>,
 ) {

@@ -5,9 +5,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+    <AcaciaGameAssembly>true</AcaciaGameAssembly>
+    <AcaciaEditor>true</AcaciaEditor>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../../../dotnet/Acacia/Engine/Acacia.Engine.csproj" />
+    <CompilerVisibleProperty Include="AcaciaGameAssembly" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../../dotnet/Acacia/Engine/Acacia.Engine.csproj"
+                      AdditionalProperties="AcaciaEditor=true" />
     <ProjectReference Include="../../../../../dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />

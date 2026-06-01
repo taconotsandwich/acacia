@@ -1,5 +1,5 @@
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform, Resource, World};
+use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice};
 use acacia_render::camera::Camera;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -209,10 +209,10 @@ fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
 /// System that runs in `Phase::PreRender` after camera uniforms are uploaded.
 /// Computes cascade data from the active camera and primary directional light.
 pub fn prepare_shadows(
-    cameras: Query<'_, (&Camera, &GlobalTransform)>,
-    directional_lights: Query<'_, (&DirectionalLight, &GlobalTransform)>,
-    point_lights: Query<'_, (&PointLight, &GlobalTransform)>,
-    spot_lights: Query<'_, (&SpotLight, &GlobalTransform)>,
+    cameras: Query<'_, (&Camera, &GlobalTransform3D)>,
+    directional_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D)>,
+    point_lights: Query<'_, (&PointLight, &GlobalTransform3D)>,
+    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D)>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,
     shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,

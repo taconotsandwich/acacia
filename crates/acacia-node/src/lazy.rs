@@ -324,7 +324,7 @@ id = "a7f3b2c1-0000-0000-0000-000000000001"
 name = "player"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 1.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -341,7 +341,7 @@ name = "camera"
 parent = "a7f3b2c1-0000-0000-0000-000000000001"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 2.0, -5.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -357,7 +357,7 @@ name = "light"
 parent = "a7f3b2c1-0000-0000-0000-000000000001"
 order = 1
 
-[node.transform]
+[node.transform_3d]
 position = [5.0, 10.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -396,7 +396,7 @@ scale = [1.0, 1.0, 1.0]
 
         let node = tree.get_node(camera_id).unwrap();
         assert_eq!(node.name, "camera");
-        assert_eq!(node.transform.position, [0.0, 2.0, -5.0]);
+        assert_eq!(node.transform_3d.position, [0.0, 2.0, -5.0]);
         assert!(node
             .components
             .contains_key("22222222-0000-0000-0000-000000000001"));

@@ -45,7 +45,7 @@ impl Plugin for LinePlugin {
 mod tests {
     use super::*;
     use acacia_app::App;
-    use acacia_ecs::GlobalTransform;
+    use acacia_ecs::GlobalTransform3D;
     use glam::Vec3;
 
     #[test]
@@ -73,7 +73,7 @@ mod tests {
         app.world
             .register_component::<acacia_render::Camera>("Camera");
         app.world
-            .register_component::<GlobalTransform>("GlobalTransform");
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = app.world.spawn();
         app.world.add_component(
@@ -85,7 +85,7 @@ mod tests {
         );
         app.world.add_component(
             camera,
-            GlobalTransform {
+            GlobalTransform3D {
                 position: Vec3::new(0.0, 5.0, 0.0),
                 ..Default::default()
             },

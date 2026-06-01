@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::{GlobalTransform, LocalTransform};
+use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 
 use crate::components::{BodyType, Rigidbody};
 use crate::conversions::isometry_from_rapier;
@@ -11,8 +11,8 @@ pub fn physics_writeback(
     mut query: Query<(
         Entity,
         &Rigidbody,
-        &mut LocalTransform,
-        &mut GlobalTransform,
+        &mut LocalTransform3D,
+        &mut GlobalTransform3D,
         Option<&Parent>,
     )>,
     physics_world: Res<PhysicsWorld>,
@@ -25,7 +25,7 @@ pub fn physics_writeback(
         if let Some(body) = physics_world.get_body(entity) {
             let (world_pos, world_rot) = isometry_from_rapier(body.position());
 
-            // Update GlobalTransform with the world-space position from
+            // Update GlobalTransform3D with the world-space position from
             // Rapier so that physics_sync sees the current position.
             global_transform.position = world_pos;
             global_transform.rotation = world_rot;
@@ -60,8 +60,8 @@ mod tests {
     use crate::resources::PhysicsWorld;
     use rapier3d::prelude::*;
 
-    fn make_transform(pos: Vec3) -> acacia_ecs::LocalTransform {
-        acacia_ecs::LocalTransform {
+    fn make_transform(pos: Vec3) -> acacia_ecs::LocalTransform3D {
+        acacia_ecs::LocalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

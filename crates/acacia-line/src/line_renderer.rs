@@ -1,4 +1,4 @@
-use acacia_ecs::{Component, GlobalTransform};
+use acacia_ecs::{Component, GlobalTransform3D};
 use glam::{Affine3A, Vec3};
 
 use crate::mesh_gen::{generate_ribbon, interpolate_colors, interpolate_widths, RibbonVertex};
@@ -35,7 +35,7 @@ struct LineMeshInputKey {
     alignment: LineAlignment,
     texture_mode: TextureMode,
     loop_line: bool,
-    transform: Option<GlobalTransform>,
+    transform: Option<GlobalTransform3D>,
     camera_position: Vec3,
 }
 
@@ -125,7 +125,7 @@ impl LineRendererData {
     /// Returns true when the cache was regenerated or cleared.
     pub fn rebuild_mesh(
         &mut self,
-        transform: Option<&GlobalTransform>,
+        transform: Option<&GlobalTransform3D>,
         camera_position: Vec3,
     ) -> bool {
         let mut points = self.world_points(transform);
@@ -168,7 +168,7 @@ impl LineRendererData {
     fn mesh_input_key(
         &self,
         points: &[Vec3],
-        transform: Option<&GlobalTransform>,
+        transform: Option<&GlobalTransform3D>,
         camera_position: Vec3,
     ) -> LineMeshInputKey {
         LineMeshInputKey {
@@ -193,7 +193,7 @@ impl LineRendererData {
         }
     }
 
-    fn world_points(&self, transform: Option<&GlobalTransform>) -> Vec<Vec3> {
+    fn world_points(&self, transform: Option<&GlobalTransform3D>) -> Vec<Vec3> {
         if self.use_world_space {
             return self.points.clone();
         }
@@ -213,7 +213,7 @@ impl LineRendererData {
     }
 }
 
-fn transform_z_axis(transform: Option<&GlobalTransform>) -> Vec3 {
+fn transform_z_axis(transform: Option<&GlobalTransform3D>) -> Vec3 {
     transform.map_or(Vec3::Z, |transform| {
         (transform.rotation * Vec3::Z).normalize_or_zero()
     })
@@ -221,8 +221,8 @@ fn transform_z_axis(transform: Option<&GlobalTransform>) -> Vec3 {
 
 /// Rebuild dirty line renderer meshes before rendering.
 pub fn line_renderer_rebuild_meshes(
-    mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&GlobalTransform>)>,
-    cameras: acacia_ecs::Query<(&acacia_render::Camera, &GlobalTransform)>,
+    mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&GlobalTransform3D>)>,
+    cameras: acacia_ecs::Query<(&acacia_render::Camera, &GlobalTransform3D)>,
 ) {
     let camera_position = active_camera_position(cameras);
     for (line, transform) in lines.iter_mut() {
@@ -231,7 +231,7 @@ pub fn line_renderer_rebuild_meshes(
 }
 
 pub(crate) fn active_camera_position(
-    cameras: acacia_ecs::Query<(&acacia_render::Camera, &GlobalTransform)>,
+    cameras: acacia_ecs::Query<(&acacia_render::Camera, &GlobalTransform3D)>,
 ) -> Vec3 {
     cameras
         .iter()
@@ -317,7 +317,7 @@ mod tests {
             ..Default::default()
         };
         line.set_positions(&[Vec3::ZERO, Vec3::X]);
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             ..Default::default()
         };
@@ -338,11 +338,11 @@ mod tests {
             ..Default::default()
         };
         line.set_positions(&[Vec3::ZERO, Vec3::X]);
-        let first_transform = GlobalTransform {
+        let first_transform = GlobalTransform3D {
             position: Vec3::ZERO,
             ..Default::default()
         };
-        let second_transform = GlobalTransform {
+        let second_transform = GlobalTransform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             ..Default::default()
         };
@@ -380,7 +380,7 @@ mod tests {
             ..Default::default()
         };
         line.set_positions(&[Vec3::ZERO, Vec3::X]);
-        let transform = GlobalTransform {
+        let transform = GlobalTransform3D {
             rotation: glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
             ..Default::default()
         };
@@ -402,8 +402,8 @@ mod tests {
             ..Default::default()
         };
         line.set_positions(&[Vec3::ZERO, Vec3::X]);
-        let first_transform = GlobalTransform::default();
-        let second_transform = GlobalTransform {
+        let first_transform = GlobalTransform3D::default();
+        let second_transform = GlobalTransform3D {
             rotation: glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
             ..Default::default()
         };

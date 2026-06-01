@@ -2610,7 +2610,7 @@ mod tests {
     // -----------------------------------------------------------------------
 
     #[derive(Debug, Clone, Copy, PartialEq, Default)]
-    struct Transform {
+    struct Transform3D {
         x: f32,
         y: f32,
         z: f32,
@@ -2667,15 +2667,15 @@ mod tests {
         })
     }
 
-    /// Set up a world where Camera requires Transform with Prevent policy.
+    /// Set up a world where Camera requires Transform3D with Prevent policy.
     fn world_with_camera_requires_transform() -> World {
         let mut world = World::new();
-        world.register_component::<Transform>("Transform");
+        world.register_component::<Transform3D>("Transform3D");
         world.register_component::<Camera>("Camera");
         {
             let camera_tid = ComponentTypeId::of::<Camera>();
             let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
-            info.add_required::<Transform>("Transform", RemovalPolicy::Prevent);
+            info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
         }
         world.component_registry_mut().rebuild_required_by();
         world
@@ -2693,8 +2693,8 @@ mod tests {
             Some(&Camera { fov: 90.0 })
         );
         assert_eq!(
-            world.get_component::<Transform>(e),
-            Some(&Transform::default())
+            world.get_component::<Transform3D>(e),
+            Some(&Transform3D::default())
         );
     }
 
@@ -2729,18 +2729,18 @@ mod tests {
         let mut world = world_with_camera_requires_transform();
         let e = world.spawn();
 
-        // Add Transform first with specific values.
-        let custom_t = Transform {
+        // Add Transform3D first with specific values.
+        let custom_t = Transform3D {
             x: 1.0,
             y: 2.0,
             z: 3.0,
         };
         world.add_component(e, custom_t);
 
-        // Now add Camera: Transform should NOT be overwritten.
+        // Now add Camera: Transform3D should NOT be overwritten.
         world.add_component(e, Camera { fov: 90.0 });
 
-        assert_eq!(world.get_component::<Transform>(e), Some(&custom_t));
+        assert_eq!(world.get_component::<Transform3D>(e), Some(&custom_t));
         assert_eq!(
             world.get_component::<Camera>(e),
             Some(&Camera { fov: 90.0 })
@@ -2828,11 +2828,11 @@ mod tests {
 
         let arch_after = world.entities[e.index() as usize].archetype_id;
 
-        // The entity should now have exactly Camera and Transform.
+        // The entity should now have exactly Camera and Transform3D.
         assert!(world.get_component::<Camera>(e).is_some());
-        assert!(world.get_component::<Transform>(e).is_some());
+        assert!(world.get_component::<Transform3D>(e).is_some());
 
-        // Only ONE archetype transition: from empty to {Camera, Transform}.
+        // Only ONE archetype transition: from empty to {Camera, Transform3D}.
         assert_ne!(arch_before, arch_after);
 
         let table = world.archetypes.get(arch_after);
@@ -2845,24 +2845,24 @@ mod tests {
         let e = world.spawn();
         world.add_component(e, Camera { fov: 90.0 });
 
-        // Transform is required by Camera with Prevent policy: removal should fail.
-        let removed = world.remove_component::<Transform>(e);
+        // Transform3D is required by Camera with Prevent policy: removal should fail.
+        let removed = world.remove_component::<Transform3D>(e);
         assert!(!removed);
 
         // Both components should still be present.
-        assert!(world.get_component::<Transform>(e).is_some());
+        assert!(world.get_component::<Transform3D>(e).is_some());
         assert!(world.get_component::<Camera>(e).is_some());
     }
 
     #[test]
     fn removal_guard_cascade() {
         let mut world = World::new();
-        world.register_component::<Transform>("Transform");
+        world.register_component::<Transform3D>("Transform3D");
         world.register_component::<Camera>("Camera");
         {
             let camera_tid = ComponentTypeId::of::<Camera>();
             let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
-            info.add_required::<Transform>("Transform", RemovalPolicy::Cascade);
+            info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Cascade);
         }
         world.component_registry_mut().rebuild_required_by();
 
@@ -2870,36 +2870,36 @@ mod tests {
         world.add_component(e, Camera { fov: 90.0 });
 
         assert!(world.get_component::<Camera>(e).is_some());
-        assert!(world.get_component::<Transform>(e).is_some());
+        assert!(world.get_component::<Transform3D>(e).is_some());
 
-        // Removing Transform should cascade-remove Camera.
-        let removed = world.remove_component::<Transform>(e);
+        // Removing Transform3D should cascade-remove Camera.
+        let removed = world.remove_component::<Transform3D>(e);
         assert!(removed);
 
-        assert!(world.get_component::<Transform>(e).is_none());
+        assert!(world.get_component::<Transform3D>(e).is_none());
         assert!(world.get_component::<Camera>(e).is_none());
     }
 
     #[test]
     fn removal_guard_warn() {
         let mut world = World::new();
-        world.register_component::<Transform>("Transform");
+        world.register_component::<Transform3D>("Transform3D");
         world.register_component::<Camera>("Camera");
         {
             let camera_tid = ComponentTypeId::of::<Camera>();
             let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
-            info.add_required::<Transform>("Transform", RemovalPolicy::Warn);
+            info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Warn);
         }
         world.component_registry_mut().rebuild_required_by();
 
         let e = world.spawn();
         world.add_component(e, Camera { fov: 90.0 });
 
-        // Removing Transform with Warn policy should succeed (just logs).
-        let removed = world.remove_component::<Transform>(e);
+        // Removing Transform3D with Warn policy should succeed (just logs).
+        let removed = world.remove_component::<Transform3D>(e);
         assert!(removed);
 
-        assert!(world.get_component::<Transform>(e).is_none());
+        assert!(world.get_component::<Transform3D>(e).is_none());
         // Camera remains.
         assert!(world.get_component::<Camera>(e).is_some());
     }
@@ -2926,8 +2926,8 @@ mod tests {
             Some(&Camera { fov: 75.0 })
         );
         assert_eq!(
-            world.get_component::<Transform>(e),
-            Some(&Transform::default())
+            world.get_component::<Transform3D>(e),
+            Some(&Transform3D::default())
         );
     }
 

@@ -33,18 +33,18 @@ mod tests {
     use crate::components::{Collider, Rigidbody};
     use crate::plugin::PhysicsPlugin;
     use crate::resources::PhysicsWorld;
-    use acacia_ecs::{GlobalTransform, LocalTransform};
+    use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 
-    fn make_transform(pos: Vec3) -> LocalTransform {
-        LocalTransform {
+    fn make_transform(pos: Vec3) -> LocalTransform3D {
+        LocalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         }
     }
 
-    fn make_global_transform(pos: Vec3) -> GlobalTransform {
-        GlobalTransform {
+    fn make_global_transform(pos: Vec3) -> GlobalTransform3D {
+        GlobalTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

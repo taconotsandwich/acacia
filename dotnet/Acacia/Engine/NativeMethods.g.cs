@@ -1890,7 +1890,7 @@ internal static partial class NativeMethods
 
     /// <summary>Clone a node and its entire subtree. Writes the cloned root entity to out_entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_node_clone(ulong source_entity, ulong parent_entity, byte has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, byte has_transform, IntPtr out_entity);
+    internal static extern StatusCode acacia_node_clone(ulong source_entity, ulong parent_entity, byte has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, byte has_transform_3d, IntPtr out_entity);
 
     /// <summary>Load a node asset from a 16-byte asset UUID. Returns a handle.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -1900,13 +1900,13 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_node_asset_unload(ulong handle);
 
-    /// <summary>Instantiate a node asset at the given transform.</summary>
+    /// <summary>Instantiate a node asset at the given 3D transform.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern Entity acacia_node_asset_instantiate(ulong handle, FfiTransform transform);
+    internal static extern Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform);
 
-    /// <summary>Instantiate a node asset at the given transform with a binary node override stream.</summary>
+    /// <summary>Instantiate a node asset at the given 3D transform with a binary node override stream.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern Entity acacia_node_asset_instantiate_with_overrides(ulong handle, FfiTransform transform, IntPtr overrides_ptr, int overrides_len);
+    internal static extern Entity acacia_node_asset_instantiate_with_overrides(ulong handle, FfiTransform3D transform, IntPtr overrides_ptr, int overrides_len);
 
     /// <summary>Validate a binary node override stream against a loaded node asset and return diagnostics JSON.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2376,33 +2376,33 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_trail_renderer_set_emitting(Entity entity, byte value);
 
-    /// <summary>Read the entity's local transform into the output pointer.</summary>
+    /// <summary>Read the entity's local 3D transform into the output pointer.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_entity_get_transform(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_entity_get_transform_3d(Entity entity, IntPtr @out);
 
-    /// <summary>Write a new local transform to the entity.</summary>
+    /// <summary>Write a new local 3D transform to the entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_entity_set_transform(Entity entity, IntPtr transform);
+    internal static extern StatusCode acacia_entity_set_transform_3d(Entity entity, IntPtr transform);
 
-    /// <summary>Read just the position component of the entity's local transform.</summary>
+    /// <summary>Read just the position component of the entity's local 3D transform.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_entity_get_position(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_entity_get_position_3d(Entity entity, IntPtr @out);
 
-    /// <summary>Write just the position component of the entity's local transform.</summary>
+    /// <summary>Write just the position component of the entity's local 3D transform.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_entity_set_position(Entity entity, IntPtr position);
+    internal static extern StatusCode acacia_entity_set_position_3d(Entity entity, IntPtr position);
 
-    /// <summary>Read the entity's computed world-space transform.</summary>
+    /// <summary>Read the entity's computed world-space 3D transform.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_entity_get_global_transform(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_entity_get_global_transform_3d(Entity entity, IntPtr @out);
 
-    /// <summary>Read the entity's world-space position.</summary>
+    /// <summary>Read the entity's world-space 3D position.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_entity_get_global_position(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_entity_get_global_position_3d(Entity entity, IntPtr @out);
 
-    /// <summary>Read the entity's world-space rotation.</summary>
+    /// <summary>Read the entity's world-space 3D rotation.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_entity_get_global_rotation(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_entity_get_global_rotation_3d(Entity entity, IntPtr @out);
 
     /// <summary>Read the entity's local 2D transform into the output pointer.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2444,7 +2444,7 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_tween_init(uint capacity);
 
-    /// <summary>Create a position tween from the entity's current LocalTransform.position to (to_x, to_y, to_z).</summary>
+    /// <summary>Create a position tween from the entity's current LocalTransform3D.position to (to_x, to_y, to_z).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_tween_create_position(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
 
@@ -2452,11 +2452,11 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_tween_create_rotation(Entity entity, float to_x, float to_y, float to_z, float to_w, float duration, IntPtr out_index, IntPtr out_generation);
 
-    /// <summary>Create a non-uniform scale tween from the entity's current LocalTransform.scale to (to_x, to_y, to_z).</summary>
+    /// <summary>Create a non-uniform scale tween from the entity's current LocalTransform3D.scale to (to_x, to_y, to_z).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_tween_create_scale(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
 
-    /// <summary>Create a uniform scale tween broadcast to every component of LocalTransform.scale.</summary>
+    /// <summary>Create a uniform scale tween broadcast to every component of LocalTransform3D.scale.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_tween_create_uniform_scale(Entity entity, float to, float duration, IntPtr out_index, IntPtr out_generation);
 

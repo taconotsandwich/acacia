@@ -523,11 +523,11 @@ typedef struct acacia_quat {
     float w;
 } acacia_quat;
 
-typedef struct acacia_transform {
+typedef struct acacia_transform3_d {
     acacia_vec3 position;
     acacia_quat rotation;
     acacia_vec3 scale;
-} acacia_transform;
+} acacia_transform3_d;
 
 typedef struct acacia_transform2_d {
     acacia_vec2 position;
@@ -1074,11 +1074,11 @@ acacia_status_code acacia_node_load_cancel(uint64_t handle);
 acacia_status_code acacia_node_load_dispose(uint64_t handle);
 acacia_status_code acacia_node_load_get_node_id(uint64_t handle, uint8_t* out);
 acacia_status_code acacia_node_load_get_root(const uint8_t* node_id_ptr, acacia_entity* out_root_entity);
-acacia_status_code acacia_node_clone(uint64_t source_entity, uint64_t parent_entity, uint8_t has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, uint8_t has_transform, uint64_t* out_entity);
+acacia_status_code acacia_node_clone(uint64_t source_entity, uint64_t parent_entity, uint8_t has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, uint8_t has_transform_3d, uint64_t* out_entity);
 uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
-acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform transform);
-acacia_entity acacia_node_asset_instantiate_with_overrides(uint64_t handle, acacia_transform transform, const uint8_t* overrides_ptr, int32_t overrides_len);
+acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform3_d transform);
+acacia_entity acacia_node_asset_instantiate_with_overrides(uint64_t handle, acacia_transform3_d transform, const uint8_t* overrides_ptr, int32_t overrides_len);
 int32_t acacia_node_asset_validate_overrides(uint64_t handle, const uint8_t* overrides_ptr, int32_t overrides_len, uint8_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_options_load(uint32_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
 acacia_status_code acacia_options_save(uint32_t type_id, const uint8_t* data, uint32_t data_len);
@@ -1196,13 +1196,13 @@ acacia_status_code acacia_trail_renderer_set_start_color(acacia_entity entity, f
 acacia_status_code acacia_trail_renderer_set_end_color(acacia_entity entity, float r, float g, float b, float a);
 acacia_status_code acacia_trail_renderer_set_autodestruct(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_trail_renderer_set_emitting(acacia_entity entity, uint8_t value);
-acacia_status_code acacia_entity_get_transform(acacia_entity entity, acacia_transform* out);
-acacia_status_code acacia_entity_set_transform(acacia_entity entity, const acacia_transform* transform);
-acacia_status_code acacia_entity_get_position(acacia_entity entity, acacia_vec3* out);
-acacia_status_code acacia_entity_set_position(acacia_entity entity, const acacia_vec3* position);
-acacia_status_code acacia_entity_get_global_transform(acacia_entity entity, acacia_transform* out);
-acacia_status_code acacia_entity_get_global_position(acacia_entity entity, acacia_vec3* out);
-acacia_status_code acacia_entity_get_global_rotation(acacia_entity entity, acacia_quat* out);
+acacia_status_code acacia_entity_get_transform_3d(acacia_entity entity, acacia_transform3_d* out);
+acacia_status_code acacia_entity_set_transform_3d(acacia_entity entity, const acacia_transform3_d* transform);
+acacia_status_code acacia_entity_get_position_3d(acacia_entity entity, acacia_vec3* out);
+acacia_status_code acacia_entity_set_position_3d(acacia_entity entity, const acacia_vec3* position);
+acacia_status_code acacia_entity_get_global_transform_3d(acacia_entity entity, acacia_transform3_d* out);
+acacia_status_code acacia_entity_get_global_position_3d(acacia_entity entity, acacia_vec3* out);
+acacia_status_code acacia_entity_get_global_rotation_3d(acacia_entity entity, acacia_quat* out);
 acacia_status_code acacia_entity_get_transform_2d(acacia_entity entity, acacia_transform2_d* out);
 acacia_status_code acacia_entity_set_transform_2d(acacia_entity entity, const acacia_transform2_d* transform);
 acacia_status_code acacia_entity_get_position_2d(acacia_entity entity, acacia_vec2* out);

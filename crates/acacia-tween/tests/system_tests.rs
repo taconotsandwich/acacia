@@ -1,7 +1,7 @@
 //! TweenSystem tick tests (see spec 7f §4.11, §10.1, §10.2, §10.4).
 
 use acacia_core::Entity;
-use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_tween::completion::{CompletionTable, TweenCompleted};
 use acacia_tween::ease::EaseKind;
@@ -19,7 +19,7 @@ fn vec3_close(a: Vec3, b: Vec3, eps: f32) -> bool {
 
 fn make_world(pool_capacity: u32, completion_capacity: u32) -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform>("LocalTransform");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.insert_resource(TweenPool::new(pool_capacity));
     world.insert_resource(CompletionTable::new(completion_capacity));
     world.register_event::<TweenCompleted>();
@@ -78,7 +78,7 @@ fn phase_gate_linear_correctness() {
     // Spec 7f §10.1 item 2.
     let mut world = make_world(8, 4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let id = pool_mut(&mut world).alloc(make_position_tween(
         entity,
@@ -94,7 +94,7 @@ fn phase_gate_linear_correctness() {
 
     for i in 1..=10 {
         tween_system_tick(&mut world, 0.1);
-        let lt = world.get_component::<LocalTransform>(entity).unwrap();
+        let lt = world.get_component::<LocalTransform3D>(entity).unwrap();
         let expected = Vec3::new(i as f32, 0.0, 0.0);
         assert!(
             vec3_close(lt.position, expected, EPS_TIGHT),
@@ -111,7 +111,7 @@ fn phase_gate_slot_reuse_after_completion() {
     // Spec 7f §10.1 item 3.
     let mut world = make_world(8, 4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let before_alloc = pool(&world).live_count();
 
@@ -162,7 +162,7 @@ fn phase_gate_ping_pong_symmetry() {
     let forward = {
         let mut world = make_world(4, 2);
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform::identity());
+        world.add_component(entity, LocalTransform3D::identity());
         pool_mut(&mut world).alloc(make_position_tween(
             entity,
             p0,
@@ -175,7 +175,7 @@ fn phase_gate_ping_pong_symmetry() {
         ));
         tween_system_tick(&mut world, 0.5);
         world
-            .get_component::<LocalTransform>(entity)
+            .get_component::<LocalTransform3D>(entity)
             .unwrap()
             .position
     };
@@ -185,7 +185,7 @@ fn phase_gate_ping_pong_symmetry() {
     let reverse = {
         let mut world = make_world(4, 2);
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform::identity());
+        world.add_component(entity, LocalTransform3D::identity());
         pool_mut(&mut world).alloc(make_position_tween(
             entity,
             p0,
@@ -201,7 +201,7 @@ fn phase_gate_ping_pong_symmetry() {
         // Now iteration 1; 0.5s in.
         tween_system_tick(&mut world, 0.5);
         world
-            .get_component::<LocalTransform>(entity)
+            .get_component::<LocalTransform3D>(entity)
             .unwrap()
             .position
     };
@@ -231,7 +231,7 @@ fn integration_mass_convergence_500_tweens() {
     let mut entities: Vec<(Entity, Vec3)> = Vec::with_capacity(500);
     for i in 0..500u32 {
         let e = world.spawn();
-        world.add_component(e, LocalTransform::identity());
+        world.add_component(e, LocalTransform3D::identity());
         let target = Vec3::new(i as f32, 0.0, 0.0);
         entities.push((e, target));
         let id = pool_mut(&mut world).alloc(make_position_tween(
@@ -256,7 +256,7 @@ fn integration_mass_convergence_500_tweens() {
     }
 
     for (entity, target) in &entities {
-        let lt = world.get_component::<LocalTransform>(*entity).unwrap();
+        let lt = world.get_component::<LocalTransform3D>(*entity).unwrap();
         assert!(
             vec3_close(lt.position, *target, EPS_LOOSE),
             "entity at target {:?} converged to {:?}",
@@ -272,7 +272,7 @@ fn integration_dead_entity_reap() {
     // Spec 7f §10.2 item 5.
     let mut world = make_world(4, 2);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     // Reserve a real completion slot first so the test would notice if the
     // system erroneously fired a callback for the dead entity.
@@ -307,7 +307,7 @@ fn integration_kill_via_pool_free() {
     // target to value_to and must NOT fire a completion event.
     let mut world = make_world(4, 2);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let id = pool_mut(&mut world).alloc(make_position_tween(
         entity,
@@ -324,7 +324,7 @@ fn integration_kill_via_pool_free() {
     // Tick a fraction so the entity moves but is not snapped to value_to.
     tween_system_tick(&mut world, 0.1);
     let mid = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(
@@ -340,7 +340,7 @@ fn integration_kill_via_pool_free() {
     tween_system_tick(&mut world, 0.5);
 
     let after = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(
@@ -361,7 +361,7 @@ fn integration_delay_correctness() {
     // Spec 7f §10.2 item 6: 0.5s delay, 1.0s duration.
     let mut world = make_world(4, 2);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let id = pool_mut(&mut world).alloc(make_position_tween(
         entity,
@@ -380,7 +380,7 @@ fn integration_delay_correctness() {
         tween_system_tick(&mut world, 0.1);
     }
     let after_delay_tick = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(
@@ -394,7 +394,7 @@ fn integration_delay_correctness() {
         tween_system_tick(&mut world, 0.1);
     }
     let mid = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(
@@ -409,7 +409,7 @@ fn integration_loop_count_accuracy() {
     // Spec 7f §10.2 item 7.
     let mut world = make_world(4, 2);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let callback_index = world.resource_mut::<CompletionTable>().reserve(42);
     assert_ne!(callback_index, u32::MAX);
@@ -450,7 +450,7 @@ fn integration_ping_pong_full_cycle() {
 
     let mut world = make_world(4, 2);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
 
     let id = pool_mut(&mut world).alloc(make_position_tween(
         entity,
@@ -469,7 +469,7 @@ fn integration_ping_pong_full_cycle() {
     }
 
     let final_pos = world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(
@@ -485,9 +485,9 @@ fn pool_full_returns_invalid_then_runs_existing() {
     // Spec 7f §10.4 item 1.
     let mut world = make_world(2, 2);
     let e1 = world.spawn();
-    world.add_component(e1, LocalTransform::identity());
+    world.add_component(e1, LocalTransform3D::identity());
     let e2 = world.spawn();
-    world.add_component(e2, LocalTransform::identity());
+    world.add_component(e2, LocalTransform3D::identity());
 
     let id1 = pool_mut(&mut world).alloc(make_position_tween(
         e1,
@@ -528,8 +528,14 @@ fn pool_full_returns_invalid_then_runs_existing() {
     for _ in 0..3 {
         tween_system_tick(&mut world, 0.1);
     }
-    let p1 = world.get_component::<LocalTransform>(e1).unwrap().position;
-    let p2 = world.get_component::<LocalTransform>(e2).unwrap().position;
+    let p1 = world
+        .get_component::<LocalTransform3D>(e1)
+        .unwrap()
+        .position;
+    let p2 = world
+        .get_component::<LocalTransform3D>(e2)
+        .unwrap()
+        .position;
     assert!(p1.x > 0.0);
     assert!(p2.x > 0.0);
     assert_eq!(pool(&world).live_count(), 2);

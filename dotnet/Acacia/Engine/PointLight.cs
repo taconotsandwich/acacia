@@ -2,9 +2,9 @@
 namespace Acacia.Engine;
 
 /// <summary>A point light that emits light in all directions from a single point.</summary>
-public sealed class PointLight : Component
+public sealed class PointLight : Component3D
 {
-    internal PointLight(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal PointLight(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
     public float ColorR

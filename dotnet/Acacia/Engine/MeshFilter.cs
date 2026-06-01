@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>References the mesh rendered by a <see cref="MeshRenderer"/>.</summary>
-public sealed partial class MeshFilter : Component
+public sealed partial class MeshFilter : Component3D
 {
     public static class Fields
     {
@@ -15,7 +15,7 @@ public sealed partial class MeshFilter : Component
     internal MeshFilter(EntityRef entity)
     {
         Entity = entity;
-        Transform = new Transform(entity.Inner);
+        Transform3D = Transform3D.For(entity.Inner);
     }
 
     /// <summary>The mesh asset used for rendering.</summary>

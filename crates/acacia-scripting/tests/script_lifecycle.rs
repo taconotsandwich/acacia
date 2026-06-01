@@ -8,6 +8,7 @@ use acacia_core::ComponentTypeId;
 use acacia_ecs::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_ecs::script_slot::ScriptSlot;
 use acacia_ecs::script_type_map::ScriptTypeMap;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting::dispatch::ScriptDispatcher;
 use acacia_scripting::hosting::bridge::init_managed_runtime;
@@ -76,7 +77,7 @@ fn setup_world_with_managed_dispatcher() -> World {
 fn retain_managed_pinvoke_exports() {
     type FfiEntity = acacia_scripting::types::FfiEntity;
     type FfiBool = acacia_scripting::types::FfiBool;
-    type FfiTransform = acacia_scripting::types::FfiTransform;
+    type FfiTransform3D = acacia_scripting::types::FfiTransform3D;
     type FfiVec3 = acacia_scripting::types::FfiVec3;
     type StatusCode = acacia_scripting::StatusCode;
 
@@ -98,11 +99,11 @@ fn retain_managed_pinvoke_exports() {
             as extern "C" fn(FfiEntity, u32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::transform::acacia_entity_get_position
+        acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d
             as unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::transform::acacia_entity_set_position
+        acacia_scripting::ffi::transform3d::acacia_entity_set_position_3d
             as unsafe extern "C" fn(FfiEntity, *const FfiVec3) -> StatusCode,
     );
     std::hint::black_box(
@@ -119,7 +120,7 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_scripting::ffi::node_asset::acacia_node_asset_instantiate
-            as extern "C" fn(u64, FfiTransform) -> FfiEntity,
+            as extern "C" fn(u64, FfiTransform3D) -> FfiEntity,
     );
     std::hint::black_box(
         acacia_scripting::ffi::asset::acacia_handle_state as extern "C" fn(u64) -> u8,
@@ -185,6 +186,11 @@ fn add_script_slot(
             std::mem::size_of::<ScriptSlot>(),
         );
     }
+}
+
+fn add_transform_3d(world: &mut World, entity: acacia_core::Entity) {
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.add_component(entity, LocalTransform3D::identity());
 }
 
 /// Check whether a script's ScriptSlot has the started flag set.
@@ -788,6 +794,7 @@ fn player_mover_60_frames() {
     world.insert_resource(ScriptTypeMap::new());
 
     let entity = world.spawn();
+    add_transform_3d(&mut world, entity);
     let tid = ScriptTypeId(1);
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
     add_script_slot(
@@ -952,6 +959,7 @@ fn position_trace_snapshot() {
     world.insert_resource(ScriptTypeMap::new());
 
     let entity = world.spawn();
+    add_transform_3d(&mut world, entity);
     let tid = ScriptTypeId(2);
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
     add_script_slot(
@@ -1105,6 +1113,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     world.insert_resource(ScriptTypeMap::new());
 
     let entity_mover = world.spawn();
+    add_transform_3d(&mut world, entity_mover);
     let tid_mover = ScriptTypeId(100);
     register_script_type(&mut world, tid_mover, "PlayerMover", CallbackMask::ALL);
     add_script_slot(

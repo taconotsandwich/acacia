@@ -37,7 +37,7 @@ pub struct FfiQuat {
 /// FFI-safe transform matching the layout of position+rotation+scale.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiTransform {
+pub struct FfiTransform3D {
     pub position: FfiVec3,
     pub rotation: FfiQuat,
     pub scale: FfiVec3,
@@ -179,8 +179,8 @@ mod tests {
 
     #[test]
     fn ffi_transform_size() {
-        assert_eq!(mem::size_of::<FfiTransform>(), 40);
-        assert_eq!(mem::align_of::<FfiTransform>(), 4);
+        assert_eq!(mem::size_of::<FfiTransform3D>(), 40);
+        assert_eq!(mem::align_of::<FfiTransform3D>(), 4);
     }
 
     #[test]

@@ -44,7 +44,6 @@ public class EventTests
         var handler = new TestEventHandler
         {
             Entity = new EntityRef(entity),
-            Transform = new Transform(entity),
         };
         ManagedComponentStore.Track(handler);
         return handler;

@@ -6,8 +6,8 @@ use acacia_core::Entity;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::tags::Name;
-use acacia_ecs::transform::LocalTransform;
 use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::DynamicScriptFields;
 use acacia_ecs::PendingScriptFields;
 use acacia_ecs::World;
@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::error::NodeError;
 use crate::file::{
     component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
-    Transform2DData, TransformData,
+    Transform2DData, Transform3DData,
 };
 use crate::instance::NodeInstance;
 use crate::registry::NodeComponentRegistry;
@@ -50,15 +50,14 @@ pub fn save_node(
             .get_entity_id(entity)
             .ok_or_else(|| missing_entity_uuid_error(entity))?;
 
-        // Branch on which transform component the entity has. Entities should
-        // have at most one (the cross-dim guard enforces this at load time);
-        // if both somehow appear, prefer 3D and zero out 2D for backward
-        // compatibility with the legacy save shape.
+        // Branch on which transform component the entity has. A node belongs
+        // to one transform domain only; save rejects ambiguous 2D+3D state.
         let lt2d = world.get_component::<LocalTransform2D>(entity).copied();
-        let lt3d = world.get_component::<LocalTransform>(entity).copied();
+        let lt3d = world.get_component::<LocalTransform3D>(entity).copied();
         let (transform_data, transform_2d_data) = match (lt3d, lt2d) {
-            (Some(lt), _) => (
-                TransformData {
+            (Some(_), Some(_)) => return Err(NodeError::ConflictingTransforms(uuid)),
+            (Some(lt), None) => (
+                Transform3DData {
                     position: [lt.position.x, lt.position.y, lt.position.z],
                     rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
                     scale: [lt.scale.x, lt.scale.y, lt.scale.z],
@@ -66,14 +65,14 @@ pub fn save_node(
                 None,
             ),
             (None, Some(lt2)) => (
-                TransformData::default(),
+                Transform3DData::default(),
                 Some(Transform2DData {
                     position: [lt2.position.x, lt2.position.y],
                     rotation: lt2.rotation,
                     scale: [lt2.scale.x, lt2.scale.y],
                 }),
             ),
-            (None, None) => (TransformData::default(), None),
+            (None, None) => (Transform3DData::default(), None),
         };
 
         let parent_uuid = match world
@@ -92,12 +91,12 @@ pub fn save_node(
 
         let mut components = toml::Table::new();
         for descriptor in registry.descriptors() {
-            // LocalTransform / LocalTransform2D are stored in the dedicated
-            // `transform` / `transform_2d` fields. GlobalTransform[2D] is
+            // LocalTransform3D / LocalTransform2D are stored in the dedicated
+            // `transform_3d` / `transform_2d` fields. Global transforms are
             // derived at runtime and should not be persisted.
             if matches!(
                 descriptor.name,
-                "LocalTransform" | "GlobalTransform" | "LocalTransform2D" | "GlobalTransform2D"
+                "LocalTransform3D" | "GlobalTransform3D" | "LocalTransform2D" | "GlobalTransform2D"
             ) {
                 continue;
             }
@@ -138,7 +137,7 @@ pub fn save_node(
             name,
             order,
             parent: parent_uuid,
-            transform: transform_data,
+            transform_3d: transform_data,
             transform_2d: transform_2d_data,
             components,
             scripts,
@@ -486,12 +485,13 @@ mod tests {
     use acacia_core::ComponentTypeId;
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::script_host::{CallbackMask, ScriptTypeId};
-    use acacia_ecs::transform::LocalTransform;
+    use acacia_ecs::transform2d::LocalTransform2D;
+    use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_ecs::{DynamicFieldValue, World};
     use acacia_scripting_core::field_map::{
         DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_STRING,
     };
-    use glam::{Quat, Vec3};
+    use glam::{Quat, Vec2, Vec3};
     use serde::{Deserialize, Serialize};
     use std::alloc::Layout;
     use uuid::Uuid;
@@ -503,7 +503,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<Speed>("Speed");
@@ -529,7 +529,7 @@ mod tests {
         let parent_id = world.assign_id(parent);
         world.add_component(
             parent,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(1.0, 2.0, 3.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -541,7 +541,7 @@ mod tests {
         let child_id = world.assign_id(child);
         world.add_component(
             child,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(4.0, 5.0, 6.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -583,11 +583,11 @@ mod tests {
 
         let root_a = world.spawn();
         world.assign_id(root_a);
-        world.add_component(root_a, LocalTransform::default());
+        world.add_component(root_a, LocalTransform3D::default());
 
         let root_b = world.spawn();
         world.assign_id(root_b);
-        world.add_component(root_b, LocalTransform::default());
+        world.add_component(root_b, LocalTransform3D::default());
 
         let result = save_node(
             &world,
@@ -601,27 +601,50 @@ mod tests {
     }
 
     #[test]
+    fn save_rejects_entity_with_both_2d_and_3d_transforms() {
+        let mut world = setup_world();
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        let registry = NodeComponentRegistry::new();
+
+        let entity = world.spawn();
+        let id = world.assign_id(entity);
+        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(
+            entity,
+            LocalTransform2D {
+                position: Vec2::ZERO,
+                rotation: 0.0,
+                scale: Vec2::ONE,
+            },
+        );
+
+        let result = save_node(&world, &registry, Uuid::new_v4(), "Mixed", &[entity]);
+
+        assert!(matches!(result, Err(NodeError::ConflictingTransforms(actual)) if actual == id));
+    }
+
+    #[test]
     fn sibling_order_matches_children_list() {
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
 
         let parent = world.spawn();
         world.assign_id(parent);
-        world.add_component(parent, LocalTransform::default());
+        world.add_component(parent, LocalTransform3D::default());
 
         let child_a = world.spawn();
         world.assign_id(child_a);
-        world.add_component(child_a, LocalTransform::default());
+        world.add_component(child_a, LocalTransform3D::default());
         world.set_parent(child_a, parent);
 
         let child_b = world.spawn();
         world.assign_id(child_b);
-        world.add_component(child_b, LocalTransform::default());
+        world.add_component(child_b, LocalTransform3D::default());
         world.set_parent(child_b, parent);
 
         let child_c = world.spawn();
         world.assign_id(child_c);
-        world.add_component(child_c, LocalTransform::default());
+        world.add_component(child_c, LocalTransform3D::default());
         world.set_parent(child_c, parent);
 
         let node_file_id = Uuid::new_v4();
@@ -646,7 +669,7 @@ mod tests {
 
         let entity = world.spawn();
         world.assign_id(entity);
-        world.add_component(entity, LocalTransform::default());
+        world.add_component(entity, LocalTransform3D::default());
 
         let node_file_id = Uuid::new_v4();
         let tree = save_node(&world, &registry, node_file_id, "TOML Test", &[entity]).unwrap();
@@ -664,7 +687,7 @@ mod tests {
 
         let entity = world.spawn();
         world.assign_id(entity);
-        world.add_component(entity, LocalTransform::default());
+        world.add_component(entity, LocalTransform3D::default());
 
         let script_type_id = ScriptTypeId(0xA11CE);
         let script_component_id = ComponentTypeId::next_dynamic();
@@ -777,7 +800,7 @@ multi = """
         let registry = NodeComponentRegistry::new();
 
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform::default());
+        world.add_component(entity, LocalTransform3D::default());
 
         let result = save_node(&world, &registry, Uuid::new_v4(), "Missing UUID", &[entity]);
 
@@ -797,7 +820,7 @@ multi = """
 
         let entity = world.spawn();
         world.assign_id(entity);
-        world.add_component(entity, LocalTransform::default());
+        world.add_component(entity, LocalTransform3D::default());
 
         let node_file_id = Uuid::new_v4();
         let tree = save_node(&world, &registry, node_file_id, "AtomicWrite", &[entity]).unwrap();
@@ -840,7 +863,7 @@ multi = """
             entity,
             Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap(),
         );
-        world.add_component(entity, LocalTransform::default());
+        world.add_component(entity, LocalTransform3D::default());
 
         let fixed_tree_id = Uuid::parse_str("bbbbbbbb-0000-0000-0000-000000000000").unwrap();
         let tree = save_node(

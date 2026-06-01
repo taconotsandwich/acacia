@@ -1,7 +1,7 @@
 use uuid::Uuid;
 
 use crate::error::NodeError;
-use crate::file::{NodeData, NodeFile, NodeHeader, TransformData};
+use crate::file::{NodeData, NodeFile, NodeHeader, Transform3DData};
 
 // ===========================================================================
 // Primary binary format: archetype-aligned zero-copy layout
@@ -117,7 +117,7 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
 
         // Serialize transform as inline TOML.
         let transform_toml =
-            toml::to_string(&node.transform).map_err(|e| NodeError::BinarySer(e.to_string()))?;
+            toml::to_string(&node.transform_3d).map_err(|e| NodeError::BinarySer(e.to_string()))?;
         let transform_entry = string_table.add(&transform_toml);
 
         // Scripts TOML.
@@ -405,7 +405,7 @@ pub fn read_binary(data: &[u8]) -> Result<NodeFile, NodeError> {
         let name = read_string(string_table, name_off, name_len)?;
 
         let transform_str = read_string(string_table, transform_off, transform_len)?;
-        let transform: TransformData = toml::from_str(&transform_str)
+        let transform_3d: Transform3DData = toml::from_str(&transform_str)
             .map_err(|e| NodeError::BinaryDe(format!("transform TOML: {}", e)))?;
 
         let scripts = if scripts_len == 0 {
@@ -456,7 +456,7 @@ pub fn read_binary(data: &[u8]) -> Result<NodeFile, NodeError> {
             name,
             order,
             parent,
-            transform,
+            transform_3d,
             transform_2d: None,
             components,
             scripts,
@@ -540,7 +540,7 @@ mod tests {
                     name: "Root".to_string(),
                     order: 0,
                     parent: None,
-                    transform: TransformData {
+                    transform_3d: Transform3DData {
                         position: [1.0, 2.0, 3.0],
                         rotation: [0.0, 0.0, 0.0, 1.0],
                         scale: [1.0, 1.0, 1.0],
@@ -556,7 +556,7 @@ mod tests {
                     name: "Child".to_string(),
                     order: 10,
                     parent: Some(root_id),
-                    transform: TransformData::default(),
+                    transform_3d: Transform3DData::default(),
                     transform_2d: None,
                     components: toml::Table::new(),
                     scripts: toml::Table::new(),
@@ -626,7 +626,7 @@ mod tests {
                 name: "PrefabRoot".to_string(),
                 order: 0,
                 parent: None,
-                transform: TransformData::default(),
+                transform_3d: Transform3DData::default(),
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
@@ -661,7 +661,7 @@ mod tests {
                 name: "ScriptedNode".to_string(),
                 order: 0,
                 parent: None,
-                transform: TransformData::default(),
+                transform_3d: Transform3DData::default(),
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts,

@@ -8,7 +8,8 @@ use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::disable::{Disabled, DisabledByParent};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{GameTag, Layers, Name};
-use acacia_ecs::transform::{GlobalTransform, LocalTransform};
+use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{DynamicComponents, Phase, Res, Resource, World};
 use acacia_loader::{AssetServer, GroupHandle};
 use uuid::Uuid;
@@ -117,8 +118,8 @@ impl Default for LoadedNodeRegistry {
 
 pub fn register_node_runtime_components(world: &mut World) {
     world.register_component::<NodeMarker>("NodeMarker");
-    world.register_component::<LocalTransform>("LocalTransform");
-    world.register_component::<GlobalTransform>("GlobalTransform");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<acacia_ecs::transform2d::LocalTransform2D>("LocalTransform2D");
     world.register_component::<acacia_ecs::transform2d::GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<Layers>("Layers");
@@ -140,11 +141,17 @@ pub fn ensure_node_runtime(world: &mut World) {
     let mut registry = world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap_or_default();
-    if registry.get_by_name("LocalTransform").is_none() {
-        registry.register_runtime::<LocalTransform>("LocalTransform");
+    if registry.get_by_name("LocalTransform3D").is_none() {
+        registry.register_runtime::<LocalTransform3D>("LocalTransform3D");
     }
-    if registry.get_by_name("GlobalTransform").is_none() {
-        registry.register_runtime::<GlobalTransform>("GlobalTransform");
+    if registry.get_by_name("GlobalTransform3D").is_none() {
+        registry.register_runtime::<GlobalTransform3D>("GlobalTransform3D");
+    }
+    if registry.get_by_name("LocalTransform2D").is_none() {
+        registry.register_runtime::<LocalTransform2D>("LocalTransform2D");
+    }
+    if registry.get_by_name("GlobalTransform2D").is_none() {
+        registry.register_runtime::<GlobalTransform2D>("GlobalTransform2D");
     }
     register_layers_node_descriptor(&mut registry);
     world.insert_resource(registry);
@@ -165,8 +172,8 @@ pub fn create_node(world: &mut World) -> Entity {
     register_node_runtime_components(world);
     let entity = world.spawn();
     world.add_component(entity, NodeMarker);
-    world.add_component(entity, LocalTransform::identity());
-    world.add_component(entity, GlobalTransform::identity());
+    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, GlobalTransform3D::identity());
     world.add_component(entity, Layers::default());
     entity
 }
@@ -713,7 +720,7 @@ mod tests {
     use acacia_api_desc::{FieldDescriptor, FieldType};
     use acacia_app::App;
     use acacia_ecs::hierarchy::{Children, Parent};
-    use acacia_ecs::transform::LocalTransform;
+    use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_loader::AssetLoaderPlugin;
     use glam::{Quat, Vec3};
     use serde::{Deserialize, Serialize};
@@ -745,7 +752,7 @@ mod tests {
         app.world.assign_id(root);
         app.world.add_component(
             root,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(1.0, 2.0, 3.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -758,7 +765,7 @@ mod tests {
         app.world.assign_id(child);
         app.world.add_component(
             child,
-            LocalTransform {
+            LocalTransform3D {
                 position: Vec3::new(4.0, 5.0, 6.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -858,7 +865,7 @@ name = "Root"
                 name: "Root".to_string(),
                 order: 0,
                 parent: None,
-                transform: Default::default(),
+                transform_3d: Default::default(),
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
@@ -1044,14 +1051,14 @@ name = "Root"
     #[test]
     fn additive_load_two_nodes() {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
 
         let mut registry = NodeComponentRegistry::new();
-        registry.register_runtime::<LocalTransform>("LocalTransform");
+        registry.register_runtime::<LocalTransform3D>("LocalTransform3D");
         world.insert_resource(registry);
         world.insert_resource(LoadedNodeRegistry::new());
 
@@ -1067,7 +1074,7 @@ id = "00000000-0000-0000-0000-000000000001"
 name = "Node1"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [1.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1100,7 +1107,7 @@ id = "00000000-0000-0000-0000-000000000002"
 name = "Node2"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [2.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1143,14 +1150,14 @@ scale = [1.0, 1.0, 1.0]
     #[test]
     fn unload_despawns_only_owned_entities() {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
 
         let mut registry = NodeComponentRegistry::new();
-        registry.register_runtime::<LocalTransform>("LocalTransform");
+        registry.register_runtime::<LocalTransform3D>("LocalTransform3D");
         world.insert_resource(registry);
         world.insert_resource(LoadedNodeRegistry::new());
 
@@ -1166,7 +1173,7 @@ id = "00000000-0000-0000-0000-000000000010"
 name = "TreeOneNode"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1199,7 +1206,7 @@ id = "00000000-0000-0000-0000-000000000020"
 name = "TreeTwoNode"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1241,21 +1248,21 @@ scale = [1.0, 1.0, 1.0]
     #[test]
     fn entity_without_owner_survives_unload() {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
 
         let mut registry = NodeComponentRegistry::new();
-        registry.register_runtime::<LocalTransform>("LocalTransform");
+        registry.register_runtime::<LocalTransform3D>("LocalTransform3D");
         world.insert_resource(registry);
         world.insert_resource(LoadedNodeRegistry::new());
 
         // Spawn a persistent entity (no LoadedNodeOwner).
         let persistent = world.spawn();
         world.assign_id(persistent);
-        world.add_component(persistent, LocalTransform::default());
+        world.add_component(persistent, LocalTransform3D::default());
 
         let node_file_id = Uuid::new_v4();
         let tree_toml = format!(
@@ -1269,7 +1276,7 @@ id = "00000000-0000-0000-0000-000000000030"
 name = "Owned"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1304,14 +1311,14 @@ scale = [1.0, 1.0, 1.0]
     #[test]
     fn removing_owner_makes_entity_persistent() {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
 
         let mut registry = NodeComponentRegistry::new();
-        registry.register_runtime::<LocalTransform>("LocalTransform");
+        registry.register_runtime::<LocalTransform3D>("LocalTransform3D");
         world.insert_resource(registry);
         world.insert_resource(LoadedNodeRegistry::new());
 
@@ -1327,7 +1334,7 @@ id = "00000000-0000-0000-0000-000000000040"
 name = "WillBePersistent"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1383,13 +1390,13 @@ scale = [1.0, 1.0, 1.0]
     #[test]
     fn uuid_collision_across_nodes() {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
-        world.register_component::<GlobalTransform>("GlobalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
 
         let mut registry = NodeComponentRegistry::new();
-        registry.register_runtime::<LocalTransform>("LocalTransform");
+        registry.register_runtime::<LocalTransform3D>("LocalTransform3D");
         world.insert_resource(registry);
 
         let shared_entity_uuid = "00000000-0000-0000-0000-000000000099";
@@ -1405,7 +1412,7 @@ id = "{shared_entity_uuid}"
 name = "Node"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
@@ -1424,7 +1431,7 @@ id = "{shared_entity_uuid}"
 name = "SameUuid"
 order = 0
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]

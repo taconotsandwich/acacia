@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use crate::ffi::camera::FfiCamera;
 use acacia_animation::root_motion::RootMotionMode;
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_physics2d::ForceMode2D;
 use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiLight, FfiLight2D, FfiRigidbody};
@@ -41,6 +41,22 @@ pub enum DomainCommand {
     SetShadowCaster2D {
         entity: Entity,
         shape: Vec<Vec2>,
+    },
+    SetSpriteRendererSprite {
+        entity: Entity,
+        sprite: AssetId,
+    },
+    SetSpriteRendererFlipX {
+        entity: Entity,
+        flip: bool,
+    },
+    SetSpriteRendererFlipY {
+        entity: Entity,
+        flip: bool,
+    },
+    SetSpriteRendererSortingOrder {
+        entity: Entity,
+        order: i16,
     },
     SetRigidbody {
         entity: Entity,
@@ -247,6 +263,40 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                         world.get_component_mut::<acacia_light2d::ShadowCaster2D>(entity)
                     {
                         sc.shape = shape;
+                    }
+                }
+            }
+            DomainCommand::SetSpriteRendererSprite { entity, sprite } => {
+                if world.is_alive(entity) {
+                    crate::ffi::sprite_renderer::write_sprite_renderer_sprite(
+                        world, entity, sprite,
+                    );
+                }
+            }
+            DomainCommand::SetSpriteRendererFlipX { entity, flip } => {
+                if world.is_alive(entity) {
+                    if let Some(renderer) =
+                        world.get_component_mut::<acacia_sprite::SpriteRenderer>(entity)
+                    {
+                        renderer.flags.set(acacia_sprite::FLAG_FLIP_X, flip);
+                    }
+                }
+            }
+            DomainCommand::SetSpriteRendererFlipY { entity, flip } => {
+                if world.is_alive(entity) {
+                    if let Some(renderer) =
+                        world.get_component_mut::<acacia_sprite::SpriteRenderer>(entity)
+                    {
+                        renderer.flags.set(acacia_sprite::FLAG_FLIP_Y, flip);
+                    }
+                }
+            }
+            DomainCommand::SetSpriteRendererSortingOrder { entity, order } => {
+                if world.is_alive(entity) {
+                    if let Some(renderer) =
+                        world.get_component_mut::<acacia_sprite::SpriteRenderer>(entity)
+                    {
+                        renderer.order_in_layer = order;
                     }
                 }
             }

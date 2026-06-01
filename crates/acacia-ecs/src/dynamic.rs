@@ -186,7 +186,7 @@ mod tests {
     fn toml_roundtrip() {
         let mut dc = DynamicComponents::default();
         dc.set(
-            "Transform".into(),
+            "Transform3D".into(),
             make_table(&[
                 ("x", toml::Value::Float(1.0)),
                 ("y", toml::Value::Float(2.0)),
@@ -197,8 +197,8 @@ mod tests {
         let toml_str = toml::to_string(&dc).expect("serialize to TOML");
         let restored: DynamicComponents = toml::from_str(&toml_str).expect("deserialize from TOML");
 
-        assert!(restored.has("Transform"));
-        let table = restored.get("Transform").unwrap();
+        assert!(restored.has("Transform3D"));
+        let table = restored.get("Transform3D").unwrap();
         assert_eq!(table.get("x").unwrap().as_float(), Some(1.0));
         assert_eq!(table.get("y").unwrap().as_float(), Some(2.0));
         assert_eq!(table.get("z").unwrap().as_float(), Some(3.0));

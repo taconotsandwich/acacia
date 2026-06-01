@@ -12,7 +12,7 @@ pub mod save;
 pub mod schema;
 
 pub use error::NodeError;
-pub use file::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, TransformData};
+pub use file::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
 pub use instance::{
     apply_node_override_to_file, apply_node_overrides_to_file, diff_node_instance_overrides,
     insert_node_override, instantiate_node_asset_with_override_set,

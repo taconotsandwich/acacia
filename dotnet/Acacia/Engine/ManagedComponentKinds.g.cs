@@ -39,14 +39,39 @@ internal enum ManagedComponentKind : uint
     BillboardRenderer = 30,
     ParticleSystem = 31,
     SpriteRenderer = 32,
+    Transform3D = 33,
+    Camera2D = 34,
+    Rigidbody2D = 35,
+    AnimatedSpritePlayer = 36,
+    PointLight2D = 37,
+    DirectionalLight2D = 38,
+    AmbientLight2D = 39,
+    ShadowCaster2D = 40,
+    Layers2D = 41,
+    CharacterController2D = 42,
+    CircleCollider2D = 43,
+    BoxCollider2D = 44,
+    CapsuleCollider2D = 45,
+    PolygonCollider2D = 46,
+    EdgeCollider2D = 47,
+    FixedJoint2D = 48,
+    RevoluteJoint2D = 49,
+    PrismaticJoint2D = 50,
+    DistanceJoint2D = 51,
+    SpringJoint2D = 52,
+    Transform2D = 53,
 }
 
 internal enum NativeComponentCategory : uint
 {
     Component = 0,
     Collider = 1,
-    Joint = 2,
-    Renderer = 3,
+    Collider2D = 2,
+    Joint = 3,
+    Joint2D = 4,
+    Renderer = 5,
+    Renderer2D = 6,
+    Renderer3D = 7,
 }
 
 internal static partial class ComponentRegistry
@@ -94,10 +119,35 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<BillboardRenderer>(ManagedComponentKind.BillboardRenderer);
         RegisterNativeKind<ParticleSystem>(ManagedComponentKind.ParticleSystem);
         RegisterNativeKind<SpriteRenderer>(ManagedComponentKind.SpriteRenderer);
+        RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
+        RegisterNativeKind<Camera2D>(ManagedComponentKind.Camera2D);
+        RegisterNativeKind<Rigidbody2D>(ManagedComponentKind.Rigidbody2D);
+        RegisterNativeKind<AnimatedSpritePlayer>(ManagedComponentKind.AnimatedSpritePlayer);
+        RegisterNativeKind<global::Acacia.Engine.Lighting2D.PointLight2D>(ManagedComponentKind.PointLight2D);
+        RegisterNativeKind<global::Acacia.Engine.Lighting2D.DirectionalLight2D>(ManagedComponentKind.DirectionalLight2D);
+        RegisterNativeKind<global::Acacia.Engine.Lighting2D.AmbientLight2D>(ManagedComponentKind.AmbientLight2D);
+        RegisterNativeKind<global::Acacia.Engine.Lighting2D.ShadowCaster2D>(ManagedComponentKind.ShadowCaster2D);
+        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);
+        RegisterNativeKind<CharacterController2D>(ManagedComponentKind.CharacterController2D);
+        RegisterNativeKind<CircleCollider2D>(ManagedComponentKind.CircleCollider2D);
+        RegisterNativeKind<BoxCollider2D>(ManagedComponentKind.BoxCollider2D);
+        RegisterNativeKind<CapsuleCollider2D>(ManagedComponentKind.CapsuleCollider2D);
+        RegisterNativeKind<PolygonCollider2D>(ManagedComponentKind.PolygonCollider2D);
+        RegisterNativeKind<EdgeCollider2D>(ManagedComponentKind.EdgeCollider2D);
+        RegisterNativeKind<FixedJoint2D>(ManagedComponentKind.FixedJoint2D);
+        RegisterNativeKind<RevoluteJoint2D>(ManagedComponentKind.RevoluteJoint2D);
+        RegisterNativeKind<PrismaticJoint2D>(ManagedComponentKind.PrismaticJoint2D);
+        RegisterNativeKind<DistanceJoint2D>(ManagedComponentKind.DistanceJoint2D);
+        RegisterNativeKind<SpringJoint2D>(ManagedComponentKind.SpringJoint2D);
+        RegisterNativeKind<Transform2D>(ManagedComponentKind.Transform2D);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
         RegisterNativeCategory<Collider>(NativeComponentCategory.Collider);
+        RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
         RegisterNativeCategory<Joint>(NativeComponentCategory.Joint);
+        RegisterNativeCategory<Joint2D>(NativeComponentCategory.Joint2D);
         RegisterNativeCategory<Renderer>(NativeComponentCategory.Renderer);
+        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);
+        RegisterNativeCategory<Renderer3D>(NativeComponentCategory.Renderer3D);
     }
 
     private static void RegisterNativeKind<T>(ManagedComponentKind kind) where T : Component
@@ -162,6 +212,27 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.BillboardRenderer => new BillboardRenderer(entityRef),
             ManagedComponentKind.ParticleSystem => new ParticleSystem(entityRef),
             ManagedComponentKind.SpriteRenderer => new SpriteRenderer(entityRef),
+            ManagedComponentKind.Transform3D => new Transform3D(entityRef),
+            ManagedComponentKind.Camera2D => new Camera2D(entityRef),
+            ManagedComponentKind.Rigidbody2D => new Rigidbody2D(entityRef),
+            ManagedComponentKind.AnimatedSpritePlayer => new AnimatedSpritePlayer(entityRef),
+            ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entityRef),
+            ManagedComponentKind.DirectionalLight2D => new global::Acacia.Engine.Lighting2D.DirectionalLight2D(entityRef),
+            ManagedComponentKind.AmbientLight2D => new global::Acacia.Engine.Lighting2D.AmbientLight2D(entityRef),
+            ManagedComponentKind.ShadowCaster2D => new global::Acacia.Engine.Lighting2D.ShadowCaster2D(entityRef),
+            ManagedComponentKind.Layers2D => new Layers2D(entityRef),
+            ManagedComponentKind.CharacterController2D => new CharacterController2D(entityRef),
+            ManagedComponentKind.CircleCollider2D => new CircleCollider2D(entityRef),
+            ManagedComponentKind.BoxCollider2D => new BoxCollider2D(entityRef),
+            ManagedComponentKind.CapsuleCollider2D => new CapsuleCollider2D(entityRef),
+            ManagedComponentKind.PolygonCollider2D => new PolygonCollider2D(entityRef),
+            ManagedComponentKind.EdgeCollider2D => new EdgeCollider2D(entityRef),
+            ManagedComponentKind.FixedJoint2D => new FixedJoint2D(entityRef),
+            ManagedComponentKind.RevoluteJoint2D => new RevoluteJoint2D(entityRef),
+            ManagedComponentKind.PrismaticJoint2D => new PrismaticJoint2D(entityRef),
+            ManagedComponentKind.DistanceJoint2D => new DistanceJoint2D(entityRef),
+            ManagedComponentKind.SpringJoint2D => new SpringJoint2D(entityRef),
+            ManagedComponentKind.Transform2D => new Transform2D(entityRef),
             _ => null,
         };
     }

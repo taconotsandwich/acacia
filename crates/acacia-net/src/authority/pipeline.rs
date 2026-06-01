@@ -292,13 +292,13 @@ mod tests {
     use crate::authority::components::{Health, Velocity};
     use crate::authority::validator::ValidatorRegistry;
     use crate::core::net::ConnectionId;
-    use acacia_ecs::{LocalTransform, World};
+    use acacia_ecs::{LocalTransform3D, World};
     use glam::Vec3;
 
     fn world_with_defaults() -> World {
         let mut w = World::new();
         w.register_component::<NetworkOwner>("NetworkOwner");
-        w.register_component::<LocalTransform>("LocalTransform");
+        w.register_component::<LocalTransform3D>("LocalTransform3D");
         w.register_component::<Velocity>("Velocity");
         w.register_component::<Health>("Health");
         w.insert_resource({
@@ -314,7 +314,7 @@ mod tests {
     fn validation_skips_unowned_entities() {
         let mut w = world_with_defaults();
         let e = w.spawn();
-        w.add_component(e, LocalTransform::identity());
+        w.add_component(e, LocalTransform3D::identity());
         // First tick to populate the baseline.
         run_validation_once(&mut w, 1.0 / 60.0);
         // No NetworkOwner -> no baseline recorded.
@@ -327,12 +327,12 @@ mod tests {
         let mut w = world_with_defaults();
         let e = w.spawn();
         w.add_component(e, NetworkOwner(ConnectionId(1)));
-        w.add_component(e, LocalTransform::identity());
+        w.add_component(e, LocalTransform3D::identity());
         // First tick: no baseline yet, system records the current value
         // and skips validation.
         run_validation_once(&mut w, 1.0 / 60.0);
         let bl = w.resource::<ValidationBaseline>();
-        let stored = bl.get_typed::<LocalTransform>(e).expect("baseline set");
+        let stored = bl.get_typed::<LocalTransform3D>(e).expect("baseline set");
         assert_eq!(stored.position, Vec3::ZERO);
     }
 
@@ -341,19 +341,19 @@ mod tests {
         let mut w = world_with_defaults();
         let e = w.spawn();
         w.add_component(e, NetworkOwner(ConnectionId(1)));
-        w.add_component(e, LocalTransform::identity());
+        w.add_component(e, LocalTransform3D::identity());
 
         // Tick 1: seeds baseline at origin.
         run_validation_once(&mut w, 1.0 / 60.0);
 
         // Teleport: 100m in 1ms. 50 m/s * 0.001s = 0.05 m allowed.
-        if let Some(t) = w.get_component_mut::<LocalTransform>(e) {
+        if let Some(t) = w.get_component_mut::<LocalTransform3D>(e) {
             t.position = Vec3::new(100.0, 0.0, 0.0);
         }
         run_validation(&mut w, 0.001, 50.0, 100.0, 1000.0);
 
         // Validator rejects -> position restored to baseline (ZERO).
-        let after = w.get_component::<LocalTransform>(e).expect("present");
+        let after = w.get_component::<LocalTransform3D>(e).expect("present");
         assert_eq!(after.position, Vec3::ZERO);
     }
 

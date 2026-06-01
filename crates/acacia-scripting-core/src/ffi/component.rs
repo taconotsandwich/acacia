@@ -400,26 +400,26 @@ pub extern "C" fn acacia_entity_remove_instance(
 
 #[cfg(test)]
 mod tests {
-    use acacia_ecs::{transform::LocalTransform, world::World};
+    use acacia_ecs::{transform3d::LocalTransform3D, world::World};
 
     use super::*;
     use crate::ffi::entity::acacia_entity_create;
-    use crate::ffi::transform::acacia_entity_set_transform;
+    use crate::ffi::transform3d::acacia_entity_set_transform_3d;
     use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-    use crate::types::{FfiComponentTypeId, FfiQuat, FfiTransform, FfiVec3};
+    use crate::types::{FfiComponentTypeId, FfiQuat, FfiTransform3D, FfiVec3};
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<LocalTransform>("LocalTransform");
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
         world
     }
 
     fn local_transform_type_id() -> FfiComponentTypeId {
-        FfiComponentTypeId(acacia_core::ComponentTypeId::of::<LocalTransform>().0)
+        FfiComponentTypeId(acacia_core::ComponentTypeId::of::<LocalTransform3D>().0)
     }
 
-    fn identity_transform() -> FfiTransform {
-        FfiTransform {
+    fn identity_transform() -> FfiTransform3D {
+        FfiTransform3D {
             position: FfiVec3 {
                 x: 0.0,
                 y: 0.0,
@@ -458,7 +458,7 @@ mod tests {
 
         let entity = acacia_entity_create();
         let t = identity_transform();
-        unsafe { acacia_entity_set_transform(entity, &t as *const FfiTransform) };
+        unsafe { acacia_entity_set_transform_3d(entity, &t as *const FfiTransform3D) };
 
         let result = acacia_entity_has_component(entity, local_transform_type_id());
         assert_eq!(result, FfiBool::TRUE);
@@ -473,7 +473,7 @@ mod tests {
 
         let entity = acacia_entity_create();
         let t = identity_transform();
-        unsafe { acacia_entity_set_transform(entity, &t as *const FfiTransform) };
+        unsafe { acacia_entity_set_transform_3d(entity, &t as *const FfiTransform3D) };
         crate::ffi::entity::acacia_entity_destroy(entity);
 
         let result = acacia_entity_has_component(entity, local_transform_type_id());
@@ -496,13 +496,13 @@ mod tests {
 
         let entity = acacia_entity_create();
         let t = identity_transform();
-        let lt: LocalTransform = t.into();
+        let lt: LocalTransform3D = t.into();
         let status = unsafe {
             acacia_entity_add_component(
                 entity,
                 local_transform_type_id(),
-                &lt as *const LocalTransform as *const u8,
-                std::mem::size_of::<LocalTransform>(),
+                &lt as *const LocalTransform3D as *const u8,
+                std::mem::size_of::<LocalTransform3D>(),
             )
         };
         assert_eq!(status, StatusCode::Ok);
@@ -521,21 +521,21 @@ mod tests {
 
         let entity = acacia_entity_create();
         let t = identity_transform();
-        let lt: LocalTransform = t.into();
+        let lt: LocalTransform3D = t.into();
         unsafe {
             acacia_entity_add_component(
                 entity,
                 local_transform_type_id(),
-                &lt as *const LocalTransform as *const u8,
-                std::mem::size_of::<LocalTransform>(),
+                &lt as *const LocalTransform3D as *const u8,
+                std::mem::size_of::<LocalTransform3D>(),
             )
         };
         let status = unsafe {
             acacia_entity_add_component(
                 entity,
                 local_transform_type_id(),
-                &lt as *const LocalTransform as *const u8,
-                std::mem::size_of::<LocalTransform>(),
+                &lt as *const LocalTransform3D as *const u8,
+                std::mem::size_of::<LocalTransform3D>(),
             )
         };
         assert_eq!(status, StatusCode::Ok);
@@ -554,7 +554,7 @@ mod tests {
                 entity,
                 local_transform_type_id(),
                 std::ptr::null(),
-                std::mem::size_of::<LocalTransform>(),
+                std::mem::size_of::<LocalTransform3D>(),
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -569,13 +569,13 @@ mod tests {
 
         let entity = acacia_entity_create();
         crate::ffi::entity::acacia_entity_destroy(entity);
-        let lt = LocalTransform::default();
+        let lt = LocalTransform3D::default();
         let status = unsafe {
             acacia_entity_add_component(
                 entity,
                 local_transform_type_id(),
-                &lt as *const LocalTransform as *const u8,
-                std::mem::size_of::<LocalTransform>(),
+                &lt as *const LocalTransform3D as *const u8,
+                std::mem::size_of::<LocalTransform3D>(),
             )
         };
         assert_eq!(status, StatusCode::EntityDead);
@@ -617,7 +617,7 @@ mod tests {
     #[test]
     fn add_component_no_world_returns_internal_error() {
         clear_world_ptr();
-        let buf = [0u8; std::mem::size_of::<LocalTransform>()];
+        let buf = [0u8; std::mem::size_of::<LocalTransform3D>()];
         let status = unsafe {
             acacia_entity_add_component(
                 FfiEntity(1),
@@ -636,7 +636,7 @@ mod tests {
 
         let entity = acacia_entity_create();
         let t = identity_transform();
-        unsafe { acacia_entity_set_transform(entity, &t as *const FfiTransform) };
+        unsafe { acacia_entity_set_transform_3d(entity, &t as *const FfiTransform3D) };
         let status = acacia_entity_remove_component(entity, local_transform_type_id());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(

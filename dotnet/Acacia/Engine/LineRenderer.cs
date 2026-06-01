@@ -9,7 +9,7 @@ namespace Acacia.Engine;
 /// Renders a camera-facing ribbon mesh from a list of user-supplied points.
 /// Supports width/color gradients, UV texture mapping, and corner smoothing.
 /// </summary>
-public sealed class LineRenderer : Renderer
+public sealed class LineRenderer : Renderer3D
 {
     internal LineRenderer(EntityRef entity) : base(entity) { }
 

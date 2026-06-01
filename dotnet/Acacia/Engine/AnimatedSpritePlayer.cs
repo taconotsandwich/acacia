@@ -12,26 +12,23 @@ namespace Acacia.Engine;
 /// to start a looping animation -- no per-frame sprite swaps required.
 /// </para>
 /// <para>
-/// Unlike most component wrappers, <see cref="Play"/> inserts the underlying
-/// <c>AnimatedSpritePlayer</c> when the entity does not already carry one, so a
-/// script can drive any live entity that also has a <see cref="SpriteRenderer"/>.
-/// The other members require the player to exist and throw otherwise. The
-/// component is not yet exposed through <see cref="Component.Get{T}"/> /
-/// <see cref="Component.Require{T}"/>; use <see cref="Of"/> when you know a node
-/// carries (or should carry) a player. Parallel to <see cref="Camera2D.Of"/>.
+/// The component is exposed through <see cref="Component.Get{T}"/> /
+/// <see cref="Component.Require{T}"/> when the node carries a player.
 /// </para>
 /// </remarks>
-public sealed class AnimatedSpritePlayer : Component
+public sealed class AnimatedSpritePlayer : Component2D
 {
-    internal AnimatedSpritePlayer(EntityRef entity) { Entity = entity; Transform = new Transform(entity.Inner); }
+    internal AnimatedSpritePlayer(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
-    /// <summary>Wrap an entity's native AnimatedSpritePlayer for FFI access.</summary>
-    public static AnimatedSpritePlayer Of(EntityRef entity) => new(entity);
+    /// <summary>Return the entity's native AnimatedSpritePlayer wrapper, throwing if absent.</summary>
+    public static AnimatedSpritePlayer Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<AnimatedSpritePlayer>(entity.Inner, out var player)
+            ? player!
+            : throw new InvalidOperationException("Entity does not have an AnimatedSpritePlayer component.");
 
     /// <summary>
     /// Bind a <see cref="SpriteAnimation"/> clip and start playback from the
-    /// first frame. Inserts an <c>AnimatedSpritePlayer</c> on the entity when
-    /// absent.
+    /// first frame.
     /// </summary>
     /// <remarks>
     /// The clip is resolved through the world's AssetServer so the new handle
