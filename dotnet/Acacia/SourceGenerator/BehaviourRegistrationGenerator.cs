@@ -1518,11 +1518,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            InitializeManagedOnly();");
             // NativeLibrary.SetDllImportResolver is per-assembly, so user-script
             // [DllImport("plugin")] calls are only covered if the resolver is
-            // installed on THIS (the user game) assembly. Native plugins are
-            // native-only; browser-wasm uses a different path, so guard it out.
-            sb.AppendLine("#if !ACACIA_BROWSER_WASM");
+            // installed on THIS (the user game) assembly.
             sb.AppendLine("            ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);");
-            sb.AppendLine("#endif");
             sb.AppendLine("        }");
             sb.AppendLine();
             // Native AOT FFI exports use named EntryPoints.

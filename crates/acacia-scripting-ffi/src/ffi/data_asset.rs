@@ -187,9 +187,9 @@ pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> Status
     let id_string = uuid.to_string();
     let asset_id = acacia_core::AssetId::from_uuid(uuid);
 
-    // Route through the live AssetServer so native and browser-wasm
-    // hit the same path: catalog lookup -> provider fetch. Read-only
-    // borrow — fetch_raw_bytes only consults the catalog and provider.
+    // Route through the live AssetServer so loading uses the runtime path:
+    // catalog lookup -> provider fetch. Read-only borrow — fetch_raw_bytes
+    // only consults the catalog and provider.
     // Falls back to filesystem read when no AssetServer is registered
     // (e.g. unit tests that drive the FFI directly without the runtime).
     let toml_bytes: Vec<u8> = match with_world_read(|world| {
@@ -204,8 +204,7 @@ pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> Status
         }
         _ => {
             // No live AssetServer — fall back to filesystem path lookup so
-            // headless test fixtures keep working. Browser-wasm always has
-            // an AssetServer, so this branch is never taken on the web.
+            // headless test fixtures keep working.
             let Some(path) = asset_database::path_for_asset_id(&id_string) else {
                 set_last_error(&format!("data asset id not found: {id_string}"));
                 return StatusCode::InternalError;

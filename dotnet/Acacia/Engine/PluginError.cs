@@ -39,14 +39,34 @@ public static class PluginError
             if (Getters.TryGetValue(pluginName, out IntPtr cached))
                 return cached;
             IntPtr fn = IntPtr.Zero;
-            if (NativeLibraryResolver.TryGetPluginPath(pluginName, out string? path) && path != null
-                && NativeLibrary.TryLoad(path, out IntPtr handle)
-                && NativeLibrary.TryGetExport(handle, "acacia_plugin_get_last_error", out IntPtr export))
+            if (NativeLibraryResolver.TryGetPluginPath(pluginName, out string? path) && path != null)
             {
-                fn = export;
+                IntPtr handle = IntPtr.Zero;
+                if (path == "@main")
+                {
+                    handle = NativeLibrary.GetMainProgramHandle();
+                }
+                else
+                {
+                    NativeLibrary.TryLoad(path, out handle);
+                }
+
+                if (handle != IntPtr.Zero
+                    && NativeLibrary.TryGetExport(handle, "acacia_plugin_get_last_error", out IntPtr export))
+                {
+                    fn = export;
+                }
             }
             Getters[pluginName] = fn;
             return fn;
+        }
+    }
+
+    internal static void ClearCachedGetter(string pluginName)
+    {
+        lock (Gate)
+        {
+            Getters.Remove(pluginName);
         }
     }
 }

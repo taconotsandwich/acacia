@@ -817,7 +817,6 @@ fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
 /// plugins are still loaded, just without hot-reload. The `DylibWatcher`
 /// resource is only inserted when at least one watcher exists, which is what
 /// makes `App::process_lib_reloads` live.
-#[cfg(not(target_arch = "wasm32"))]
 fn load_native_plugins(
     app: &mut App,
     data_dir: &std::path::Path,
@@ -869,7 +868,6 @@ fn load_native_plugins(
 /// archives were force-linked into the host executable by the CLI, so each
 /// name is registered under the `@main` sentinel and resolved out of the host
 /// process by the C# DllImport resolver.
-#[cfg(not(target_arch = "wasm32"))]
 fn register_static_native_plugins(app: &App, names: &[String]) {
     for name in names {
         app.register_static_native_plugin(name);
@@ -877,7 +875,6 @@ fn register_static_native_plugins(app: &App, names: &[String]) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
     let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
         return;

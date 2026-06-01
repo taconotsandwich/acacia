@@ -322,9 +322,8 @@ value = "HandJoint"
         string source = bootstrap.SourceText.ToString();
 
         // The module initializer installs the per-assembly plugin DllImport
-        // resolver on the user game assembly, guarded out for browser-wasm.
+        // resolver on the user game assembly.
         Assert.Contains("[System.Runtime.CompilerServices.ModuleInitializer]", source);
-        Assert.Contains("#if !ACACIA_BROWSER_WASM", source);
         Assert.Contains(
             "ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);",
             source);

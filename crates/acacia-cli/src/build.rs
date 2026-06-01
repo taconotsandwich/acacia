@@ -463,11 +463,16 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
                 .arg("-Ccodegen-units=1")
                 .current_dir(&crate_dir);
         } else {
-            command.arg("build").current_dir(&crate_dir);
+            command
+                .arg("build")
+                .arg("--target")
+                .arg(target_triple)
+                .current_dir(&crate_dir);
             if release {
                 command.arg("--release");
             }
         }
+        configure_runtime_build_env(ctx.target, &mut command)?;
         let output = command.output().map_err(|e| {
             CliError::Other(format!("native plugin '{key}': failed to run cargo: {e}"))
         })?;
@@ -479,12 +484,8 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
         }
 
         if use_static {
-            let filename = staticlib_filename(pkg_name);
-            let archive = crate_dir
-                .join("target")
-                .join(target_triple)
-                .join("release")
-                .join(&filename);
+            let filename = staticlib_filename_for_target(pkg_name, ctx.target);
+            let archive = native_plugin_staticlib_output_path(&crate_dir, pkg_name, ctx.target);
             if !archive.exists() {
                 return Err(CliError::Other(format!(
                     "native plugin '{key}': expected staticlib at {} after build",
@@ -496,8 +497,9 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
             statics.push(key.clone());
             eprintln!("  built native plugin '{key}' as staticlib ({filename})");
         } else {
-            let src = acacia_dylib::dylib_output_path(&crate_dir, pkg_name, profile_subdir);
-            let filename = acacia_dylib::dylib_filename(pkg_name);
+            let src =
+                native_plugin_dylib_output_path(&crate_dir, pkg_name, ctx.target, profile_subdir);
+            let filename = dylib_filename_for_target(pkg_name, ctx.target);
             std::fs::copy(&src, plugins_out.join(&filename)).map_err(|e| {
                 CliError::Other(format!(
                     "native plugin '{key}': failed to copy {} -> plugins/{filename}: {e}",
@@ -515,15 +517,53 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Platform-specific filename of a Rust `staticlib` archive for `crate_name`.
-/// `cargo rustc --crate-type staticlib` writes `lib<name>.a` on Unix and
-/// `<name>.lib` on Windows (MSVC), with `-` replaced by `_` in the crate name.
-fn staticlib_filename(crate_name: &str) -> String {
+fn native_plugin_dylib_output_path(
+    crate_dir: &Path,
+    crate_name: &str,
+    target: TargetPlatform,
+    profile: &str,
+) -> PathBuf {
+    crate_dir
+        .join("target")
+        .join(target.rust_target())
+        .join(profile)
+        .join(dylib_filename_for_target(crate_name, target))
+}
+
+fn native_plugin_staticlib_output_path(
+    crate_dir: &Path,
+    crate_name: &str,
+    target: TargetPlatform,
+) -> PathBuf {
+    crate_dir
+        .join("target")
+        .join(target.rust_target())
+        .join("release")
+        .join(staticlib_filename_for_target(crate_name, target))
+}
+
+/// Platform-specific filename of a Rust `cdylib` for `crate_name`.
+/// `-` is replaced by `_`, matching cargo's crate artifact naming.
+fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform) -> String {
     let lib_name = crate_name.replace('-', "_");
-    if cfg!(target_os = "windows") {
-        format!("{lib_name}.lib")
-    } else {
-        format!("lib{lib_name}.a")
+    match target {
+        TargetPlatform::Windows => format!("{lib_name}.dll"),
+        TargetPlatform::MacOS | TargetPlatform::Ios => format!("lib{lib_name}.dylib"),
+        TargetPlatform::Linux | TargetPlatform::Android => format!("lib{lib_name}.so"),
+    }
+}
+
+/// Platform-specific filename of a Rust `staticlib` archive for `crate_name`.
+/// `cargo rustc --crate-type staticlib` writes `lib<name>.a` on Unix-like
+/// targets and `<name>.lib` on Windows (MSVC), with `-` replaced by `_`.
+fn staticlib_filename_for_target(crate_name: &str, target: TargetPlatform) -> String {
+    let lib_name = crate_name.replace('-', "_");
+    match target {
+        TargetPlatform::Windows => format!("{lib_name}.lib"),
+        TargetPlatform::Linux
+        | TargetPlatform::MacOS
+        | TargetPlatform::Android
+        | TargetPlatform::Ios => format!("lib{lib_name}.a"),
     }
 }
 
@@ -3137,6 +3177,74 @@ version = "0.1.0"
         assert_eq!(parse_compression("none"), Compression::None);
         assert_eq!(parse_compression(""), Compression::Lz4);
         assert_eq!(parse_compression("invalid"), Compression::Lz4);
+    }
+
+    #[test]
+    fn native_plugin_filenames_are_target_aware() {
+        assert_eq!(
+            dylib_filename_for_target("my-plugin", TargetPlatform::Windows),
+            "my_plugin.dll"
+        );
+        assert_eq!(
+            dylib_filename_for_target("my-plugin", TargetPlatform::MacOS),
+            "libmy_plugin.dylib"
+        );
+        assert_eq!(
+            dylib_filename_for_target("my-plugin", TargetPlatform::Linux),
+            "libmy_plugin.so"
+        );
+        assert_eq!(
+            dylib_filename_for_target("my-plugin", TargetPlatform::Android),
+            "libmy_plugin.so"
+        );
+        assert_eq!(
+            staticlib_filename_for_target("my-plugin", TargetPlatform::Windows),
+            "my_plugin.lib"
+        );
+        assert_eq!(
+            staticlib_filename_for_target("my-plugin", TargetPlatform::Linux),
+            "libmy_plugin.a"
+        );
+    }
+
+    #[test]
+    fn native_plugin_artifact_paths_include_target_triple() {
+        let crate_dir = PathBuf::from("/project/plugins/my-plugin");
+
+        assert_eq!(
+            native_plugin_dylib_output_path(
+                &crate_dir,
+                "my-plugin",
+                TargetPlatform::Linux,
+                "debug"
+            ),
+            crate_dir
+                .join("target")
+                .join("x86_64-unknown-linux-gnu")
+                .join("debug")
+                .join("libmy_plugin.so")
+        );
+        assert_eq!(
+            native_plugin_dylib_output_path(
+                &crate_dir,
+                "my-plugin",
+                TargetPlatform::Windows,
+                "release"
+            ),
+            crate_dir
+                .join("target")
+                .join("x86_64-pc-windows-msvc")
+                .join("release")
+                .join("my_plugin.dll")
+        );
+        assert_eq!(
+            native_plugin_staticlib_output_path(&crate_dir, "my-plugin", TargetPlatform::MacOS),
+            crate_dir
+                .join("target")
+                .join("aarch64-apple-darwin")
+                .join("release")
+                .join("libmy_plugin.a")
+        );
     }
 
     fn runtime_manifest_with_native_plugins(

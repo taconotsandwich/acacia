@@ -96,6 +96,7 @@ internal static class NativeLibraryResolver
         {
             PluginLibraryMap[name] = path;
         }
+        PluginError.ClearCachedGetter(name);
     }
 
     internal static void UnregisterPluginLibrary(string name)
@@ -104,6 +105,7 @@ internal static class NativeLibraryResolver
         {
             PluginLibraryMap.Remove(name);
         }
+        PluginError.ClearCachedGetter(name);
     }
 
     /// <summary>

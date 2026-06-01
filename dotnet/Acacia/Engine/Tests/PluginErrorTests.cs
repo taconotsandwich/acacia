@@ -62,6 +62,9 @@ public class PluginErrorTests
         string dylibPath = Path.Combine(fixtureDir, "target", "debug", DylibFileName(PluginName));
         Assert.True(File.Exists(dylibPath), $"expected plugin dylib at {dylibPath}");
 
+        NativeLibraryResolver.RegisterPluginLibrary(PluginName, Path.Combine(fixtureDir, "missing-plugin.dylib"));
+        Assert.Null(PluginError.GetLastError(PluginName));
+
         NativeLibraryResolver.RegisterPluginLibrary(PluginName, dylibPath);
         NativeLibraryResolver.EnsureInstalledFor(typeof(PluginErrorTests).Assembly);
 
@@ -70,6 +73,22 @@ public class PluginErrorTests
         // inline in this synchronous test body.
         Assert.Equal(-1, trigger_error());
         Assert.Equal("error-plugin failure: boom", PluginError.GetLastError(PluginName));
+    }
+
+    [Fact]
+    public void GetLastError_StaticMainRegistrationWithoutErrorExport_ReturnsNull()
+    {
+        const string StaticPluginName = "static_plugin_without_error_export";
+
+        NativeLibraryResolver.RegisterPluginLibrary(StaticPluginName, "@main");
+        try
+        {
+            Assert.Null(PluginError.GetLastError(StaticPluginName));
+        }
+        finally
+        {
+            NativeLibraryResolver.UnregisterPluginLibrary(StaticPluginName);
+        }
     }
 
     // Walks up from the test output directory until it finds the workspace

@@ -34,27 +34,23 @@ impl Resource for DylibWatcher {}
 ///
 /// Structurally identical to `acacia-scripting`'s `RegisterPluginLibraryFn` so
 /// the runtime can assign the scripting host's pointer directly without a cast.
-#[cfg(not(target_arch = "wasm32"))]
 pub type PluginRegisterFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
 
 /// C-ABI hook invoked when a native plugin library is unregistered.
 ///
 /// Arguments are `(name_ptr, name_len)` as a raw UTF-8 byte slice. Structurally
 /// identical to `acacia-scripting`'s `UnregisterPluginLibraryFn`.
-#[cfg(not(target_arch = "wasm32"))]
 pub type PluginUnregisterFn = unsafe extern "C" fn(*const u8, i32);
 
 /// Seam connecting native dylib (un)loading to the scripting host's DllImport
 /// resolver. `acacia-app` does not depend on `acacia-scripting`, so the hooks
 /// are stored as plain C-ABI function pointers. The runtime (which depends on
 /// both crates) wires the scripting host's pointers into this resource.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub struct PluginLibraryNotifier {
     pub register: Option<PluginRegisterFn>,
     pub unregister: Option<PluginUnregisterFn>,
 }
-#[cfg(not(target_arch = "wasm32"))]
 impl Resource for PluginLibraryNotifier {}
 
 /// The root engine object. Owns the World and Schedule, provides a builder
@@ -161,7 +157,6 @@ impl App {
     /// stops resolving symbols against it before the handle is closed.
     ///
     /// No-op (returns `Ok`) if no `DylibRegistry` resource is present.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn unload_native_plugin(&mut self, name: &str) -> Result<(), acacia_dylib::DylibError> {
         self.notify_plugin_unregistered(name);
         if self.world.get_resource::<DylibRegistry>().is_none() {
@@ -174,7 +169,6 @@ impl App {
     /// Notify the scripting host that a plugin library is now resolvable at
     /// `path`, passing the canonicalized absolute path so the C# DllImport
     /// resolver can locate it. No-op if no notifier/hook is registered.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn notify_plugin_registered(&self, name: &str, path: &Path) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
@@ -206,7 +200,6 @@ impl App {
     /// `NativeLibrary.GetMainProgramHandle()`, resolving the plugin's symbols
     /// straight out of the host process. No-op if no notifier/hook is
     /// registered.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn register_static_native_plugin(&self, name: &str) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
@@ -230,7 +223,6 @@ impl App {
 
     /// Notify the scripting host that a plugin library is no longer resolvable.
     /// No-op if no notifier/hook is registered.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn notify_plugin_unregistered(&self, name: &str) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
@@ -299,8 +291,6 @@ impl App {
     /// its collectible-ALC reload infrastructure (GameplayAssemblyLoader /
     /// ReloadBridge) by wiring the CoreCLR plugin notifier and triggering a full
     /// ALC reload here; left for when the editor runtime lands.
-    ///
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn process_lib_reloads(&mut self) {
         let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() else {
             return;
@@ -558,7 +548,6 @@ mod tests {
         assert_eq!(world.resource::<Counter>().value, 20);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     mod plugin_notifier {
         use std::path::Path;
         use std::sync::Mutex;
