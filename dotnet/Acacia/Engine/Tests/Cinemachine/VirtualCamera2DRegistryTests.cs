@@ -1,0 +1,92 @@
+using System.Collections.Generic;
+using System.Numerics;
+using Acacia.Engine;
+using Acacia.Engine.Cinemachine;
+using Xunit;
+
+namespace Acacia.Engine.Tests.Cinemachine;
+
+public class VirtualCamera2DRegistryTests
+{
+    private static VirtualCamera2D MakeVCam(ulong entityBits, int priority)
+    {
+        var entity = new Entity { Bits = entityBits };
+        return new VirtualCamera2D
+        {
+            Entity = new EntityRef(entity),
+            Transform2D = Transform2D.For(entity),
+            Priority = priority,
+        };
+    }
+
+    [Fact]
+    public void OnEnable_AddsToRegistry_OnDisable_Removes()
+    {
+        VirtualCamera2D.ClearRegistryForTests();
+        try
+        {
+            var v1 = MakeVCam(0x0000000100000001UL, 10);
+            var v2 = MakeVCam(0x0000000100000002UL, 20);
+
+            Assert.Empty(VirtualCamera2D.All);
+
+            v1.OnEnable();
+            v2.OnEnable();
+            Assert.Equal(2, VirtualCamera2D.All.Count);
+            Assert.Contains(v1, VirtualCamera2D.All);
+            Assert.Contains(v2, VirtualCamera2D.All);
+
+            v1.OnEnable();
+            Assert.Equal(2, VirtualCamera2D.All.Count);
+
+            v1.OnDisable();
+            Assert.Single(VirtualCamera2D.All);
+            Assert.DoesNotContain(v1, VirtualCamera2D.All);
+
+            v2.OnDisable();
+            Assert.Empty(VirtualCamera2D.All);
+        }
+        finally
+        {
+            VirtualCamera2D.ClearRegistryForTests();
+        }
+    }
+
+    [Fact]
+    public void EntityIndex_DerivesFromEntityBits_AndBreaksPriorityTie()
+    {
+        VirtualCamera2D.ClearRegistryForTests();
+        try
+        {
+            var high = MakeVCam(5UL, 10);
+            var low = MakeVCam(2UL, 10);
+            high.OnEnable();
+            low.OnEnable();
+
+            var brain = new CameraBrain2D { DefaultBlendDuration = 0f };
+            var candidates = new List<CameraBrain2D.Candidate>();
+            foreach (var v in VirtualCamera2D.All)
+            {
+                candidates.Add(new CameraBrain2D.Candidate(
+                    v.Priority,
+                    v.EntityIndex,
+                    new CameraState2D
+                    {
+                        Position = new Vector2(v.EntityIndex, 0),
+                        Rotation = 0f,
+                        Zoom = 1f,
+                        Background = new Vector4(0f, 0f, 0f, 1f),
+                    }));
+            }
+
+            CameraState2D output = brain.Resolve(candidates, 0.016f);
+
+            Assert.Equal(low.EntityIndex, brain.ActiveVCam);
+            Assert.Equal(low.EntityIndex, (ulong)output.Position.X);
+        }
+        finally
+        {
+            VirtualCamera2D.ClearRegistryForTests();
+        }
+    }
+}

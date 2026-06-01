@@ -1,0 +1,85 @@
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace Acacia.Engine.Cinemachine;
+
+/// <summary>
+/// A lightweight 2D virtual camera that declares a target pose and lens without
+/// owning the actual Camera2D component.
+/// </summary>
+public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisable
+{
+    private static readonly List<VirtualCamera2D> s_all = new();
+    private static readonly object s_lock = new();
+
+    /// <summary>Tag used by blend-table matching in later slices.</summary>
+    public string Tag = string.Empty;
+
+    /// <summary>Higher priority wins. Ties break by lowest entity index.</summary>
+    public int Priority;
+
+    /// <summary>Orthographic zoom factor. Larger values zoom in.</summary>
+    public float Zoom = 1f;
+
+    /// <summary>2D camera background color.</summary>
+    public Vector4 Background = new(0f, 0f, 0f, 1f);
+
+    /// <summary>All currently enabled 2D virtual cameras.</summary>
+    public static IReadOnlyList<VirtualCamera2D> All => s_all;
+
+    /// <summary>A stable per-entity sort key used to break priority ties.</summary>
+    public ulong EntityIndex => Entity.Inner.Bits;
+
+    /// <inheritdoc/>
+    public void OnEnable()
+    {
+        lock (s_lock)
+        {
+            if (!s_all.Contains(this))
+                s_all.Add(this);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void OnDisable()
+    {
+        lock (s_lock)
+        {
+            s_all.Remove(this);
+        }
+    }
+
+    /// <summary>Compute this VCam's current 2D camera state.</summary>
+    public CameraState2D Evaluate(float dt)
+    {
+        Vector2 position = Vector2.Zero;
+        float rotation = 0f;
+
+        if (Transform2D is not null)
+        {
+            position = Transform2D.WorldPosition;
+            rotation = Transform2D.WorldRotation;
+        }
+
+        return new CameraState2D
+        {
+            Position = position,
+            Rotation = rotation,
+            Zoom = Zoom,
+            Background = Background,
+            PositionDamping = Vector2.Zero,
+            RotationDamping = 0f,
+            RawPosition = position,
+            RawRotation = rotation,
+        };
+    }
+
+    /// <summary>Test-only hook to clear the process-wide registry.</summary>
+    internal static void ClearRegistryForTests()
+    {
+        lock (s_lock)
+        {
+            s_all.Clear();
+        }
+    }
+}

@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using System.Numerics;
+using Acacia.Engine.Tweening;
+
+namespace Acacia.Engine.Cinemachine;
+
+/// <summary>
+/// Resolves enabled <see cref="VirtualCamera2D"/> instances and writes the blended
+/// output to the Camera2D on this brain's entity.
+/// </summary>
+public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
+{
+    /// <summary>A single 2D resolution input.</summary>
+    public readonly struct Candidate
+    {
+        public Candidate(int priority, ulong entityIndex, CameraState2D state)
+        {
+            Priority = priority;
+            EntityIndex = entityIndex;
+            State = state;
+        }
+
+        /// <summary>Higher wins.</summary>
+        public int Priority { get; }
+
+        /// <summary>Lower wins on priority ties.</summary>
+        public ulong EntityIndex { get; }
+
+        /// <summary>The candidate VCam's evaluated camera state.</summary>
+        public CameraState2D State { get; }
+    }
+
+    /// <summary>Default blend duration, in seconds.</summary>
+    public float DefaultBlendDuration = 2f;
+
+    /// <summary>Default easing curve applied to blends.</summary>
+    public Ease DefaultBlendEase = Ease.InOutQuad;
+
+    private readonly BlendStateMachine2D _blend = new();
+    private ulong _activeEntityIndex;
+    private bool _hasActive;
+
+    /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
+    public ulong ActiveVCam => _hasActive ? _activeEntityIndex : 0UL;
+
+    /// <summary>True while the brain is blending between two VCams.</summary>
+    public bool IsBlending => _blend.IsBlending;
+
+    /// <summary>Normalized blend progress in [0, 1]; 1 when settled.</summary>
+    public float BlendProgress => _blend.Progress;
+
+    /// <summary>The most recently resolved output state.</summary>
+    public CameraState2D OutputState => _blend.Output;
+
+    /// <summary>Resolve and blend the winning 2D candidate.</summary>
+    public CameraState2D Resolve(IReadOnlyList<Candidate> candidates, float dt)
+    {
+        if (candidates is null || candidates.Count == 0)
+        {
+            _hasActive = false;
+            return _blend.Advance(dt);
+        }
+
+        Candidate winner = candidates[0];
+        for (int i = 1; i < candidates.Count; i++)
+        {
+            Candidate c = candidates[i];
+            if (c.Priority > winner.Priority ||
+                (c.Priority == winner.Priority && c.EntityIndex < winner.EntityIndex))
+            {
+                winner = c;
+            }
+        }
+
+        _activeEntityIndex = winner.EntityIndex;
+        _hasActive = true;
+
+        _blend.SetTarget(winner.State, DefaultBlendDuration, DefaultBlendEase);
+        return _blend.Advance(dt);
+    }
+
+    /// <summary>Gather enabled 2D VCams, resolve, and write this entity's Camera2D.</summary>
+    public void LateUpdate()
+    {
+        float dt = Time.DeltaTime;
+
+        IReadOnlyList<VirtualCamera2D> vcams = VirtualCamera2D.All;
+        if (vcams.Count == 0)
+            return;
+
+        var candidates = new List<Candidate>(vcams.Count);
+        for (int i = 0; i < vcams.Count; i++)
+        {
+            VirtualCamera2D vcam = vcams[i];
+            if (!vcam.Enabled)
+                continue;
+            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate(dt)));
+        }
+
+        if (candidates.Count == 0)
+            return;
+
+        CameraState2D output = Resolve(candidates, dt);
+        WriteToCamera(output);
+    }
+
+    private void WriteToCamera(in CameraState2D state)
+    {
+        if (TryGet<Camera2D>(out var camera) && camera is not null)
+        {
+            Transform2D.SetWorldTransform(state.Position, state.Rotation, Vector2.One);
+            camera.Zoom = state.Zoom;
+            camera.Background = state.Background;
+        }
+    }
+}

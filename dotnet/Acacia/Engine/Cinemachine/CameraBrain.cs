@@ -141,7 +141,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     {
         if (cameraEntity.Node?.TryGet<Camera>(out var camera) == true && camera is not null)
         {
-            camera.Transform3D.SetLocalTransform(state.Position, state.Rotation, Vector3.One);
+            camera.Transform3D.SetWorldPose(new NodePose(state.Position, state.Rotation, Vector3.One));
 
             // CameraState.FieldOfView is in degrees; the Camera component's Fov is in
             // radians.

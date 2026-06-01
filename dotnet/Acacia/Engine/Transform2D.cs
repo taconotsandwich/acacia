@@ -59,7 +59,7 @@ public sealed class Transform2D : Component2D
         }
     }
 
-    /// <summary>Get this node's world-space 2D position.</summary>
+    /// <summary>Get or set this node's world-space 2D position.</summary>
     public Vector2 WorldPosition
     {
         get
@@ -71,6 +71,17 @@ public sealed class Transform2D : Component2D
                 NativeMethods.acacia_entity_get_global_position_2d(_entity, (IntPtr)(&v));
                 return new Vector2(v.X, v.Y);
             }
+        }
+        set
+        {
+            EnsureAlive();
+            if (TryGetParentWorldTransform(out var parentPosition, out var parentRotation, out var parentScale))
+            {
+                var unrotated = Rotate(value - parentPosition, -parentRotation);
+                LocalPosition = Divide(unrotated, parentScale);
+                return;
+            }
+            LocalPosition = value;
         }
     }
 
@@ -97,7 +108,7 @@ public sealed class Transform2D : Component2D
         }
     }
 
-    /// <summary>Get this node's world-space rotation in radians.</summary>
+    /// <summary>Get or set this node's world-space rotation in radians.</summary>
     public float WorldRotation
     {
         get
@@ -109,6 +120,16 @@ public sealed class Transform2D : Component2D
                 NativeMethods.acacia_entity_get_global_rotation_2d(_entity, (IntPtr)(&value));
                 return value;
             }
+        }
+        set
+        {
+            EnsureAlive();
+            if (TryGetParentWorldTransform(out _, out var parentRotation, out _))
+            {
+                LocalRotation = value - parentRotation;
+                return;
+            }
+            LocalRotation = value;
         }
     }
 
@@ -127,13 +148,23 @@ public sealed class Transform2D : Component2D
         }
     }
 
-    /// <summary>Get this node's world-space scale.</summary>
+    /// <summary>Get or set this node's world-space scale.</summary>
     public Vector2 WorldScale
     {
         get
         {
             var (_, _, scale) = GetWorldTransform();
             return scale;
+        }
+        set
+        {
+            EnsureAlive();
+            if (TryGetParentWorldTransform(out _, out _, out var parentScale))
+            {
+                LocalScale = Divide(value, parentScale);
+                return;
+            }
+            LocalScale = value;
         }
     }
 
@@ -160,6 +191,22 @@ public sealed class Transform2D : Component2D
         }
     }
 
+    /// <summary>Set this node's full world-space 2D transform.</summary>
+    public void SetWorldTransform(Vector2 position, float rotation, Vector2 scale)
+    {
+        EnsureAlive();
+        if (TryGetParentWorldTransform(out var parentPosition, out var parentRotation, out var parentScale))
+        {
+            var localPosition = Divide(Rotate(position - parentPosition, -parentRotation), parentScale);
+            var localRotation = rotation - parentRotation;
+            var localScale = Divide(scale, parentScale);
+            SetLocalTransform(localPosition, localRotation, localScale);
+            return;
+        }
+
+        SetLocalTransform(position, rotation, scale);
+    }
+
     /// <summary>Get this node's full world-space 2D transform.</summary>
     public (Vector2 Position, float Rotation, Vector2 Scale) GetWorldTransform()
     {
@@ -169,6 +216,29 @@ public sealed class Transform2D : Component2D
             FfiTransform2D t;
             NativeMethods.acacia_entity_get_global_transform_2d(_entity, (IntPtr)(&t));
             return FromFfiTransform(t);
+        }
+    }
+
+    private bool TryGetParentWorldTransform(
+        out Vector2 position,
+        out float rotation,
+        out Vector2 scale)
+    {
+        var parent = NativeMethods.acacia_entity_get_parent(_entity);
+        if (parent.Bits == 0)
+        {
+            position = default;
+            rotation = 0f;
+            scale = Vector2.One;
+            return false;
+        }
+
+        unsafe
+        {
+            FfiTransform2D t;
+            NativeMethods.acacia_entity_get_global_transform_2d(parent, (IntPtr)(&t));
+            (position, rotation, scale) = FromFfiTransform(t);
+            return true;
         }
     }
 
@@ -191,5 +261,21 @@ public sealed class Transform2D : Component2D
             Rotation = rotation,
             Scale = new Vec2 { X = scale.X, Y = scale.Y }
         };
+    }
+
+    private static Vector2 Divide(Vector2 value, Vector2 divisor)
+    {
+        return new Vector2(
+            divisor.X == 0f ? 0f : value.X / divisor.X,
+            divisor.Y == 0f ? 0f : value.Y / divisor.Y);
+    }
+
+    private static Vector2 Rotate(Vector2 value, float radians)
+    {
+        float sin = MathF.Sin(radians);
+        float cos = MathF.Cos(radians);
+        return new Vector2(
+            value.X * cos - value.Y * sin,
+            value.X * sin + value.Y * cos);
     }
 }

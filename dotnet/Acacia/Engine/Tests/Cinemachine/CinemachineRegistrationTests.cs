@@ -65,10 +65,32 @@ public class CinemachineRegistrationTests
     }
 
     [Fact]
+    public void CameraBrain2D_IsRegisteredScriptType()
+    {
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain2D>(out ulong typeId));
+        Assert.NotEqual(0UL, typeId);
+    }
+
+    [Fact]
+    public void VirtualCamera2D_IsRegisteredScriptType()
+    {
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera2D>(out ulong typeId));
+        Assert.NotEqual(0UL, typeId);
+    }
+
+    [Fact]
     public void CameraBrain_And_VirtualCamera_HaveDistinctTypeIds()
     {
         Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain>(out ulong brainId));
         Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera>(out ulong vcamId));
+        Assert.NotEqual(brainId, vcamId);
+    }
+
+    [Fact]
+    public void CameraBrain2D_And_VirtualCamera2D_HaveDistinctTypeIds()
+    {
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain2D>(out ulong brainId));
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera2D>(out ulong vcamId));
         Assert.NotEqual(brainId, vcamId);
     }
 }

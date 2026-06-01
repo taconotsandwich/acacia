@@ -74,4 +74,28 @@ public sealed partial class Camera2D : Component2D
             }
         }
     }
+
+    /// <summary>Priority used by the 2D renderer when selecting the active camera.</summary>
+    public int Priority
+    {
+        get
+        {
+            unsafe
+            {
+                FfiCamera2D data;
+                NativeMethods.acacia_camera_2d_get(Entity.Inner, (nint)(&data));
+                return data.Priority;
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                FfiCamera2D data;
+                NativeMethods.acacia_camera_2d_get(Entity.Inner, (nint)(&data));
+                data.Priority = value;
+                NativeMethods.acacia_camera_2d_set(Entity.Inner, (nint)(&data));
+            }
+        }
+    }
 }
