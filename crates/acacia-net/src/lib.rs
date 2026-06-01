@@ -14,10 +14,11 @@
 //!
 //! Six modules compose together via [`AllPlugins`]. The integration story:
 //!
-//! 1. **Schedule ordering**: plugin-add order determines exclusive-system
-//!    insertion order (the ECS does not yet honor named-set ordering for
-//!    exclusive systems — see TODO below). [`AllPlugins`] adds plugins in
-//!    the canonical order so the spec-required pipeline holds.
+//! 1. **Schedule ordering**: every module installs its exclusive systems in
+//!    named sets (`net_validate`, `net_interest`, `net_sync`, etc.) and
+//!    declares the required `configure_set_order` edges. [`AllPlugins`] still
+//!    provides the canonical module group, but correctness no longer depends
+//!    on plugin-add order inside a phase.
 //!
 //! 2. **`NetInbox<ReplicationMessage>` dual-consumer** (Tier-1.1):
 //!    `replication::systems::net_apply_client` is the canonical drainer.
@@ -43,13 +44,7 @@
 //!       the departed connection.
 //!     - Interpolation resets `RenderClock` on any disconnect.
 //!
-//! # Plugin add order
-//!
-//! TODO(acacia-ecs): exclusive systems do not currently honor named-set
-//! ordering edges (see `acacia-ecs/src/schedule/executor.rs:178-193`,
-//! `:285-287`, `:300-313`). All real module work runs in exclusive
-//! systems, so `configure_set_order` is a no-op for them today. Until
-//! that ECS limitation is fixed, the **plugin add order is load-bearing**.
+//! # Plugin group order
 //!
 //! Canonical order:
 //!
@@ -64,12 +59,10 @@
 //! 8. PredictionReplicationBridge<S> (optional, generic — after PredictionPlugin)
 //! ```
 //!
-//! In each `LateUpdate`, exclusive systems then run in this order:
+//! In each `LateUpdate`, set ordering makes exclusive systems run in this order:
 //! `net_validate -> net_interest -> net_sync -> net_flush`, which is the
 //! ordering the spec requires. In each `Update`:
-//! `net_apply_client -> net_interp_ingest -> net_interp_apply -> reconcile`.
-//! The named-set markers register the same ordering for the day exclusive
-//! systems start honoring it.
+//! `net_apply_client -> net_interp_ingest -> net_interp_apply`.
 
 #![allow(clippy::result_large_err)]
 
@@ -80,8 +73,7 @@ pub mod core;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 
-// W4-W5 game-layer modules. The Cargo features exist; the directories ship as
-// placeholder `mod.rs` files so the spec layout is realised on disk.
+// Game-layer modules.
 #[cfg(feature = "authority")]
 pub mod authority;
 #[cfg(feature = "interest")]
@@ -209,9 +201,8 @@ pub use crate::prediction::{
 /// });
 /// ```
 ///
-/// TODO(acacia-ecs): once exclusive systems honor named-set ordering,
-/// this group becomes a convenience rather than a correctness
-/// requirement.
+/// Exclusive systems honor the named set ordering declared by each module, so
+/// this group is a convenience wrapper for the canonical full stack.
 pub struct AllPlugins {
     pub net: NetPlugin,
     #[cfg(feature = "authority")]

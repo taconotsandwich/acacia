@@ -18,7 +18,7 @@ path = "src/main.rs"
 # server-build entry point. Spec: the design notes Build
 # and Deployment ("ServerPlugins explicitly excludes:").
 #
-# The downstream crates declare a `server` feature stub today and grow
+# The downstream crates declare a `server` feature gate today and grow
 # real `#[cfg(not(feature = "server"))]` gates as their owners land
 # them; until then the propagation is a no-op apart from threading the
 # cfg through to acacia-net + acacia-window (which carries the

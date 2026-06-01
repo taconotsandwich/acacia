@@ -244,14 +244,14 @@ mod tests {
         let toml_str = r#"
             [[managed_components]]
             id = 19
-            name = "Rigidbody"
-            csharp_type = "Rigidbody"
-            rust_probe = "world.get_component::<acacia_physics::Rigidbody>(entity).is_some()"
+            name = "Rigidbody3D"
+            csharp_type = "Rigidbody3D"
+            rust_probe = "world.get_component::<acacia_physics::Rigidbody3D>(entity).is_some()"
         "#;
         let file: ApiFile = toml::from_str(toml_str).unwrap();
         assert_eq!(file.managed_components.len(), 1);
         assert_eq!(file.managed_components[0].id, 19);
-        assert_eq!(file.managed_components[0].name, "Rigidbody");
+        assert_eq!(file.managed_components[0].name, "Rigidbody3D");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! `SpritePlugin` registers the 2D foundation + the renderer components:
-//! transforms, Camera2D, sort markers, SpriteRenderer, AnimatedSpritePlayer,
+//! transforms, Camera2D, sort markers, SpriteRenderer2D, AnimatedSpritePlayer,
 //! ParallaxOffset, the animator/parallax systems, the importer-emitted asset
 //! loaders, and all `.node` descriptors.
 //!
@@ -20,7 +20,7 @@ use crate::camera2d_serde::register_camera2d_descriptor;
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::{SpriteAnimationLoader, SpriteLoader, TextureAtlasLoader};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
-use crate::renderer::SpriteRenderer;
+use crate::renderer::SpriteRenderer2D;
 use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
 use crate::sort_serde::{
     register_isometric_sort_descriptor, register_parallax_layer_descriptor,
@@ -47,7 +47,7 @@ impl Plugin for SpritePlugin {
         app.world
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
-            .register_component::<SpriteRenderer>("SpriteRenderer2D");
+            .register_component::<SpriteRenderer2D>("SpriteRenderer2D");
         app.world
             .register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
 
@@ -113,8 +113,8 @@ impl Plugin for SpritePlugin {
             world.propagate_transforms_2d();
         });
 
-        // Camera2D → Camera projection sync (data flow only; the 3D renderer
-        // consumes the resulting Camera component as normal).
+        // Camera2D → Camera3D projection sync (data flow only; the 3D renderer
+        // consumes the resulting Camera3D component as normal).
         app.add_exclusive_system(Phase::PreRender, sync_camera2d_projection_system);
 
         // Light2D viewport prep: computes the active camera's world-space AABB

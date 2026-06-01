@@ -14,8 +14,8 @@ public sealed class SpriteRenderer2D : Renderer2D
     /// <summary>Horizontal flip.</summary>
     public bool FlipX
     {
-        get => NativeMethods.acacia_sprite_renderer_get_flip_x(Entity.Inner) != 0;
-        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_x(
+        get => NativeMethods.acacia_sprite_renderer2d_get_flip_x(Entity.Inner) != 0;
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_flip_x(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
     }
@@ -23,8 +23,8 @@ public sealed class SpriteRenderer2D : Renderer2D
     /// <summary>Vertical flip.</summary>
     public bool FlipY
     {
-        get => NativeMethods.acacia_sprite_renderer_get_flip_y(Entity.Inner) != 0;
-        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_y(
+        get => NativeMethods.acacia_sprite_renderer2d_get_flip_y(Entity.Inner) != 0;
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_flip_y(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
     }
@@ -32,8 +32,8 @@ public sealed class SpriteRenderer2D : Renderer2D
     /// <summary>Sorting order within the same layer.</summary>
     public int SortingOrder
     {
-        get => NativeMethods.acacia_sprite_renderer_get_sorting_order(Entity.Inner);
-        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sorting_order(
+        get => NativeMethods.acacia_sprite_renderer2d_get_sorting_order(Entity.Inner);
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_sorting_order(
             Entity.Inner,
             value));
     }
@@ -51,7 +51,7 @@ public sealed class SpriteRenderer2D : Renderer2D
         get
         {
             byte* idBytes = stackalloc byte[16];
-            StatusCode status = NativeMethods.acacia_sprite_renderer_get_sprite(
+            StatusCode status = NativeMethods.acacia_sprite_renderer2d_get_sprite(
                 Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
             return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(idBytes)));
@@ -60,7 +60,7 @@ public sealed class SpriteRenderer2D : Renderer2D
         {
             byte* idBytes = stackalloc byte[16];
             UuidConvert.ToBigEndian(value.Id.Value, idBytes);
-            StatusCode status = NativeMethods.acacia_sprite_renderer_set_sprite(
+            StatusCode status = NativeMethods.acacia_sprite_renderer2d_set_sprite(
                 Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
         }

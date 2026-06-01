@@ -4,7 +4,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Layers;
 use acacia_loader::{AssetServer, HandleState};
 
-use crate::camera::Camera;
+use crate::camera::Camera3D;
 use crate::components::MeshFilter;
 use crate::visibility::{bounding_sphere, VisibilityBitset};
 
@@ -51,7 +51,7 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 /// each renderable entity's bounding sphere against the frustum. Results are
 /// written to the `VisibilityBitset` resource -- one bit per entity index.
 pub fn frustum_cull_system(
-    cameras: Query<'_, (&Camera, &GlobalTransform3D)>,
+    cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
     renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&Layers>)>,
     mut visibility: ResMut<VisibilityBitset>,
 ) {
@@ -87,12 +87,12 @@ mod tests {
     use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
     use glam::{Quat, Vec3};
 
-    use crate::camera::{Camera, Projection};
+    use crate::camera::{Camera3D, Projection};
     use crate::systems::sync_mesh_handle;
     use crate::visibility::{bounding_sphere, VisibilityBitset};
 
-    fn make_camera() -> Camera {
-        Camera {
+    fn make_camera() -> Camera3D {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn disabled_camera_not_selected() {
-        let camera = Camera {
+        let camera = Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
@@ -253,12 +253,12 @@ mod tests {
 
     #[test]
     fn highest_priority_camera_selected() {
-        let cam_low = Camera {
+        let cam_low = Camera3D {
             priority: 0,
             enabled: true,
             ..make_camera()
         };
-        let cam_high = Camera {
+        let cam_high = Camera3D {
             priority: 10,
             enabled: true,
             ..make_camera()
@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn culling_mask_rejects_non_intersecting_layers() {
-        let camera = Camera {
+        let camera = Camera3D {
             culling_mask: 0b0010,
             ..make_camera()
         };

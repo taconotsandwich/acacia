@@ -89,7 +89,7 @@ where
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_point_count(
+pub extern "C" fn acacia_line_renderer3d_set_point_count(
     entity: FfiEntity,
     count: i32,
 ) -> StatusCode {
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_line_renderer_set_point_count(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_position(
+pub extern "C" fn acacia_line_renderer3d_set_position(
     entity: FfiEntity,
     index: i32,
     x: f32,
@@ -190,7 +190,7 @@ pub extern "C" fn acacia_line_renderer_set_position(
 ///
 /// `out_x`, `out_y`, `out_z` must each point to valid writable `f32`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_line_renderer_get_position(
+pub unsafe extern "C" fn acacia_line_renderer3d_get_position(
     entity: FfiEntity,
     index: i32,
     out_x: *mut f32,
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn acacia_line_renderer_get_position(
 ///
 /// `ptr` must point to a contiguous array of at least `count * 3` floats.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_line_renderer_set_positions(
+pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
     entity: FfiEntity,
     ptr: *const f32,
     count: i32,
@@ -312,7 +312,7 @@ pub unsafe extern "C" fn acacia_line_renderer_set_positions(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_start_width(
+pub extern "C" fn acacia_line_renderer3d_set_start_width(
     entity: FfiEntity,
     width: f32,
 ) -> StatusCode {
@@ -324,7 +324,10 @@ pub extern "C" fn acacia_line_renderer_set_start_width(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer3d_set_end_width(
+    entity: FfiEntity,
+    width: f32,
+) -> StatusCode {
     with_line_renderer_mut(entity, move |lr| {
         lr.end_width = width;
         lr.dirty = true;
@@ -333,7 +336,7 @@ pub extern "C" fn acacia_line_renderer_set_end_width(entity: FfiEntity, width: f
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_start_color(
+pub extern "C" fn acacia_line_renderer3d_set_start_color(
     entity: FfiEntity,
     r: f32,
     g: f32,
@@ -348,7 +351,7 @@ pub extern "C" fn acacia_line_renderer_set_start_color(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_end_color(
+pub extern "C" fn acacia_line_renderer3d_set_end_color(
     entity: FfiEntity,
     r: f32,
     g: f32,
@@ -363,7 +366,7 @@ pub extern "C" fn acacia_line_renderer_set_end_color(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_corner_vertices(
+pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(
     entity: FfiEntity,
     count: i32,
 ) -> StatusCode {
@@ -375,7 +378,7 @@ pub extern "C" fn acacia_line_renderer_set_corner_vertices(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_end_cap_vertices(
+pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(
     entity: FfiEntity,
     count: i32,
 ) -> StatusCode {
@@ -387,7 +390,7 @@ pub extern "C" fn acacia_line_renderer_set_end_cap_vertices(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_use_world_space(
+pub extern "C" fn acacia_line_renderer3d_set_use_world_space(
     entity: FfiEntity,
     use_world: u8,
 ) -> StatusCode {
@@ -399,7 +402,7 @@ pub extern "C" fn acacia_line_renderer_set_use_world_space(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_alignment(
+pub extern "C" fn acacia_line_renderer3d_set_alignment(
     entity: FfiEntity,
     alignment: i32,
 ) -> StatusCode {
@@ -415,7 +418,7 @@ pub extern "C" fn acacia_line_renderer_set_alignment(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_line_renderer_set_texture_mode(
+pub extern "C" fn acacia_line_renderer3d_set_texture_mode(
     entity: FfiEntity,
     mode: i32,
 ) -> StatusCode {
@@ -468,17 +471,17 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_line(&mut world);
 
-        let status = acacia_line_renderer_set_point_count(entity, 3);
+        let status = acacia_line_renderer3d_set_point_count(entity, 3);
         assert_eq!(status, StatusCode::Ok);
 
-        let status = acacia_line_renderer_set_position(entity, 1, 5.0, 6.0, 7.0);
+        let status = acacia_line_renderer3d_set_position(entity, 1, 5.0, 6.0, 7.0);
         assert_eq!(status, StatusCode::Ok);
 
         let mut x = 0.0f32;
         let mut y = 0.0f32;
         let mut z = 0.0f32;
         let status =
-            unsafe { acacia_line_renderer_get_position(entity, 1, &mut x, &mut y, &mut z) };
+            unsafe { acacia_line_renderer3d_get_position(entity, 1, &mut x, &mut y, &mut z) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(x, 5.0);
         assert_eq!(y, 6.0);
@@ -492,8 +495,8 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_line(&mut world);
 
-        acacia_line_renderer_set_point_count(entity, 2);
-        let status = acacia_line_renderer_set_position(entity, 5, 1.0, 2.0, 3.0);
+        acacia_line_renderer3d_set_point_count(entity, 2);
+        let status = acacia_line_renderer3d_set_position(entity, 5, 1.0, 2.0, 3.0);
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -505,14 +508,14 @@ mod tests {
         let entity = create_entity_with_line(&mut world);
 
         let data: [f32; 9] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
-        let status = unsafe { acacia_line_renderer_set_positions(entity, data.as_ptr(), 3) };
+        let status = unsafe { acacia_line_renderer3d_set_positions(entity, data.as_ptr(), 3) };
         assert_eq!(status, StatusCode::Ok);
 
         let mut x = 0.0f32;
         let mut y = 0.0f32;
         let mut z = 0.0f32;
         let status =
-            unsafe { acacia_line_renderer_get_position(entity, 2, &mut x, &mut y, &mut z) };
+            unsafe { acacia_line_renderer3d_get_position(entity, 2, &mut x, &mut y, &mut z) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(x, 7.0);
         assert_eq!(y, 8.0);
@@ -532,11 +535,11 @@ mod tests {
         begin_script_overlay();
 
         assert_eq!(
-            acacia_line_renderer_set_point_count(entity, 2),
+            acacia_line_renderer3d_set_point_count(entity, 2),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_line_renderer_set_position(entity, 1, 4.0, 5.0, 6.0),
+            acacia_line_renderer3d_set_position(entity, 1, 4.0, 5.0, 6.0),
             StatusCode::Ok
         );
 
@@ -544,7 +547,7 @@ mod tests {
         let mut y = 0.0;
         let mut z = 0.0;
         assert_eq!(
-            unsafe { acacia_line_renderer_get_position(entity, 1, &mut x, &mut y, &mut z) },
+            unsafe { acacia_line_renderer3d_get_position(entity, 1, &mut x, &mut y, &mut z) },
             StatusCode::Ok
         );
         assert_eq!(x, 4.0);
@@ -575,19 +578,19 @@ mod tests {
         let entity = create_entity_with_line(&mut world);
 
         assert_eq!(
-            acacia_line_renderer_set_start_width(entity, 0.5),
+            acacia_line_renderer3d_set_start_width(entity, 0.5),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_line_renderer_set_end_width(entity, 0.1),
+            acacia_line_renderer3d_set_end_width(entity, 0.1),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_line_renderer_set_start_color(entity, 1.0, 0.0, 0.0, 1.0),
+            acacia_line_renderer3d_set_start_color(entity, 1.0, 0.0, 0.0, 1.0),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_line_renderer_set_end_color(entity, 0.0, 0.0, 1.0, 0.5),
+            acacia_line_renderer3d_set_end_color(entity, 0.0, 0.0, 1.0, 0.5),
             StatusCode::Ok
         );
 
@@ -600,7 +603,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_entity_create();
 
-        let status = acacia_line_renderer_set_start_width(entity, 1.0);
+        let status = acacia_line_renderer3d_set_start_width(entity, 1.0);
         assert_eq!(status, StatusCode::ComponentNotFound);
 
         clear_world_ptr();
@@ -613,7 +616,7 @@ mod tests {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = acacia_line_renderer_set_start_width(entity, 1.0);
+        let status = acacia_line_renderer3d_set_start_width(entity, 1.0);
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -624,7 +627,7 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_line(&mut world);
 
-        let status = acacia_line_renderer_set_alignment(entity, 99);
+        let status = acacia_line_renderer3d_set_alignment(entity, 99);
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -635,7 +638,7 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_line(&mut world);
 
-        let status = acacia_line_renderer_set_texture_mode(entity, 99);
+        let status = acacia_line_renderer3d_set_texture_mode(entity, 99);
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();

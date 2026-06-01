@@ -5,7 +5,7 @@
 //! [ layer:8 | translucency:1 | order_biased:16 | atlas_index:24 | tag:15 ]
 //! ```
 //!
-//! - `layer`         — `SpriteRenderer.sort_layer` (0..=255).
+//! - `layer`         — `SpriteRenderer2D.sort_layer` (0..=255).
 //! - `translucency`  — `1` for translucent, `0` for opaque / alpha-tested.
 //!                     Translucents sort after opaques within a layer (MSB-first).
 //! - `order_biased`  — `i16` order biased into `u16`: `i16::MIN → 0`, `0 → 0x8000`,

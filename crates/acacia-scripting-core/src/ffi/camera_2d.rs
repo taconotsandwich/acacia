@@ -130,7 +130,7 @@ pub(crate) fn write_camera_2d(
 ///
 /// `out` must point to a valid, writable `FfiCamera2D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_camera_2d_get(
+pub unsafe extern "C" fn acacia_camera2d_get(
     entity: FfiEntity,
     out: *mut FfiCamera2D,
 ) -> StatusCode {
@@ -166,7 +166,7 @@ pub unsafe extern "C" fn acacia_camera_2d_get(
         // own pending whole-camera write so it observes its own writes within
         // the same callback. The setter records a whole-component write, so the
         // overlay (when present) fully replaces the live read. Mirrors the 3D
-        // `acacia_camera_get`.
+        // `acacia_camera3d_get`.
         let ffi_cam = if crate::script_commands::is_deferred() {
             crate::script_commands::overlay_get_camera_2d(e)
                 .map(ffi_from_pending)
@@ -191,7 +191,7 @@ pub unsafe extern "C" fn acacia_camera_2d_get(
 ///
 /// `data` must point to a valid, readable `FfiCamera2D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_camera_2d_set(
+pub unsafe extern "C" fn acacia_camera2d_set(
     entity: FfiEntity,
     data: *const FfiCamera2D,
 ) -> StatusCode {
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn acacia_camera_2d_set(
     // component write into this script's overlay (read-your-writes), and enqueue
     // a CoreCommand applied at the phase boundary. The live component is left
     // untouched until flush so other scripts see the start-of-phase snapshot.
-    // Mirrors the 3D `acacia_camera_set` deferral.
+    // Mirrors the 3D `acacia_camera3d_set` deferral.
     if crate::script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -283,7 +283,7 @@ pub unsafe extern "C" fn acacia_camera_2d_set(
 ///
 /// `screen_point` and `out` must be valid non-null pointers.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_camera_2d_screen_to_world(
+pub unsafe extern "C" fn acacia_camera2d_screen_to_world(
     _entity: FfiEntity,
     _screen_point: *const FfiVec2,
     _out: *mut FfiVec2,
@@ -294,13 +294,13 @@ pub unsafe extern "C" fn acacia_camera_2d_screen_to_world(
 
 /// Convert a world-space point into screen-space pixels.
 ///
-/// Foundation-only: returns `Unsupported`. See `acacia_camera_2d_screen_to_world`.
+/// Foundation-only: returns `Unsupported`. See `acacia_camera2d_screen_to_world`.
 ///
 /// # Safety
 ///
 /// `world_point` and `out` must be valid non-null pointers.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_camera_2d_world_to_screen(
+pub unsafe extern "C" fn acacia_camera2d_world_to_screen(
     _entity: FfiEntity,
     _world_point: *const FfiVec2,
     _out: *mut FfiVec2,
@@ -375,13 +375,13 @@ mod tests {
             background_color_a: f32::NAN,
             priority: -1,
         };
-        let status = unsafe { acacia_camera_2d_get(entity, &mut out) };
+        let status = unsafe { acacia_camera2d_get(entity, &mut out) };
         assert_eq!(status, StatusCode::Ok);
         out
     }
 
     fn set_cam(entity: FfiEntity, cam: FfiCamera2D) -> StatusCode {
-        unsafe { acacia_camera_2d_set(entity, &cam) }
+        unsafe { acacia_camera2d_set(entity, &cam) }
     }
 
     fn live_camera(world: &World, entity: FfiEntity) -> TestCamera2D {
@@ -390,8 +390,8 @@ mod tests {
             .unwrap()
     }
 
-    /// Read-your-writes: in deferred mode, `acacia_camera_2d_set` then
-    /// `acacia_camera_2d_get` returns the freshly written value within the same
+    /// Read-your-writes: in deferred mode, `acacia_camera2d_set` then
+    /// `acacia_camera2d_get` returns the freshly written value within the same
     /// overlay scope, while the live world stays untouched.
     #[test]
     fn deferred_read_your_writes_camera_2d() {

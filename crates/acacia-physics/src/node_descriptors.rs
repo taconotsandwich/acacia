@@ -1,7 +1,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{CharacterController, Collider, ColliderProps, Rigidbody};
+use crate::components::{CharacterController3D, Collider, ColliderProps, Rigidbody3D};
 
 pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_component_descriptor::<Collider>(
@@ -96,7 +96,7 @@ pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) 
 }
 
 pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<Rigidbody>(
+    registry.register_with_default_component_descriptor::<Rigidbody3D>(
         "Rigidbody3D",
         physics_descriptor(
             "Rigidbody3D",
@@ -134,7 +134,7 @@ pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<CharacterController>(
+    registry.register_with_default_component_descriptor::<CharacterController3D>(
         "CharacterController3D",
         physics_descriptor(
             "CharacterController3D",

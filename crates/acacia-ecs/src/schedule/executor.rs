@@ -56,6 +56,11 @@ struct FlatSystem {
     entry: SyncCell<SystemEntry>,
 }
 
+struct ExclusiveSystemEntry {
+    set_label: String,
+    system: ExclusiveSystem,
+}
+
 /// Executor for systems within a single phase.
 ///
 /// When `parallel` is true (default), non-conflicting systems are dispatched
@@ -64,7 +69,7 @@ struct FlatSystem {
 pub struct PhaseExecutor {
     sets: Vec<SystemSetData>,
     ordering_constraints: Vec<(String, String)>,
-    exclusive_systems: Vec<ExclusiveSystem>,
+    exclusive_systems: Vec<ExclusiveSystemEntry>,
     /// Flattened system list built during `initialize()`, used for parallel dispatch.
     flat_systems: Vec<FlatSystem>,
     /// Dependency graph built from system access during `initialize()`.
@@ -98,7 +103,15 @@ impl PhaseExecutor {
 
     /// Add an exclusive system that receives `&mut World` directly.
     pub fn add_exclusive_system(&mut self, system: ExclusiveSystem) {
-        self.exclusive_systems.push(system);
+        self.add_exclusive_system_to_set("", system);
+    }
+
+    /// Add an exclusive system to a named set.
+    pub fn add_exclusive_system_to_set(&mut self, set_label: &str, system: ExclusiveSystem) {
+        self.exclusive_systems.push(ExclusiveSystemEntry {
+            set_label: set_label.to_string(),
+            system,
+        });
     }
 
     /// Add a system to the default (unnamed) set.
@@ -255,10 +268,85 @@ impl PhaseExecutor {
         }
     }
 
+    fn apply_exclusive_ordering(&mut self) {
+        if self.ordering_constraints.is_empty() || self.exclusive_systems.len() < 2 {
+            return;
+        }
+
+        use std::collections::{HashMap, VecDeque};
+
+        let mut labels: Vec<String> = Vec::new();
+        for entry in &self.exclusive_systems {
+            if !labels.iter().any(|label| label == &entry.set_label) {
+                labels.push(entry.set_label.clone());
+            }
+        }
+
+        let label_to_idx: HashMap<String, usize> = labels
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(idx, label)| (label, idx))
+            .collect();
+
+        let n = labels.len();
+        let mut in_degree = vec![0u32; n];
+        let mut adj: Vec<Vec<usize>> = (0..n).map(|_| Vec::new()).collect();
+
+        for (before, after) in &self.ordering_constraints {
+            let (Some(&bi), Some(&ai)) = (label_to_idx.get(before), label_to_idx.get(after)) else {
+                continue;
+            };
+            if bi == ai || adj[bi].contains(&ai) {
+                continue;
+            }
+            adj[bi].push(ai);
+            in_degree[ai] += 1;
+        }
+
+        let mut queue: VecDeque<usize> = VecDeque::new();
+        for (i, deg) in in_degree.iter().enumerate() {
+            if *deg == 0 {
+                queue.push_back(i);
+            }
+        }
+
+        let mut order: Vec<usize> = Vec::with_capacity(n);
+        while let Some(idx) = queue.pop_front() {
+            order.push(idx);
+            for &neighbor in &adj[idx] {
+                in_degree[neighbor] -= 1;
+                if in_degree[neighbor] == 0 {
+                    queue.push_back(neighbor);
+                }
+            }
+        }
+
+        assert_eq!(
+            order.len(),
+            n,
+            "cycle detected in exclusive system set ordering constraints"
+        );
+
+        let mut grouped: Vec<Vec<ExclusiveSystemEntry>> = (0..n).map(|_| Vec::new()).collect();
+        for entry in self.exclusive_systems.drain(..) {
+            let idx = *label_to_idx
+                .get(&entry.set_label)
+                .expect("label map was built from exclusive systems");
+            grouped[idx].push(entry);
+        }
+
+        self.exclusive_systems = Vec::new();
+        for idx in order {
+            self.exclusive_systems.append(&mut grouped[idx]);
+        }
+    }
+
     /// Initialize all systems and build the dependency graph.
     pub fn initialize(&mut self, world: &mut World) {
         self.restore_flat_systems_to_sets();
         self.apply_ordering();
+        self.apply_exclusive_ordering();
 
         for set in &mut self.sets {
             for entry in &mut set.systems {
@@ -307,8 +395,8 @@ impl PhaseExecutor {
 
         self.flush_commands(world);
 
-        for system in &mut self.exclusive_systems {
-            system(world);
+        for entry in &mut self.exclusive_systems {
+            (entry.system)(world);
         }
     }
 
@@ -318,8 +406,8 @@ impl PhaseExecutor {
 
         self.flush_commands(world);
 
-        for system in &mut self.exclusive_systems {
-            system(world);
+        for entry in &mut self.exclusive_systems {
+            (entry.system)(world);
         }
 
         timings
@@ -512,7 +600,7 @@ mod tests {
     use super::*;
     use std::sync::{
         atomic::{AtomicUsize, Ordering},
-        Arc,
+        Arc, Mutex,
     };
 
     struct InitCountingSystem {
@@ -592,5 +680,35 @@ mod tests {
         assert_eq!(graph.in_degree(0), 0);
         assert_eq!(graph.in_degree(1), 1);
         assert_eq!(graph.dependencies(1), &[0]);
+    }
+
+    #[test]
+    fn exclusive_systems_honor_set_ordering() {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let mut world = World::new();
+        let mut executor = PhaseExecutor::new();
+
+        {
+            let log = log.clone();
+            executor
+                .add_exclusive_system_to_set("C", Box::new(move |_| log.lock().unwrap().push("C")));
+        }
+        {
+            let log = log.clone();
+            executor
+                .add_exclusive_system_to_set("B", Box::new(move |_| log.lock().unwrap().push("B")));
+        }
+        {
+            let log = log.clone();
+            executor
+                .add_exclusive_system_to_set("A", Box::new(move |_| log.lock().unwrap().push("A")));
+        }
+
+        executor.configure_set_order("A", "B");
+        executor.configure_set_order("B", "C");
+        executor.initialize(&mut world);
+        executor.run(&mut world);
+
+        assert_eq!(*log.lock().unwrap(), vec!["A", "B", "C"]);
     }
 }

@@ -29,25 +29,21 @@
 //!
 //! ## Integration with replication
 //!
-//! `InterpolationPlugin` subscribes read-only (peek-clone-rebuffer) to
-//! `Res<NetInbox<ReplicationMessage>>` via a single drainer (see the
-//! shared-inbox semantic in `core/message.rs`). Each `DeltaEntry` whose
-//! wire id matches a registered `Interpolated` type is decoded and
-//! pushed into the corresponding `SnapshotBuffer<T>`. The plugin builds
-//! its own decode table, mirroring [`ReplicationRegistry::dump_full`]'s
-//! per-type encoder pattern; we do not consume the replication
-//! registry's apply path because the apply path mutates components
-//! directly, which would defeat interpolation.
+//! `InterpolationPlugin` reads the replication fan-out when
+//! `ReplicationPlugin::client` is installed, or drains
+//! `Res<NetInbox<ReplicationMessage>>` directly in standalone mode. Each
+//! `DeltaEntry` whose wire id matches a registered `Interpolated` type is
+//! pushed into the corresponding `SnapshotBuffer<T>`: full entries decode the
+//! payload, and delta entries copy the component value after replication has
+//! applied it.
 //!
-//! For the W5 cut, gameplay code must register every interpolated type
-//! with [`InterpolationPlugin::interpolate::<T>()`] before
-//! `app.add_plugin(plugin)`. The replication module's apply path is
-//! still allowed to write the component (this is what tests assert,
-//! since `Replicated` apply runs in `Update` Phase too); the
-//! interpolation system writes the same component *after* the apply
-//! pass with the smoothed value. The render system can either read
-//! the component directly or call [`SnapshotBuffer::sample`] for
-//! advanced consumers.
+//! Gameplay code must register every interpolated type with
+//! [`InterpolationPlugin::interpolate::<T>()`] before `app.add_plugin(plugin)`.
+//! When the replication client is installed, replication remains the only
+//! writer of the live component and interpolation maintains
+//! [`SnapshotBuffer<T>`](SnapshotBuffer) for render-time sampling. In
+//! standalone interpolation mode, `net_interp_apply` writes sampled values
+//! back to the component directly.
 //!
 //! ## Disconnect cleanup
 //!
@@ -64,15 +60,10 @@
 //! ## Schedule placement
 //!
 //! Per spec the system set is named `net_interp` and runs in `Update`.
-//! Its work needs `&mut World` (it writes into ECS components) so it
-//! lives in an exclusive system following the same marker pattern the
-//! other modules use.
-//!
-//! TODO(acacia-ecs): exclusive systems do not yet honour named-set
-//! ordering edges, so we rely on the plugin-add ordering and on the
-//! fact that `Update` runs after `EarlyUpdate`'s `net_drain`. The
-//! marker is still registered so once the ECS limitation is fixed,
-//! `configure_set_order` calls work without code churn.
+//! Its work needs `&mut World` (it writes into ECS components), so it lives in
+//! exclusive systems inside the `net_interp` set. The plugin declares
+//! `net_sync -> net_interp` in `Update`, which makes interpolation consume the
+//! replication fan-out after the client apply pass when replication is present.
 
 pub mod buffer;
 pub mod config;

@@ -76,7 +76,7 @@ pub enum JointType {
 /// Note: `Entity` does not implement `Serialize`/`Deserialize`, so `Joint`
 /// does not support serde. Serialization of joints should be done at a higher
 /// level by converting Entity handles to stable IDs.
-#[derive(Debug, Clone, PartialEq, Component)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Joint {
     pub body_a: Entity,
     pub body_b: Entity,
@@ -89,6 +89,12 @@ pub struct Joint {
     /// Set to `true` when the joint exceeds its break force/torque threshold.
     /// A broken joint's Rapier constraint has been removed but the entity remains alive.
     pub broken: bool,
+}
+
+impl Component for Joint {
+    fn name() -> &'static str {
+        "Joint3D"
+    }
 }
 
 #[cfg(test)]
@@ -120,6 +126,6 @@ mod tests {
 
     #[test]
     fn joint_component_name() {
-        assert_eq!(Joint::name(), "Joint");
+        assert_eq!(Joint::name(), "Joint3D");
     }
 }

@@ -6,7 +6,7 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureDimension, TextureHandle, TexturePool, TextureStore, TextureUsages,
 };
-use acacia_render::{Camera, CurrentRenderCamera, Projection, RenderFeature, RenderGraph};
+use acacia_render::{Camera3D, CurrentRenderCamera, Projection, RenderFeature, RenderGraph};
 use acacia_ui_paint::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
     UiOverlayFeature, UiPipelineRes, UiRectInstance, UiScreenCameraDrawList, UiScreenCameraFeature,
@@ -449,7 +449,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
     let canvas_entity;
     let mut world_list = UiWorldSpaceDrawList::new();
     let mut world = World::new();
-    world.register_component::<Camera>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     camera_entity = world.spawn();
     canvas_entity = world.spawn();
@@ -467,7 +467,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
 
     world.add_component(
         camera_entity,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,

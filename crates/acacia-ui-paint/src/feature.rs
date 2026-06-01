@@ -3,7 +3,7 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
-use acacia_render::{Camera, CurrentRenderCamera};
+use acacia_render::{Camera3D, CurrentRenderCamera};
 use glam::Mat4;
 
 use crate::batch::{
@@ -130,7 +130,7 @@ fn render_ui_entries(
 fn world_canvas_matrix(
     entry: &UiCanvasDrawEntry,
     canvas_transform: &GlobalTransform3D,
-    camera: &Camera,
+    camera: &Camera3D,
     camera_transform: &GlobalTransform3D,
 ) -> [f32; 16] {
     let pixels_per_unit = entry.pixels_per_unit.max(0.0001);
@@ -243,7 +243,7 @@ impl RenderFeature for UiScreenCameraFeature {
     }
 
     fn name(&self) -> &str {
-        "UI Screen-Space Camera"
+        "UI Screen-Space Camera3D"
     }
 
     fn description(&self) -> &str {
@@ -373,7 +373,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                 let Some(camera_entity) = current_camera.entity else {
                     return;
                 };
-                let Some(camera) = world.get_component::<Camera>(camera_entity) else {
+                let Some(camera) = world.get_component::<Camera3D>(camera_entity) else {
                     return;
                 };
                 let Some(camera_transform) =

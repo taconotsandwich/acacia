@@ -26,7 +26,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_sprite::{
     AlphaMode, AtlasSpriteEntry, Camera2D, FilterMode, PixelsPerUnit, ScreenSize, Sprite,
-    SpriteRenderFeature, SpriteRenderResources, SpriteRenderer, TextureAtlas,
+    SpriteRenderFeature, SpriteRenderResources, SpriteRenderer2D, TextureAtlas,
 };
 use bytemuck::cast_slice;
 use glam::Vec2;
@@ -266,13 +266,13 @@ fn render_feature_through_graph_paints_centre_pixel() {
     );
     let sprite_handle = make_sprite_asset(atlas_handle);
 
-    // World: Camera2D entity + SpriteRenderer entity + the prepared resources
+    // World: Camera2D entity + SpriteRenderer2D entity + the prepared resources
     // the render feature reads. We populate these directly here; in
     // production the corresponding systems do it each frame.
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<SpriteRenderer>("SpriteRenderer2D");
+    world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
     world.insert_resource(settings);
     world.insert_resource(ScreenSize {
         width: TARGET_W,
@@ -298,7 +298,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
 
     // Spawn one sprite entity at origin.
     let sprite_entity = world.spawn();
-    world.add_component(sprite_entity, SpriteRenderer::new(sprite_handle));
+    world.add_component(sprite_entity, SpriteRenderer2D::new(sprite_handle));
     world.add_component(
         sprite_entity,
         GlobalTransform2D {
@@ -463,7 +463,7 @@ fn empty_world_through_graph_clears_to_black() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<SpriteRenderer>("SpriteRenderer2D");
+    world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
     world.insert_resource(settings);
     world.insert_resource(ScreenSize {
         width: TARGET_W,

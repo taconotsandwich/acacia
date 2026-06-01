@@ -20,7 +20,7 @@ use crate::gpu_mesh::GpuMesh;
 pub struct MaterialId(pub AssetId);
 
 /// References a Mesh asset for rendering.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone)]
 pub struct MeshFilter {
     pub mesh: Handle<Mesh>,
     /// LOD mesh alternatives, ordered highest to lowest detail.
@@ -28,14 +28,26 @@ pub struct MeshFilter {
     pub lod_meshes: Vec<Handle<Mesh>>,
 }
 
+impl Component for MeshFilter {
+    fn name() -> &'static str {
+        "MeshFilter3D"
+    }
+}
+
 /// Controls how an entity's mesh is rendered.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone)]
 pub struct MeshRenderer {
     pub material: MaterialId,
     pub enabled: bool,
     pub sort_layer: u8,
     pub sort_order: u16,
     pub casts_shadows: bool,
+}
+
+impl Component for MeshRenderer {
+    fn name() -> &'static str {
+        "MeshRenderer3D"
+    }
 }
 
 impl Default for MeshRenderer {
@@ -51,13 +63,19 @@ impl Default for MeshRenderer {
 }
 
 /// Renders a single camera-facing quad at the owning entity's world transform.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct BillboardRenderer {
     pub material: MaterialId,
     pub enabled: bool,
     pub size: Vec2,
     pub sort_layer: u8,
     pub sort_order: u16,
+}
+
+impl Component for BillboardRenderer {
+    fn name() -> &'static str {
+        "BillboardRenderer3D"
+    }
 }
 
 impl Default for BillboardRenderer {
@@ -92,7 +110,7 @@ impl ParticleBillboard {
 }
 
 /// CPU-emitted 3D particles rendered through the billboard material path.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ParticleSystem {
     pub material: MaterialId,
     pub enabled: bool,
@@ -117,6 +135,12 @@ pub struct ParticleSystem {
     spawn_cursor: u32,
     #[serde(skip)]
     particles: Vec<ParticleBillboard>,
+}
+
+impl Component for ParticleSystem {
+    fn name() -> &'static str {
+        "ParticleSystem3D"
+    }
 }
 
 const fn default_particle_seed() -> u32 {
@@ -449,12 +473,18 @@ impl Default for SkinInfluence {
 ///
 /// Mesh asset selection still comes from `MeshFilter`; material, visibility,
 /// sorting, and shadow flags still come from the companion `MeshRenderer`.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone)]
 pub struct SkinnedMeshRenderer {
     pub skin_matrices: Vec<Mat4>,
     pub influences: Vec<SkinInfluence>,
     pub morph_position_deltas: Vec<[f32; 3]>,
     pub morph_normal_deltas: Vec<[f32; 3]>,
+}
+
+impl Component for SkinnedMeshRenderer {
+    fn name() -> &'static str {
+        "SkinnedMeshRenderer3D"
+    }
 }
 
 impl SkinnedMeshRenderer {
@@ -746,6 +776,15 @@ mod tests {
 
     fn read_f32(bytes: &[u8], offset: usize) -> f32 {
         f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn component_names_match_3d_public_api() {
+        assert_eq!(MeshFilter::name(), "MeshFilter3D");
+        assert_eq!(MeshRenderer::name(), "MeshRenderer3D");
+        assert_eq!(BillboardRenderer::name(), "BillboardRenderer3D");
+        assert_eq!(ParticleSystem::name(), "ParticleSystem3D");
+        assert_eq!(SkinnedMeshRenderer::name(), "SkinnedMeshRenderer3D");
     }
 
     #[test]

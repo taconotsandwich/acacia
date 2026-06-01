@@ -5,7 +5,7 @@
 
 use acacia::app::App;
 use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
-use acacia::physics::{Collider, PhysicsPlugin, Rigidbody};
+use acacia::physics::{Collider, PhysicsPlugin, Rigidbody3D};
 use acacia::physics2d::{Collider2D, Physics2DPlugin, Rigidbody2D};
 use glam::{Quat, Vec2, Vec3};
 
@@ -21,7 +21,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
 
     // 3D ball at world (0, 10, 0).
     let e3d = app.world.spawn();
-    app.world.insert(e3d, Rigidbody::default());
+    app.world.insert(e3d, Rigidbody3D::default());
     app.world.insert(e3d, Collider::sphere(0.5));
     app.world.insert(
         e3d,

@@ -169,6 +169,22 @@ impl Schedule {
         self
     }
 
+    /// Add an exclusive system to a named set within a phase. Exclusive
+    /// systems receive `&mut World` directly, run after command flushes, and
+    /// honor `configure_set_order` relative to other exclusive systems in the
+    /// same phase.
+    pub fn add_exclusive_system_to_set(
+        &mut self,
+        phase: Phase,
+        set: &str,
+        system: impl FnMut(&mut World) + Send + 'static,
+    ) -> &mut Self {
+        let executor = self.phases.entry(phase).or_default();
+        executor.add_exclusive_system_to_set(set, Box::new(system));
+        self.initialized = false;
+        self
+    }
+
     /// Configure set ordering within a phase.
     pub fn configure_set_order(&mut self, phase: Phase, before: &str, after: &str) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();

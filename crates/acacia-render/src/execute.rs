@@ -170,7 +170,7 @@ impl RenderGraph {
                     let mut attachment_views = Vec::new();
                     let mut color_plans = Vec::new();
 
-                    // Build color attachments. Camera color resources may have
+                    // Build color attachments. Camera3D color resources may have
                     // a persistent MSAA attachment plus a single-sample graph
                     // texture. The single-sample texture is always the sampled
                     // handle exposed to later passes.

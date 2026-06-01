@@ -87,8 +87,8 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_set_position_2d);
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_transform_2d);
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_position_2d);
-    retain!(acacia_scripting::ffi::camera_2d::acacia_camera_2d_get);
-    retain!(acacia_scripting::ffi::camera_2d::acacia_camera_2d_set);
+    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_get);
+    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_set);
 
     retain!(acacia_scripting::ffi::node::acacia_node_create);
     retain!(acacia_scripting::ffi::node::acacia_node_is_node);
@@ -283,14 +283,14 @@ fn retain_managed_pinvoke_exports() {
     // and `Component.Get<T>()` throw `EntryPointNotFoundException` because
     // the linker strips the unreferenced symbols out of the shipped binary.
     // Same class of fix as the UI/node-group/input retentions above.
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_sprite);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_sprite);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_x);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_flip_y);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_x);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_flip_y);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_set_sorting_order);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer_get_sorting_order);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sprite);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sprite);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_flip_x);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_flip_y);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_x);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_y);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sorting_order);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
     retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_play);
     retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_pause);
     retain!(acacia_scripting::ffi::animated_sprite_player::acacia_animated_sprite_player_resume);
@@ -309,17 +309,17 @@ fn retain_managed_pinvoke_exports() {
     // 2D physics FFI — required for C# Rigidbody2D / Collider2D / queries to
     // resolve their P/Invoke entry points on macOS/Windows where the linker
     // strips unreferenced symbols from the executable.
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_get);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_set);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_force);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_impulse);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_torque);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_apply_torque_impulse);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_get_linear_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_set_linear_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_get_angular_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_set_angular_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody_2d_wake_up);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_get);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_set);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_force);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_impulse);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_torque);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_torque_impulse);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_get_linear_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_set_linear_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_get_angular_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_set_angular_velocity);
+    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_wake_up);
     retain!(acacia_physics2d::ffi::acacia_collider_2d_get_type);
     retain!(acacia_physics2d::ffi::acacia_physics_2d_get_gravity);
     retain!(acacia_physics2d::ffi::acacia_physics_2d_set_gravity);
@@ -373,9 +373,6 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_net::ffi::acacia_net_inbox_len);
     retain!(acacia_net::ffi::acacia_net_drain_events);
     retain!(acacia_net::ffi::acacia_net_rpc_send);
-    retain!(acacia_net::ffi::acacia_net_authority_register_validator);
-    retain!(acacia_net::ffi::acacia_net_prediction_register_state);
-    retain!(acacia_net::ffi::acacia_net_replication_dump_full);
 }
 
 fn add_platform_plugins(app: &mut App) {
@@ -1083,7 +1080,7 @@ fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) 
 fn ensure_visible_scene(app: &mut App) {
     let has_camera = app.world.all_entities().any(|entity| {
         app.world
-            .get_component::<acacia_render::Camera>(entity)
+            .get_component::<acacia_render::Camera3D>(entity)
             .is_some()
     });
     let has_camera_2d = app.world.all_entities().any(|entity| {
@@ -1103,7 +1100,7 @@ fn ensure_visible_scene(app: &mut App) {
     });
     let has_sprite = app.world.all_entities().any(|entity| {
         app.world
-            .get_component::<acacia_sprite::SpriteRenderer>(entity)
+            .get_component::<acacia_sprite::SpriteRenderer2D>(entity)
             .is_some()
     });
     let has_tilemap = app.world.all_entities().any(|entity| {
@@ -1113,7 +1110,7 @@ fn ensure_visible_scene(app: &mut App) {
     });
 
     // 2D scenes own their own camera + renderer set (`Camera2D` +
-    // `SpriteRenderer`/`Tilemap`). Don't spawn the 3D default camera or cube
+    // `SpriteRenderer2D`/`Tilemap`). Don't spawn the 3D default camera or cube
     // over them — that would composite a blue placeholder on top of the
     // intended 2D output.
     let scene_has_2d = has_camera_2d || has_sprite || has_tilemap;
@@ -1142,7 +1139,7 @@ fn spawn_default_camera(app: &mut App) {
         },
     );
     app.world.add_component(entity, transform);
-    let mut camera = acacia_render::Camera::default();
+    let mut camera = acacia_render::Camera3D::default();
     camera.clear_mode = acacia_render::CameraClearMode::SolidColor;
     camera.clear_color = [0.035, 0.04, 0.055, 1.0];
     app.world.add_component(entity, camera);
@@ -1264,7 +1261,7 @@ mod tests {
 
         assert!(app.world.all_entities().any(|entity| {
             app.world
-                .get_component::<acacia_render::Camera>(entity)
+                .get_component::<acacia_render::Camera3D>(entity)
                 .is_some()
         }));
         assert!(app.world.all_entities().any(|entity| {

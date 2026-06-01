@@ -1,4 +1,4 @@
-//! `SpriteRenderer` component, `PivotMode` enum, and `SpriteRendererFlags`
+//! `SpriteRenderer2D` component, `PivotMode` enum, and `SpriteRendererFlags`
 //! newtype.
 //!
 //! Compose with `LocalTransform2D` / `GlobalTransform2D` for placement and
@@ -21,7 +21,7 @@ pub const FLAG_USE_ASSET_PIVOT: u8 = 0b0000_1000;
 /// One-byte bitfield for the renderer's boolean flags.
 ///
 /// Wrapper around `u8` so users cannot accidentally `|=` the wrong bit.
-/// Access is through the [`SpriteRenderer`] builder / accessor methods, or
+/// Access is through the [`SpriteRenderer2D`] builder / accessor methods, or
 /// through the `set_*` / `get_*` methods below for advanced cases.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(transparent)]
@@ -71,7 +71,7 @@ impl Default for PivotMode {
 /// **Pivot storage**: when `flags.use_asset_pivot()` is true, the `pivot`
 /// field is ignored and the renderer uses `sprite.get().unwrap().pivot`.
 /// When false, `pivot` is used as a normalized override over the sprite's
-/// rect. Use [`SpriteRenderer::with_pivot`] to set this safely.
+/// rect. Use [`SpriteRenderer2D::with_pivot`] to set this safely.
 ///
 /// **Tint colour space**: `color` is interpreted as sRGB. The shader decodes
 /// sRGB → linear, multiplies, blends; the project's swapchain is sRGB so the
@@ -81,7 +81,7 @@ impl Default for PivotMode {
 /// does not move when flipped, so child entities and physics colliders stay
 /// put.
 #[derive(Debug, Clone, Component)]
-pub struct SpriteRenderer {
+pub struct SpriteRenderer2D {
     pub sprite: Handle<Sprite>,
     /// Normalized pivot override in `[0, 1]` over the rect, used only when
     /// `flags.get(FLAG_USE_ASSET_PIVOT)` is false.
@@ -93,7 +93,7 @@ pub struct SpriteRenderer {
     pub flags: SpriteRendererFlags,
 }
 
-impl SpriteRenderer {
+impl SpriteRenderer2D {
     /// New renderer with the given sprite. Defaults to visible, white tint,
     /// asset-baked pivot, layer 0 / order 0.
     pub fn new(sprite: Handle<Sprite>) -> Self {
@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
-        let r = SpriteRenderer::new(dummy_sprite());
+        let r = SpriteRenderer2D::new(dummy_sprite());
         assert!(r.is_visible());
         assert!(!r.flip_x());
         assert!(!r.flip_y());
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn builder_sets_flags_and_state() {
-        let r = SpriteRenderer::new(dummy_sprite())
+        let r = SpriteRenderer2D::new(dummy_sprite())
             .with_color([0.5, 0.5, 1.0, 0.8])
             .with_flip(true, true)
             .with_visible(false)
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn pivot_mode_override_round_trip() {
-        let r = SpriteRenderer::new(dummy_sprite())
+        let r = SpriteRenderer2D::new(dummy_sprite())
             .with_pivot(PivotMode::Override(Vec2::new(0.25, 0.75)));
         assert_eq!(r.pivot_mode(), PivotMode::Override(Vec2::new(0.25, 0.75)));
         assert!(!r.flags.get(FLAG_USE_ASSET_PIVOT));
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn pivot_mode_asset_round_trip() {
-        let r = SpriteRenderer::new(dummy_sprite())
+        let r = SpriteRenderer2D::new(dummy_sprite())
             .with_pivot(PivotMode::Override(Vec2::new(0.25, 0.75)))
             .with_pivot(PivotMode::Asset);
         assert_eq!(r.pivot_mode(), PivotMode::Asset);

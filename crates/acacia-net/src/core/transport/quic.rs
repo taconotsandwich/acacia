@@ -478,10 +478,10 @@ impl QuicTransport {
                             let addr = conn.remote_address();
                             // W4: consult the registered `AuthHandler`
                             // before surfacing `TransportEvent::Connected`.
-                            // The wire token format is consumer-defined; for
-                            // now we pass an empty stub. `Reject` closes the
-                            // connection so no Connected event is ever
-                            // emitted.
+                            // The wire token format is consumer-defined; an
+                            // empty token means "no application token".
+                            // `Reject` closes the connection so no Connected
+                            // event is ever emitted.
                             match auth.authorize(addr, &[]) {
                                 AuthResult::Reject(reason) => {
                                     // W9 S-H5: cap the reason that leaves

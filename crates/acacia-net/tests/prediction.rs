@@ -27,8 +27,8 @@ use acacia_app::App;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::prediction::{
-    InputBuffer, InputEnvelope, Predicted, PredictedEntity, PredictedState, PredictionConfig,
-    PredictionPlugin, ServerSnapshot,
+    InputBuffer, InputEnvelope, Predicted, PredictedState, PredictionConfig, PredictionPlugin,
+    ServerSnapshot,
 };
 use acacia_net::{ChannelKind, Net, NetInbox, NetMessage, NetPlugin};
 use serde::{Deserialize, Serialize};
@@ -66,10 +66,7 @@ fn prediction_plugin_installs_resources_and_runs() {
         })
         .same_thread();
 
-    let pred =
-        PredictionPlugin::<PlayerState>::new(PlayerState { x: 0 }, PredictedEntity::new(1), || {
-            PlayerInput { dx: 2 }
-        })
+    let pred = PredictionPlugin::<PlayerState>::new(PlayerState { x: 0 }, || PlayerInput { dx: 2 })
         .fixed_dt(1.0 / 50.0)
         .input_channel(ChannelKind::ReliableOrdered)
         .snapshot_channel(ChannelKind::ReliableOrdered)

@@ -8,7 +8,7 @@ use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_sprite::{
     AnimatedSpritePlayer, Camera2D, IsometricSort, ParallaxLayer, ParallaxOffset, SortLayers,
-    Sprite, SpriteAnimation, SpriteRenderer, YSort,
+    Sprite, SpriteAnimation, SpriteRenderer2D, YSort,
 };
 
 #[test]
@@ -46,7 +46,7 @@ fn plugins_2d_registers_all_2d_components() {
     app.world.add_component(entity, ParallaxOffset::default());
     app.world.add_component(
         entity,
-        SpriteRenderer::new(Handle::<Sprite>::new(AssetId::new())),
+        SpriteRenderer2D::new(Handle::<Sprite>::new(AssetId::new())),
     );
     app.world.add_component(
         entity,
@@ -59,7 +59,10 @@ fn plugins_2d_registers_all_2d_components() {
         .is_some());
     assert!(app.world.get_component::<Camera2D>(entity).is_some());
     assert!(app.world.get_component::<YSort>(entity).is_some());
-    assert!(app.world.get_component::<SpriteRenderer>(entity).is_some());
+    assert!(app
+        .world
+        .get_component::<SpriteRenderer2D>(entity)
+        .is_some());
     assert!(app
         .world
         .get_component::<AnimatedSpritePlayer>(entity)

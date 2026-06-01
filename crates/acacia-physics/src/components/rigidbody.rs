@@ -11,7 +11,7 @@ pub enum BodyType {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
-pub struct Rigidbody {
+pub struct Rigidbody3D {
     pub body_type: BodyType,
     pub gravity_scale: f32,
     pub linear_damping: f32,
@@ -22,7 +22,7 @@ pub struct Rigidbody {
     pub mass_override: Option<f32>,
 }
 
-impl Default for Rigidbody {
+impl Default for Rigidbody3D {
     fn default() -> Self {
         Self {
             body_type: BodyType::Dynamic,
@@ -43,7 +43,7 @@ mod tests {
 
     #[test]
     fn rigidbody_defaults() {
-        let rb = Rigidbody::default();
+        let rb = Rigidbody3D::default();
         assert_eq!(rb.body_type, BodyType::Dynamic);
         assert_eq!(rb.gravity_scale, 1.0);
         assert_eq!(rb.linear_damping, 0.0);
@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn rigidbody_serde_round_trip() {
-        let rb = Rigidbody {
+        let rb = Rigidbody3D {
             body_type: BodyType::Kinematic,
             gravity_scale: 0.5,
             linear_damping: 0.1,
@@ -72,12 +72,12 @@ mod tests {
             mass_override: Some(10.0),
         };
         let json = serde_json::to_string(&rb).unwrap();
-        let deserialized: Rigidbody = serde_json::from_str(&json).unwrap();
+        let deserialized: Rigidbody3D = serde_json::from_str(&json).unwrap();
         assert_eq!(rb, deserialized);
     }
 
     #[test]
     fn component_name() {
-        assert_eq!(Rigidbody::name(), "Rigidbody3D");
+        assert_eq!(Rigidbody3D::name(), "Rigidbody3D");
     }
 }

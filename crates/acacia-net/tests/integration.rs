@@ -45,7 +45,7 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
 use acacia_net::interpolation::{InterpolationPlugin, RenderClock, SnapshotBuffer};
 use acacia_net::prediction::{
-    Predicted, PredictedEntity, PredictedState, PredictionPlugin, PredictionReplicationBridge,
+    Predicted, PredictedState, PredictionPlugin, PredictionReplicationBridge,
 };
 use acacia_net::replication::{ReplicationAcks, ReplicationApplied, ReplicationPlugin};
 use acacia_net::{
@@ -690,9 +690,9 @@ fn prediction_bridge_reconciles_from_replication() {
         // bridge has somewhere to pull last_processed_input from. We
         // don't actually emit any from the server in this test — the
         // bridge falls back to InputSeq(0).
-        let bridge_predicted_entity_placeholder = Entity::new(0, 1);
+        let bridge_predicted_entity = Entity::new(0, 1);
         let bridge = PredictionReplicationBridge::<PlayerState>::new(
-            bridge_predicted_entity_placeholder,
+            bridge_predicted_entity,
             |world: &World, entity: Entity| -> Option<PlayerState> {
                 let pos = world.get_component::<Position>(entity)?;
                 Some(PlayerState {
@@ -704,13 +704,10 @@ fn prediction_bridge_reconciles_from_replication() {
         // Prediction plugin: initial state, an input producer that
         // returns zero, and no server conn (we don't actually send
         // inputs in this test — we only verify reconciliation).
-        let predicted_entity = PredictedEntity::new(0); // matches Entity::new(0,1)
         let pred =
-            PredictionPlugin::<PlayerState>::new(PlayerState { x: 0 }, predicted_entity, || {
-                PlayerInput { dx: 0 }
-            })
-            .fixed_dt(1.0 / 50.0)
-            .register_net(&plugin);
+            PredictionPlugin::<PlayerState>::new(PlayerState { x: 0 }, || PlayerInput { dx: 0 })
+                .fixed_dt(1.0 / 50.0)
+                .register_net(&plugin);
 
         app.add_plugin(plugin);
         app.add_plugin(rep);

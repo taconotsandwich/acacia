@@ -70,7 +70,6 @@ pub struct SphereColliderDef {
 /// Main cloth simulation component.
 ///
 /// Contains all simulation state and parameters for a single cloth instance.
-#[derive(Component)]
 pub struct ClothData {
     pub particles: Vec<ClothParticle>,
     pub stretch_constraints: Vec<DistanceConstraint>,
@@ -104,6 +103,12 @@ pub struct ClothData {
     pub sphere_colliders: Vec<SphereColliderDef>,
 }
 
+impl Component for ClothData {
+    fn name() -> &'static str {
+        "Cloth3D"
+    }
+}
+
 impl Default for ClothData {
     fn default() -> Self {
         Self {
@@ -124,5 +129,15 @@ impl Default for ClothData {
             capsule_colliders: Vec::new(),
             sphere_colliders: Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn component_name_matches_3d_public_api() {
+        assert_eq!(ClothData::name(), "Cloth3D");
     }
 }

@@ -69,7 +69,7 @@ rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), 
 id = 10
 name = "CharacterController3D"
 csharp_type = "CharacterController3D"
-rust_probe = "world.get_component::<acacia_physics::CharacterController>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_physics::CharacterController3D>(entity).is_some()"
 
 [[managed_components]]
 id = 11
@@ -81,7 +81,7 @@ rust_probe = "world.get_component::<acacia_cloth::ClothData>(entity).is_some()"
 id = 12
 name = "Camera3D"
 csharp_type = "Camera3D"
-rust_probe = "world.get_component::<acacia_render::Camera>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render::Camera3D>(entity).is_some()"
 
 [[managed_components]]
 id = 13
@@ -127,7 +127,7 @@ id = 32
 name = "SpriteRenderer2D"
 csharp_type = "SpriteRenderer2D"
 csharp_bases = ["Renderer", "Renderer2D"]
-rust_probe = "world.get_component::<acacia_sprite::SpriteRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_some()"
 
 [[managed_components]]
 id = 33
@@ -296,7 +296,7 @@ rust_probe = "world.get_component::<acacia_render::ParticleSystem>(entity).is_so
 id = 19
 name = "Rigidbody3D"
 csharp_type = "Rigidbody3D"
-rust_probe = "world.get_component::<acacia_physics::Rigidbody>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_physics::Rigidbody3D>(entity).is_some()"
 
 [[managed_components]]
 id = 20

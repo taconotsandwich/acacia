@@ -8,7 +8,7 @@ use acacia_gpu::{
 };
 use acacia_loader::AssetServer;
 use acacia_render::camera::{
-    Camera, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
+    Camera3D, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
     CameraViewportPixels, CurrentRenderCameraOutput,
 };
 use acacia_render::components::{
@@ -276,7 +276,7 @@ fn particle_billboard_vertices(
     vertices
 }
 
-fn camera_uniforms(camera: &Camera, transform: &GlobalTransform3D) -> CameraUniforms {
+fn camera_uniforms(camera: &Camera3D, transform: &GlobalTransform3D) -> CameraUniforms {
     let view = camera.view_matrix(transform);
     let proj = camera.projection_matrix();
     let view_proj = proj * view;
@@ -297,7 +297,7 @@ fn camera_uniforms(camera: &Camera, transform: &GlobalTransform3D) -> CameraUnif
 /// Runs in PreRender. Selects the highest-priority enabled camera and uploads
 /// its view/projection matrices to the GPU uniform buffer.
 pub fn prepare_camera_uniforms(
-    cameras: Query<'_, (&Camera, &GlobalTransform3D)>,
+    cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     camera_buf: Option<ResMut<CameraUniformBuffer>>,
@@ -792,7 +792,7 @@ struct ActiveCameraSettings {
 #[derive(Clone)]
 struct CameraRenderJob {
     entity: Entity,
-    camera: Camera,
+    camera: Camera3D,
     transform: GlobalTransform3D,
     settings: ActiveCameraSettings,
     is_main: bool,
@@ -819,7 +819,7 @@ fn clear_component(value: f32, default: f64) -> f64 {
     }
 }
 
-fn camera_settings(camera: &Camera) -> ActiveCameraSettings {
+fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
     let (color_clear, clear_depth, draws_skybox) = match camera.clear_mode {
         CameraClearMode::Skybox => (Some(wgpu::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
@@ -846,7 +846,7 @@ fn camera_settings(camera: &Camera) -> ActiveCameraSettings {
     }
 }
 
-fn overlay_camera_settings(camera: &Camera) -> ActiveCameraSettings {
+fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
     let clear_depth = camera.clear_mode != CameraClearMode::DontClear;
     ActiveCameraSettings {
         viewport: camera.viewport,
@@ -860,7 +860,7 @@ fn overlay_camera_settings(camera: &Camera) -> ActiveCameraSettings {
 
 fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, _)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
         if camera.enabled
             && camera.render_type == CameraRenderType::Base
             && best
@@ -885,30 +885,32 @@ fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
 fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
-    world.query_each::<(Entity, &Camera, &GlobalTransform3D), ()>(|(entity, camera, transform)| {
-        if !camera.enabled {
-            return;
-        }
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), ()>(
+        |(entity, camera, transform)| {
+            if !camera.enabled {
+                return;
+            }
 
-        let job = CameraRenderJob {
-            entity,
-            camera: camera.clone(),
-            transform: *transform,
-            settings: camera_settings(camera),
-            is_main: false,
-        };
-
-        match camera.render_type {
-            CameraRenderType::Base => base_cameras.push(job),
-            CameraRenderType::Overlay => overlay_cameras.push((
+            let job = CameraRenderJob {
                 entity,
-                CameraRenderJob {
-                    settings: overlay_camera_settings(camera),
-                    ..job
-                },
-            )),
-        }
-    });
+                camera: camera.clone(),
+                transform: *transform,
+                settings: camera_settings(camera),
+                is_main: false,
+            };
+
+            match camera.render_type {
+                CameraRenderType::Base => base_cameras.push(job),
+                CameraRenderType::Overlay => overlay_cameras.push((
+                    entity,
+                    CameraRenderJob {
+                        settings: overlay_camera_settings(camera),
+                        ..job
+                    },
+                )),
+            }
+        },
+    );
 
     base_cameras.sort_by_key(|job| job.camera.priority);
     let main_base = base_cameras.last().map(|job| job.entity);
@@ -1713,8 +1715,8 @@ mod tests {
     use acacia_render::visibility::VisibilityBitset;
     use glam::{Quat, Vec2, Vec3};
 
-    fn make_camera() -> Camera {
-        Camera {
+    fn make_camera() -> Camera3D {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
@@ -1749,13 +1751,13 @@ mod tests {
     #[test]
     fn active_camera_viewport_uses_highest_priority_camera() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let low = world.spawn();
         world.add_component(
             low,
-            Camera {
+            Camera3D {
                 priority: 1,
                 viewport: CameraViewport {
                     x: 0.0,
@@ -1771,7 +1773,7 @@ mod tests {
         let high = world.spawn();
         world.add_component(
             high,
-            Camera {
+            Camera3D {
                 priority: 10,
                 viewport: CameraViewport {
                     x: 0.5,
@@ -1799,13 +1801,13 @@ mod tests {
     #[test]
     fn active_camera_output_carries_render_texture_handle() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = world.spawn();
         world.add_component(
             camera,
-            Camera {
+            Camera3D {
                 target_texture: 42,
                 ..make_camera()
             },
@@ -1819,14 +1821,14 @@ mod tests {
     #[test]
     fn camera_render_jobs_are_sorted_by_priority() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         for priority in [5, -1, 10] {
             let entity = world.spawn();
             world.add_component(
                 entity,
-                Camera {
+                Camera3D {
                     priority,
                     ..make_camera()
                 },
@@ -1844,13 +1846,13 @@ mod tests {
     #[test]
     fn camera_render_jobs_render_overlay_stack_after_base() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let base = world.spawn();
         world.add_component(
             base,
-            Camera {
+            Camera3D {
                 priority: 5,
                 ..make_camera()
             },
@@ -1860,7 +1862,7 @@ mod tests {
         let overlay = world.spawn();
         world.add_component(
             overlay,
-            Camera {
+            Camera3D {
                 priority: 100,
                 render_type: CameraRenderType::Overlay,
                 clear_mode: CameraClearMode::SolidColor,
@@ -1889,13 +1891,13 @@ mod tests {
     #[test]
     fn camera_render_jobs_skip_unstacked_overlay_camera() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let overlay = world.spawn();
         world.add_component(
             overlay,
-            Camera {
+            Camera3D {
                 priority: 100,
                 render_type: CameraRenderType::Overlay,
                 ..make_camera()
@@ -1910,13 +1912,13 @@ mod tests {
     #[test]
     fn active_camera_output_uses_solid_clear_color() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = world.spawn();
         world.add_component(
             camera,
-            Camera {
+            Camera3D {
                 clear_mode: CameraClearMode::SolidColor,
                 clear_color: [0.2, 0.3, 0.4, 1.0],
                 ..make_camera()
@@ -1941,7 +1943,7 @@ mod tests {
     #[test]
     fn active_camera_output_draws_skybox_only_for_skybox_clear() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = world.spawn();
@@ -1953,7 +1955,7 @@ mod tests {
 
         world.add_component(
             camera,
-            Camera {
+            Camera3D {
                 clear_mode: CameraClearMode::SolidColor,
                 ..make_camera()
             },
@@ -1966,13 +1968,13 @@ mod tests {
     #[test]
     fn active_camera_output_honors_depth_only_and_dont_clear() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let depth_only = world.spawn();
         world.add_component(
             depth_only,
-            Camera {
+            Camera3D {
                 priority: 1,
                 clear_mode: CameraClearMode::DepthOnly,
                 ..make_camera()
@@ -1987,7 +1989,7 @@ mod tests {
         let dont_clear = world.spawn();
         world.add_component(
             dont_clear,
-            Camera {
+            Camera3D {
                 priority: 2,
                 clear_mode: CameraClearMode::DontClear,
                 ..make_camera()

@@ -3,14 +3,14 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 
-use crate::components::{BodyType, Rigidbody};
+use crate::components::{BodyType, Rigidbody3D};
 use crate::conversions::isometry_from_rapier;
 use crate::resources::PhysicsWorld;
 
 pub fn physics_writeback(
     mut query: Query<(
         Entity,
-        &Rigidbody,
+        &Rigidbody3D,
         &mut LocalTransform3D,
         &mut GlobalTransform3D,
         Option<&Parent>,
@@ -55,7 +55,7 @@ mod tests {
     use acacia_core::Entity;
     use glam::{Quat, Vec3};
 
-    use crate::components::{BodyType, Rigidbody};
+    use crate::components::{BodyType, Rigidbody3D};
     use crate::conversions::isometry_from_rapier;
     use crate::resources::PhysicsWorld;
     use rapier3d::prelude::*;
@@ -86,9 +86,9 @@ mod tests {
 
     #[test]
     fn writeback_skips_static_bodies() {
-        let rb = Rigidbody {
+        let rb = Rigidbody3D {
             body_type: BodyType::Static,
-            ..Rigidbody::default()
+            ..Rigidbody3D::default()
         };
         assert_eq!(rb.body_type, BodyType::Static);
     }

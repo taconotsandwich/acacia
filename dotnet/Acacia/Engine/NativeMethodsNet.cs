@@ -159,10 +159,10 @@ internal static partial class NativeMethods
         IntPtr out_count);
 
     // -----------------------------------------------------------------------
-    // Stubs (W4c source-generator wiring; currently return NotImplemented)
+    // RPC send
     // -----------------------------------------------------------------------
 
-    /// <summary>Route an RPC payload through the typed target table. Stub today.</summary>
+    /// <summary>Route an encoded RPC payload to a single peer or all peers.</summary>
     [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern uint acacia_net_rpc_send(
         ulong type_id,

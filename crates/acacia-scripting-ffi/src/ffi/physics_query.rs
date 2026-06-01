@@ -494,7 +494,7 @@ mod tests {
     }
 
     #[test]
-    fn raycast_returns_false_stub() {
+    fn raycast_without_physics_world_returns_false() {
         let mut hit = FfiRaycastHit {
             point: origin(),
             normal: origin(),
@@ -515,7 +515,7 @@ mod tests {
     }
 
     #[test]
-    fn raycast_all_returns_zero_stub() {
+    fn raycast_all_without_physics_world_returns_zero() {
         let mut buf = [FfiRaycastHit {
             point: origin(),
             normal: origin(),
@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn overlap_sphere_returns_zero_stub() {
+    fn overlap_sphere_without_physics_world_returns_zero() {
         let mut buf = [FfiEntity(0); 8];
         let count = unsafe {
             acacia_physics_overlap_sphere(
@@ -586,7 +586,7 @@ mod tests {
     }
 
     #[test]
-    fn spherecast_returns_false_stub() {
+    fn spherecast_without_physics_world_returns_false() {
         let mut hit = FfiRaycastHit {
             point: origin(),
             normal: origin(),
@@ -615,7 +615,7 @@ mod tests {
     }
 
     #[test]
-    fn boxcast_returns_false_stub() {
+    fn boxcast_without_physics_world_returns_false() {
         let half = FfiVec3 {
             x: 1.0,
             y: 1.0,

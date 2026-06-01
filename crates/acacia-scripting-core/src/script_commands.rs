@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::{size_of, MaybeUninit};
 
-use crate::types::{FfiLight, FfiLight2D, FfiRigidbody, FfiTransform2D, FfiTransform3D};
+use crate::types::{FfiLight, FfiLight2D, FfiRigidbody3D, FfiTransform2D, FfiTransform3D};
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use glam::{Quat, Vec2, Vec3};
 
@@ -146,15 +146,15 @@ pub struct PendingTransform2D {
 
 /// Per-entity pending camera writes for the currently-dispatching script.
 ///
-/// The deferred camera setters (`acacia_camera_set`, `acacia_camera_set_culling_mask`)
-/// always enqueue a *whole-component* write (`DomainCommand::SetCamera`), so the
+/// The deferred camera setters (`acacia_camera3d_set`, `acacia_camera3d_set_culling_mask`)
+/// always enqueue a *whole-component* write (`DomainCommand::SetCamera3D`), so the
 /// overlay mirrors that granularity: presence of an entry means this script
-/// replaced the entire camera component. `acacia_render::Camera`/`FfiCamera`
+/// replaced the entire camera component. `acacia_render::Camera3D`/`FfiCamera3D`
 /// live in the `-ffi`/render crates, so the fields are stored here as primitives
 /// (the three projection/clear/render enums as their raw `u8`) to keep this
-/// module free of those types; the FFI boundary converts to/from `FfiCamera`.
+/// module free of those types; the FFI boundary converts to/from `FfiCamera3D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub struct PendingCamera {
+pub struct PendingCamera3D {
     pub fov: f32,
     pub aspect: f32,
     pub orthographic_size: f32,
@@ -179,11 +179,11 @@ pub struct PendingCamera {
 
 /// Per-entity pending `Rigidbody2D` write for the currently-dispatching script.
 ///
-/// The only deferred 2D-rigidbody value-write (`acacia_rigidbody_2d_set`) always
+/// The only deferred 2D-rigidbody value-write (`acacia_rigidbody2d_set`) always
 /// replaces the *whole* component, so the overlay mirrors that granularity:
 /// presence of an entry means this script replaced the entire `Rigidbody2D`.
 /// `Rigidbody2D`/`FfiRigidbody2D` live in the `acacia-physics2d` crate, so the
-/// fields are stored here as primitives (mirroring [`PendingCamera`]) to keep
+/// fields are stored here as primitives (mirroring [`PendingCamera3D`]) to keep
 /// this module free of those types; the FFI boundary converts to/from
 /// `FfiRigidbody2D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -204,12 +204,12 @@ pub struct PendingRigidbody2D {
 
 /// Per-entity pending `Camera2D` write for the currently-dispatching script.
 ///
-/// The only deferred 2D-camera value-write (`acacia_camera_2d_set`) always
+/// The only deferred 2D-camera value-write (`acacia_camera2d_set`) always
 /// replaces the *whole* component, so the overlay mirrors that granularity:
 /// presence of an entry means this script replaced the entire `Camera2D`.
 /// `Camera2D` (`acacia_sprite::Camera2D`) lives in a crate this module cannot
 /// depend on, so the fields are stored here as primitives (mirroring
-/// [`PendingCamera`]/[`PendingRigidbody2D`]); the FFI boundary converts to/from
+/// [`PendingCamera3D`]/[`PendingRigidbody2D`]); the FFI boundary converts to/from
 /// the layout-compatible `FfiCamera2D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct PendingCamera2D {
@@ -221,7 +221,7 @@ pub struct PendingCamera2D {
     pub priority: i32,
 }
 
-/// Per-entity pending `SpriteRenderer` writes for the currently-dispatching script.
+/// Per-entity pending `SpriteRenderer2D` writes for the currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct PendingSpriteRenderer {
     pub sprite: Option<AssetId>,
@@ -241,15 +241,15 @@ thread_local! {
     /// alongside [`OVERLAY`] at every script scope boundary.
     static OVERLAY_2D: RefCell<HashMap<Entity, PendingTransform2D>> =
         RefCell::new(HashMap::new());
-    /// Per-script camera overlay; see [`PendingCamera`]. Cleared alongside
+    /// Per-script camera overlay; see [`PendingCamera3D`]. Cleared alongside
     /// [`OVERLAY`] at every script scope boundary.
-    static CAMERA_OVERLAY: RefCell<HashMap<Entity, PendingCamera>> =
+    static CAMERA_OVERLAY: RefCell<HashMap<Entity, PendingCamera3D>> =
         RefCell::new(HashMap::new());
     /// Per-script rigidbody overlay. The only deferred rigidbody value-write
-    /// (`acacia_rigidbody_set`) replaces the whole component, so the overlay
-    /// stores the whole pending [`FfiRigidbody`]. Cleared alongside [`OVERLAY`]
+    /// (`acacia_rigidbody3d_set`) replaces the whole component, so the overlay
+    /// stores the whole pending [`FfiRigidbody3D`]. Cleared alongside [`OVERLAY`]
     /// at every script scope boundary.
-    static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody>> =
+    static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody3D>> =
         RefCell::new(HashMap::new());
     /// Per-script 2D rigidbody overlay; see [`PendingRigidbody2D`]. Cleared
     /// alongside [`OVERLAY`] at every script scope boundary.
@@ -367,32 +367,32 @@ pub fn overlay_get_2d(entity: Entity) -> Option<PendingTransform2D> {
     OVERLAY_2D.with(|o| o.borrow().get(&entity).copied())
 }
 
-/// Record a pending whole-camera write into the overlay (from `SetCamera`).
-pub fn overlay_record_camera(entity: Entity, camera: PendingCamera) {
+/// Record a pending whole-camera write into the overlay (from `SetCamera3D`).
+pub fn overlay_record_camera(entity: Entity, camera: PendingCamera3D) {
     CAMERA_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, camera);
     });
 }
 
 /// Return this script's pending camera write for `entity`, if any.
-pub fn overlay_get_camera(entity: Entity) -> Option<PendingCamera> {
+pub fn overlay_get_camera(entity: Entity) -> Option<PendingCamera3D> {
     CAMERA_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
-/// Record a pending whole-rigidbody write into the overlay (from `SetRigidbody`).
-pub fn overlay_record_rigidbody(entity: Entity, rigidbody: FfiRigidbody) {
+/// Record a pending whole-rigidbody write into the overlay (from `SetRigidbody3D`).
+pub fn overlay_record_rigidbody(entity: Entity, rigidbody: FfiRigidbody3D) {
     RIGIDBODY_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, rigidbody);
     });
 }
 
 /// Return this script's pending rigidbody write for `entity`, if any.
-pub fn overlay_get_rigidbody(entity: Entity) -> Option<FfiRigidbody> {
+pub fn overlay_get_rigidbody(entity: Entity) -> Option<FfiRigidbody3D> {
     RIGIDBODY_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
 /// Record a pending whole-`Rigidbody2D` write into the overlay (from the 2D
-/// `acacia_rigidbody_2d_set`).
+/// `acacia_rigidbody2d_set`).
 pub fn overlay_record_rigidbody_2d(entity: Entity, rigidbody: PendingRigidbody2D) {
     RIGIDBODY_2D_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, rigidbody);
@@ -405,7 +405,7 @@ pub fn overlay_get_rigidbody_2d(entity: Entity) -> Option<PendingRigidbody2D> {
 }
 
 /// Record a pending whole-`Camera2D` write into the overlay (from the 2D
-/// `acacia_camera_2d_set`).
+/// `acacia_camera2d_set`).
 pub fn overlay_record_camera_2d(entity: Entity, camera: PendingCamera2D) {
     CAMERA_2D_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, camera);
@@ -1186,8 +1186,8 @@ mod tests {
         end_script_overlay();
     }
 
-    fn sample_rigidbody(gravity_scale: f32) -> FfiRigidbody {
-        FfiRigidbody {
+    fn sample_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
+        FfiRigidbody3D {
             gravity_scale,
             linear_damping: 0.0,
             angular_damping: 0.0,
@@ -1204,7 +1204,7 @@ mod tests {
     fn overlay_camera_record_get_round_trips() {
         begin_script_overlay();
         let entity = Entity::new(10, 1);
-        let cam = PendingCamera {
+        let cam = PendingCamera3D {
             fov: 1.25,
             priority: 7,
             ..Default::default()
@@ -1484,7 +1484,7 @@ mod tests {
         let entity = Entity::new(12, 1);
 
         begin_script_overlay();
-        overlay_record_camera(entity, PendingCamera::default());
+        overlay_record_camera(entity, PendingCamera3D::default());
         overlay_record_rigidbody(entity, sample_rigidbody(1.0));
         assert!(overlay_get_camera(entity).is_some());
         assert!(overlay_get_rigidbody(entity).is_some());
@@ -1501,7 +1501,7 @@ mod tests {
 
         // A fresh begin must also start empty even without an intervening end.
         begin_script_overlay();
-        overlay_record_camera(entity, PendingCamera::default());
+        overlay_record_camera(entity, PendingCamera3D::default());
         overlay_record_rigidbody(entity, sample_rigidbody(1.0));
         begin_script_overlay();
         assert!(
@@ -1520,7 +1520,7 @@ mod tests {
         begin_script_overlay();
         let a = Entity::new(13, 1);
         let b = Entity::new(14, 1);
-        overlay_record_camera(a, PendingCamera::default());
+        overlay_record_camera(a, PendingCamera3D::default());
         overlay_record_rigidbody(a, sample_rigidbody(2.0));
 
         assert!(overlay_get_camera(a).is_some());

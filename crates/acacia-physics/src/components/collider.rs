@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::material::PhysicsMaterial;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum Collider {
     Sphere {
@@ -36,6 +36,12 @@ pub enum Collider {
         heights: Vec<Vec<f32>>,
         scale: Vec3,
     },
+}
+
+impl Component for Collider {
+    fn name() -> &'static str {
+        "Collider3D"
+    }
 }
 
 impl Collider {

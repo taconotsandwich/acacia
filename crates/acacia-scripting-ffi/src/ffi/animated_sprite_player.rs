@@ -6,11 +6,11 @@
 //! and poll `just_finished` / `current_frame`. The tick system
 //! (`animated_sprite_tick_system`, `Phase::Update`) advances playback and the
 //! 2D render feature reads the resolved sprite at instance-emit time, so no
-//! per-frame `SpriteRenderer.sprite` writes are needed from script.
+//! per-frame `SpriteRenderer2D.sprite` writes are needed from script.
 //!
 //! `play` routes the clip handle through the world's [`AssetServer`] so the
 //! `Handle<SpriteAnimation>` participates in the catalog reference graph, the
-//! same way [`acacia_sprite_renderer_set_sprite`](super::sprite_renderer)
+//! same way [`acacia_sprite_renderer2d_set_sprite`](super::sprite_renderer)
 //! resolves a `Sprite`. Unlike the sprite renderer setter, these entry points
 //! **get-or-insert** the `AnimatedSpritePlayer` component, so a script can
 //! attach playback to any live entity without authoring the component in the

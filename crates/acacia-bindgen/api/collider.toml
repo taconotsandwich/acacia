@@ -68,7 +68,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut ColliderProps" },
 ]
-doc = "Read the ColliderProps component from an entity."
+doc = "Read the ColliderProps companion component for a Collider3D entity."
 
 [[functions]]
 name = "acacia_collider_props_set"
@@ -77,7 +77,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const ColliderProps" },
 ]
-doc = "Write the ColliderProps component on an entity."
+doc = "Write the ColliderProps companion component for a Collider3D entity."
 
 [[functions]]
 name = "acacia_collider_get_type"

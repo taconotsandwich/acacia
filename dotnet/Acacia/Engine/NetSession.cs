@@ -1156,7 +1156,6 @@ internal static class NetStatus
         105 => "Transport",
         106 => "AuthRejected",
         107 => "FrameTooLarge",
-        108 => "NotImplemented",
         110 => "NetMissing",
         111 => "WorldUnavailable",
         _ => "Unknown",

@@ -3,8 +3,8 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::LocalTransform3D;
 use glam::Vec3;
 
-use crate::components::character::{CharacterController, CharacterShape};
-use crate::components::{BodyType, Collider, ColliderProps, Rigidbody};
+use crate::components::character::{CharacterController3D, CharacterShape};
+use crate::components::{BodyType, Collider, ColliderProps, Rigidbody3D};
 use crate::resources::debug::{
     DebugDrawBuffer, DebugDrawCommand, PhysicsDebugConfig, PhysicsDebugFlags,
 };
@@ -19,10 +19,10 @@ type DebugQuery<'w> = Query<
     'w,
     (
         Entity,
-        Option<&'static Rigidbody>,
+        Option<&'static Rigidbody3D>,
         Option<&'static Collider>,
         Option<&'static ColliderProps>,
-        Option<&'static CharacterController>,
+        Option<&'static CharacterController3D>,
         &'static LocalTransform3D,
     ),
 >;

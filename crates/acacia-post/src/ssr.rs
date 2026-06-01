@@ -3,7 +3,7 @@
 //! back into the HDR buffer.
 
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_render::camera::Camera;
+use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use glam::Mat4;
@@ -27,7 +27,7 @@ struct SsrParamsGpu {
 
 fn active_camera_projection(world: &World) -> (Mat4, Mat4) {
     let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, _)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
         if !camera.enabled {
             return;
         }

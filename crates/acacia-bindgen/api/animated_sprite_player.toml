@@ -5,7 +5,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "asset_id_ptr", type = "*const u8" },
 ]
-doc = "Bind a SpriteAnimation clip (by asset id) to an entity's AnimatedSpritePlayer and start playback from time 0. Inserts the component when absent."
+doc = "Bind a SpriteAnimation clip (by asset id) to an entity's AnimatedSpritePlayer2D and start playback from time 0. Inserts the component when absent."
 
 [[functions]]
 name = "acacia_animated_sprite_player_pause"
@@ -13,7 +13,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Pause playback on an entity's AnimatedSpritePlayer. Playhead time is preserved."
+doc = "Pause playback on an entity's AnimatedSpritePlayer2D. Playhead time is preserved."
 
 [[functions]]
 name = "acacia_animated_sprite_player_resume"
@@ -21,7 +21,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Resume playback on an entity's AnimatedSpritePlayer from the current playhead time."
+doc = "Resume playback on an entity's AnimatedSpritePlayer2D from the current playhead time."
 
 [[functions]]
 name = "acacia_animated_sprite_player_set_speed"
@@ -30,7 +30,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "speed", type = "f32" },
 ]
-doc = "Set playback speed on an entity's AnimatedSpritePlayer. 1.0 = forward normal, negative = reverse, 0.0 = freeze."
+doc = "Set playback speed on an entity's AnimatedSpritePlayer2D. 1.0 = forward normal, negative = reverse, 0.0 = freeze."
 
 [[functions]]
 name = "acacia_animated_sprite_player_just_finished"

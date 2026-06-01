@@ -60,7 +60,7 @@ where
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_time(entity: FfiEntity, time: f32) -> StatusCode {
+pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32) -> StatusCode {
     with_trail_renderer_mut(entity, move |tr| {
         tr.time = time.max(0.0);
         StatusCode::Ok
@@ -68,7 +68,7 @@ pub extern "C" fn acacia_trail_renderer_set_time(entity: FfiEntity, time: f32) -
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(
+pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
     entity: FfiEntity,
     dist: f32,
 ) -> StatusCode {
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_start_width(
+pub extern "C" fn acacia_trail_renderer3d_set_start_width(
     entity: FfiEntity,
     width: f32,
 ) -> StatusCode {
@@ -90,7 +90,10 @@ pub extern "C" fn acacia_trail_renderer_set_start_width(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
+pub extern "C" fn acacia_trail_renderer3d_set_end_width(
+    entity: FfiEntity,
+    width: f32,
+) -> StatusCode {
     with_trail_renderer_mut(entity, move |tr| {
         tr.end_width = width;
         StatusCode::Ok
@@ -98,7 +101,7 @@ pub extern "C" fn acacia_trail_renderer_set_end_width(entity: FfiEntity, width: 
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_start_color(
+pub extern "C" fn acacia_trail_renderer3d_set_start_color(
     entity: FfiEntity,
     r: f32,
     g: f32,
@@ -112,7 +115,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_color(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_end_color(
+pub extern "C" fn acacia_trail_renderer3d_set_end_color(
     entity: FfiEntity,
     r: f32,
     g: f32,
@@ -126,7 +129,7 @@ pub extern "C" fn acacia_trail_renderer_set_end_color(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_autodestruct(
+pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
     entity: FfiEntity,
     autodestruct: u8,
 ) -> StatusCode {
@@ -137,7 +140,7 @@ pub extern "C" fn acacia_trail_renderer_set_autodestruct(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_trail_renderer_set_emitting(
+pub extern "C" fn acacia_trail_renderer3d_set_emitting(
     entity: FfiEntity,
     emitting: u8,
 ) -> StatusCode {
@@ -185,7 +188,7 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_trail(&mut world);
 
-        let status = acacia_trail_renderer_set_time(entity, 3.0);
+        let status = acacia_trail_renderer3d_set_time(entity, 3.0);
         assert_eq!(status, StatusCode::Ok);
 
         clear_world_ptr();
@@ -196,7 +199,7 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_trail(&mut world);
 
-        let status = acacia_trail_renderer_set_min_vertex_distance(entity, 0.5);
+        let status = acacia_trail_renderer3d_set_min_vertex_distance(entity, 0.5);
         assert_eq!(status, StatusCode::Ok);
 
         clear_world_ptr();
@@ -208,19 +211,19 @@ mod tests {
         let entity = create_entity_with_trail(&mut world);
 
         assert_eq!(
-            acacia_trail_renderer_set_start_width(entity, 2.0),
+            acacia_trail_renderer3d_set_start_width(entity, 2.0),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_trail_renderer_set_end_width(entity, 0.5),
+            acacia_trail_renderer3d_set_end_width(entity, 0.5),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_trail_renderer_set_start_color(entity, 1.0, 0.0, 0.0, 1.0),
+            acacia_trail_renderer3d_set_start_color(entity, 1.0, 0.0, 0.0, 1.0),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_trail_renderer_set_end_color(entity, 0.0, 1.0, 0.0, 0.5),
+            acacia_trail_renderer3d_set_end_color(entity, 0.0, 1.0, 0.0, 0.5),
             StatusCode::Ok
         );
 
@@ -232,7 +235,7 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_trail(&mut world);
 
-        let status = acacia_trail_renderer_set_autodestruct(entity, 1);
+        let status = acacia_trail_renderer3d_set_autodestruct(entity, 1);
         assert_eq!(status, StatusCode::Ok);
 
         clear_world_ptr();
@@ -243,7 +246,7 @@ mod tests {
         let mut world = setup_world();
         let entity = create_entity_with_trail(&mut world);
 
-        let status = acacia_trail_renderer_set_emitting(entity, 0);
+        let status = acacia_trail_renderer3d_set_emitting(entity, 0);
         assert_eq!(status, StatusCode::Ok);
         let e = acacia_core::Entity::from(entity);
         assert!(
@@ -267,7 +270,7 @@ mod tests {
         begin_script_overlay();
 
         assert_eq!(
-            acacia_trail_renderer_set_emitting(entity, 0),
+            acacia_trail_renderer3d_set_emitting(entity, 0),
             StatusCode::Ok
         );
         assert!(
@@ -298,7 +301,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_entity_create();
 
-        let status = acacia_trail_renderer_set_time(entity, 1.0);
+        let status = acacia_trail_renderer3d_set_time(entity, 1.0);
         assert_eq!(status, StatusCode::ComponentNotFound);
 
         clear_world_ptr();
@@ -311,7 +314,7 @@ mod tests {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = acacia_trail_renderer_set_time(entity, 1.0);
+        let status = acacia_trail_renderer3d_set_time(entity, 1.0);
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();

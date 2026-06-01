@@ -400,27 +400,6 @@ fn double_register_with_different_channel_returns_conflict() {
     clear_world_ptr();
 }
 
-// ---------------------------------------------------------------------------
-// 8. Stubs return NotImplemented.
-// ---------------------------------------------------------------------------
-
-#[test]
-fn stub_entry_points_return_not_implemented() {
-    let fabric = LoopbackFabric::new();
-    let _app = boot_app(2501, &fabric);
-    // W9 C-B1: `acacia_net_rpc_send` is no longer a stub; Single/All
-    // dispatch is wired. Owner/Others remain unimplemented (the FFI has
-    // no entity context). The other stubs are still pending W4c+.
-    let st =
-        ffi::acacia_net_authority_register_validator(0, std::ptr::null(), std::ptr::null_mut());
-    assert_eq!(st, net_status::NotImplemented);
-    let st = ffi::acacia_net_prediction_register_state(0, std::ptr::null());
-    assert_eq!(st, net_status::NotImplemented);
-    let st =
-        ffi::acacia_net_replication_dump_full(0, std::ptr::null_mut(), 0, std::ptr::null_mut());
-    assert_eq!(st, net_status::NotImplemented);
-}
-
 // W9 C-B1: `acacia_net_rpc_send` (Single) round-trips a payload through
 // the existing raw-bytes channel.
 #[test]
@@ -532,21 +511,20 @@ fn rpc_send_single_round_trip() {
     assert_eq!(got, payload);
 }
 
-// W9 C-B1: `acacia_net_rpc_send` rejects Owner/Others with NotImplemented
-// (entity context isn't available in the FFI; the C# generator must
-// pre-resolve to Single).
+// `acacia_net_rpc_send` rejects Owner/Others because those targets must be
+// pre-resolved to Single or All before crossing the FFI boundary.
 #[test]
-fn rpc_send_owner_and_others_return_not_implemented() {
+fn rpc_send_owner_and_others_are_invalid_ffi_targets() {
     let fabric = LoopbackFabric::new();
     let _app = boot_app(2521, &fabric);
     let st = unsafe {
         ffi::acacia_net_rpc_send(0, 2 /* Owner */, 0, std::ptr::null(), 0)
     };
-    assert_eq!(st, net_status::NotImplemented);
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
     let st = unsafe {
         ffi::acacia_net_rpc_send(0, 3 /* Others */, 0, std::ptr::null(), 0)
     };
-    assert_eq!(st, net_status::NotImplemented);
+    assert_eq!(st, StatusCode::InvalidArgument as u32);
     let st = unsafe {
         ffi::acacia_net_rpc_send(0, 99 /* invalid */, 0, std::ptr::null(), 0)
     };

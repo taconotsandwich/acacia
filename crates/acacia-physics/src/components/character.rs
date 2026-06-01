@@ -22,7 +22,7 @@ bitflags! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
-pub struct CharacterController {
+pub struct CharacterController3D {
     pub shape: CharacterShape,
     pub skin_width: f32,
     pub slope_limit: f32,
@@ -43,7 +43,7 @@ pub struct CharacterController {
     pub ground_velocity: Vec3,
 }
 
-impl Default for CharacterController {
+impl Default for CharacterController3D {
     fn default() -> Self {
         Self {
             shape: CharacterShape::Capsule {
@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn default_values() {
-        let cc = CharacterController::default();
+        let cc = CharacterController3D::default();
         assert!(
             matches!(cc.shape, CharacterShape::Capsule { half_height, radius } if (half_height - 0.5).abs() < 1e-6 && (radius - 0.3).abs() < 1e-6)
         );
@@ -92,17 +92,17 @@ mod tests {
 
     #[test]
     fn serde_round_trip_skips_runtime_state() {
-        let cc = CharacterController {
+        let cc = CharacterController3D {
             is_grounded: true,
             ground_normal: Vec3::Y,
             velocity: Vec3::new(1.0, 2.0, 3.0),
             ground_entity: Some(Entity::new(42, 1)),
             ground_velocity: Vec3::new(0.5, 0.0, 0.0),
-            ..CharacterController::default()
+            ..CharacterController3D::default()
         };
 
         let json = serde_json::to_string(&cc).unwrap();
-        let deserialized: CharacterController = serde_json::from_str(&json).unwrap();
+        let deserialized: CharacterController3D = serde_json::from_str(&json).unwrap();
 
         assert_eq!(deserialized.shape, cc.shape);
         assert_eq!(deserialized.skin_width, cc.skin_width);
@@ -164,6 +164,6 @@ mod tests {
 
     #[test]
     fn component_name() {
-        assert_eq!(CharacterController::name(), "CharacterController3D");
+        assert_eq!(CharacterController3D::name(), "CharacterController3D");
     }
 }

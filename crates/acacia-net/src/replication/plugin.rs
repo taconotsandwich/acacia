@@ -188,11 +188,23 @@ impl Plugin for ReplicationPlugin {
         // 3) Install systems.
         match self.role {
             ReplicationRole::Server => {
-                app.add_exclusive_system(Phase::LateUpdate, systems::net_sync_server);
-                app.add_exclusive_system(Phase::EarlyUpdate, systems::net_recv_acks);
+                app.add_exclusive_system_to_set(
+                    Phase::LateUpdate,
+                    "net_sync",
+                    systems::net_sync_server,
+                );
+                app.add_exclusive_system_to_set(
+                    Phase::EarlyUpdate,
+                    "net_sync",
+                    systems::net_recv_acks,
+                );
                 // Per-connection cleanup on disconnect (W4.5 B2):
                 // drops `ReplicationAcks::by_conn[conn]` for departed clients.
-                app.add_exclusive_system(Phase::EarlyUpdate, systems::net_recv_disconnect);
+                app.add_exclusive_system_to_set(
+                    Phase::EarlyUpdate,
+                    "net_sync",
+                    systems::net_recv_disconnect,
+                );
             }
             ReplicationRole::Client => {
                 // W6 INTEGRATION NOTE: install the per-frame fan-out
@@ -200,10 +212,19 @@ impl Plugin for ReplicationPlugin {
                 // system populates it; interpolation / prediction
                 // bridge read it. See `replication/applied.rs`.
                 app.add_resource(crate::replication::applied::ReplicationApplied::new());
-                app.add_exclusive_system(Phase::Update, systems::net_apply_client);
-                app.add_exclusive_system(Phase::LateUpdate, systems::net_send_acks);
-                app.add_exclusive_system(
+                app.add_exclusive_system_to_set(
+                    Phase::Update,
+                    "net_sync",
+                    systems::net_apply_client,
+                );
+                app.add_exclusive_system_to_set(
                     Phase::LateUpdate,
+                    "net_sync",
+                    systems::net_send_acks,
+                );
+                app.add_exclusive_system_to_set(
+                    Phase::LateUpdate,
+                    "net_sync",
                     crate::replication::applied::clear_replication_applied,
                 );
             }
@@ -211,6 +232,8 @@ impl Plugin for ReplicationPlugin {
 
         // 4) Register the spec-named system set marker.
         systems::register_net_sync_marker(app);
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_sync");
     }
 }
 

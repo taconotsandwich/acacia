@@ -1,17 +1,17 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::{FfiEntity, FfiQuat, FfiRigidbody, FfiVec3};
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiRigidbody3D, FfiVec3};
 
-/// Copy the entity's `Rigidbody` into `out`.
+/// Copy the entity's `Rigidbody3D` into `out`.
 ///
 /// # Safety
 ///
-/// `out` must point to a valid, writable `FfiRigidbody`. Must not be null.
+/// `out` must point to a valid, writable `FfiRigidbody3D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_get(
+pub unsafe extern "C" fn acacia_rigidbody3d_get(
     entity: FfiEntity,
-    out: *mut FfiRigidbody,
+    out: *mut FfiRigidbody3D,
 ) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -24,7 +24,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<acacia_physics::Rigidbody>(e) {
+        match world.get_component::<acacia_physics::Rigidbody3D>(e) {
             Some(rb) => {
                 // Read-through overlay: during deferred dispatch, return this
                 // script's own pending whole-rigidbody write so it observes its
@@ -39,7 +39,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get(
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no Rigidbody");
+                set_last_error("entity has no Rigidbody3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -52,16 +52,16 @@ pub unsafe extern "C" fn acacia_rigidbody_get(
     }
 }
 
-/// Overwrite the entity's `Rigidbody` with the value at `data`.
-/// If the entity does not have a `Rigidbody`, one is added.
+/// Overwrite the entity's `Rigidbody3D` with the value at `data`.
+/// If the entity does not have a `Rigidbody3D`, one is added.
 ///
 /// # Safety
 ///
-/// `data` must point to a valid, readable `FfiRigidbody`. Must not be null.
+/// `data` must point to a valid, readable `FfiRigidbody3D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_set(
+pub unsafe extern "C" fn acacia_rigidbody3d_set(
     entity: FfiEntity,
-    data: *const FfiRigidbody,
+    data: *const FfiRigidbody3D,
 ) -> StatusCode {
     if data.is_null() {
         set_last_error("null input pointer");
@@ -73,7 +73,7 @@ pub unsafe extern "C" fn acacia_rigidbody_set(
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_rigidbody(e, ffi_rb);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetRigidbody {
+            crate::domain_commands::DomainCommand::SetRigidbody3D {
                 entity: e,
                 data: ffi_rb,
             },
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_rigidbody_set(
             }
         }
         let ffi_rb = unsafe { *data };
-        let rb: acacia_physics::Rigidbody = crate::conversions::rigidbody_from_ffi(ffi_rb);
+        let rb: acacia_physics::Rigidbody3D = crate::conversions::rigidbody_from_ffi(ffi_rb);
         world.add_component(e, rb);
         StatusCode::Ok
     }) {
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn acacia_rigidbody_set(
 ///
 /// `force` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_add_force(
+pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
     entity: FfiEntity,
     force: *const FfiVec3,
 ) -> StatusCode {
@@ -161,7 +161,7 @@ pub unsafe extern "C" fn acacia_rigidbody_add_force(
 ///
 /// `impulse` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_add_impulse(
+pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
     entity: FfiEntity,
     impulse: *const FfiVec3,
 ) -> StatusCode {
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn acacia_rigidbody_add_impulse(
 ///
 /// `torque` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_add_torque(
+pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
     entity: FfiEntity,
     torque: *const FfiVec3,
 ) -> StatusCode {
@@ -261,7 +261,7 @@ pub unsafe extern "C" fn acacia_rigidbody_add_torque(
 ///
 /// `impulse` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_add_torque_impulse(
+pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
     entity: FfiEntity,
     impulse: *const FfiVec3,
 ) -> StatusCode {
@@ -311,7 +311,7 @@ pub unsafe extern "C" fn acacia_rigidbody_add_torque_impulse(
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_get_velocity(
+pub unsafe extern "C" fn acacia_rigidbody3d_get_velocity(
     entity: FfiEntity,
     out: *mut FfiVec3,
 ) -> StatusCode {
@@ -356,7 +356,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get_velocity(
 ///
 /// `velocity` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_set_velocity(
+pub unsafe extern "C" fn acacia_rigidbody3d_set_velocity(
     entity: FfiEntity,
     velocity: *const FfiVec3,
 ) -> StatusCode {
@@ -406,7 +406,7 @@ pub unsafe extern "C" fn acacia_rigidbody_set_velocity(
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_get_angular_velocity(
+pub unsafe extern "C" fn acacia_rigidbody3d_get_angular_velocity(
     entity: FfiEntity,
     out: *mut FfiVec3,
 ) -> StatusCode {
@@ -451,7 +451,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get_angular_velocity(
 ///
 /// `velocity` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_set_angular_velocity(
+pub unsafe extern "C" fn acacia_rigidbody3d_set_angular_velocity(
     entity: FfiEntity,
     velocity: *const FfiVec3,
 ) -> StatusCode {
@@ -501,7 +501,7 @@ pub unsafe extern "C" fn acacia_rigidbody_set_angular_velocity(
 ///
 /// `target` must point to a valid, readable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_move_position(
+pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
     entity: FfiEntity,
     target: *const FfiVec3,
 ) -> StatusCode {
@@ -554,7 +554,7 @@ pub unsafe extern "C" fn acacia_rigidbody_move_position(
 ///
 /// `target` must point to a valid, readable `FfiQuat`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_move_rotation(
+pub unsafe extern "C" fn acacia_rigidbody3d_move_rotation(
     entity: FfiEntity,
     target: *const FfiQuat,
 ) -> StatusCode {
@@ -611,7 +611,7 @@ pub unsafe extern "C" fn acacia_rigidbody_move_rotation(
 ///
 /// The world pointer must be set before calling this function.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_get_mass(entity: FfiEntity) -> f32 {
+pub unsafe extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -624,7 +624,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get_mass(entity: FfiEntity) -> f32 {
             return mass;
         }
         world
-            .get_component::<acacia_physics::Rigidbody>(e)
+            .get_component::<acacia_physics::Rigidbody3D>(e)
             .map(|rb| rb.mass_override.unwrap_or(1.0))
             .unwrap_or(0.0)
     })
@@ -637,7 +637,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get_mass(entity: FfiEntity) -> f32 {
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_get_center_of_mass(
+pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
     entity: FfiEntity,
     out: *mut FfiVec3,
 ) -> StatusCode {
@@ -693,7 +693,7 @@ pub unsafe extern "C" fn acacia_rigidbody_get_center_of_mass(
 ///
 /// The world pointer must be set before calling this function.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_is_sleeping(entity: FfiEntity) -> u8 {
+pub unsafe extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -714,7 +714,7 @@ pub unsafe extern "C" fn acacia_rigidbody_is_sleeping(entity: FfiEntity) -> u8 {
 ///
 /// The world pointer must be set before calling this function.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_wake_up(entity: FfiEntity) -> StatusCode {
+pub unsafe extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -750,7 +750,7 @@ pub unsafe extern "C" fn acacia_rigidbody_wake_up(entity: FfiEntity) -> StatusCo
 ///
 /// The world pointer must be set before calling this function.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_sleep(entity: FfiEntity) -> StatusCode {
+pub unsafe extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -791,7 +791,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<acacia_physics::Rigidbody>("Rigidbody3D");
+        world.register_component::<acacia_physics::Rigidbody3D>("Rigidbody3D");
         world
     }
 
@@ -808,7 +808,7 @@ mod tests {
 
         let entity = acacia_entity_create();
 
-        let rb = FfiRigidbody {
+        let rb = FfiRigidbody3D {
             gravity_scale: 2.0,
             linear_damping: 0.5,
             angular_damping: 0.1,
@@ -820,10 +820,10 @@ mod tests {
             has_mass_override: 1,
         };
 
-        let status = unsafe { acacia_rigidbody_set(entity, &rb as *const FfiRigidbody) };
+        let status = unsafe { acacia_rigidbody3d_set(entity, &rb as *const FfiRigidbody3D) };
         assert_eq!(status, StatusCode::Ok);
 
-        let mut out = FfiRigidbody {
+        let mut out = FfiRigidbody3D {
             gravity_scale: 0.0,
             linear_damping: 0.0,
             angular_damping: 0.0,
@@ -834,7 +834,7 @@ mod tests {
             ccd_enabled: 0,
             has_mass_override: 0,
         };
-        let status = unsafe { acacia_rigidbody_get(entity, &mut out as *mut FfiRigidbody) };
+        let status = unsafe { acacia_rigidbody3d_get(entity, &mut out as *mut FfiRigidbody3D) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.gravity_scale, 2.0);
         assert_eq!(out.linear_damping, 0.5);
@@ -856,7 +856,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let mut out = FfiRigidbody {
+        let mut out = FfiRigidbody3D {
             gravity_scale: 0.0,
             linear_damping: 0.0,
             angular_damping: 0.0,
@@ -867,7 +867,7 @@ mod tests {
             ccd_enabled: 0,
             has_mass_override: 0,
         };
-        let status = unsafe { acacia_rigidbody_get(entity, &mut out as *mut FfiRigidbody) };
+        let status = unsafe { acacia_rigidbody3d_get(entity, &mut out as *mut FfiRigidbody3D) };
         assert_eq!(status, StatusCode::ComponentNotFound);
 
         clear_world_ptr();
@@ -879,7 +879,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_get(entity, std::ptr::null_mut()) };
+        let status = unsafe { acacia_rigidbody3d_get(entity, std::ptr::null_mut()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -891,7 +891,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_set(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_set(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -916,13 +916,13 @@ mod tests {
             );
         world.add_component(
             e,
-            acacia_physics::Rigidbody {
+            acacia_physics::Rigidbody3D {
                 mass_override: Some(2.0),
                 ..Default::default()
             },
         );
 
-        let mass = unsafe { acacia_rigidbody_get_mass(entity) };
+        let mass = unsafe { acacia_rigidbody3d_get_mass(entity) };
         assert!(mass > 2.0);
 
         clear_world_ptr();
@@ -952,7 +952,7 @@ mod tests {
             y: 0.0,
             z: 0.0,
         };
-        let status = unsafe { acacia_rigidbody_get_center_of_mass(entity, &mut out) };
+        let status = unsafe { acacia_rigidbody3d_get_center_of_mass(entity, &mut out) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!((out.x, out.y, out.z), (2.0, 3.0, 4.0));
 
@@ -970,13 +970,13 @@ mod tests {
             .resource_mut::<acacia_physics::PhysicsWorld>()
             .insert_body(e, RigidBodyBuilder::dynamic().can_sleep(true).build());
 
-        let sleep_status = unsafe { acacia_rigidbody_sleep(entity) };
+        let sleep_status = unsafe { acacia_rigidbody3d_sleep(entity) };
         assert_eq!(sleep_status, StatusCode::Ok);
-        assert_eq!(unsafe { acacia_rigidbody_is_sleeping(entity) }, 1);
+        assert_eq!(unsafe { acacia_rigidbody3d_is_sleeping(entity) }, 1);
 
-        let wake_status = unsafe { acacia_rigidbody_wake_up(entity) };
+        let wake_status = unsafe { acacia_rigidbody3d_wake_up(entity) };
         assert_eq!(wake_status, StatusCode::Ok);
-        assert_eq!(unsafe { acacia_rigidbody_is_sleeping(entity) }, 0);
+        assert_eq!(unsafe { acacia_rigidbody3d_is_sleeping(entity) }, 0);
 
         clear_world_ptr();
     }
@@ -997,7 +997,7 @@ mod tests {
             y: 5.0,
             z: 6.0,
         };
-        let status = unsafe { acacia_rigidbody_move_position(entity, &target) };
+        let status = unsafe { acacia_rigidbody3d_move_position(entity, &target) };
         assert_eq!(status, StatusCode::Ok);
 
         let next = world
@@ -1024,7 +1024,7 @@ mod tests {
 
         let target_quat = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let target = FfiQuat::from(target_quat);
-        let status = unsafe { acacia_rigidbody_move_rotation(entity, &target) };
+        let status = unsafe { acacia_rigidbody3d_move_rotation(entity, &target) };
         assert_eq!(status, StatusCode::Ok);
 
         let next = world
@@ -1062,11 +1062,11 @@ mod tests {
         let target_quat = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let target_rotation = FfiQuat::from(target_quat);
         assert_eq!(
-            unsafe { acacia_rigidbody_move_position(entity, &target_position) },
+            unsafe { acacia_rigidbody3d_move_position(entity, &target_position) },
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_rigidbody_move_rotation(entity, &target_rotation) },
+            unsafe { acacia_rigidbody3d_move_rotation(entity, &target_rotation) },
             StatusCode::Ok
         );
 
@@ -1111,11 +1111,11 @@ mod tests {
         let target_rotation = FfiQuat::from(target_quat);
         acacia_scripting_core::script_commands::enter_deferred();
         assert_eq!(
-            unsafe { acacia_rigidbody_move_position(entity, &target_position) },
+            unsafe { acacia_rigidbody3d_move_position(entity, &target_position) },
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_rigidbody_move_rotation(entity, &target_rotation) },
+            unsafe { acacia_rigidbody3d_move_rotation(entity, &target_rotation) },
             StatusCode::Ok
         );
         acacia_scripting_core::script_commands::exit_deferred();
@@ -1146,7 +1146,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_move_position(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_move_position(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1158,7 +1158,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_move_rotation(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_move_rotation(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1172,7 +1172,7 @@ mod tests {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let mut out = FfiRigidbody {
+        let mut out = FfiRigidbody3D {
             gravity_scale: 0.0,
             linear_damping: 0.0,
             angular_damping: 0.0,
@@ -1183,7 +1183,7 @@ mod tests {
             ccd_enabled: 0,
             has_mass_override: 0,
         };
-        let status = unsafe { acacia_rigidbody_get(entity, &mut out as *mut FfiRigidbody) };
+        let status = unsafe { acacia_rigidbody3d_get(entity, &mut out as *mut FfiRigidbody3D) };
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -1192,7 +1192,7 @@ mod tests {
     #[test]
     fn get_rigidbody_no_world_returns_internal_error() {
         clear_world_ptr();
-        let mut out = FfiRigidbody {
+        let mut out = FfiRigidbody3D {
             gravity_scale: 0.0,
             linear_damping: 0.0,
             angular_damping: 0.0,
@@ -1203,7 +1203,8 @@ mod tests {
             ccd_enabled: 0,
             has_mass_override: 0,
         };
-        let status = unsafe { acacia_rigidbody_get(FfiEntity(1), &mut out as *mut FfiRigidbody) };
+        let status =
+            unsafe { acacia_rigidbody3d_get(FfiEntity(1), &mut out as *mut FfiRigidbody3D) };
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -1213,7 +1214,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_add_force(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_add_force(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1225,7 +1226,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_add_impulse(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_add_impulse(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1237,7 +1238,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_add_torque(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_add_torque(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1249,7 +1250,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_add_torque_impulse(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_add_torque_impulse(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1261,7 +1262,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_get_velocity(entity, std::ptr::null_mut()) };
+        let status = unsafe { acacia_rigidbody3d_get_velocity(entity, std::ptr::null_mut()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1273,7 +1274,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_set_velocity(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_set_velocity(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1285,7 +1286,8 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_get_angular_velocity(entity, std::ptr::null_mut()) };
+        let status =
+            unsafe { acacia_rigidbody3d_get_angular_velocity(entity, std::ptr::null_mut()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1297,7 +1299,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody_set_angular_velocity(entity, std::ptr::null()) };
+        let status = unsafe { acacia_rigidbody3d_set_angular_velocity(entity, std::ptr::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -1316,7 +1318,7 @@ mod tests {
             y: 2.0,
             z: 3.0,
         };
-        let status = unsafe { acacia_rigidbody_add_force(entity, &force as *const FfiVec3) };
+        let status = unsafe { acacia_rigidbody3d_add_force(entity, &force as *const FfiVec3) };
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -1335,7 +1337,7 @@ mod tests {
             y: 0.0,
             z: 0.0,
         };
-        let status = unsafe { acacia_rigidbody_get_velocity(entity, &mut out as *mut FfiVec3) };
+        let status = unsafe { acacia_rigidbody3d_get_velocity(entity, &mut out as *mut FfiVec3) };
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -1354,7 +1356,7 @@ mod tests {
             y: 2.0,
             z: 3.0,
         };
-        let status = unsafe { acacia_rigidbody_set_velocity(entity, &vel as *const FfiVec3) };
+        let status = unsafe { acacia_rigidbody3d_set_velocity(entity, &vel as *const FfiVec3) };
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -1368,7 +1370,8 @@ mod tests {
             y: 0.0,
             z: 0.0,
         };
-        let status = unsafe { acacia_rigidbody_add_force(FfiEntity(1), &force as *const FfiVec3) };
+        let status =
+            unsafe { acacia_rigidbody3d_add_force(FfiEntity(1), &force as *const FfiVec3) };
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -1381,7 +1384,7 @@ mod tests {
             z: 0.0,
         };
         let status =
-            unsafe { acacia_rigidbody_get_velocity(FfiEntity(1), &mut out as *mut FfiVec3) };
+            unsafe { acacia_rigidbody3d_get_velocity(FfiEntity(1), &mut out as *mut FfiVec3) };
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -1398,8 +1401,8 @@ mod tests {
         let _ = crate::domain_commands::take_domain_commands();
     }
 
-    fn live_rigidbody(gravity_scale: f32) -> FfiRigidbody {
-        FfiRigidbody {
+    fn live_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
+        FfiRigidbody3D {
             gravity_scale,
             linear_damping: 0.0,
             angular_damping: 0.0,
@@ -1412,15 +1415,15 @@ mod tests {
         }
     }
 
-    fn get_rb(entity: FfiEntity) -> FfiRigidbody {
+    fn get_rb(entity: FfiEntity) -> FfiRigidbody3D {
         let mut out = live_rigidbody(f32::NAN);
-        let status = unsafe { acacia_rigidbody_get(entity, &mut out as *mut FfiRigidbody) };
+        let status = unsafe { acacia_rigidbody3d_get(entity, &mut out as *mut FfiRigidbody3D) };
         assert_eq!(status, StatusCode::Ok);
         out
     }
 
-    /// Read-your-writes: in deferred mode, `acacia_rigidbody_set` then
-    /// `acacia_rigidbody_get` returns the freshly written value within the same
+    /// Read-your-writes: in deferred mode, `acacia_rigidbody3d_set` then
+    /// `acacia_rigidbody3d_get` returns the freshly written value within the same
     /// overlay scope, while the live world stays untouched.
     #[test]
     fn deferred_read_your_writes_gravity_scale() {
@@ -1437,13 +1440,16 @@ mod tests {
         enter_deferred();
         begin_script_overlay();
 
-        let status =
-            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody) };
+        let status = unsafe {
+            acacia_rigidbody3d_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody3D)
+        };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_rb(entity).gravity_scale, 9.0, "must read its own write");
 
         // Live component is untouched (write was only deferred + overlaid).
-        let live = world.get_component::<acacia_physics::Rigidbody>(e).unwrap();
+        let live = world
+            .get_component::<acacia_physics::Rigidbody3D>(e)
+            .unwrap();
         assert_eq!(live.gravity_scale, 1.0, "live world must not be mutated");
 
         end_script_overlay();
@@ -1473,7 +1479,7 @@ mod tests {
         // doing `rb.gravityScale = 5.0`).
         let mut next = get_rb(entity);
         next.gravity_scale = 5.0;
-        let status = unsafe { acacia_rigidbody_set(entity, &next as *const FfiRigidbody) };
+        let status = unsafe { acacia_rigidbody3d_set(entity, &next as *const FfiRigidbody3D) };
         assert_eq!(status, StatusCode::Ok);
 
         let read = get_rb(entity);
@@ -1506,8 +1512,9 @@ mod tests {
         enter_deferred();
 
         begin_script_overlay();
-        let status =
-            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(42.0) as *const FfiRigidbody) };
+        let status = unsafe {
+            acacia_rigidbody3d_set(entity, &live_rigidbody(42.0) as *const FfiRigidbody3D)
+        };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_rb(entity).gravity_scale, 42.0, "A sees its own write");
         end_script_overlay();
@@ -1545,8 +1552,9 @@ mod tests {
 
         // Dispatch scope: write is deferred + overlaid, not applied to the world.
         begin_script_overlay();
-        let status =
-            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody) };
+        let status = unsafe {
+            acacia_rigidbody3d_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody3D)
+        };
         assert_eq!(status, StatusCode::Ok);
         end_script_overlay();
 
@@ -1557,7 +1565,7 @@ mod tests {
         );
         assert_eq!(
             world
-                .get_component::<acacia_physics::Rigidbody>(e)
+                .get_component::<acacia_physics::Rigidbody3D>(e)
                 .unwrap()
                 .gravity_scale,
             1.0,
@@ -1569,7 +1577,7 @@ mod tests {
 
         assert_eq!(
             world
-                .get_component::<acacia_physics::Rigidbody>(e)
+                .get_component::<acacia_physics::Rigidbody3D>(e)
                 .unwrap()
                 .gravity_scale,
             9.0,
@@ -1589,13 +1597,14 @@ mod tests {
         let entity = acacia_entity_create();
         // Deferred is OFF (editor path).
 
-        let status =
-            unsafe { acacia_rigidbody_set(entity, &live_rigidbody(6.0) as *const FfiRigidbody) };
+        let status = unsafe {
+            acacia_rigidbody3d_set(entity, &live_rigidbody(6.0) as *const FfiRigidbody3D)
+        };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_rb(entity).gravity_scale, 6.0);
 
         let live = world
-            .get_component::<acacia_physics::Rigidbody>(acacia_core::Entity::from(entity))
+            .get_component::<acacia_physics::Rigidbody3D>(acacia_core::Entity::from(entity))
             .unwrap();
         assert_eq!(
             live.gravity_scale, 6.0,

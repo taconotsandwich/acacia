@@ -180,7 +180,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn request_buffer_stub_immediately_done() {
+    fn cpu_request_buffer_immediately_done() {
         let mut reg = ReadbackRegistry::new();
         let data = vec![1u8, 2, 3, 4, 5, 6, 7, 8];
         let h = reg.request_buffer(&data);

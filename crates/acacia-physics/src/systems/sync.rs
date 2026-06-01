@@ -5,7 +5,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 
 use crate::components::Collider as EcsCollider;
-use crate::components::{BodyType, ColliderProps, Rigidbody};
+use crate::components::{BodyType, ColliderProps, Rigidbody3D};
 use crate::conversions::isometry_to_rapier;
 use crate::layers::{CollisionMatrix, Layers};
 use crate::resources::{PhysicsConfig, PhysicsWorld};
@@ -14,7 +14,7 @@ type SyncQuery<'w> = Query<
     'w,
     (
         Entity,
-        &'static Rigidbody,
+        &'static Rigidbody3D,
         &'static GlobalTransform3D,
         Option<&'static EcsCollider>,
         Option<&'static ColliderProps>,
@@ -32,7 +32,7 @@ type ChildColliderQuery<'w> = Query<
         &'static Parent,
         Option<&'static LocalTransform3D>,
     ),
-    Without<Rigidbody>,
+    Without<Rigidbody3D>,
 >;
 
 /// Query for entities whose `Collider` component has been mutated since last
@@ -329,7 +329,7 @@ fn body_type_to_rapier(bt: BodyType) -> rapier3d::prelude::RigidBodyType {
 }
 
 fn build_rapier_body(
-    rb: &Rigidbody,
+    rb: &Rigidbody3D,
     transform: &GlobalTransform3D,
     config: &PhysicsConfig,
 ) -> rapier3d::prelude::RigidBody {
@@ -467,7 +467,7 @@ mod tests {
     use glam::{Quat, Vec3};
     use rapier3d::prelude::*;
 
-    use crate::components::{BodyType, Collider as EcsCollider, ColliderProps, Rigidbody};
+    use crate::components::{BodyType, Collider as EcsCollider, ColliderProps, Rigidbody3D};
     use crate::layers::{CollisionMatrix, Layers};
     use crate::resources::{PhysicsConfig, PhysicsWorld};
     use crate::systems::sync::{body_type_to_rapier, build_rapier_body, build_rapier_collider};
@@ -481,10 +481,10 @@ mod tests {
         }
     }
 
-    fn make_dynamic_rb() -> Rigidbody {
-        Rigidbody {
+    fn make_dynamic_rb() -> Rigidbody3D {
+        Rigidbody3D {
             body_type: BodyType::Dynamic,
-            ..Rigidbody::default()
+            ..Rigidbody3D::default()
         }
     }
 
@@ -527,7 +527,7 @@ mod tests {
 
     #[test]
     fn build_rapier_body_gravity_scale() {
-        let rb = Rigidbody {
+        let rb = Rigidbody3D {
             gravity_scale: 0.5,
             ..make_dynamic_rb()
         };
@@ -537,9 +537,9 @@ mod tests {
 
     #[test]
     fn build_rapier_body_static_is_fixed() {
-        let rb = Rigidbody {
+        let rb = Rigidbody3D {
             body_type: BodyType::Static,
-            ..Rigidbody::default()
+            ..Rigidbody3D::default()
         };
         let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
         assert!(body.is_fixed());
@@ -547,9 +547,9 @@ mod tests {
 
     #[test]
     fn build_rapier_body_kinematic() {
-        let rb = Rigidbody {
+        let rb = Rigidbody3D {
             body_type: BodyType::Kinematic,
-            ..Rigidbody::default()
+            ..Rigidbody3D::default()
         };
         let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
         assert!(body.is_kinematic());
@@ -672,7 +672,7 @@ mod tests {
 
     #[test]
     fn ccd_enabled_propagates_to_rapier_body() {
-        let rb = Rigidbody {
+        let rb = Rigidbody3D {
             ccd_enabled: true,
             ..make_dynamic_rb()
         };

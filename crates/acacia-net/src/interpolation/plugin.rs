@@ -37,7 +37,8 @@ use crate::interpolation::buffer::{SamplingParams, SnapshotBuffer};
 use crate::interpolation::config::{InterpolationConfig, RenderClock};
 use crate::interpolation::interpolate::Interpolated;
 use crate::interpolation::registry::{
-    ApplySampleFn, ForgetEntityFn, IngestFullFn, InterpolatedTypeRecord, InterpolationRegistry,
+    ApplySampleFn, ForgetEntityFn, IngestCurrentFn, IngestFullFn, InterpolatedTypeRecord,
+    InterpolationRegistry,
 };
 use crate::interpolation::systems::{
     net_interp_apply, net_interp_handle_disconnect, net_interp_ingest, register_net_interp_marker,
@@ -133,25 +134,28 @@ impl Plugin for InterpolationPlugin {
         }
 
         // Systems. Ingest first (drains inbox -> buffers), then apply
-        // (buffers -> components). Both are exclusive; insertion
-        // order is what acacia-ecs honours today for exclusive
-        // systems within a phase.
-        app.add_exclusive_system(Phase::Update, net_interp_ingest);
-        app.add_exclusive_system(Phase::Update, net_interp_apply);
+        // (buffers -> components). Both are exclusive systems in the
+        // `net_interp` set; insertion order is preserved within the set.
+        app.add_exclusive_system_to_set(Phase::Update, NET_INTERP_SET, net_interp_ingest);
+        app.add_exclusive_system_to_set(Phase::Update, NET_INTERP_SET, net_interp_apply);
 
         // EarlyUpdate: disconnect listener resets the render clock so
         // a reconnect starts from tick=0 again.
-        app.add_exclusive_system(Phase::EarlyUpdate, net_interp_handle_disconnect);
+        app.add_exclusive_system_to_set(
+            Phase::EarlyUpdate,
+            NET_INTERP_SET,
+            net_interp_handle_disconnect,
+        );
 
         // Register the named system set marker.
         register_net_interp_marker(app);
 
-        // Declare the (currently no-op) ordering relative to net_drain
-        // so the day exclusive systems honour set ordering, the
-        // canonical edge already exists. Today the actual ordering is
-        // phase-derived (EarlyUpdate -> Update).
         app.schedule
-            .configure_set_order(Phase::Update, "net_drain", NET_INTERP_SET);
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", NET_INTERP_SET);
+        // When replication is present, interpolation consumes the fan-out
+        // resource populated by the client apply system.
+        app.schedule
+            .configure_set_order(Phase::Update, "net_sync", NET_INTERP_SET);
     }
 }
 
@@ -176,6 +180,27 @@ where
             let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
                 return Err(format!(
                     "interpolation ingest_full({}): SnapshotBuffer not installed",
+                    T::wire_type_name()
+                ));
+            };
+            buf.push(entity, tick, value);
+            Ok(())
+        });
+
+    // ingest_current: replication has already applied a delta to the live
+    // component; copy that current value into the interpolation buffer.
+    let ingest_current: IngestCurrentFn =
+        std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick| {
+            let Some(value) = world.get_component::<T>(entity).cloned() else {
+                return Err(format!(
+                    "interpolation ingest_current({}): {:?} has no component",
+                    T::wire_type_name(),
+                    entity
+                ));
+            };
+            let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
+                return Err(format!(
+                    "interpolation ingest_current({}): SnapshotBuffer not installed",
                     T::wire_type_name()
                 ));
             };
@@ -235,6 +260,7 @@ where
         wire_id,
         type_name,
         ingest_full,
+        ingest_current,
         apply_sample,
         forget_entity,
     }

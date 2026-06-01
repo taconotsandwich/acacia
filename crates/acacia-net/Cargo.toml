@@ -14,8 +14,7 @@ name = "acacia_net"
 crate-type = ["rlib", "cdylib"]
 
 [features]
-# Game-layer modules (W4-W5). Declared here but the directories contain
-# placeholder `mod.rs` files; the real implementations land in W4-W5.
+# Game-layer modules.
 default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc"]
 replication = []
 prediction = []
@@ -28,7 +27,6 @@ rpc = []
 
 # Core-level optional features.
 tap = []
-raw-udp = []
 compress = ["dep:lz4_flex"]
 
 # C ABI for the C# bridge (W4b). Pulls in `acacia-scripting-core` for the

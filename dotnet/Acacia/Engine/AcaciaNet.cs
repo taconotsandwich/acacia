@@ -63,7 +63,6 @@ public enum NetError : uint
     Transport = 105,
     AuthRejected = 106,
     FrameTooLarge = 107,
-    NotImplemented = 108,
     NetMissing = 110,
     WorldUnavailable = 111,
 }

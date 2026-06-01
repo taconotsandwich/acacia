@@ -23,10 +23,10 @@ public = true
 variants = ["Base", "Overlay"]
 
 [[types]]
-name = "Camera"
+name = "Camera3D"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiCamera"
+csharp_name = "FfiCamera3D"
 fields = [
     { name = "fov", type = "f32" },
     { name = "aspect", type = "f32" },
@@ -51,25 +51,25 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_camera_get"
+name = "acacia_camera3d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut Camera" },
+    { name = "out", type = "*mut Camera3D" },
 ]
-doc = "Read the Camera component from an entity."
+doc = "Read the Camera3D component from an entity."
 
 [[functions]]
-name = "acacia_camera_set"
+name = "acacia_camera3d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const Camera" },
+    { name = "data", type = "*const Camera3D" },
 ]
-doc = "Write the Camera component on an entity."
+doc = "Write the Camera3D component on an entity."
 
 [[functions]]
-name = "acacia_camera_get_main"
+name = "acacia_camera3d_get_main"
 returns = "StatusCode"
 params = [
     { name = "out", type = "*mut Entity" },
@@ -77,7 +77,7 @@ params = [
 doc = "Get the main camera entity (highest priority enabled camera)."
 
 [[functions]]
-name = "acacia_camera_get_overlay_count"
+name = "acacia_camera3d_get_overlay_count"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
@@ -85,7 +85,7 @@ params = [
 doc = "Get the number of overlay cameras assigned to a base camera."
 
 [[functions]]
-name = "acacia_camera_get_overlay"
+name = "acacia_camera3d_get_overlay"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -95,7 +95,7 @@ params = [
 doc = "Get an overlay camera entity assigned to a base camera stack."
 
 [[functions]]
-name = "acacia_camera_add_overlay"
+name = "acacia_camera3d_add_overlay"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -104,7 +104,7 @@ params = [
 doc = "Append an overlay camera to a base camera stack."
 
 [[functions]]
-name = "acacia_camera_remove_overlay"
+name = "acacia_camera3d_remove_overlay"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -113,7 +113,7 @@ params = [
 doc = "Remove an overlay camera from a base camera stack."
 
 [[functions]]
-name = "acacia_camera_clear_overlays"
+name = "acacia_camera3d_clear_overlays"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -121,7 +121,7 @@ params = [
 doc = "Clear all overlay cameras from a base camera stack."
 
 [[functions]]
-name = "acacia_camera_world_to_screen"
+name = "acacia_camera3d_world_to_screen"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -133,7 +133,7 @@ params = [
 doc = "Project a world-space point to screen coordinates."
 
 [[functions]]
-name = "acacia_camera_screen_to_world"
+name = "acacia_camera3d_screen_to_world"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -145,13 +145,13 @@ params = [
 doc = "Unproject a screen-space point to world coordinates."
 
 [[functions]]
-name = "acacia_camera_get_culling_mask"
+name = "acacia_camera3d_get_culling_mask"
 returns = "u32"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Get the camera's culling mask bitmask."
 
 [[functions]]
-name = "acacia_camera_set_culling_mask"
+name = "acacia_camera3d_set_culling_mask"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

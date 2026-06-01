@@ -63,7 +63,7 @@ namespace Acacia.Engine
 }
 ";
 
-    // Unified field model stubs.
+    // Unified field model test harness.
 private const string FieldStubs = Stubs + @"
 namespace Acacia.Engine
 {

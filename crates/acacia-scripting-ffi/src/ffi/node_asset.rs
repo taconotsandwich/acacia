@@ -730,7 +730,7 @@ name = "Root"
         clear_world_ptr();
         let mut world = World::new();
         acacia_node::register_node_runtime_components(&mut world);
-        world.register_component::<acacia_render::Camera>("Camera3D");
+        world.register_component::<acacia_render::Camera3D>("Camera3D");
         world.register_component::<acacia_render::MeshFilter>("MeshFilter3D");
         world.register_component::<acacia_render::MeshRenderer>("MeshRenderer3D");
         let mut registry = acacia_node::NodeComponentRegistry::new();
@@ -829,7 +829,7 @@ name = "Root"
         assert_ne!(entity, FfiEntity(0));
         let entity: acacia_core::Entity = entity.into();
         let camera = world
-            .get_component::<acacia_render::Camera>(entity)
+            .get_component::<acacia_render::Camera3D>(entity)
             .expect("spawned entity should have a camera");
         assert_eq!(camera.priority, 3);
         assert_eq!(

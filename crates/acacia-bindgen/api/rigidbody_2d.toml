@@ -28,7 +28,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_rigidbody_2d_get"
+name = "acacia_rigidbody2d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -37,7 +37,7 @@ params = [
 doc = "Read the Rigidbody2D component from an entity."
 
 [[functions]]
-name = "acacia_rigidbody_2d_set"
+name = "acacia_rigidbody2d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -46,7 +46,7 @@ params = [
 doc = "Write the Rigidbody2D component on an entity."
 
 [[functions]]
-name = "acacia_rigidbody_2d_apply_force"
+name = "acacia_rigidbody2d_apply_force"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -56,7 +56,7 @@ params = [
 doc = "Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse."
 
 [[functions]]
-name = "acacia_rigidbody_2d_apply_impulse"
+name = "acacia_rigidbody2d_apply_impulse"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -65,7 +65,7 @@ params = [
 doc = "Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse)."
 
 [[functions]]
-name = "acacia_rigidbody_2d_apply_torque"
+name = "acacia_rigidbody2d_apply_torque"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -74,7 +74,7 @@ params = [
 doc = "Apply a continuous torque to the rigidbody (scalar in 2D)."
 
 [[functions]]
-name = "acacia_rigidbody_2d_apply_torque_impulse"
+name = "acacia_rigidbody2d_apply_torque_impulse"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -83,7 +83,7 @@ params = [
 doc = "Apply an instant torque impulse to the rigidbody (scalar in 2D)."
 
 [[functions]]
-name = "acacia_rigidbody_2d_get_linear_velocity"
+name = "acacia_rigidbody2d_get_linear_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -92,7 +92,7 @@ params = [
 doc = "Read the linear velocity of the rigidbody from the live rapier body."
 
 [[functions]]
-name = "acacia_rigidbody_2d_set_linear_velocity"
+name = "acacia_rigidbody2d_set_linear_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -101,7 +101,7 @@ params = [
 doc = "Set the linear velocity of the rigidbody on the live rapier body."
 
 [[functions]]
-name = "acacia_rigidbody_2d_get_angular_velocity"
+name = "acacia_rigidbody2d_get_angular_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -110,7 +110,7 @@ params = [
 doc = "Read the angular velocity of the rigidbody (scalar in 2D)."
 
 [[functions]]
-name = "acacia_rigidbody_2d_set_angular_velocity"
+name = "acacia_rigidbody2d_set_angular_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -119,7 +119,7 @@ params = [
 doc = "Set the angular velocity of the rigidbody (scalar in 2D)."
 
 [[functions]]
-name = "acacia_rigidbody_2d_wake_up"
+name = "acacia_rigidbody2d_wake_up"
 returns = "StatusCode"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Wake up a sleeping rigidbody."

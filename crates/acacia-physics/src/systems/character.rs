@@ -4,7 +4,7 @@ use acacia_ecs::Resource;
 use glam::Vec3;
 use hashbrown::HashMap;
 
-use crate::components::character::{CharacterController, CharacterShape, CollisionFlags};
+use crate::components::character::{CharacterController3D, CharacterShape, CollisionFlags};
 use crate::queries::QueryShape;
 use crate::resources::PhysicsWorld;
 
@@ -56,7 +56,7 @@ fn shape_to_query(shape: &CharacterShape) -> QueryShape {
 ///
 /// Returns the new position, collision flags, and optional ground hit entity/normal.
 fn resolve_motion(
-    controller: &CharacterController,
+    controller: &CharacterController3D,
     start_position: Vec3,
     motion: Vec3,
     physics_world: &PhysicsWorld,
@@ -175,7 +175,7 @@ pub fn character_move(
         '_,
         (
             Entity,
-            &'static mut CharacterController,
+            &'static mut CharacterController3D,
             &'static mut LocalTransform3D,
         ),
     >,
@@ -278,7 +278,7 @@ mod tests {
 
     #[test]
     fn resolve_motion_no_obstacles() {
-        let controller = CharacterController::default();
+        let controller = CharacterController3D::default();
         let physics_world = PhysicsWorld::new();
         let motion = Vec3::new(1.0, 0.0, 0.0);
         let start = Vec3::ZERO;

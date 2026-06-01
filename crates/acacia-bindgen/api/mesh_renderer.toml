@@ -93,7 +93,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut MeshRenderer" },
 ]
-doc = "Read the MeshRenderer component from an entity."
+doc = "Read the MeshRenderer3D component from an entity."
 
 [[functions]]
 name = "acacia_mesh_renderer_set"
@@ -102,7 +102,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const MeshRenderer" },
 ]
-doc = "Write the MeshRenderer component on an entity."
+doc = "Write the MeshRenderer3D component on an entity."
 
 [[functions]]
 name = "acacia_mesh_renderer_set_color"
@@ -242,7 +242,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut MeshFilter" },
 ]
-doc = "Read the MeshFilter component from an entity."
+doc = "Read the MeshFilter3D component from an entity."
 
 [[functions]]
 name = "acacia_mesh_filter_set"
@@ -251,7 +251,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const MeshFilter" },
 ]
-doc = "Write the MeshFilter component on an entity."
+doc = "Write the MeshFilter3D component on an entity."
 
 [[functions]]
 name = "acacia_decal_get"

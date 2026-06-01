@@ -29,7 +29,6 @@ use crate::core::net::ConnectionId;
 use crate::core::plugin::NetPlugin;
 use crate::prediction::buffer::InputBuffer;
 use crate::prediction::predicted::Predicted;
-use crate::prediction::rollback::PredictedEntity;
 use crate::prediction::systems::{
     net_predict_handle_disconnect, net_predict_system, net_reconcile_system, InputEnvelope,
     InputProducer, PredictedState, PredictionConfig,
@@ -49,12 +48,10 @@ where
     S::Input: NetMessage + Clone,
 {
     initial_state: Mutex<Option<S>>,
-    entity: PredictedEntity,
     producer: Arc<Mutex<dyn FnMut() -> S::Input + Send + Sync>>,
     server_conn: Option<ConnectionId>,
     fixed_dt: f32,
     buffer_capacity: usize,
-    rollback_radius_m: f32,
     input_channel: ChannelKind,
     snapshot_channel: ChannelKind,
 }
@@ -64,18 +61,16 @@ where
     S::Input: NetMessage + Clone,
 {
     /// Construct with the initial predicted state and an input producer.
-    pub fn new<F>(initial_state: S, entity: PredictedEntity, producer: F) -> Self
+    pub fn new<F>(initial_state: S, producer: F) -> Self
     where
         F: FnMut() -> S::Input + Send + Sync + 'static,
     {
         Self {
             initial_state: Mutex::new(Some(initial_state)),
-            entity,
             producer: Arc::new(Mutex::new(producer)),
             server_conn: None,
             fixed_dt: 1.0 / 50.0,
             buffer_capacity: InputBuffer::<S::Input>::DEFAULT_CAPACITY,
-            rollback_radius_m: 5.0,
             input_channel: ChannelKind::ReliableOrdered,
             snapshot_channel: ChannelKind::Unreliable,
         }
@@ -98,12 +93,6 @@ where
     /// Override the input ring buffer's capacity.
     pub fn buffer_capacity(mut self, n: usize) -> Self {
         self.buffer_capacity = n;
-        self
-    }
-
-    /// Pin radius for `with_pinned_neighbors`. Default 5.0 metres.
-    pub fn rollback_radius_m(mut self, r: f32) -> Self {
-        self.rollback_radius_m = r;
         self
     }
 
@@ -145,11 +134,10 @@ where
             .expect("PredictionPlugin::build called twice");
 
         // Resources.
-        app.add_resource(PredictedState::<S>::new(initial, self.entity));
+        app.add_resource(PredictedState::<S>::new(initial));
         app.add_resource(InputBuffer::<S::Input>::with_capacity(self.buffer_capacity));
         let mut config = PredictionConfig::new();
         config.server_conn = self.server_conn;
-        config.rollback_radius_m = self.rollback_radius_m;
         config.fixed_dt = self.fixed_dt;
         app.add_resource(config);
         app.add_resource(InputProducer::<S::Input>(self.producer.clone()));
@@ -171,10 +159,13 @@ where
         // net_drain, which is where NetEvent is emitted). Clears the
         // InputBuffer and PredictionConfig.server_conn on disconnect so
         // reconnect starts fresh.
-        app.add_exclusive_system(
+        app.add_exclusive_system_to_set(
             Phase::EarlyUpdate,
+            "net_predict",
             net_predict_handle_disconnect::<S::Input>,
         );
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_predict");
     }
 }
 
@@ -249,9 +240,12 @@ where
         // Install a drain system in EarlyUpdate (after net_drain, so the
         // inbox is populated). The drain is a no-op when no handler is
         // registered; users wire `ServerInputHandler<I>` to consume them.
-        app.add_exclusive_system(
+        app.add_exclusive_system_to_set(
             Phase::EarlyUpdate,
+            "net_predict",
             crate::prediction::systems::net_input_recv::<I>,
         );
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_predict");
     }
 }

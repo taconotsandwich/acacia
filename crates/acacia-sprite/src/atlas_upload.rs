@@ -8,7 +8,7 @@
 //!
 //! Instead we keep a side-table resource [`SpriteAtlasTextures`] mapped from
 //! `AssetId(TextureAtlas) → TextureHandle`. Each frame an exclusive
-//! `Phase::PreRender` system walks every entity with a `SpriteRenderer`,
+//! `Phase::PreRender` system walks every entity with a `SpriteRenderer2D`,
 //! resolves the atlas's [`Handle<Image>`], and uploads pending images to the
 //! [`TextureStore`] as `Rgba8UnormSrgb`. The collect step in
 //! `render_feature::collect_sprites` reads through the resource as a fallback
@@ -22,7 +22,7 @@ use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{Image, ImageFormat};
 use std::collections::HashMap;
 
-use crate::renderer::SpriteRenderer;
+use crate::renderer::SpriteRenderer2D;
 use crate::sprite_asset::TextureAtlas;
 
 /// Side-table cache mapping `AssetId(TextureAtlas)` to the GPU texture handle
@@ -164,7 +164,7 @@ pub fn upload_image(
     Some(handle)
 }
 
-/// `Phase::PreRender` system: walk every entity with a `SpriteRenderer`,
+/// `Phase::PreRender` system: walk every entity with a `SpriteRenderer2D`,
 /// resolve each sprite's atlas, and upload its image to the GPU if not
 /// already cached. Idempotent — once an atlas has a `TextureHandle` in the
 /// cache, subsequent frames skip the upload.
@@ -185,7 +185,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // To observe load completion we have to resolve each dependency through
     // the server's canonical handle table (mirrors `canonical_image_handle`
     // in `acacia-material`).
-    let renderer_tid = ComponentTypeId::of::<SpriteRenderer>();
+    let renderer_tid = ComponentTypeId::of::<SpriteRenderer2D>();
     let mut pending: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
     let cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
     for table in world.archetypes().tables_iter() {
@@ -193,7 +193,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
             continue;
         }
         for &entity in table.entities() {
-            let Some(renderer) = world.get_component::<SpriteRenderer>(entity) else {
+            let Some(renderer) = world.get_component::<SpriteRenderer2D>(entity) else {
                 continue;
             };
             let Some(sprite) = renderer.sprite.get() else {

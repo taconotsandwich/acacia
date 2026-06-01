@@ -245,9 +245,6 @@ pub mod net_status {
     pub const AuthRejected: u32 = 106;
     /// `NetError::FrameTooLarge`. Payload exceeded the wire cap.
     pub const FrameTooLarge: u32 = 107;
-    /// `NetError::NotImplemented`. The C ABI stub for an
-    /// rpc/authority/prediction entry has not yet been wired through.
-    pub const NotImplemented: u32 = 108;
     /// No `Net` resource on the world (NetPlugin was never installed).
     pub const NetMissing: u32 = 110;
     /// World pointer not set on this thread, or contended with an
@@ -267,7 +264,6 @@ fn map_net_error(err: NetError) -> u32 {
         NetError::Transport(_) => net_status::Transport,
         NetError::AuthRejected(_) => net_status::AuthRejected,
         NetError::FrameTooLarge(_) => net_status::FrameTooLarge,
-        NetError::NotImplemented(_) => net_status::NotImplemented,
     };
     set_last_error(&format!("{err}"));
     code
@@ -853,15 +849,12 @@ fn parse_addr(addr_ptr: *const u8, addr_len: i32) -> Result<SocketAddr, u32> {
 }
 
 // ---------------------------------------------------------------------------
-// Module-specific FFI entry points (RPC dispatch + authority/prediction stubs)
+// Module-specific FFI entry points
 // ---------------------------------------------------------------------------
 //
 // `acacia_net_rpc_send` is fully wired for `Single` and `All` targets
-// (W9 C-B1); `Owner` / `Others` still return `NotImplemented` because
-// resolving them requires entity context the FFI does not carry today.
-// The remaining authority / prediction surfaces are still stubs --
-// they need generic Rust types and `Arc<dyn Fn>` closures that don't
-// bridge cleanly through the C ABI.
+// (W9 C-B1). `Owner` / `Others` are not valid FFI targets; managed code
+// resolves those forms to `Single` or `All` before crossing the C ABI.
 
 /// Forward an RPC payload to one or more peers.
 ///
@@ -869,19 +862,17 @@ fn parse_addr(addr_ptr: *const u8, addr_len: i32) -> Result<SocketAddr, u32> {
 /// source generator:
 /// - `0` (Single): send to `target_conn` only.
 /// - `1` (All): broadcast to every connected peer.
-/// - `2` (Owner): not resolvable from FFI today; the source generator
-///   must pre-resolve `Owner` to a `ClientId` and pass `target_kind = 0`
-///   (`Single`). Returns `NotImplemented` if invoked.
-/// - `3` (Others): same as `Owner`; not resolvable from FFI today.
-///   The C# generator must call with `target_kind = 1` and a managed-side
-///   filter, or resolve to a `Single` per recipient.
+/// - `2` (Owner): invalid at this ABI boundary. The source generator must
+///   pre-resolve `Owner` to a `ClientId` and call with `target_kind = 0`
+///   (`Single`).
+/// - `3` (Others): invalid at this ABI boundary. The source generator must
+///   broadcast through `target_kind = 1` after applying any managed-side
+///   filtering, or send one `Single` call per recipient.
 ///
 /// Channel kind is always `ReliableOrdered` for RPCs (consistent with
 /// the W6 spec: RPCs are reliable + ordered relative to other RPCs on
 /// the same wire id). If the caller needs a different kind they should
 /// use `acacia_net_send_bytes` directly.
-///
-/// W9 C-B1: prior to W9 this returned `NotImplemented` unconditionally.
 ///
 /// # Safety
 ///
@@ -931,68 +922,11 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
                 Err(c) => c,
             }
         }
-        2 /* Owner */ | 3 /* Others */ => {
-            // The FFI does not know which entity this RPC is associated
-            // with; resolving the owner requires an Entity context the
-            // source generator must pre-resolve. Document and surface
-            // `NotImplemented` so the C# bridge reports a clean status.
-            set_last_error(
-                "acacia_net_rpc_send: Owner/Others target requires the source generator to \
-                 pre-resolve to a Single ClientId; the FFI has no entity context",
-            );
-            net_status::NotImplemented
-        }
+        2 /* Owner */ | 3 /* Others */ => status_invalid(
+            "acacia_net_rpc_send: Owner/Others targets must be resolved to Single or All before FFI",
+        ),
         _ => status_invalid("invalid target_kind (expected 0=Single, 1=All, 2=Owner, 3=Others)"),
     }
-}
-
-/// **STUB.** Register a C# validator for a component type id.
-///
-/// Source generator wiring (W4c). Today this returns
-/// `net_status::NotImplemented`. The validator path requires careful
-/// reentrancy design: the Rust side calls the C# delegate with a
-/// `&self`/`&prev` pair, which must not reenter the world. W4c will
-/// resolve this together with the C# `INetworkValidator<T>` shim.
-#[no_mangle]
-pub extern "C" fn acacia_net_authority_register_validator(
-    _component_type_id: u64,
-    _validator_fn_ptr: *const std::ffi::c_void,
-    _validator_ctx_ptr: *mut std::ffi::c_void,
-) -> u32 {
-    set_last_error("acacia_net_authority_register_validator: pending W4c");
-    net_status::NotImplemented
-}
-
-/// **STUB.** Bind a prediction state type to a Rust `Predicted` impl.
-///
-/// Source generator wiring (W4c). The prediction module is heavily
-/// generic over `S: Predicted` and the bridge between C# state structs
-/// and Rust `PredictedState<S>` needs a per-S vtable that W4c will
-/// generate.
-#[no_mangle]
-pub extern "C" fn acacia_net_prediction_register_state(
-    _state_type_id: u64,
-    _vtable_ptr: *const std::ffi::c_void,
-) -> u32 {
-    set_last_error("acacia_net_prediction_register_state: pending W4c");
-    net_status::NotImplemented
-}
-
-/// **STUB.** Dump the full replication state of an entity to a caller
-/// buffer.
-///
-/// Source generator wiring (W4c). Requires `ReplicationRegistry`
-/// to expose a `dump_full(world, entity)` helper — see the should-fix
-/// note in `prototypes/W4_5_INTEGRATION.md` §6.
-#[no_mangle]
-pub extern "C" fn acacia_net_replication_dump_full(
-    _entity: u64,
-    _out_buf: *mut u8,
-    _out_buf_capacity: i32,
-    _out_len: *mut i32,
-) -> u32 {
-    set_last_error("acacia_net_replication_dump_full: pending W4c");
-    net_status::NotImplemented
 }
 
 // ---------------------------------------------------------------------------

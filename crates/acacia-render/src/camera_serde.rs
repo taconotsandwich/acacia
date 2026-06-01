@@ -4,7 +4,7 @@ use acacia_api_desc as desc;
 use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::camera::{Camera, CameraClearMode, CameraRenderType, CameraViewport, Projection};
+use crate::camera::{Camera3D, CameraClearMode, CameraRenderType, CameraViewport, Projection};
 
 fn clear_mode_to_str(mode: CameraClearMode) -> &'static str {
     match mode {
@@ -124,10 +124,10 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         return;
     }
 
-    let type_id = ComponentTypeId::of::<Camera>();
+    let type_id = ComponentTypeId::of::<Camera3D>();
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let cam = world.get_component::<Camera>(entity)?;
+        let cam = world.get_component::<Camera3D>(entity)?;
         let mut table = toml::map::Map::new();
         match cam.projection {
             Projection::Perspective {
@@ -264,7 +264,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
             ));
         };
 
-        let cam = Camera {
+        let cam = Camera3D {
             projection,
             priority,
             enabled,
@@ -280,7 +280,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let cam = Camera::default();
+        let cam = Camera3D::default();
         let mut table = toml::map::Map::new();
         if let Projection::Perspective {
             fov_y, near, far, ..
@@ -475,16 +475,16 @@ mod tests {
     #[test]
     fn camera_enabled_serializes_as_bool() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
         let entity = world.spawn();
         world.add_component(
             entity,
-            Camera {
+            Camera3D {
                 enabled: false,
-                ..Camera::default()
+                ..Camera3D::default()
             },
         );
 
@@ -501,7 +501,7 @@ mod tests {
     #[test]
     fn camera_enabled_rejects_integer() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
@@ -513,13 +513,13 @@ mod tests {
         let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
 
         assert!(result.is_err());
-        assert!(world.get_component::<Camera>(entity).is_none());
+        assert!(world.get_component::<Camera3D>(entity).is_none());
     }
 
     #[test]
     fn camera_clear_mode_rejects_unknown_value() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
@@ -534,13 +534,13 @@ mod tests {
         let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
 
         assert!(result.is_err());
-        assert!(world.get_component::<Camera>(entity).is_none());
+        assert!(world.get_component::<Camera3D>(entity).is_none());
     }
 
     #[test]
     fn camera_projection_type_rejects_unknown_value() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
@@ -555,20 +555,20 @@ mod tests {
         let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
 
         assert!(result.is_err());
-        assert!(world.get_component::<Camera>(entity).is_none());
+        assert!(world.get_component::<Camera3D>(entity).is_none());
     }
 
     #[test]
     fn camera_output_metadata_round_trips() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera3D");
+        world.register_component::<Camera3D>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
         let entity = world.spawn();
         world.add_component(
             entity,
-            Camera {
+            Camera3D {
                 clear_mode: CameraClearMode::SolidColor,
                 clear_color: [0.2, 0.3, 0.4, 1.0],
                 render_type: CameraRenderType::Overlay,
@@ -580,7 +580,7 @@ mod tests {
                 },
                 culling_mask: 0b101,
                 target_texture: 42,
-                ..Camera::default()
+                ..Camera3D::default()
             },
         );
 
@@ -590,7 +590,7 @@ mod tests {
         let loaded = world.spawn();
         (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
-        let camera = world.get_component::<Camera>(loaded).unwrap();
+        let camera = world.get_component::<Camera3D>(loaded).unwrap();
         assert_eq!(camera.clear_mode, CameraClearMode::SolidColor);
         assert_eq!(camera.clear_color, [0.2, 0.3, 0.4, 1.0]);
         assert_eq!(camera.render_type, CameraRenderType::Overlay);

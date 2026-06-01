@@ -2048,7 +2048,7 @@ pub unsafe extern "C" fn acacia_joint_2d_remove(entity: FfiEntity) -> StatusCode
 /// resolved by `character_move_2d` in `Phase::Update` with slide / step /
 /// ground-detection logic.
 #[no_mangle]
-pub extern "C" fn acacia_character_controller_2d_move(
+pub extern "C" fn acacia_character_controller2d_move(
     entity: FfiEntity,
     x: f32,
     y: f32,
@@ -2084,7 +2084,7 @@ pub extern "C" fn acacia_character_controller_2d_move(
 ///
 /// `out` must point to a valid, writable `u8`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_character_controller_2d_get_is_grounded(
+pub unsafe extern "C" fn acacia_character_controller2d_get_is_grounded(
     entity: FfiEntity,
     out: *mut u8,
 ) -> StatusCode {
@@ -2123,7 +2123,7 @@ pub unsafe extern "C" fn acacia_character_controller_2d_get_is_grounded(
 ///
 /// `out` must point to a valid, writable `FfiVec2`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_character_controller_2d_get_ground_normal(
+pub unsafe extern "C" fn acacia_character_controller2d_get_ground_normal(
     entity: FfiEntity,
     out: *mut FfiVec2,
 ) -> StatusCode {
@@ -2162,7 +2162,7 @@ pub unsafe extern "C" fn acacia_character_controller_2d_get_ground_normal(
 ///
 /// `out` must point to a valid, writable `FfiVec2`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_character_controller_2d_get_velocity(
+pub unsafe extern "C" fn acacia_character_controller2d_get_velocity(
     entity: FfiEntity,
     out: *mut FfiVec2,
 ) -> StatusCode {
@@ -2197,7 +2197,7 @@ pub unsafe extern "C" fn acacia_character_controller_2d_get_velocity(
 
 /// Set the 2D character controller's skin width.
 #[no_mangle]
-pub extern "C" fn acacia_character_controller_2d_set_skin_width(
+pub extern "C" fn acacia_character_controller2d_set_skin_width(
     entity: FfiEntity,
     value: f32,
 ) -> StatusCode {
@@ -2254,7 +2254,7 @@ pub extern "C" fn acacia_character_controller_2d_set_skin_width(
 
 /// Set the 2D character controller's slope limit (radians).
 #[no_mangle]
-pub extern "C" fn acacia_character_controller_2d_set_slope_limit(
+pub extern "C" fn acacia_character_controller2d_set_slope_limit(
     entity: FfiEntity,
     value: f32,
 ) -> StatusCode {
@@ -2311,7 +2311,7 @@ pub extern "C" fn acacia_character_controller_2d_set_slope_limit(
 
 /// Set the 2D character controller's step height.
 #[no_mangle]
-pub extern "C" fn acacia_character_controller_2d_set_step_height(
+pub extern "C" fn acacia_character_controller2d_set_step_height(
     entity: FfiEntity,
     value: f32,
 ) -> StatusCode {

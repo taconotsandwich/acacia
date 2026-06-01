@@ -24,7 +24,7 @@ pub struct FfiBVec3 {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiRigidbody {
+pub struct FfiRigidbody3D {
     pub gravity_scale: f32,
     pub linear_damping: f32,
     pub angular_damping: f32,

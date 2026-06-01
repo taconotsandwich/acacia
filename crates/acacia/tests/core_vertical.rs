@@ -3,10 +3,10 @@ use acacia::core::AssetId;
 use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
-use acacia::physics::{Collider, ColliderProps, PhysicsPlugin, PhysicsWorld, Rigidbody};
+use acacia::physics::{Collider, ColliderProps, PhysicsPlugin, PhysicsWorld, Rigidbody3D};
 use acacia::render::{
-    Camera, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, RenderGraph, RenderGraphPlugin,
-    RenderPipeline,
+    Camera3D, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, RenderGraph,
+    RenderGraphPlugin, RenderPipeline,
 };
 use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
 use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
@@ -56,7 +56,7 @@ fn spawn_vertical_entity(
     );
     app.world.add_component(entity, Collider::sphere(0.5));
     app.world.add_component(entity, ColliderProps::default());
-    app.world.add_component(entity, Rigidbody::default());
+    app.world.add_component(entity, Rigidbody3D::default());
     app.world.add_component(
         entity,
         AudioSource3D {
@@ -74,7 +74,7 @@ fn spawn_vertical_entity(
 fn spawn_camera(app: &mut App) -> acacia::core::Entity {
     let camera = create_node(&mut app.world);
     app.world.assign_id(camera);
-    app.world.add_component(camera, Camera::default());
+    app.world.add_component(camera, Camera3D::default());
     app.world.add_component(camera, DirectionalLight::default());
     app.world.add_component(camera, AudioListener3D::default());
     camera
@@ -112,12 +112,12 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
         .world
         .get_component::<MeshRenderer>(renderable)
         .is_some());
-    assert!(app.world.get_component::<Rigidbody>(renderable).is_some());
+    assert!(app.world.get_component::<Rigidbody3D>(renderable).is_some());
     assert!(app
         .world
         .get_component::<AudioSource3D>(renderable)
         .is_some());
-    assert!(app.world.get_component::<Camera>(camera).is_some());
+    assert!(app.world.get_component::<Camera3D>(camera).is_some());
     assert!(app.world.resource::<InputResource>().frame >= 1);
 }
 
@@ -129,7 +129,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     let mesh_id = AssetId::new();
     let material_id = AssetId::new();
     let entity = spawn_vertical_entity(&mut app, mesh_id, material_id);
-    app.world.add_component(entity, Camera::default());
+    app.world.add_component(entity, Camera3D::default());
     app.world.add_component(entity, DirectionalLight::default());
     app.world
         .add_component(entity, AudioListener3D { volume: 0.5 });
@@ -155,7 +155,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .world
         .get_component::<GlobalTransform3D>(loaded)
         .is_some());
-    assert!(loaded_app.world.get_component::<Camera>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
     assert!(loaded_app
         .world
         .get_component::<DirectionalLight>(loaded)
@@ -179,7 +179,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .is_some());
     assert!(loaded_app
         .world
-        .get_component::<Rigidbody>(loaded)
+        .get_component::<Rigidbody3D>(loaded)
         .is_some());
     let loaded_audio = loaded_app
         .world

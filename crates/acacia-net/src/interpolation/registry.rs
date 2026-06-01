@@ -9,31 +9,17 @@
 //! 1. Decode an incoming bincode payload into the concrete `T`.
 //! 2. Push the decoded value into the per-type `SnapshotBuffer<T>`
 //!    resource on the world.
-//! 3. Read back the smoothed `T` and write it onto the entity's
-//!    component slot at sample time.
+//! 3. Read back the smoothed `T` for standalone interpolation apply or
+//!    render-time sampling.
 //!
 //! This separation lets the replication module remain unaware of
 //! interpolation, and lets a component opt in to smoothing without
 //! changing its `Replicated` derive output.
 //!
-//! ## Why bincode-only decode
-//!
-//! `Replicated::encode_full` produces a bincode blob. The interpolation
-//! ingest only consumes `full == true` entries today; field-mask deltas
-//! (`full == false`) are skipped — applying a partial delta to a
-//! buffer entry would require knowing the previous full value, which
-//! couples interpolation to the replication baseline state. The
-//! conservative default is "snap on partial delta" (i.e. let the
-//! replication apply path write directly), with interpolation kicking
-//! in on the next full snapshot. End-to-end smoothness is still
-//! achievable because the server sends a full snapshot every N ticks
-//! to recover dropped acks (see `replication::acks`).
-//!
-//! A W5+ polish item is to teach the registry to apply a delta by
-//! reading the current component value, applying the delta in place,
-//! and pushing the result. This is straightforward but adds an extra
-//! component-read per entry, so it is deferred until we measure it
-//! matters.
+//! For full snapshots, interpolation decodes the payload directly. For delta
+//! entries, replication has already applied the payload to the ECS component by
+//! the time interpolation runs, so interpolation reads the current component
+//! value and pushes that as the snapshot for the delta tick.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -53,6 +39,11 @@ use crate::replication::wire::ReplicatedTypeId;
 pub type IngestFullFn =
     Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32, &[u8]) -> Result<(), String> + Send + Sync>;
 
+/// Read the current component value after replication has applied a delta and
+/// push it into the per-type snapshot buffer.
+pub type IngestCurrentFn =
+    Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32) -> Result<(), String> + Send + Sync>;
+
 /// Iterate every entity in this type's [`SnapshotBuffer<T>`], sample
 /// the smoothed value at `(render_tick, extrapolation_cap)`, and
 /// write it onto each entity's component slot.
@@ -71,6 +62,7 @@ pub struct InterpolatedTypeRecord {
     pub wire_id: ReplicatedTypeId,
     pub type_name: &'static str,
     pub ingest_full: IngestFullFn,
+    pub ingest_current: IngestCurrentFn,
     pub apply_sample: ApplySampleFn,
     pub forget_entity: ForgetEntityFn,
 }

@@ -69,6 +69,17 @@ impl App {
         self
     }
 
+    pub fn add_exclusive_system_to_set(
+        &mut self,
+        phase: Phase,
+        set: &str,
+        system: impl FnMut(&mut World) + Send + 'static,
+    ) -> &mut Self {
+        self.schedule
+            .add_exclusive_system_to_set(phase, set, system);
+        self
+    }
+
     pub fn add_resource<R: Resource>(&mut self, resource: R) -> &mut Self {
         self.world.insert_resource(resource);
         self

@@ -9,8 +9,8 @@ pub mod resources;
 pub mod systems;
 
 pub use components::{
-    BodyType, CharacterController, CharacterShape, Collider, ColliderProps, CollisionFlags,
-    CombineMode, Joint, JointAxesMask, JointMotor, JointType, PhysicsMaterial, Rigidbody,
+    BodyType, CharacterController3D, CharacterShape, Collider, ColliderProps, CollisionFlags,
+    CombineMode, Joint, JointAxesMask, JointMotor, JointType, PhysicsMaterial, Rigidbody3D,
 };
 pub use events::{
     CollisionEvent, CollisionEventKind, ContactPoint, JointBrokenEvent, TriggerEvent,

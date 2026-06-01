@@ -6,7 +6,7 @@
 //! the engine defers component value-writes to a command buffer (flushed at the
 //! phase boundary) so the world is immutable mid-phase; a per-script read-through
 //! overlay (`PendingRigidbody2D`, in `acacia-scripting-core`) gives
-//! read-your-writes. This mirrors the 3D `acacia_rigidbody_*` surface exactly.
+//! read-your-writes. This mirrors the 3D `acacia_rigidbody3d_*` surface exactly.
 //!
 //! Scope: the `Rigidbody2D` core surface (whole-component set, linear / angular
 //! velocity, force / impulse / torque application, and wake-up). The collider /
@@ -46,7 +46,7 @@ pub(crate) fn rigidbody_to_overlay(ffi: FfiRigidbody2D) -> PendingRigidbody2D {
 }
 
 /// Inverse of [`rigidbody_to_overlay`]: rebuild an `FfiRigidbody2D` from the
-/// primitive overlay record so `acacia_rigidbody_2d_get` can read it through and
+/// primitive overlay record so `acacia_rigidbody2d_get` can read it through and
 /// `flush_domain_commands` can apply the deferred whole-component write.
 pub(crate) fn rigidbody_from_overlay(p: PendingRigidbody2D) -> FfiRigidbody2D {
     FfiRigidbody2D {
@@ -87,7 +87,7 @@ fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> World2DId {
 ///
 /// `out` must point to a valid, writable `FfiRigidbody2D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_get(
+pub unsafe extern "C" fn acacia_rigidbody2d_get(
     entity: FfiEntity,
     out: *mut FfiRigidbody2D,
 ) -> StatusCode {
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_get(
                 // Read-through overlay: during deferred dispatch, return this
                 // script's own pending whole-rigidbody write so it observes its
                 // own writes within the same callback (mirrors the 3D
-                // `acacia_rigidbody_get`).
+                // `acacia_rigidbody3d_get`).
                 let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
                     acacia_scripting_core::script_commands::overlay_get_rigidbody_2d(e)
                         .map(rigidbody_from_overlay)
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_get(
 ///
 /// `data` must point to a valid, readable `FfiRigidbody2D`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_set(
+pub unsafe extern "C" fn acacia_rigidbody2d_set(
     entity: FfiEntity,
     data: *const FfiRigidbody2D,
 ) -> StatusCode {
@@ -148,7 +148,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_set(
     let ffi = unsafe { *data };
     // Deferred dispatch: record the whole-component write into the per-script
     // read-through overlay and enqueue it for the phase-boundary flush, leaving
-    // the live world untouched (mirrors the 3D `acacia_rigidbody_set`).
+    // the live world untouched (mirrors the 3D `acacia_rigidbody3d_set`).
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = Entity::from(entity);
         let overlay = rigidbody_to_overlay(ffi);
@@ -239,7 +239,7 @@ fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> S
 ///
 /// `force` must point to a valid, readable `FfiVec2`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_apply_force(
+pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
     entity: FfiEntity,
     force: *const FfiVec2,
     mode: u8,
@@ -274,7 +274,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_apply_force(
 ///
 /// `impulse` must point to a valid, readable `FfiVec2`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_apply_impulse(
+pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
     entity: FfiEntity,
     impulse: *const FfiVec2,
 ) -> StatusCode {
@@ -300,7 +300,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_apply_impulse(
 
 /// Queue a continuous torque (scalar in 2D).
 #[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::ApplyTorque2D {
@@ -317,7 +317,7 @@ pub extern "C" fn acacia_rigidbody_2d_apply_torque(entity: FfiEntity, torque: f3
 
 /// Queue an instant torque impulse (scalar in 2D).
 #[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_apply_torque_impulse(
+pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
     entity: FfiEntity,
     impulse: f32,
 ) -> StatusCode {
@@ -345,7 +345,7 @@ pub extern "C" fn acacia_rigidbody_2d_apply_torque_impulse(
 ///
 /// `out` must point to a valid, writable `FfiVec2`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_get_linear_velocity(
+pub unsafe extern "C" fn acacia_rigidbody2d_get_linear_velocity(
     entity: FfiEntity,
     out: *mut FfiVec2,
 ) -> StatusCode {
@@ -393,7 +393,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_get_linear_velocity(
 ///
 /// `velocity` must point to a valid, readable `FfiVec2`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_set_linear_velocity(
+pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
     entity: FfiEntity,
     velocity: *const FfiVec2,
 ) -> StatusCode {
@@ -447,7 +447,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_set_linear_velocity(
 ///
 /// `out` must point to a valid, writable `f32`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody_2d_get_angular_velocity(
+pub unsafe extern "C" fn acacia_rigidbody2d_get_angular_velocity(
     entity: FfiEntity,
     out: *mut f32,
 ) -> StatusCode {
@@ -491,7 +491,7 @@ pub unsafe extern "C" fn acacia_rigidbody_2d_get_angular_velocity(
 
 /// Set the angular velocity (scalar in 2D) on the live rapier body.
 #[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_set_angular_velocity(
+pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
     entity: FfiEntity,
     velocity: f32,
 ) -> StatusCode {
@@ -536,7 +536,7 @@ pub extern "C" fn acacia_rigidbody_2d_set_angular_velocity(
 
 /// Wake a sleeping rigid body.
 #[no_mangle]
-pub extern "C" fn acacia_rigidbody_2d_wake_up(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_wake_up(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::WakeUp2D {
@@ -613,11 +613,11 @@ mod tests {
             has_mass_override: 1,
             interpolation: 1,
         };
-        assert_eq!(unsafe { acacia_rigidbody_2d_set(e, &rb) }, StatusCode::Ok);
+        assert_eq!(unsafe { acacia_rigidbody2d_set(e, &rb) }, StatusCode::Ok);
         let mut out = rb;
         out.gravity_scale = 0.0;
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_get(e, &mut out) },
+            unsafe { acacia_rigidbody2d_get(e, &mut out) },
             StatusCode::Ok
         );
         assert_eq!(out.gravity_scale, 0.5);
@@ -643,7 +643,7 @@ mod tests {
 
         let f = FfiVec2 { x: 1.0, y: 2.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_apply_force(e, &f, FORCE_MODE_2D_IMPULSE) },
+            unsafe { acacia_rigidbody2d_apply_force(e, &f, FORCE_MODE_2D_IMPULSE) },
             StatusCode::Ok
         );
         let buf = world.get_resource::<ForceBuffer2D>().unwrap();
@@ -654,7 +654,7 @@ mod tests {
 
     // -------------------------------------------------------------------
     // Deferred dispatch: read-through overlay + DomainCommand flush.
-    // Mirrors the 3D `acacia_rigidbody_*` deferred tests.
+    // Mirrors the 3D `acacia_rigidbody3d_*` deferred tests.
     // -------------------------------------------------------------------
 
     use acacia_scripting_core::script_commands::{
@@ -690,14 +690,14 @@ mod tests {
     fn get_rb_2d(entity: FfiEntity) -> FfiRigidbody2D {
         let mut out = rb_2d(f32::NAN);
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_get(entity, &mut out) },
+            unsafe { acacia_rigidbody2d_get(entity, &mut out) },
             StatusCode::Ok
         );
         out
     }
 
-    /// Read-your-writes: in deferred mode, `acacia_rigidbody_2d_set` then
-    /// `acacia_rigidbody_2d_get` returns the freshly written value within the
+    /// Read-your-writes: in deferred mode, `acacia_rigidbody2d_set` then
+    /// `acacia_rigidbody2d_get` returns the freshly written value within the
     /// same overlay scope, while the live component stays untouched.
     #[test]
     fn deferred_read_your_writes_gravity_scale_2d() {
@@ -712,7 +712,7 @@ mod tests {
         begin_script_overlay();
 
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_set(entity, &rb_2d(9.0)) },
+            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(9.0)) },
             StatusCode::Ok
         );
         assert_eq!(
@@ -746,7 +746,7 @@ mod tests {
 
         begin_script_overlay();
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_set(entity, &rb_2d(42.0)) },
+            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(42.0)) },
             StatusCode::Ok
         );
         assert_eq!(
@@ -785,7 +785,7 @@ mod tests {
 
         begin_script_overlay();
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_set(entity, &rb_2d(9.0)) },
+            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(9.0)) },
             StatusCode::Ok
         );
         end_script_overlay();
@@ -825,7 +825,7 @@ mod tests {
         // Deferred is OFF (editor path).
 
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_set(entity, &rb_2d(6.0)) },
+            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(6.0)) },
             StatusCode::Ok
         );
         assert_eq!(get_rb_2d(entity).gravity_scale, 6.0);
@@ -856,31 +856,28 @@ mod tests {
 
         let f = FfiVec2 { x: 1.0, y: 2.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_apply_force(entity, &f, FORCE_MODE_2D_IMPULSE) },
+            unsafe { acacia_rigidbody2d_apply_force(entity, &f, FORCE_MODE_2D_IMPULSE) },
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_apply_impulse(entity, &f) },
+            unsafe { acacia_rigidbody2d_apply_impulse(entity, &f) },
             StatusCode::Ok
         );
+        assert_eq!(acacia_rigidbody2d_apply_torque(entity, 3.0), StatusCode::Ok);
         assert_eq!(
-            acacia_rigidbody_2d_apply_torque(entity, 3.0),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_rigidbody_2d_apply_torque_impulse(entity, 4.0),
+            acacia_rigidbody2d_apply_torque_impulse(entity, 4.0),
             StatusCode::Ok
         );
         let v = FfiVec2 { x: 5.0, y: 6.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody_2d_set_linear_velocity(entity, &v) },
+            unsafe { acacia_rigidbody2d_set_linear_velocity(entity, &v) },
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_rigidbody_2d_set_angular_velocity(entity, 7.0),
+            acacia_rigidbody2d_set_angular_velocity(entity, 7.0),
             StatusCode::Ok
         );
-        assert_eq!(acacia_rigidbody_2d_wake_up(entity), StatusCode::Ok);
+        assert_eq!(acacia_rigidbody2d_wake_up(entity), StatusCode::Ok);
 
         end_script_overlay();
 

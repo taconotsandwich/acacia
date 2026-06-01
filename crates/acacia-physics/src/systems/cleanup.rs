@@ -1,15 +1,15 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 
-use crate::components::Rigidbody;
+use crate::components::Rigidbody3D;
 use crate::resources::PhysicsWorld;
 
 /// Runs before PhysicsSync. Finds entities that are tracked by PhysicsWorld
-/// but no longer have a Rigidbody component (e.g. they were despawned), and
+/// but no longer have a Rigidbody3D component (e.g. they were despawned), and
 /// removes their bodies from Rapier. This prevents orphaned Rapier bodies and
 /// ensures Exit events are emitted for any active collision/trigger pairs.
 pub fn physics_cleanup(
-    query: Query<(Entity, &Rigidbody)>,
+    query: Query<(Entity, &Rigidbody3D)>,
     mut physics_world: ResMut<PhysicsWorld>,
 ) {
     let tracked = physics_world.tracked_entities();
@@ -30,7 +30,7 @@ mod tests {
     use acacia_app::App;
     use glam::{Quat, Vec3};
 
-    use crate::components::{Collider, Rigidbody};
+    use crate::components::{Collider, Rigidbody3D};
     use crate::plugin::PhysicsPlugin;
     use crate::resources::PhysicsWorld;
     use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
@@ -58,7 +58,7 @@ mod tests {
         app.add_plugin(PhysicsPlugin);
 
         let entity = app.world.spawn();
-        app.world.insert(entity, Rigidbody::default());
+        app.world.insert(entity, Rigidbody3D::default());
         app.world.insert(entity, Collider::sphere(0.5));
         app.world.insert(entity, make_transform(Vec3::ZERO));
         app.world.insert(entity, make_global_transform(Vec3::ZERO));

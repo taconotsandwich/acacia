@@ -42,7 +42,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Joint" },
 ]
-doc = "Read the Joint component from an entity."
+doc = "Read the Joint3D component from an entity."
 
 [[functions]]
 name = "acacia_joint_set"
@@ -51,7 +51,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const Joint" },
 ]
-doc = "Write the Joint component on an entity."
+doc = "Write the Joint3D component on an entity."
 
 [[functions]]
 name = "acacia_joint_remove"
@@ -59,4 +59,4 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Remove the Joint component from an entity."
+doc = "Remove the Joint3D component from an entity."

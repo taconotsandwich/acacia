@@ -25,7 +25,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_sprite::{
     AlphaMode, AtlasSpriteEntry, Camera2D, FilterMode, PixelsPerUnit, ScreenSize, Sprite,
-    SpriteRenderFeature, SpriteRenderer, TextureAtlas,
+    SpriteRenderFeature, SpriteRenderer2D, TextureAtlas,
 };
 use glam::Vec2;
 
@@ -260,7 +260,7 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
 
     let sprite_entity = app.world.spawn();
     app.world
-        .add_component(sprite_entity, SpriteRenderer::new(sprite_handle));
+        .add_component(sprite_entity, SpriteRenderer2D::new(sprite_handle));
     app.world
         .add_component(sprite_entity, LocalTransform2D::identity());
     app.world.add_component(

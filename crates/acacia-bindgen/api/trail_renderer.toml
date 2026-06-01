@@ -1,41 +1,41 @@
 [[functions]]
-name = "acacia_trail_renderer_set_time"
+name = "acacia_trail_renderer3d_set_time"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "time", type = "f32" },
 ]
-doc = "Set the trail lifetime in seconds."
+doc = "Set the TrailRenderer3D lifetime in seconds."
 
 [[functions]]
-name = "acacia_trail_renderer_set_min_vertex_distance"
+name = "acacia_trail_renderer3d_set_min_vertex_distance"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "distance", type = "f32" },
 ]
-doc = "Set the minimum distance before a new trail point is recorded."
+doc = "Set the minimum distance before a new TrailRenderer3D point is recorded."
 
 [[functions]]
-name = "acacia_trail_renderer_set_start_width"
+name = "acacia_trail_renderer3d_set_start_width"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "width", type = "f32" },
 ]
-doc = "Set the trail start width."
+doc = "Set the TrailRenderer3D start width."
 
 [[functions]]
-name = "acacia_trail_renderer_set_end_width"
+name = "acacia_trail_renderer3d_set_end_width"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "width", type = "f32" },
 ]
-doc = "Set the trail end width."
+doc = "Set the TrailRenderer3D end width."
 
 [[functions]]
-name = "acacia_trail_renderer_set_start_color"
+name = "acacia_trail_renderer3d_set_start_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -44,10 +44,10 @@ params = [
     { name = "b", type = "f32" },
     { name = "a", type = "f32" },
 ]
-doc = "Set the start color of the trail (RGBA)."
+doc = "Set the start color of the TrailRenderer3D (RGBA)."
 
 [[functions]]
-name = "acacia_trail_renderer_set_end_color"
+name = "acacia_trail_renderer3d_set_end_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -56,22 +56,22 @@ params = [
     { name = "b", type = "f32" },
     { name = "a", type = "f32" },
 ]
-doc = "Set the end color of the trail (RGBA)."
+doc = "Set the end color of the TrailRenderer3D (RGBA)."
 
 [[functions]]
-name = "acacia_trail_renderer_set_autodestruct"
+name = "acacia_trail_renderer3d_set_autodestruct"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "value", type = "u8" },
 ]
-doc = "Set whether the entity is destroyed when the trail fully fades."
+doc = "Set whether the entity is destroyed when the TrailRenderer3D fully fades."
 
 [[functions]]
-name = "acacia_trail_renderer_set_emitting"
+name = "acacia_trail_renderer3d_set_emitting"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "value", type = "u8" },
 ]
-doc = "Set whether the trail records new points."
+doc = "Set whether the TrailRenderer3D records new points."

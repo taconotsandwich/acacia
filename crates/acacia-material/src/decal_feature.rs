@@ -4,7 +4,7 @@ use acacia_ecs::{GlobalTransform3D, Layers, World};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    Camera, CurrentRenderCamera, Decal, DecalChannels, MaterialId, RenderTargetSettings,
+    Camera3D, CurrentRenderCamera, Decal, DecalChannels, MaterialId, RenderTargetSettings,
 };
 use acacia_shader::{preprocess, InMemorySourceProvider};
 use glam::{Mat4, Vec3};
@@ -228,7 +228,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
     let camera_culling_mask = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
-        .and_then(|entity| world.get_component::<Camera>(entity))
+        .and_then(|entity| world.get_component::<Camera3D>(entity))
         .map(|camera| camera.culling_mask)
         .unwrap_or(u32::MAX);
 

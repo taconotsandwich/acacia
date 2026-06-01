@@ -382,7 +382,7 @@ mod tests {
             ]
 
             [[types]]
-            name = "Rigidbody"
+            name = "Rigidbody3D"
             kind = "struct"
             generate_ffi = true
             fields = [

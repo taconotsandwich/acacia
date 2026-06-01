@@ -1,10 +1,8 @@
 //! Transport trait and concrete implementations.
 //!
-//! Three transports ship, isolated behind the trait:
+//! Two transports ship, isolated behind the trait:
 //! - `quic::QuicTransport` -- default. Real `quinn` 0.11.
 //! - `loopback::LoopbackTransport` -- in-memory, for tests.
-//! - `RawUdpTransport` (feature = "raw-udp") -- stubbed in W3. The trait
-//!   admits it; the impl lands later.
 //!
 //! `poll` is called by the network thread's run loop. The transport reports
 //! `Connected`, `Disconnected`, and `Received` events through
@@ -24,8 +22,6 @@ use crate::core::error::DisconnectReason;
 
 pub mod loopback;
 pub mod quic;
-#[cfg(feature = "raw-udp")]
-pub mod raw_udp;
 
 /// Errors a `Transport` can emit on a send call.
 #[derive(Debug, Error)]

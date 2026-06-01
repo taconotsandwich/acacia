@@ -17,16 +17,16 @@ skip_csharp = true
 variants = ["Stretch", "Tile", "DistributePerSegment"]
 
 [[functions]]
-name = "acacia_line_renderer_set_point_count"
+name = "acacia_line_renderer3d_set_point_count"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "count", type = "i32" },
 ]
-doc = "Set the number of points in the line renderer."
+doc = "Set the number of points in the LineRenderer3D component."
 
 [[functions]]
-name = "acacia_line_renderer_set_position"
+name = "acacia_line_renderer3d_set_position"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -38,7 +38,7 @@ params = [
 doc = "Set a single point position by index."
 
 [[functions]]
-name = "acacia_line_renderer_get_position"
+name = "acacia_line_renderer3d_get_position"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -50,7 +50,7 @@ params = [
 doc = "Get a single point position by index."
 
 [[functions]]
-name = "acacia_line_renderer_set_positions"
+name = "acacia_line_renderer3d_set_positions"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -60,7 +60,7 @@ params = [
 doc = "Replace all line points from a contiguous float array (3 floats per point)."
 
 [[functions]]
-name = "acacia_line_renderer_set_start_width"
+name = "acacia_line_renderer3d_set_start_width"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -69,7 +69,7 @@ params = [
 doc = "Set the line start width."
 
 [[functions]]
-name = "acacia_line_renderer_set_end_width"
+name = "acacia_line_renderer3d_set_end_width"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -78,7 +78,7 @@ params = [
 doc = "Set the line end width."
 
 [[functions]]
-name = "acacia_line_renderer_set_start_color"
+name = "acacia_line_renderer3d_set_start_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -90,7 +90,7 @@ params = [
 doc = "Set the start color of the line (RGBA)."
 
 [[functions]]
-name = "acacia_line_renderer_set_end_color"
+name = "acacia_line_renderer3d_set_end_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -102,7 +102,7 @@ params = [
 doc = "Set the end color of the line (RGBA)."
 
 [[functions]]
-name = "acacia_line_renderer_set_corner_vertices"
+name = "acacia_line_renderer3d_set_corner_vertices"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -111,7 +111,7 @@ params = [
 doc = "Set the number of corner smoothing subdivisions."
 
 [[functions]]
-name = "acacia_line_renderer_set_end_cap_vertices"
+name = "acacia_line_renderer3d_set_end_cap_vertices"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -120,7 +120,7 @@ params = [
 doc = "Set the number of end cap subdivisions."
 
 [[functions]]
-name = "acacia_line_renderer_set_use_world_space"
+name = "acacia_line_renderer3d_set_use_world_space"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -129,7 +129,7 @@ params = [
 doc = "Set whether points are in world space (1) or local space (0)."
 
 [[functions]]
-name = "acacia_line_renderer_set_alignment"
+name = "acacia_line_renderer3d_set_alignment"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -138,7 +138,7 @@ params = [
 doc = "Set the line alignment mode (0 = View, 1 = TransformZ)."
 
 [[functions]]
-name = "acacia_line_renderer_set_texture_mode"
+name = "acacia_line_renderer3d_set_texture_mode"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

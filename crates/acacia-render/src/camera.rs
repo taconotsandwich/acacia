@@ -141,9 +141,9 @@ pub struct CameraViewportPixels {
     pub height: u32,
 }
 
-/// Camera component. Attached to an entity with GlobalTransform3D.
+/// Camera3D component. Attached to an entity with GlobalTransform3D.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
-pub struct Camera {
+pub struct Camera3D {
     pub projection: Projection,
     pub priority: i32,
     pub enabled: bool,
@@ -156,7 +156,7 @@ pub struct Camera {
     pub target_texture: u64,
 }
 
-/// Camera currently being rendered by the render pipeline.
+/// Camera3D currently being rendered by the render pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CurrentRenderCamera {
     pub entity: Option<Entity>,
@@ -247,7 +247,7 @@ impl CameraOverlayStack {
     }
 }
 
-impl Default for Camera {
+impl Default for Camera3D {
     fn default() -> Self {
         Self {
             projection: Projection::Perspective {
@@ -268,7 +268,7 @@ impl Default for Camera {
     }
 }
 
-impl Camera {
+impl Camera3D {
     pub fn projection_matrix(&self) -> Mat4 {
         match self.projection {
             Projection::Perspective {
@@ -364,8 +364,8 @@ impl Frustum {
 mod tests {
     use super::*;
 
-    fn default_camera() -> Camera {
-        Camera {
+    fn default_camera() -> Camera3D {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
@@ -393,7 +393,7 @@ mod tests {
 
     #[test]
     fn orthographic_projection_matrix_is_finite() {
-        let cam = Camera {
+        let cam = Camera3D {
             projection: Projection::Orthographic {
                 left: -10.0,
                 right: 10.0,
@@ -489,7 +489,7 @@ mod tests {
         let aspect = 16.0 / 9.0;
         let near = 0.1;
         let far = 500.0;
-        let cam = Camera {
+        let cam = Camera3D {
             projection: Projection::Perspective {
                 fov_y,
                 aspect,
@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn default_camera_output_metadata_is_full_target() {
-        let cam = Camera::default();
+        let cam = Camera3D::default();
         assert_eq!(cam.clear_mode, CameraClearMode::Skybox);
         assert_eq!(cam.clear_color, [0.0, 0.0, 0.0, 1.0]);
         assert_eq!(cam.viewport, CameraViewport::FULL);

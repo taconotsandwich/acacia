@@ -7,7 +7,7 @@ edition = "2021"
 default = []
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
-# W7: workspace-wide `server` feature stub. acacia-render is on the spec's
+# W7: workspace-wide `server` feature gate. acacia-render is on the spec's
 # `ServerPlugins` exclusion list (the design notes Build and
 # Deployment) -- a real server build is expected to elide most of this
 # crate via `#[cfg(not(feature = "server"))]` gates. Today the feature

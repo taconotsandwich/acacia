@@ -847,11 +847,13 @@ pub fn net_recv_disconnect(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 /// Register the spec-named "net_sync" system set inside `LateUpdate`. The
-/// marker function has no body; it exists so spec-compliant ordering APIs
-/// can address the set. Real work runs in exclusive systems.
+/// marker function has no body; it lets regular systems observe the same
+/// ordering graph as the exclusive replication systems.
 pub(crate) fn register_net_sync_marker(app: &mut acacia_app::App) {
     app.schedule
         .add_system_to_set(Phase::LateUpdate, "net_sync", net_sync_marker);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, "net_sync", "net_flush");
 }
 
 fn net_sync_marker(_: ResMut<Net>) {}

@@ -3,14 +3,18 @@
 //! ## Systems
 //!
 //! - [`net_interp_ingest`] (Update, set `net_interp`): drains the
-//!   client's `Res<NetInbox<ReplicationMessage>>`, decodes each
-//!   `full == true` `DeltaEntry` whose wire id is registered as
+//!   client's `Res<NetInbox<ReplicationMessage>>`, consumes each
+//!   `DeltaEntry` whose wire id is registered as
 //!   [`Interpolated`](crate::interpolation::Interpolated), and pushes
-//!   the value into the per-type [`SnapshotBuffer<T>`].
+//!   the value into the per-type [`SnapshotBuffer<T>`]. Full entries are
+//!   decoded from the payload; delta entries are copied from the component
+//!   state already applied by replication.
 //!
 //! - [`net_interp_apply`] (Update, set `net_interp`, after ingest):
-//!   walks every registered interpolated type and writes the smoothed
-//!   value onto each buffered entity's component slot.
+//!   in standalone interpolation mode, walks every registered interpolated
+//!   type and writes the smoothed value onto each buffered entity's component
+//!   slot. When `ReplicationPlugin::client` is installed, replication owns the
+//!   live component and interpolation only maintains snapshot buffers.
 //!
 //! Both run as exclusive systems on `&mut World`.
 //!
@@ -28,26 +32,18 @@
 //!    `Res<ReplicationApplied>`. The interpolation ingest reads from
 //!    `ReplicationApplied` (read-only) and does **not** touch the
 //!    inbox. The replication apply pass runs in `Update` *before*
-//!    the interpolation ingest because exclusive systems run in
-//!    plugin-add order and `AllPlugins` adds replication before
-//!    interpolation.
+//!    the interpolation ingest because the plugins declare
+//!    `net_sync -> net_interp`.
 //!
-//! 2. **When only `InterpolationPlugin` is installed** (no
-//!    replication client; standalone interpolation), the fallback
-//!    branch drains `NetInbox<ReplicationMessage>` directly. This
-//!    preserves the existing W5 ergonomic of "use interpolation
-//!    without owning the wire-typed apply path".
+//! 2. **When only `InterpolationPlugin` is installed** (no replication
+//!    client; standalone interpolation), it drains
+//!    `NetInbox<ReplicationMessage>` directly.
 //!
 //! Test coverage: `tests/integration.rs::replication_plus_interpolation_*`
 //! exercises both paths.
 //!
-//! ## TODO(acacia-ecs)
-//!
-//! Exclusive systems do not yet honour named-set ordering, so the
-//! in-set ordering between ingest and apply is enforced by *insertion
-//! order* (the plugin registers ingest first, then apply). The
-//! `configure_set_order` call still ships so the day the ECS gains
-//! support, this becomes the canonical ordering.
+//! Ingest and apply share the same set; insertion order within the set is
+//! preserved, so ingest runs before apply.
 
 use acacia_core::Entity;
 use acacia_ecs::{Phase, ResMut, World};
@@ -66,15 +62,10 @@ pub const NET_INTERP_SET: &str = "net_interp";
 // ---------------------------------------------------------------------------
 
 /// Drain `Res<NetInbox<ReplicationMessage>>`, advance the
-/// [`RenderClock`], and push every `full == true` snapshot whose
-/// wire id is registered with [`InterpolationRegistry`] into the
+/// [`RenderClock`], and push every registered snapshot into its
 /// per-type [`SnapshotBuffer<T>`](crate::interpolation::SnapshotBuffer).
-///
-/// Field-mask deltas (`full == false`) are deliberately skipped here
-/// — applying a partial delta would require knowing the previous
-/// value, which couples interpolation to the replication baseline
-/// state. The conservative default is "do nothing on partial delta";
-/// interpolation kicks in on the next full snapshot.
+/// Full snapshots are decoded from the payload; deltas are read from
+/// the current ECS component after replication has applied them.
 pub fn net_interp_ingest(world: &mut World) {
     if world.get_resource::<InterpolationRegistry>().is_none() {
         return;
@@ -141,11 +132,19 @@ pub fn net_interp_ingest(world: &mut World) {
     // `&mut World`.
     let ingest_table: std::collections::HashMap<
         ReplicatedTypeId,
-        crate::interpolation::registry::IngestFullFn,
+        (
+            crate::interpolation::registry::IngestFullFn,
+            crate::interpolation::registry::IngestCurrentFn,
+        ),
     > = {
         let reg = world.resource::<InterpolationRegistry>();
         reg.iter()
-            .map(|rec| (rec.wire_id, rec.ingest_full.clone()))
+            .map(|rec| {
+                (
+                    rec.wire_id,
+                    (rec.ingest_full.clone(), rec.ingest_current.clone()),
+                )
+            })
             .collect()
     };
 
@@ -153,15 +152,17 @@ pub fn net_interp_ingest(world: &mut World) {
     let ingest_one =
         |world: &mut World, tick: u32, entries: &[crate::replication::wire::DeltaEntry]| {
             for entry in entries {
-                if !entry.full {
-                    continue;
-                }
                 let wire_id = ReplicatedTypeId(entry.type_id);
-                let Some(ingest) = ingest_table.get(&wire_id) else {
+                let Some((ingest_full, ingest_current)) = ingest_table.get(&wire_id) else {
                     continue;
                 };
                 let entity = entity_from_bits(entry.entity);
-                if let Err(e) = ingest(world, entity, tick, &entry.payload) {
+                let result = if entry.full {
+                    ingest_full(world, entity, tick, &entry.payload)
+                } else {
+                    ingest_current(world, entity, tick)
+                };
+                if let Err(e) = result {
                     tracing::warn!(
                         target: "acacia_net::interpolation",
                         "ingest for {:?} (entity={:?}, tick={}): {}",
@@ -194,10 +195,21 @@ pub fn net_interp_ingest(world: &mut World) {
 /// `render_tick = latest_server_tick - delay`, and write it onto the
 /// entity's component slot.
 ///
+/// When the replication client fan-out resource is installed, replication is
+/// the authoritative writer for the live component. In that mode this system
+/// leaves components untouched and the render layer should sample the
+/// `SnapshotBuffer<T>` directly.
+///
 /// No-op when no types are registered, the render clock has not yet
 /// observed any server tick, or no entities are buffered.
 pub fn net_interp_apply(world: &mut World) {
     if world.get_resource::<InterpolationRegistry>().is_none() {
+        return;
+    }
+    if world
+        .get_resource::<crate::replication::applied::ReplicationApplied>()
+        .is_some()
+    {
         return;
     }
 

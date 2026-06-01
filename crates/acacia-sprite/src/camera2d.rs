@@ -1,9 +1,9 @@
-//! `Camera2D` component + the system that syncs its data to the 3D `Camera`
+//! `Camera2D` component + the system that syncs its data to the 3D `Camera3D`
 //! component for the renderer to consume.
 //!
-//! The 2D camera is a convenience wrapper over `acacia_render::Camera`:
-//! attaching `Camera2D` to an entity (alongside `Camera`) causes
-//! `sync_camera2d_projection_system` to override the entity's `Camera.projection`
+//! The 2D camera is a convenience wrapper over `acacia_render::Camera3D`:
+//! attaching `Camera2D` to an entity (alongside `Camera3D`) causes
+//! `sync_camera2d_projection_system` to override the entity's `Camera3D.projection`
 //! to an orthographic projection derived from the active screen size, the
 //! project-wide `PixelsPerUnit`, and the `Camera2D.zoom`. Active-camera
 //! selection (highest `priority` wins) is delegated to the existing 3D camera
@@ -12,7 +12,7 @@
 use acacia_core::{Entity, Resource};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::Component;
-use acacia_render::camera::{Camera, CameraClearMode, Projection};
+use acacia_render::camera::{Camera3D, CameraClearMode, Projection};
 use glam::Vec2;
 
 use crate::rect2::Rect2;
@@ -109,8 +109,8 @@ fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &PixelsPerUnit
     (half_w, half_h)
 }
 
-/// Per-frame system: for every entity with both `Camera2D` and `Camera`,
-/// overwrite the `Camera`'s projection, priority, and clear color from the
+/// Per-frame system: for every entity with both `Camera2D` and `Camera3D`,
+/// overwrite the `Camera3D`'s projection, priority, and clear color from the
 /// `Camera2D`'s data. Existing 3D camera infrastructure handles active-camera
 /// selection by highest priority.
 ///
@@ -120,7 +120,7 @@ pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
     use acacia_core::ComponentTypeId;
 
     let cam2d_tid = ComponentTypeId::of::<Camera2D>();
-    let camera_tid = ComponentTypeId::of::<Camera>();
+    let camera_tid = ComponentTypeId::of::<Camera3D>();
 
     let screen = world
         .get_resource::<ScreenSize>()
@@ -143,7 +143,7 @@ pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
             Some(c) => *c,
             None => continue,
         };
-        let mut camera = match world.get_component::<Camera>(entity) {
+        let mut camera = match world.get_component::<Camera3D>(entity) {
             Some(c) => c.clone(),
             None => continue,
         };
@@ -238,7 +238,7 @@ pub fn viewport_rect_from_transform(
 ///
 /// Used by 2D render features writing directly to the swapchain to drive the
 /// graph clear color from the active 2D camera. The 3D path's
-/// `camera_render_jobs` filters on `(Camera, GlobalTransform3D)` — both 3D
+/// `camera_render_jobs` filters on `(Camera3D, GlobalTransform3D)` — both 3D
 /// components — so a 2D-only entity (`Camera2D + GlobalTransform2D`) is not
 /// matched and the empty-jobs fallback in `render_pipeline_system` falls back
 /// to a default `wgpu::Color::BLACK`. Features that target the swapchain call

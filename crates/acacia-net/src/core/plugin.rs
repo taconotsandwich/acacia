@@ -388,7 +388,7 @@ impl Pumper {
 fn install_drain(app: &mut App, handle: NetRuntimeHandle, pumper: Arc<Mutex<Pumper>>) {
     // We use exclusive systems so we can: pump the runtime, then push
     // NetEvent lifecycle events into the world.
-    app.add_exclusive_system(Phase::EarlyUpdate, move |world| {
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_drain", move |world| {
         pumper.lock().unwrap_or_else(|e| e.into_inner()).pump();
         let events = handle.drain_events();
         // Mirror Connected/Disconnected onto the Net resource's connection
@@ -406,18 +406,10 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, pumper: Arc<Mutex<Pump
             world.send_event(ev);
         }
     });
-    // Provide the system set name for spec compliance. We re-add the same
-    // function-pointer-less marker by also registering an empty system in
-    // the "net_drain" set, so ordering APIs can address it by name.
-    // Schedule ordering primitives use string labels (see
-    // the design notes); the exclusive system above lives in the default set.
+    // Provide a marker in the same set so tests and non-exclusive systems can
+    // observe/order against the named networking phase.
     app.schedule
         .add_system_to_set(Phase::EarlyUpdate, "net_drain", net_drain_marker);
-    // Order: net_drain runs early -- but inside EarlyUpdate, the exclusive
-    // system installed above runs without an explicit set. To enforce
-    // ordering via configure_set_order we'd need both to be in named sets;
-    // since exclusive systems aren't in the named-set API today, we
-    // approximate by relying on phase ordering alone for the W3 cut.
 }
 
 fn install_flush(app: &mut App, _handle: NetRuntimeHandle, pumper: Arc<Mutex<Pumper>>) {
@@ -425,7 +417,7 @@ fn install_flush(app: &mut App, _handle: NetRuntimeHandle, pumper: Arc<Mutex<Pum
     // LateUpdate make it onto the wire in this tick. We register it as a
     // named system set "net_flush" inside LateUpdate per spec.
     let p_clone = pumper.clone();
-    app.add_exclusive_system(Phase::LateUpdate, move |_world| {
+    app.add_exclusive_system_to_set(Phase::LateUpdate, "net_flush", move |_world| {
         p_clone.lock().unwrap_or_else(|e| e.into_inner()).pump();
     });
     app.schedule
@@ -433,8 +425,7 @@ fn install_flush(app: &mut App, _handle: NetRuntimeHandle, pumper: Arc<Mutex<Pum
 }
 
 // A pair of named-set marker systems. The actual work happens in exclusive
-// systems above; these exist so spec-compliant
-// `configure_set_order(LateUpdate, "net_sync", "net_flush")` calls have a
-// real set to refer to.
+// systems in the same sets; markers let regular systems participate in the
+// same ordering graph.
 fn net_drain_marker(_: ResMut<Net>) {}
 fn net_flush_marker(_: ResMut<Net>) {}

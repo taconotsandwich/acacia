@@ -43,7 +43,7 @@ impl std::ops::BitOr for DecalChannels {
 /// The entity's transform defines the decal's oriented bounding box.
 /// The decal projects onto surfaces within this box, modifying
 /// the GBuffer's albedo and/or normal channels.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone)]
 pub struct Decal {
     /// Material asset for the decal texture(s).
     pub material: AssetId,
@@ -53,6 +53,12 @@ pub struct Decal {
     pub layer_mask: u32,
     /// Which GBuffer channels this decal modifies.
     pub channels: DecalChannels,
+}
+
+impl Component for Decal {
+    fn name() -> &'static str {
+        "Decal3D"
+    }
 }
 
 impl Default for Decal {
@@ -69,6 +75,11 @@ impl Default for Decal {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decal_component_name_matches_3d_public_api() {
+        assert_eq!(Decal::name(), "Decal3D");
+    }
 
     #[test]
     fn decal_channels_contains_self() {

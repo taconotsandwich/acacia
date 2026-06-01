@@ -38,7 +38,7 @@ pub mod visibility;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    Camera, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
+    Camera3D, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
     CameraViewportPixels, CurrentRenderCamera, Frustum, Projection,
 };
 pub use camera_serde::register_camera_descriptor;

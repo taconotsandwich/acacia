@@ -3,7 +3,7 @@ use acacia_app::plugin::Plugin;
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
-use crate::camera::{Camera, CameraOverlayStack};
+use crate::camera::{Camera3D, CameraOverlayStack};
 use crate::camera_serde::register_camera_descriptor;
 use crate::components::{
     particle_system_update, BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer,
@@ -53,7 +53,7 @@ impl Plugin for RenderGraphPlugin {
             app.add_resource(ParticleBillboardMeshStore::new());
         }
 
-        app.world.register_component::<Camera>("Camera3D");
+        app.world.register_component::<Camera3D>("Camera3D");
         app.world
             .register_component::<DirectionalLight>("DirectionalLight3D");
         app.world.register_component::<PointLight>("PointLight3D");
@@ -138,7 +138,7 @@ mod tests {
         let material = AssetId::new();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
-        app.world.add_component(entity, Camera::default());
+        app.world.add_component(entity, Camera3D::default());
         app.world.add_component(
             entity,
             MeshFilter {
@@ -224,7 +224,7 @@ mod tests {
             .expect("render components should load");
         let loaded = load.root_entities[0];
 
-        assert!(loaded_app.world.get_component::<Camera>(loaded).is_some());
+        assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
         let loaded_filter = loaded_app
             .world
             .get_component::<MeshFilter>(loaded)

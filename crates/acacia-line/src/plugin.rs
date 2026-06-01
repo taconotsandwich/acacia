@@ -5,7 +5,7 @@ use crate::draw::{line_renderer_collect_draws, LineDrawLists};
 use crate::line_renderer::{line_renderer_rebuild_meshes, LineRendererData};
 use crate::trail_renderer::{trail_renderer_update, TrailRendererData};
 
-/// Plugin that registers the LineRenderer and TrailRenderer components.
+/// Plugin that registers the LineRenderer3D and TrailRenderer3D components.
 /// GPU drawing is registered by the rendering integration layer; this plugin
 /// owns component registration, CPU mesh rebuilds, and frame-local draw command
 /// collection.
@@ -71,14 +71,14 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(LinePlugin);
         app.world
-            .register_component::<acacia_render::Camera>("Camera3D");
+            .register_component::<acacia_render::Camera3D>("Camera3D");
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = app.world.spawn();
         app.world.add_component(
             camera,
-            acacia_render::Camera {
+            acacia_render::Camera3D {
                 priority: 10,
                 ..Default::default()
             },

@@ -265,14 +265,22 @@ where
         }
 
         // EarlyUpdate: drain inbound PredictionInputAck into the stash.
-        app.add_exclusive_system(Phase::EarlyUpdate, net_drain_prediction_input_ack);
+        app.add_exclusive_system_to_set(
+            Phase::EarlyUpdate,
+            "net_predict",
+            net_drain_prediction_input_ack,
+        );
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_predict");
 
         // Update: read ReplicationApplied + LatestProcessedInput,
         // synthesize ServerSnapshot<S> into the prediction inbox.
         let extractor_clone = extractor.clone();
-        app.add_exclusive_system(Phase::Update, move |world: &mut World| {
+        app.add_exclusive_system_to_set(Phase::Update, "net_predict", move |world: &mut World| {
             synthesize_server_snapshot::<S>(world, predicted, &extractor_clone);
         });
+        app.schedule
+            .configure_set_order(Phase::Update, "net_sync", "net_predict");
     }
 }
 
@@ -281,7 +289,7 @@ where
 /// `ServerSnapshot<S>` into the prediction inbox.
 ///
 /// This is the meat of the bridge. It runs in `Update` after
-/// `net_apply_client` (plugin-add order ensures this).
+/// `net_apply_client` via the `net_sync -> net_predict` set order.
 fn synthesize_server_snapshot<S>(
     world: &mut World,
     predicted: acacia_core::Entity,

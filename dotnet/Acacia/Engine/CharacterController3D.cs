@@ -15,7 +15,7 @@ public sealed partial class CharacterController3D : Component3D
     /// during the Update phase with slide, step, and ground detection logic.</summary>
     public void Move(Vector3 motion)
     {
-        NativeMethods.acacia_character_move(Entity.Inner, motion.X, motion.Y, motion.Z);
+        NativeMethods.acacia_character_controller3d_move(Entity.Inner, motion.X, motion.Y, motion.Z);
     }
 
     /// <summary>Whether the character is currently standing on ground.</summary>
@@ -27,7 +27,7 @@ public sealed partial class CharacterController3D : Component3D
             unsafe
             {
                 byte val;
-                NativeMethods.acacia_character_get_is_grounded(Entity.Inner, (nint)(&val));
+                NativeMethods.acacia_character_controller3d_get_is_grounded(Entity.Inner, (nint)(&val));
                 return val != 0;
             }
         }
@@ -42,7 +42,7 @@ public sealed partial class CharacterController3D : Component3D
             unsafe
             {
                 Vec3 v;
-                NativeMethods.acacia_character_get_ground_normal(Entity.Inner, (nint)(&v));
+                NativeMethods.acacia_character_controller3d_get_ground_normal(Entity.Inner, (nint)(&v));
                 return new Vector3(v.X, v.Y, v.Z);
             }
         }
@@ -57,7 +57,7 @@ public sealed partial class CharacterController3D : Component3D
             unsafe
             {
                 Vec3 v;
-                NativeMethods.acacia_character_get_velocity(Entity.Inner, (nint)(&v));
+                NativeMethods.acacia_character_controller3d_get_velocity(Entity.Inner, (nint)(&v));
                 return new Vector3(v.X, v.Y, v.Z);
             }
         }
@@ -67,20 +67,20 @@ public sealed partial class CharacterController3D : Component3D
     [Range(0.001f, 0.1f)]
     public float SkinWidth
     {
-        set { NativeMethods.acacia_character_set_skin_width(Entity.Inner, value); }
+        set { NativeMethods.acacia_character_controller3d_set_skin_width(Entity.Inner, value); }
     }
 
     /// <summary>Maximum slope angle (in radians) the character can walk up.</summary>
     [Range(0f, 1.5708f)]
     public float SlopeLimit
     {
-        set { NativeMethods.acacia_character_set_slope_limit(Entity.Inner, value); }
+        set { NativeMethods.acacia_character_controller3d_set_slope_limit(Entity.Inner, value); }
     }
 
     /// <summary>Maximum height of obstacles the character can step over.</summary>
     [Range(0f, 1f)]
     public float StepHeight
     {
-        set { NativeMethods.acacia_character_set_step_height(Entity.Inner, value); }
+        set { NativeMethods.acacia_character_controller3d_set_step_height(Entity.Inner, value); }
     }
 }

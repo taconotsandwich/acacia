@@ -131,27 +131,32 @@ impl Plugin for AuthorityPlugin {
             let max_speed = self.max_speed;
             let max_velocity = self.max_velocity;
             let max_health = self.max_health;
-            app.add_exclusive_system(Phase::LateUpdate, move |world: &mut World| {
-                run_validation(world, dt, max_speed, max_velocity, max_health);
-            });
+            app.add_exclusive_system_to_set(
+                Phase::LateUpdate,
+                NET_VALIDATE_SET,
+                move |world: &mut World| {
+                    run_validation(world, dt, max_speed, max_velocity, max_health);
+                },
+            );
             // Per-connection cleanup on disconnect (W4.5 B2): when a client
             // disconnects, forget baselines for entities they owned. Without
             // this, `ValidationBaseline` retains entries indefinitely for
             // entities still carrying `NetworkOwner(stale_conn)`.
-            app.add_exclusive_system(Phase::EarlyUpdate, net_authority_handle_disconnect);
-            // Marker for spec-compliant ordering (per W3 deviation #3:
-            // `net_validate` is a set in `LateUpdate`, before `net_sync`).
-            //
-            // TODO(acacia-ecs): exclusive systems do not currently honor
-            // named-set ordering edges (see acacia-ecs/src/schedule/
-            // executor.rs:178-193, 285-287, 300-313). The ordering is
-            // enforced by convention via plugin-add order today; prefer
-            // `crate::AllPlugins` to insert plugins in the canonical order.
+            app.add_exclusive_system_to_set(
+                Phase::EarlyUpdate,
+                NET_VALIDATE_SET,
+                net_authority_handle_disconnect,
+            );
+            // Marker for spec-compliant ordering: `net_validate` runs before
+            // `net_sync` in LateUpdate, and its disconnect cleanup runs after
+            // `net_drain` in EarlyUpdate.
             app.schedule.add_system_to_set(
                 Phase::LateUpdate,
                 NET_VALIDATE_SET,
                 net_validate_marker,
             );
+            app.schedule
+                .configure_set_order(Phase::EarlyUpdate, "net_drain", NET_VALIDATE_SET);
             app.schedule
                 .configure_set_order(Phase::LateUpdate, NET_VALIDATE_SET, "net_sync");
         }

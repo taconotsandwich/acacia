@@ -11,9 +11,6 @@
 //!   seq. On mismatch -- snap predicted state to server state and
 //!   re-apply buffered inputs strictly after that seq.
 //!
-//! Reconciliation runs inside a `with_pinned_neighbors` block so the W5
-//! Rapier integration drops in without changing the system shape.
-//!
 //! ## Determinism
 //!
 //! The `apply_input` implementation must be deterministic. Given the same
@@ -31,7 +28,6 @@ use crate::core::net::ConnectionId;
 use crate::core::sender::Sender;
 use crate::prediction::buffer::{InputBuffer, InputFrame};
 use crate::prediction::predicted::Predicted;
-use crate::prediction::rollback::{with_pinned_neighbors, PredictedEntity};
 use crate::prediction::seq::InputSeq;
 use crate::prediction::snapshot::ServerSnapshot;
 
@@ -49,16 +45,11 @@ pub struct PredictedState<S> {
     /// The predicted state. Mutated by `net_predict`, snapped by
     /// `net_reconcile`.
     pub current: S,
-    /// Entity handle for rollback (used by the pinned-neighbor stub).
-    pub entity: PredictedEntity,
 }
 
 impl<S> PredictedState<S> {
-    pub fn new(initial: S, entity: PredictedEntity) -> Self {
-        Self {
-            current: initial,
-            entity,
-        }
+    pub fn new(initial: S) -> Self {
+        Self { current: initial }
     }
 }
 
@@ -71,10 +62,8 @@ impl<S: Send + Sync + 'static> Resource for PredictedState<S> {}
 /// Tunables for the prediction loop.
 ///
 /// `server_conn` is the `ConnectionId` of the server we send inputs to.
-/// `rollback_radius_m` is forwarded to `with_pinned_neighbors`.
 pub struct PredictionConfig {
     pub server_conn: Option<ConnectionId>,
-    pub rollback_radius_m: f32,
     pub fixed_dt: f32,
 }
 
@@ -82,7 +71,6 @@ impl PredictionConfig {
     pub fn new() -> Self {
         Self {
             server_conn: None,
-            rollback_radius_m: 5.0,
             fixed_dt: 1.0 / 50.0,
         }
     }
@@ -210,14 +198,10 @@ pub fn net_reconcile_system<S>(
     // O(unconfirmed_inputs) per snapshot.
     let predicted_before_snap = state.current.clone();
 
-    with_pinned_neighbors(state.entity, config.rollback_radius_m, |_ctx| {
-        // Snap to the server's authoritative state.
-        state.current = server_state.clone();
-        // Re-apply unconfirmed inputs in order.
-        for frame in buffer.iter_after(snap_seq) {
-            S::apply_input(&mut state.current, &frame.input, config.fixed_dt);
-        }
-    });
+    state.current = server_state.clone();
+    for frame in buffer.iter_after(snap_seq) {
+        S::apply_input(&mut state.current, &frame.input, config.fixed_dt);
+    }
 
     if state.current != predicted_before_snap {
         tracing::debug!(
@@ -424,7 +408,6 @@ mod tests {
     use crate::core::net::ConnectionId;
     use crate::prediction::buffer::InputBuffer;
     use crate::prediction::predicted::Predicted;
-    use crate::prediction::rollback::PredictedEntity;
 
     // ---- Test fixture --------------------------------------------------
 
@@ -486,8 +469,7 @@ mod tests {
         Arc<Mutex<VecDeque<NetIncoming<ServerSnapshot<PlayerState>>>>>,
     ) {
         let mut app = App::new();
-        let entity = PredictedEntity::new(1);
-        app.add_resource(PredictedState::<PlayerState>::new(initial, entity));
+        app.add_resource(PredictedState::<PlayerState>::new(initial));
         app.add_resource(InputBuffer::<PlayerInput>::with_capacity(64));
         let mut config = PredictionConfig::new();
         config.fixed_dt = 1.0 / 50.0;

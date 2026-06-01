@@ -6,7 +6,7 @@
 //! - Asset types: [`Sprite`], [`TextureAtlas`], [`SpriteAnimation`]
 //! - Stored types and TOML loaders bridging on-disk importer artifacts to
 //!   runtime handles (see [`loader::SpriteLoader`])
-//! - Components: [`SpriteRenderer`], [`AnimatedSpritePlayer`], [`ParallaxOffset`]
+//! - Components: [`SpriteRenderer2D`], [`AnimatedSpritePlayer`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
 //! - Resources: [`SortLayers`], [`IsometricProjection`], [`PixelsPerUnit`], [`ScreenSize`],
 //!   [`VisibilityBitset2D`]
@@ -73,8 +73,8 @@ pub use render_feature::{
 pub use render_plugin::SpriteRenderPlugin;
 pub use render_resources::SpriteRenderResources;
 pub use renderer::{
-    PivotMode, SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
-    FLAG_VISIBLE,
+    PivotMode, SpriteRenderer2D, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y,
+    FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE,
 };
 pub use sort::{
     IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, UnknownSortLayer, YSort,

@@ -178,9 +178,8 @@ pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetErro
 
     // W10 M5: receiver-side cap on the declared `payload_len` header. The
     // encoder already refuses to emit oversize frames, but a hostile peer
-    // on a non-QUIC transport (loopback today, raw-udp later) could ship a
-    // header claiming any length up to `u32::MAX`. Reject before we allocate
-    // or split bytes.
+    // on a custom transport could ship a header claiming any length up to
+    // `u32::MAX`. Reject before we allocate or split bytes.
     if payload_len > MAX_FRAME_BYTES {
         return Err(NetError::FrameTooLarge(payload_len));
     }

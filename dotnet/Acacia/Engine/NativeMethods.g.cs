@@ -20,19 +20,19 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_entity_get_active_in_hierarchy(Entity entity);
 
-    /// <summary>Bind a SpriteAnimation clip (by asset id) to an entity's AnimatedSpritePlayer and start playback from time 0. Inserts the component when absent.</summary>
+    /// <summary>Bind a SpriteAnimation clip (by asset id) to an entity's AnimatedSpritePlayer2D and start playback from time 0. Inserts the component when absent.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_animated_sprite_player_play(Entity entity, IntPtr asset_id_ptr);
 
-    /// <summary>Pause playback on an entity's AnimatedSpritePlayer. Playhead time is preserved.</summary>
+    /// <summary>Pause playback on an entity's AnimatedSpritePlayer2D. Playhead time is preserved.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_animated_sprite_player_pause(Entity entity);
 
-    /// <summary>Resume playback on an entity's AnimatedSpritePlayer from the current playhead time.</summary>
+    /// <summary>Resume playback on an entity's AnimatedSpritePlayer2D from the current playhead time.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_animated_sprite_player_resume(Entity entity);
 
-    /// <summary>Set playback speed on an entity's AnimatedSpritePlayer. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
+    /// <summary>Set playback speed on an entity's AnimatedSpritePlayer2D. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_animated_sprite_player_set_speed(Entity entity, float speed);
 
@@ -484,125 +484,125 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_audio_source2d_set(Entity entity, IntPtr data);
 
-    /// <summary>Read the Camera component from an entity.</summary>
+    /// <summary>Read the Camera3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_get(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_camera3d_get(Entity entity, IntPtr @out);
 
-    /// <summary>Write the Camera component on an entity.</summary>
+    /// <summary>Write the Camera3D component on an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_set(Entity entity, IntPtr data);
+    internal static extern StatusCode acacia_camera3d_set(Entity entity, IntPtr data);
 
     /// <summary>Get the main camera entity (highest priority enabled camera).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_get_main(IntPtr @out);
+    internal static extern StatusCode acacia_camera3d_get_main(IntPtr @out);
 
     /// <summary>Get the number of overlay cameras assigned to a base camera.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int acacia_camera_get_overlay_count(Entity entity);
+    internal static extern int acacia_camera3d_get_overlay_count(Entity entity);
 
     /// <summary>Get an overlay camera entity assigned to a base camera stack.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_get_overlay(Entity entity, int index, IntPtr @out);
+    internal static extern StatusCode acacia_camera3d_get_overlay(Entity entity, int index, IntPtr @out);
 
     /// <summary>Append an overlay camera to a base camera stack.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_add_overlay(Entity entity, Entity overlay);
+    internal static extern StatusCode acacia_camera3d_add_overlay(Entity entity, Entity overlay);
 
     /// <summary>Remove an overlay camera from a base camera stack.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_remove_overlay(Entity entity, Entity overlay);
+    internal static extern StatusCode acacia_camera3d_remove_overlay(Entity entity, Entity overlay);
 
     /// <summary>Clear all overlay cameras from a base camera stack.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_clear_overlays(Entity entity);
+    internal static extern StatusCode acacia_camera3d_clear_overlays(Entity entity);
 
     /// <summary>Project a world-space point to screen coordinates.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_world_to_screen(Entity entity, IntPtr world_point, float viewport_w, float viewport_h, IntPtr @out);
+    internal static extern StatusCode acacia_camera3d_world_to_screen(Entity entity, IntPtr world_point, float viewport_w, float viewport_h, IntPtr @out);
 
     /// <summary>Unproject a screen-space point to world coordinates.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_screen_to_world(Entity entity, IntPtr screen_point, float viewport_w, float viewport_h, IntPtr @out);
+    internal static extern StatusCode acacia_camera3d_screen_to_world(Entity entity, IntPtr screen_point, float viewport_w, float viewport_h, IntPtr @out);
 
     /// <summary>Get the camera's culling mask bitmask.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_camera_get_culling_mask(Entity entity);
+    internal static extern uint acacia_camera3d_get_culling_mask(Entity entity);
 
     /// <summary>Set the camera's culling mask bitmask.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_set_culling_mask(Entity entity, uint mask);
+    internal static extern StatusCode acacia_camera3d_set_culling_mask(Entity entity, uint mask);
 
     /// <summary>Read the entity's Camera2D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_2d_get(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_camera2d_get(Entity entity, IntPtr @out);
 
     /// <summary>Write the entity's Camera2D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_2d_set(Entity entity, IntPtr data);
+    internal static extern StatusCode acacia_camera2d_set(Entity entity, IntPtr data);
 
     /// <summary>Convert a screen-space point (pixels, +Y down) into a world-space point using the entity's Camera2D and active ScreenSize/PixelsPerUnit resources.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_2d_screen_to_world(Entity entity, IntPtr screen_point, IntPtr @out);
+    internal static extern StatusCode acacia_camera2d_screen_to_world(Entity entity, IntPtr screen_point, IntPtr @out);
 
     /// <summary>Convert a world-space point into screen-space pixels (+Y down).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_camera_2d_world_to_screen(Entity entity, IntPtr world_point, IntPtr @out);
+    internal static extern StatusCode acacia_camera2d_world_to_screen(Entity entity, IntPtr world_point, IntPtr @out);
 
     /// <summary>Queue a character movement for the current frame.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_move(Entity entity, float x, float y, float z);
+    internal static extern StatusCode acacia_character_controller3d_move(Entity entity, float x, float y, float z);
 
     /// <summary>Check whether the character controller is currently grounded.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_get_is_grounded(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_character_controller3d_get_is_grounded(Entity entity, IntPtr @out);
 
     /// <summary>Get the ground surface normal under the character controller.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_get_ground_normal(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_character_controller3d_get_ground_normal(Entity entity, IntPtr @out);
 
     /// <summary>Get the displacement from the last character move resolution.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_get_velocity(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_character_controller3d_get_velocity(Entity entity, IntPtr @out);
 
     /// <summary>Set how close the character can get to colliders before being pushed back.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_set_skin_width(Entity entity, float value);
+    internal static extern StatusCode acacia_character_controller3d_set_skin_width(Entity entity, float value);
 
     /// <summary>Set the maximum slope angle in radians the character can walk up.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_set_slope_limit(Entity entity, float value);
+    internal static extern StatusCode acacia_character_controller3d_set_slope_limit(Entity entity, float value);
 
     /// <summary>Set the maximum height of obstacles the character can step over.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_set_step_height(Entity entity, float value);
+    internal static extern StatusCode acacia_character_controller3d_set_step_height(Entity entity, float value);
 
     /// <summary>Queue a 2D character movement for the current frame.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_controller_2d_move(Entity entity, float x, float y);
+    internal static extern StatusCode acacia_character_controller2d_move(Entity entity, float x, float y);
 
     /// <summary>Check whether the 2D character controller is currently grounded.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_controller_2d_get_is_grounded(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_character_controller2d_get_is_grounded(Entity entity, IntPtr @out);
 
     /// <summary>Get the ground surface normal under the 2D character controller.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_controller_2d_get_ground_normal(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_character_controller2d_get_ground_normal(Entity entity, IntPtr @out);
 
     /// <summary>Get the displacement from the last 2D character move resolution.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_controller_2d_get_velocity(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_character_controller2d_get_velocity(Entity entity, IntPtr @out);
 
     /// <summary>Set how close the 2D character can get to colliders before being pushed back.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_controller_2d_set_skin_width(Entity entity, float value);
+    internal static extern StatusCode acacia_character_controller2d_set_skin_width(Entity entity, float value);
 
     /// <summary>Set the maximum slope angle in radians the 2D character can walk up.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_controller_2d_set_slope_limit(Entity entity, float value);
+    internal static extern StatusCode acacia_character_controller2d_set_slope_limit(Entity entity, float value);
 
     /// <summary>Set the maximum height of obstacles the 2D character can step over.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_character_controller_2d_set_step_height(Entity entity, float value);
+    internal static extern StatusCode acacia_character_controller2d_set_step_height(Entity entity, float value);
 
     /// <summary>Set the stretch stiffness of the cloth (0..1).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -756,11 +756,11 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_collections_bvh_tree_raycast(IntPtr tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
 
-    /// <summary>Read the ColliderProps component from an entity.</summary>
+    /// <summary>Read the ColliderProps companion component for a Collider3D entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_collider_props_get(Entity entity, IntPtr @out);
 
-    /// <summary>Write the ColliderProps component on an entity.</summary>
+    /// <summary>Write the ColliderProps companion component for a Collider3D entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_collider_props_set(Entity entity, IntPtr data);
 
@@ -948,15 +948,15 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_compute_shader_set_vector(ulong handle, IntPtr name_ptr, int name_len, float x, float y, float z, float w);
 
-    /// <summary>Bind a compute buffer to a kernel by name (stub).</summary>
+    /// <summary>Bind a compute buffer resource by name for the next dispatch.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_compute_shader_set_buffer(ulong handle, IntPtr name_ptr, int name_len, ulong buffer_handle);
 
-    /// <summary>Bind a texture to a kernel by name (stub).</summary>
+    /// <summary>Bind a runtime texture resource by name for the next dispatch.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_compute_shader_set_texture(ulong handle, IntPtr name_ptr, int name_len, ulong texture_handle);
 
-    /// <summary>Dispatch a compute shader kernel (stub).</summary>
+    /// <summary>Queue a compute shader kernel dispatch with the supplied workgroup counts.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_compute_shader_dispatch(ulong handle, int kernel_index, int x, int y, int z);
 
@@ -1368,15 +1368,15 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_cursor_set_lock_mode(byte mode);
 
-    /// <summary>Read the Joint component from an entity.</summary>
+    /// <summary>Read the Joint3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_joint_get(Entity entity, IntPtr @out);
 
-    /// <summary>Write the Joint component on an entity.</summary>
+    /// <summary>Write the Joint3D component on an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_joint_set(Entity entity, IntPtr data);
 
-    /// <summary>Remove the Joint component from an entity.</summary>
+    /// <summary>Remove the Joint3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_joint_remove(Entity entity);
 
@@ -1432,57 +1432,57 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_light_set(Entity entity, IntPtr data);
 
-    /// <summary>Set the number of points in the line renderer.</summary>
+    /// <summary>Set the number of points in the LineRenderer3D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_point_count(Entity entity, int count);
+    internal static extern StatusCode acacia_line_renderer3d_set_point_count(Entity entity, int count);
 
     /// <summary>Set a single point position by index.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_position(Entity entity, int index, float x, float y, float z);
+    internal static extern StatusCode acacia_line_renderer3d_set_position(Entity entity, int index, float x, float y, float z);
 
     /// <summary>Get a single point position by index.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_get_position(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z);
+    internal static extern StatusCode acacia_line_renderer3d_get_position(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z);
 
     /// <summary>Replace all line points from a contiguous float array (3 floats per point).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_positions(Entity entity, IntPtr positions, int count);
+    internal static extern StatusCode acacia_line_renderer3d_set_positions(Entity entity, IntPtr positions, int count);
 
     /// <summary>Set the line start width.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_start_width(Entity entity, float width);
+    internal static extern StatusCode acacia_line_renderer3d_set_start_width(Entity entity, float width);
 
     /// <summary>Set the line end width.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_end_width(Entity entity, float width);
+    internal static extern StatusCode acacia_line_renderer3d_set_end_width(Entity entity, float width);
 
     /// <summary>Set the start color of the line (RGBA).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_start_color(Entity entity, float r, float g, float b, float a);
+    internal static extern StatusCode acacia_line_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a);
 
     /// <summary>Set the end color of the line (RGBA).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_end_color(Entity entity, float r, float g, float b, float a);
+    internal static extern StatusCode acacia_line_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a);
 
     /// <summary>Set the number of corner smoothing subdivisions.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_corner_vertices(Entity entity, int count);
+    internal static extern StatusCode acacia_line_renderer3d_set_corner_vertices(Entity entity, int count);
 
     /// <summary>Set the number of end cap subdivisions.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_end_cap_vertices(Entity entity, int count);
+    internal static extern StatusCode acacia_line_renderer3d_set_end_cap_vertices(Entity entity, int count);
 
     /// <summary>Set whether points are in world space (1) or local space (0).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_use_world_space(Entity entity, byte value);
+    internal static extern StatusCode acacia_line_renderer3d_set_use_world_space(Entity entity, byte value);
 
     /// <summary>Set the line alignment mode (0 = View, 1 = TransformZ).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_alignment(Entity entity, int value);
+    internal static extern StatusCode acacia_line_renderer3d_set_alignment(Entity entity, int value);
 
     /// <summary>Set the texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_line_renderer_set_texture_mode(Entity entity, int value);
+    internal static extern StatusCode acacia_line_renderer3d_set_texture_mode(Entity entity, int value);
 
     /// <summary>Insert an unlit material into the MaterialStore with the given UUID and base color.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -1680,11 +1680,11 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_material_set_emissive(ulong id_lo, ulong id_hi, float r, float g, float b);
 
-    /// <summary>Read the MeshRenderer component from an entity.</summary>
+    /// <summary>Read the MeshRenderer3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_mesh_renderer_get(Entity entity, IntPtr @out);
 
-    /// <summary>Write the MeshRenderer component on an entity.</summary>
+    /// <summary>Write the MeshRenderer3D component on an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_mesh_renderer_set(Entity entity, IntPtr data);
 
@@ -1740,11 +1740,11 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_index(Entity entity, uint index, IntPtr out_weight);
 
-    /// <summary>Read the MeshFilter component from an entity.</summary>
+    /// <summary>Read the MeshFilter3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_mesh_filter_get(Entity entity, IntPtr @out);
 
-    /// <summary>Write the MeshFilter component on an entity.</summary>
+    /// <summary>Write the MeshFilter3D component on an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_mesh_filter_set(Entity entity, IntPtr data);
 
@@ -2124,117 +2124,117 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_render_pipeline_apply_config(IntPtr config_ptr, int config_len);
 
-    /// <summary>Read the Rigidbody component from an entity.</summary>
+    /// <summary>Read the Rigidbody3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_get(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_rigidbody3d_get(Entity entity, IntPtr @out);
 
-    /// <summary>Write the Rigidbody component on an entity.</summary>
+    /// <summary>Write the Rigidbody3D component on an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_set(Entity entity, IntPtr data);
+    internal static extern StatusCode acacia_rigidbody3d_set(Entity entity, IntPtr data);
 
     /// <summary>Apply a continuous force to the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_add_force(Entity entity, IntPtr force);
+    internal static extern StatusCode acacia_rigidbody3d_add_force(Entity entity, IntPtr force);
 
     /// <summary>Apply an instant impulse to the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_add_impulse(Entity entity, IntPtr impulse);
+    internal static extern StatusCode acacia_rigidbody3d_add_impulse(Entity entity, IntPtr impulse);
 
     /// <summary>Apply a continuous torque to the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_add_torque(Entity entity, IntPtr torque);
+    internal static extern StatusCode acacia_rigidbody3d_add_torque(Entity entity, IntPtr torque);
 
     /// <summary>Apply an instant torque impulse to the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_add_torque_impulse(Entity entity, IntPtr impulse);
+    internal static extern StatusCode acacia_rigidbody3d_add_torque_impulse(Entity entity, IntPtr impulse);
 
     /// <summary>Read the linear velocity of the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_get_velocity(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_rigidbody3d_get_velocity(Entity entity, IntPtr @out);
 
     /// <summary>Set the linear velocity of the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_set_velocity(Entity entity, IntPtr velocity);
+    internal static extern StatusCode acacia_rigidbody3d_set_velocity(Entity entity, IntPtr velocity);
 
     /// <summary>Read the angular velocity of the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_get_angular_velocity(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_rigidbody3d_get_angular_velocity(Entity entity, IntPtr @out);
 
     /// <summary>Set the angular velocity of the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_set_angular_velocity(Entity entity, IntPtr velocity);
+    internal static extern StatusCode acacia_rigidbody3d_set_angular_velocity(Entity entity, IntPtr velocity);
 
     /// <summary>Move a kinematic rigidbody to a target position on the next physics step.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_move_position(Entity entity, IntPtr target);
+    internal static extern StatusCode acacia_rigidbody3d_move_position(Entity entity, IntPtr target);
 
     /// <summary>Rotate a kinematic rigidbody to a target rotation on the next physics step.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_move_rotation(Entity entity, IntPtr target);
+    internal static extern StatusCode acacia_rigidbody3d_move_rotation(Entity entity, IntPtr target);
 
     /// <summary>Get the computed mass of the rigidbody (auto-computed or overridden).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern float acacia_rigidbody_get_mass(Entity entity);
+    internal static extern float acacia_rigidbody3d_get_mass(Entity entity);
 
     /// <summary>Get the world-space center of mass of the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_get_center_of_mass(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_rigidbody3d_get_center_of_mass(Entity entity, IntPtr @out);
 
     /// <summary>Check whether the rigidbody is currently sleeping.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_rigidbody_is_sleeping(Entity entity);
+    internal static extern byte acacia_rigidbody3d_is_sleeping(Entity entity);
 
     /// <summary>Wake up a sleeping rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_wake_up(Entity entity);
+    internal static extern StatusCode acacia_rigidbody3d_wake_up(Entity entity);
 
     /// <summary>Put a rigidbody to sleep.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_sleep(Entity entity);
+    internal static extern StatusCode acacia_rigidbody3d_sleep(Entity entity);
 
     /// <summary>Read the Rigidbody2D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_get(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_rigidbody2d_get(Entity entity, IntPtr @out);
 
     /// <summary>Write the Rigidbody2D component on an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_set(Entity entity, IntPtr data);
+    internal static extern StatusCode acacia_rigidbody2d_set(Entity entity, IntPtr data);
 
     /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_apply_force(Entity entity, IntPtr force, byte mode);
+    internal static extern StatusCode acacia_rigidbody2d_apply_force(Entity entity, IntPtr force, byte mode);
 
     /// <summary>Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_apply_impulse(Entity entity, IntPtr impulse);
+    internal static extern StatusCode acacia_rigidbody2d_apply_impulse(Entity entity, IntPtr impulse);
 
     /// <summary>Apply a continuous torque to the rigidbody (scalar in 2D).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_apply_torque(Entity entity, float torque);
+    internal static extern StatusCode acacia_rigidbody2d_apply_torque(Entity entity, float torque);
 
     /// <summary>Apply an instant torque impulse to the rigidbody (scalar in 2D).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_apply_torque_impulse(Entity entity, float impulse);
+    internal static extern StatusCode acacia_rigidbody2d_apply_torque_impulse(Entity entity, float impulse);
 
     /// <summary>Read the linear velocity of the rigidbody from the live rapier body.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_get_linear_velocity(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_rigidbody2d_get_linear_velocity(Entity entity, IntPtr @out);
 
     /// <summary>Set the linear velocity of the rigidbody on the live rapier body.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_set_linear_velocity(Entity entity, IntPtr velocity);
+    internal static extern StatusCode acacia_rigidbody2d_set_linear_velocity(Entity entity, IntPtr velocity);
 
     /// <summary>Read the angular velocity of the rigidbody (scalar in 2D).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_get_angular_velocity(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_rigidbody2d_get_angular_velocity(Entity entity, IntPtr @out);
 
     /// <summary>Set the angular velocity of the rigidbody (scalar in 2D).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_set_angular_velocity(Entity entity, float velocity);
+    internal static extern StatusCode acacia_rigidbody2d_set_angular_velocity(Entity entity, float velocity);
 
     /// <summary>Wake up a sleeping rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_rigidbody_2d_wake_up(Entity entity);
+    internal static extern StatusCode acacia_rigidbody2d_wake_up(Entity entity);
 
     /// <summary>Register a script type with the engine.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2280,13 +2280,13 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_field_map_load(IntPtr path_ptr, int path_len);
 
-    /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
+    /// <summary>Replace the Sprite handle on an entity's SpriteRenderer2D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_sprite_renderer_set_sprite(Entity entity, IntPtr asset_id_ptr);
+    internal static extern StatusCode acacia_sprite_renderer2d_set_sprite(Entity entity, IntPtr asset_id_ptr);
 
-    /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer component.</summary>
+    /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer2D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_sprite_renderer_get_sprite(Entity entity, IntPtr out_asset_id_ptr);
+    internal static extern StatusCode acacia_sprite_renderer2d_get_sprite(Entity entity, IntPtr out_asset_id_ptr);
 
     /// <summary>Create a new runtime Texture2D with the given dimensions and format.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2364,37 +2364,37 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_time_set_scale(float scale);
 
-    /// <summary>Set the trail lifetime in seconds.</summary>
+    /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_time(Entity entity, float time);
+    internal static extern StatusCode acacia_trail_renderer3d_set_time(Entity entity, float time);
 
-    /// <summary>Set the minimum distance before a new trail point is recorded.</summary>
+    /// <summary>Set the minimum distance before a new TrailRenderer3D point is recorded.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_min_vertex_distance(Entity entity, float distance);
+    internal static extern StatusCode acacia_trail_renderer3d_set_min_vertex_distance(Entity entity, float distance);
 
-    /// <summary>Set the trail start width.</summary>
+    /// <summary>Set the TrailRenderer3D start width.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_start_width(Entity entity, float width);
+    internal static extern StatusCode acacia_trail_renderer3d_set_start_width(Entity entity, float width);
 
-    /// <summary>Set the trail end width.</summary>
+    /// <summary>Set the TrailRenderer3D end width.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_end_width(Entity entity, float width);
+    internal static extern StatusCode acacia_trail_renderer3d_set_end_width(Entity entity, float width);
 
-    /// <summary>Set the start color of the trail (RGBA).</summary>
+    /// <summary>Set the start color of the TrailRenderer3D (RGBA).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_start_color(Entity entity, float r, float g, float b, float a);
+    internal static extern StatusCode acacia_trail_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a);
 
-    /// <summary>Set the end color of the trail (RGBA).</summary>
+    /// <summary>Set the end color of the TrailRenderer3D (RGBA).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_end_color(Entity entity, float r, float g, float b, float a);
+    internal static extern StatusCode acacia_trail_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a);
 
-    /// <summary>Set whether the entity is destroyed when the trail fully fades.</summary>
+    /// <summary>Set whether the entity is destroyed when the TrailRenderer3D fully fades.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_autodestruct(Entity entity, byte value);
+    internal static extern StatusCode acacia_trail_renderer3d_set_autodestruct(Entity entity, byte value);
 
-    /// <summary>Set whether the trail records new points.</summary>
+    /// <summary>Set whether the TrailRenderer3D records new points.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_trail_renderer_set_emitting(Entity entity, byte value);
+    internal static extern StatusCode acacia_trail_renderer3d_set_emitting(Entity entity, byte value);
 
     /// <summary>Read the entity's local 3D transform into the output pointer.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

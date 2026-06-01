@@ -153,14 +153,14 @@ pub fn body_type_from_ffi(bt: FfiBodyType) -> acacia_physics::BodyType {
     }
 }
 
-// --- Rigidbody ---
+// --- Rigidbody3D ---
 
-pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody) -> FfiRigidbody {
+pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody3D) -> FfiRigidbody3D {
     let (has_mass_override, mass_override) = match rb.mass_override {
         Some(m) => (1u8, m),
         None => (0u8, 0.0),
     };
-    FfiRigidbody {
+    FfiRigidbody3D {
         gravity_scale: rb.gravity_scale,
         linear_damping: rb.linear_damping,
         angular_damping: rb.angular_damping,
@@ -181,8 +181,8 @@ pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody) -> FfiRigidbody {
     }
 }
 
-pub fn rigidbody_from_ffi(ffi: FfiRigidbody) -> acacia_physics::Rigidbody {
-    acacia_physics::Rigidbody {
+pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> acacia_physics::Rigidbody3D {
+    acacia_physics::Rigidbody3D {
         gravity_scale: ffi.gravity_scale,
         linear_damping: ffi.linear_damping,
         angular_damping: ffi.angular_damping,
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn rigidbody_round_trip() {
-        let rb = acacia_physics::Rigidbody {
+        let rb = acacia_physics::Rigidbody3D {
             body_type: acacia_physics::BodyType::Kinematic,
             gravity_scale: 2.5,
             linear_damping: 0.1,
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn rigidbody_no_mass_override_round_trip() {
-        let rb = acacia_physics::Rigidbody {
+        let rb = acacia_physics::Rigidbody3D {
             mass_override: None,
             ..Default::default()
         };

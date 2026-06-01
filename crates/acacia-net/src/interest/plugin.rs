@@ -16,14 +16,6 @@
 //! `"net_interest_update"`; the module function is named that for symmetry,
 //! but external set-ordering callers should use `"net_interest"`.
 //!
-//! # Schedule ordering
-//!
-//! TODO(acacia-ecs): when exclusive systems honor set ordering (see
-//! `acacia-ecs/src/schedule/executor.rs:178-193, 285-287, 300-313`),
-//! plugin-add-order will stop being load-bearing. Until then, prefer the
-//! [`acacia_net::AllPlugins`] group which inserts modules in the canonical
-//! order (Authority → Interest → Replication → Core).
-//!
 //! # Usage
 //!
 //! ```rust,ignore
@@ -81,31 +73,37 @@ impl Plugin for InterestPlugin {
         // borrow non-overlapping so `NetworkRelevancy::Custom` predicates
         // can still receive a real `&World` without aliasing the tracker
         // resource.
-        app.add_exclusive_system(Phase::LateUpdate, net_interest_update);
+        app.add_exclusive_system_to_set(Phase::LateUpdate, "net_interest", net_interest_update);
 
         // W9 S-H3: drain the spawn/despawn queues at the end of
         // LateUpdate. The queues otherwise grow without bound on
         // long-running servers with high entity churn. See
         // [`net_interest_drain_queues`] for the consumer-handshake.
         app.add_resource(InterestQueueConsumer::default());
-        app.add_exclusive_system(Phase::LateUpdate, net_interest_drain_queues);
+        app.add_exclusive_system_to_set(
+            Phase::LateUpdate,
+            "net_interest",
+            net_interest_drain_queues,
+        );
 
         // Disconnect handler: clean up per-connection state (relevancy sets
         // + view origins) for any client that has disconnected since the
         // last frame. Without this, `client_sets[conn]` would leak entries
         // for the lifetime of the process.
-        app.add_exclusive_system(Phase::EarlyUpdate, net_interest_handle_disconnect);
+        app.add_exclusive_system_to_set(
+            Phase::EarlyUpdate,
+            "net_interest",
+            net_interest_handle_disconnect,
+        );
 
         // Register the net_interest marker in LateUpdate so set ordering
         // APIs can reference it by name.
         app.schedule
             .add_system_to_set(Phase::LateUpdate, "net_interest", net_interest_marker);
 
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_interest");
         // Declare ordering: net_interest before net_sync.
-        // TODO(acacia-ecs): once exclusive systems honor named-set ordering,
-        // this becomes load-bearing. Today the canonical plugin-add order
-        // (Interest before Replication) is what actually enforces it; see
-        // `crate::AllPlugins`.
         app.schedule
             .configure_set_order(Phase::LateUpdate, "net_interest", "net_sync");
     }

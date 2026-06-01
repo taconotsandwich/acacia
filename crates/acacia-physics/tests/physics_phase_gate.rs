@@ -4,7 +4,7 @@ use acacia_ecs::{GlobalTransform3D, LocalTransform3D, World};
 use acacia_node::NodePlugin;
 use acacia_physics::{
     BodyType, Collider, ColliderProps, CollisionEventKind, CollisionMatrix, Joint, JointType,
-    Layers, PhysicsPlugin, PhysicsWorld, Rigidbody, TriggerEventKind,
+    Layers, PhysicsPlugin, PhysicsWorld, Rigidbody3D, TriggerEventKind,
 };
 use glam::{Quat, Vec3};
 
@@ -27,24 +27,24 @@ fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
     );
 }
 
-fn make_dynamic(gravity_scale: f32) -> Rigidbody {
-    Rigidbody {
+fn make_dynamic(gravity_scale: f32) -> Rigidbody3D {
+    Rigidbody3D {
         gravity_scale,
-        ..Rigidbody::default()
+        ..Rigidbody3D::default()
     }
 }
 
-fn make_static() -> Rigidbody {
-    Rigidbody {
+fn make_static() -> Rigidbody3D {
+    Rigidbody3D {
         body_type: BodyType::Static,
-        ..Rigidbody::default()
+        ..Rigidbody3D::default()
     }
 }
 
-fn make_kinematic() -> Rigidbody {
-    Rigidbody {
+fn make_kinematic() -> Rigidbody3D {
+    Rigidbody3D {
         body_type: BodyType::Kinematic,
-        ..Rigidbody::default()
+        ..Rigidbody3D::default()
     }
 }
 
@@ -170,9 +170,9 @@ fn revolute_joint_constrains_to_axis() {
     let body_a = app.world.spawn();
     app.world.insert(
         body_a,
-        Rigidbody {
+        Rigidbody3D {
             gravity_scale: 0.0,
-            ..Rigidbody::default()
+            ..Rigidbody3D::default()
         },
     );
     app.world.insert(body_a, Collider::sphere(0.5));
@@ -181,9 +181,9 @@ fn revolute_joint_constrains_to_axis() {
     let body_b = app.world.spawn();
     app.world.insert(
         body_b,
-        Rigidbody {
+        Rigidbody3D {
             gravity_scale: 0.0,
-            ..Rigidbody::default()
+            ..Rigidbody3D::default()
         },
     );
     app.world.insert(body_b, Collider::sphere(0.5));
@@ -784,9 +784,9 @@ fn collision_event_sequence_snapshot() {
     let floor = app.world.spawn();
     app.world.insert(
         floor,
-        Rigidbody {
+        Rigidbody3D {
             body_type: BodyType::Static,
-            ..Rigidbody::default()
+            ..Rigidbody3D::default()
         },
     );
     app.world

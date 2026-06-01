@@ -25,7 +25,7 @@ use crate::resources::PhysicsWorld2D;
 // character entity through `PhysicsQuery2D.ignore`.
 
 /// Pending motions queued by user code (typically from C# scripts via
-/// `acacia_character_controller_2d_move`). Drained each tick by
+/// `acacia_character_controller2d_move`). Drained each tick by
 /// `character_move_2d`. 2D mirror of 3D's `CharacterMotionBuffer`.
 #[derive(Default)]
 pub struct CharacterMotionBuffer2D {

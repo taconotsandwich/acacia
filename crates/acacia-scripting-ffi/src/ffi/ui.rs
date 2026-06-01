@@ -81,10 +81,10 @@ fn validate_target_camera(
         return Err(StatusCode::InvalidArgument);
     }
     if world
-        .get_component::<acacia_render::Camera>(target_camera)
+        .get_component::<acacia_render::Camera3D>(target_camera)
         .is_none()
     {
-        set_last_error("target camera entity has no Camera component");
+        set_last_error("target camera component has no Camera3D component");
         return Err(StatusCode::InvalidArgument);
     }
 
@@ -1430,12 +1430,12 @@ mod tests {
     #[test]
     fn canvas_add_get_set_round_trips_target_camera() {
         let mut world = setup();
-        world.register_component::<acacia_render::Camera>("Camera3D");
+        world.register_component::<acacia_render::Camera3D>("Camera3D");
         set_world_ptr(&mut world as *mut World);
 
         let canvas_entity = world.spawn();
         let camera_entity = world.spawn();
-        world.add_component(camera_entity, acacia_render::Camera::default());
+        world.add_component(camera_entity, acacia_render::Camera3D::default());
 
         let mut data = default_ffi_canvas();
         data.document_id = [3; 16];

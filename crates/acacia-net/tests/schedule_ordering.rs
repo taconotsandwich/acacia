@@ -6,48 +6,32 @@
 //! net_validate -> net_interest -> net_sync -> net_flush    (LateUpdate)
 //! ```
 //!
-//! ordering established by [`acacia_net::AllPlugins`] was enforced only
-//! by comments and the `configure_set_order` edges installed by each
-//! module's `build`. There was no test asserting the ordering actually
-//! holds end-to-end. This module fills that gap.
+//! ordering established by [`acacia_net::AllPlugins`] is enforced through
+//! named set labels on both regular and exclusive systems. This module checks
+//! the public marker graph that mirrors those labels.
 //!
 //! Strategy:
 //!
 //! The exclusive systems that do the real work are anonymous
-//! `Box<dyn FnMut>` values, so we cannot identify them by name from
-//! outside the crate. We instead exercise the named-set markers that
-//! every module registers (`net_validate_marker`,
-//! `net_interest_marker`, `net_sync_marker`, `net_flush_marker`,
-//! `net_interp_marker`). These are regular (parallel) systems
-//! installed via `Schedule::add_system_to_set`; the parallel executor
-//! honors `configure_set_order` edges, so the markers' run order
-//! reflects the set-ordering graph each plugin builds.
+//! `Box<dyn FnMut>` values, so we cannot identify them by name from outside
+//! the crate. We instead exercise the named-set markers that every module
+//! registers (`net_validate_marker`, `net_interest_marker`,
+//! `net_sync_marker`, `net_flush_marker`, `net_interp_marker`). These are
+//! regular systems installed via `Schedule::add_system_to_set`; their run
+//! order reflects the same set-ordering graph the exclusive systems use.
 //!
 //! By installing a peer system in each named set that records its
 //! invocation order in a shared resource, we observe the actual run
 //! sequence after a single tick.
 //!
-//! Today the explicit edges in the modules' `build` calls are:
+//! The explicit LateUpdate edges in the modules' `build` calls are:
 //!
 //! - `net_validate -> net_sync`  (from `AuthorityPlugin`)
 //! - `net_interest -> net_sync`  (from `InterestPlugin`)
+//! - `net_sync -> net_flush`      (from `ReplicationPlugin`)
 //!
-//! `net_flush` is unconstrained in the set-ordering graph; the
-//! `net_sync -> net_flush` invariant is enforced by plugin-add
-//! insertion order for the (exclusive) systems, not by a marker edge.
-//! See the crate-level TODO in `lib.rs`: "exclusive systems do not
-//! currently honor named-set ordering edges". So the test asserts the
-//! set-graph-visible portion of the canonical sequence (validate ->
-//! interest -> sync) and otherwise smoke-tests that AllPlugins builds
-//! cleanly with every module enabled.
-//!
-//! If a future contributor either inverts the existing
-//! `configure_set_order` calls or stops registering one of the
-//! markers, this test fails. If they reorder plugin adds in
-//! `AllPlugins::build`, the smoke-tests below catch any panic but the
-//! marker-order portion may not (since exclusive systems carry the
-//! load-bearing ordering today). That trade-off matches the constraint
-//! of the underlying ECS.
+//! If a future contributor inverts one of the `configure_set_order` calls or
+//! stops registering one of the markers, this test fails.
 //!
 //! `AllPlugins` is constructed with every module enabled by the
 //! Cargo-feature gating below; modules whose features are not enabled
@@ -189,14 +173,16 @@ fn all_plugins_late_update_marker_order_is_canonical() {
         "expected net_flush marker to fire; observed sequence: {observed:?}"
     );
 
-    // The set-ordering edges installed by Authority and Interest demand
-    // that validate and interest both run BEFORE sync. These are the
-    // edges the spec requires for the LateUpdate pipeline and the only
-    // ones currently expressible via the marker-set ordering API (since
-    // exclusive systems do not honor named-set edges today; the
-    // sync->flush invariant is enforced by plugin-add insertion order
-    // for the underlying exclusive systems and is therefore validated
-    // by the smoke tests below, not by marker order).
+    let net_flush_idx = observed
+        .iter()
+        .position(|s| *s == "net_flush")
+        .unwrap_or_else(|| {
+            panic!("expected net_flush marker to fire; observed sequence: {observed:?}")
+        });
+
+    // The set-ordering edges installed by Authority, Interest, and
+    // Replication demand that validate and interest both run before sync, and
+    // sync runs before flush.
     assert!(
         net_validate_idx < net_sync_idx,
         "net_validate marker must run before net_sync marker (configure_set_order edge); \
@@ -207,31 +193,85 @@ fn all_plugins_late_update_marker_order_is_canonical() {
         "net_interest marker must run before net_sync marker (configure_set_order edge); \
          observed sequence: {observed:?}"
     );
+    assert!(
+        net_sync_idx < net_flush_idx,
+        "net_sync marker must run before net_flush marker (configure_set_order edge); \
+         observed sequence: {observed:?}"
+    );
 }
 
 // ---------------------------------------------------------------------------
 // Update canonical ordering for the client-side modules: replication's
-// apply runs BEFORE interpolation's ingest/apply, which run BEFORE any
-// RPC dispatch. Interpolation owns the only Update-phase named set
-// today (`NET_INTERP_SET`), so we observe ordering between that and a
-// peer system we install in a custom set tied to net_drain.
+// apply runs before interpolation's ingest/apply.
 //
 // The full Update pipeline today:
 //
-//   net_drain (EarlyUpdate; runs *before* Update)
-//   net_apply_client (Update, exclusive — no named set)
-//   net_interp_ingest (Update, exclusive — but `NET_INTERP_SET` marker
-//                      runs in parallel pass with set-ordering edge
-//                      net_drain -> NET_INTERP_SET)
-//   net_interp_apply (Update, exclusive — no named set)
+//   net_apply_client (Update, set net_sync)
+//   net_interp_ingest (Update, set net_interp)
+//   net_interp_apply (Update, set net_interp)
 //   rpc dispatch    (Update — RpcPlugin currently installs no system)
-//
-// Today only `net_interp` has an Update-phase marker. The interest
-// plugin also configures `net_interest` before `net_sync` in
-// `LateUpdate` (already covered above). We assert the Update marker
-// presence (sanity check) and that the schedule builds cleanly with
-// all six modules enabled.
 // ---------------------------------------------------------------------------
+
+#[test]
+fn all_plugins_update_marker_order_runs_replication_before_interpolation() {
+    let fabric = LoopbackFabric::new();
+    let mut app = App::new();
+
+    let net = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(9150),
+        })
+        .same_thread();
+    let rep = ReplicationPlugin::client(&net);
+    let tracker = InterestTracker::new(InterestConfig::new(1000.0));
+
+    app.add_plugins(AllPlugins {
+        net,
+        authority: Some(AuthorityPlugin::new()),
+        interest: Some(InterestPlugin::new(tracker)),
+        replication: Some(rep),
+        interpolation: Some(InterpolationPlugin::new()),
+        rpc: Some(RpcPlugin::client(&NetPlugin::new())),
+    });
+
+    let log = OrderingLog::default();
+    app.add_resource(log.clone());
+
+    fn peer_net_sync(log: ResMut<OrderingLog>) {
+        log.0.lock().unwrap().push("net_sync");
+    }
+    fn peer_net_interp(log: ResMut<OrderingLog>) {
+        log.0.lock().unwrap().push("net_interp");
+    }
+    app.schedule
+        .add_system_to_set(Phase::Update, "net_sync", peer_net_sync);
+    app.schedule
+        .add_system_to_set(Phase::Update, "net_interp", peer_net_interp);
+
+    log.clear();
+    app.update();
+
+    let observed = log.snapshot();
+    let net_sync_idx = observed
+        .iter()
+        .position(|s| *s == "net_sync")
+        .unwrap_or_else(|| {
+            panic!("expected net_sync marker to fire; observed sequence: {observed:?}")
+        });
+    let net_interp_idx = observed
+        .iter()
+        .position(|s| *s == "net_interp")
+        .unwrap_or_else(|| {
+            panic!("expected net_interp marker to fire; observed sequence: {observed:?}")
+        });
+
+    assert!(
+        net_sync_idx < net_interp_idx,
+        "net_sync marker must run before net_interp marker (configure_set_order edge); \
+         observed sequence: {observed:?}"
+    );
+}
 
 #[test]
 fn all_plugins_builds_with_every_module_enabled() {

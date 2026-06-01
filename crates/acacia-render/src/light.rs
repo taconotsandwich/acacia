@@ -3,11 +3,17 @@ use glam::Vec3;
 
 /// Directional light component. Represents an infinitely distant light source
 /// with parallel rays (e.g., sunlight).
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DirectionalLight {
     pub color: Vec3,
     pub intensity: f32,
     pub enabled: bool,
+}
+
+impl Component for DirectionalLight {
+    fn name() -> &'static str {
+        "DirectionalLight3D"
+    }
 }
 
 impl Default for DirectionalLight {
@@ -25,7 +31,7 @@ impl Default for DirectionalLight {
 pub struct ShadowCaster;
 
 /// Point light component. Emits light in all directions from a single point.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PointLight {
     pub color: Vec3,
     /// Luminous power in lumens.
@@ -33,6 +39,12 @@ pub struct PointLight {
     /// Attenuation cutoff distance.
     pub range: f32,
     pub enabled: bool,
+}
+
+impl Component for PointLight {
+    fn name() -> &'static str {
+        "PointLight3D"
+    }
 }
 
 impl Default for PointLight {
@@ -47,7 +59,7 @@ impl Default for PointLight {
 }
 
 /// Spot light component. Emits light in a cone from a single point.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SpotLight {
     pub color: Vec3,
     /// Luminous power in lumens.
@@ -59,6 +71,12 @@ pub struct SpotLight {
     /// Outer cone angle in radians (light fades to zero at this cone).
     pub outer_angle: f32,
     pub enabled: bool,
+}
+
+impl Component for SpotLight {
+    fn name() -> &'static str {
+        "SpotLight3D"
+    }
 }
 
 impl Default for SpotLight {

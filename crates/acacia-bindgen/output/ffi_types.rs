@@ -81,7 +81,7 @@ impl FfiCameraRenderType {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiCamera {
+pub struct FfiCamera3D {
     pub fov: f32,
     pub aspect: f32,
     pub orthographic_size: f32,
@@ -567,7 +567,7 @@ pub struct FfiBVec3 {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiRigidbody {
+pub struct FfiRigidbody3D {
     pub gravity_scale: f32,
     pub linear_damping: f32,
     pub angular_damping: f32,

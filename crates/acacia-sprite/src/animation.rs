@@ -1,10 +1,10 @@
-//! `AnimatedSpritePlayer` component and its tick system.
+//! `AnimatedSpritePlayer2D` component and its tick system.
 //!
 //! The player owns animation playback state (`time`, `playing`, `speed`,
 //! `finished_pulse`). The tick system advances `time` each `Phase::Update`
 //! tick; the render-feature collect step reads the resolved sprite via
 //! [`AnimatedSpritePlayer::current_sprite`] and overrides the entity's
-//! `SpriteRenderer.sprite` at instance-emit time. The renderer's authored
+//! `SpriteRenderer2D.sprite` at instance-emit time. The renderer's authored
 //! `sprite` field is never mutated — editor preview and gameplay scripts
 //! can both read the authored frame.
 
@@ -17,13 +17,19 @@ use crate::sprite_asset::{Sprite, SpriteAnimation};
 use crate::LoopMode;
 
 /// Frame-based sprite-animation playback component.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone)]
 pub struct AnimatedSpritePlayer {
     animation: Handle<SpriteAnimation>,
     time: f32,
     speed: f32,
     playing: bool,
     finished_pulse: bool,
+}
+
+impl Component for AnimatedSpritePlayer {
+    fn name() -> &'static str {
+        "AnimatedSpritePlayer2D"
+    }
 }
 
 impl AnimatedSpritePlayer {
@@ -226,6 +232,11 @@ mod tests {
         assert!(h.set_loading());
         assert!(h.set_loaded(anim));
         h
+    }
+
+    #[test]
+    fn component_name_matches_2d_public_api() {
+        assert_eq!(AnimatedSpritePlayer::name(), "AnimatedSpritePlayer2D");
     }
 
     #[test]

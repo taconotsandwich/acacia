@@ -18,10 +18,10 @@ fields = [
 ]
 
 [[types]]
-name = "Rigidbody"
+name = "Rigidbody3D"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiRigidbody"
+csharp_name = "FfiRigidbody3D"
 fields = [
     { name = "gravity_scale", type = "f32" },
     { name = "linear_damping", type = "f32" },
@@ -35,25 +35,25 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_rigidbody_get"
+name = "acacia_rigidbody3d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut Rigidbody" },
+    { name = "out", type = "*mut Rigidbody3D" },
 ]
-doc = "Read the Rigidbody component from an entity."
+doc = "Read the Rigidbody3D component from an entity."
 
 [[functions]]
-name = "acacia_rigidbody_set"
+name = "acacia_rigidbody3d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const Rigidbody" },
+    { name = "data", type = "*const Rigidbody3D" },
 ]
-doc = "Write the Rigidbody component on an entity."
+doc = "Write the Rigidbody3D component on an entity."
 
 [[functions]]
-name = "acacia_rigidbody_add_force"
+name = "acacia_rigidbody3d_add_force"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -62,7 +62,7 @@ params = [
 doc = "Apply a continuous force to the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_add_impulse"
+name = "acacia_rigidbody3d_add_impulse"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -71,7 +71,7 @@ params = [
 doc = "Apply an instant impulse to the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_add_torque"
+name = "acacia_rigidbody3d_add_torque"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -80,7 +80,7 @@ params = [
 doc = "Apply a continuous torque to the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_add_torque_impulse"
+name = "acacia_rigidbody3d_add_torque_impulse"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -89,7 +89,7 @@ params = [
 doc = "Apply an instant torque impulse to the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_get_velocity"
+name = "acacia_rigidbody3d_get_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -98,7 +98,7 @@ params = [
 doc = "Read the linear velocity of the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_set_velocity"
+name = "acacia_rigidbody3d_set_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -107,7 +107,7 @@ params = [
 doc = "Set the linear velocity of the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_get_angular_velocity"
+name = "acacia_rigidbody3d_get_angular_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -116,7 +116,7 @@ params = [
 doc = "Read the angular velocity of the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_set_angular_velocity"
+name = "acacia_rigidbody3d_set_angular_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -125,7 +125,7 @@ params = [
 doc = "Set the angular velocity of the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_move_position"
+name = "acacia_rigidbody3d_move_position"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -134,7 +134,7 @@ params = [
 doc = "Move a kinematic rigidbody to a target position on the next physics step."
 
 [[functions]]
-name = "acacia_rigidbody_move_rotation"
+name = "acacia_rigidbody3d_move_rotation"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -143,13 +143,13 @@ params = [
 doc = "Rotate a kinematic rigidbody to a target rotation on the next physics step."
 
 [[functions]]
-name = "acacia_rigidbody_get_mass"
+name = "acacia_rigidbody3d_get_mass"
 returns = "f32"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Get the computed mass of the rigidbody (auto-computed or overridden)."
 
 [[functions]]
-name = "acacia_rigidbody_get_center_of_mass"
+name = "acacia_rigidbody3d_get_center_of_mass"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -158,19 +158,19 @@ params = [
 doc = "Get the world-space center of mass of the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_is_sleeping"
+name = "acacia_rigidbody3d_is_sleeping"
 returns = "bool"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Check whether the rigidbody is currently sleeping."
 
 [[functions]]
-name = "acacia_rigidbody_wake_up"
+name = "acacia_rigidbody3d_wake_up"
 returns = "StatusCode"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Wake up a sleeping rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody_sleep"
+name = "acacia_rigidbody3d_sleep"
 returns = "StatusCode"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Put a rigidbody to sleep."

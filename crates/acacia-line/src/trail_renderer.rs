@@ -202,7 +202,7 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 
 /// Trail renderer component. Automatically records trail points as the entity
 /// moves and renders a fading ribbon behind it.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone)]
 pub struct TrailRendererData {
     /// Duration in seconds that each trail point persists.
     pub time: f32,
@@ -224,6 +224,12 @@ pub struct TrailRendererData {
     pub partial_point: Option<TrailPoint>,
     /// Ring buffer of recorded trail points.
     pub ring_buffer: TrailRingBuffer,
+}
+
+impl Component for TrailRendererData {
+    fn name() -> &'static str {
+        "TrailRenderer3D"
+    }
 }
 
 impl Default for TrailRendererData {
@@ -316,7 +322,7 @@ pub struct TrailUpdate {
     pub partial: Option<TrailPoint>,
 }
 
-/// Sample TrailRenderer entity positions, evict expired points, and queue
+/// Sample TrailRenderer3D entity positions, evict expired points, and queue
 /// autodestruct despawns when non-emitting trails have fully faded.
 pub fn trail_renderer_update(
     mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D)>,
@@ -341,6 +347,11 @@ pub fn trail_renderer_update(
 mod tests {
     use super::*;
     use acacia_ecs::{IntoSystem, System, World};
+
+    #[test]
+    fn component_name_matches_3d_public_api() {
+        assert_eq!(TrailRendererData::name(), "TrailRenderer3D");
+    }
 
     #[test]
     fn record_respects_min_distance() {

@@ -470,7 +470,6 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.Equal(105u, (uint)NetError.Transport);
         Assert.Equal(106u, (uint)NetError.AuthRejected);
         Assert.Equal(107u, (uint)NetError.FrameTooLarge);
-        Assert.Equal(108u, (uint)NetError.NotImplemented);
         Assert.Equal(110u, (uint)NetError.NetMissing);
         Assert.Equal(111u, (uint)NetError.WorldUnavailable);
     }

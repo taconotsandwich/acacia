@@ -48,7 +48,7 @@ public enum CameraRenderType : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiCamera
+internal struct FfiCamera3D
 {
     public float Fov;
     public float Aspect;
@@ -503,7 +503,7 @@ public struct BVec3
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiRigidbody
+internal struct FfiRigidbody3D
 {
     public float GravityScale;
     public float LinearDamping;

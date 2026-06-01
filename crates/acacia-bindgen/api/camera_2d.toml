@@ -1,5 +1,5 @@
 [[functions]]
-name = "acacia_camera_2d_get"
+name = "acacia_camera2d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -8,7 +8,7 @@ params = [
 doc = "Read the entity's Camera2D component."
 
 [[functions]]
-name = "acacia_camera_2d_set"
+name = "acacia_camera2d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -17,7 +17,7 @@ params = [
 doc = "Write the entity's Camera2D component."
 
 [[functions]]
-name = "acacia_camera_2d_screen_to_world"
+name = "acacia_camera2d_screen_to_world"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -27,7 +27,7 @@ params = [
 doc = "Convert a screen-space point (pixels, +Y down) into a world-space point using the entity's Camera2D and active ScreenSize/PixelsPerUnit resources."
 
 [[functions]]
-name = "acacia_camera_2d_world_to_screen"
+name = "acacia_camera2d_world_to_screen"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

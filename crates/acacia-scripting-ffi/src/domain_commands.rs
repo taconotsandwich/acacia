@@ -1,19 +1,19 @@
 use std::cell::RefCell;
 
-use crate::ffi::camera::FfiCamera;
+use crate::ffi::camera::FfiCamera3D;
 use acacia_animation::root_motion::RootMotionMode;
 use acacia_core::{AssetId, Entity};
 use acacia_physics2d::ForceMode2D;
 use acacia_scripting_core::script_commands::PendingRigidbody2D;
-use acacia_scripting_core::{FfiLight, FfiLight2D, FfiRigidbody};
+use acacia_scripting_core::{FfiLight, FfiLight2D, FfiRigidbody3D};
 use glam::Vec2;
 
 /// Domain-specific deferred commands (physics, render).
 #[derive(Debug)]
 pub enum DomainCommand {
-    SetCamera {
+    SetCamera3D {
         entity: Entity,
-        data: FfiCamera,
+        data: FfiCamera3D,
     },
     SetCameraOverlayStack {
         entity: Entity,
@@ -58,9 +58,9 @@ pub enum DomainCommand {
         entity: Entity,
         order: i16,
     },
-    SetRigidbody {
+    SetRigidbody3D {
         entity: Entity,
-        data: FfiRigidbody,
+        data: FfiRigidbody3D,
     },
     SetVelocity {
         entity: Entity,
@@ -221,9 +221,9 @@ fn entity_world_id_2d(
 pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<DomainCommand>) {
     for cmd in commands {
         match cmd {
-            DomainCommand::SetCamera { entity, data } => {
+            DomainCommand::SetCamera3D { entity, data } => {
                 if world.is_alive(entity) {
-                    let cam: acacia_render::Camera = data.into();
+                    let cam: acacia_render::Camera3D = data.into();
                     world.add_component(entity, cam);
                 }
             }
@@ -276,7 +276,7 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             DomainCommand::SetSpriteRendererFlipX { entity, flip } => {
                 if world.is_alive(entity) {
                     if let Some(renderer) =
-                        world.get_component_mut::<acacia_sprite::SpriteRenderer>(entity)
+                        world.get_component_mut::<acacia_sprite::SpriteRenderer2D>(entity)
                     {
                         renderer.flags.set(acacia_sprite::FLAG_FLIP_X, flip);
                     }
@@ -285,7 +285,7 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             DomainCommand::SetSpriteRendererFlipY { entity, flip } => {
                 if world.is_alive(entity) {
                     if let Some(renderer) =
-                        world.get_component_mut::<acacia_sprite::SpriteRenderer>(entity)
+                        world.get_component_mut::<acacia_sprite::SpriteRenderer2D>(entity)
                     {
                         renderer.flags.set(acacia_sprite::FLAG_FLIP_Y, flip);
                     }
@@ -294,20 +294,20 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             DomainCommand::SetSpriteRendererSortingOrder { entity, order } => {
                 if world.is_alive(entity) {
                     if let Some(renderer) =
-                        world.get_component_mut::<acacia_sprite::SpriteRenderer>(entity)
+                        world.get_component_mut::<acacia_sprite::SpriteRenderer2D>(entity)
                     {
                         renderer.order_in_layer = order;
                     }
                 }
             }
-            DomainCommand::SetRigidbody { entity, data } => {
+            DomainCommand::SetRigidbody3D { entity, data } => {
                 if world.is_alive(entity) {
                     if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
                         if pw.lookup_body(entity).is_some() {
                             pw.remove_body(entity);
                         }
                     }
-                    let rb: acacia_physics::Rigidbody =
+                    let rb: acacia_physics::Rigidbody3D =
                         crate::conversions::rigidbody_from_ffi(data);
                     world.add_component(entity, rb);
                 }

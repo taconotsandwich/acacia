@@ -2,7 +2,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{CharacterController, Collider, ColliderProps, Rigidbody};
+use crate::components::{CharacterController3D, Collider, ColliderProps, Rigidbody3D};
 use crate::events::{CollisionEvent, JointBrokenEvent, TriggerEvent};
 use crate::layers::CollisionMatrix;
 use crate::node_descriptors::{
@@ -58,9 +58,9 @@ impl Plugin for PhysicsPlugin {
         app.world.register_component::<Collider>("Collider3D");
         app.world
             .register_component::<ColliderProps>("ColliderProps");
-        app.world.register_component::<Rigidbody>("Rigidbody3D");
+        app.world.register_component::<Rigidbody3D>("Rigidbody3D");
         app.world
-            .register_component::<CharacterController>("CharacterController3D");
+            .register_component::<CharacterController3D>("CharacterController3D");
 
         if let Err(err) = Self::try_register_node_components(app) {
             tracing::warn!("{err}");
@@ -119,7 +119,9 @@ mod tests {
     use uuid::Uuid;
 
     use super::PhysicsPlugin;
-    use crate::components::{BodyType, CharacterController, Collider, ColliderProps, Rigidbody};
+    use crate::components::{
+        BodyType, CharacterController3D, Collider, ColliderProps, Rigidbody3D,
+    };
     use crate::layers::CollisionMatrix;
     use crate::resources::debug::{DebugDrawBuffer, PhysicsDebugConfig};
     use crate::resources::{ForceBuffer, PhysicsConfig, PhysicsWorld};
@@ -207,7 +209,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            Rigidbody {
+            Rigidbody3D {
                 body_type: BodyType::Kinematic,
                 gravity_scale: 0.5,
                 linear_damping: 0.1,
@@ -220,11 +222,11 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            CharacterController {
+            CharacterController3D {
                 skin_width: 0.05,
                 step_height: 0.4,
                 max_iterations: 8,
-                ..CharacterController::default()
+                ..CharacterController3D::default()
             },
         );
 
@@ -264,14 +266,14 @@ mod tests {
         assert_eq!(props.density, 2.5);
         let body = loaded_app
             .world
-            .get_component::<Rigidbody>(loaded)
+            .get_component::<Rigidbody3D>(loaded)
             .expect("rigidbody should load");
         assert_eq!(body.body_type, BodyType::Kinematic);
         assert_eq!(body.freeze_rotation, BVec3::new(true, false, true));
         assert_eq!(body.mass_override, Some(12.0));
         let controller = loaded_app
             .world
-            .get_component::<CharacterController>(loaded)
+            .get_component::<CharacterController3D>(loaded)
             .expect("character controller should load");
         assert_eq!(controller.skin_width, 0.05);
         assert_eq!(controller.step_height, 0.4);
@@ -284,7 +286,7 @@ mod tests {
         let mut app = make_app();
 
         let entity = app.world.spawn();
-        app.world.insert(entity, Rigidbody::default());
+        app.world.insert(entity, Rigidbody3D::default());
         app.world.insert(entity, Collider::sphere(0.5));
         app.world
             .insert(entity, make_transform(Vec3::new(0.0, 10.0, 0.0)));
@@ -311,9 +313,9 @@ mod tests {
         let entity = app.world.spawn();
         app.world.insert(
             entity,
-            Rigidbody {
+            Rigidbody3D {
                 body_type: BodyType::Static,
-                ..Rigidbody::default()
+                ..Rigidbody3D::default()
             },
         );
         app.world.insert(entity, Collider::sphere(0.5));
@@ -342,9 +344,9 @@ mod tests {
         let entity = app.world.spawn();
         app.world.insert(
             entity,
-            Rigidbody {
+            Rigidbody3D {
                 body_type: BodyType::Kinematic,
-                ..Rigidbody::default()
+                ..Rigidbody3D::default()
             },
         );
         app.world
@@ -369,7 +371,7 @@ mod tests {
         let mut app = make_app();
 
         let entity = app.world.spawn();
-        app.world.insert(entity, Rigidbody::default());
+        app.world.insert(entity, Rigidbody3D::default());
         app.world
             .insert(entity, Collider::cuboid(Vec3::new(1.0, 1.0, 1.0)));
         app.world.insert(entity, make_transform(Vec3::ZERO));
@@ -422,9 +424,9 @@ mod tests {
         let entity = app.world.spawn();
         app.world.insert(
             entity,
-            Rigidbody {
+            Rigidbody3D {
                 gravity_scale: 0.0,
-                ..Rigidbody::default()
+                ..Rigidbody3D::default()
             },
         );
         app.world.insert(entity, Collider::sphere(0.5));

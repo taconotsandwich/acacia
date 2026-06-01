@@ -4,12 +4,17 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiVec3};
 
-use acacia_physics::{CharacterController, CharacterMotionBuffer};
+use acacia_physics::{CharacterController3D, CharacterMotionBuffer};
 
 /// Queue a character motion. The actual movement happens during the Update phase
 /// when the `character_move` system runs.
 #[no_mangle]
-pub extern "C" fn acacia_character_move(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
+pub extern "C" fn acacia_character_controller3d_move(
+    entity: FfiEntity,
+    x: f32,
+    y: f32,
+    z: f32,
+) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -41,7 +46,7 @@ pub extern "C" fn acacia_character_move(entity: FfiEntity, x: f32, y: f32, z: f3
 ///
 /// `out` must point to a valid, writable `u8`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_character_get_is_grounded(
+pub unsafe extern "C" fn acacia_character_controller3d_get_is_grounded(
     entity: FfiEntity,
     out: *mut u8,
 ) -> StatusCode {
@@ -55,13 +60,13 @@ pub unsafe extern "C" fn acacia_character_get_is_grounded(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<CharacterController>(e) {
+        match world.get_component::<CharacterController3D>(e) {
             Some(cc) => {
                 unsafe { *out = if cc.is_grounded { 1 } else { 0 } };
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no CharacterController");
+                set_last_error("entity has no CharacterController3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -80,7 +85,7 @@ pub unsafe extern "C" fn acacia_character_get_is_grounded(
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_character_get_ground_normal(
+pub unsafe extern "C" fn acacia_character_controller3d_get_ground_normal(
     entity: FfiEntity,
     out: *mut FfiVec3,
 ) -> StatusCode {
@@ -94,13 +99,13 @@ pub unsafe extern "C" fn acacia_character_get_ground_normal(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<CharacterController>(e) {
+        match world.get_component::<CharacterController3D>(e) {
             Some(cc) => {
                 unsafe { *out = FfiVec3::from(cc.ground_normal) };
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no CharacterController");
+                set_last_error("entity has no CharacterController3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -119,7 +124,7 @@ pub unsafe extern "C" fn acacia_character_get_ground_normal(
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_character_get_velocity(
+pub unsafe extern "C" fn acacia_character_controller3d_get_velocity(
     entity: FfiEntity,
     out: *mut FfiVec3,
 ) -> StatusCode {
@@ -133,13 +138,13 @@ pub unsafe extern "C" fn acacia_character_get_velocity(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<CharacterController>(e) {
+        match world.get_component::<CharacterController3D>(e) {
             Some(cc) => {
                 unsafe { *out = FfiVec3::from(cc.velocity) };
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no CharacterController");
+                set_last_error("entity has no CharacterController3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -154,7 +159,10 @@ pub unsafe extern "C" fn acacia_character_get_velocity(
 
 /// Set the skin width of the character controller.
 #[no_mangle]
-pub extern "C" fn acacia_character_set_skin_width(entity: FfiEntity, value: f32) -> StatusCode {
+pub extern "C" fn acacia_character_controller3d_set_skin_width(
+    entity: FfiEntity,
+    value: f32,
+) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -162,12 +170,12 @@ pub extern "C" fn acacia_character_set_skin_width(entity: FfiEntity, value: f32)
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            if world.get_component::<CharacterController>(e).is_none() {
-                set_last_error("entity has no CharacterController");
+            if world.get_component::<CharacterController3D>(e).is_none() {
+                set_last_error("entity has no CharacterController3D");
                 return StatusCode::ComponentNotFound;
             }
             script_commands::push_world_command(move |world| {
-                if let Some(cc) = world.get_component_mut::<CharacterController>(e) {
+                if let Some(cc) = world.get_component_mut::<CharacterController3D>(e) {
                     cc.skin_width = value;
                 }
             });
@@ -187,13 +195,13 @@ pub extern "C" fn acacia_character_set_skin_width(entity: FfiEntity, value: f32)
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component_mut::<CharacterController>(e) {
+        match world.get_component_mut::<CharacterController3D>(e) {
             Some(cc) => {
                 cc.skin_width = value;
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no CharacterController");
+                set_last_error("entity has no CharacterController3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -208,7 +216,10 @@ pub extern "C" fn acacia_character_set_skin_width(entity: FfiEntity, value: f32)
 
 /// Set the slope limit of the character controller (radians).
 #[no_mangle]
-pub extern "C" fn acacia_character_set_slope_limit(entity: FfiEntity, value: f32) -> StatusCode {
+pub extern "C" fn acacia_character_controller3d_set_slope_limit(
+    entity: FfiEntity,
+    value: f32,
+) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -216,12 +227,12 @@ pub extern "C" fn acacia_character_set_slope_limit(entity: FfiEntity, value: f32
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            if world.get_component::<CharacterController>(e).is_none() {
-                set_last_error("entity has no CharacterController");
+            if world.get_component::<CharacterController3D>(e).is_none() {
+                set_last_error("entity has no CharacterController3D");
                 return StatusCode::ComponentNotFound;
             }
             script_commands::push_world_command(move |world| {
-                if let Some(cc) = world.get_component_mut::<CharacterController>(e) {
+                if let Some(cc) = world.get_component_mut::<CharacterController3D>(e) {
                     cc.slope_limit = value;
                 }
             });
@@ -241,13 +252,13 @@ pub extern "C" fn acacia_character_set_slope_limit(entity: FfiEntity, value: f32
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component_mut::<CharacterController>(e) {
+        match world.get_component_mut::<CharacterController3D>(e) {
             Some(cc) => {
                 cc.slope_limit = value;
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no CharacterController");
+                set_last_error("entity has no CharacterController3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -262,7 +273,10 @@ pub extern "C" fn acacia_character_set_slope_limit(entity: FfiEntity, value: f32
 
 /// Set the step height of the character controller.
 #[no_mangle]
-pub extern "C" fn acacia_character_set_step_height(entity: FfiEntity, value: f32) -> StatusCode {
+pub extern "C" fn acacia_character_controller3d_set_step_height(
+    entity: FfiEntity,
+    value: f32,
+) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -270,12 +284,12 @@ pub extern "C" fn acacia_character_set_step_height(entity: FfiEntity, value: f32
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            if world.get_component::<CharacterController>(e).is_none() {
-                set_last_error("entity has no CharacterController");
+            if world.get_component::<CharacterController3D>(e).is_none() {
+                set_last_error("entity has no CharacterController3D");
                 return StatusCode::ComponentNotFound;
             }
             script_commands::push_world_command(move |world| {
-                if let Some(cc) = world.get_component_mut::<CharacterController>(e) {
+                if let Some(cc) = world.get_component_mut::<CharacterController3D>(e) {
                     cc.step_height = value;
                 }
             });
@@ -295,13 +309,13 @@ pub extern "C" fn acacia_character_set_step_height(entity: FfiEntity, value: f32
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component_mut::<CharacterController>(e) {
+        match world.get_component_mut::<CharacterController3D>(e) {
             Some(cc) => {
                 cc.step_height = value;
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no CharacterController");
+                set_last_error("entity has no CharacterController3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -323,7 +337,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<CharacterController>("CharacterController3D");
+        world.register_component::<CharacterController3D>("CharacterController3D");
         world.insert_resource(CharacterMotionBuffer::new());
         world
     }
@@ -335,9 +349,9 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, CharacterController::default());
+        world.add_component(e, CharacterController3D::default());
 
-        let status = acacia_character_move(entity, 1.0, 2.0, 3.0);
+        let status = acacia_character_controller3d_move(entity, 1.0, 2.0, 3.0);
         assert_eq!(status, StatusCode::Ok);
 
         let buffer = world.get_resource::<CharacterMotionBuffer>().unwrap();
@@ -354,7 +368,7 @@ mod tests {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = acacia_character_move(entity, 1.0, 0.0, 0.0);
+        let status = acacia_character_controller3d_move(entity, 1.0, 0.0, 0.0);
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -363,7 +377,7 @@ mod tests {
     #[test]
     fn character_move_no_world_returns_internal_error() {
         clear_world_ptr();
-        let status = acacia_character_move(FfiEntity(1), 1.0, 0.0, 0.0);
+        let status = acacia_character_controller3d_move(FfiEntity(1), 1.0, 0.0, 0.0);
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -374,10 +388,11 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, CharacterController::default());
+        world.add_component(e, CharacterController3D::default());
 
         let mut out: u8 = 255;
-        let status = unsafe { acacia_character_get_is_grounded(entity, &mut out as *mut u8) };
+        let status =
+            unsafe { acacia_character_controller3d_get_is_grounded(entity, &mut out as *mut u8) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, 0);
 
@@ -391,14 +406,15 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let cc = CharacterController {
+        let cc = CharacterController3D {
             is_grounded: true,
-            ..CharacterController::default()
+            ..CharacterController3D::default()
         };
         world.add_component(e, cc);
 
         let mut out: u8 = 0;
-        let status = unsafe { acacia_character_get_is_grounded(entity, &mut out as *mut u8) };
+        let status =
+            unsafe { acacia_character_controller3d_get_is_grounded(entity, &mut out as *mut u8) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, 1);
 
@@ -411,7 +427,8 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_character_get_is_grounded(entity, std::ptr::null_mut()) };
+        let status =
+            unsafe { acacia_character_controller3d_get_is_grounded(entity, std::ptr::null_mut()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -424,7 +441,8 @@ mod tests {
 
         let entity = acacia_entity_create();
         let mut out: u8 = 0;
-        let status = unsafe { acacia_character_get_is_grounded(entity, &mut out as *mut u8) };
+        let status =
+            unsafe { acacia_character_controller3d_get_is_grounded(entity, &mut out as *mut u8) };
         assert_eq!(status, StatusCode::ComponentNotFound);
 
         clear_world_ptr();
@@ -437,9 +455,9 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let cc = CharacterController {
+        let cc = CharacterController3D {
             ground_normal: glam::Vec3::new(0.0, 1.0, 0.0),
-            ..CharacterController::default()
+            ..CharacterController3D::default()
         };
         world.add_component(e, cc);
 
@@ -448,8 +466,9 @@ mod tests {
             y: 0.0,
             z: 0.0,
         };
-        let status =
-            unsafe { acacia_character_get_ground_normal(entity, &mut out as *mut FfiVec3) };
+        let status = unsafe {
+            acacia_character_controller3d_get_ground_normal(entity, &mut out as *mut FfiVec3)
+        };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.y, 1.0);
 
@@ -462,7 +481,9 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_character_get_ground_normal(entity, std::ptr::null_mut()) };
+        let status = unsafe {
+            acacia_character_controller3d_get_ground_normal(entity, std::ptr::null_mut())
+        };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -475,9 +496,9 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let cc = CharacterController {
+        let cc = CharacterController3D {
             velocity: glam::Vec3::new(1.0, 2.0, 3.0),
-            ..CharacterController::default()
+            ..CharacterController3D::default()
         };
         world.add_component(e, cc);
 
@@ -486,7 +507,8 @@ mod tests {
             y: 0.0,
             z: 0.0,
         };
-        let status = unsafe { acacia_character_get_velocity(entity, &mut out as *mut FfiVec3) };
+        let status =
+            unsafe { acacia_character_controller3d_get_velocity(entity, &mut out as *mut FfiVec3) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.x, 1.0);
         assert_eq!(out.y, 2.0);
@@ -501,7 +523,8 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_character_get_velocity(entity, std::ptr::null_mut()) };
+        let status =
+            unsafe { acacia_character_controller3d_get_velocity(entity, std::ptr::null_mut()) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -514,12 +537,12 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, CharacterController::default());
+        world.add_component(e, CharacterController3D::default());
 
-        let status = acacia_character_set_skin_width(entity, 0.05);
+        let status = acacia_character_controller3d_set_skin_width(entity, 0.05);
         assert_eq!(status, StatusCode::Ok);
 
-        let cc = world.get_component::<CharacterController>(e).unwrap();
+        let cc = world.get_component::<CharacterController3D>(e).unwrap();
         assert!((cc.skin_width - 0.05).abs() < 1e-6);
 
         clear_world_ptr();
@@ -532,12 +555,12 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, CharacterController::default());
+        world.add_component(e, CharacterController3D::default());
 
-        let status = acacia_character_set_slope_limit(entity, 1.0);
+        let status = acacia_character_controller3d_set_slope_limit(entity, 1.0);
         assert_eq!(status, StatusCode::Ok);
 
-        let cc = world.get_component::<CharacterController>(e).unwrap();
+        let cc = world.get_component::<CharacterController3D>(e).unwrap();
         assert!((cc.slope_limit - 1.0).abs() < 1e-6);
 
         clear_world_ptr();
@@ -550,12 +573,12 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, CharacterController::default());
+        world.add_component(e, CharacterController3D::default());
 
-        let status = acacia_character_set_step_height(entity, 0.5);
+        let status = acacia_character_controller3d_set_step_height(entity, 0.5);
         assert_eq!(status, StatusCode::Ok);
 
-        let cc = world.get_component::<CharacterController>(e).unwrap();
+        let cc = world.get_component::<CharacterController3D>(e).unwrap();
         assert!((cc.step_height - 0.5).abs() < 1e-6);
 
         clear_world_ptr();
@@ -567,7 +590,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let status = acacia_character_set_skin_width(entity, 0.05);
+        let status = acacia_character_controller3d_set_skin_width(entity, 0.05);
         assert_eq!(status, StatusCode::ComponentNotFound);
 
         clear_world_ptr();
@@ -581,7 +604,7 @@ mod tests {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = acacia_character_set_skin_width(entity, 0.05);
+        let status = acacia_character_controller3d_set_skin_width(entity, 0.05);
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -590,7 +613,7 @@ mod tests {
     #[test]
     fn set_skin_width_no_world_returns_internal_error() {
         clear_world_ptr();
-        let status = acacia_character_set_skin_width(FfiEntity(1), 0.05);
+        let status = acacia_character_controller3d_set_skin_width(FfiEntity(1), 0.05);
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -603,7 +626,8 @@ mod tests {
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
         let mut out: u8 = 0;
-        let status = unsafe { acacia_character_get_is_grounded(entity, &mut out as *mut u8) };
+        let status =
+            unsafe { acacia_character_controller3d_get_is_grounded(entity, &mut out as *mut u8) };
         assert_eq!(status, StatusCode::EntityDead);
 
         clear_world_ptr();
@@ -613,7 +637,9 @@ mod tests {
     fn get_is_grounded_no_world_returns_internal_error() {
         clear_world_ptr();
         let mut out: u8 = 0;
-        let status = unsafe { acacia_character_get_is_grounded(FfiEntity(1), &mut out as *mut u8) };
+        let status = unsafe {
+            acacia_character_controller3d_get_is_grounded(FfiEntity(1), &mut out as *mut u8)
+        };
         assert_eq!(status, StatusCode::InternalError);
     }
 }

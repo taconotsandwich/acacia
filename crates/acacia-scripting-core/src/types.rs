@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn ffi_rigidbody_size() {
-        assert_eq!(mem::size_of::<FfiRigidbody>(), 28);
-        assert_eq!(mem::align_of::<FfiRigidbody>(), 4);
+        assert_eq!(mem::size_of::<FfiRigidbody3D>(), 28);
+        assert_eq!(mem::align_of::<FfiRigidbody3D>(), 4);
     }
 }

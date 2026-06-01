@@ -9,7 +9,6 @@
 //! - [`predicted`]: the `Predicted` marker trait users implement on the
 //!   state they want client-predicted.
 //! - [`snapshot`]: `ServerSnapshot<S>` wire envelope.
-//! - [`rollback`]: pinned-neighbor physics rollback (W4 stub, W5 Rapier).
 //! - [`systems`]: the two `IntoSystem` functions installed by the plugin.
 //! - [`plugin`]: `PredictionPlugin<S>` -- builds the resource + system
 //!   wiring on top of W3 core.
@@ -28,10 +27,9 @@
 //! 1. Drain `NetInbox<ServerSnapshot<S>>`. Keep the snapshot with the
 //!    highest `last_processed_input` (wraparound-safe).
 //! 2. Discard buffered inputs `<= last_processed_input` (confirmed).
-//! 3. Inside `with_pinned_neighbors(entity, radius, ...)`:
-//!    a. Snap `PredictedState<S>` to the server's authoritative state.
-//!    b. Re-apply every buffered input strictly after
-//!       `last_processed_input`, in order.
+//! 3. Snap `PredictedState<S>` to the server's authoritative state.
+//! 4. Re-apply every buffered input strictly after
+//!    `last_processed_input`, in order.
 //!
 //! Matching state and mismatching state both take the same path: snap +
 //! re-apply. On a match the re-apply produces a bit-identical result
@@ -55,7 +53,6 @@ pub mod bridge;
 pub mod buffer;
 pub mod plugin;
 pub mod predicted;
-pub mod rollback;
 pub mod seq;
 pub mod snapshot;
 pub mod systems;
@@ -68,7 +65,6 @@ pub use bridge::{
 pub use buffer::{InputBuffer, InputFrame};
 pub use plugin::{PredictionPlugin, ServerPredictionPlugin};
 pub use predicted::Predicted;
-pub use rollback::{with_pinned_neighbors, PredictedEntity, RollbackContext, RollbackStats};
 pub use seq::InputSeq;
 pub use snapshot::ServerSnapshot;
 pub use systems::{

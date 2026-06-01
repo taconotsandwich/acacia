@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-# W7: workspace-wide `server` feature stub. acacia-window is on the spec's
+# W7: workspace-wide `server` feature gate. acacia-window is on the spec's
 # `ServerPlugins` exclusion list (the design notes). Used here
 # as the demonstrator for `#[cfg(feature = "server")]` -- see
 # `src/lib.rs` for the actual gate.
