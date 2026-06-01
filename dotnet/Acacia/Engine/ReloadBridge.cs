@@ -17,7 +17,6 @@ public static class ReloadBridge
 {
     private static byte[]? _serializedSnapshot;
     private static System.Runtime.InteropServices.GCHandle _serializedSnapshotHandle;
-    private static bool _serializedSnapshotPinned;
 
     /// <summary>
     /// Cached structural fingerprint of the currently loaded gameplay assembly.
@@ -40,7 +39,6 @@ public static class ReloadBridge
                 _serializedSnapshotHandle = System.Runtime.InteropServices.GCHandle.Alloc(
                     data,
                     GCHandleType.Pinned);
-                _serializedSnapshotPinned = true;
                 *bufferPtr = (byte*)_serializedSnapshotHandle.AddrOfPinnedObject();
                 *bufferLen = data.Length;
             }
@@ -54,6 +52,7 @@ public static class ReloadBridge
         catch (Exception ex)
         {
             Console.Error.WriteLine("Acacia reload serialize failed: " + ex);
+            ClearSerializedSnapshot();
             *bufferPtr = null;
             *bufferLen = 0;
             return -1;
@@ -84,13 +83,8 @@ public static class ReloadBridge
 
     private static void ClearSerializedSnapshot()
     {
-        if (_serializedSnapshotPinned)
-        {
-            _serializedSnapshotHandle.Free();
-            _serializedSnapshotHandle = default;
-            _serializedSnapshotPinned = false;
-        }
         _serializedSnapshot = null;
+        FreeSerializedSnapshotHandle();
     }
 
     /// <summary>Applies a metadata/IL delta patch to a loaded assembly for EnC hot-reload.</summary>
@@ -178,6 +172,15 @@ public static class ReloadBridge
         if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
         try { _lastTypeFingerprint = ComputeTypeFingerprint(path); }
         catch { /* leave fingerprint as-is */ }
+    }
+
+    private static void FreeSerializedSnapshotHandle()
+    {
+        if (_serializedSnapshotHandle.IsAllocated)
+        {
+            _serializedSnapshotHandle.Free();
+            _serializedSnapshotHandle = default;
+        }
     }
 
     /// <summary>

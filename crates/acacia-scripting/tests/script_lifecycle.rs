@@ -12,7 +12,10 @@ use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting::dispatch::ScriptDispatcher;
 use acacia_scripting::hosting::bridge::CoreClrHost;
+use acacia_scripting::hosting::runtime::CoreClrRuntime;
 use acacia_scripting::systems::script_update;
+
+type TestSerializationInitFn = unsafe extern "C" fn() -> i32;
 
 fn fixture_dir() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -36,6 +39,7 @@ fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
         .arg("build")
         .arg("-c")
         .arg("Release")
+        .arg("-p:AcaciaEditor=true")
         .current_dir(&dir)
         .status()
         .expect("failed to run dotnet build");
@@ -76,6 +80,23 @@ fn shared_host() -> &'static CoreClrHost {
 fn serial() -> MutexGuard<'static, ()> {
     static LOCK: Mutex<()> = Mutex::new(());
     LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Bootstrap the generated managed test serializer via
+/// `TestHelper.InitializeTestSerialization` so reload/serialization tests can
+/// round-trip node assets through the managed `DataBridge`. The shared host runs
+/// one CoreCLR runtime for the whole binary, so this runs exactly once.
+fn initialize_test_serialization(runtime: &CoreClrRuntime, assembly_dll: &Path) {
+    static INIT: OnceLock<()> = OnceLock::new();
+    INIT.get_or_init(|| {
+        let bootstrap_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+        let init_ptr = runtime
+            .get_function_pointer(assembly_dll, bootstrap_type, "InitializeTestSerialization")
+            .expect("TestHelper.InitializeTestSerialization must be resolvable");
+        let init: TestSerializationInitFn = unsafe { std::mem::transmute(init_ptr) };
+        let rc = unsafe { init() };
+        assert_eq!(rc, 0, "generated test serializer initialization failed");
+    });
 }
 
 fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
@@ -338,6 +359,7 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
 
     let _serial = serial();
     let runtime = shared_host().runtime();
+    initialize_test_serialization(runtime, &assembly_dll);
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     let load_asset_ptr = runtime
@@ -842,10 +864,12 @@ fn player_mover_60_frames() {
 fn hot_reload_alc() {
     use acacia_scripting::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
 
+    let (assembly_dll, _) = build_and_get_paths();
     let engine_dll = engine_dll_path();
 
     let _serial = serial();
     let runtime = shared_host().runtime();
+    initialize_test_serialization(runtime, &assembly_dll);
 
     let callbacks = ReloadCallbacks::resolve(runtime, &engine_dll)
         .expect("ReloadCallbacks must resolve from engine DLL");

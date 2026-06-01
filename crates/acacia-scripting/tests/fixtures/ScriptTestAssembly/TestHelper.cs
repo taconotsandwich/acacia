@@ -11,6 +11,20 @@ public static class TestHelper
         GeneratedRuntimeBootstrap.Initialize();
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "initialize_test_serialization")]
+    public static int InitializeTestSerialization()
+    {
+        try
+        {
+            EnsureGeneratedRuntime();
+            return 0;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "create_player_mover")]
     public static ulong CreatePlayerMover(float speed)
     {

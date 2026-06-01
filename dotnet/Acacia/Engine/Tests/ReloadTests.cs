@@ -66,6 +66,8 @@ public class ReloadTests
         using var reader = new BinaryReader(ms);
         Assert.Equal(0, reader.ReadInt32());
 
+        ScriptSerializer.DeserializeAll(data);
+
         ScriptSerializer.CompleteReload();
         RegisterManualSerializer();
     }
