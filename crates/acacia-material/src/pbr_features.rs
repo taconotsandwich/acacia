@@ -64,10 +64,14 @@ impl RenderFeature for GBufferFeature {
                     tracing::warn!("gbuffer: DrawLists missing");
                     return;
                 };
-                let indirect_args = world
-                    .get_resource::<IndirectDrawBuffer>()
-                    .and_then(|indirect| indirect.gpu_buffer())
-                    .and_then(|handle| res.buffers.get(handle).ok());
+                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
+                    world
+                        .get_resource::<IndirectDrawBuffer>()
+                        .and_then(|indirect| indirect.gpu_buffer())
+                        .and_then(|handle| res.buffers.get(handle).ok())
+                } else {
+                    None
+                };
 
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("gbuffer: camera bind group lookup failed");

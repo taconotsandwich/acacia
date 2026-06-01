@@ -1467,6 +1467,10 @@ fn indirect_args_buffer<'a>(
     world: &World,
     res: &'a RenderResources<'_>,
 ) -> Option<&'a wgpu::Buffer> {
+    if !res.gpu.supports_multi_draw_indirect() {
+        return None;
+    }
+
     world
         .get_resource::<IndirectDrawBuffer>()
         .and_then(|indirect| indirect.gpu_buffer())

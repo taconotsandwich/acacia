@@ -1080,9 +1080,12 @@ fn gpu_full_pipeline_renders_nonblack() {
     let mut draw_lists = DrawLists::new();
     draw_lists.unlit.push(acacia_material::DrawCommand {
         entity_index: 0,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh: gpu_mesh.clone(),
         vertex_buffer_override: Some(override_vertex_buffer),
         model_matrix: opaque_model,
+        bounds_center: glam::Vec3::ZERO,
+        bounds_radius: 1.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             acacia_material::MaterialPassMask::FORWARD,
             opaque_mat_bg,
@@ -1099,9 +1102,12 @@ fn gpu_full_pipeline_renders_nonblack() {
         .union(acacia_material::MaterialPassMask::TRANSPARENT);
     draw_lists.transparent.push(acacia_material::DrawCommand {
         entity_index: 1,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh,
         vertex_buffer_override: Some(override_vertex_buffer),
         model_matrix: transparent_model,
+        bounds_center: glam::Vec3::new(0.0, 0.0, 0.1),
+        bounds_radius: 1.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             transparent_passes,
             transparent_mat_bg,
@@ -1609,9 +1615,12 @@ fn run_deferred_directional_shadow(multiview: bool) {
     let mut draw_lists = DrawLists::new();
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 0,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh: ground_mesh,
         vertex_buffer_override: None,
         model_matrix: identity,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 10.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             gbuffer_passes,
             ground_mat_bg,
@@ -1626,9 +1635,12 @@ fn run_deferred_directional_shadow(multiview: bool) {
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh: occ_mesh,
         vertex_buffer_override: None,
         model_matrix: identity,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 10.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             occluder_passes,
             occluder_mat_bg,
@@ -2079,9 +2091,12 @@ fn run_deferred_point_shadow(cube_array: bool) {
     let mut draw_lists = DrawLists::new();
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 0,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh: ground_mesh,
         vertex_buffer_override: None,
         model_matrix: identity,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 10.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             gbuffer_passes,
             ground_mat_bg,
@@ -2096,9 +2111,12 @@ fn run_deferred_point_shadow(cube_array: bool) {
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh: occ_mesh,
         vertex_buffer_override: None,
         model_matrix: identity,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 10.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             occluder_passes,
             occluder_mat_bg,
@@ -2546,9 +2564,12 @@ fn run_deferred_spot_shadow(spot_array: bool) {
     let mut draw_lists = DrawLists::new();
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 0,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh: ground_mesh,
         vertex_buffer_override: None,
         model_matrix: identity,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 10.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             gbuffer_passes,
             ground_mat_bg,
@@ -2563,9 +2584,12 @@ fn run_deferred_spot_shadow(spot_array: bool) {
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh: occ_mesh,
         vertex_buffer_override: None,
         model_matrix: identity,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 10.0,
         material_bind_groups: acacia_material::MaterialPassBindGroups::for_passes(
             occluder_passes,
             occluder_mat_bg,

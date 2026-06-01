@@ -154,6 +154,23 @@ impl GpuDevice {
         self.features.contains(wgpu::Features::SHADER_F16)
     }
 
+    /// Whether indexed multi-draw indirect calls may be issued.
+    ///
+    /// In wgpu 28, fixed-count multi-draw indirect is gated by the adapter's
+    /// downlevel indirect-execution flag rather than a device feature bit.
+    pub fn supports_multi_draw_indirect(&self) -> bool {
+        self.adapter
+            .get_downlevel_capabilities()
+            .flags
+            .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION)
+    }
+
+    /// Whether count-buffer variants of multi-draw indirect calls are enabled.
+    pub fn supports_multi_draw_indirect_count(&self) -> bool {
+        self.features
+            .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT)
+    }
+
     /// The maximum number of views (contiguous array layers) a single multiview
     /// render pass may target. Empirically below the 32-bit mask ceiling on some
     /// adapters (e.g. 8 on Apple/Metal), so multiview passes must keep their
@@ -239,6 +256,7 @@ impl GpuDevice {
             wgpu::Features::TEXTURE_COMPRESSION_ASTC,
             wgpu::Features::MULTIVIEW,
             wgpu::Features::SHADER_F16,
+            wgpu::Features::MULTI_DRAW_INDIRECT_COUNT,
         ] {
             if supported.contains(feature) {
                 features |= feature;
@@ -293,6 +311,28 @@ mod tests {
         assert_eq!(
             gpu.supports_f16(),
             gpu.features().contains(wgpu::Features::SHADER_F16),
+        );
+    }
+
+    #[test]
+    fn supports_multi_draw_indirect_matches_downlevel_capability() {
+        let Some(gpu) = try_init_gpu() else { return };
+        let downlevel = gpu.adapter().get_downlevel_capabilities();
+        assert_eq!(
+            gpu.supports_multi_draw_indirect(),
+            downlevel
+                .flags
+                .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION),
+        );
+    }
+
+    #[test]
+    fn supports_multi_draw_indirect_count_matches_enabled_feature() {
+        let Some(gpu) = try_init_gpu() else { return };
+        assert_eq!(
+            gpu.supports_multi_draw_indirect_count(),
+            gpu.features()
+                .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT),
         );
     }
 }
