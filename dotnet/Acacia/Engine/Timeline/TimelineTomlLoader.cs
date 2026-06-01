@@ -113,16 +113,16 @@ public static class TimelineTomlLoader
                 "TransformRotation" =>
                     BuildCurveClipQuat(startTime, duration, clipEntry),
                 "AnimationOverride" =>
-                    BuildCurveClipFloat(startTime, duration, clipEntry),
+                    BuildAnimationOverrideClip(startTime, duration, trackEntry, clipEntry),
                 "Activation" => new TimelineActivationClip(startTime, duration)
                 {
-                    ActiveWhenInClip = ReadBool(clipEntry, "active_when_in_clip", required: false, defaultValue: true)
-                                       || ReadBool(trackEntry, "active_when_in_clip", required: false, defaultValue: true),
+                    ActiveWhenInClip = ReadActivationState(trackEntry, clipEntry),
                 },
                 "MethodCall" => new TimelineMethodCallClip(
                     startTime,
                     componentTypeName: ReadString(trackEntry, "component", required: true)!,
                     methodName: ReadString(trackEntry, "method", required: true)!),
+                "Audio" => BuildAudioClip(startTime, duration, clipEntry),
                 _ => new TimelineClip(startTime, duration),
             };
         }
@@ -176,6 +176,46 @@ public static class TimelineTomlLoader
         return new TimelineCurveClip<float>(startTime, duration, new AnimationCurve<float>(typed, interp));
     }
 
+    private static TimelineAnimationOverrideClip BuildAnimationOverrideClip(
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> trackEntry,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        var curveClip = BuildCurveClipFloat(startTime, duration, clipEntry);
+        string parameterName = ReadString(clipEntry, "parameter", required: false)
+                               ?? ReadString(clipEntry, "parameter_name", required: false)
+                               ?? ReadString(trackEntry, "parameter", required: false)
+                               ?? ReadString(trackEntry, "parameter_name", required: true)!;
+        return new TimelineAnimationOverrideClip(startTime, duration, curveClip.Curve, parameterName);
+    }
+
+    private static TimelineAudioClip BuildAudioClip(
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        string? sound = ReadString(clipEntry, "sound", required: false)
+                        ?? ReadString(clipEntry, "asset", required: false)
+                        ?? ReadString(clipEntry, "asset_id", required: false);
+        var clip = new TimelineAudioClip(startTime, duration, ParseAudioRef(sound));
+        if (TryReadFloat(clipEntry, "fade_out", out float fadeOut)
+            || TryReadFloat(clipEntry, "fade_out_seconds", out fadeOut))
+        {
+            clip.FadeOutSeconds = fadeOut;
+        }
+        return clip;
+    }
+
+    private static bool ReadActivationState(
+        IReadOnlyDictionary<string, object?> trackEntry,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        if (TryReadBool(clipEntry, "active_when_in_clip", out bool clipValue)) return clipValue;
+        if (TryReadBool(trackEntry, "active_when_in_clip", out bool trackValue)) return trackValue;
+        return true;
+    }
+
     private static void ApplyClipTimingOptions(TimelineClip clip, IReadOnlyDictionary<string, object?> entry)
     {
         if (TryReadFloat(entry, "speed", out float speed)) clip.SpeedMultiplier = speed;
@@ -224,8 +264,10 @@ public static class TimelineTomlLoader
     /// </summary>
     private static TrackTypeId LookupTrackTypeId(string typeName)
     {
-        return Enum.TryParse<BuiltinTrackTypeId>(typeName, ignoreCase: false, out var id)
-            ? id.AsHandle()
+        if (Enum.TryParse<BuiltinTrackTypeId>(typeName, ignoreCase: false, out var id))
+            return id.AsHandle();
+        return TimelineRegistry.TryResolveTrackType(typeName, out var customId)
+            ? customId
             : TrackTypeId.Unbound;
     }
 
@@ -366,6 +408,14 @@ public static class TimelineTomlLoader
 
     private static ClipExtrapolation ParseExtrapolation(string raw) =>
         Enum.TryParse<ClipExtrapolation>(raw, ignoreCase: true, out var mode) ? mode : ClipExtrapolation.None;
+
+    private static AssetRef<AudioClipAsset> ParseAudioRef(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return AssetRef<AudioClipAsset>.Empty;
+        return AssetRef<AudioClipAsset>.TryParse(raw, out var parsed)
+            ? parsed
+            : AssetRef<AudioClipAsset>.From(AssetId.FromStableName(raw));
+    }
 
     private static float ConvertToFloat(object? raw, string field) => raw switch
     {

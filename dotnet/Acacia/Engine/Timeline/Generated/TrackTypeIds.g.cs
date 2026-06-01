@@ -12,11 +12,11 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 public enum BuiltinTrackTypeId : uint
 {
-    /// <summary>Drives `LocalTransform.translation` (Vec3) on the resolved target.</summary>
+    /// <summary>Drives `Transform3D.translation` (Vec3) on the resolved target.</summary>
     TransformPosition = 1,
-    /// <summary>Drives `LocalTransform.rotation` (Quat) on the resolved target.</summary>
+    /// <summary>Drives `Transform3D.rotation` (Quat) on the resolved target.</summary>
     TransformRotation = 2,
-    /// <summary>Drives `LocalTransform.scale` (Vec3) on the resolved target.</summary>
+    /// <summary>Drives `Transform3D.scale` (Vec3) on the resolved target.</summary>
     TransformScale = 3,
     /// <summary>Built-in Activation binder.</summary>
     Activation = 4,

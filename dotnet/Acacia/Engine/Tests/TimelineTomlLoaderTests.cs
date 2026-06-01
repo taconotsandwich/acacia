@@ -105,8 +105,95 @@ public class TimelineTomlLoaderTests
 
         var clip = Assert.IsType<TimelineActivationClip>(asset.Tracks[0].Clips[0]);
         Assert.Equal("Enemies/Boss", asset.Tracks[0].TargetPath);
-        // Loader OR-s clip and track flags so EITHER location can express activation.
-        Assert.True(clip.ActiveWhenInClip || !clip.ActiveWhenInClip);
+        Assert.False(clip.ActiveWhenInClip);
+    }
+
+    [Fact]
+    public void Load_ActivationTrack_ClipActiveFlagOverridesTrackDefault()
+    {
+        var asset = TimelineTomlLoader.Load(Tbl(
+            ("duration", 5.0),
+            ("tracks", new List<object>
+            {
+                Tbl(
+                    ("name", "EnemyToggle"),
+                    ("type", "Activation"),
+                    ("target", "."),
+                    ("active_when_in_clip", true),
+                    ("clips", new List<object>
+                    {
+                        Tbl(("start", 1.0), ("duration", 2.0), ("active_when_in_clip", false)),
+                    })),
+            })));
+
+        var clip = Assert.IsType<TimelineActivationClip>(asset.Tracks[0].Clips[0]);
+        Assert.False(clip.ActiveWhenInClip);
+    }
+
+    // ---------------------------------------------------------------------
+    // Animation override track
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Load_AnimationOverrideTrack_BuildsOverrideClipWithParameter()
+    {
+        var keyframes = new List<object>
+        {
+            Tbl(("time", 0.0), ("value", 0.0)),
+            Tbl(("time", 1.0), ("value", 1.0)),
+        };
+
+        var asset = TimelineTomlLoader.Load(Tbl(
+            ("duration", 2.0),
+            ("tracks", new List<object>
+            {
+                Tbl(
+                    ("name", "SpeedOverride"),
+                    ("type", "AnimationOverride"),
+                    ("target", "."),
+                    ("parameter_name", "Speed"),
+                    ("clips", new List<object>
+                    {
+                        Tbl(
+                            ("start", 0.0),
+                            ("duration", 1.0),
+                            ("keyframes", keyframes)),
+                    })),
+            })));
+
+        var clip = Assert.IsType<TimelineAnimationOverrideClip>(asset.Tracks[0].Clips[0]);
+        Assert.Equal("Speed", clip.ParameterName);
+        Assert.Equal(1f, clip.Curve.Keyframes[1].Value, Tol);
+    }
+
+    // ---------------------------------------------------------------------
+    // Audio track
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Load_AudioTrack_BuildsAudioClipWithSoundAndFadeOut()
+    {
+        var asset = TimelineTomlLoader.Load(Tbl(
+            ("duration", 2.0),
+            ("tracks", new List<object>
+            {
+                Tbl(
+                    ("name", "Cue"),
+                    ("type", "Audio"),
+                    ("target", "."),
+                    ("clips", new List<object>
+                    {
+                        Tbl(
+                            ("start", 0.25),
+                            ("duration", 1.0),
+                            ("sound", "audio:cue"),
+                            ("fade_out", 0.5)),
+                    })),
+            })));
+
+        var clip = Assert.IsType<TimelineAudioClip>(asset.Tracks[0].Clips[0]);
+        Assert.Equal(AssetId.FromStableName("audio:cue"), clip.Sound.Id);
+        Assert.Equal(0.5f, clip.FadeOutSeconds, Tol);
     }
 
     // ---------------------------------------------------------------------

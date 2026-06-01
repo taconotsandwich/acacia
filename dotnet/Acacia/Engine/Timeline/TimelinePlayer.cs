@@ -25,6 +25,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     private float _previousTime;
     private float _speed = 1f;
     private float _weight = 1f;
+    private bool _includeLifecycleStartBoundary;
     /// <summary>Playback direction for PingPong mode. +1 forward, -1 backward.</summary>
     private int _direction = 1;
 
@@ -152,77 +153,25 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         if (Timeline is null) return;
 
         float effectiveDelta = deltaTime * _speed * _direction;
-        float rawNewTime = _currentTime + effectiveDelta;
-        float newTime = rawNewTime;
+        float newTime;
         bool finished = false;
 
         switch (WrapMode)
         {
             case WrapMode.Once:
-                if (rawNewTime >= Timeline.Duration)
-                {
-                    newTime = Timeline.Duration;
-                    finished = true;
-                }
-                else if (rawNewTime < 0f)
-                {
-                    newTime = 0f;
-                }
-                // Crossings processed once on the clamped interval; the fired-set persists for
-                // the rest of the Once session so signals never re-fire after Stop.
-                ProcessAllCrossings(_currentTime, newTime);
+                newTime = AdvanceOnce(effectiveDelta, out finished);
                 break;
 
             case WrapMode.Loop:
-                if (Timeline.Duration > 0f && rawNewTime >= Timeline.Duration)
-                {
-                    // Process crossings up to the end of this loop first, then clear the fired
-                    // set, then process the wrapped-around portion. This is what makes signals
-                    // near the end of a loop and signals near the start of the next pass both
-                    // fire correctly even when they straddle the wrap boundary in one tick.
-                    ProcessAllCrossings(_currentTime, Timeline.Duration);
-                    _firedSignals.Clear();
-                    _firedMethodCallClips.Clear();
-                    newTime = rawNewTime - Timeline.Duration * MathF.Floor(rawNewTime / Timeline.Duration);
-                    ProcessAllCrossings(0f, newTime);
-                }
-                else if (Timeline.Duration > 0f && rawNewTime < 0f)
-                {
-                    // Backward wrap (rare; happens only with negative-direction PingPong runs
-                    // that overshoot, or direct Tick(-x) calls in tests). Signal semantics make
-                    // backward crossings no-ops, so the second ProcessAllCrossings handles only
-                    // the new-loop forward portion.
-                    _firedSignals.Clear();
-                    _firedMethodCallClips.Clear();
-                    newTime = rawNewTime + Timeline.Duration * (MathF.Floor(-rawNewTime / Timeline.Duration) + 1f);
-                    ProcessAllCrossings(Timeline.Duration, newTime);
-                }
-                else
-                {
-                    ProcessAllCrossings(_currentTime, newTime);
-                }
+                newTime = AdvanceLoop(effectiveDelta);
                 break;
 
             case WrapMode.PingPong:
-                if (Timeline.Duration > 0f && rawNewTime > Timeline.Duration)
-                {
-                    // Process the forward portion (up to Duration), reverse, then play the
-                    // bounce back. The bounced portion is travelled in reverse; crossings only
-                    // fire on forward motion, so it is intentionally not processed.
-                    ProcessAllCrossings(_currentTime, Timeline.Duration);
-                    newTime = Timeline.Duration - (rawNewTime - Timeline.Duration);
-                    _direction = -1;
-                }
-                else if (Timeline.Duration > 0f && rawNewTime < 0f)
-                {
-                    newTime = -rawNewTime;
-                    _direction = 1;
-                    ProcessAllCrossings(0f, newTime);
-                }
-                else
-                {
-                    ProcessAllCrossings(_currentTime, newTime);
-                }
+                newTime = AdvancePingPong(effectiveDelta);
+                break;
+
+            default:
+                newTime = AdvanceOnce(effectiveDelta, out finished);
                 break;
         }
 
@@ -230,6 +179,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
         _previousTime = _currentTime;
         _currentTime = newTime;
+        _includeLifecycleStartBoundary = false;
 
         if (finished)
         {
@@ -238,11 +188,190 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         }
     }
 
-    private void ProcessAllCrossings(float prev, float curr)
+    private void ProcessAllCrossings(float prev, float curr, bool includeLifecycleStartBoundary = false)
     {
         ProcessSignalCrossings(prev, curr);
         ProcessMethodCallClipCrossings(prev, curr);
-        ProcessClipLifecycleCrossings(prev, curr);
+        ProcessClipLifecycleCrossings(prev, curr, includeLifecycleStartBoundary);
+    }
+
+    private float AdvanceOnce(float effectiveDelta, out bool finished)
+    {
+        float rawNewTime = _currentTime + effectiveDelta;
+        float newTime = rawNewTime;
+        finished = false;
+
+        if (Timeline is not null && rawNewTime >= Timeline.Duration)
+        {
+            newTime = Timeline.Duration;
+            finished = true;
+        }
+        else if (rawNewTime < 0f)
+        {
+            newTime = 0f;
+        }
+
+        // Crossings processed once on the clamped interval; the fired-set persists for the
+        // rest of the Once session so signals never re-fire after Stop.
+        ProcessAllCrossings(_currentTime, newTime, _includeLifecycleStartBoundary);
+        return newTime;
+    }
+
+    private float AdvanceLoop(float effectiveDelta)
+    {
+        if (Timeline is null) return _currentTime;
+        float duration = Timeline.Duration;
+        if (duration <= 0f)
+        {
+            ProcessAllCrossings(_currentTime, _currentTime);
+            return 0f;
+        }
+
+        float current = NormalizeLoopTime(_currentTime, duration);
+        if (effectiveDelta >= 0f)
+            return AdvanceLoopForward(current, effectiveDelta, duration, _includeLifecycleStartBoundary);
+        return AdvanceLoopBackward(current, -effectiveDelta, duration);
+    }
+
+    private float AdvanceLoopForward(
+        float current,
+        float remaining,
+        float duration,
+        bool includeStartBoundary)
+    {
+        while (remaining > 0f)
+        {
+            float toEnd = duration - current;
+            if (toEnd <= 0f)
+            {
+                ClearLoopFiredSets();
+                current = 0f;
+                continue;
+            }
+
+            if (remaining < toEnd)
+            {
+                float next = current + remaining;
+                ProcessAllCrossings(current, next, includeStartBoundary);
+                return next;
+            }
+
+            ProcessAllCrossings(current, duration, includeStartBoundary);
+            remaining -= toEnd;
+            ClearLoopFiredSets();
+            current = 0f;
+            includeStartBoundary = true;
+        }
+        return current;
+    }
+
+    private float AdvanceLoopBackward(float current, float remaining, float duration)
+    {
+        while (remaining > 0f)
+        {
+            if (current <= 0f)
+            {
+                ClearLoopFiredSets();
+                current = duration;
+                continue;
+            }
+
+            if (remaining <= current)
+            {
+                float next = current - remaining;
+                ProcessAllCrossings(current, next);
+                return next;
+            }
+
+            remaining -= current;
+            ProcessAllCrossings(current, 0f);
+            ClearLoopFiredSets();
+            current = duration;
+        }
+        return current;
+    }
+
+    private float AdvancePingPong(float effectiveDelta)
+    {
+        if (Timeline is null) return _currentTime;
+        float duration = Timeline.Duration;
+        if (duration <= 0f)
+        {
+            _direction = 1;
+            return 0f;
+        }
+
+        float current = Math.Clamp(_currentTime, 0f, duration);
+        float remaining = MathF.Abs(effectiveDelta);
+        int direction = effectiveDelta >= 0f ? 1 : -1;
+        bool includeStartBoundary = _includeLifecycleStartBoundary;
+
+        while (remaining > 0f)
+        {
+            if (direction > 0)
+            {
+                float toEnd = duration - current;
+                if (toEnd <= 0f)
+                {
+                    direction = -1;
+                    current = duration;
+                    continue;
+                }
+
+                if (remaining <= toEnd)
+                {
+                    float next = current + remaining;
+                    ProcessAllCrossings(current, next, includeStartBoundary);
+                    _direction = direction;
+                    return next;
+                }
+
+                ProcessAllCrossings(current, duration, includeStartBoundary);
+                remaining -= toEnd;
+                current = duration;
+                direction = -1;
+                includeStartBoundary = false;
+            }
+            else
+            {
+                if (current <= 0f)
+                {
+                    direction = 1;
+                    current = 0f;
+                    includeStartBoundary = true;
+                    continue;
+                }
+
+                if (remaining <= current)
+                {
+                    float next = current - remaining;
+                    ProcessAllCrossings(current, next);
+                    _direction = direction;
+                    return next;
+                }
+
+                ProcessAllCrossings(current, 0f);
+                remaining -= current;
+                current = 0f;
+                direction = 1;
+                includeStartBoundary = true;
+            }
+        }
+
+        _direction = direction;
+        return current;
+    }
+
+    private static float NormalizeLoopTime(float time, float duration)
+    {
+        float normalized = time - duration * MathF.Floor(time / duration);
+        return normalized >= duration ? 0f : normalized;
+    }
+
+    private void ClearLoopFiredSets()
+    {
+        _firedSignals.Clear();
+        _firedMethodCallClips.Clear();
     }
 
     // -----------------------------------------------------------------
@@ -257,6 +386,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             _currentTime = InitialTime;
             _previousTime = InitialTime;
             _direction = 1;
+            _includeLifecycleStartBoundary = true;
             _firedSignals.Clear();
             _firedMethodCallClips.Clear();
         }
@@ -348,6 +478,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         {
             var track = Timeline.Tracks[trackIndex];
             if (track.Muted) continue;
+            if (ResolveTargetEntity(track) is not EntityRef targetEntity) continue;
             // Method-call tracks use zero-duration clips. The actual binder dispatch lands
             // alongside the binder-emission commit; this loop maintains the fired-set
             // bookkeeping so seek behavior is correct from the start.
@@ -363,13 +494,16 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
                 long key = ((long)trackIndex << 32) | (uint)clipIndex;
                 if (_firedMethodCallClips.Add(key))
                 {
-                    track.Binder?.OnClipEnter(Entity, clip);
+                    track.Binder?.OnClipEnter(targetEntity, clip);
                 }
             }
         }
     }
 
-    internal void ProcessClipLifecycleCrossings(float prev, float curr)
+    internal void ProcessClipLifecycleCrossings(float prev, float curr) =>
+        ProcessClipLifecycleCrossings(prev, curr, includeStartBoundary: false);
+
+    private void ProcessClipLifecycleCrossings(float prev, float curr, bool includeStartBoundary)
     {
         if (Timeline is null) return;
         if (curr <= prev) return;
@@ -377,17 +511,21 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         foreach (var track in Timeline.Tracks)
         {
             if (track.Muted || track.Binder is null) continue;
+            if (ResolveTargetEntity(track) is not EntityRef targetEntity) continue;
             foreach (var clip in track.Clips)
             {
                 // Skip zero-duration clips here: their enter/exit collapses to a single
                 // event handled by ProcessMethodCallClipCrossings.
                 if (clip.Duration <= 0f) continue;
 
-                if (clip.StartTime > prev && clip.StartTime <= curr)
-                    track.Binder.OnClipEnter(Entity, clip);
+                bool entersAfterPrev = clip.StartTime > prev;
+                bool entersAtIncludedBoundary = includeStartBoundary
+                                                && AcaciaMath.Approximately(clip.StartTime, prev);
+                if ((entersAfterPrev || entersAtIncludedBoundary) && clip.StartTime <= curr)
+                    track.Binder.OnClipEnter(targetEntity, clip);
 
                 if (clip.EndTime > prev && clip.EndTime <= curr)
-                    track.Binder.OnClipExit(Entity, clip);
+                    track.Binder.OnClipExit(targetEntity, clip);
             }
         }
     }
@@ -400,6 +538,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         {
             var track = Timeline.Tracks[i];
             if (track.Muted || track.Binder is null) continue;
+            if (ResolveTargetEntity(track) is not EntityRef targetEntity) continue;
 
             var active = TimelineSampler.FindActiveClips(track, timelineTime);
             if (active.Primary is null) continue;
@@ -411,46 +550,60 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             // still works alongside per-player blending. When two clips on the same track
             // overlap (spec 5.2), both contribute to the per-(entity, type) pool so the
             // crossfade math is handled by the coordinator's normalization.
-            bool posted = TryPostClipToBlendPool(track, active.Primary, timelineTime);
+            bool posted = TryPostClipToBlendPool(targetEntity, track, active.Primary, timelineTime);
             if (active.Secondary is not null)
-                posted |= TryPostClipToBlendPool(track, active.Secondary, timelineTime);
+                posted |= TryPostClipToBlendPool(targetEntity, track, active.Secondary, timelineTime);
             if (posted) continue;
 
             // Tracks that don't participate in blending (activation, method call, audio, the
             // animation override) fall through to direct binder dispatch on the primary clip.
             float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
             float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
-            track.Binder.Evaluate(Entity, active.Primary, primaryLocal, primaryNorm);
+            track.Binder.Evaluate(targetEntity, active.Primary, primaryLocal, primaryNorm);
         }
     }
 
-    private bool TryPostClipToBlendPool(TimelineTrack track, TimelineClip clip, float timelineTime)
+    private EntityRef? ResolveTargetEntity(TimelineTrack track)
+    {
+        string targetPath = track.TargetPath;
+        if (string.IsNullOrEmpty(targetPath) || targetPath == ".")
+            return Entity;
+
+        if (Entity.Inner.Bits == 0) return null;
+
+        var owner = Node.TryFromEntity(Entity.Inner);
+        if (owner is null) return null;
+
+        return TimelineTargetResolver.Resolve(owner, targetPath)?.Entity;
+    }
+
+    private bool TryPostClipToBlendPool(EntityRef targetEntity, TimelineTrack track, TimelineClip clip, float timelineTime)
     {
         float local = TimelineSampler.ClipLocalTime(clip, timelineTime);
         float weight = TimelineSampler.ClipBlendWeight(clip, timelineTime) * _weight;
-        return TryPostBlended(track, clip, local, weight);
+        return TryPostBlended(targetEntity, track, clip, local, weight);
     }
 
-    private bool TryPostBlended(TimelineTrack track, TimelineClip clip, float localTime, float weight)
+    private bool TryPostBlended(EntityRef targetEntity, TimelineTrack track, TimelineClip clip, float localTime, float weight)
     {
         switch (clip)
         {
             case TimelineCurveClip<System.Numerics.Vector3> vec3Clip
                 when track.Binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
                 TimelineBlendCoordinator.PostVec3(
-                    Entity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
+                    targetEntity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
                 return true;
 
             case TimelineCurveClip<System.Numerics.Quaternion> quatClip
                 when track.Binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
                 TimelineBlendCoordinator.PostQuaternion(
-                    Entity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
+                    targetEntity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
                 return true;
 
             case TimelineCurveClip<float> floatClip
                 when track.Binder is ITrackBinder<float> floatBinder:
                 TimelineBlendCoordinator.PostFloat(
-                    Entity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
+                    targetEntity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
                 return true;
 
             default:

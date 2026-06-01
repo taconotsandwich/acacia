@@ -9,14 +9,14 @@ using System.Runtime.CompilerServices;
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// Drives <c>Transform.LocalPosition</c> on the resolved target. Sampled from the
+/// Drives <c>Transform3D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
 public sealed class TransformPositionBinder : ITrackBinder<Vector3>
 {
-    /// <summary>Blend pool key: any binder targeting <c>Transform.LocalPosition</c>
+    /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalPosition</c>
     /// participates in the same weighted blend.</summary>
-    public string PropertyPath => "Transform.LocalPosition";
+    public string PropertyPath => "Transform3D.LocalPosition";
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
@@ -27,19 +27,19 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>
     public void Apply(EntityRef entity, Vector3 value)
     {
         if (entity.Inner.Bits == 0) return;
-        new Node(entity.Inner).Transform.LocalPosition = value;
+        new Node(entity.Inner).Transform3D.LocalPosition = value;
     }
 }
 
 /// <summary>
-/// Drives <c>Transform.LocalRotation</c> on the resolved target. Sampled from the
+/// Drives <c>Transform3D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Quaternion&gt;</c> in <c>Evaluate</c>.
 /// </summary>
 public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
 {
-    /// <summary>Blend pool key: any binder targeting <c>Transform.LocalRotation</c>
+    /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalRotation</c>
     /// participates in the same weighted blend.</summary>
-    public string PropertyPath => "Transform.LocalRotation";
+    public string PropertyPath => "Transform3D.LocalRotation";
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
@@ -50,19 +50,19 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
     public void Apply(EntityRef entity, Quaternion value)
     {
         if (entity.Inner.Bits == 0) return;
-        new Node(entity.Inner).Transform.LocalRotation = value;
+        new Node(entity.Inner).Transform3D.LocalRotation = value;
     }
 }
 
 /// <summary>
-/// Drives <c>Transform.LocalScale</c> on the resolved target. Sampled from the
+/// Drives <c>Transform3D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
 public sealed class TransformScaleBinder : ITrackBinder<Vector3>
 {
-    /// <summary>Blend pool key: any binder targeting <c>Transform.LocalScale</c>
+    /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalScale</c>
     /// participates in the same weighted blend.</summary>
-    public string PropertyPath => "Transform.LocalScale";
+    public string PropertyPath => "Transform3D.LocalScale";
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
@@ -73,7 +73,7 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>
     public void Apply(EntityRef entity, Vector3 value)
     {
         if (entity.Inner.Bits == 0) return;
-        new Node(entity.Inner).Transform.LocalScale = value;
+        new Node(entity.Inner).Transform3D.LocalScale = value;
     }
 }
 

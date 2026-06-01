@@ -17,7 +17,7 @@ namespace Acacia.Engine.Tests;
 /// <item><description>
 /// <strong>Live-FFI</strong> tests (guarded by <see cref="TimelineFfiAvailability.IsAvailable"/>).
 /// Spawn a real Node via the engine, attach a TimelinePlayer with a Transform binder, tick,
-/// and read back <c>node.Transform.LocalPosition</c>. Skip gracefully under <c>dotnet test</c>
+/// and read back <c>node.Transform3D.LocalPosition</c>. Skip gracefully under <c>dotnet test</c>
 /// (which does not host <c>acacia_ffi</c>); produce real coverage in any process that does.
 /// </description></item>
 /// </list>
@@ -202,7 +202,7 @@ public class TimelineLiveEngineTests
         // FFI export set).
         Assert.True(TimelineFfiAvailability.IsAvailable,
             $"Bootstrapper registered '{AcaciaFfiTestHost.RegisteredPath}' but the FFI probe " +
-            "reports unavailable -- the dylib may be missing acacia_entity_set_position.");
+            "reports unavailable -- the dylib may be missing acacia_entity_set_position_3d.");
     }
 
     // ---------------------------------------------------------------------

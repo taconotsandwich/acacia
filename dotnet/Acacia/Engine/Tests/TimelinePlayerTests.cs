@@ -242,6 +242,21 @@ public class TimelinePlayerTests
     }
 
     [Fact]
+    public void Loop_LargeDelta_ProcessesEveryForwardPass()
+    {
+        var signal = new TimelineSignal(1f, "Tick");
+        var p = MakePlayer(MakeAsset(duration: 2f, signals: new[] { signal }), wrap: WrapMode.Loop);
+        int count = 0;
+        p.OnSignal += (_, _) => count++;
+
+        p.Play();
+        p.Tick(5.1f);
+
+        Assert.Equal(3, count);
+        Assert.Equal(1.1f, p.CurrentTime, Tol);
+    }
+
+    [Fact]
     public void PingPong_ReversesDirectionAtBoundary()
     {
         var p = MakePlayer(MakeAsset(duration: 2f), wrap: WrapMode.PingPong);
@@ -250,6 +265,19 @@ public class TimelinePlayerTests
         Assert.Equal(1.5f, p.CurrentTime, Tol);
 
         // Continue ticking -- direction is now reverse, so time decreases.
+        p.Tick(1f);
+        Assert.Equal(0.5f, p.CurrentTime, Tol);
+    }
+
+    [Fact]
+    public void PingPong_LargeDelta_ReflectsAcrossEveryBoundary()
+    {
+        var p = MakePlayer(MakeAsset(duration: 2f), wrap: WrapMode.PingPong);
+
+        p.Play();
+        p.Tick(6.5f);
+        Assert.Equal(1.5f, p.CurrentTime, Tol);
+
         p.Tick(1f);
         Assert.Equal(0.5f, p.CurrentTime, Tol);
     }

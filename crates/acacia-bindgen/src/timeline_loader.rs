@@ -114,7 +114,7 @@ mod tests {
 
         [[track_types]]
         name = "TransformPosition"
-        target_component = "LocalTransform"
+        target_component = "Transform3D"
         target_property = "translation"
         value_type = "Vec3"
         binder = "TransformPositionBinder"
@@ -134,7 +134,7 @@ mod tests {
 
         let pos = &api.track_types[0];
         assert_eq!(pos.name, "TransformPosition");
-        assert_eq!(pos.target_component.as_deref(), Some("LocalTransform"));
+        assert_eq!(pos.target_component.as_deref(), Some("Transform3D"));
         assert_eq!(pos.target_property.as_deref(), Some("translation"));
         assert_eq!(pos.value_type.as_deref(), Some("Vec3"));
         assert_eq!(pos.binder, "TransformPositionBinder");

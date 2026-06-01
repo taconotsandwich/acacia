@@ -12,6 +12,15 @@ namespace Acacia.Engine.Tests;
 public class TimelineClipBuilderRegistryTests
 {
     private const float Tol = 1e-5f;
+    private static readonly TrackTypeId CustomVec3TrackId = new(uint.MaxValue - 321);
+
+    private sealed class CustomVec3Binder : ITrackBinder<Vector3>
+    {
+        public readonly List<Vector3> Applies = new();
+        public string PropertyPath => "Custom.Vec3";
+        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Apply(EntityRef entity, Vector3 value) => Applies.Add(value);
+    }
 
     // ---------------------------------------------------------------------
     // Registry plumbing
@@ -54,6 +63,9 @@ public class TimelineClipBuilderRegistryTests
     public void Loader_RoutesCustomTrackTypeThroughRegisteredBuilder()
     {
         TimelineClipBuilderRegistry.ResetForTests();
+        TimelineRegistry.Reset();
+        var binder = new CustomVec3Binder();
+        TimelineRegistry.Register("MyVec3Track", CustomVec3TrackId, () => binder);
 
         // Register a builder that constructs TimelineCurveClip<Vector3> for a custom track
         // type. The TOML schema names this track "MyVec3Track" -- no built-in equivalent.
@@ -96,12 +108,18 @@ public class TimelineClipBuilderRegistryTests
             """);
 
         var clip = Assert.IsType<TimelineCurveClip<Vector3>>(asset.Tracks[0].Clips[0]);
+        Assert.Equal(CustomVec3TrackId, asset.Tracks[0].TypeId);
         Assert.Equal(0f, clip.StartTime);
         Assert.Equal(1f, clip.Duration);
         Assert.Equal(new Vector3(4f, 5f, 6f), clip.Curve.Keyframes[1].Value);
 
         // And the curve actually samples correctly through the binder layer.
-        var sampled = clip.Curve.Sample(0.5f);
+        var player = new TimelinePlayer { Timeline = asset };
+        player.Play();
+        player.Tick(0.5f);
+        player.LateUpdate();
+
+        var sampled = Assert.Single(binder.Applies);
         Assert.Equal(2f, sampled.X, Tol);
     }
 

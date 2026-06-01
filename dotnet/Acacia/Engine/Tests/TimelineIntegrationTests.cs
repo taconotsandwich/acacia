@@ -72,7 +72,7 @@ public class TimelineIntegrationTests
             startTime: 0f, duration: 5f,
             LinearVec3(Vector3.Zero, new Vector3(10f, 0f, 0f), duration: 5f)));
 
-        var activationTrack = new TimelineTrack("Activation", actId, "Child");
+        var activationTrack = new TimelineTrack("Activation", actId, ".");
         activationTrack.AddClip(new TimelineActivationClip(1f, 3f));
 
         var asset = new TimelineAsset(5f, new[] { posTrack, activationTrack });

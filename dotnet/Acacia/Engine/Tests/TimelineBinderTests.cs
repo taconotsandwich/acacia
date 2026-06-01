@@ -105,6 +105,17 @@ public class TimelineBinderTests
         Assert.False(TimelineRegistry.IsRegistered(new TrackTypeId(2)));
     }
 
+    [Fact]
+    public void Registry_NamedCustomTrackType_ResolvesTrackTypeId()
+    {
+        TimelineRegistry.Reset();
+        var id = new TrackTypeId(77);
+        TimelineRegistry.Register<RecordingBinder>("CustomTrack", id);
+
+        Assert.True(TimelineRegistry.TryResolveTrackType("CustomTrack", out var resolved));
+        Assert.Equal(id, resolved);
+    }
+
     // ---------------------------------------------------------------------
     // Player <-> Registry resolution
     // ---------------------------------------------------------------------
@@ -167,6 +178,51 @@ public class TimelineBinderTests
     }
 
     [Fact]
+    public void Player_ClipStartingAtZero_FiresOnClipEnterOnFirstTick()
+    {
+        TimelineRegistry.Reset();
+        var id = new TrackTypeId(111);
+        TimelineRegistry.Register<RecordingBinder>(id);
+
+        var track = new TimelineTrack("Activation", id, ".");
+        var clip = new TimelineActivationClip(0f, 2f);
+        track.AddClip(clip);
+
+        var player = new TimelinePlayer { Timeline = new TimelineAsset(5f, new[] { track }) };
+        var binder = (RecordingBinder)track.Binder!;
+
+        player.Play();
+        player.Tick(0.25f);
+
+        Assert.Single(binder.Calls, c => c.Kind == "Enter");
+    }
+
+    [Fact]
+    public void Player_LoopLargeDelta_FiresLifecycleForEachForwardPass()
+    {
+        TimelineRegistry.Reset();
+        var id = new TrackTypeId(112);
+        TimelineRegistry.Register<RecordingBinder>(id);
+
+        var track = new TimelineTrack("Activation", id, ".");
+        var clip = new TimelineActivationClip(0.5f, 1f);
+        track.AddClip(clip);
+
+        var player = new TimelinePlayer
+        {
+            Timeline = new TimelineAsset(2f, new[] { track }),
+            WrapMode = WrapMode.Loop,
+        };
+        var binder = (RecordingBinder)track.Binder!;
+
+        player.Play();
+        player.Tick(5.1f);
+
+        Assert.Equal(3, binder.Calls.Count(c => c.Kind == "Enter"));
+        Assert.Equal(2, binder.Calls.Count(c => c.Kind == "Exit"));
+    }
+
+    [Fact]
     public void Player_AdvancingPastClipEnd_FiresOnClipExit()
     {
         TimelineRegistry.Reset();
@@ -222,6 +278,25 @@ public class TimelineBinderTests
 
         player.Play();
         player.Tick(3f);
+        Assert.Empty(binder.Calls);
+    }
+
+    [Fact]
+    public void Player_UnresolvedTargetPath_SkipsBinderDispatch()
+    {
+        TimelineRegistry.Reset();
+        var id = new TrackTypeId(15);
+        TimelineRegistry.Register<RecordingBinder>(id);
+
+        var track = new TimelineTrack("Activation", id, "MissingChild");
+        track.AddClip(new TimelineActivationClip(0f, 2f));
+
+        var player = new TimelinePlayer { Timeline = new TimelineAsset(4f, new[] { track }) };
+        var binder = (RecordingBinder)track.Binder!;
+
+        player.Play();
+        player.Tick(1f);
+
         Assert.Empty(binder.Calls);
     }
 

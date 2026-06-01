@@ -40,7 +40,7 @@ public interface ITrackBinder
     /// path participate in the same weighted blend. The default implementation returns the
     /// implementing type's name, which is unique enough to prevent accidental cross-blend
     /// between unrelated binders. Built-in Transform binders override this to return the
-    /// concrete property path (e.g. <c>"Transform.LocalPosition"</c>) so user-defined
+    /// concrete property path (e.g. <c>"Transform3D.LocalPosition"</c>) so user-defined
     /// binders targeting the same property can opt into the blend pool by returning the
     /// same string.
     /// </summary>

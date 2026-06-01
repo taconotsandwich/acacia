@@ -156,9 +156,9 @@ fn check_known_property_types(api: &TimelineApi, out: &mut Vec<TimelineApiDiagno
         };
 
         let expected = match (component, property) {
-            ("LocalTransform", "translation") => Some("Vec3"),
-            ("LocalTransform", "rotation") => Some("Quat"),
-            ("LocalTransform", "scale") => Some("Vec3"),
+            ("Transform3D", "translation") => Some("Vec3"),
+            ("Transform3D", "rotation") => Some("Quat"),
+            ("Transform3D", "scale") => Some("Vec3"),
             _ => None,
         };
 
@@ -260,7 +260,7 @@ mod tests {
             r#"
             [[track_types]]
             name = "WrongType"
-            target_component = "LocalTransform"
+            target_component = "Transform3D"
             target_property = "translation"
             value_type = "Quat"
             binder = "WrongBinder"

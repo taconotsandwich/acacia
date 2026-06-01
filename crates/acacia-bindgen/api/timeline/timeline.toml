@@ -16,21 +16,21 @@ namespace = "Acacia.Engine.Timeline"
 
 [[track_types]]
 name = "TransformPosition"
-target_component = "LocalTransform"
+target_component = "Transform3D"
 target_property = "translation"
 value_type = "Vec3"
 binder = "TransformPositionBinder"
 
 [[track_types]]
 name = "TransformRotation"
-target_component = "LocalTransform"
+target_component = "Transform3D"
 target_property = "rotation"
 value_type = "Quat"
 binder = "TransformRotationBinder"
 
 [[track_types]]
 name = "TransformScale"
-target_component = "LocalTransform"
+target_component = "Transform3D"
 target_property = "scale"
 value_type = "Vec3"
 binder = "TransformScaleBinder"

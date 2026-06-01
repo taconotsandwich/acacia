@@ -28,14 +28,14 @@ internal static class TimelineFfiAvailability
             {
                 IntPtr loaded = NativeLibrary.Load(path);
                 if (loaded != IntPtr.Zero
-                    && NativeLibrary.TryGetExport(loaded, "acacia_entity_set_position", out _))
+                    && NativeLibrary.TryGetExport(loaded, "acacia_entity_set_position_3d", out _))
                 {
                     return true;
                 }
             }
 
             IntPtr handle = NativeLibrary.GetMainProgramHandle();
-            return NativeLibrary.TryGetExport(handle, "acacia_entity_set_position", out _);
+            return NativeLibrary.TryGetExport(handle, "acacia_entity_set_position_3d", out _);
         }
         catch
         {

@@ -104,13 +104,13 @@ fn emit_binder_class(track: &TrackTypeDef) -> String {
         track.target_component.as_deref(),
         track.target_property.as_deref(),
     ) {
-        ("TransformPosition", Some("LocalTransform"), Some("translation")) => {
+        ("TransformPosition", Some("Transform3D"), Some("translation")) => {
             transform_value_binder(class_name, "Vector3", "LocalPosition")
         }
-        ("TransformRotation", Some("LocalTransform"), Some("rotation")) => {
+        ("TransformRotation", Some("Transform3D"), Some("rotation")) => {
             transform_value_binder(class_name, "Quaternion", "LocalRotation")
         }
-        ("TransformScale", Some("LocalTransform"), Some("scale")) => {
+        ("TransformScale", Some("Transform3D"), Some("scale")) => {
             transform_value_binder(class_name, "Vector3", "LocalScale")
         }
         ("Activation", _, _) => activation_binder(class_name),
@@ -124,14 +124,14 @@ fn emit_binder_class(track: &TrackTypeDef) -> String {
 fn transform_value_binder(class_name: &str, value_type: &str, property: &str) -> String {
     format!(
         "/// <summary>\n\
-         /// Drives <c>Transform.{property}</c> on the resolved target. Sampled from the\n\
+         /// Drives <c>Transform3D.{property}</c> on the resolved target. Sampled from the\n\
          /// active clip's <c>TimelineCurveClip&lt;{value_type}&gt;</c> in <c>Evaluate</c>.\n\
          /// </summary>\n\
          public sealed class {class_name} : ITrackBinder<{value_type}>\n\
          {{\n\
-         \x20   /// <summary>Blend pool key: any binder targeting <c>Transform.{property}</c>\n\
+         \x20   /// <summary>Blend pool key: any binder targeting <c>Transform3D.{property}</c>\n\
          \x20   /// participates in the same weighted blend.</summary>\n\
-         \x20   public string PropertyPath => \"Transform.{property}\";\n\
+         \x20   public string PropertyPath => \"Transform3D.{property}\";\n\
          \n\
          \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
@@ -142,7 +142,7 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
          \x20   public void Apply(EntityRef entity, {value_type} value)\n\
          \x20   {{\n\
          \x20       if (entity.Inner.Bits == 0) return;\n\
-         \x20       new Node(entity.Inner).Transform.{property} = value;\n\
+         \x20       new Node(entity.Inner).Transform3D.{property} = value;\n\
          \x20   }}\n\
          }}\n"
     )
@@ -352,7 +352,7 @@ mod tests {
 
             [[track_types]]
             name = "TransformPosition"
-            target_component = "LocalTransform"
+            target_component = "Transform3D"
             target_property = "translation"
             value_type = "Vec3"
             binder = "TransformPositionBinder"
@@ -430,7 +430,7 @@ mod tests {
         let binders = &files_by_name(&emit(&api), "TrackBinders.g.cs");
         // Transform binder casts the active clip to TimelineCurveClip<T> and samples.
         assert!(binders.contains("TimelineCurveClip<Vector3>"));
-        assert!(binders.contains("Transform.LocalPosition = value"));
+        assert!(binders.contains("Transform3D.LocalPosition = value"));
     }
 
     #[test]

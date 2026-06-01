@@ -146,9 +146,9 @@ public class TimelineBlendCoordinatorTests
         var binderA = new RecordingVec3Binder();
         var binderB = new RecordingVec3Binder();
 
-        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalPosition",
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition",
             new Vector3(1f, 0f, 0f), 1f, binderA);
-        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalScale",
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalScale",
             new Vector3(0f, 1f, 0f), 1f, binderB);
         Assert.Equal(2, TimelineBlendCoordinator.PendingPoolCount);
 
@@ -163,15 +163,15 @@ public class TimelineBlendCoordinatorTests
         // Spec section 8.4 wants two custom binder classes targeting the same property to
         // participate in the same weighted blend. The previous (entity, TrackTypeId) key
         // routed them into separate pools; the new property-path key makes them collide
-        // correctly. Two distinct binder INSTANCES both returning "Transform.LocalPosition"
+        // correctly. Two distinct binder INSTANCES both returning "Transform3D.LocalPosition"
         // share a pool.
         TimelineBlendCoordinator.ResetForTests();
         var customA = new RecordingVec3Binder();
         var customB = new RecordingVec3Binder();
 
-        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalPosition",
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition",
             new Vector3(2f, 0f, 0f), 1f, customA);
-        TimelineBlendCoordinator.PostVec3(default, "Transform.LocalPosition",
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition",
             new Vector3(8f, 0f, 0f), 1f, customB);
 
         Assert.Equal(1, TimelineBlendCoordinator.PendingPoolCount);   // one pool
