@@ -21,6 +21,7 @@ acacia-render = { path = "../acacia-render" }
 acacia-light2d = { path = "../acacia-light2d" }
 acacia-image = { path = "../acacia-image" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-navigation = { path = "../acacia-navigation" }
 acacia-line = { path = "../acacia-line" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-ui = { path = "../acacia-ui" }
@@ -44,6 +45,7 @@ tracing.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
 
 [dev-dependencies]
 crossbeam-channel.workspace = true

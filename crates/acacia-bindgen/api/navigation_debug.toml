@@ -1,0 +1,68 @@
+[[types]]
+name = "NavMeshStatsFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshStats"
+fields = [
+    { name = "estimated_bytes", type = "u64" },
+    { name = "vertex_count", type = "u32" },
+    { name = "polygon_count", type = "u32" },
+    { name = "off_mesh_link_count", type = "u32" },
+    { name = "_padding", type = "u32" },
+    { name = "bounds_min", type = "Vec3" },
+    { name = "bounds_max", type = "Vec3" },
+]
+
+[[functions]]
+name = "acacia_nav_debug_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "enabled", type = "u8" },
+]
+doc = "Enable or disable navigation debug visualization."
+
+[[functions]]
+name = "acacia_nav_debug_set_flags"
+returns = "StatusCode"
+params = [
+    { name = "flags", type = "u32" },
+]
+doc = "Set which navigation debug visualization layers are drawn (bitmask)."
+
+[[functions]]
+name = "acacia_nav_debug_get_flags"
+returns = "u32"
+params = []
+doc = "Read which navigation debug visualization layers are currently active."
+
+[[functions]]
+name = "acacia_nav_debug_set_overlay_alpha"
+returns = "StatusCode"
+params = [
+    { name = "alpha", type = "f32" },
+]
+doc = "Set the alpha multiplier applied to the polygon fill in the navigation overlay."
+
+[[functions]]
+name = "acacia_nav_debug_get_overlay_alpha"
+returns = "f32"
+params = []
+doc = "Read the alpha multiplier applied to the polygon fill in the navigation overlay."
+
+[[functions]]
+name = "acacia_nav_debug_loaded_agent_types"
+returns = "i32"
+params = [
+    { name = "out_ids", type = "*mut u32" },
+    { name = "out_capacity", type = "u32" },
+]
+doc = "Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative)."
+
+[[functions]]
+name = "acacia_nav_debug_get_stats"
+returns = "u8"
+params = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_stats", type = "*mut NavMeshStatsFfi" },
+]
+doc = "Read the bake statistics for the navmesh loaded for `agent_type_id`. Returns 1 on success, 0 when no navmesh is loaded."

@@ -405,6 +405,35 @@ typedef struct acacia_particle_system {
     uint8_t sort_layer;
 } acacia_particle_system;
 
+typedef struct acacia_nav_mesh_hit_ffi {
+    acacia_vec3 position;
+    acacia_vec3 normal;
+    float distance;
+    uint32_t polygon_index;
+    uint32_t area;
+} acacia_nav_mesh_hit_ffi;
+
+typedef struct acacia_off_mesh_link_data_ffi {
+    acacia_vec3 start;
+    acacia_vec3 end;
+    uint8_t bidirectional;
+    uint8_t area;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    float width;
+    uint32_t tag_len;
+} acacia_off_mesh_link_data_ffi;
+
+typedef struct acacia_nav_mesh_stats_ffi {
+    uint64_t estimated_bytes;
+    uint32_t vertex_count;
+    uint32_t polygon_count;
+    uint32_t off_mesh_link_count;
+    uint32_t _padding;
+    acacia_vec3 bounds_min;
+    acacia_vec3 bounds_max;
+} acacia_nav_mesh_stats_ffi;
+
 typedef struct acacia_physics_query_ffi {
     uint32_t layer_mask;
     uint8_t trigger_mode;
@@ -1050,6 +1079,39 @@ acacia_status_code acacia_particle_system_clear(acacia_entity entity);
 acacia_status_code acacia_particle_system_get_particle_count(acacia_entity entity, uint32_t* out_count);
 int32_t acacia_entity_get_name(acacia_entity entity, uint8_t* out_buf, int32_t buf_len);
 acacia_status_code acacia_entity_set_name(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
+int32_t acacia_nav_find_path(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+uint64_t acacia_nav_find_path_async(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id);
+uint8_t acacia_nav_path_handle_is_complete(uint64_t handle);
+int32_t acacia_nav_path_handle_try_take(uint64_t handle, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+void acacia_nav_path_handle_destroy(uint64_t handle);
+uint8_t acacia_nav_sample_position(acacia_vec3 world_pos, float max_distance, uint32_t agent_type_id, acacia_nav_mesh_hit_ffi* out_hit);
+uint8_t acacia_nav_raycast(acacia_vec3 start, acacia_vec3 end, uint32_t agent_type_id, acacia_nav_mesh_hit_ffi* out_hit);
+uint8_t acacia_nav_is_reachable(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id);
+acacia_status_code acacia_nav_set_area_cost(uint32_t agent_type_id, uint32_t area_index, float cost);
+float acacia_nav_get_area_cost(uint32_t agent_type_id, uint32_t area_index);
+uint8_t acacia_nav_agent_set_destination(acacia_entity entity, acacia_vec3 target);
+acacia_status_code acacia_nav_agent_reset_path(acacia_entity entity);
+acacia_status_code acacia_nav_agent_warp(acacia_entity entity, acacia_vec3 position);
+acacia_status_code acacia_nav_agent_move(acacia_entity entity, acacia_vec3 offset);
+acacia_status_code acacia_nav_agent_complete_off_mesh_link(acacia_entity entity);
+uint8_t acacia_nav_agent_get_velocity(acacia_entity entity, acacia_vec3* out);
+uint8_t acacia_nav_agent_get_desired_velocity(acacia_entity entity, acacia_vec3* out);
+uint8_t acacia_nav_agent_has_path(acacia_entity entity);
+uint8_t acacia_nav_agent_path_pending(acacia_entity entity);
+uint8_t acacia_nav_agent_is_on_off_mesh_link(acacia_entity entity);
+uint8_t acacia_nav_agent_get_current_off_mesh_link(acacia_entity entity, acacia_off_mesh_link_data_ffi* out_data);
+int32_t acacia_nav_agent_get_current_off_mesh_link_tag(acacia_entity entity, uint8_t* out_tag, uint32_t out_capacity);
+uint8_t acacia_nav_agent_has_reached(acacia_entity entity);
+uint8_t acacia_nav_agent_get_destination(acacia_entity entity, acacia_vec3* out);
+float acacia_nav_agent_remaining_distance(acacia_entity entity);
+int32_t acacia_nav_agent_get_path(acacia_entity entity, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+acacia_status_code acacia_nav_debug_set_enabled(uint8_t enabled);
+acacia_status_code acacia_nav_debug_set_flags(uint32_t flags);
+uint32_t acacia_nav_debug_get_flags(void);
+acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
+float acacia_nav_debug_get_overlay_alpha(void);
+int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
+uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
 acacia_entity acacia_node_create(void);
 uint8_t acacia_node_is_node(acacia_entity entity);
 uint8_t acacia_node_is_loaded_root(acacia_entity entity);

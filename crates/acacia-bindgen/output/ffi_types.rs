@@ -508,6 +508,62 @@ pub struct FfiParticleSystem {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshHitFfi {
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub distance: f32,
+    pub polygon_index: u32,
+    pub area: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiOffMeshLinkDataFfi {
+    pub start: Vec3,
+    pub end: Vec3,
+    pub bidirectional: u8,
+    pub area: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub width: f32,
+    pub tag_len: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshBakeSettingsFfi {
+    pub cell_size: f32,
+    pub cell_height: f32,
+    pub min_region_area: u32,
+    pub merge_region_area: u32,
+    pub max_edge_length: f32,
+    pub max_simplification_error: f32,
+    pub max_verts_per_poly: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+    pub detail_sample_distance: f32,
+    pub detail_sample_max_error: f32,
+    pub two_sided_surfaces: u8,
+    pub _pad3: u8,
+    pub _pad4: u8,
+    pub _pad5: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshStatsFfi {
+    pub estimated_bytes: u64,
+    pub vertex_count: u32,
+    pub polygon_count: u32,
+    pub off_mesh_link_count: u32,
+    pub _padding: u32,
+    pub bounds_min: Vec3,
+    pub bounds_max: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiPhysicsQueryFfi {
     pub layer_mask: u32,
     pub trigger_mode: u8,

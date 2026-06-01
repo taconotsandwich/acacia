@@ -508,6 +508,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-navigation"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-node",
+ "bitflags 2.11.0",
+ "flume",
+ "glam 0.30.10",
+ "hashbrown 0.15.5",
+ "insta",
+ "proptest",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "toml",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-net"
 version = "0.1.0"
 dependencies = [
@@ -813,6 +839,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
+ "acacia-navigation",
  "acacia-node",
  "acacia-physics",
  "acacia-physics2d",
@@ -835,6 +862,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
+ "tokio",
  "toml",
  "tracing",
  "uuid",
@@ -5933,6 +5961,9 @@ name = "smallvec"
 version = "1.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "smithay-client-toolkit"

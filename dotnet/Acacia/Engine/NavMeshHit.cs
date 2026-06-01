@@ -1,0 +1,32 @@
+#nullable enable
+using System.Numerics;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Result of a navmesh spatial query (<see cref="NavMesh.SamplePosition"/>,
+/// <see cref="NavMesh.Raycast"/>). Reports the hit point on the navmesh
+/// surface and the area type at that point.
+/// </summary>
+public readonly struct NavMeshHit
+{
+    /// <summary>The world-space hit position.</summary>
+    public Vector3 Position { get; }
+
+    /// <summary>The surface normal at the hit point.</summary>
+    public Vector3 Normal { get; }
+
+    /// <summary>The distance from the query origin to the hit point.</summary>
+    public float Distance { get; }
+
+    /// <summary>The navmesh area at the hit point.</summary>
+    public int Area { get; }
+
+    internal NavMeshHit(Vector3 position, Vector3 normal, float distance, int area)
+    {
+        Position = position;
+        Normal = normal;
+        Distance = distance;
+        Area = area;
+    }
+}

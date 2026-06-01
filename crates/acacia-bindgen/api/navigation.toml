@@ -1,0 +1,588 @@
+[[types]]
+name = "NavMeshHitFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshHit"
+fields = [
+    { name = "position", type = "Vec3" },
+    { name = "normal", type = "Vec3" },
+    { name = "distance", type = "f32" },
+    { name = "polygon_index", type = "u32" },
+    { name = "area", type = "u32" },
+]
+
+[[types]]
+name = "OffMeshLinkDataFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiOffMeshLinkData"
+fields = [
+    { name = "start", type = "Vec3" },
+    { name = "end", type = "Vec3" },
+    { name = "bidirectional", type = "u8" },
+    { name = "area", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "width", type = "f32" },
+    { name = "tag_len", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_nav_find_path"
+returns = "i32"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count)."
+
+[[functions]]
+name = "acacia_nav_find_path_async"
+returns = "u64"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Begin an asynchronous pathfind. Returns an opaque handle (0 on error)."
+
+[[functions]]
+name = "acacia_nav_path_handle_is_complete"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Whether the asynchronous pathfind handle has completed."
+
+[[functions]]
+name = "acacia_nav_path_handle_try_take"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending."
+
+[[functions]]
+name = "acacia_nav_path_handle_destroy"
+returns = "void"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release an async path handle without consuming its result."
+
+[[functions]]
+name = "acacia_nav_sample_position"
+returns = "bool"
+params = [
+    { name = "world_pos", type = "Vec3" },
+    { name = "max_distance", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHitFfi" },
+]
+doc = "Find the nearest point on the navmesh within max_distance of world_pos."
+
+[[functions]]
+name = "acacia_nav_raycast"
+returns = "bool"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "end", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "out_hit", type = "*mut NavMeshHitFfi" },
+]
+doc = "Trace a ray across the navmesh surface. Returns true if the ray exited the mesh (hit), writing the exit point into out_hit."
+
+[[functions]]
+name = "acacia_nav_is_reachable"
+returns = "bool"
+params = [
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Whether the goal polygon is reachable from the start polygon for the given agent type."
+
+[[functions]]
+name = "acacia_nav_set_area_cost"
+returns = "StatusCode"
+params = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "area_index", type = "u32" },
+    { name = "cost", type = "f32" },
+]
+doc = "Override the traversal cost for the given navmesh area on the given agent type's query."
+
+[[functions]]
+name = "acacia_nav_get_area_cost"
+returns = "f32"
+params = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "area_index", type = "u32" },
+]
+doc = "Read the current traversal cost for the given navmesh area on the given agent type's query."
+
+[[functions]]
+name = "acacia_nav_agent_set_destination"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "target", type = "Vec3" },
+]
+doc = "Set a new destination on the entity's NavMeshAgent. Returns true if the destination changed."
+
+[[functions]]
+name = "acacia_nav_agent_reset_path"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Cancel the active path on the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_warp"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "position", type = "Vec3" },
+]
+doc = "Teleport the entity's NavMeshAgent and invalidate its cached path."
+
+[[functions]]
+name = "acacia_nav_agent_move"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "offset", type = "Vec3" },
+]
+doc = "Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path)."
+
+[[functions]]
+name = "acacia_nav_agent_complete_off_mesh_link"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Mark the active off-mesh link traversal complete on the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_get_velocity"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the current velocity of the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_get_desired_velocity"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_has_path"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent currently has a computed path."
+
+[[functions]]
+name = "acacia_nav_agent_path_pending"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent has an active destination but no computed path yet."
+
+[[functions]]
+name = "acacia_nav_agent_is_on_off_mesh_link"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent is currently paused at an off-mesh link."
+
+[[functions]]
+name = "acacia_nav_agent_get_current_off_mesh_link"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut OffMeshLinkDataFfi" },
+]
+doc = "Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns false when the agent has no active link. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes."
+
+[[functions]]
+name = "acacia_nav_agent_get_current_off_mesh_link_tag"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_tag", type = "*mut u8" },
+    { name = "out_capacity", type = "u32" },
+]
+doc = "Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path."
+
+[[functions]]
+name = "acacia_nav_agent_has_reached"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent has reached its destination."
+
+[[functions]]
+name = "acacia_nav_agent_get_destination"
+returns = "bool"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec3" },
+]
+doc = "Read the current destination of the entity's NavMeshAgent. Returns true if a destination is set."
+
+[[functions]]
+name = "acacia_nav_agent_remaining_distance"
+returns = "f32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Distance from the next waypoint through the remaining path on the entity's NavMeshAgent."
+
+[[functions]]
+name = "acacia_nav_agent_get_path"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Copy the current path of the entity's NavMeshAgent into the caller buffer."
+
+# ---------------------------------------------------------------------------
+# Tiled navmesh streaming (v1: handle-based, minimal surface).
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_tiled_nav_create"
+returns = "u64"
+params = [
+    { name = "tile_size", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Allocate a new tiled navmesh and return an opaque handle (0 on error)."
+
+[[functions]]
+name = "acacia_tiled_nav_destroy"
+returns = "void"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release a tiled navmesh handle. No-op on invalid handles."
+
+[[functions]]
+name = "acacia_tiled_nav_load_tile_from_bytes"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "bytes", type = "*const u8" },
+    { name = "len", type = "u32" },
+]
+doc = "Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error."
+
+[[functions]]
+name = "acacia_tiled_nav_unload_tile"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "x", type = "i32" },
+    { name = "z", type = "i32" },
+]
+doc = "Unload the tile at (x, z). Returns true when the tile was loaded and is now removed."
+
+[[functions]]
+name = "acacia_tiled_nav_find_path"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "start", type = "Vec3" },
+    { name = "goal", type = "Vec3" },
+    { name = "out_waypoints", type = "*mut Vec3" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path."
+
+[[functions]]
+name = "acacia_nav_world_register_tiled"
+returns = "bool"
+params = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "tiled_handle", type = "u64" },
+]
+doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns false on invalid handle or missing world."
+
+[[functions]]
+name = "acacia_nav_world_unregister_tiled"
+returns = "bool"
+params = [
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Unregister the tiled navmesh previously registered for `agent_type_id`. Returns true if an entry was removed."
+
+# ---------------------------------------------------------------------------
+# Tile-aware bake pipeline (wrap-and-split). Bakes a full mesh via the
+# existing pipeline, then splits the result into per-tile ATIL blobs. The
+# script side iterates the resulting tiles by index using an opaque handle.
+# ---------------------------------------------------------------------------
+
+[[types]]
+name = "NavMeshBakeSettingsFfi"
+kind = "struct"
+generate_ffi = true
+public = true
+csharp_name = "FfiNavMeshBakeSettings"
+fields = [
+    { name = "cell_size", type = "f32" },
+    { name = "cell_height", type = "f32" },
+    { name = "min_region_area", type = "u32" },
+    { name = "merge_region_area", type = "u32" },
+    { name = "max_edge_length", type = "f32" },
+    { name = "max_simplification_error", type = "f32" },
+    { name = "max_verts_per_poly", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+    { name = "detail_sample_distance", type = "f32" },
+    { name = "detail_sample_max_error", type = "f32" },
+    { name = "two_sided_surfaces", type = "u8" },
+    { name = "_pad3", type = "u8" },
+    { name = "_pad4", type = "u8" },
+    { name = "_pad5", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_nav_bake_tiled"
+returns = "u64"
+params = [
+    { name = "vertices", type = "*const Vec3" },
+    { name = "vertex_count", type = "u32" },
+    { name = "indices", type = "*const u32" },
+    { name = "index_count", type = "u32" },
+    { name = "settings", type = "NavMeshBakeSettingsFfi" },
+    { name = "tile_size", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error)."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_count"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_get_tile"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out_x", type = "*mut i32" },
+    { name = "out_z", type = "*mut i32" },
+    { name = "out_byte_len", type = "*mut u32" },
+]
+doc = "Fetch the tile coordinate and required buffer length for the tile at iterator slot `index`. Returns false when the handle is invalid or the index is out of range."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_copy_bytes"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_cap", type = "u32" },
+]
+doc = "Copy the ATIL bytes for the tile at iterator slot `index` into the caller buffer. Returns the number of bytes written, or a negative status code (-1 truncated, -2 invalid handle / index)."
+
+[[functions]]
+name = "acacia_nav_bake_tiled_destroy"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release the iterator slab entry identified by `handle`. Returns true when an entry was removed."
+
+# ---------------------------------------------------------------------------
+# NavMeshBuilder FFI. Lets C# callers stage non-trivial bake input
+# (multiple surfaces, obstacles, area modifiers, off-mesh links) before
+# driving bake_tiled. Builder handles are tracked in their own registry;
+# bake_tiled returns an iterator handle compatible with the
+# acacia_nav_bake_tiled_* helpers above.
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_nav_builder_create"
+returns = "u64"
+params = []
+doc = "Allocate a fresh empty NavMeshBuilder and return its non-zero handle."
+
+[[functions]]
+name = "acacia_nav_builder_destroy"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release the builder identified by `handle`. Returns true when an entry was removed."
+
+[[functions]]
+name = "acacia_nav_builder_clear"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Clear the builder's staged input without destroying the handle. Returns false for invalid handles."
+
+[[functions]]
+name = "acacia_nav_builder_add_surface"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "vertices", type = "*const Vec3" },
+    { name = "vertex_count", type = "u32" },
+    { name = "indices", type = "*const u32" },
+    { name = "index_count", type = "u32" },
+    { name = "area_id", type = "u8" },
+]
+doc = "Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area."
+
+[[functions]]
+name = "acacia_nav_builder_add_obstacle_box"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "center", type = "Vec3" },
+    { name = "half_extents", type = "Vec3" },
+    { name = "rotation_y", type = "f32" },
+]
+doc = "Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians)."
+
+[[functions]]
+name = "acacia_nav_builder_add_obstacle_capsule"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "base", type = "Vec3" },
+    { name = "height", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+doc = "Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius."
+
+[[functions]]
+name = "acacia_nav_builder_add_area_modifier"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "min", type = "Vec3" },
+    { name = "max", type = "Vec3" },
+    { name = "area_id", type = "u8" },
+]
+doc = "Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake."
+
+[[functions]]
+name = "acacia_nav_builder_add_off_mesh_link"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "start", type = "Vec3" },
+    { name = "end", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "bidirectional", type = "bool" },
+    { name = "area_id", type = "u8" },
+]
+doc = "Append an off-mesh link to the builder. `radius` is the link's traversal half-width."
+
+[[functions]]
+name = "acacia_nav_builder_bake_tiled"
+returns = "u64"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "settings", type = "NavMeshBakeSettingsFfi" },
+    { name = "tile_size", type = "f32" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error."
+
+# ---------------------------------------------------------------------------
+# Async tile streaming (LRU + distance-based prefetch).
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_tiled_nav_set_streaming_policy"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "anchor_x", type = "f32" },
+    { name = "anchor_y", type = "f32" },
+    { name = "anchor_z", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "max_tiles", type = "u32" },
+]
+doc = "Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments."
+
+[[functions]]
+name = "acacia_tiled_nav_set_streaming_policy_with_retry"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "anchor_x", type = "f32" },
+    { name = "anchor_y", type = "f32" },
+    { name = "anchor_z", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "max_tiles", type = "u32" },
+    { name = "max_retries", type = "u32" },
+    { name = "initial_backoff_ms", type = "u32" },
+    { name = "backoff_multiplier", type = "f32" },
+    { name = "max_backoff_ms", type = "u32" },
+]
+doc = "Install a streaming policy with an explicit retry policy. Mirrors acacia_tiled_nav_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0."
+
+[[functions]]
+name = "acacia_tiled_nav_set_filesystem_source"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "tile_dir", type = "*const u8" },
+]
+doc = "Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path."
+
+[[functions]]
+name = "acacia_tiled_nav_tick_streaming"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_loaded", type = "*mut u32" },
+    { name = "out_unloaded", type = "*mut u32" },
+    { name = "out_pending", type = "*mut u32" },
+    { name = "out_failed", type = "*mut u32" },
+    { name = "out_excess_in_range", type = "*mut u32" },
+]
+doc = "Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). out_excess_in_range reports how many in-range tiles exceed max_loaded_tiles (the eviction pass cannot drop in-range tiles, so a non-zero value signals an unsatisfiable budget). Returns false on invalid handle; counters remain at their input values in that case."

@@ -1792,6 +1792,238 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_entity_set_name(Entity entity, IntPtr name_ptr, int name_len);
 
+    /// <summary>Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    /// <summary>Begin an asynchronous pathfind. Returns an opaque handle (0 on error).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_find_path_async(Vec3 start, Vec3 goal, uint agent_type_id);
+
+    /// <summary>Whether the asynchronous pathfind handle has completed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_path_handle_is_complete(ulong handle);
+
+    /// <summary>Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_path_handle_try_take(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    /// <summary>Release an async path handle without consuming its result.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_nav_path_handle_destroy(ulong handle);
+
+    /// <summary>Find the nearest point on the navmesh within max_distance of world_pos.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_sample_position(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
+
+    /// <summary>Trace a ray across the navmesh surface. Returns true if the ray exited the mesh (hit), writing the exit point into out_hit.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_raycast(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit);
+
+    /// <summary>Whether the goal polygon is reachable from the start polygon for the given agent type.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_is_reachable(Vec3 start, Vec3 goal, uint agent_type_id);
+
+    /// <summary>Override the traversal cost for the given navmesh area on the given agent type's query.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_set_area_cost(uint agent_type_id, uint area_index, float cost);
+
+    /// <summary>Read the current traversal cost for the given navmesh area on the given agent type's query.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_nav_get_area_cost(uint agent_type_id, uint area_index);
+
+    /// <summary>Set a new destination on the entity's NavMeshAgent. Returns true if the destination changed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_set_destination(Entity entity, Vec3 target);
+
+    /// <summary>Cancel the active path on the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_reset_path(Entity entity);
+
+    /// <summary>Teleport the entity's NavMeshAgent and invalidate its cached path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_warp(Entity entity, Vec3 position);
+
+    /// <summary>Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_move(Entity entity, Vec3 offset);
+
+    /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent_complete_off_mesh_link(Entity entity);
+
+    /// <summary>Read the current velocity of the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_desired_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Whether the entity's NavMeshAgent currently has a computed path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_has_path(Entity entity);
+
+    /// <summary>Whether the entity's NavMeshAgent has an active destination but no computed path yet.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_path_pending(Entity entity);
+
+    /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_is_on_off_mesh_link(Entity entity);
+
+    /// <summary>Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns false when the agent has no active link. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_current_off_mesh_link(Entity entity, IntPtr out_data);
+
+    /// <summary>Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_agent_get_current_off_mesh_link_tag(Entity entity, IntPtr out_tag, uint out_capacity);
+
+    /// <summary>Whether the entity's NavMeshAgent has reached its destination.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_has_reached(Entity entity);
+
+    /// <summary>Read the current destination of the entity's NavMeshAgent. Returns true if a destination is set.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent_get_destination(Entity entity, IntPtr @out);
+
+    /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_nav_agent_remaining_distance(Entity entity);
+
+    /// <summary>Copy the current path of the entity's NavMeshAgent into the caller buffer.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    /// <summary>Allocate a new tiled navmesh and return an opaque handle (0 on error).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_tiled_nav_create(float tile_size, uint agent_type_id);
+
+    /// <summary>Release a tiled navmesh handle. No-op on invalid handles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void acacia_tiled_nav_destroy(ulong handle);
+
+    /// <summary>Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_tiled_nav_load_tile_from_bytes(ulong handle, IntPtr bytes, uint len);
+
+    /// <summary>Unload the tile at (x, z). Returns true when the tile was loaded and is now removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_unload_tile(ulong handle, int x, int z);
+
+    /// <summary>Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_tiled_nav_find_path(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns false on invalid handle or missing world.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_world_register_tiled(uint agent_type_id, ulong tiled_handle);
+
+    /// <summary>Unregister the tiled navmesh previously registered for `agent_type_id`. Returns true if an entry was removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_world_unregister_tiled(uint agent_type_id);
+
+    /// <summary>Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_bake_tiled(IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+
+    /// <summary>Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_bake_tiled_count(ulong handle);
+
+    /// <summary>Fetch the tile coordinate and required buffer length for the tile at iterator slot `index`. Returns false when the handle is invalid or the index is out of range.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_bake_tiled_get_tile(ulong handle, uint index, IntPtr out_x, IntPtr out_z, IntPtr out_byte_len);
+
+    /// <summary>Copy the ATIL bytes for the tile at iterator slot `index` into the caller buffer. Returns the number of bytes written, or a negative status code (-1 truncated, -2 invalid handle / index).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_bake_tiled_copy_bytes(ulong handle, uint index, IntPtr out_buf, uint buf_cap);
+
+    /// <summary>Release the iterator slab entry identified by `handle`. Returns true when an entry was removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_bake_tiled_destroy(ulong handle);
+
+    /// <summary>Allocate a fresh empty NavMeshBuilder and return its non-zero handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_builder_create();
+
+    /// <summary>Release the builder identified by `handle`. Returns true when an entry was removed.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_destroy(ulong handle);
+
+    /// <summary>Clear the builder's staged input without destroying the handle. Returns false for invalid handles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_clear(ulong handle);
+
+    /// <summary>Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_surface(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id);
+
+    /// <summary>Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_obstacle_box(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y);
+
+    /// <summary>Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_obstacle_capsule(ulong handle, Vec3 @base, float height, float radius);
+
+    /// <summary>Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_area_modifier(ulong handle, Vec3 min, Vec3 max, byte area_id);
+
+    /// <summary>Append an off-mesh link to the builder. `radius` is the link's traversal half-width.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id);
+
+    /// <summary>Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern ulong acacia_nav_builder_bake_tiled(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+
+    /// <summary>Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_set_streaming_policy(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles);
+
+    /// <summary>Install a streaming policy with an explicit retry policy. Mirrors acacia_tiled_nav_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_set_streaming_policy_with_retry(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles, uint max_retries, uint initial_backoff_ms, float backoff_multiplier, uint max_backoff_ms);
+
+    /// <summary>Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_set_filesystem_source(ulong handle, IntPtr tile_dir);
+
+    /// <summary>Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). out_excess_in_range reports how many in-range tiles exceed max_loaded_tiles (the eviction pass cannot drop in-range tiles, so a non-zero value signals an unsatisfiable budget). Returns false on invalid handle; counters remain at their input values in that case.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_tiled_nav_tick_streaming(ulong handle, IntPtr out_loaded, IntPtr out_unloaded, IntPtr out_pending, IntPtr out_failed, IntPtr out_excess_in_range);
+
+    /// <summary>Enable or disable navigation debug visualization.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_debug_set_enabled(byte enabled);
+
+    /// <summary>Set which navigation debug visualization layers are drawn (bitmask).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_debug_set_flags(uint flags);
+
+    /// <summary>Read which navigation debug visualization layers are currently active.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern uint acacia_nav_debug_get_flags();
+
+    /// <summary>Set the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_debug_set_overlay_alpha(float alpha);
+
+    /// <summary>Read the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_nav_debug_get_overlay_alpha();
+
+    /// <summary>Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity);
+
+    /// <summary>Read the bake statistics for the navmesh loaded for `agent_type_id`. Returns 1 on success, 0 when no navmesh is loaded.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_debug_get_stats(uint agent_type_id, IntPtr out_stats);
+
     /// <summary>Create a user-facing Node entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern Entity acacia_node_create();
