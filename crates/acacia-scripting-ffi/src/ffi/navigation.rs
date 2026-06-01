@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_core::Entity;
-use acacia_ecs::transform::LocalTransform;
+use acacia_ecs::LocalTransform3D;
 use acacia_navigation::bake::{
     BakeSurface, NavMeshBakeSettings, NavMeshBuilder, TiledBakeOutput,
 };
@@ -548,7 +548,7 @@ pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
 /// Move the entity by a relative offset, without touching its
 /// `NavMeshAgent` destination or cached path. Used by gameplay code that
 /// wants to nudge the agent (e.g. knockback, dodge) while preserving the
-/// pathfinding state. Updates `LocalTransform.position` in place.
+/// pathfinding state. Updates `LocalTransform3D.position` in place.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
     let e = entity_or_default(entity);
@@ -562,13 +562,13 @@ pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> S
             set_last_error("entity has no NavMeshAgent");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component_mut::<LocalTransform>(e) {
+        match world.get_component_mut::<LocalTransform3D>(e) {
             Some(local) => {
                 local.position += off;
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no LocalTransform");
+                set_last_error("entity has no LocalTransform3D");
                 StatusCode::ComponentNotFound
             }
         }
@@ -1688,12 +1688,12 @@ mod tests {
     fn world_with_agent_at(position: Vec3) -> (World, Entity) {
         let mut world = World::new();
         world.register_component::<NavMeshAgent>("NavMeshAgent");
-        world.register_component::<acacia_ecs::transform::LocalTransform>("LocalTransform");
+        world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
         let entity = world.spawn();
         world.add_component(entity, NavMeshAgent::default());
         world.add_component(
             entity,
-            acacia_ecs::transform::LocalTransform {
+            acacia_ecs::LocalTransform3D {
                 position,
                 rotation: glam::Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -1717,8 +1717,8 @@ mod tests {
         assert_eq!(status, StatusCode::Ok);
 
         let transform = world
-            .get_component::<acacia_ecs::transform::LocalTransform>(entity)
-            .expect("entity has LocalTransform");
+            .get_component::<acacia_ecs::LocalTransform3D>(entity)
+            .expect("entity has LocalTransform3D");
         assert!((transform.position.x - 6.0).abs() < 1e-5);
         assert!((transform.position.z - 7.0).abs() < 1e-5);
         let agent = world.get_component::<NavMeshAgent>(entity).unwrap();
@@ -1785,7 +1785,7 @@ mod tests {
     fn ffi_agent_move_on_dead_entity_returns_entity_dead() {
         let mut world = World::new();
         world.register_component::<NavMeshAgent>("NavMeshAgent");
-        world.register_component::<acacia_ecs::transform::LocalTransform>("LocalTransform");
+        world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
         let entity = world.spawn();
         world.despawn(entity);
         set_world_ptr(&mut world as *mut World);

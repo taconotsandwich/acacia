@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform, LocalTransform};
+use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings};
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
@@ -127,12 +127,12 @@ fn make_app_with_grid() -> App {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform {
+    let local = LocalTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform {
+    let global = GlobalTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -151,7 +151,7 @@ fn tick(app: &mut App, ticks: usize) {
             fs.delta_secs = FIXED_DT;
         }
         app.update();
-        app.world.propagate_transforms();
+        app.world.propagate_transforms_3d();
     }
 }
 
@@ -358,7 +358,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
 
     let pos = app
         .world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     let dx = pos.x - 1.0;
@@ -392,13 +392,13 @@ fn app_without_node_plugin_still_runs_navigation_plugin_with_warning() {
 
 #[test]
 fn nav_mesh_agent_without_transform_components_is_skipped_not_panicked() {
-    // Spawn an entity with NavMeshAgent but no LocalTransform / GlobalTransform.
-    // The agent system's Query<&mut NavMeshAgent, &GlobalTransform> requires
+    // Spawn an entity with NavMeshAgent but no LocalTransform3D / GlobalTransform3D.
+    // The agent system's Query<&mut NavMeshAgent, &GlobalTransform3D> requires
     // both components, so the entity should be filtered out without panic.
     let mut app = make_app_with_grid();
     let entity = app.world.spawn();
     app.world.insert(entity, NavMeshAgent::default());
-    // Deliberately omit LocalTransform and GlobalTransform.
+    // Deliberately omit LocalTransform3D and GlobalTransform3D.
     tick(&mut app, 3);
 }
 

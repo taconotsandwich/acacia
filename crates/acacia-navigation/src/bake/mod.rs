@@ -25,6 +25,9 @@ pub mod progress;
 pub(crate) mod region;
 pub(crate) mod voxelize;
 
+mod area_modifiers;
+
+pub(crate) use area_modifiers::apply_area_modifiers;
 pub use incremental::{rebake_region, Aabb};
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
@@ -140,9 +143,34 @@ pub enum BakeError {
     /// Input contained degenerate triangles or vertices.
     #[error("degenerate input geometry: {0}")]
     DegenerateInput(String),
+    /// Caller-supplied bake settings were rejected (e.g. non-positive
+    /// `tile_size` for [`NavMeshBuilder::bake_tiled`]).
+    #[error("invalid bake settings: {reason}")]
+    InvalidSettings {
+        /// Human-readable explanation of which setting was rejected.
+        reason: String,
+    },
     /// Generic catch-all for internal failures.
     #[error("internal bake error: {0}")]
     InternalError(String),
+}
+
+/// Output of a tile-aware bake: per-tile ATIL blobs keyed by [`TileCoord`].
+///
+/// The wrap-and-split bake pipeline first bakes the full mesh via the
+/// existing pipeline, then partitions the result into tile-sized fragments
+/// (via [`NavMeshTile::from_navmesh`]) and serializes each fragment to ATIL
+/// bytes that any [`crate::tiled::TiledNavMesh::load_tile_from_bytes`] caller
+/// can consume directly. Empty tiles (no polygons after partition) are
+/// elided so callers don't have to filter them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TiledBakeOutput {
+    /// Per-tile ATIL bytes, addressable by [`TileCoord`]. Each blob is a
+    /// standalone tile envelope that can be loaded into a
+    /// [`crate::tiled::TiledNavMesh`] of the same `tile_size`.
+    pub tiles: std::collections::HashMap<crate::tiled::TileCoord, Vec<u8>>,
+    /// Uniform tile size (world units) used to partition the mesh.
+    pub tile_size: f32,
 }
 
 /// Handle returned by [`NavMeshBuilder::bake_async`]. Polled for completion.
@@ -292,13 +320,13 @@ impl NavMeshBuilder {
 
     /// Collect ECS-authored [`crate::components::NavMeshAreaModifier`]
     /// components from `world` and append them to this builder. Uses each
-    /// node's `GlobalTransform` (when present) as the volume transform; nodes
+    /// node's `GlobalTransform3D` (when present) as the volume transform; nodes
     /// without a transform are placed at the world origin.
     pub fn add_area_modifiers_from_world(&mut self, world: &acacia_ecs::world::World) {
         use crate::components::NavMeshAreaModifier;
-        use acacia_ecs::transform::GlobalTransform;
-        let mut collected: Vec<(NavMeshAreaModifier, Option<GlobalTransform>)> = Vec::new();
-        world.query_each::<(&NavMeshAreaModifier, Option<&GlobalTransform>), ()>(
+        use acacia_ecs::GlobalTransform3D;
+        let mut collected: Vec<(NavMeshAreaModifier, Option<GlobalTransform3D>)> = Vec::new();
+        world.query_each::<(&NavMeshAreaModifier, Option<&GlobalTransform3D>), ()>(
             |(modifier, transform)| {
                 collected.push((modifier.clone(), transform.cloned()));
             },
@@ -460,6 +488,93 @@ impl NavMeshBuilder {
         out
     }
 
+    /// Tile-aware bake using the wrap-and-split approach: bake the full
+    /// mesh via [`Self::bake`], then partition the resulting [`NavMesh`]
+    /// into per-tile [`crate::tiled::NavMeshTile`] fragments and serialize
+    /// each fragment to its own ATIL envelope.
+    ///
+    /// Wrap-and-split keeps the Recast region-building pass on the full
+    /// surface, which eliminates the seam-divergence risk that per-tile
+    /// native voxelization would have at tile boundaries. The cost is that
+    /// the full mesh must fit in memory during the bake; for very large
+    /// worlds a future enhancement may add tile-local voxelization with
+    /// an overlap band.
+    ///
+    /// Empty tiles (no polygons after partition) are elided from the
+    /// returned map so callers don't have to filter them.
+    ///
+    /// Returns [`BakeError::InvalidSettings`] when `tile_size` is not
+    /// strictly positive and finite; propagates any error from the
+    /// underlying [`Self::bake`] call otherwise.
+    pub fn bake_tiled(
+        &self,
+        tile_size: f32,
+        agent_type: &AgentType,
+        settings: &NavMeshBakeSettings,
+    ) -> Result<TiledBakeOutput, BakeError> {
+        use crate::pathfind::astar::polygon_centroid;
+        use crate::tiled::{write_tile, NavMeshTile, TileCoord};
+        if !tile_size.is_finite() || tile_size <= 0.0 {
+            return Err(BakeError::InvalidSettings {
+                reason: format!("tile_size must be positive and finite, got {}", tile_size),
+            });
+        }
+
+        // Run the existing single-mesh bake pipeline to produce the full
+        // navmesh; any DegenerateInput / NoGeometry errors bubble up.
+        let full_mesh = self.bake(agent_type, settings)?;
+
+        let mut out = TiledBakeOutput {
+            tiles: std::collections::HashMap::new(),
+            tile_size,
+        };
+
+        // Empty mesh: hand back an empty output. This is consistent with
+        // bake() returning NoGeometry up-front (so we'd never reach here),
+        // but if a hypothetical bake somehow produced a zero-polygon mesh
+        // we'd still want a well-defined empty result.
+        if full_mesh.polygons().is_empty() {
+            return Ok(out);
+        }
+
+        // Compute the set of tile coordinates that actually have polygons by
+        // bucketing each polygon's centroid into a tile. This matches
+        // `NavMeshTile::from_navmesh`'s "polygon belongs to whichever tile
+        // its centroid lies in" rule, so we only emit tiles that will be
+        // non-empty after partition. No AABB walk / EPSILON dodge needed:
+        // polygon membership drives tile emission directly.
+        //
+        // Edge case: a polygon whose centroid lies exactly on a tile
+        // boundary is assigned to the tile that owns the boundary's lower
+        // edge by `TileCoord::from_world`'s `floor(x / size)` semantics
+        // (matching the `[x*size, (x+1)*size)` half-open range used in
+        // tile coverage everywhere else). This is consistent with
+        // `from_navmesh`'s `inside_xz` predicate, so the centroid-bucketed
+        // coord and the tile that ultimately keeps the polygon agree.
+        let polygon_count = full_mesh.polygons().len();
+        let mut coords: std::collections::HashSet<TileCoord> =
+            std::collections::HashSet::with_capacity(polygon_count.min(64));
+        for poly_idx in 0..polygon_count {
+            let centroid = polygon_centroid(&full_mesh, poly_idx as u32);
+            coords.insert(TileCoord::from_world(centroid.x, centroid.z, tile_size));
+        }
+
+        for coord in coords {
+            let tile = NavMeshTile::from_navmesh(&full_mesh, coord, tile_size);
+            if tile.polygon_count() == 0 {
+                // Defensive: the centroid-bucketing above is exact, so this
+                // path should not trip in practice. Keep the guard so a
+                // hypothetical rounding mismatch between centroid math and
+                // `inside_xz` cannot emit an empty tile.
+                continue;
+            }
+            let bytes = write_tile(&tile);
+            out.tiles.insert(coord, bytes);
+        }
+
+        Ok(out)
+    }
+
     /// Async bake on a background thread.
     ///
     /// Clones the builder onto a `std::thread::spawn` worker and returns a
@@ -480,73 +595,5 @@ impl NavMeshBuilder {
             let _ = tx.send(result);
         });
         BakeHandle::from_receiver(rx)
-    }
-}
-
-/// Apply per-cell area overrides defined by [`BakeAreaModifier`] volumes to
-/// the compact heightfield. The override's `area` field replaces the
-/// walkable span's `area` tag for any span whose cell center falls inside
-/// the volume. `AREA_NOT_WALKABLE` spans are skipped so impassable carved
-/// regions remain impassable.
-pub(crate) fn apply_area_modifiers(
-    compact: &mut voxelize::CompactHeightfield,
-    modifiers: &[BakeAreaModifier],
-) {
-    if modifiers.is_empty() {
-        return;
-    }
-    let bmin = compact.bmin;
-    let cs = compact.cs;
-    let ch = compact.ch;
-    let width = compact.width;
-    let height = compact.height;
-    for z in 0..height {
-        for x in 0..width {
-            let (first, count) = compact.column(x, z);
-            for s in 0..count {
-                let span_idx = (first + s) as usize;
-                let span = match compact.spans.get(span_idx) {
-                    Some(s) => *s,
-                    None => continue,
-                };
-                if span.area == crate::area::AREA_NOT_WALKABLE {
-                    continue;
-                }
-                // World-space cell center (x, y, z). Y is the floor height
-                // of the span; we don't extend into the empty space above.
-                let world = Vec3::new(
-                    bmin.x + (x as f32 + 0.5) * cs,
-                    bmin.y + span.y as f32 * ch,
-                    bmin.z + (z as f32 + 0.5) * cs,
-                );
-                for modifier in modifiers {
-                    if point_in_area_modifier(world, modifier) {
-                        if let Some(span) = compact.spans.get_mut(span_idx) {
-                            span.area = modifier.area;
-                        }
-                        // First match wins; modifiers are evaluated in
-                        // insertion order so authoring order is preserved.
-                        break;
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Whether `point` lies inside the volume of `modifier`.
-fn point_in_area_modifier(point: Vec3, modifier: &BakeAreaModifier) -> bool {
-    match modifier.shape {
-        AreaModifierShape::Box { half_extents } => {
-            // Inverse-rotate the point into the volume's local frame.
-            let inv = modifier.transform_rot.inverse();
-            let local = inv * (point - modifier.transform_pos);
-            local.x.abs() <= half_extents.x.max(0.0)
-                && local.y.abs() <= half_extents.y.max(0.0)
-                && local.z.abs() <= half_extents.z.max(0.0)
-        }
-        AreaModifierShape::Sphere { radius } => {
-            point.distance_squared(modifier.transform_pos) <= radius.max(0.0).powi(2)
-        }
     }
 }

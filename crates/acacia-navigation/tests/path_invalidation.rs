@@ -4,7 +4,7 @@
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform, LocalTransform};
+use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld};
@@ -76,12 +76,12 @@ fn make_test_app() -> App {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform {
+    let local = LocalTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform {
+    let global = GlobalTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -100,7 +100,7 @@ fn tick(app: &mut App, ticks: usize) {
             fs.delta_secs = FIXED_DT;
         }
         app.update();
-        app.world.propagate_transforms();
+        app.world.propagate_transforms_3d();
     }
 }
 
@@ -163,7 +163,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
     tick(&mut app, 30);
     let pos_at_start = app
         .world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     assert!(pos_at_start.x > 1.5, "agent should have moved off start");
@@ -213,7 +213,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
     tick(&mut app, 600);
     let final_pos = app
         .world
-        .get_component::<LocalTransform>(entity)
+        .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
     let goal_dist = ((final_pos.x - 15.0).powi(2) + (final_pos.z - 1.0).powi(2)).sqrt();

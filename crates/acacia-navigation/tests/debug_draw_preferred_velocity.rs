@@ -4,7 +4,7 @@
 //! the buffer after a single tick.
 
 use acacia_app::{App, Time};
-use acacia_ecs::{FixedTimestep, GlobalTransform, LocalTransform};
+use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{
@@ -105,12 +105,12 @@ fn enable_debug(app: &mut App, flags: NavDebugFlags) {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform {
+    let local = LocalTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform {
+    let global = GlobalTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -128,7 +128,7 @@ fn tick(app: &mut App) {
         fs.delta_secs = FIXED_DT;
     }
     app.update();
-    app.world.propagate_transforms();
+    app.world.propagate_transforms_3d();
 }
 
 #[test]
