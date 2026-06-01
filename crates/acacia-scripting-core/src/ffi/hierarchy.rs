@@ -17,6 +17,11 @@ pub extern "C" fn acacia_entity_get_parent(entity: FfiEntity) -> FfiEntity {
         if !world.is_alive(e) {
             return FfiEntity(0);
         }
+        if is_deferred() {
+            if let Some(parent) = crate::script_commands::overlay_get_parent(e) {
+                return parent.map_or(FfiEntity(0), entity_to_ffi);
+            }
+        }
         match world.get_component::<acacia_ecs::hierarchy::Parent>(e) {
             Some(p) => entity_to_ffi(p.0),
             None => FfiEntity(0),
@@ -36,6 +41,7 @@ pub extern "C" fn acacia_entity_set_parent(child: FfiEntity, parent: FfiEntity) 
     if is_deferred() {
         match (access::is_alive(c), access::is_alive(p)) {
             (Ok(true), Ok(true)) if c != p => {
+                crate::script_commands::overlay_record_parent(c, Some(p));
                 access::enqueue(CoreCommand::SetParent {
                     child: c,
                     parent: p,
@@ -83,6 +89,7 @@ pub extern "C" fn acacia_entity_remove_parent(child: FfiEntity) -> StatusCode {
     if is_deferred() {
         match access::is_alive(c) {
             Ok(true) => {
+                crate::script_commands::overlay_record_parent(c, None);
                 access::enqueue(CoreCommand::RemoveParent(c));
                 return StatusCode::Ok;
             }
@@ -407,5 +414,35 @@ mod tests {
     fn get_child_no_world_returns_zero() {
         clear_world_ptr();
         assert_eq!(acacia_entity_get_child(FfiEntity(1), 0), FfiEntity(0));
+    }
+
+    #[test]
+    fn deferred_parent_reads_pending_set_and_remove() {
+        use crate::script_commands::{
+            begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
+        };
+
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = acacia_entity_create();
+        let child = acacia_entity_create();
+
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(acacia_entity_set_parent(child, parent), StatusCode::Ok);
+        assert_eq!(acacia_entity_get_parent(child), parent);
+        assert!(world
+            .get_component::<acacia_ecs::hierarchy::Parent>(acacia_core::Entity::from(child))
+            .is_none());
+
+        assert_eq!(acacia_entity_remove_parent(child), StatusCode::Ok);
+        assert_eq!(acacia_entity_get_parent(child), FfiEntity(0));
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
     }
 }

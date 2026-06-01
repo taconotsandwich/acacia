@@ -291,6 +291,26 @@ pub fn script_late_update(world: &mut World, delta_time: f32) {
     script_commands::flush_world_commands(world);
 }
 
+/// Run the managed per-frame pump with exclusive World access. This is global
+/// managed work, so it runs even when no individual script implements a
+/// lifecycle callback.
+pub fn script_swap_events(world: &mut World) {
+    let swap_events = world.resource::<ScriptDispatcher>().swap_events;
+    let Some(swap_events) = swap_events else {
+        return;
+    };
+    {
+        let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            return;
+        };
+        let _deferred_guard = DeferredDispatchGuard::enter();
+        unsafe { swap_events() };
+    }
+    script_commands::flush_core_commands(world);
+    crate::domain_commands::flush_domain_commands(world);
+    script_commands::flush_world_commands(world);
+}
+
 // ---------------------------------------------------------------------------
 // Serialized dispatch for compatibility entry points named `*_parallel`.
 //

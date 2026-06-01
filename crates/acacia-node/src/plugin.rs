@@ -661,10 +661,20 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
     ));
 }
 
+fn propagate_transforms_system(world: &mut World) {
+    world.propagate_transforms_3d();
+    world.propagate_transforms_2d();
+}
+
 impl Plugin for NodePlugin {
     fn build(&self, app: &mut App) {
         ensure_node_runtime(&mut app.world);
         app.add_system(Phase::EarlyUpdate, node_load_operation_tick_system);
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "PropagateTransforms",
+            propagate_transforms_system,
+        );
         app.add_exclusive_system(Phase::PostRender, loaded_node_system);
     }
 }

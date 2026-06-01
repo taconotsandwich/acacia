@@ -1,11 +1,14 @@
 use std::cell::RefCell;
 
 use crate::ffi::camera::FfiCamera3D;
+use crate::ffi::mesh_renderer::{
+    FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer, FfiParticleSystem,
+};
 use acacia_animation::root_motion::RootMotionMode;
 use acacia_core::{AssetId, Entity};
 use acacia_physics2d::ForceMode2D;
 use acacia_scripting_core::script_commands::PendingRigidbody2D;
-use acacia_scripting_core::{FfiLight, FfiLight2D, FfiRigidbody3D};
+use acacia_scripting_core::{FfiJoint, FfiLight, FfiLight2D, FfiRigidbody3D};
 use glam::Vec2;
 
 /// Domain-specific deferred commands (physics, render).
@@ -58,9 +61,50 @@ pub enum DomainCommand {
         entity: Entity,
         order: i16,
     },
+    PlayAnimatedSprite {
+        entity: Entity,
+        animation: AssetId,
+    },
+    PauseAnimatedSprite {
+        entity: Entity,
+    },
+    ResumeAnimatedSprite {
+        entity: Entity,
+    },
+    SetAnimatedSpritePlayerSpeed {
+        entity: Entity,
+        speed: f32,
+    },
+    SetMeshRenderer {
+        entity: Entity,
+        data: FfiMeshRenderer,
+    },
+    SetMeshFilter {
+        entity: Entity,
+        data: FfiMeshFilter,
+    },
+    SetBillboardRenderer {
+        entity: Entity,
+        data: FfiBillboardRenderer,
+    },
+    SetDecal {
+        entity: Entity,
+        data: FfiDecal,
+    },
+    SetParticleSystem {
+        entity: Entity,
+        data: FfiParticleSystem,
+    },
     SetRigidbody3D {
         entity: Entity,
         data: FfiRigidbody3D,
+    },
+    SetJoint {
+        entity: Entity,
+        data: FfiJoint,
+    },
+    RemoveJoint {
+        entity: Entity,
     },
     SetVelocity {
         entity: Entity,
@@ -300,6 +344,51 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                     }
                 }
             }
+            DomainCommand::PlayAnimatedSprite { entity, animation } => {
+                if world.is_alive(entity) {
+                    crate::ffi::animated_sprite_player::write_play(world, entity, animation);
+                }
+            }
+            DomainCommand::PauseAnimatedSprite { entity } => {
+                if world.is_alive(entity) {
+                    crate::ffi::animated_sprite_player::write_pause(world, entity);
+                }
+            }
+            DomainCommand::ResumeAnimatedSprite { entity } => {
+                if world.is_alive(entity) {
+                    crate::ffi::animated_sprite_player::write_resume(world, entity);
+                }
+            }
+            DomainCommand::SetAnimatedSpritePlayerSpeed { entity, speed } => {
+                if world.is_alive(entity) {
+                    crate::ffi::animated_sprite_player::write_speed(world, entity, speed);
+                }
+            }
+            DomainCommand::SetMeshRenderer { entity, data } => {
+                if world.is_alive(entity) {
+                    crate::ffi::mesh_renderer::write_mesh_renderer(world, entity, &data);
+                }
+            }
+            DomainCommand::SetMeshFilter { entity, data } => {
+                if world.is_alive(entity) {
+                    crate::ffi::mesh_renderer::write_mesh_filter(world, entity, &data);
+                }
+            }
+            DomainCommand::SetBillboardRenderer { entity, data } => {
+                if world.is_alive(entity) {
+                    crate::ffi::mesh_renderer::write_billboard_renderer(world, entity, &data);
+                }
+            }
+            DomainCommand::SetDecal { entity, data } => {
+                if world.is_alive(entity) {
+                    crate::ffi::mesh_renderer::write_decal(world, entity, &data);
+                }
+            }
+            DomainCommand::SetParticleSystem { entity, data } => {
+                if world.is_alive(entity) {
+                    crate::ffi::mesh_renderer::write_particle_system(world, entity, &data);
+                }
+            }
             DomainCommand::SetRigidbody3D { entity, data } => {
                 if world.is_alive(entity) {
                     if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
@@ -310,6 +399,16 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                     let rb: acacia_physics::Rigidbody3D =
                         crate::conversions::rigidbody_from_ffi(data);
                     world.add_component(entity, rb);
+                }
+            }
+            DomainCommand::SetJoint { entity, data } => {
+                if world.is_alive(entity) {
+                    crate::ffi::joints::write_joint(world, entity, data);
+                }
+            }
+            DomainCommand::RemoveJoint { entity } => {
+                if world.is_alive(entity) {
+                    crate::ffi::joints::remove_joint(world, entity);
                 }
             }
             DomainCommand::SetVelocity { entity, velocity } => {

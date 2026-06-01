@@ -2,8 +2,10 @@
 
 pub mod config;
 pub mod force_buffer;
+pub mod parent_transform_cache;
 pub mod world;
 
 pub use config::{Physics2DConfig, SimulationMode};
 pub use force_buffer::{ForceBuffer2D, ForceEntry2D};
+pub use parent_transform_cache::PhysicsParentTransformCache2D;
 pub use world::{PhysicsWorld2D, PhysicsWorlds2D};

@@ -124,6 +124,11 @@ impl CameraViewport {
             height: bottom - top,
         }
     }
+
+    pub fn aspect(self, target_width: u32, target_height: u32) -> f32 {
+        let rect = self.pixel_rect(target_width, target_height);
+        rect.width as f32 / rect.height.max(1) as f32
+    }
 }
 
 impl Default for CameraViewport {
@@ -378,6 +383,20 @@ mod tests {
 
     fn identity_transform() -> GlobalTransform3D {
         GlobalTransform3D::identity()
+    }
+
+    #[test]
+    fn viewport_aspect_tracks_target_size() {
+        let full = CameraViewport::FULL;
+        assert!((full.aspect(1920, 1080) - 1920.0 / 1080.0).abs() < 1.0e-3);
+        assert!((full.aspect(800, 600) - 800.0 / 600.0).abs() < 1.0e-3);
+        let half = CameraViewport {
+            x: 0.5,
+            y: 0.0,
+            width: 0.5,
+            height: 1.0,
+        };
+        assert!((half.aspect(1000, 1000) - 0.5).abs() < 1.0e-2);
     }
 
     #[test]

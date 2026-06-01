@@ -720,6 +720,13 @@ impl Plugin for InputPlugin {
             }
             app.add_resource(resource);
         }
+        if app
+            .world
+            .get_resource::<crate::cursor::CursorState>()
+            .is_none()
+        {
+            app.add_resource(crate::cursor::CursorState::new());
+        }
         app.add_event::<DeviceConnectedEvent>();
         app.add_event::<DeviceDisconnectedEvent>();
         app.add_event::<SchemeChangedEvent>();

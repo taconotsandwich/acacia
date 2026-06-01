@@ -16,11 +16,13 @@ use crate::node_descriptors::{
     register_collider_props_descriptor_2d, register_layers2d_descriptor_2d,
     register_rigidbody_descriptor_2d,
 };
-use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorlds2D};
+use crate::resources::{
+    ForceBuffer2D, Physics2DConfig, PhysicsParentTransformCache2D, PhysicsWorlds2D,
+};
 use crate::systems::{
-    character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d,
-    physics_publish_events_2d, physics_step_2d, physics_sync_2d, physics_writeback_2d,
-    CharacterMotionBuffer2D,
+    cache_parent_transforms_2d, character_move_2d, joint_break_check_2d, joint_sync_2d,
+    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
+    physics_writeback_2d, CharacterMotionBuffer2D,
 };
 
 pub struct Physics2DPlugin;
@@ -87,6 +89,7 @@ impl Plugin for Physics2DPlugin {
         worlds.get_or_default(World2DId(0));
         app.add_resource(worlds);
         app.add_resource(ForceBuffer2D::default());
+        app.add_resource(PhysicsParentTransformCache2D::default());
         app.add_resource(CollisionMatrix2D::default());
         app.add_resource(CharacterMotionBuffer2D::new());
         app.add_event::<CollisionEvent2D>();
@@ -110,6 +113,11 @@ impl Plugin for Physics2DPlugin {
             Phase::FixedUpdate,
             "PhysicsJointBreak2D",
             joint_break_check_2d,
+        );
+        app.schedule.add_system_to_set(
+            Phase::FixedUpdate,
+            "PhysicsParentTransformCache2D",
+            cache_parent_transforms_2d,
         );
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
@@ -142,6 +150,11 @@ impl Plugin for Physics2DPlugin {
         app.schedule.configure_set_order(
             Phase::FixedUpdate,
             "PhysicsJointBreak2D",
+            "PhysicsParentTransformCache2D",
+        );
+        app.schedule.configure_set_order(
+            Phase::FixedUpdate,
+            "PhysicsParentTransformCache2D",
             "PhysicsWriteback2D",
         );
         app.schedule.configure_set_order(
@@ -983,8 +996,8 @@ mod tests {
     #[test]
     fn writeback_with_no_physics_parent() {
         // Parent is a pure-transform node (no Rigidbody2D). Child has a body.
-        // Writeback's root-entity branch should write the body's world-space
-        // pose into BOTH GlobalTransform2D AND LocalTransform2D.
+        // Writeback should keep the body's world-space pose in GlobalTransform2D
+        // while writing LocalTransform2D relative to the transform-only parent.
         let mut app = make_app();
 
         let parent = app.world.spawn();
@@ -1012,11 +1025,27 @@ mod tests {
             .get_component::<LocalTransform2D>(child)
             .copied()
             .unwrap();
-        // With no physics parent, writeback uses the root-entity branch:
-        // local == global.
+        let pg = app
+            .world
+            .get_component::<GlobalTransform2D>(parent)
+            .copied()
+            .unwrap();
+        let body_pos = {
+            let worlds = app.world.resource::<PhysicsWorlds2D>();
+            let w = worlds.get(World2DId(0)).unwrap();
+            let body = w.rigid_body_set.get(w.lookup_body(child).unwrap()).unwrap();
+            crate::conversions::pos_angle_from_pose(body.position()).0
+        };
         assert!(
-            (cl.position - cg.position).length() < 1e-4,
-            "no-physics-parent path: local should equal global. local={:?} global={:?}",
+            (cg.position - body_pos).length() < 1e-4,
+            "global should stay at the rapier body pose. global={:?} body={:?}",
+            cg.position,
+            body_pos
+        );
+        assert!(
+            ((pg.position + cl.position) - cg.position).length() < 1e-4,
+            "local should be parent-relative. parent={:?} local={:?} global={:?}",
+            pg.position,
             cl.position,
             cg.position
         );

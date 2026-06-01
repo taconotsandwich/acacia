@@ -2,7 +2,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::{size_of, MaybeUninit};
 
-use crate::types::{FfiLight, FfiLight2D, FfiRigidbody3D, FfiTransform2D, FfiTransform3D};
+use crate::types::{
+    FfiJoint, FfiLight, FfiLight2D, FfiRigidbody3D, FfiTransform2D, FfiTransform3D,
+};
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use glam::{Quat, Vec2, Vec3};
 
@@ -230,6 +232,62 @@ pub struct PendingSpriteRenderer {
     pub order_in_layer: Option<i16>,
 }
 
+/// Per-entity pending `MeshRenderer3D` writes for the currently-dispatching
+/// script. Whole-component writes fill the component fields; field writes set
+/// only the touched value.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingMeshRenderer {
+    pub material: Option<[u8; 16]>,
+    pub sort_order: Option<u16>,
+    pub enabled: Option<u8>,
+    pub sort_layer: Option<u8>,
+    pub casts_shadows: Option<u8>,
+    pub color: Option<[f32; 4]>,
+}
+
+/// Per-entity pending `Decal3D` write for the currently-dispatching script.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingDecal {
+    pub material: [u8; 16],
+    pub priority: i32,
+    pub layer_mask: u32,
+    pub channels: u8,
+}
+
+/// Per-entity pending `BillboardRenderer3D` write for the
+/// currently-dispatching script.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingBillboardRenderer {
+    pub material: [u8; 16],
+    pub size_x: f32,
+    pub size_y: f32,
+    pub sort_order: u16,
+    pub enabled: u8,
+    pub sort_layer: u8,
+}
+
+/// Per-entity pending `ParticleSystem3D` write for the currently-dispatching
+/// script.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingParticleSystem {
+    pub material: [u8; 16],
+    pub duration: f32,
+    pub emission_rate: f32,
+    pub start_lifetime: f32,
+    pub start_speed: f32,
+    pub start_size_x: f32,
+    pub start_size_y: f32,
+    pub gravity_x: f32,
+    pub gravity_y: f32,
+    pub gravity_z: f32,
+    pub max_particles: u32,
+    pub sort_order: u16,
+    pub enabled: u8,
+    pub emitting: u8,
+    pub looping: u8,
+    pub sort_layer: u8,
+}
+
 thread_local! {
     /// Read-through overlay holding ONLY the currently-dispatching script's
     /// pending writes. Cleared at each script scope boundary so cross-script
@@ -280,6 +338,21 @@ thread_local! {
         RefCell::new(HashMap::new());
     static BYTE_OVERLAY: RefCell<HashMap<(Entity, &'static str), Vec<u8>>> =
         RefCell::new(HashMap::new());
+    static NAME_OVERLAY: RefCell<HashMap<Entity, String>> = RefCell::new(HashMap::new());
+    static ACTIVE_OVERLAY: RefCell<HashMap<Entity, bool>> = RefCell::new(HashMap::new());
+    static PARENT_OVERLAY: RefCell<HashMap<Entity, Option<Entity>>> = RefCell::new(HashMap::new());
+    static JOINT_OVERLAY: RefCell<HashMap<Entity, Option<FfiJoint>>> = RefCell::new(HashMap::new());
+    static MESH_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingMeshRenderer>> =
+        RefCell::new(HashMap::new());
+    static DECAL_OVERLAY: RefCell<HashMap<Entity, PendingDecal>> =
+        RefCell::new(HashMap::new());
+    static BILLBOARD_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingBillboardRenderer>> =
+        RefCell::new(HashMap::new());
+    static PARTICLE_SYSTEM_OVERLAY: RefCell<HashMap<Entity, PendingParticleSystem>> =
+        RefCell::new(HashMap::new());
+    static MESH_FILTER_OVERLAY: RefCell<HashMap<Entity, [u8; 16]>> = RefCell::new(HashMap::new());
+    static BLEND_SHAPE_OVERLAY: RefCell<HashMap<Entity, HashMap<String, f32>>> =
+        RefCell::new(HashMap::new());
 }
 
 /// Begin a per-script overlay scope, discarding any prior script's pending
@@ -296,6 +369,16 @@ pub fn begin_script_overlay() {
     LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
+    NAME_OVERLAY.with(|o| o.borrow_mut().clear());
+    ACTIVE_OVERLAY.with(|o| o.borrow_mut().clear());
+    PARENT_OVERLAY.with(|o| o.borrow_mut().clear());
+    JOINT_OVERLAY.with(|o| o.borrow_mut().clear());
+    MESH_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    DECAL_OVERLAY.with(|o| o.borrow_mut().clear());
+    BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    PARTICLE_SYSTEM_OVERLAY.with(|o| o.borrow_mut().clear());
+    MESH_FILTER_OVERLAY.with(|o| o.borrow_mut().clear());
+    BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// End the current per-script overlay scope, discarding this script's pending
@@ -312,6 +395,16 @@ pub fn end_script_overlay() {
     LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
+    NAME_OVERLAY.with(|o| o.borrow_mut().clear());
+    ACTIVE_OVERLAY.with(|o| o.borrow_mut().clear());
+    PARENT_OVERLAY.with(|o| o.borrow_mut().clear());
+    JOINT_OVERLAY.with(|o| o.borrow_mut().clear());
+    MESH_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    DECAL_OVERLAY.with(|o| o.borrow_mut().clear());
+    BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    PARTICLE_SYSTEM_OVERLAY.with(|o| o.borrow_mut().clear());
+    MESH_FILTER_OVERLAY.with(|o| o.borrow_mut().clear());
+    BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 /// Record a pending full-transform write into the overlay (from `SetTransform`).
@@ -526,6 +619,138 @@ pub fn overlay_get_value<T: Copy>(entity: Entity, key: &'static str) -> Option<T
 /// Return arbitrary bytes from the current script's read-through overlay.
 pub fn overlay_get_bytes(entity: Entity, key: &'static str) -> Option<Vec<u8>> {
     BYTE_OVERLAY.with(|o| o.borrow().get(&(entity, key)).cloned())
+}
+
+pub fn overlay_record_name(entity: Entity, name: String) {
+    NAME_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, name);
+    });
+}
+
+pub fn overlay_get_name(entity: Entity) -> Option<String> {
+    NAME_OVERLAY.with(|o| o.borrow().get(&entity).cloned())
+}
+
+pub fn overlay_record_active(entity: Entity, active: bool) {
+    ACTIVE_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, active);
+    });
+}
+
+pub fn overlay_get_active(entity: Entity) -> Option<bool> {
+    ACTIVE_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_parent(entity: Entity, parent: Option<Entity>) {
+    PARENT_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, parent);
+    });
+}
+
+/// The outer `Option` distinguishes no pending parent write from a pending
+/// "remove parent" write.
+pub fn overlay_get_parent(entity: Entity) -> Option<Option<Entity>> {
+    PARENT_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_joint(entity: Entity, joint: FfiJoint) {
+    JOINT_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, Some(joint));
+    });
+}
+
+pub fn overlay_record_joint_removed(entity: Entity) {
+    JOINT_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, None);
+    });
+}
+
+/// The outer `Option` distinguishes no pending joint write from a pending
+/// remove.
+pub fn overlay_get_joint(entity: Entity) -> Option<Option<FfiJoint>> {
+    JOINT_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_mesh_renderer(
+    entity: Entity,
+    material: [u8; 16],
+    sort_order: u16,
+    enabled: u8,
+    sort_layer: u8,
+    casts_shadows: u8,
+) {
+    MESH_RENDERER_OVERLAY.with(|o| {
+        let mut map = o.borrow_mut();
+        let entry = map.entry(entity).or_default();
+        entry.material = Some(material);
+        entry.sort_order = Some(sort_order);
+        entry.enabled = Some(enabled);
+        entry.sort_layer = Some(sort_layer);
+        entry.casts_shadows = Some(casts_shadows);
+    });
+}
+
+pub fn overlay_record_mesh_renderer_color(entity: Entity, color: [f32; 4]) {
+    MESH_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().color = Some(color);
+    });
+}
+
+pub fn overlay_get_mesh_renderer(entity: Entity) -> Option<PendingMeshRenderer> {
+    MESH_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_decal(entity: Entity, decal: PendingDecal) {
+    DECAL_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, decal);
+    });
+}
+
+pub fn overlay_get_decal(entity: Entity) -> Option<PendingDecal> {
+    DECAL_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_billboard_renderer(entity: Entity, renderer: PendingBillboardRenderer) {
+    BILLBOARD_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, renderer);
+    });
+}
+
+pub fn overlay_get_billboard_renderer(entity: Entity) -> Option<PendingBillboardRenderer> {
+    BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_particle_system(entity: Entity, system: PendingParticleSystem) {
+    PARTICLE_SYSTEM_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, system);
+    });
+}
+
+pub fn overlay_get_particle_system(entity: Entity) -> Option<PendingParticleSystem> {
+    PARTICLE_SYSTEM_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_mesh_filter(entity: Entity, mesh: [u8; 16]) {
+    MESH_FILTER_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, mesh);
+    });
+}
+
+pub fn overlay_get_mesh_filter(entity: Entity) -> Option<[u8; 16]> {
+    MESH_FILTER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_blend_shape_weight(entity: Entity, name: &str, weight: f32) {
+    BLEND_SHAPE_OVERLAY.with(|o| {
+        o.borrow_mut()
+            .entry(entity)
+            .or_default()
+            .insert(name.to_string(), weight);
+    });
+}
+
+pub fn overlay_get_blend_shape_weight(entity: Entity, name: &str) -> Option<f32> {
+    BLEND_SHAPE_OVERLAY.with(|o| o.borrow().get(&entity).and_then(|m| m.get(name).copied()))
 }
 
 /// Apply a vector of core commands to the world.

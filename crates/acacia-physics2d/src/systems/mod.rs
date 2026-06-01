@@ -15,4 +15,4 @@ pub use joints::{joint_break_check_2d, joint_sync_2d};
 pub use publish::physics_publish_events_2d;
 pub use step::physics_step_2d;
 pub use sync::physics_sync_2d;
-pub use writeback::physics_writeback_2d;
+pub use writeback::{cache_parent_transforms_2d, physics_writeback_2d};

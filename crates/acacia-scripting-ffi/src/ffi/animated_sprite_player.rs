@@ -35,6 +35,61 @@ unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     )))
 }
 
+pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
+    let handle = match world.get_resource::<AssetServer>() {
+        Some(server) => server.load::<SpriteAnimation>(id),
+        None => acacia_loader::Handle::<SpriteAnimation>::new(id),
+    };
+    if world
+        .get_component::<AnimatedSpritePlayer>(entity)
+        .is_none()
+    {
+        world.add_component(entity, AnimatedSpritePlayer::new(handle.clone()));
+    }
+    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+        player.play(handle);
+    }
+}
+
+pub(crate) fn write_pause(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
+    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+        player.pause();
+    }
+}
+
+pub(crate) fn write_resume(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
+    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+        player.resume();
+    }
+}
+
+pub(crate) fn write_speed(world: &mut acacia_ecs::World, entity: acacia_core::Entity, speed: f32) {
+    if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(entity) {
+        player.set_speed(speed);
+    }
+}
+
+fn defer_player_command(
+    entity: FfiEntity,
+    command: crate::domain_commands::DomainCommand,
+) -> StatusCode {
+    match acacia_scripting_core::ffi::access::read_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        crate::domain_commands::push_domain_command(command);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 /// Bind a `SpriteAnimation` clip to an entity's `AnimatedSpritePlayer` and
 /// start playback from time 0. The component is inserted on the entity when
 /// it is not already present.
@@ -56,34 +111,37 @@ pub unsafe extern "C" fn acacia_animated_sprite_player_play(
         return StatusCode::InvalidArgument;
     };
 
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match acacia_scripting_core::ffi::access::read_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::PlayAnimatedSprite {
+                    entity: e,
+                    animation: id,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-
-        // Resolve through the AssetServer so the new handle participates in
-        // the catalog's reference graph. When no AssetServer resource is in
-        // the world (e.g. unit-test contexts) fall back to a bare handle so
-        // direct-construction tests still work.
-        let handle = match world.get_resource::<AssetServer>() {
-            Some(server) => server.load::<SpriteAnimation>(id),
-            None => acacia_loader::Handle::<SpriteAnimation>::new(id),
-        };
-
-        // Get-or-insert: attach a player when the entity does not have one yet.
-        if world.get_component::<AnimatedSpritePlayer>(e).is_none() {
-            world.add_component(e, AnimatedSpritePlayer::new(handle.clone()));
-        }
-
-        if let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(e) {
-            player.play(handle);
-            StatusCode::Ok
-        } else {
-            set_last_error("failed to insert AnimatedSpritePlayer");
-            StatusCode::InternalError
-        }
+        write_play(world, e, id);
+        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {
@@ -98,17 +156,26 @@ pub unsafe extern "C" fn acacia_animated_sprite_player_play(
 /// no player.
 #[no_mangle]
 pub extern "C" fn acacia_animated_sprite_player_pause(entity: FfiEntity) -> StatusCode {
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return defer_player_command(
+            entity,
+            crate::domain_commands::DomainCommand::PauseAnimatedSprite {
+                entity: acacia_core::Entity::from(entity),
+            },
+        );
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(e) else {
+        if world.get_component::<AnimatedSpritePlayer>(e).is_none() {
             set_last_error("entity has no AnimatedSpritePlayer");
             return StatusCode::ComponentNotFound;
-        };
-        player.pause();
+        }
+        write_pause(world, e);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -124,17 +191,26 @@ pub extern "C" fn acacia_animated_sprite_player_pause(entity: FfiEntity) -> Stat
 /// has no player.
 #[no_mangle]
 pub extern "C" fn acacia_animated_sprite_player_resume(entity: FfiEntity) -> StatusCode {
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return defer_player_command(
+            entity,
+            crate::domain_commands::DomainCommand::ResumeAnimatedSprite {
+                entity: acacia_core::Entity::from(entity),
+            },
+        );
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(e) else {
+        if world.get_component::<AnimatedSpritePlayer>(e).is_none() {
             set_last_error("entity has no AnimatedSpritePlayer");
             return StatusCode::ComponentNotFound;
-        };
-        player.resume();
+        }
+        write_resume(world, e);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -153,17 +229,27 @@ pub extern "C" fn acacia_animated_sprite_player_set_speed(
     entity: FfiEntity,
     speed: f32,
 ) -> StatusCode {
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return defer_player_command(
+            entity,
+            crate::domain_commands::DomainCommand::SetAnimatedSpritePlayerSpeed {
+                entity: acacia_core::Entity::from(entity),
+                speed,
+            },
+        );
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(player) = world.get_component_mut::<AnimatedSpritePlayer>(e) else {
+        if world.get_component::<AnimatedSpritePlayer>(e).is_none() {
             set_last_error("entity has no AnimatedSpritePlayer");
             return StatusCode::ComponentNotFound;
-        };
-        player.set_speed(speed);
+        }
+        write_speed(world, e, speed);
         StatusCode::Ok
     }) {
         Some(status) => status,

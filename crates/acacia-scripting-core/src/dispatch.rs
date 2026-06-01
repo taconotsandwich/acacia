@@ -55,6 +55,11 @@ pub type OnSyncFromEcsFn =
 /// the ECS field blob (user serialized fields).
 pub type OnSyncToEcsFn = unsafe extern "C" fn(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32);
 
+/// Callback invoked once per frame to pump managed global work such as event
+/// buffer swaps, input callback drains, networking, async saves, and
+/// continuations.
+pub type SwapEventsFn = unsafe extern "C" fn();
+
 /// Callback invoked once after node load to instantiate managed scripts authored
 /// in scene/node data.
 pub type ManagedPlayEnterFn = unsafe extern "C" fn(
@@ -97,6 +102,7 @@ pub struct ScriptDispatcher {
     pub on_trigger: Option<OnTriggerFn>,
     pub on_sync_from_ecs: Option<OnSyncFromEcsFn>,
     pub on_sync_to_ecs: Option<OnSyncToEcsFn>,
+    pub swap_events: Option<SwapEventsFn>,
 }
 
 impl ScriptDispatcher {
@@ -114,6 +120,7 @@ impl ScriptDispatcher {
             on_trigger: None,
             on_sync_from_ecs: None,
             on_sync_to_ecs: None,
+            swap_events: None,
         }
     }
 }
@@ -145,6 +152,7 @@ mod tests {
         assert!(d.on_trigger.is_none());
         assert!(d.on_sync_from_ecs.is_none());
         assert!(d.on_sync_to_ecs.is_none());
+        assert!(d.swap_events.is_none());
     }
 
     #[test]
@@ -159,6 +167,7 @@ mod tests {
         assert!(d.on_trigger.is_none());
         assert!(d.on_sync_from_ecs.is_none());
         assert!(d.on_sync_to_ecs.is_none());
+        assert!(d.swap_events.is_none());
     }
 
     #[test]

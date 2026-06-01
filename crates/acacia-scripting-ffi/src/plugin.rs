@@ -3,7 +3,7 @@ use acacia_app::plugin::Plugin;
 use acacia_ecs::tags::LayerNames;
 use acacia_ecs::Phase;
 
-use crate::systems::{script_fixed_update, script_late_update, script_update};
+use crate::systems::{script_fixed_update, script_late_update, script_swap_events, script_update};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::time::TimeResource;
 
@@ -43,6 +43,10 @@ impl Plugin for ScriptingPlugin {
             time.elapsed = elapsed;
             time.frame_count = frame_count;
             time.fixed_delta_time = fixed_delta_time;
+        });
+
+        app.add_exclusive_system(Phase::EarlyUpdate, |world| {
+            script_swap_events(world);
         });
 
         app.add_exclusive_system(Phase::Update, |world| {

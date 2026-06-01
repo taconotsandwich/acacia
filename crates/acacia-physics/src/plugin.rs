@@ -10,11 +10,11 @@ use crate::node_descriptors::{
     register_collider_props_descriptor, register_rigidbody_descriptor,
 };
 use crate::resources::debug::{DebugDrawBuffer, PhysicsDebugConfig};
-use crate::resources::{ForceBuffer, PhysicsConfig, PhysicsWorld};
+use crate::resources::{ForceBuffer, PhysicsConfig, PhysicsParentTransformCache, PhysicsWorld};
 use crate::systems::debug::physics_debug_draw;
 use crate::systems::{
-    character_move, joint_break_check, joint_sync, physics_cleanup, physics_step, physics_sync,
-    physics_writeback, CharacterMotionBuffer,
+    cache_parent_transforms, character_move, joint_break_check, joint_sync, physics_cleanup,
+    physics_step, physics_sync, physics_writeback, CharacterMotionBuffer,
 };
 
 pub struct PhysicsPlugin;
@@ -69,6 +69,7 @@ impl Plugin for PhysicsPlugin {
         app.add_resource(PhysicsWorld::new());
         app.register_settings::<PhysicsConfig>();
         app.add_resource(ForceBuffer::new());
+        app.add_resource(PhysicsParentTransformCache::default());
         app.add_resource(CharacterMotionBuffer::new());
         app.add_resource(CollisionMatrix::default());
         app.add_resource(DebugDrawBuffer::new());
@@ -88,6 +89,11 @@ impl Plugin for PhysicsPlugin {
             .add_system_to_set(Phase::FixedUpdate, "PhysicsStep", physics_step);
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsJointBreak", joint_break_check);
+        app.schedule.add_system_to_set(
+            Phase::FixedUpdate,
+            "PhysicsParentTransformCache",
+            cache_parent_transforms,
+        );
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsWriteback", physics_writeback);
 
@@ -106,6 +112,11 @@ impl Plugin for PhysicsPlugin {
         app.schedule.configure_set_order(
             Phase::FixedUpdate,
             "PhysicsJointBreak",
+            "PhysicsParentTransformCache",
+        );
+        app.schedule.configure_set_order(
+            Phase::FixedUpdate,
+            "PhysicsParentTransformCache",
             "PhysicsWriteback",
         );
     }
@@ -303,6 +314,53 @@ mod tests {
             "Body should fall under gravity, y was {}",
             transform.position.y
         );
+    }
+
+    #[test]
+    fn writeback_under_transform_only_parent_keeps_global_world_space() {
+        let mut app = make_app();
+
+        let parent = app.world.spawn();
+        app.world
+            .insert(parent, make_transform(Vec3::new(5.0, 0.0, 0.0)));
+        app.world
+            .insert(parent, make_global_transform(Vec3::new(5.0, 0.0, 0.0)));
+
+        let child = app.world.spawn();
+        app.world.insert(child, Rigidbody3D::default());
+        app.world.insert(child, Collider::sphere(0.5));
+        app.world.insert(child, make_transform(Vec3::ZERO));
+        app.world
+            .insert(child, make_global_transform(Vec3::new(0.0, 10.0, 0.0)));
+        app.world.set_parent(child, parent);
+
+        for _ in 0..5 {
+            app.update();
+        }
+
+        let cg = app.world.get::<GlobalTransform3D>(child).copied().unwrap();
+        let cl = app.world.get::<LocalTransform3D>(child).copied().unwrap();
+        let pg = app.world.get::<GlobalTransform3D>(parent).copied().unwrap();
+        let body_pos = {
+            let physics_world = app.world.resource::<PhysicsWorld>();
+            let body = physics_world.get_body(child).unwrap();
+            crate::conversions::isometry_from_rapier(body.position()).0
+        };
+
+        assert!(
+            (cg.position - body_pos).length() < 1e-4,
+            "global should stay at the rapier body pose. global={:?} body={:?}",
+            cg.position,
+            body_pos
+        );
+        assert!(
+            ((pg.position + cl.position) - cg.position).length() < 1e-4,
+            "local should be parent-relative. parent={:?} local={:?} global={:?}",
+            pg.position,
+            cl.position,
+            cg.position
+        );
+        assert!(cg.position.y < 10.0, "child should have fallen");
     }
 
     #[test]

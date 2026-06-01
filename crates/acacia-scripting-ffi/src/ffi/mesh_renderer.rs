@@ -1,5 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands::{
+    PendingBillboardRenderer, PendingDecal, PendingParticleSystem,
+};
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
@@ -37,6 +40,14 @@ impl From<FfiMeshFilter> for MeshFilter {
     }
 }
 
+pub(crate) fn write_mesh_filter(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    data: &FfiMeshFilter,
+) {
+    world.add_component(entity, MeshFilter::from(*data));
+}
+
 /// FFI-safe mesh renderer component.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -70,6 +81,46 @@ impl From<FfiMeshRenderer> for MeshRenderer {
             casts_shadows: ffi.casts_shadows != 0,
         }
     }
+}
+
+pub(crate) fn write_mesh_renderer(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    data: &FfiMeshRenderer,
+) {
+    world.add_component(entity, MeshRenderer::from(*data));
+}
+
+fn ffi_from_pending_mesh_renderer(
+    pending: acacia_scripting_core::script_commands::PendingMeshRenderer,
+    base: Option<FfiMeshRenderer>,
+) -> Option<FfiMeshRenderer> {
+    let mut out = match base {
+        Some(base) => base,
+        None => FfiMeshRenderer {
+            material: pending.material?,
+            sort_order: pending.sort_order?,
+            enabled: pending.enabled?,
+            sort_layer: pending.sort_layer?,
+            casts_shadows: pending.casts_shadows?,
+        },
+    };
+    if let Some(material) = pending.material {
+        out.material = material;
+    }
+    if let Some(sort_order) = pending.sort_order {
+        out.sort_order = sort_order;
+    }
+    if let Some(enabled) = pending.enabled {
+        out.enabled = enabled;
+    }
+    if let Some(sort_layer) = pending.sort_layer {
+        out.sort_layer = sort_layer;
+    }
+    if let Some(casts_shadows) = pending.casts_shadows {
+        out.casts_shadows = casts_shadows;
+    }
+    Some(out)
 }
 
 /// FFI-safe four-bone influence data for one skinned vertex.
@@ -234,6 +285,32 @@ impl From<FfiDecal> for Decal {
     }
 }
 
+pub(crate) fn write_decal(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    data: &FfiDecal,
+) {
+    world.add_component(entity, Decal::from(*data));
+}
+
+fn pending_decal_from_ffi(ffi: &FfiDecal) -> PendingDecal {
+    PendingDecal {
+        material: ffi.material,
+        priority: ffi.priority,
+        layer_mask: ffi.layer_mask,
+        channels: ffi.channels,
+    }
+}
+
+fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
+    FfiDecal {
+        material: pending.material,
+        priority: pending.priority,
+        layer_mask: pending.layer_mask,
+        channels: pending.channels,
+    }
+}
+
 /// FFI-safe billboard renderer component.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -268,6 +345,36 @@ impl From<FfiBillboardRenderer> for BillboardRenderer {
             sort_layer: ffi.sort_layer,
             sort_order: ffi.sort_order,
         }
+    }
+}
+
+pub(crate) fn write_billboard_renderer(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    data: &FfiBillboardRenderer,
+) {
+    world.add_component(entity, BillboardRenderer::from(*data));
+}
+
+fn pending_billboard_renderer_from_ffi(ffi: &FfiBillboardRenderer) -> PendingBillboardRenderer {
+    PendingBillboardRenderer {
+        material: ffi.material,
+        size_x: ffi.size_x,
+        size_y: ffi.size_y,
+        sort_order: ffi.sort_order,
+        enabled: ffi.enabled,
+        sort_layer: ffi.sort_layer,
+    }
+}
+
+fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> FfiBillboardRenderer {
+    FfiBillboardRenderer {
+        material: pending.material,
+        size_x: pending.size_x,
+        size_y: pending.size_y,
+        sort_order: pending.sort_order,
+        enabled: pending.enabled,
+        sort_layer: pending.sort_layer,
     }
 }
 
@@ -337,6 +444,56 @@ impl From<FfiParticleSystem> for ParticleSystem {
     }
 }
 
+pub(crate) fn write_particle_system(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    data: &FfiParticleSystem,
+) {
+    world.add_component(entity, ParticleSystem::from(*data));
+}
+
+fn pending_particle_system_from_ffi(ffi: &FfiParticleSystem) -> PendingParticleSystem {
+    PendingParticleSystem {
+        material: ffi.material,
+        duration: ffi.duration,
+        emission_rate: ffi.emission_rate,
+        start_lifetime: ffi.start_lifetime,
+        start_speed: ffi.start_speed,
+        start_size_x: ffi.start_size_x,
+        start_size_y: ffi.start_size_y,
+        gravity_x: ffi.gravity_x,
+        gravity_y: ffi.gravity_y,
+        gravity_z: ffi.gravity_z,
+        max_particles: ffi.max_particles,
+        sort_order: ffi.sort_order,
+        enabled: ffi.enabled,
+        emitting: ffi.emitting,
+        looping: ffi.looping,
+        sort_layer: ffi.sort_layer,
+    }
+}
+
+fn ffi_from_pending_particle_system(pending: &PendingParticleSystem) -> FfiParticleSystem {
+    FfiParticleSystem {
+        material: pending.material,
+        duration: pending.duration,
+        emission_rate: pending.emission_rate,
+        start_lifetime: pending.start_lifetime,
+        start_speed: pending.start_speed,
+        start_size_x: pending.start_size_x,
+        start_size_y: pending.start_size_y,
+        gravity_x: pending.gravity_x,
+        gravity_y: pending.gravity_y,
+        gravity_z: pending.gravity_z,
+        max_particles: pending.max_particles,
+        sort_order: pending.sort_order,
+        enabled: pending.enabled,
+        emitting: pending.emitting,
+        looping: pending.looping,
+        sort_layer: pending.sort_layer,
+    }
+}
+
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiMeshRenderer`. Must not be null.
@@ -356,9 +513,25 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<MeshRenderer>(e) {
+        let live = world
+            .get_component::<MeshRenderer>(e)
+            .cloned()
+            .map(FfiMeshRenderer::from);
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_mesh_renderer(e)
+            {
+                if let Some(renderer) = ffi_from_pending_mesh_renderer(pending, live) {
+                    unsafe { *out = renderer };
+                    return StatusCode::Ok;
+                }
+                set_last_error("entity has no MeshRenderer");
+                return StatusCode::ComponentNotFound;
+            }
+        }
+        match live {
             Some(mr) => {
-                unsafe { *out = FfiMeshRenderer::from(mr.clone()) };
+                unsafe { *out = mr };
                 StatusCode::Ok
             }
             None => {
@@ -388,15 +561,46 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_mr = unsafe { *data };
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            acacia_scripting_core::script_commands::overlay_record_mesh_renderer(
+                e,
+                ffi_mr.material,
+                ffi_mr.sort_order,
+                ffi_mr.enabled,
+                ffi_mr.sort_layer,
+                ffi_mr.casts_shadows,
+            );
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::SetMeshRenderer {
+                    entity: e,
+                    data: ffi_mr,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi_mr = unsafe { *data };
-        let mr: MeshRenderer = ffi_mr.into();
-        world.add_component(e, mr);
+        write_mesh_renderer(world, e, &ffi_mr);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -410,6 +614,9 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
 /// # Safety
 ///
 /// World pointer must be set. Entity must be alive with a MeshRenderer component.
+/// This mutates the shared material asset immediately rather than the renderer
+/// component. Scripts that need per-entity color should assign a distinct
+/// material before changing color.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_mesh_renderer_set_color(
     entity: FfiEntity,
@@ -920,6 +1127,12 @@ pub unsafe extern "C" fn acacia_mesh_filter_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(mesh) = acacia_scripting_core::script_commands::overlay_get_mesh_filter(e) {
+                unsafe { *out = FfiMeshFilter { mesh } };
+                return StatusCode::Ok;
+            }
+        }
         match world.get_component::<MeshFilter>(e) {
             Some(filter) => {
                 unsafe { *out = FfiMeshFilter::from(filter.clone()) };
@@ -952,15 +1165,39 @@ pub unsafe extern "C" fn acacia_mesh_filter_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_filter = unsafe { *data };
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            acacia_scripting_core::script_commands::overlay_record_mesh_filter(e, ffi_filter.mesh);
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::SetMeshFilter {
+                    entity: e,
+                    data: ffi_filter,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi_filter = unsafe { *data };
-        let filter: MeshFilter = ffi_filter.into();
-        world.add_component(e, filter);
+        write_mesh_filter(world, e, &ffi_filter);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -986,6 +1223,12 @@ pub unsafe extern "C" fn acacia_decal_get(entity: FfiEntity, out: *mut FfiDecal)
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) = acacia_scripting_core::script_commands::overlay_get_decal(e) {
+                unsafe { *out = ffi_from_pending_decal(&pending) };
+                return StatusCode::Ok;
+            }
         }
         match world.get_component::<Decal>(e) {
             Some(decal) => {
@@ -1016,15 +1259,42 @@ pub unsafe extern "C" fn acacia_decal_set(entity: FfiEntity, data: *const FfiDec
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_decal = unsafe { *data };
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            acacia_scripting_core::script_commands::overlay_record_decal(
+                e,
+                pending_decal_from_ffi(&ffi_decal),
+            );
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::SetDecal {
+                    entity: e,
+                    data: ffi_decal,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi_decal = unsafe { *data };
-        let decal: Decal = ffi_decal.into();
-        world.add_component(e, decal);
+        write_decal(world, e, &ffi_decal);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -1053,6 +1323,14 @@ pub unsafe extern "C" fn acacia_billboard_renderer_get(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_billboard_renderer(e)
+            {
+                unsafe { *out = ffi_from_pending_billboard_renderer(&pending) };
+                return StatusCode::Ok;
+            }
         }
         match world.get_component::<BillboardRenderer>(e) {
             Some(renderer) => {
@@ -1086,15 +1364,42 @@ pub unsafe extern "C" fn acacia_billboard_renderer_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_renderer = unsafe { *data };
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            acacia_scripting_core::script_commands::overlay_record_billboard_renderer(
+                e,
+                pending_billboard_renderer_from_ffi(&ffi_renderer),
+            );
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::SetBillboardRenderer {
+                    entity: e,
+                    data: ffi_renderer,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi_renderer = unsafe { *data };
-        let renderer: BillboardRenderer = ffi_renderer.into();
-        world.add_component(e, renderer);
+        write_billboard_renderer(world, e, &ffi_renderer);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -1123,6 +1428,14 @@ pub unsafe extern "C" fn acacia_particle_system_get(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_particle_system(e)
+            {
+                unsafe { *out = ffi_from_pending_particle_system(&pending) };
+                return StatusCode::Ok;
+            }
         }
         match world.get_component::<ParticleSystem>(e) {
             Some(system) => {
@@ -1156,15 +1469,42 @@ pub unsafe extern "C" fn acacia_particle_system_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_system = unsafe { *data };
+
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            acacia_scripting_core::script_commands::overlay_record_particle_system(
+                e,
+                pending_particle_system_from_ffi(&ffi_system),
+            );
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::SetParticleSystem {
+                    entity: e,
+                    data: ffi_system,
+                },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi_system = unsafe { *data };
-        let system: ParticleSystem = ffi_system.into();
-        world.add_component(e, system);
+        write_particle_system(world, e, &ffi_system);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -1314,6 +1654,55 @@ mod tests {
     }
 
     #[test]
+    fn deferred_mesh_renderer_reads_pending_write_and_flushes() {
+        use acacia_scripting_core::script_commands::{
+            begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+        };
+
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let material = uuid::Uuid::new_v4();
+        let mr = FfiMeshRenderer {
+            material: *material.as_bytes(),
+            sort_order: 9,
+            enabled: 1,
+            sort_layer: 2,
+            casts_shadows: 0,
+        };
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let status = unsafe { acacia_mesh_renderer_set(entity, &mr as *const FfiMeshRenderer) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut out = FfiMeshRenderer {
+            material: [0u8; 16],
+            sort_order: 0,
+            enabled: 0,
+            sort_layer: 0,
+            casts_shadows: 0,
+        };
+        let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, mr);
+        assert!(world.get_component::<MeshRenderer>(e).is_none());
+
+        end_script_overlay();
+        exit_deferred();
+        crate::domain_commands::flush_domain_commands(&mut world);
+
+        let live = world.get_component::<MeshRenderer>(e).unwrap();
+        assert_eq!(*live.material.0.uuid().as_bytes(), *material.as_bytes());
+        assert_eq!(live.sort_order, 9);
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn mesh_renderer_get_no_component() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -1350,6 +1739,53 @@ mod tests {
         let status = unsafe { acacia_mesh_filter_get(entity, &mut out as *mut FfiMeshFilter) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.mesh, *uuid.as_bytes());
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn deferred_decal_reads_pending_write_and_flushes() {
+        use acacia_scripting_core::script_commands::{
+            begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+        };
+
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let material = uuid::Uuid::new_v4();
+        let decal = FfiDecal {
+            material: *material.as_bytes(),
+            priority: 12,
+            layer_mask: 7,
+            channels: DecalChannels::ALBEDO.bits(),
+        };
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let status = unsafe { acacia_decal_set(entity, &decal as *const FfiDecal) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut out = FfiDecal {
+            material: [0u8; 16],
+            priority: 0,
+            layer_mask: 0,
+            channels: 0,
+        };
+        let status = unsafe { acacia_decal_get(entity, &mut out as *mut FfiDecal) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, decal);
+        assert!(world.get_component::<Decal>(e).is_none());
+
+        end_script_overlay();
+        exit_deferred();
+        crate::domain_commands::flush_domain_commands(&mut world);
+
+        let live = world.get_component::<Decal>(e).unwrap();
+        assert_eq!(*live.material.uuid().as_bytes(), *material.as_bytes());
+        assert_eq!(live.priority, 12);
 
         clear_world_ptr();
     }

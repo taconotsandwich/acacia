@@ -107,15 +107,15 @@ impl Plugin for SpritePlugin {
         );
         app.add_exclusive_system(Phase::Update, parallax_offset_system);
 
-        // 2D transform propagation runs as an exclusive system in `PreRender`,
-        // mirroring the 3D side. Disjoint archetypes ⇒ no conflict with 3D.
-        app.add_exclusive_system(Phase::PreRender, |world| {
-            world.propagate_transforms_2d();
-        });
-
         // Camera2D → Camera3D projection sync (data flow only; the 3D renderer
         // consumes the resulting Camera3D component as normal).
-        app.add_exclusive_system(Phase::PreRender, sync_camera2d_projection_system);
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "Camera2DSync",
+            sync_camera2d_projection_system,
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PropagateTransforms", "Camera2DSync");
 
         // Light2D viewport prep: computes the active camera's world-space AABB
         // each frame and writes it to `Light2DViewport`. Ordered before

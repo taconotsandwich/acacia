@@ -4,7 +4,17 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiJoint, FfiJointType};
 
-const JOINT_KEY: &str = "acacia.joint3d.value";
+pub(crate) fn write_joint(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    data: FfiJoint,
+) {
+    world.add_component(entity, ffi_to_joint(data));
+}
+
+pub(crate) fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
+    world.remove_component::<acacia_physics::Joint>(entity);
+}
 
 /// Copy the entity's `Joint` into `out`.
 ///
@@ -24,9 +34,19 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if let Some(joint) = script_commands::overlay_get_value(e, JOINT_KEY) {
-            unsafe { *out = joint };
-            return StatusCode::Ok;
+        if script_commands::is_deferred() {
+            if let Some(joint) = script_commands::overlay_get_joint(e) {
+                return match joint {
+                    Some(joint) => {
+                        unsafe { *out = joint };
+                        StatusCode::Ok
+                    }
+                    None => {
+                        set_last_error("entity has no Joint");
+                        StatusCode::ComponentNotFound
+                    }
+                };
+            }
         }
         match world.get_component::<acacia_physics::Joint>(e) {
             Some(joint) => {
@@ -68,12 +88,13 @@ pub unsafe extern "C" fn acacia_joint_set(entity: FfiEntity, data: *const FfiJoi
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            script_commands::overlay_record_value(e, JOINT_KEY, ffi_joint);
-            script_commands::push_world_command(move |world| {
-                if world.is_alive(e) {
-                    world.add_component(e, ffi_to_joint(ffi_joint));
-                }
-            });
+            script_commands::overlay_record_joint(e, ffi_joint);
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::SetJoint {
+                    entity: e,
+                    data: ffi_joint,
+                },
+            );
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -90,8 +111,7 @@ pub unsafe extern "C" fn acacia_joint_set(entity: FfiEntity, data: *const FfiJoi
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let joint = ffi_to_joint(ffi_joint);
-        world.add_component(e, joint);
+        write_joint(world, e, ffi_joint);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -109,13 +129,34 @@ pub unsafe extern "C" fn acacia_joint_set(entity: FfiEntity, data: *const FfiJoi
 /// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
+    if script_commands::is_deferred() {
+        return match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            script_commands::overlay_record_joint_removed(e);
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::DomainCommand::RemoveJoint { entity: e },
+            );
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        };
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        world.remove_component::<acacia_physics::Joint>(e);
+        remove_joint(world, e);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -336,8 +377,7 @@ mod tests {
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::script_commands::{
-        begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred,
-        exit_deferred, flush_world_commands, take_commands,
+        begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
 
     fn setup_world() -> World {
@@ -350,7 +390,7 @@ mod tests {
         exit_deferred();
         end_script_overlay();
         let _ = take_commands();
-        clear_world_commands();
+        let _ = crate::domain_commands::take_domain_commands();
     }
 
     fn sample_joint(max_limit: f32) -> FfiJoint {
@@ -415,7 +455,7 @@ mod tests {
 
         end_script_overlay();
         exit_deferred();
-        flush_world_commands(&mut world);
+        crate::domain_commands::flush_domain_commands(&mut world);
 
         match world.get_component::<acacia_physics::Joint>(e) {
             Some(acacia_physics::Joint {

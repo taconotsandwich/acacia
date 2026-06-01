@@ -8,6 +8,7 @@ use crate::dispatch::{
     ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn,
     OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn,
     OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn, OnUpdateFn, ScriptDispatcher,
+    SwapEventsFn,
 };
 
 type ManagedBootstrapFn = unsafe extern "C" fn() -> i32;
@@ -134,6 +135,12 @@ impl CoreClrHost {
             &bootstrap_type,
             "NativeSyncFromEcs",
         )?;
+        let swap_events = resolve_callback::<SwapEventsFn>(
+            &self.runtime,
+            assembly,
+            &bootstrap_type,
+            "NativeSwapEvents",
+        )?;
 
         let data_load = resolve_callback::<DataLoadFn>(
             &self.runtime,
@@ -187,6 +194,7 @@ impl CoreClrHost {
                 on_trigger: Some(on_trigger),
                 on_sync_from_ecs: Some(on_sync_from_ecs),
                 on_sync_to_ecs: Some(on_sync_to_ecs),
+                swap_events: Some(swap_events),
             },
             DataDispatcher {
                 load: Some(data_load),
@@ -259,6 +267,8 @@ fn resolve_dispatchers(
         resolve_callback::<OnSyncFromEcsFn>(runtime, engine_dll, bridge_type, "SyncFromEcs")?;
     let on_sync_to_ecs =
         resolve_callback::<OnSyncToEcsFn>(runtime, engine_dll, bridge_type, "SyncToEcs")?;
+    let swap_events =
+        resolve_callback::<SwapEventsFn>(runtime, engine_dll, bridge_type, "SwapEvents")?;
 
     let data_bridge_type = "Acacia.Engine.DataBridge, Acacia.Engine";
 
@@ -281,6 +291,7 @@ fn resolve_dispatchers(
             on_disable: Some(on_disable),
             on_sync_from_ecs: Some(on_sync_from_ecs),
             on_sync_to_ecs: Some(on_sync_to_ecs),
+            swap_events: Some(swap_events),
             ..ScriptDispatcher::new()
         },
         DataDispatcher {

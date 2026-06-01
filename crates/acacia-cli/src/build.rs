@@ -1139,7 +1139,11 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     <TrimmerRootAssembly Include="$(AssemblyName)" />
     <TrimmerRootAssembly Include="Acacia.Engine" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true'">
+  <ItemGroup Condition="'$(AcaciaBrowserWasm)' != 'true' and '$(AcaciaNativeAot)' != 'true'">
+    <!-- Directory.Build.props registers the prebuilt generator for IDE use.
+         Remove it from CoreCLR builds so the ProjectReference analyzer is not
+         loaded alongside the prebuilt DLL. -->
+    <Analyzer Remove="@(Analyzer-&gt;WithMetadataValue('Filename','Acacia.SourceGenerator'))" />
     <ProjectReference Include="{generator_csproj}"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
@@ -2009,11 +2013,11 @@ position = [5.0, 0.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components.MeshRenderer]
+[node.components.MeshRenderer3D]
 mesh = "assets://meshes/character.glb"
 material = "assets://materials/default.material"
 
-[node.components.Rigidbody]
+[node.components.Rigidbody3D]
 mass = 80.0
 use_gravity = true
 

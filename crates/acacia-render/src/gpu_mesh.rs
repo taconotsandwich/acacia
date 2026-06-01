@@ -137,6 +137,24 @@ impl MeshGpuStore {
         removed
     }
 
+    pub fn cleanup_stale_ids(
+        &mut self,
+        live_ids: &std::collections::HashSet<AssetId>,
+        buffers: &mut BufferStore,
+    ) -> usize {
+        let stale: Vec<AssetId> = self
+            .meshes
+            .keys()
+            .copied()
+            .filter(|id| !live_ids.contains(id))
+            .collect();
+        let count = stale.len();
+        for id in stale {
+            self.remove(id, buffers);
+        }
+        count
+    }
+
     pub fn len(&self) -> usize {
         self.meshes.len()
     }
@@ -295,6 +313,23 @@ mod tests {
 
         assert_eq!(removed, 0);
         assert!(store.get(id).is_some());
+    }
+
+    #[test]
+    fn cleanup_stale_ids_keeps_only_live_meshes() {
+        let live = AssetId::new();
+        let stale = AssetId::new();
+        let mut store = MeshGpuStore::new();
+        store.meshes.insert(live, cached_mesh());
+        store.meshes.insert(stale, cached_mesh());
+        let mut buffers = BufferStore::new();
+        let live_ids = std::collections::HashSet::from([live]);
+
+        let removed = store.cleanup_stale_ids(&live_ids, &mut buffers);
+
+        assert_eq!(removed, 1);
+        assert!(store.get(live).is_some());
+        assert!(store.get(stale).is_none());
     }
 
     #[test]

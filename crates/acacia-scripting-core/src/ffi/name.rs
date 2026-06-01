@@ -23,19 +23,26 @@ pub unsafe extern "C" fn acacia_entity_get_name(
         if !world.is_alive(e) {
             return 0;
         }
-        match world.get_component::<acacia_ecs::tags::Name>(e) {
-            Some(name) => {
-                let bytes = name.0.as_bytes();
-                if out_buf.is_null() || (buf_len as usize) < bytes.len() {
-                    return -(bytes.len() as i32);
-                }
-                unsafe {
-                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-                }
-                bytes.len() as i32
-            }
-            None => 0,
+        let pending = if crate::script_commands::is_deferred() {
+            crate::script_commands::overlay_get_name(e)
+        } else {
+            None
+        };
+        let name_str = match pending.as_deref() {
+            Some(name) => name,
+            None => match world.get_component::<acacia_ecs::tags::Name>(e) {
+                Some(name) => name.0.as_str(),
+                None => return 0,
+            },
+        };
+        let bytes = name_str.as_bytes();
+        if out_buf.is_null() || (buf_len as usize) < bytes.len() {
+            return -(bytes.len() as i32);
         }
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
+        }
+        bytes.len() as i32
     })
     .unwrap_or(0)
 }
@@ -66,8 +73,10 @@ pub unsafe extern "C" fn acacia_entity_set_name(
     };
 
     if crate::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        crate::script_commands::overlay_record_name(e, name_str.clone());
         access::enqueue(crate::script_commands::CoreCommand::SetName {
-            entity: acacia_core::Entity::from(entity),
+            entity: e,
             name: name_str,
         });
         return StatusCode::Ok;
@@ -238,5 +247,43 @@ mod tests {
         let len =
             unsafe { acacia_entity_get_name(FfiEntity(1), buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(len, 0);
+    }
+
+    #[test]
+    fn deferred_name_reads_pending_write() {
+        use crate::script_commands::{
+            begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
+        };
+
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let original = b"Original";
+        let status =
+            unsafe { acacia_entity_set_name(entity, original.as_ptr(), original.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let renamed = b"Renamed";
+        let status =
+            unsafe { acacia_entity_set_name(entity, renamed.as_ptr(), renamed.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut buf = [0u8; 32];
+        let len = unsafe { acacia_entity_get_name(entity, buf.as_mut_ptr(), buf.len() as i32) };
+        assert_eq!(&buf[..len as usize], b"Renamed");
+
+        let live = world
+            .get_component::<acacia_ecs::tags::Name>(acacia_core::Entity::from(entity))
+            .unwrap();
+        assert_eq!(live.0, "Original");
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
     }
 }

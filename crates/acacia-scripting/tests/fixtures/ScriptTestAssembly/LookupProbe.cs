@@ -34,7 +34,7 @@ public class LookupProbe : AcaciaScript, IStart
         if (TryGet<LookupTarget>(out var viaComponent) && ReferenceEquals(viaTryGet, viaComponent))
             Flags |= 32;
 
-        if (Node.TryGet<Rigidbody>(out var rigidbody) && rigidbody != null)
+        if (Node.TryGet<Rigidbody3D>(out var rigidbody) && rigidbody != null)
             Flags |= 64;
     }
 }

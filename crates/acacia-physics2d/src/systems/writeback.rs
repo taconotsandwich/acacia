@@ -6,13 +6,13 @@
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::system::param::{Query, Res};
+use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Commands, GlobalTransform2D, LocalTransform2D, World};
 use glam::Vec2;
 
 use crate::components::{BodyType, PrevGlobalTransform2D, Rigidbody2D};
 use crate::conversions::pos_angle_from_pose;
-use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
+use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
 
 type WritebackQuery<'w> = Query<
     'w,
@@ -29,6 +29,7 @@ type WritebackQuery<'w> = Query<
 pub fn physics_writeback_2d(
     mut query: WritebackQuery<'_>,
     worlds: Res<PhysicsWorlds2D>,
+    parent_transforms: Res<PhysicsParentTransformCache2D>,
     mut commands: Commands,
 ) {
     for (entity, rb, transform, global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
@@ -56,19 +57,34 @@ pub fn physics_writeback_2d(
         global_transform.position = world_pos;
         global_transform.rotation = world_angle;
 
-        // Update LocalTransform2D: parent-relative if parent has a rapier body
-        // in the same world, otherwise world == local (root entity).
+        // Update LocalTransform2D: parent-relative whenever the entity has an
+        // ECS parent. Prefer the parent rapier body when available, otherwise
+        // use the transform snapshot captured before writeback.
         if let Some(parent) = maybe_parent {
             if let Some(parent_body) = w
                 .lookup_body(parent.0)
                 .and_then(|h| w.rigid_body_set.get(h))
             {
                 let (parent_pos, parent_rot) = pos_angle_from_pose(parent_body.position());
-                let inv = -parent_rot;
-                let (c, s) = (inv.cos(), inv.sin());
-                let rel = world_pos - parent_pos;
-                transform.position = Vec2::new(c * rel.x - s * rel.y, s * rel.x + c * rel.y);
-                transform.rotation = world_angle - parent_rot;
+                let (local_pos, local_rot) =
+                    local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
+                transform.position = local_pos;
+                transform.rotation = local_rot;
+                write_prev(
+                    &mut commands,
+                    entity,
+                    maybe_prev,
+                    prev_pos,
+                    prev_rot,
+                    prev_scale,
+                );
+                continue;
+            }
+            if let Some(parent_global) = parent_transforms.get(parent.0) {
+                let (local_pos, local_rot) =
+                    local_from_parent_global(parent_global, world_pos, world_angle);
+                transform.position = local_pos;
+                transform.rotation = local_rot;
                 write_prev(
                     &mut commands,
                     entity,
@@ -92,6 +108,42 @@ pub fn physics_writeback_2d(
             prev_scale,
         );
     }
+}
+
+pub fn cache_parent_transforms_2d(
+    globals: Query<(Entity, &'static GlobalTransform2D)>,
+    mut cache: ResMut<PhysicsParentTransformCache2D>,
+) {
+    cache.clear();
+    for (entity, transform) in globals.iter() {
+        cache.insert(entity, *transform);
+    }
+}
+
+fn local_from_parent_pose(
+    parent_pos: Vec2,
+    parent_rot: f32,
+    world_pos: Vec2,
+    world_angle: f32,
+) -> (Vec2, f32) {
+    let inv = -parent_rot;
+    let (c, s) = (inv.cos(), inv.sin());
+    let rel = world_pos - parent_pos;
+    (
+        Vec2::new(c * rel.x - s * rel.y, s * rel.x + c * rel.y),
+        world_angle - parent_rot,
+    )
+}
+
+fn local_from_parent_global(
+    parent: &GlobalTransform2D,
+    world_pos: Vec2,
+    world_angle: f32,
+) -> (Vec2, f32) {
+    (
+        parent.affine().inverse().transform_point2(world_pos),
+        world_angle - parent.rotation,
+    )
 }
 
 fn write_prev(
@@ -175,12 +227,19 @@ fn collect_writeback_data(
             let new_local = if let Some(pe) = parent_entity {
                 if let Some(parent_body) = w.lookup_body(pe).and_then(|h| w.rigid_body_set.get(h)) {
                     let (parent_pos, parent_rot) = pos_angle_from_pose(parent_body.position());
-                    let inv = -parent_rot;
-                    let (c, s) = (inv.cos(), inv.sin());
-                    let rel = world_pos - parent_pos;
+                    let (position, rotation) =
+                        local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
                     LocalTransform2D {
-                        position: Vec2::new(c * rel.x - s * rel.y, s * rel.x + c * rel.y),
-                        rotation: world_angle - parent_rot,
+                        position,
+                        rotation,
+                        scale: prev_gt.scale,
+                    }
+                } else if let Some(parent_global) = world.get_component::<GlobalTransform2D>(pe) {
+                    let (position, rotation) =
+                        local_from_parent_global(parent_global, world_pos, world_angle);
+                    LocalTransform2D {
+                        position,
+                        rotation,
                         scale: prev_gt.scale,
                     }
                 } else {

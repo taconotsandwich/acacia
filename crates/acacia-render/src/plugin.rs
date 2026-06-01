@@ -1,15 +1,19 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-use acacia_ecs::Phase;
+use acacia_core::AssetId;
+use acacia_ecs::{Phase, Query, Res, ResMut};
+use acacia_gpu::BufferStore;
 use acacia_node::NodeComponentRegistry;
 
-use crate::camera::{Camera3D, CameraOverlayStack};
+use crate::camera::{Camera3D, CameraOverlayStack, Projection};
 use crate::camera_serde::register_camera_descriptor;
 use crate::components::{
     particle_system_update, BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer,
     ParticleBillboardMeshStore, ParticleSystem, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
 use crate::decal::Decal;
+use crate::frame_target::FrameTarget;
+use crate::gpu_mesh::MeshGpuStore;
 use crate::graph::RenderGraph;
 use crate::immediate::ImmediateDrawQueue;
 use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
@@ -98,11 +102,65 @@ impl Plugin for RenderGraphPlugin {
             .add_system_to_set(Phase::PreRender, "FrustumCull", frustum_cull_system);
         app.schedule
             .add_system_to_set(Phase::PreRender, "LodSelect", lod_select_system);
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "UpdateCameraAspect",
+            update_camera_aspect_system,
+        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "EvictMeshGpu", evict_unreferenced_meshes);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PropagateTransforms", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "ParticleSystemUpdate", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "SyncMeshAssets", "FrustumCull");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "UpdateCameraAspect", "FrustumCull");
     }
+}
+
+fn update_camera_aspect_system(
+    frame_target: Option<Res<FrameTarget>>,
+    mut cameras: Query<&mut Camera3D>,
+) {
+    let Some(frame_target) = frame_target else {
+        return;
+    };
+    if frame_target.width == 0 || frame_target.height == 0 {
+        return;
+    }
+    for camera in cameras.iter_mut() {
+        if camera.target_texture != 0 {
+            continue;
+        }
+        let aspect_ratio = camera
+            .viewport
+            .aspect(frame_target.width, frame_target.height);
+        if let Projection::Perspective { aspect, .. } = &mut camera.projection {
+            if (*aspect - aspect_ratio).abs() > f32::EPSILON {
+                *aspect = aspect_ratio;
+            }
+        }
+    }
+}
+
+fn evict_unreferenced_meshes(
+    store: Option<ResMut<MeshGpuStore>>,
+    buffers: Option<ResMut<BufferStore>>,
+    meshes: Query<&MeshFilter>,
+) {
+    let (Some(mut store), Some(mut buffers)) = (store, buffers) else {
+        return;
+    };
+    let mut live = std::collections::HashSet::<AssetId>::new();
+    for filter in meshes.iter() {
+        live.insert(filter.mesh.id());
+        for lod_mesh in &filter.lod_meshes {
+            live.insert(lod_mesh.id());
+        }
+    }
+    store.cleanup_stale_ids(&live, &mut buffers);
 }
 
 #[cfg(test)]

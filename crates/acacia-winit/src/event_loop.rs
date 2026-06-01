@@ -7,6 +7,7 @@ use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::Surface;
 use acacia_gpu::{Extent3d, TextureStore};
 use acacia_input::control_path::DeviceId;
+use acacia_input::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
 use acacia_input::plugin::InputResource;
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use acacia_input::types::{ActionValue, ControlBindingKind};
@@ -279,6 +280,41 @@ impl AcaciaApp {
             }
         }
     }
+
+    fn apply_cursor_state(&mut self) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        let window = window.clone();
+
+        let (lock_mode, visible) = {
+            let Some(cursor) = self.app.world.get_resource_mut::<CursorState>() else {
+                return;
+            };
+            if !cursor.dirty {
+                return;
+            }
+            cursor.dirty = false;
+            (cursor.lock_mode, cursor.visible)
+        };
+
+        let grab = match lock_mode {
+            InputCursorLockMode::None => CursorGrabMode::None,
+            InputCursorLockMode::Locked => CursorGrabMode::Locked,
+            InputCursorLockMode::Confined => CursorGrabMode::Confined,
+        };
+        let _ = window.set_cursor_grab(grab);
+        window.set_cursor_visible(visible);
+
+        self.update_window_state(|state| {
+            state.cursor_visible = visible;
+            state.cursor_grab = match lock_mode {
+                InputCursorLockMode::None => CursorLockMode::None,
+                InputCursorLockMode::Locked => CursorLockMode::Locked,
+                InputCursorLockMode::Confined => CursorLockMode::Confined,
+            };
+        });
+    }
 }
 
 impl ApplicationHandler for AcaciaApp {
@@ -454,6 +490,7 @@ impl ApplicationHandler for AcaciaApp {
                 }
 
                 self.process_window_commands(event_loop);
+                self.apply_cursor_state();
 
                 let acquired_frame = if let Some(surface) = self.surface.as_ref() {
                     match surface.acquire() {

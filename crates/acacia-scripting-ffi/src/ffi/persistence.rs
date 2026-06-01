@@ -28,6 +28,23 @@ fn clone_manager(world: &mut World) -> Result<PersistenceManager, StatusCode> {
     ensure_manager(world).map(|manager| manager.clone())
 }
 
+static MANAGER_CACHE: OnceLock<Mutex<Option<PersistenceManager>>> = OnceLock::new();
+
+fn manager_cache() -> &'static Mutex<Option<PersistenceManager>> {
+    MANAGER_CACHE.get_or_init(|| Mutex::new(None))
+}
+
+fn async_manager() -> Option<PersistenceManager> {
+    if let Some(result) = with_world_mut(clone_manager) {
+        let manager = result.ok()?;
+        if let Ok(mut cache) = manager_cache().lock() {
+            *cache = Some(manager.clone());
+        }
+        return Some(manager);
+    }
+    manager_cache().lock().ok()?.clone()
+}
+
 fn map_error(error: PersistenceError) -> StatusCode {
     map_error_ref(&error)
 }
@@ -435,10 +452,12 @@ pub unsafe extern "C" fn acacia_save_write_async(
         Err(_) => return 0,
     };
 
-    let manager = match with_world_mut(clone_manager) {
-        Some(Ok(manager)) => manager,
-        Some(Err(_)) | None => {
-            set_last_error("no world pointer set");
+    let manager = match async_manager() {
+        Some(manager) => manager,
+        None => {
+            set_last_error(
+                "persistence manager unavailable (no cached manager and no world pointer set)",
+            );
             return 0;
         }
     };
@@ -454,10 +473,12 @@ pub unsafe extern "C" fn acacia_save_write_async(
 
 #[no_mangle]
 pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
-    let manager = match with_world_mut(clone_manager) {
-        Some(Ok(manager)) => manager,
-        Some(Err(_)) | None => {
-            set_last_error("no world pointer set");
+    let manager = match async_manager() {
+        Some(manager) => manager,
+        None => {
+            set_last_error(
+                "persistence manager unavailable (no cached manager and no world pointer set)",
+            );
             return 0;
         }
     };
@@ -467,10 +488,12 @@ pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
 
 #[no_mangle]
 pub extern "C" fn acacia_save_list_slots_async() -> u64 {
-    let manager = match with_world_mut(clone_manager) {
-        Some(Ok(manager)) => manager,
-        Some(Err(_)) | None => {
-            set_last_error("no world pointer set");
+    let manager = match async_manager() {
+        Some(manager) => manager,
+        None => {
+            set_last_error(
+                "persistence manager unavailable (no cached manager and no world pointer set)",
+            );
             return 0;
         }
     };
@@ -480,10 +503,12 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
 
 #[no_mangle]
 pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
-    let manager = match with_world_mut(clone_manager) {
-        Some(Ok(manager)) => manager,
-        Some(Err(_)) | None => {
-            set_last_error("no world pointer set");
+    let manager = match async_manager() {
+        Some(manager) => manager,
+        None => {
+            set_last_error(
+                "persistence manager unavailable (no cached manager and no world pointer set)",
+            );
             return 0;
         }
     };
@@ -493,10 +518,12 @@ pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
 
 #[no_mangle]
 pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
-    let manager = match with_world_mut(clone_manager) {
-        Some(Ok(manager)) => manager,
-        Some(Err(_)) | None => {
-            set_last_error("no world pointer set");
+    let manager = match async_manager() {
+        Some(manager) => manager,
+        None => {
+            set_last_error(
+                "persistence manager unavailable (no cached manager and no world pointer set)",
+            );
             return 0;
         }
     };

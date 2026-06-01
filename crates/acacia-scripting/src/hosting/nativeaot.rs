@@ -6,6 +6,7 @@ use crate::dispatch::{
     ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn,
     OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn,
     OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn, OnUpdateFn, ScriptDispatcher,
+    SwapEventsFn,
 };
 
 /// Function pointer type for the NativeAOT managed init entry point.
@@ -29,6 +30,7 @@ pub struct NativeAotRuntime {
     pub on_trigger: OnTriggerFn,
     pub on_sync_from_ecs: OnSyncFromEcsFn,
     pub on_sync_to_ecs: OnSyncToEcsFn,
+    pub swap_events: SwapEventsFn,
     pub data_load: DataLoadFn,
     pub data_evict: DataEvictFn,
     pub data_reload: DataReloadFn,
@@ -183,6 +185,15 @@ impl NativeAotRuntime {
             })?
         };
 
+        let swap_events: SwapEventsFn = unsafe {
+            *library.get(b"managed_swap_events\0").map_err(|e| {
+                ScriptingError::FunctionNotFound {
+                    type_name: "ScriptBridge".to_owned(),
+                    method_name: format!("managed_swap_events: {}", e),
+                }
+            })?
+        };
+
         let data_load: DataLoadFn = unsafe {
             *library
                 .get(b"managed_data_load\0")
@@ -253,6 +264,7 @@ impl NativeAotRuntime {
             on_trigger,
             on_sync_from_ecs,
             on_sync_to_ecs,
+            swap_events,
             data_load,
             data_evict,
             data_reload,
@@ -292,6 +304,7 @@ impl NativeAotRuntime {
                 on_trigger: Some(self.on_trigger),
                 on_sync_from_ecs: Some(self.on_sync_from_ecs),
                 on_sync_to_ecs: Some(self.on_sync_to_ecs),
+                swap_events: Some(self.swap_events),
                 ..ScriptDispatcher::new()
             },
             DataDispatcher {
