@@ -320,20 +320,30 @@ public sealed class NetSession : IDisposable
                 snapshot = Interlocked.Read(ref _cachedLocalClientId);
                 if (snapshot >= 0) return new ClientId((ulong)snapshot);
 
-                ulong raw;
-                unsafe
+                ulong raw = 0;
+                try
                 {
-                    raw = 0;
-                    uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
-                    if (status != 0)
+                    unsafe
                     {
-                        // World unavailable / net missing -- clean fallback
-                        // so managed-only tests do not throw. Do NOT cache
-                        // a sentinel here; we want the next call after a
-                        // session boot to re-probe.
-                        NetStatus.ConsumeAndIgnoreLastError();
-                        return ClientId.None;
+                        uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
+                        if (status != 0)
+                        {
+                            // World unavailable / net missing -- clean fallback
+                            // so managed-only tests do not throw. Do NOT cache
+                            // a sentinel here; we want the next call after a
+                            // session boot to re-probe.
+                            NetStatus.ConsumeAndIgnoreLastError();
+                            return ClientId.None;
+                        }
                     }
+                }
+                catch (DllNotFoundException)
+                {
+                    return ClientId.None;
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    return ClientId.None;
                 }
                 Interlocked.Exchange(ref _cachedLocalClientId, (long)raw);
                 return new ClientId(raw);

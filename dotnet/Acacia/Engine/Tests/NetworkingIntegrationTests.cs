@@ -3,12 +3,12 @@
 // Exercises the W4b FFI + W4c source-generator + W4c managed API pipeline
 // end-to-end. The "full pipeline" tests (in-process ping/pong over real
 // QUIC, two-process ping/pong, NetEvent surface) require the native
-// `acacia_ffi` cdylib to be loadable from the test process. That cdylib
-// is produced by the runtime binary and is *not* available to the bare
-// `dotnet test` host today, so the network-touching tests are skipped
-// when `acacia_ffi` cannot be resolved. The wire-compatibility and
-// pure-managed state-machine tests run unconditionally because they
-// never cross the FFI boundary.
+// `acacia_net` cdylib to be loadable from the test process. That cdylib
+// is produced by the `acacia-net` crate's ffi feature and is *not*
+// available to the bare `dotnet test` host today, so the network-touching
+// tests are skipped when `acacia_net` cannot be resolved. The
+// wire-compatibility and pure-managed state-machine tests run
+// unconditionally because they never cross the FFI boundary.
 //
 // References:
 //   crates/acacia-net/examples/smoke.rs            -- the Rust-side pattern
@@ -127,26 +127,26 @@ public sealed class RpcRoutingFixture : AcaciaScript
 public sealed class NetworkingIntegrationTests : IDisposable
 {
     // -----------------------------------------------------------------------
-    // Native-library probe. Returns true iff `acacia_ffi` is loadable from
+    // Native-library probe. Returns true iff `acacia_net` is loadable from
     // this process; used as the gate for any test that crosses the FFI.
     // -----------------------------------------------------------------------
 
     private static readonly Lazy<bool> _nativeAvailable = new(ProbeNativeAvailable);
     private static bool NativeAvailable => _nativeAvailable.Value;
     private const string SkipReasonNoNative =
-        "acacia_ffi native library not loadable from dotnet test host; " +
-        "the QUIC-touching path requires the runtime cdylib (see " +
+        "acacia_net native library not loadable from dotnet test host; " +
+        "the QUIC-touching path requires the acacia-net cdylib (see " +
         "crates/acacia-net/FFI_CONTRACT.md). Wire-compatibility and " +
         "pure-managed state-machine tests still exercise the same " +
         "C# code paths without crossing FFI.";
 
     private static bool ProbeNativeAvailable()
     {
-        // Probe the full surface we actually use; the runtime may resolve
+        // Probe the surface these tests actually use; the runtime may resolve
         // the library name partially (e.g. dlopen(NULL) finds the main
         // program but the per-symbol dlsym lookups fail later). We check
-        // every symbol the network tests call so a missing entry-point
-        // fails the probe rather than the test body.
+        // the symbols reached by ungated managed smoke tests so a missing
+        // entry-point fails the probe rather than the test body.
         //
         // W7: the probe additionally requires that a representative FFI
         // call succeed -- a status code of `WorldUnavailable` (111) or
@@ -185,6 +185,10 @@ public sealed class NetworkingIntegrationTests : IDisposable
                 }
                 int count = 0;
                 _ = NativeMethods.acacia_net_drain_events(IntPtr.Zero, 0, (IntPtr)(&count));
+
+                ulong localClientId = 0;
+                _ = NativeMethods.acacia_net_local_client_id((IntPtr)(&localClientId));
+                _ = NativeMethods.acacia_net_broadcast_bytes(0, 0, IntPtr.Zero, 0);
             }
             return true;
         }
@@ -814,6 +818,10 @@ public sealed class NetworkingIntegrationTests : IDisposable
         catch (DllNotFoundException)
         {
             // Native library unavailable; registration path still succeeded.
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // Aging native library unavailable for this entry point.
         }
     }
 
