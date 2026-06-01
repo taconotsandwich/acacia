@@ -108,6 +108,26 @@ public class NativeComponentCacheTests
     }
 
     [Fact]
+    public void AudioSource3DAndAudioSource2D_AreSeparateCachedWrappers()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+
+        var source3D = Assert.IsType<AudioSource3D>(NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.AudioSource3D,
+            () => new AudioSource3D(new EntityRef(entity))));
+        var source2D = Assert.IsType<AudioSource2D>(NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.AudioSource2D,
+            () => new AudioSource2D(new EntityRef(entity))));
+
+        Assert.NotSame(source3D, source2D);
+        Assert.Same(Transform3D.For(entity), source3D.Transform3D);
+        Assert.Same(Transform2D.For(entity), source2D.Transform2D);
+    }
+
+    [Fact]
     public void NativeComponentConstructors_ShareCachedTransform()
     {
         NativeComponentCache.ClearForTests();

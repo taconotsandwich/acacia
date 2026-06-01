@@ -54,7 +54,25 @@ public static class Audio
     /// <summary>Play a loaded 2D spatial sound at a world position.</summary>
     public static AudioVoice PlayAt2D(AudioAsset sound, Vector2 position, in AudioPlayOptions options = default)
     {
-        return PlayAt3D(sound, new Vector3(position.X, position.Y, 0f), options);
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+
+        unsafe
+        {
+            FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
+            uint voiceId;
+            var ffiPosition = new Vec2 { X = position.X, Y = position.Y };
+
+            StatusCode status = NativeMethods.acacia_audio_play_at_2d(
+                sound.Handle,
+                ffiPosition,
+                (IntPtr)(&ffiOptions),
+                (IntPtr)(&voiceId));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 2D failed", status));
+
+            return new AudioVoice(voiceId);
+        }
     }
 
     /// <summary>Play a loaded spatial sound attached to a 3D audio source.</summary>

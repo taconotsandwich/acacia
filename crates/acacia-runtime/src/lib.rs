@@ -211,6 +211,7 @@ fn retain_managed_pinvoke_exports() {
 
     retain!(acacia_scripting::ffi::audio::acacia_audio_play);
     retain!(acacia_scripting::ffi::audio::acacia_audio_play_at);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_play_at_2d);
     retain!(acacia_scripting::ffi::audio::acacia_audio_get_paused);
     retain!(acacia_scripting::ffi::audio::acacia_audio_set_paused);
     retain!(acacia_scripting::ffi::audio::acacia_audio_get_master_volume);
@@ -277,8 +278,8 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_set_blend_shape_weight_index);
     retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_weight_index);
 
-    // 2D sprite renderer + component probe FFI — without these, C#
-    // `SpriteRenderer.Sprite = ...`, `SpriteRenderer.FlipX/FlipY = ...`,
+    // 2D sprite renderer + component probe FFI: without these, C#
+    // `SpriteRenderer2D.Sprite = ...`, `SpriteRenderer2D.FlipX/FlipY = ...`,
     // and `Component.Get<T>()` throw `EntryPointNotFoundException` because
     // the linker strips the unreferenced symbols out of the shipped binary.
     // Same class of fix as the UI/node-group/input retentions above.

@@ -11,6 +11,9 @@ internal static partial class NativeMethods
     internal static extern StatusCode acacia_audio_play_at(ulong asset_handle, Vec3 position, IntPtr options, IntPtr out_voice_id);
 
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_audio_play_at_2d(ulong asset_handle, Vec2 position, IntPtr options, IntPtr out_voice_id);
+
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_audio_source3d_add(Entity entity);
 
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

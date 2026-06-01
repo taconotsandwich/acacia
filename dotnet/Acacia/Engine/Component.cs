@@ -21,11 +21,14 @@ public abstract class Component
     /// <summary>Whether the owning node still exists.</summary>
     public bool IsAlive => Entity.IsAlive;
 
-    /// <summary>Try to get a component or script of the given type on this node.</summary>
+    /// <summary>
+    /// Try to get a component or script of the given type on this node.
+    /// ECS-backed components return stable wrappers keyed by entity generation and exact component kind.
+    /// </summary>
     public bool TryGet<T>(out T? component) where T : Component =>
         Node.TryGet(out component);
 
-    /// <summary>Get a component or script of the given type on this node, or <c>null</c>.</summary>
+    /// <summary>Get a component or script of the given type on this node, or <c>null</c> when the exact component is absent.</summary>
     public T? Get<T>() where T : Component =>
         TryGet<T>(out var component) ? component : null;
 

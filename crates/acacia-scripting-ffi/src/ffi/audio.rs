@@ -14,7 +14,7 @@ use acacia_scripting_core::ffi::access::{
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::{FfiEntity, FfiVec3};
+use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3};
 use glam::Vec3;
 
 use crate::ffi::asset::loaded_asset;
@@ -473,6 +473,39 @@ pub unsafe extern "C" fn acacia_audio_play(
     }
 }
 
+fn play_spatial_audio_at(
+    asset_handle: u64,
+    position: Vec3,
+    options: *const FfiAudioPlayOptions,
+    out_voice_id: *mut u32,
+) -> StatusCode {
+    if out_voice_id.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let clip = match resolve_audio_clip_handle(asset_handle) {
+        Ok(clip) => clip,
+        Err(status) => return status,
+    };
+
+    match with_world_mut(|world| {
+        let resolved = unsafe { resolve_play_options(options, None, true) };
+        match play_resolved_voice(world, clip, resolved, Some(position), None) {
+            Ok(voice_id) => {
+                unsafe { *out_voice_id = voice_id.0 };
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 /// Play a spatial audio asset at a world position and return a voice id.
 ///
 /// # Safety
@@ -487,32 +520,26 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     options: *const FfiAudioPlayOptions,
     out_voice_id: *mut u32,
 ) -> StatusCode {
-    if out_voice_id.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let clip = match resolve_audio_clip_handle(asset_handle) {
-        Ok(clip) => clip,
-        Err(status) => return status,
-    };
-
     let pos = Vec3::new(position.x, position.y, position.z);
-    match with_world_mut(|world| {
-        let resolved = unsafe { resolve_play_options(options, None, true) };
-        match play_resolved_voice(world, clip, resolved, Some(pos), None) {
-            Ok(voice_id) => {
-                unsafe { *out_voice_id = voice_id.0 };
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    play_spatial_audio_at(asset_handle, pos, options, out_voice_id)
+}
+
+/// Play a 2D spatial audio asset at a world position and return a voice id.
+///
+/// # Safety
+///
+/// `asset_handle` must be a loaded AudioClipAsset handle.
+/// `options` may be null or point to `FfiAudioPlayOptions`.
+/// `out_voice_id` must point to a writable `u32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_audio_play_at_2d(
+    asset_handle: u64,
+    position: FfiVec2,
+    options: *const FfiAudioPlayOptions,
+    out_voice_id: *mut u32,
+) -> StatusCode {
+    let pos = Vec3::new(position.x, position.y, 0.0);
+    play_spatial_audio_at(asset_handle, pos, options, out_voice_id)
 }
 
 /// Get the master volume (0.0 to 1.0).
@@ -1042,6 +1069,27 @@ mod tests {
                 ..
             } => assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0)),
             other => panic!("expected spatial PlayVoice, got {other:?}"),
+        }
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn play_at_2d_sends_spatial_command_on_xy_plane() {
+        let (mut world, rx) = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let handle = make_audio_handle();
+        let pos = FfiVec2 { x: -4.0, y: 5.5 };
+        let mut voice_id: u32 = 0;
+        let status =
+            unsafe { acacia_audio_play_at_2d(handle, pos, std::ptr::null(), &mut voice_id) };
+        assert_eq!(status, StatusCode::Ok);
+        let command = rx.try_recv().unwrap();
+        match command {
+            AudioCommand::PlayVoice {
+                spatial: Some(spatial),
+                ..
+            } => assert_eq!(spatial.position, Vec3::new(-4.0, 5.5, 0.0)),
+            other => panic!("expected 2D spatial PlayVoice, got {other:?}"),
         }
         clear_world_ptr();
     }

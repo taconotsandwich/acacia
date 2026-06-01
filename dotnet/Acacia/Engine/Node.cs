@@ -303,7 +303,10 @@ public sealed class Node : IEquatable<Node>
             throw new InvalidOperationException(NativeErrors.Describe("Node destroy failed", status));
     }
 
-    /// <summary>Try to get a component or script attached to this node.</summary>
+    /// <summary>
+    /// Try to get a component or script attached to this node.
+    /// ECS-backed components return stable wrappers keyed by entity generation and exact component kind.
+    /// </summary>
     public bool TryGet<T>(out T? component) where T : Component
     {
         if (!IsAlive)
@@ -315,7 +318,7 @@ public sealed class Node : IEquatable<Node>
         return ComponentRegistry.TryGet(Inner, out component);
     }
 
-    /// <summary>Get a component or script attached to this node, or null if absent.</summary>
+    /// <summary>Get a component or script attached to this node, or <c>null</c> when the exact component is absent.</summary>
     public T? Get<T>() where T : Component =>
         TryGet<T>(out var component) ? component : null;
 
