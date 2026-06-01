@@ -35,7 +35,7 @@ pub use fbx_importer::FbxImporter;
 pub use gltf_importer::GltfImporter;
 pub use image_importer::ImageImporter;
 pub use node_importer::{NodeImporter, NODE_IMPORTER_VERSION};
-pub use pipeline::{ImportOptions, ImportOutcome, ImportPipeline};
+pub use pipeline::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
 pub use registry::{ImporterDescriptor, ImporterRegistry};
 pub use shader_importer::ShaderImporter;
 pub use sprite_anim_importer::SpriteAnimImporter;

@@ -14,7 +14,7 @@ use acacia_core::AssetId;
 /// siblings that do not exist yet). The pipeline still includes their absence
 /// implicitly because the source bytes change every time a meaningful sibling
 /// is created.
-fn compute_input_fingerprint(
+pub fn compute_input_fingerprint(
     source_path: &Path,
     input_files: &[PathBuf],
     importer_version: &str,

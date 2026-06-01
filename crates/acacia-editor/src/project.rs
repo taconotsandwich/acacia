@@ -2,12 +2,11 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use acacia_asset::{
-    hash_file,
     registry::{AssetRegistry, RegistryEntry},
-    AssetKey, ImportManifest,
+    AssetKey, ImportManifest, PlatformProfile,
 };
 use acacia_core::AssetId;
-use acacia_import::{ImportOptions, ImportOutcome, ImporterRegistry};
+use acacia_import::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImporterRegistry};
 use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
@@ -691,7 +690,14 @@ pub fn create_project_into_state(
         .unwrap_or("acacia-project");
 
     let engine_paths = resolve_engine_paths();
-    scaffold::create_project(&project_dir, name, false, engine_paths.as_ref())?;
+    scaffold::create_project(
+        &project_dir,
+        name,
+        scaffold::ScaffoldOptions {
+            engine_paths: engine_paths.as_ref(),
+            ..Default::default()
+        },
+    )?;
     open_project_into_state(state, project_dir)
 }
 
@@ -864,12 +870,26 @@ fn asset_lifecycle_state(
         return Ok(AssetLifecycleState::SourceMissing);
     };
 
-    let Some(manifest_entry) = import_manifest.get(entry.id) else {
+    let active_profile = PlatformProfile::default();
+    let Some(manifest_entry) = import_manifest.get_for_profile(entry.id, &active_profile.name)
+    else {
         return Ok(AssetLifecycleState::Registered);
     };
 
-    let current_hash = hash_file(&source_file)?;
-    if current_hash == manifest_entry.source_hash {
+    let importers = ImporterRegistry::with_profile(active_profile.clone());
+    if !importers.has_importer_for_file(&source_file) {
+        return Ok(AssetLifecycleState::Imported);
+    }
+
+    let importer = importers.get_for_file(&source_file);
+    let input_files = importer.input_files_for(&source_file, project_dir);
+    let current_fingerprint = compute_input_fingerprint(
+        &source_file,
+        &input_files,
+        importer.version(),
+        &active_profile,
+    )?;
+    if current_fingerprint == manifest_entry.input_fingerprint {
         Ok(AssetLifecycleState::Imported)
     } else {
         Ok(AssetLifecycleState::ImportStale)
@@ -1545,6 +1565,20 @@ mod tests {
     use acacia_node::{NodeHeader, NodeSettings};
     use uuid::Uuid;
 
+    fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> String {
+        let active_profile = PlatformProfile::default();
+        let importers = ImporterRegistry::with_profile(active_profile.clone());
+        let importer = importers.get_for_file(source_file);
+        let input_files = importer.input_files_for(source_file, project_dir);
+        compute_input_fingerprint(
+            source_file,
+            &input_files,
+            importer.version(),
+            &active_profile,
+        )
+        .unwrap()
+    }
+
     #[test]
     fn open_created_project_populates_scene_and_assets() {
         let temp = tempfile::tempdir().unwrap();
@@ -1567,7 +1601,12 @@ mod tests {
     fn open_accepts_manifest_path() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        scaffold::create_project(
+            &project_dir,
+            "sample-project",
+            scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         let mut state = EditorState::default();
 
         let info = open_project_into_state(&mut state, project_dir.join("acacia.toml")).unwrap();
@@ -1580,7 +1619,12 @@ mod tests {
     fn open_rejects_startup_scene_outside_project() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        scaffold::create_project(
+            &project_dir,
+            "sample-project",
+            scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         std::fs::write(
             project_dir.join("acacia.toml"),
             r#"[project]
@@ -1606,7 +1650,12 @@ startup_scene = "../outside.acacia"
     fn open_rejects_startup_scene_symlink_outside_project() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        scaffold::create_project(
+            &project_dir,
+            "sample-project",
+            scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         let outside_scene = temp.path().join("outside.acacia");
         std::fs::write(&outside_scene, "outside").unwrap();
         std::os::unix::fs::symlink(
@@ -1892,11 +1941,11 @@ startup_scene = "assets/scenes/outside-link.acacia"
 
         create_project_into_state(&mut state, &project_dir).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
-        let asset_path = project_dir.join("assets/custom/player.prefab");
+        let asset_path = project_dir.join("assets/custom/player.txt");
         std::fs::write(&asset_path, "prefab-v1").unwrap();
-        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.txt").unwrap();
 
-        let registered = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+        let registered = get_project_asset_by_path(&state, "assets/custom/player.txt")
             .unwrap()
             .unwrap();
         assert_eq!(registered.lifecycle_state, AssetLifecycleState::Registered);
@@ -1907,7 +1956,8 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let mut manifest = ImportManifest::new();
         manifest.update(ManifestEntry {
             asset_id: registered.id.parse().unwrap(),
-            source_hash: hash_file(&asset_path).unwrap(),
+            profile_name: "desktop".to_string(),
+            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
             output_hash: "cached-prefab-v1".to_string(),
             dependencies: Vec::new(),
         });
@@ -1919,21 +1969,21 @@ startup_scene = "assets/scenes/outside-link.acacia"
         .unwrap();
 
         refresh_project_assets(&mut state).unwrap();
-        let imported = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+        let imported = get_project_asset_by_path(&state, "assets/custom/player.txt")
             .unwrap()
             .unwrap();
         assert_eq!(imported.lifecycle_state, AssetLifecycleState::Imported);
 
         std::fs::write(&asset_path, "prefab-v2").unwrap();
         refresh_project_assets(&mut state).unwrap();
-        let stale = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+        let stale = get_project_asset_by_path(&state, "assets/custom/player.txt")
             .unwrap()
             .unwrap();
         assert_eq!(stale.lifecycle_state, AssetLifecycleState::ImportStale);
 
         std::fs::remove_file(asset_path).unwrap();
         refresh_project_assets(&mut state).unwrap();
-        let missing = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+        let missing = get_project_asset_by_path(&state, "assets/custom/player.txt")
             .unwrap()
             .unwrap();
         assert_eq!(missing.lifecycle_state, AssetLifecycleState::SourceMissing);
@@ -1947,24 +1997,26 @@ startup_scene = "assets/scenes/outside-link.acacia"
 
         create_project_into_state(&mut state, &project_dir).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
-        let asset_path = project_dir.join("assets/custom/player.prefab");
+        let asset_path = project_dir.join("assets/custom/player.txt");
         std::fs::write(&asset_path, "prefab-v1").unwrap();
-        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
-        let registered = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+        register_project_asset(&mut state, "assets/custom/player.txt").unwrap();
+        let registered = get_project_asset_by_path(&state, "assets/custom/player.txt")
             .unwrap()
             .unwrap();
 
         let mut legacy_manifest = ImportManifest::new();
         legacy_manifest.update(ManifestEntry {
             asset_id: registered.id.parse().unwrap(),
-            source_hash: "stale-hash".to_string(),
+            profile_name: "desktop".to_string(),
+            input_fingerprint: "stale-fingerprint".to_string(),
             output_hash: "legacy-output".to_string(),
             dependencies: Vec::new(),
         });
         let mut imports_manifest = ImportManifest::new();
         imports_manifest.update(ManifestEntry {
             asset_id: registered.id.parse().unwrap(),
-            source_hash: hash_file(&asset_path).unwrap(),
+            profile_name: "desktop".to_string(),
+            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
             output_hash: "new-output".to_string(),
             dependencies: Vec::new(),
         });
@@ -1981,7 +2033,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         .unwrap();
 
         refresh_project_assets(&mut state).unwrap();
-        let asset = get_project_asset_by_path(&state, "assets/custom/player.prefab")
+        let asset = get_project_asset_by_path(&state, "assets/custom/player.txt")
             .unwrap()
             .unwrap();
 
@@ -2042,7 +2094,8 @@ startup_scene = "assets/scenes/outside-link.acacia"
         for asset_id in [primary_id, subasset_id] {
             manifest.update(ManifestEntry {
                 asset_id,
-                source_hash: "stale-hash".to_string(),
+                profile_name: "desktop".to_string(),
+                input_fingerprint: "stale-fingerprint".to_string(),
                 output_hash: "old-output".to_string(),
                 dependencies: Vec::new(),
             });
@@ -2133,7 +2186,12 @@ startup_scene = "assets/scenes/outside-link.acacia"
     fn project_open_ignores_malformed_import_manifest_cache() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        scaffold::create_project(&project_dir, "sample-project", false, None).unwrap();
+        scaffold::create_project(
+            &project_dir,
+            "sample-project",
+            scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         std::fs::write(
             project_dir.join(".acacia-cache/import.manifest"),
             "not = [toml",

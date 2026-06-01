@@ -234,7 +234,9 @@ pub fn read_texture_rgba8(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("device poll");
     receiver
         .recv()
         .expect("readback channel disconnected")

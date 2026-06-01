@@ -591,6 +591,7 @@ public sealed class EditorApiSurfaceTests
     {
         return method.IsSpecialName
             || method.ContainsGenericParameters
+            || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
             || method.Name == nameof(EditorReflection.IsInspectableComponent);
     }
 

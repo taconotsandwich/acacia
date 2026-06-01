@@ -532,7 +532,12 @@ mod tests {
     fn validate_recent_project_reports_manifest_status() {
         let temp = tempfile::tempdir().unwrap();
         let valid_project = temp.path().join("valid");
-        acacia_project::scaffold::create_project(&valid_project, "valid", false, None).unwrap();
+        acacia_project::scaffold::create_project(
+            &valid_project,
+            "valid",
+            acacia_project::scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         let manifest_missing = temp.path().join("manifest-missing");
         std::fs::create_dir(&manifest_missing).unwrap();
         let invalid_manifest = temp.path().join("invalid");
@@ -561,7 +566,12 @@ mod tests {
     fn prune_unavailable_recent_projects_removes_broken_entries() {
         let temp = tempfile::tempdir().unwrap();
         let valid_project = temp.path().join("valid");
-        acacia_project::scaffold::create_project(&valid_project, "valid", false, None).unwrap();
+        acacia_project::scaffold::create_project(
+            &valid_project,
+            "valid",
+            acacia_project::scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         let broken_project = temp.path().join("broken");
         std::fs::create_dir(&broken_project).unwrap();
         let recents = temp.path().join("recents.toml");
@@ -596,7 +606,12 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let project = temp.path().join("project");
         let recents = temp.path().join("recents.toml");
-        acacia_project::scaffold::create_project(&project, "project", false, None).unwrap();
+        acacia_project::scaffold::create_project(
+            &project,
+            "project",
+            acacia_project::scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         let service = LauncherService::with_recents_path(&recents);
 
         let result = service.open_project(project.join("acacia.toml")).unwrap();
@@ -616,8 +631,12 @@ mod tests {
         let created_project = temp.path().join("created");
         let existing_project = temp.path().join("existing");
         let recents = temp.path().join("recents.toml");
-        acacia_project::scaffold::create_project(&existing_project, "existing", false, None)
-            .unwrap();
+        acacia_project::scaffold::create_project(
+            &existing_project,
+            "existing",
+            acacia_project::scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         let service = LauncherService::with_recents_path(&recents);
 
         let created = service.create_project(&created_project).unwrap();
@@ -638,8 +657,18 @@ mod tests {
         let valid_project = temp.path().join("valid");
         let removed_project = temp.path().join("removed");
         let recents = temp.path().join("recents.toml");
-        acacia_project::scaffold::create_project(&valid_project, "valid", false, None).unwrap();
-        acacia_project::scaffold::create_project(&removed_project, "removed", false, None).unwrap();
+        acacia_project::scaffold::create_project(
+            &valid_project,
+            "valid",
+            acacia_project::scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
+        acacia_project::scaffold::create_project(
+            &removed_project,
+            "removed",
+            acacia_project::scaffold::ScaffoldOptions::default(),
+        )
+        .unwrap();
         let service = LauncherService::with_recents_path(&recents);
         service.register_existing_project(&valid_project).unwrap();
         service.register_existing_project(&removed_project).unwrap();

@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldType};
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData};
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, TransformData};
 use uuid::Uuid;
 
 const MAX_NODE_NAME_LEN: usize = 256;
@@ -230,6 +230,7 @@ pub struct SceneNode {
     pub position: [f32; 3],
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
+    pub transform_2d: Option<Transform2DData>,
     pub components: toml::Table,
     pub scripts: toml::Table,
     pub instance: Option<String>,
@@ -248,6 +249,7 @@ impl SceneNode {
             position: [0.0, 0.0, 0.0],
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0, 1.0, 1.0],
+            transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
             instance: None,
@@ -268,6 +270,7 @@ impl SceneNode {
             position: node.transform.position,
             rotation: node.transform.rotation,
             scale: node.transform.scale,
+            transform_2d: node.transform_2d,
             components: node.components,
             scripts: node.scripts,
             instance: node.instance,
@@ -333,6 +336,7 @@ impl SceneNode {
                 rotation: self.rotation,
                 scale: self.scale,
             },
+            transform_2d: self.transform_2d.clone(),
             components: self.components.clone(),
             scripts: self.scripts.clone(),
             instance: self.instance.clone(),

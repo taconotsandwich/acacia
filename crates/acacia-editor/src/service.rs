@@ -1487,6 +1487,7 @@ mod tests {
         );
         assert!(project_dir
             .join(".acacia-cache/imports")
+            .join("desktop")
             .join(format!("{}.bin", asset.id))
             .exists());
 
