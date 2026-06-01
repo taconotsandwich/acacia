@@ -27,6 +27,12 @@ pub enum EditorAction {
 
     /// List Rust-backed headless editor host routes.
     Routes,
+
+    /// Describe one route, or every route when no API is supplied.
+    Describe {
+        /// Editor API route to describe.
+        api: Option<String>,
+    },
 }
 
 pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
@@ -60,6 +66,14 @@ pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), Cl
                 .collect::<Vec<_>>();
             print_json(Value::Array(routes))?;
             return Ok(());
+        }
+        EditorAction::Describe { api } => {
+            let request = match api {
+                Some(api) => EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
+                    .with_argument("route", api.into()),
+                None => EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoutes"),
+            };
+            host.dispatch(request)
         }
     };
 

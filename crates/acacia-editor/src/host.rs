@@ -22,6 +22,8 @@ use crate::{
 
 const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Headless.Snapshot",
+    "Acacia.Editor.Headless.DescribeRoute",
+    "Acacia.Editor.Headless.DescribeRoutes",
     "Acacia.Editor.EditorApplication.Session",
     "Acacia.Editor.EditorApplication.PlayModeState",
     "Acacia.Editor.EditorApplication.EnterPlayMode",
@@ -365,6 +367,15 @@ impl EditorHost {
         match request.api.as_str() {
             "Acacia.Editor.Headless.Snapshot" => {
                 EditorHostResponse::success(Some(snapshot_value(&self.service.snapshot())))
+            }
+            "Acacia.Editor.Headless.DescribeRoute" => self.describe_route_route(&request),
+            "Acacia.Editor.Headless.DescribeRoutes" => {
+                EditorHostResponse::success(Some(EditorHostValue::List(
+                    SUPPORTED_ROUTES
+                        .iter()
+                        .filter_map(|route| route_descriptor_value(route))
+                        .collect(),
+                )))
             }
             "Acacia.Editor.EditorApplication.Session" => EditorHostResponse::success(Some(
                 session_value(&self.service.snapshot(), &self.play_mode_state),
@@ -792,6 +803,20 @@ impl EditorHost {
         match self.launcher.remove_recent_project(&path) {
             Ok(_) => EditorHostResponse::success(None),
             Err(err) => launcher_error_response("Remove recent project failed", err),
+        }
+    }
+
+    fn describe_route_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        let route = match string_arg(request, "route") {
+            Ok(route) => route,
+            Err(response) => return response,
+        };
+        match route_descriptor_value(&route) {
+            Some(descriptor) => EditorHostResponse::success(Some(descriptor)),
+            None => EditorHostResponse::error(
+                EditorHostErrorKind::MissingRoute,
+                format!("The editor host has no route descriptor for '{route}'."),
+            ),
         }
     }
 
@@ -3557,6 +3582,1030 @@ fn asset_folder_path_allow_root(
         .join(folder))
 }
 
+fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
+    let descriptor = match route {
+        "Acacia.Editor.Headless.Snapshot" => route_descriptor(
+            route,
+            "query",
+            "Return one compact editor state snapshot for agent synchronization.",
+            Vec::new(),
+            "object HeadlessSnapshot",
+            vec!["Use this after mutating commands to re-sync project, scene, asset, selection, console, dirty, and undo state."],
+        ),
+        "Acacia.Editor.Headless.DescribeRoute" => route_descriptor(
+            route,
+            "query",
+            "Describe one headless editor route, including argument schema and return shape.",
+            vec![route_arg("route", "string", true, "Route API id to describe.")],
+            "object RouteDescriptor",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Headless.DescribeRoutes" => route_descriptor(
+            route,
+            "query",
+            "Return descriptors for every Rust-backed headless editor route.",
+            Vec::new(),
+            "list<RouteDescriptor>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.Session" => route_descriptor(
+            route,
+            "query",
+            "Return the current editor session/project summary.",
+            Vec::new(),
+            "object { projectPath, projectName, engineVersion, isDirty, playModeState }",
+            Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.PlayModeState" => route_descriptor(
+            route,
+            "query",
+            "Return the current play mode state.",
+            Vec::new(),
+            "string: Edit | Playing | Paused",
+            Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.EnterPlayMode" => route_descriptor(
+            route,
+            "command",
+            "Enter play mode for the editor session.",
+            Vec::new(),
+            "command result",
+            vec!["Current backend implementation tracks state only; it does not launch a full runtime event loop."],
+        ),
+        "Acacia.Editor.EditorApplication.PausePlayMode" => route_descriptor(
+            route,
+            "command",
+            "Pause play mode.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.StepFrame" => route_descriptor(
+            route,
+            "command",
+            "Step one editor frame, entering paused state from edit mode if needed.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.ExitPlayMode" => route_descriptor(
+            route,
+            "command",
+            "Exit play mode and return to edit state.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.SaveCurrentScene"
+        | "Acacia.Editor.EditorApplication.SaveAll"
+        | "Acacia.Editor.Scene.SceneDocument.Save" => route_descriptor(
+            route,
+            "command",
+            "Save the current project scene document.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.RepaintAll" => route_descriptor(
+            route,
+            "command",
+            "Record a repaint request.",
+            Vec::new(),
+            "no-op command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Launcher.Launcher.RecentProjects" => route_descriptor(
+            route,
+            "query",
+            "List recent projects known to the launcher service.",
+            Vec::new(),
+            "list<LauncherProjectInfo>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Launcher.Launcher.Settings" => route_descriptor(
+            route,
+            "query",
+            "Return launcher defaults such as project directory and theme.",
+            Vec::new(),
+            "object LauncherSettings",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Launcher.Launcher.ValidateProjectPath" => route_descriptor(
+            route,
+            "query",
+            "Validate whether a filesystem path points at an Acacia project.",
+            vec![route_arg("path", "string", true, "Project directory path.")],
+            "object LauncherProjectStatus",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Launcher.Launcher.OpenProject" => route_descriptor(
+            route,
+            "command",
+            "Open a project in this headless editor host.",
+            vec![route_arg("path", "string", true, "Project directory path.")],
+            "object LauncherProjectInfo | null",
+            vec!["The CLI --project option runs this route before the requested editor action."],
+        ),
+        "Acacia.Editor.Launcher.Launcher.CreateProject" => route_descriptor(
+            route,
+            "command+value",
+            "Create a project and open it in this headless editor host.",
+            vec![
+                route_arg(
+                    "path",
+                    "string",
+                    false,
+                    "Full project directory path. Alternative to options.",
+                ),
+                route_arg(
+                    "options",
+                    "object { name: string, location: string }",
+                    false,
+                    "Project name and parent directory. Alternative to path.",
+                ),
+            ],
+            "object LauncherProjectResult",
+            vec!["Either path or options is required."],
+        ),
+        "Acacia.Editor.Launcher.Launcher.RegisterExistingProject" => route_descriptor(
+            route,
+            "command+value",
+            "Add an existing project to the launcher recents list.",
+            vec![route_arg("path", "string", true, "Project directory path.")],
+            "object LauncherProjectInfo | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Launcher.Launcher.RemoveRecentProject" => route_descriptor(
+            route,
+            "command",
+            "Remove a project path from launcher recents.",
+            vec![route_arg("path", "string", true, "Project directory path.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.Import" => route_descriptor(
+            route,
+            "command+value",
+            "Import one project asset and refresh editor asset state.",
+            vec![
+                route_arg(
+                    "path",
+                    "string",
+                    true,
+                    "Project-relative asset path, with or without assets/ prefix.",
+                ),
+                route_arg("force", "bool", false, "Force import even if cache is fresh."),
+                route_arg(
+                    "importerId",
+                    "string",
+                    false,
+                    "Specific importer id from AssetImporterRegistry.GetImporters.",
+                ),
+            ],
+            "string AssetId | null",
+            vec!["Returns the imported asset id when import succeeds and the asset can be resolved by path."],
+        ),
+        "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => route_descriptor(
+            route,
+            "query",
+            "List built-in asset importers and supported extensions.",
+            Vec::new(),
+            "list<AssetImporterDescriptor>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.ManagedAssetImporter.Commit" => route_descriptor(
+            route,
+            "command+value",
+            "Register outputs produced by a managed importer.",
+            vec![route_arg(
+                "outputs",
+                "list<object { asset: string AssetId, path: string, typeName: string }>",
+                true,
+                "Imported asset outputs to atomically register.",
+            )],
+            "string AssetId of first output",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.Refresh" => route_descriptor(
+            route,
+            "command",
+            "Refresh asset registry state from disk.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetFolders" => route_descriptor(
+            route,
+            "query",
+            "List immediate child folders below an asset folder.",
+            vec![route_arg(
+                "path",
+                "string",
+                true,
+                "Asset folder path. Empty string means asset root.",
+            )],
+            "list<AssetFolderInfo>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetAssets" => route_descriptor(
+            route,
+            "query",
+            "List assets directly inside one asset folder.",
+            vec![route_arg(
+                "folder",
+                "string",
+                true,
+                "Asset folder path. Empty string means asset root.",
+            )],
+            "list<AssetInfo>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetAsset" => route_descriptor(
+            route,
+            "query",
+            "Get one asset by id.",
+            vec![route_arg("id", "string AssetId", true, "Asset id.")],
+            "object AssetInfo",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath" => route_descriptor(
+            route,
+            "query",
+            "Get one asset by project-relative path.",
+            vec![route_arg("path", "string", true, "Asset path.")],
+            "object AssetInfo | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetPath" => route_descriptor(
+            route,
+            "query",
+            "Resolve an asset id to its project-relative path.",
+            vec![route_arg("id", "string AssetId", true, "Asset id.")],
+            "string",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.Search" => route_descriptor(
+            route,
+            "query",
+            "Search imported asset registry entries.",
+            vec![
+                route_arg(
+                    "query",
+                    "object { text?: string, folder?: string, typeName?: string, labels?: list<string> }",
+                    false,
+                    "Structured search query.",
+                ),
+                route_arg("text", "string", false, "Text query alias outside query."),
+                route_arg("folder", "string", false, "Folder filter alias outside query."),
+                route_arg(
+                    "typeName",
+                    "string",
+                    false,
+                    "Asset type filter alias outside query.",
+                ),
+            ],
+            "object { totalCount: u64, assets: list<AssetInfo> }",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetPreview" => route_descriptor(
+            route,
+            "query",
+            "Return preview metadata for one asset.",
+            vec![route_arg("id", "string AssetId", true, "Asset id.")],
+            "object AssetPreview",
+            vec!["Current backend returns placeholder preview metadata."],
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetDependencies" => route_descriptor(
+            route,
+            "query",
+            "Return direct dependencies and reverse dependents for one asset.",
+            vec![route_arg("id", "string AssetId", true, "Asset id.")],
+            "object AssetDependencyInfo",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.Reimport" => route_descriptor(
+            route,
+            "command+value",
+            "Reimport one registered asset by id.",
+            vec![route_arg("id", "string AssetId", true, "Asset id.")],
+            "string AssetId",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.Rename" => route_descriptor(
+            route,
+            "command",
+            "Rename one registered asset file.",
+            vec![
+                route_arg("id", "string AssetId", true, "Asset id."),
+                route_arg("newName", "string", true, "New filename."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.Move" => route_descriptor(
+            route,
+            "command",
+            "Move one registered asset to another asset folder.",
+            vec![
+                route_arg("id", "string AssetId", true, "Asset id."),
+                route_arg("targetFolder", "string", true, "Destination asset folder."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.Delete" => route_descriptor(
+            route,
+            "command",
+            "Delete one registered asset.",
+            vec![route_arg("id", "string AssetId", true, "Asset id.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.CreateFolder" => route_descriptor(
+            route,
+            "command",
+            "Create an asset folder.",
+            vec![
+                route_arg("parent", "string", true, "Parent asset folder."),
+                route_arg("name", "string", true, "New folder name."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.DeleteFolder" => route_descriptor(
+            route,
+            "command",
+            "Delete an empty asset folder.",
+            vec![route_arg("path", "string", true, "Asset folder path.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.GetLabels" => route_descriptor(
+            route,
+            "query",
+            "Get labels assigned to one asset.",
+            vec![route_arg("id", "string AssetId", true, "Asset id.")],
+            "list<string>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.SetLabels" => route_descriptor(
+            route,
+            "command",
+            "Replace labels assigned to one asset.",
+            vec![
+                route_arg("id", "string AssetId", true, "Asset id."),
+                route_arg("labels", "list<string>", true, "Labels to assign."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
+        | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => route_descriptor(
+            route,
+            "command",
+            "Record an asset-editing batch boundary.",
+            Vec::new(),
+            "no-op command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Undo.EditorUndo.CanUndo" => route_descriptor(
+            route,
+            "query",
+            "Return whether undo is available.",
+            Vec::new(),
+            "bool",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Undo.EditorUndo.CanRedo" => route_descriptor(
+            route,
+            "query",
+            "Return whether redo is available.",
+            Vec::new(),
+            "bool",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Undo.EditorUndo.NextUndoLabel" => route_descriptor(
+            route,
+            "query",
+            "Return the next undo command label.",
+            Vec::new(),
+            "string | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Undo.EditorUndo.NextRedoLabel" => route_descriptor(
+            route,
+            "query",
+            "Return the next redo command label.",
+            Vec::new(),
+            "string | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Undo.EditorUndo.Undo" => route_descriptor(
+            route,
+            "command",
+            "Run one undo operation.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Undo.EditorUndo.Redo" => route_descriptor(
+            route,
+            "command",
+            "Run one redo operation.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.Selection.Entities" => route_descriptor(
+            route,
+            "query",
+            "Return selected scene entities.",
+            Vec::new(),
+            "list<string EntityId>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.Selection.Active" => route_descriptor(
+            route,
+            "query",
+            "Return the active selected scene entity.",
+            Vec::new(),
+            "string EntityId | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.Selection.Set" => route_descriptor(
+            route,
+            "command",
+            "Set scene selection.",
+            vec![
+                route_arg("entity", "string EntityId", false, "Entity to select."),
+                route_arg(
+                    "entities",
+                    "list<string EntityId>",
+                    false,
+                    "Entity list; first item becomes active.",
+                ),
+            ],
+            "command result",
+            vec!["Either entity or entities is accepted. Empty input is treated as success/no-op."],
+        ),
+        "Acacia.Editor.Scene.Selection.Clear" => route_descriptor(
+            route,
+            "command",
+            "Clear scene selection.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.GetRootNodes" => route_descriptor(
+            route,
+            "query",
+            "List root scene nodes.",
+            Vec::new(),
+            "list<SceneNodeInfo>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.GetChildren" => route_descriptor(
+            route,
+            "query",
+            "List direct children for a scene node.",
+            vec![route_arg("entity", "string EntityId", true, "Parent entity id.")],
+            "list<SceneNodeInfo>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.GetNode" => route_descriptor(
+            route,
+            "query",
+            "Get one scene node by entity id.",
+            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "object SceneNodeInfo",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.Rename" => route_descriptor(
+            route,
+            "command",
+            "Rename a scene node.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("name", "string", true, "New node name."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.CreateEntity" => route_descriptor(
+            route,
+            "command+value",
+            "Create a scene entity.",
+            vec![
+                route_arg(
+                    "options",
+                    "object { name?: string, parent?: string EntityId, transform?: EditorTransform }",
+                    false,
+                    "Structured create options.",
+                ),
+                route_arg("name", "string", false, "Name alias outside options."),
+                route_arg(
+                    "parent",
+                    "string EntityId",
+                    false,
+                    "Parent entity alias outside options.",
+                ),
+                route_arg(
+                    "transform",
+                    "object { position: vec3, rotation: quat, scale: vec3 }",
+                    false,
+                    "Optional initial transform. If present, all fields are required.",
+                ),
+            ],
+            "string EntityId | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.Duplicate" => route_descriptor(
+            route,
+            "command+value",
+            "Duplicate a scene node.",
+            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "string EntityId | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.Delete" => route_descriptor(
+            route,
+            "command",
+            "Delete a scene node.",
+            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.Reparent" => route_descriptor(
+            route,
+            "command",
+            "Move a scene node under a new parent or to root.",
+            vec![
+                route_arg_with_aliases(
+                    "childId",
+                    &["entity"],
+                    "string EntityId",
+                    true,
+                    "Child entity id.",
+                ),
+                route_arg_with_aliases(
+                    "newParentId",
+                    &["newParent"],
+                    "string EntityId | omitted",
+                    false,
+                    "New parent entity id. Omit to move to root.",
+                ),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.Reorder" => route_descriptor(
+            route,
+            "command",
+            "Set a scene node sibling index.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("siblingIndex", "i32", true, "New sibling index."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.SetActive" => route_descriptor(
+            route,
+            "command",
+            "Set scene node active state.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("active", "bool", true, "New active state."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.GetTransform" => route_descriptor(
+            route,
+            "query",
+            "Get a scene node transform.",
+            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "object EditorTransform { position, rotation, scale }",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.SetTransform" => route_descriptor(
+            route,
+            "command",
+            "Set a scene node transform.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg(
+                    "transform",
+                    "object { position: vec3, rotation: quat, scale: vec3 }",
+                    false,
+                    "Structured transform.",
+                ),
+                route_arg(
+                    "position",
+                    "list<number>[3] | comma-separated string",
+                    false,
+                    "Top-level position alias.",
+                ),
+                route_arg(
+                    "rotation",
+                    "list<number>[4] | comma-separated string",
+                    false,
+                    "Top-level quaternion alias.",
+                ),
+                route_arg(
+                    "scale",
+                    "list<number>[3] | comma-separated string",
+                    false,
+                    "Top-level scale alias.",
+                ),
+            ],
+            "command result",
+            vec!["Use either transform.{position,rotation,scale} or top-level position/rotation/scale; all three vector fields are required."],
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.FindByName" => route_descriptor(
+            route,
+            "query",
+            "Find the first scene node with a name.",
+            vec![route_arg("name", "string", true, "Node name.")],
+            "string EntityId | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneHierarchy.FindByTag" => route_descriptor(
+            route,
+            "query",
+            "Find scene nodes with a tag.",
+            vec![route_arg("tag", "string", true, "Tag name.")],
+            "list<string EntityId>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.Inspect" => route_descriptor(
+            route,
+            "query",
+            "Return inspector context for one or more scene entities.",
+            vec![
+                route_arg("entity", "string EntityId", false, "Single target entity."),
+                route_arg(
+                    "entities",
+                    "list<string EntityId>",
+                    false,
+                    "Multiple target entities.",
+                ),
+            ],
+            "object InspectorContext",
+            vec!["Either entity or entities is required."],
+        ),
+        "Acacia.Editor.Inspection.Inspector.GetComponentSchemas" => route_descriptor(
+            route,
+            "query",
+            "List schemas for components attached to one entity.",
+            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "list<ComponentSchema>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.GetAttachableComponents" => route_descriptor(
+            route,
+            "query",
+            "List authoring components that may be attached to one entity.",
+            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "list<ComponentSchema>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.AttachComponent" => route_descriptor(
+            route,
+            "command",
+            "Attach a component to one entity.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "componentType",
+                    &["component"],
+                    "string | object { stableId?: string, displayName?: string }",
+                    true,
+                    "Component descriptor key/name/id/display name.",
+                ),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.RemoveComponent" => route_descriptor(
+            route,
+            "command",
+            "Remove a component from one entity.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "componentType",
+                    &["component"],
+                    "string | object { stableId?: string, displayName?: string }",
+                    true,
+                    "Component descriptor key/name/id/display name.",
+                ),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.GetValue" => route_descriptor(
+            route,
+            "query",
+            "Read a typed inspector property value.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "componentType",
+                    &["component"],
+                    "string | object { stableId?: string, displayName?: string }",
+                    true,
+                    "Component descriptor key/name/id/display name.",
+                ),
+                route_arg(
+                    "path",
+                    "string | object { value: string }",
+                    true,
+                    "Property path.",
+                ),
+            ],
+            "object PropertyValue",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.SetValue" => route_descriptor(
+            route,
+            "command",
+            "Write a typed inspector property value.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "componentType",
+                    &["component"],
+                    "string | object { stableId?: string, displayName?: string }",
+                    true,
+                    "Component descriptor key/name/id/display name.",
+                ),
+                route_arg(
+                    "path",
+                    "string | object { value: string }",
+                    true,
+                    "Property path.",
+                ),
+                route_arg(
+                    "value",
+                    "string | bool | number | object PropertyValue",
+                    true,
+                    "New property value.",
+                ),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.ResetComponent" => route_descriptor(
+            route,
+            "command",
+            "Reset one component to descriptor defaults.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "componentType",
+                    &["component"],
+                    "string | object { stableId?: string, displayName?: string }",
+                    true,
+                    "Component descriptor key/name/id/display name.",
+                ),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => route_descriptor(
+            route,
+            "command",
+            "Register an inspector editor descriptor.",
+            vec![route_arg(
+                "descriptor",
+                "object { id: string, componentType: string|object, displayName?: string, priority?: i64 }",
+                true,
+                "Inspector editor descriptor.",
+            )],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors" => {
+            route_descriptor(
+                route,
+                "query",
+                "List registered inspector editor descriptors.",
+                Vec::new(),
+                "list<InspectorEditorDescriptor>",
+                Vec::new(),
+            )
+        }
+        "Acacia.Editor.Scene.SceneInspector.SetComponentField" => route_descriptor(
+            route,
+            "command",
+            "Set a raw component field string on a scene node.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("component", "string", true, "Component name."),
+                route_arg("field", "string", true, "Field name."),
+                route_arg("value", "string", true, "Serialized field value."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneInspector.SetScriptField" => route_descriptor(
+            route,
+            "command",
+            "Set a raw script field string on a scene node.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("script", "string", true, "Script type/name."),
+                route_arg("field", "string", true, "Field name."),
+                route_arg("value", "string", true, "Serialized field value."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries" => route_descriptor(
+            route,
+            "query",
+            "Read editor console entries.",
+            vec![route_arg(
+                "filter",
+                "object { minimumLevel?: string, search?: string, category?: string }",
+                false,
+                "Console entry filter.",
+            )],
+            "list<ConsoleLogEntry>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Diagnostics.EditorConsole.Clear" => route_descriptor(
+            route,
+            "command",
+            "Clear editor console entries.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Diagnostics.EditorConsole.SetPaused" => route_descriptor(
+            route,
+            "command",
+            "Set whether console entry intake is paused.",
+            vec![route_arg("paused", "bool", true, "Paused state.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled" => route_descriptor(
+            route,
+            "command",
+            "Set whether console duplicate collapse is enabled.",
+            vec![route_arg("enabled", "bool", true, "Collapse enabled state.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay" => route_descriptor(
+            route,
+            "command",
+            "Set whether the console clears when entering play mode.",
+            vec![route_arg("enabled", "bool", true, "Clear-on-play state.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Diagnostics.EditorConsole.Execute" => route_descriptor(
+            route,
+            "command+value",
+            "Execute an editor console command line.",
+            vec![route_arg(
+                "commandLine",
+                "string",
+                true,
+                "Console command line.",
+            )],
+            "object ConsoleCommandResult",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Diagnostics.EditorConsole.GetCommands" => route_descriptor(
+            route,
+            "query",
+            "List available editor console commands.",
+            Vec::new(),
+            "list<ConsoleCommand>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Service.Jobs.EnqueueImportAsset" => route_descriptor(
+            route,
+            "command+value",
+            "Create an import-asset job without running it.",
+            vec![
+                route_arg("path", "string", true, "Project-relative asset path."),
+                route_arg("label", "string", false, "Optional job label."),
+            ],
+            "u64 EditorJobId",
+            vec!["Call Acacia.Editor.Service.Jobs.Run with the returned id, or RunNext to run the oldest queued job."],
+        ),
+        "Acacia.Editor.Service.Jobs.RunNext" => route_descriptor(
+            route,
+            "command",
+            "Run the next queued editor service job.",
+            Vec::new(),
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Service.Jobs.Run" => route_descriptor(
+            route,
+            "command",
+            "Run a specific editor service job.",
+            vec![route_arg("id", "u64", true, "Editor job id.")],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Service.Jobs.List" => route_descriptor(
+            route,
+            "query",
+            "List queued/completed editor service jobs.",
+            Vec::new(),
+            "list<EditorJobSnapshot>",
+            Vec::new(),
+        ),
+        _ => return None,
+    };
+    Some(descriptor)
+}
+
+fn route_descriptor(
+    route: &str,
+    kind: &'static str,
+    description: &'static str,
+    arguments: Vec<EditorHostValue>,
+    returns: &'static str,
+    notes: Vec<&'static str>,
+) -> EditorHostValue {
+    let expects_result = kind != "command";
+    object([
+        ("api", route.to_string().into()),
+        ("kind", kind.into()),
+        ("description", description.into()),
+        (
+            "request",
+            object([
+                ("api", route.to_string().into()),
+                ("expectsResult", expects_result.into()),
+                ("arguments", EditorHostValue::List(arguments)),
+            ]),
+        ),
+        (
+            "response",
+            object([
+                ("value", returns.into()),
+                (
+                    "error",
+                    "null on success; otherwise object { kind: string, message: string }".into(),
+                ),
+                ("message", "string command/status message".into()),
+                ("refreshHints", "list<string>".into()),
+            ]),
+        ),
+        (
+            "notes",
+            EditorHostValue::List(
+                notes
+                    .into_iter()
+                    .map(|note| note.to_string().into())
+                    .collect(),
+            ),
+        ),
+    ])
+}
+
+fn route_arg(
+    name: &'static str,
+    ty: &'static str,
+    required: bool,
+    description: &'static str,
+) -> EditorHostValue {
+    route_arg_with_aliases(name, &[], ty, required, description)
+}
+
+fn route_arg_with_aliases(
+    name: &'static str,
+    aliases: &[&'static str],
+    ty: &'static str,
+    required: bool,
+    description: &'static str,
+) -> EditorHostValue {
+    object([
+        ("name", name.into()),
+        (
+            "aliases",
+            EditorHostValue::List(
+                aliases
+                    .iter()
+                    .map(|alias| (*alias).to_string().into())
+                    .collect(),
+            ),
+        ),
+        ("type", ty.into()),
+        ("required", required.into()),
+        ("description", description.into()),
+    ])
+}
+
 fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) -> EditorHostValue {
     EditorHostValue::Object(
         entries
@@ -3658,6 +4707,23 @@ mod tests {
         values
     }
 
+    fn object_field_value<'a>(value: &'a EditorHostValue, name: &str) -> &'a EditorHostValue {
+        let EditorHostValue::Object(fields) = value else {
+            panic!("expected object value");
+        };
+        fields.get(name).expect("expected object field")
+    }
+
+    fn bool_field(value: &EditorHostValue, name: &str) -> bool {
+        let EditorHostValue::Object(fields) = value else {
+            panic!("expected object value");
+        };
+        fields
+            .get(name)
+            .and_then(EditorHostValue::as_bool)
+            .expect("expected bool field")
+    }
+
     fn f64_field(value: &EditorHostValue, name: &str) -> f64 {
         let EditorHostValue::Object(fields) = value else {
             panic!("expected object value");
@@ -3666,6 +4732,59 @@ mod tests {
             .get(name)
             .and_then(EditorHostValue::as_f64)
             .expect("expected number field")
+    }
+
+    #[test]
+    fn host_describes_one_route_for_agent_discovery() {
+        let mut host = EditorHost::new();
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
+                .with_argument("route", "Acacia.Editor.Assets.EditorAssets.Import".into()),
+        );
+
+        assert!(response.is_success());
+        let value = response.value.unwrap();
+        assert_eq!(
+            string_field(&value, "api"),
+            "Acacia.Editor.Assets.EditorAssets.Import"
+        );
+        assert_eq!(string_field(&value, "kind"), "command+value");
+        let request = object_field_value(&value, "request");
+        assert!(bool_field(request, "expectsResult"));
+        let args = list_field(request, "arguments");
+        let path = args
+            .iter()
+            .find(|arg| string_field(arg, "name") == "path")
+            .expect("path arg should be described");
+        assert!(bool_field(path, "required"));
+        assert_eq!(string_field(path, "type"), "string");
+        assert!(args
+            .iter()
+            .any(|arg| string_field(arg, "name") == "force" && !bool_field(arg, "required")));
+    }
+
+    #[test]
+    fn host_describes_every_supported_route() {
+        let mut host = EditorHost::new();
+
+        let response = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Headless.DescribeRoutes",
+        ));
+
+        assert!(response.is_success());
+        let EditorHostValue::List(descriptors) = response.value.unwrap() else {
+            panic!("expected descriptor list");
+        };
+        assert_eq!(descriptors.len(), EditorHost::supported_routes().len());
+        assert!(descriptors.iter().any(|descriptor| {
+            string_field(descriptor, "api") == "Acacia.Editor.Headless.DescribeRoute"
+        }));
+        assert!(descriptors.iter().all(|descriptor| {
+            !list_field(object_field_value(descriptor, "request"), "arguments")
+                .iter()
+                .any(|arg| string_field(arg, "name").is_empty())
+        }));
     }
 
     #[test]
