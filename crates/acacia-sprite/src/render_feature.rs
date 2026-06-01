@@ -839,11 +839,11 @@ mod tests {
         let mut world = World::new();
         world.register_component::<Camera2D>("Camera2D");
         world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-        world.register_component::<SpriteRenderer>("SpriteRenderer");
+        world.register_component::<SpriteRenderer>("SpriteRenderer2D");
         world.register_component::<YSort>("YSort");
         world.register_component::<IsometricSort>("IsometricSort");
         world.register_component::<ParallaxOffset>("ParallaxOffset");
-        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer");
+        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
         world.insert_resource(ScreenSize {
             width: view.0,
             height: view.1,
@@ -858,7 +858,7 @@ mod tests {
     #[test]
     fn collect_is_empty_without_camera() {
         let mut world = World::new();
-        world.register_component::<SpriteRenderer>("SpriteRenderer");
+        world.register_component::<SpriteRenderer>("SpriteRenderer2D");
         world.register_component::<GlobalTransform2D>("GlobalTransform2D");
         let frame = collect_sprites(&world);
         assert!(frame.sprites.is_empty());

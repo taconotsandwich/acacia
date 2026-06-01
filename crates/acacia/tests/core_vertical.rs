@@ -8,7 +8,7 @@ use acacia::render::{
     Camera, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, RenderGraph, RenderGraphPlugin,
     RenderPipeline,
 };
-use acacia_audio::{AudioComponent, AudioListener, AudioPlugin, AudioState};
+use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
 use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_mesh::Mesh;
 use acacia_node::{
@@ -59,11 +59,13 @@ fn spawn_vertical_entity(
     app.world.add_component(entity, Rigidbody::default());
     app.world.add_component(
         entity,
-        AudioComponent {
-            sound_id: Some(AssetId::new()),
-            volume: 0.75,
-            loop_enabled: true,
-            ..Default::default()
+        AudioSource3D {
+            settings: AudioSourceSettings {
+                sound_id: Some(AssetId::new()),
+                volume: 0.75,
+                loop_enabled: true,
+                ..Default::default()
+            },
         },
     );
     entity
@@ -74,7 +76,7 @@ fn spawn_camera(app: &mut App) -> acacia::core::Entity {
     app.world.assign_id(camera);
     app.world.add_component(camera, Camera::default());
     app.world.add_component(camera, DirectionalLight::default());
-    app.world.add_component(camera, AudioListener::default());
+    app.world.add_component(camera, AudioListener3D::default());
     camera
 }
 
@@ -113,14 +115,14 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.get_component::<Rigidbody>(renderable).is_some());
     assert!(app
         .world
-        .get_component::<AudioComponent>(renderable)
+        .get_component::<AudioSource3D>(renderable)
         .is_some());
     assert!(app.world.get_component::<Camera>(camera).is_some());
     assert!(app.world.resource::<InputResource>().frame >= 1);
 }
 
 #[test]
-fn core_node_round_trip_preserves_render_physics_audio_components() {
+fn core_node_round_trip_preserves_render_physics_audio_sources() {
     let mut app = App::new();
     install_core_plugins(&mut app);
 
@@ -130,7 +132,7 @@ fn core_node_round_trip_preserves_render_physics_audio_components() {
     app.world.add_component(entity, Camera::default());
     app.world.add_component(entity, DirectionalLight::default());
     app.world
-        .add_component(entity, AudioListener { volume: 0.5 });
+        .add_component(entity, AudioListener3D { volume: 0.5 });
 
     let node_file = save_world_node(&app.world, Uuid::new_v4(), "Core Vertical", &[entity])
         .expect("core node should save");
@@ -181,13 +183,13 @@ fn core_node_round_trip_preserves_render_physics_audio_components() {
         .is_some());
     let loaded_audio = loaded_app
         .world
-        .get_component::<AudioComponent>(loaded)
+        .get_component::<AudioSource3D>(loaded)
         .expect("audio component should load");
     assert_eq!(loaded_audio.volume, 0.75);
     assert!(loaded_audio.loop_enabled);
     assert!(loaded_app
         .world
-        .get_component::<AudioListener>(loaded)
+        .get_component::<AudioListener3D>(loaded)
         .is_some());
 }
 
@@ -199,18 +201,18 @@ fn core_node_registry_contains_initial_authoring_components() {
     let registry = app.world.resource::<NodeComponentRegistry>();
     for component_name in [
         "Layers",
-        "Camera",
-        "MeshFilter",
-        "MeshRenderer",
-        "DirectionalLight",
-        "PointLight",
-        "SpotLight",
-        "Collider",
+        "Camera3D",
+        "MeshFilter3D",
+        "MeshRenderer3D",
+        "DirectionalLight3D",
+        "PointLight3D",
+        "SpotLight3D",
+        "Collider3D",
         "ColliderProps",
-        "Rigidbody",
-        "CharacterController",
-        "AudioComponent",
-        "AudioListener",
+        "Rigidbody3D",
+        "CharacterController3D",
+        "AudioSource3D",
+        "AudioListener3D",
     ] {
         assert!(
             registry.get_by_name(component_name).is_some(),

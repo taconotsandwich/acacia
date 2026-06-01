@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 /// clip's frames, durations, and loop mode are resolved by the 2D render
 /// feature at draw time; scripts reference a clip through
 /// <see cref="AssetRef{SpriteAnimation}"/> and bind it to an entity via
-/// <see cref="AnimatedSpritePlayer.Play"/>.
+/// <see cref="AnimatedSpritePlayer2D.Play"/>.
 /// </remarks>
 public sealed class SpriteAnimation : Asset
 {

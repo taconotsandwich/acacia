@@ -333,7 +333,7 @@ mod tests {
         );
         mesh_renderer.insert("enabled".to_string(), toml::Value::Boolean(true));
         components.insert(
-            "MeshRenderer".to_string(),
+            "MeshRenderer3D".to_string(),
             toml::Value::Table(mesh_renderer),
         );
 

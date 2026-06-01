@@ -314,7 +314,7 @@ fn deserialize_node_components(
 ) -> Result<(), NodeError> {
     for (component_name, value) in &node.components {
         // Friendly-name path: if the key matches a registered descriptor by
-        // its `name` (e.g. `Camera2D`, `SpriteRenderer`), hand the value
+        // its `name` (e.g. `Camera2D`, `SpriteRenderer2D`), hand the value
         // straight to that descriptor's `deserialize_fn`. The deserialize_fn
         // expects friendly field keys (e.g. `Zoom`, `BackgroundR`) rather
         // than the stable UUID-keyed `fields` indirection. This is what

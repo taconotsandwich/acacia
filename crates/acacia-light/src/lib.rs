@@ -22,9 +22,9 @@ pub struct LightPlugin;
 impl Plugin for LightPlugin {
     fn build(&self, app: &mut App) {
         app.world
-            .register_component::<DirectionalLight>("DirectionalLight");
-        app.world.register_component::<PointLight>("PointLight");
-        app.world.register_component::<SpotLight>("SpotLight");
+            .register_component::<DirectionalLight>("DirectionalLight3D");
+        app.world.register_component::<PointLight>("PointLight3D");
+        app.world.register_component::<SpotLight>("SpotLight3D");
         app.world.register_component::<ShadowCaster>("ShadowCaster");
 
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
@@ -51,10 +51,10 @@ mod tests {
             .world
             .component_registry()
             .iter()
-            .any(|info| info.name == "DirectionalLight"));
+            .any(|info| info.name == "DirectionalLight3D"));
         let registry = app.world.resource::<NodeComponentRegistry>();
-        assert!(registry.get_by_name("DirectionalLight").is_some());
-        assert!(registry.get_by_name("PointLight").is_some());
-        assert!(registry.get_by_name("SpotLight").is_some());
+        assert!(registry.get_by_name("DirectionalLight3D").is_some());
+        assert!(registry.get_by_name("PointLight3D").is_some());
+        assert!(registry.get_by_name("SpotLight3D").is_some());
     }
 }

@@ -449,7 +449,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
     let canvas_entity;
     let mut world_list = UiWorldSpaceDrawList::new();
     let mut world = World::new();
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     camera_entity = world.spawn();
     canvas_entity = world.spawn();

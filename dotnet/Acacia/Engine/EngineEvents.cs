@@ -42,11 +42,11 @@ public readonly struct CollisionEvent
 
     public Node? Other { get; }
 
-    public Collider? SelfCollider { get; }
+    public Collider3D? SelfCollider { get; }
 
-    public Collider? OtherCollider { get; }
+    public Collider3D? OtherCollider { get; }
 
-    public Rigidbody? OtherRigidbody { get; }
+    public Rigidbody3D? OtherRigidbody { get; }
 
     /// <summary>The contact points of the collision.</summary>
     public ReadOnlyMemory<ContactPoint> Contacts { get; }
@@ -69,9 +69,9 @@ public readonly struct CollisionEvent
     {
         Self = self;
         Other = other;
-        SelfCollider = self.Get<Collider>();
-        OtherCollider = other?.Get<Collider>();
-        OtherRigidbody = other?.Get<Rigidbody>();
+        SelfCollider = self.Get<Collider3D>();
+        OtherCollider = other?.Get<Collider3D>();
+        OtherRigidbody = other?.Get<Rigidbody3D>();
         Contacts = contacts;
         RelativeVelocity = relativeVelocity;
         TotalNormalImpulse = totalNormalImpulse;
@@ -86,9 +86,9 @@ public readonly struct TriggerEvent
 
     public Node? Other { get; }
 
-    public Collider? SelfCollider { get; }
+    public Collider3D? SelfCollider { get; }
 
-    public Collider? OtherCollider { get; }
+    public Collider3D? OtherCollider { get; }
 
     /// <summary>The phase of the trigger event.</summary>
     public PhysicsEventPhase Phase { get; }
@@ -97,8 +97,8 @@ public readonly struct TriggerEvent
     {
         Self = self;
         Other = other;
-        SelfCollider = self.Get<Collider>();
-        OtherCollider = other?.Get<Collider>();
+        SelfCollider = self.Get<Collider3D>();
+        OtherCollider = other?.Get<Collider3D>();
         Phase = phase;
     }
 }

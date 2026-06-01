@@ -16,8 +16,8 @@ use crate::animation::AnimatedSpritePlayer;
 use crate::serde_helpers::{float_field, parse_asset_id_field};
 use crate::sprite_asset::SpriteAnimation;
 
-const SCHEMA_NAME: &str = "AnimatedSpritePlayer";
-const DESCRIPTOR_KEY: &str = "acacia.sprite.AnimatedSpritePlayer";
+const SCHEMA_NAME: &str = "AnimatedSpritePlayer2D";
+const DESCRIPTOR_KEY: &str = "acacia.sprite.AnimatedSpritePlayer2D";
 
 pub fn register_animated_sprite_player_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn descriptor_round_trips() {
         let mut world = World::new();
-        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer");
+        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
         let mut registry = NodeComponentRegistry::new();
         register_animated_sprite_player_descriptor(&mut registry);
 

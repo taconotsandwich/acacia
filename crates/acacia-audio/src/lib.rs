@@ -37,12 +37,16 @@ impl fmt::Display for BusId {
 pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec};
 pub use clock::DspClock;
 pub use command::{AudioCommand, SpatialParams};
-pub use components::{AudioComponent, AudioListener};
+pub use components::{
+    AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
+    AudioSourceSettings,
+};
 pub use config::{AudioConfig, BusConfig};
 pub use error::AudioError;
 pub use mixer::{ActiveVoice, AudioMixerState, Bus};
 pub use node_descriptors::{
-    register_audio_component_descriptor, register_audio_listener_descriptor,
+    register_audio_listener2d_descriptor, register_audio_listener3d_descriptor,
+    register_audio_source2d_descriptor, register_audio_source3d_descriptor,
 };
 pub use output::{audio_has_error, AudioOutputStream};
 pub use plugin::{stop_active_audio_voices, AudioPlugin};
@@ -52,7 +56,7 @@ pub use spatial::{
     panning::{compute_pan_angle, constant_power_pan},
     ListenerState,
 };
-pub use state::AudioState;
+pub use state::{AudioSourceDomain, AudioSourceKey, AudioState};
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::FadeState,

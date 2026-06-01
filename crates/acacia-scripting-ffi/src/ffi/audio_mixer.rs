@@ -156,7 +156,7 @@ mod tests {
         world.insert_resource(AudioState {
             command_tx: tx,
             voice_pool: acacia_audio::VoicePool::new(64),
-            tracked_audio_components: std::collections::HashMap::new(),
+            tracked_audio_sources: std::collections::HashMap::new(),
         });
         world.insert_resource(AudioMixerState::new_from_config(&AudioConfig::default()));
         (world, rx)
@@ -197,7 +197,7 @@ mod tests {
         world.insert_resource(AudioState {
             command_tx: tx,
             voice_pool: acacia_audio::VoicePool::new(64),
-            tracked_audio_components: std::collections::HashMap::new(),
+            tracked_audio_sources: std::collections::HashMap::new(),
         });
         world.insert_resource(AudioMixerState::new_from_config(&AudioConfig::default()));
         drop(rx);

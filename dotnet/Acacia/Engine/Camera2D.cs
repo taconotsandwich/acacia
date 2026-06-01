@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// 2D camera component. Wraps the native <c>Camera2D</c> backed by
-/// <c>acacia_sprite::Camera2D</c>. Mirrors <see cref="Camera"/> for the
+/// <c>acacia_sprite::Camera2D</c>. Mirrors <see cref="Camera3D"/> for the
 /// 2D render pipeline.
 /// </summary>
 public sealed partial class Camera2D : Component2D

@@ -926,7 +926,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<acacia_render::Camera>("Camera");
+        world.register_component::<acacia_render::Camera>("Camera3D");
         world
     }
 

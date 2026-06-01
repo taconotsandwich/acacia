@@ -7,7 +7,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use crate::components::{MaterialId, MeshRenderer};
 
 pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "MeshRenderer";
+    let schema_name: &'static str = "MeshRenderer3D";
     let type_id = ComponentTypeId::of::<MeshRenderer>();
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
@@ -73,7 +73,7 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
         Some(Arc::new(move || toml::Value::Table(default_table.clone())));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.render.MeshRenderer").unwrap(),
+        desc::DescriptorKey::new("acacia.render.MeshRenderer3D").unwrap(),
         schema_name,
         "Mesh Renderer",
         desc::ComponentCategory::Rendering,
@@ -187,7 +187,7 @@ mod tests {
     #[test]
     fn mesh_renderer_descriptor_round_trips_runtime_component() {
         let mut world = World::new();
-        world.register_component::<MeshRenderer>("MeshRenderer");
+        world.register_component::<MeshRenderer>("MeshRenderer3D");
         let mut registry = NodeComponentRegistry::new();
         register_mesh_renderer_descriptor(&mut registry);
 
@@ -204,7 +204,7 @@ mod tests {
             },
         );
 
-        let descriptor = registry.get_by_name("MeshRenderer").unwrap();
+        let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
         let value = (descriptor.serialize_fn)(&world, entity).unwrap();
 
         let loaded = world.spawn();
@@ -221,12 +221,12 @@ mod tests {
     #[test]
     fn mesh_renderer_descriptor_rejects_integer_bool() {
         let mut world = World::new();
-        world.register_component::<MeshRenderer>("MeshRenderer");
+        world.register_component::<MeshRenderer>("MeshRenderer3D");
         let mut registry = NodeComponentRegistry::new();
         register_mesh_renderer_descriptor(&mut registry);
 
         let entity = world.spawn();
-        let descriptor = registry.get_by_name("MeshRenderer").unwrap();
+        let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
         let mut table = toml::map::Map::new();
         table.insert("Enabled".into(), toml::Value::Integer(1));
 

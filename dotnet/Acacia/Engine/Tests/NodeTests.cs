@@ -39,16 +39,16 @@ public class NodeTests
         var source = new NodeId(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
         var overrides = new NodeOverrideSet()
             .Set(source, Transform3D.Fields.Position, new Vector3(1f, 2f, 3f))
-            .Set(source, MeshFilter.Fields.Mesh, AssetRef<MeshAsset>.From(Guid.Parse("cccccccc-0000-0000-0000-000000000003")))
-            .Set(source, MeshRenderer.Fields.Enabled, false)
-            .Set(source, Camera.Fields.ClearColorR, Color.Red.R)
-            .Set(source, Camera.Fields.ClearColorG, Color.Red.G)
-            .Set(source, Camera.Fields.ClearColorB, Color.Red.B)
-            .Set(source, Camera.Fields.ClearColorA, Color.Red.A)
-            .Set(source, Camera.Fields.ViewportX, 0f)
-            .Set(source, Camera.Fields.ViewportY, 0f)
-            .Set(source, Camera.Fields.ViewportWidth, 0.5f)
-            .Set(source, Camera.Fields.ViewportHeight, 1f);
+            .Set(source, MeshFilter3D.Fields.Mesh, AssetRef<MeshAsset>.From(Guid.Parse("cccccccc-0000-0000-0000-000000000003")))
+            .Set(source, MeshRenderer3D.Fields.Enabled, false)
+            .Set(source, Camera3D.Fields.ClearColorR, Color.Red.R)
+            .Set(source, Camera3D.Fields.ClearColorG, Color.Red.G)
+            .Set(source, Camera3D.Fields.ClearColorB, Color.Red.B)
+            .Set(source, Camera3D.Fields.ClearColorA, Color.Red.A)
+            .Set(source, Camera3D.Fields.ViewportX, 0f)
+            .Set(source, Camera3D.Fields.ViewportY, 0f)
+            .Set(source, Camera3D.Fields.ViewportWidth, 0.5f)
+            .Set(source, Camera3D.Fields.ViewportHeight, 1f);
 
         byte[] bytes = overrides.ToBinaryBytes();
 
@@ -57,6 +57,19 @@ public class NodeTests
         Assert.Equal((ushort)2, BitConverter.ToUInt16(bytes, 4));
         Assert.Equal((ushort)0, BitConverter.ToUInt16(bytes, 6));
         Assert.Equal((uint)11, BitConverter.ToUInt32(bytes, 8));
+    }
+
+    [Theory]
+    [InlineData("Camera3D", "acacia.render.Camera3D")]
+    [InlineData("SpriteRenderer2D", "acacia.sprite.SpriteRenderer2D")]
+    [InlineData("Rigidbody3D", "acacia.physics.Rigidbody3D")]
+    [InlineData("AudioSource3D", "acacia.audio.AudioSource3D")]
+    [InlineData("AudioSource2D", "acacia.audio.AudioSource2D")]
+    public void NodeOverrideFieldIdentity_Uses_Dimensioned_Default_Descriptor_Keys(
+        string component,
+        string expectedKey)
+    {
+        Assert.Equal(expectedKey, NodeOverrideFieldIdentity.DefaultDescriptorKeyForComponent(component));
     }
 
     [Fact]

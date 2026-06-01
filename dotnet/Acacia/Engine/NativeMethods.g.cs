@@ -444,25 +444,45 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_audio_mixer_get_bus_muted(uint bus_id);
 
-    /// <summary>Stop all voices on an entity's AudioComponent.</summary>
+    /// <summary>Stop all voices on an entity's AudioSource3D.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_audio_component_stop_all(Entity entity, uint fade_ms);
+    internal static extern StatusCode acacia_audio_source3d_stop_all(Entity entity, uint fade_ms);
 
-    /// <summary>Get the AudioListener volume for an entity.</summary>
+    /// <summary>Stop all voices on an entity's AudioSource2D.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern float acacia_audio_listener_get_volume(Entity entity);
+    internal static extern StatusCode acacia_audio_source2d_stop_all(Entity entity, uint fade_ms);
 
-    /// <summary>Set the AudioListener volume for an entity.</summary>
+    /// <summary>Get the AudioListener3D volume for an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_audio_listener_set_volume(Entity entity, float volume);
+    internal static extern float acacia_audio_listener3d_get_volume(Entity entity);
 
-    /// <summary>Read the AudioComponent properties from an entity.</summary>
+    /// <summary>Set the AudioListener3D volume for an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_audio_component_get(Entity entity, IntPtr @out);
+    internal static extern StatusCode acacia_audio_listener3d_set_volume(Entity entity, float volume);
 
-    /// <summary>Write the AudioComponent properties to an entity.</summary>
+    /// <summary>Get the AudioListener2D volume for an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_audio_component_set(Entity entity, IntPtr data);
+    internal static extern float acacia_audio_listener2d_get_volume(Entity entity);
+
+    /// <summary>Set the AudioListener2D volume for an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_audio_listener2d_set_volume(Entity entity, float volume);
+
+    /// <summary>Read the AudioSource3D properties from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_audio_source3d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the AudioSource3D properties to an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_audio_source3d_set(Entity entity, IntPtr data);
+
+    /// <summary>Read the AudioSource2D properties from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_audio_source2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the AudioSource2D properties to an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_audio_source2d_set(Entity entity, IntPtr data);
 
     /// <summary>Read the Camera component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

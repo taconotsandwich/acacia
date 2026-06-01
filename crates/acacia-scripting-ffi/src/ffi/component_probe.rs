@@ -173,7 +173,7 @@ mod tests {
     use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
 
     const COMPONENT_CATEGORY: u32 = 0;
-    const COLLIDER_2D_CATEGORY: u32 = 2;
+    const COLLIDER_2D_CATEGORY: u32 = 1;
     const TRANSFORM_3D_KIND: u32 = 33;
     const CAMERA_2D_KIND: u32 = 34;
     const RIGIDBODY_2D_KIND: u32 = 35;

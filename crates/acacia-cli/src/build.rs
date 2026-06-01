@@ -2050,8 +2050,8 @@ max_hp = 50
 
         assert_eq!(roundtrip.nodes[1].name, "player");
         assert!(roundtrip.nodes[1].parent.is_some());
-        assert!(roundtrip.nodes[1].components.contains_key("MeshRenderer"));
-        assert!(roundtrip.nodes[1].components.contains_key("Rigidbody"));
+        assert!(roundtrip.nodes[1].components.contains_key("MeshRenderer3D"));
+        assert!(roundtrip.nodes[1].components.contains_key("Rigidbody3D"));
 
         assert_eq!(roundtrip.nodes[2].name, "enemy-instance");
         assert_eq!(

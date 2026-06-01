@@ -1099,7 +1099,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<Collider>("Collider");
+        world.register_component::<Collider>("Collider3D");
         world.register_component::<ColliderProps>("ColliderProps");
         world
     }

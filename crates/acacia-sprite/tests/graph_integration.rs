@@ -272,7 +272,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer2D");
     world.insert_resource(settings);
     world.insert_resource(ScreenSize {
         width: TARGET_W,
@@ -463,7 +463,7 @@ fn empty_world_through_graph_clears_to_black() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer2D");
     world.insert_resource(settings);
     world.insert_resource(ScreenSize {
         width: TARGET_W,

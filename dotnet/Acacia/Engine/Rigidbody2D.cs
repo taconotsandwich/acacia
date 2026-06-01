@@ -16,7 +16,7 @@ public enum Interpolation2D : byte
 
 /// <summary>
 /// 2D rigid body component. Wraps the native <c>Rigidbody2D</c> backed by rapier2d.
-/// Mirrors <see cref="Rigidbody"/> for the 2D physics world.
+/// Mirrors <see cref="Rigidbody3D"/> for the 2D physics world.
 /// </summary>
 public sealed partial class Rigidbody2D : Component2D
 {

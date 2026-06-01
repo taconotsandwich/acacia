@@ -277,7 +277,7 @@ fn command_queue_bounded_drain() {
 }
 
 // Test 6: spatial_commands_emitted_on_transform_change
-// Simulate an AudioComponent getting a new position, produce SetVoiceSpatial command,
+// Simulate an AudioSource3D getting a new position, produce SetVoiceSpatial command,
 // verify the command encodes the new position correctly.
 #[test]
 fn spatial_commands_emitted_on_transform_change() {

@@ -14,7 +14,7 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioComponent
+internal struct FfiAudioSource
 {
     public uint BusId;
     public float Volume;

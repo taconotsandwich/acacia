@@ -556,7 +556,7 @@ mod tests {
     #[test]
     fn system_autodestructs_after_recorded_points_expire() {
         let mut world = World::new();
-        world.register_component::<TrailRendererData>("TrailRendererData");
+        world.register_component::<TrailRendererData>("TrailRenderer3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.insert_resource(Time::default());
         std::thread::sleep(std::time::Duration::from_millis(2));
@@ -608,7 +608,7 @@ mod tests {
     #[test]
     fn system_samples_transform_position() {
         let mut world = World::new();
-        world.register_component::<TrailRendererData>("TrailRendererData");
+        world.register_component::<TrailRendererData>("TrailRenderer3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         let entity = world.spawn();
         world.add_component(entity, TrailRendererData::default());
@@ -632,7 +632,7 @@ mod tests {
     #[test]
     fn system_autodestructs_empty_non_emitting_trail() {
         let mut world = World::new();
-        world.register_component::<TrailRendererData>("TrailRendererData");
+        world.register_component::<TrailRendererData>("TrailRenderer3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         let entity = world.spawn();
         world.add_component(

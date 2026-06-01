@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn collider_component_name() {
-        assert_eq!(Collider::name(), "Collider");
+        assert_eq!(Collider::name(), "Collider3D");
     }
 
     #[test]

@@ -5,10 +5,10 @@ use crate::components::{CharacterController, Collider, ColliderProps, Rigidbody}
 
 pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_component_descriptor::<Collider>(
-        "Collider",
+        "Collider3D",
         physics_descriptor(
-            "Collider",
-            "Collider",
+            "Collider3D",
+            "Collider3D",
             vec![
                 field(
                     "type",
@@ -97,10 +97,10 @@ pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) 
 
 pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<Rigidbody>(
-        "Rigidbody",
+        "Rigidbody3D",
         physics_descriptor(
-            "Rigidbody",
-            "Rigidbody",
+            "Rigidbody3D",
+            "Rigidbody3D",
             vec![
                 field(
                     "body_type",
@@ -135,9 +135,9 @@ pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
 
 pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<CharacterController>(
-        "CharacterController",
+        "CharacterController3D",
         physics_descriptor(
-            "CharacterController",
+            "CharacterController3D",
             "Character Controller",
             vec![
                 field(

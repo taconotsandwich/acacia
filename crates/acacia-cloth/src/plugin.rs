@@ -33,7 +33,7 @@ pub struct ClothPlugin;
 
 impl Plugin for ClothPlugin {
     fn build(&self, app: &mut App) {
-        app.world.register_component::<ClothData>("ClothData");
+        app.world.register_component::<ClothData>("Cloth3D");
         app.world
             .register_component::<ClothMeshOutput>("ClothMeshOutput");
         if app.world.get_resource::<ClothMeshGpuStore>().is_none() {

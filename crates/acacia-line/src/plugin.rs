@@ -14,9 +14,9 @@ pub struct LinePlugin;
 impl Plugin for LinePlugin {
     fn build(&self, app: &mut acacia_app::App) {
         app.world
-            .register_component::<LineRendererData>("LineRendererData");
+            .register_component::<LineRendererData>("LineRenderer3D");
         app.world
-            .register_component::<TrailRendererData>("TrailRendererData");
+            .register_component::<TrailRendererData>("TrailRenderer3D");
         app.add_resource(LineDrawLists::new());
         app.schedule.add_system_to_set(
             Phase::PreRender,
@@ -71,7 +71,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(LinePlugin);
         app.world
-            .register_component::<acacia_render::Camera>("Camera");
+            .register_component::<acacia_render::Camera>("Camera3D");
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
 

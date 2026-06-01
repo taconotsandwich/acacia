@@ -7,42 +7,42 @@ namespace Acacia.Engine;
 internal enum ManagedComponentKind : uint
 {
     Animator = 0,
-    AudioComponent = 1,
-    AudioListener = 2,
-    BoxCollider = 3,
-    SphereCollider = 4,
-    CapsuleCollider = 5,
-    CylinderCollider = 6,
-    ConeCollider = 7,
-    MeshCollider = 8,
-    HeightfieldCollider = 9,
-    CharacterController = 10,
-    Cloth = 11,
-    Camera = 12,
-    DirectionalLight = 13,
-    PointLight = 14,
-    SpotLight = 15,
-    LineRenderer = 16,
-    TrailRenderer = 17,
-    MeshRenderer = 18,
-    Rigidbody = 19,
+    AudioSource3D = 1,
+    AudioListener3D = 2,
+    BoxCollider3D = 3,
+    SphereCollider3D = 4,
+    CapsuleCollider3D = 5,
+    CylinderCollider3D = 6,
+    ConeCollider3D = 7,
+    MeshCollider3D = 8,
+    HeightfieldCollider3D = 9,
+    CharacterController3D = 10,
+    Cloth3D = 11,
+    Camera3D = 12,
+    DirectionalLight3D = 13,
+    PointLight3D = 14,
+    SpotLight3D = 15,
+    LineRenderer3D = 16,
+    TrailRenderer3D = 17,
+    MeshRenderer3D = 18,
+    Rigidbody3D = 19,
     UICanvas = 20,
-    FixedJoint = 21,
-    RevoluteJoint = 22,
-    PrismaticJoint = 23,
-    SphericalJoint = 24,
-    RopeJoint = 25,
-    SpringJoint = 26,
-    MeshFilter = 27,
-    Decal = 28,
-    SkinnedMeshRenderer = 29,
-    BillboardRenderer = 30,
-    ParticleSystem = 31,
-    SpriteRenderer = 32,
+    FixedJoint3D = 21,
+    RevoluteJoint3D = 22,
+    PrismaticJoint3D = 23,
+    SphericalJoint3D = 24,
+    RopeJoint3D = 25,
+    SpringJoint3D = 26,
+    MeshFilter3D = 27,
+    Decal3D = 28,
+    SkinnedMeshRenderer3D = 29,
+    BillboardRenderer3D = 30,
+    ParticleSystem3D = 31,
+    SpriteRenderer2D = 32,
     Transform3D = 33,
     Camera2D = 34,
     Rigidbody2D = 35,
-    AnimatedSpritePlayer = 36,
+    AnimatedSpritePlayer2D = 36,
     PointLight2D = 37,
     DirectionalLight2D = 38,
     AmbientLight2D = 39,
@@ -60,15 +60,17 @@ internal enum ManagedComponentKind : uint
     DistanceJoint2D = 51,
     SpringJoint2D = 52,
     Transform2D = 53,
+    AudioSource2D = 54,
+    AudioListener2D = 55,
 }
 
 internal enum NativeComponentCategory : uint
 {
     Component = 0,
-    Collider = 1,
-    Collider2D = 2,
-    Joint = 3,
-    Joint2D = 4,
+    Collider2D = 1,
+    Collider3D = 2,
+    Joint2D = 3,
+    Joint3D = 4,
     Renderer = 5,
     Renderer2D = 6,
     Renderer3D = 7,
@@ -87,42 +89,42 @@ internal static partial class ComponentRegistry
     static ComponentRegistry()
     {
         RegisterNativeKind<Animator>(ManagedComponentKind.Animator);
-        RegisterNativeKind<AudioComponent>(ManagedComponentKind.AudioComponent);
-        RegisterNativeKind<AudioListener>(ManagedComponentKind.AudioListener);
-        RegisterNativeKind<BoxCollider>(ManagedComponentKind.BoxCollider);
-        RegisterNativeKind<SphereCollider>(ManagedComponentKind.SphereCollider);
-        RegisterNativeKind<CapsuleCollider>(ManagedComponentKind.CapsuleCollider);
-        RegisterNativeKind<CylinderCollider>(ManagedComponentKind.CylinderCollider);
-        RegisterNativeKind<ConeCollider>(ManagedComponentKind.ConeCollider);
-        RegisterNativeKind<MeshCollider>(ManagedComponentKind.MeshCollider);
-        RegisterNativeKind<HeightfieldCollider>(ManagedComponentKind.HeightfieldCollider);
-        RegisterNativeKind<CharacterController>(ManagedComponentKind.CharacterController);
-        RegisterNativeKind<Cloth>(ManagedComponentKind.Cloth);
-        RegisterNativeKind<Camera>(ManagedComponentKind.Camera);
-        RegisterNativeKind<DirectionalLight>(ManagedComponentKind.DirectionalLight);
-        RegisterNativeKind<PointLight>(ManagedComponentKind.PointLight);
-        RegisterNativeKind<SpotLight>(ManagedComponentKind.SpotLight);
-        RegisterNativeKind<LineRenderer>(ManagedComponentKind.LineRenderer);
-        RegisterNativeKind<TrailRenderer>(ManagedComponentKind.TrailRenderer);
-        RegisterNativeKind<MeshRenderer>(ManagedComponentKind.MeshRenderer);
-        RegisterNativeKind<Rigidbody>(ManagedComponentKind.Rigidbody);
+        RegisterNativeKind<AudioSource3D>(ManagedComponentKind.AudioSource3D);
+        RegisterNativeKind<AudioListener3D>(ManagedComponentKind.AudioListener3D);
+        RegisterNativeKind<BoxCollider3D>(ManagedComponentKind.BoxCollider3D);
+        RegisterNativeKind<SphereCollider3D>(ManagedComponentKind.SphereCollider3D);
+        RegisterNativeKind<CapsuleCollider3D>(ManagedComponentKind.CapsuleCollider3D);
+        RegisterNativeKind<CylinderCollider3D>(ManagedComponentKind.CylinderCollider3D);
+        RegisterNativeKind<ConeCollider3D>(ManagedComponentKind.ConeCollider3D);
+        RegisterNativeKind<MeshCollider3D>(ManagedComponentKind.MeshCollider3D);
+        RegisterNativeKind<HeightfieldCollider3D>(ManagedComponentKind.HeightfieldCollider3D);
+        RegisterNativeKind<CharacterController3D>(ManagedComponentKind.CharacterController3D);
+        RegisterNativeKind<Cloth3D>(ManagedComponentKind.Cloth3D);
+        RegisterNativeKind<Camera3D>(ManagedComponentKind.Camera3D);
+        RegisterNativeKind<DirectionalLight3D>(ManagedComponentKind.DirectionalLight3D);
+        RegisterNativeKind<PointLight3D>(ManagedComponentKind.PointLight3D);
+        RegisterNativeKind<SpotLight3D>(ManagedComponentKind.SpotLight3D);
+        RegisterNativeKind<LineRenderer3D>(ManagedComponentKind.LineRenderer3D);
+        RegisterNativeKind<TrailRenderer3D>(ManagedComponentKind.TrailRenderer3D);
+        RegisterNativeKind<MeshRenderer3D>(ManagedComponentKind.MeshRenderer3D);
+        RegisterNativeKind<Rigidbody3D>(ManagedComponentKind.Rigidbody3D);
         RegisterNativeKind<UICanvas>(ManagedComponentKind.UICanvas);
-        RegisterNativeKind<FixedJoint>(ManagedComponentKind.FixedJoint);
-        RegisterNativeKind<RevoluteJoint>(ManagedComponentKind.RevoluteJoint);
-        RegisterNativeKind<PrismaticJoint>(ManagedComponentKind.PrismaticJoint);
-        RegisterNativeKind<SphericalJoint>(ManagedComponentKind.SphericalJoint);
-        RegisterNativeKind<RopeJoint>(ManagedComponentKind.RopeJoint);
-        RegisterNativeKind<SpringJoint>(ManagedComponentKind.SpringJoint);
-        RegisterNativeKind<MeshFilter>(ManagedComponentKind.MeshFilter);
-        RegisterNativeKind<Decal>(ManagedComponentKind.Decal);
-        RegisterNativeKind<SkinnedMeshRenderer>(ManagedComponentKind.SkinnedMeshRenderer);
-        RegisterNativeKind<BillboardRenderer>(ManagedComponentKind.BillboardRenderer);
-        RegisterNativeKind<ParticleSystem>(ManagedComponentKind.ParticleSystem);
-        RegisterNativeKind<SpriteRenderer>(ManagedComponentKind.SpriteRenderer);
+        RegisterNativeKind<FixedJoint3D>(ManagedComponentKind.FixedJoint3D);
+        RegisterNativeKind<RevoluteJoint3D>(ManagedComponentKind.RevoluteJoint3D);
+        RegisterNativeKind<PrismaticJoint3D>(ManagedComponentKind.PrismaticJoint3D);
+        RegisterNativeKind<SphericalJoint3D>(ManagedComponentKind.SphericalJoint3D);
+        RegisterNativeKind<RopeJoint3D>(ManagedComponentKind.RopeJoint3D);
+        RegisterNativeKind<SpringJoint3D>(ManagedComponentKind.SpringJoint3D);
+        RegisterNativeKind<MeshFilter3D>(ManagedComponentKind.MeshFilter3D);
+        RegisterNativeKind<Decal3D>(ManagedComponentKind.Decal3D);
+        RegisterNativeKind<SkinnedMeshRenderer3D>(ManagedComponentKind.SkinnedMeshRenderer3D);
+        RegisterNativeKind<BillboardRenderer3D>(ManagedComponentKind.BillboardRenderer3D);
+        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);
+        RegisterNativeKind<SpriteRenderer2D>(ManagedComponentKind.SpriteRenderer2D);
         RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
         RegisterNativeKind<Camera2D>(ManagedComponentKind.Camera2D);
         RegisterNativeKind<Rigidbody2D>(ManagedComponentKind.Rigidbody2D);
-        RegisterNativeKind<AnimatedSpritePlayer>(ManagedComponentKind.AnimatedSpritePlayer);
+        RegisterNativeKind<AnimatedSpritePlayer2D>(ManagedComponentKind.AnimatedSpritePlayer2D);
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.PointLight2D>(ManagedComponentKind.PointLight2D);
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.DirectionalLight2D>(ManagedComponentKind.DirectionalLight2D);
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.AmbientLight2D>(ManagedComponentKind.AmbientLight2D);
@@ -140,11 +142,13 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<DistanceJoint2D>(ManagedComponentKind.DistanceJoint2D);
         RegisterNativeKind<SpringJoint2D>(ManagedComponentKind.SpringJoint2D);
         RegisterNativeKind<Transform2D>(ManagedComponentKind.Transform2D);
+        RegisterNativeKind<AudioSource2D>(ManagedComponentKind.AudioSource2D);
+        RegisterNativeKind<AudioListener2D>(ManagedComponentKind.AudioListener2D);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
-        RegisterNativeCategory<Collider>(NativeComponentCategory.Collider);
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
-        RegisterNativeCategory<Joint>(NativeComponentCategory.Joint);
+        RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);
         RegisterNativeCategory<Joint2D>(NativeComponentCategory.Joint2D);
+        RegisterNativeCategory<Joint3D>(NativeComponentCategory.Joint3D);
         RegisterNativeCategory<Renderer>(NativeComponentCategory.Renderer);
         RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);
         RegisterNativeCategory<Renderer3D>(NativeComponentCategory.Renderer3D);
@@ -180,42 +184,42 @@ internal static partial class ComponentRegistry
         return kind switch
         {
             ManagedComponentKind.Animator => new Animator(entityRef),
-            ManagedComponentKind.AudioComponent => new AudioComponent(entityRef),
-            ManagedComponentKind.AudioListener => new AudioListener(entityRef),
-            ManagedComponentKind.BoxCollider => new BoxCollider(entityRef),
-            ManagedComponentKind.SphereCollider => new SphereCollider(entityRef),
-            ManagedComponentKind.CapsuleCollider => new CapsuleCollider(entityRef),
-            ManagedComponentKind.CylinderCollider => new CylinderCollider(entityRef),
-            ManagedComponentKind.ConeCollider => new ConeCollider(entityRef),
-            ManagedComponentKind.MeshCollider => new MeshCollider(entityRef),
-            ManagedComponentKind.HeightfieldCollider => new HeightfieldCollider(entityRef),
-            ManagedComponentKind.CharacterController => new CharacterController(entityRef),
-            ManagedComponentKind.Cloth => new Cloth(entityRef),
-            ManagedComponentKind.Camera => new Camera(entityRef),
-            ManagedComponentKind.DirectionalLight => new DirectionalLight(entityRef),
-            ManagedComponentKind.PointLight => new PointLight(entityRef),
-            ManagedComponentKind.SpotLight => new SpotLight(entityRef),
-            ManagedComponentKind.LineRenderer => new LineRenderer(entityRef),
-            ManagedComponentKind.TrailRenderer => new TrailRenderer(entityRef),
-            ManagedComponentKind.MeshRenderer => new MeshRenderer(entityRef),
-            ManagedComponentKind.Rigidbody => new Rigidbody(entityRef),
+            ManagedComponentKind.AudioSource3D => new AudioSource3D(entityRef),
+            ManagedComponentKind.AudioListener3D => new AudioListener3D(entityRef),
+            ManagedComponentKind.BoxCollider3D => new BoxCollider3D(entityRef),
+            ManagedComponentKind.SphereCollider3D => new SphereCollider3D(entityRef),
+            ManagedComponentKind.CapsuleCollider3D => new CapsuleCollider3D(entityRef),
+            ManagedComponentKind.CylinderCollider3D => new CylinderCollider3D(entityRef),
+            ManagedComponentKind.ConeCollider3D => new ConeCollider3D(entityRef),
+            ManagedComponentKind.MeshCollider3D => new MeshCollider3D(entityRef),
+            ManagedComponentKind.HeightfieldCollider3D => new HeightfieldCollider3D(entityRef),
+            ManagedComponentKind.CharacterController3D => new CharacterController3D(entityRef),
+            ManagedComponentKind.Cloth3D => new Cloth3D(entityRef),
+            ManagedComponentKind.Camera3D => new Camera3D(entityRef),
+            ManagedComponentKind.DirectionalLight3D => new DirectionalLight3D(entityRef),
+            ManagedComponentKind.PointLight3D => new PointLight3D(entityRef),
+            ManagedComponentKind.SpotLight3D => new SpotLight3D(entityRef),
+            ManagedComponentKind.LineRenderer3D => new LineRenderer3D(entityRef),
+            ManagedComponentKind.TrailRenderer3D => new TrailRenderer3D(entityRef),
+            ManagedComponentKind.MeshRenderer3D => new MeshRenderer3D(entityRef),
+            ManagedComponentKind.Rigidbody3D => new Rigidbody3D(entityRef),
             ManagedComponentKind.UICanvas => new UICanvas(entityRef),
-            ManagedComponentKind.FixedJoint => new FixedJoint(entityRef),
-            ManagedComponentKind.RevoluteJoint => new RevoluteJoint(entityRef),
-            ManagedComponentKind.PrismaticJoint => new PrismaticJoint(entityRef),
-            ManagedComponentKind.SphericalJoint => new SphericalJoint(entityRef),
-            ManagedComponentKind.RopeJoint => new RopeJoint(entityRef),
-            ManagedComponentKind.SpringJoint => new SpringJoint(entityRef),
-            ManagedComponentKind.MeshFilter => new MeshFilter(entityRef),
-            ManagedComponentKind.Decal => new Decal(entityRef),
-            ManagedComponentKind.SkinnedMeshRenderer => new SkinnedMeshRenderer(entityRef),
-            ManagedComponentKind.BillboardRenderer => new BillboardRenderer(entityRef),
-            ManagedComponentKind.ParticleSystem => new ParticleSystem(entityRef),
-            ManagedComponentKind.SpriteRenderer => new SpriteRenderer(entityRef),
+            ManagedComponentKind.FixedJoint3D => new FixedJoint3D(entityRef),
+            ManagedComponentKind.RevoluteJoint3D => new RevoluteJoint3D(entityRef),
+            ManagedComponentKind.PrismaticJoint3D => new PrismaticJoint3D(entityRef),
+            ManagedComponentKind.SphericalJoint3D => new SphericalJoint3D(entityRef),
+            ManagedComponentKind.RopeJoint3D => new RopeJoint3D(entityRef),
+            ManagedComponentKind.SpringJoint3D => new SpringJoint3D(entityRef),
+            ManagedComponentKind.MeshFilter3D => new MeshFilter3D(entityRef),
+            ManagedComponentKind.Decal3D => new Decal3D(entityRef),
+            ManagedComponentKind.SkinnedMeshRenderer3D => new SkinnedMeshRenderer3D(entityRef),
+            ManagedComponentKind.BillboardRenderer3D => new BillboardRenderer3D(entityRef),
+            ManagedComponentKind.ParticleSystem3D => new ParticleSystem3D(entityRef),
+            ManagedComponentKind.SpriteRenderer2D => new SpriteRenderer2D(entityRef),
             ManagedComponentKind.Transform3D => new Transform3D(entityRef),
             ManagedComponentKind.Camera2D => new Camera2D(entityRef),
             ManagedComponentKind.Rigidbody2D => new Rigidbody2D(entityRef),
-            ManagedComponentKind.AnimatedSpritePlayer => new AnimatedSpritePlayer(entityRef),
+            ManagedComponentKind.AnimatedSpritePlayer2D => new AnimatedSpritePlayer2D(entityRef),
             ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entityRef),
             ManagedComponentKind.DirectionalLight2D => new global::Acacia.Engine.Lighting2D.DirectionalLight2D(entityRef),
             ManagedComponentKind.AmbientLight2D => new global::Acacia.Engine.Lighting2D.AmbientLight2D(entityRef),
@@ -233,6 +237,8 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.DistanceJoint2D => new DistanceJoint2D(entityRef),
             ManagedComponentKind.SpringJoint2D => new SpringJoint2D(entityRef),
             ManagedComponentKind.Transform2D => new Transform2D(entityRef),
+            ManagedComponentKind.AudioSource2D => new AudioSource2D(entityRef),
+            ManagedComponentKind.AudioListener2D => new AudioListener2D(entityRef),
             _ => null,
         };
     }

@@ -5,17 +5,33 @@ use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::components::{AudioComponent, AudioListener};
+use crate::components::{
+    AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
+    AudioSourceSettings,
+};
 use crate::spatial::attenuation::AttenuationModel;
 use crate::{AudioClip, BusId};
 
-pub fn register_audio_component_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("AudioComponent").is_some() {
+pub fn register_audio_source3d_descriptor(registry: &mut NodeComponentRegistry) {
+    register_audio_source_descriptor::<AudioSource3D>(registry);
+}
+
+pub fn register_audio_source2d_descriptor(registry: &mut NodeComponentRegistry) {
+    register_audio_source_descriptor::<AudioSource2D>(registry);
+}
+
+fn register_audio_source_descriptor<T>(registry: &mut NodeComponentRegistry)
+where
+    T: AudioSourceComponent,
+{
+    let component_name = T::COMPONENT_NAME;
+    if registry.get_by_name(component_name).is_some() {
         return;
     }
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<AudioComponent>(entity)?;
+        let component = world.get_component::<T>(entity)?;
+        let component = component.settings();
         let mut table = toml::Table::new();
         if let Some(sound_id) = component.sound_id {
             table.insert(
@@ -59,34 +75,34 @@ pub fn register_audio_component_descriptor(registry: &mut NodeComponentRegistry)
         Some(toml::Value::Table(table))
     });
 
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
         let table = value
             .as_table()
-            .ok_or_else(|| component_error("AudioComponent", "expected TOML table"))?;
+            .ok_or_else(|| component_error(component_name, "expected TOML table"))?;
 
-        let sound_id = optional_asset_id_field("AudioComponent", table, "Sound")?;
+        let sound_id = optional_asset_id_field(component_name, table, "Sound")?;
         let sound = sound_id.map(Handle::<AudioClip>::new);
-        let component = AudioComponent {
+        let settings = AudioSourceSettings {
             sound_id,
             sound,
             instances: Vec::new(),
-            bus: BusId(u32_field("AudioComponent", table, "Bus", 0)?),
-            volume: f32_field("AudioComponent", table, "Volume", 1.0)?,
-            pitch: f32_field("AudioComponent", table, "Pitch", 1.0)?,
-            pan: f32_field("AudioComponent", table, "Pan", 0.0)?,
-            min_distance: f32_field("AudioComponent", table, "MinDistance", 1.0)?,
-            max_distance: f32_field("AudioComponent", table, "MaxDistance", 100.0)?,
-            attenuation_model: attenuation_model_field(table)?,
-            loop_enabled: bool_field("AudioComponent", table, "LoopEnabled", false)?,
-            play_on_start: bool_field("AudioComponent", table, "PlayOnStart", false)?,
+            bus: BusId(u32_field(component_name, table, "Bus", 0)?),
+            volume: f32_field(component_name, table, "Volume", 1.0)?,
+            pitch: f32_field(component_name, table, "Pitch", 1.0)?,
+            pan: f32_field(component_name, table, "Pan", 0.0)?,
+            min_distance: f32_field(component_name, table, "MinDistance", 1.0)?,
+            max_distance: f32_field(component_name, table, "MaxDistance", 100.0)?,
+            attenuation_model: attenuation_model_field(component_name, table)?,
+            loop_enabled: bool_field(component_name, table, "LoopEnabled", false)?,
+            play_on_start: bool_field(component_name, table, "PlayOnStart", false)?,
             play_on_start_clip: None,
         };
-        world.add_component(entity, component);
+        world.add_component(entity, T::from_settings(settings));
         Ok(())
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let component = AudioComponent::default();
+        let component = AudioSourceSettings::default();
         let mut table = toml::Table::new();
         table.insert(
             "Bus".to_string(),
@@ -125,10 +141,10 @@ pub fn register_audio_component_descriptor(registry: &mut NodeComponentRegistry)
     }));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
-        "AudioComponent",
+        component_name,
         audio_descriptor(
-            "AudioComponent",
-            "Audio Component",
+            component_name,
+            T::DISPLAY_NAME,
             vec![
                 field(
                     "Sound",
@@ -158,7 +174,7 @@ pub fn register_audio_component_descriptor(registry: &mut NodeComponentRegistry)
                 field("PlayOnStart", "Play On Start", desc::FieldType::Bool),
             ],
         ),
-        ComponentTypeId::of::<AudioComponent>(),
+        ComponentTypeId::of::<T>(),
         serialize_fn,
         deserialize_fn,
         default_fn,
@@ -166,30 +182,56 @@ pub fn register_audio_component_descriptor(registry: &mut NodeComponentRegistry)
     ));
 }
 
-pub fn register_audio_listener_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("AudioListener").is_some() {
+pub fn register_audio_listener3d_descriptor(registry: &mut NodeComponentRegistry) {
+    register_audio_listener_descriptor::<AudioListener3D>(
+        registry,
+        "AudioListener3D",
+        "Audio Listener 3D",
+        |volume| AudioListener3D { volume },
+        |listener| listener.volume,
+    );
+}
+
+pub fn register_audio_listener2d_descriptor(registry: &mut NodeComponentRegistry) {
+    register_audio_listener_descriptor::<AudioListener2D>(
+        registry,
+        "AudioListener2D",
+        "Audio Listener 2D",
+        |volume| AudioListener2D { volume },
+        |listener| listener.volume,
+    );
+}
+
+fn register_audio_listener_descriptor<T>(
+    registry: &mut NodeComponentRegistry,
+    component_name: &'static str,
+    display_name: &'static str,
+    create: fn(f32) -> T,
+    volume: fn(&T) -> f32,
+) where
+    T: acacia_ecs::Component + Default + 'static,
+{
+    if registry.get_by_name(component_name).is_some() {
         return;
     }
 
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let listener = world.get_component::<AudioListener>(entity)?;
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(move |world, entity| {
+        let listener = world.get_component::<T>(entity)?;
         let mut table = toml::Table::new();
         table.insert(
             "Volume".to_string(),
-            toml::Value::Float(listener.volume as f64),
+            toml::Value::Float(volume(listener) as f64),
         );
         Some(toml::Value::Table(table))
     });
 
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
         let table = value
             .as_table()
-            .ok_or_else(|| component_error("AudioListener", "expected TOML table"))?;
+            .ok_or_else(|| component_error(component_name, "expected TOML table"))?;
         world.add_component(
             entity,
-            AudioListener {
-                volume: f32_field("AudioListener", table, "Volume", 1.0)?,
-            },
+            create(f32_field(component_name, table, "Volume", 1.0)?),
         );
         Ok(())
     });
@@ -201,13 +243,13 @@ pub fn register_audio_listener_descriptor(registry: &mut NodeComponentRegistry) 
     }));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
-        "AudioListener",
+        component_name,
         audio_descriptor(
-            "AudioListener",
-            "Audio Listener",
+            component_name,
+            display_name,
             vec![field("Volume", "Volume", desc::FieldType::F32)],
         ),
-        ComponentTypeId::of::<AudioListener>(),
+        ComponentTypeId::of::<T>(),
         serialize_fn,
         deserialize_fn,
         default_fn,
@@ -260,16 +302,14 @@ fn attenuation_model_from_str(value: &str) -> Option<AttenuationModel> {
     }
 }
 
-fn attenuation_model_field(table: &toml::Table) -> Result<AttenuationModel, NodeError> {
-    let value = string_field(
-        "AudioComponent",
-        table,
-        "AttenuationModel",
-        "InverseSquared",
-    )?;
+fn attenuation_model_field(
+    component: &'static str,
+    table: &toml::Table,
+) -> Result<AttenuationModel, NodeError> {
+    let value = string_field(component, table, "AttenuationModel", "InverseSquared")?;
     attenuation_model_from_str(value).ok_or_else(|| {
         component_error(
-            "AudioComponent",
+            component,
             format!("field 'AttenuationModel' has invalid value '{value}'"),
         )
     })

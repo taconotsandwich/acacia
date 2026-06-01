@@ -3046,12 +3046,48 @@ namespace Acacia.SourceGenerator
                     return "acacia.core.Disabled";
                 case "DisabledByParent":
                     return "acacia.core.DisabledByParent";
-                case "Camera":
-                    return "acacia.render.Camera";
-                case "MeshFilter":
-                    return "acacia.render.MeshFilter";
-                case "MeshRenderer":
-                    return "acacia.render.MeshRenderer";
+                case "Camera3D":
+                    return "acacia.render.Camera3D";
+                case "MeshFilter3D":
+                    return "acacia.render.MeshFilter3D";
+                case "MeshRenderer3D":
+                    return "acacia.render.MeshRenderer3D";
+                case "BillboardRenderer3D":
+                    return "acacia.render.BillboardRenderer3D";
+                case "ParticleSystem3D":
+                    return "acacia.render.ParticleSystem3D";
+                case "DirectionalLight3D":
+                    return "acacia.render.DirectionalLight3D";
+                case "PointLight3D":
+                    return "acacia.render.PointLight3D";
+                case "SpotLight3D":
+                    return "acacia.render.SpotLight3D";
+                case "LineRenderer3D":
+                    return "acacia.line.LineRenderer3D";
+                case "TrailRenderer3D":
+                    return "acacia.line.TrailRenderer3D";
+                case "SpriteRenderer2D":
+                    return "acacia.sprite.SpriteRenderer2D";
+                case "AnimatedSpritePlayer2D":
+                    return "acacia.sprite.AnimatedSpritePlayer2D";
+                case "Cloth3D":
+                    return "acacia.cloth.Cloth3D";
+                case "Collider3D":
+                    return "acacia.physics.Collider3D";
+                case "ColliderProps":
+                    return "acacia.physics.ColliderProps";
+                case "Rigidbody3D":
+                    return "acacia.physics.Rigidbody3D";
+                case "CharacterController3D":
+                    return "acacia.physics.CharacterController3D";
+                case "AudioSource3D":
+                    return "acacia.audio.AudioSource3D";
+                case "AudioListener3D":
+                    return "acacia.audio.AudioListener3D";
+                case "AudioSource2D":
+                    return "acacia.audio.AudioSource2D";
+                case "AudioListener2D":
+                    return "acacia.audio.AudioListener2D";
                 case "UICanvas":
                     return "acacia.ui.Canvas";
                 default:

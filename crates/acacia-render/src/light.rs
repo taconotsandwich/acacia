@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn directional_light_component_name() {
-        assert_eq!(DirectionalLight::name(), "DirectionalLight");
+        assert_eq!(DirectionalLight::name(), "DirectionalLight3D");
     }
 
     #[test]
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn point_light_component_name() {
-        assert_eq!(PointLight::name(), "PointLight");
+        assert_eq!(PointLight::name(), "PointLight3D");
     }
 
     #[test]
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn spot_light_component_name() {
-        assert_eq!(SpotLight::name(), "SpotLight");
+        assert_eq!(SpotLight::name(), "SpotLight3D");
     }
 
     #[test]

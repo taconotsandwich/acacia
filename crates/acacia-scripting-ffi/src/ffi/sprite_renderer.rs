@@ -388,7 +388,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<SpriteRenderer>("SpriteRenderer");
+        world.register_component::<SpriteRenderer>("SpriteRenderer2D");
         world
     }
 

@@ -187,9 +187,9 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<acacia_render::DirectionalLight>("DirectionalLight");
-        world.register_component::<acacia_render::PointLight>("PointLight");
-        world.register_component::<acacia_render::SpotLight>("SpotLight");
+        world.register_component::<acacia_render::DirectionalLight>("DirectionalLight3D");
+        world.register_component::<acacia_render::PointLight>("PointLight3D");
+        world.register_component::<acacia_render::SpotLight>("SpotLight3D");
         world
     }
 

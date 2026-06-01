@@ -3066,14 +3066,14 @@ fn add_render_components(
     animation_binding: Option<AnimationNodeBinding>,
 ) -> Result<(), AssetRegistryError> {
     let (mesh_component, mesh_payload) = stable_component_payload(
-        "acacia.render.MeshFilter",
+        "acacia.render.MeshFilter3D",
         &[("Mesh", toml::Value::String(mesh_id.to_string()))],
     )?;
     components.insert(mesh_component, mesh_payload);
 
     let material_id = material_id.unwrap_or(AssetId::NIL);
     let (renderer_component, renderer_payload) = stable_component_payload(
-        "acacia.render.MeshRenderer",
+        "acacia.render.MeshRenderer3D",
         &[
             ("Material", toml::Value::String(material_id.to_string())),
             ("Enabled", toml::Value::Boolean(true)),
@@ -3105,7 +3105,7 @@ fn add_camera_component(
     camera: &ExtractedCamera,
 ) -> Result<(), AssetRegistryError> {
     let (camera_component, camera_payload) = stable_component_payload(
-        "acacia.render.Camera",
+        "acacia.render.Camera3D",
         &[
             (
                 "ProjectionType",
@@ -3141,7 +3141,7 @@ fn add_light_component(
     match light {
         ExtractedLight::Directional { color, intensity } => {
             let (component, payload) = stable_component_payload(
-                "acacia.render.DirectionalLight",
+                "acacia.render.DirectionalLight3D",
                 &[
                     ("color", vec3_value(*color)),
                     ("intensity", toml::Value::Float(*intensity as f64)),
@@ -3156,7 +3156,7 @@ fn add_light_component(
             range,
         } => {
             let (component, payload) = stable_component_payload(
-                "acacia.render.PointLight",
+                "acacia.render.PointLight3D",
                 &[
                     ("color", vec3_value(*color)),
                     ("intensity", toml::Value::Float(*intensity as f64)),
@@ -3174,7 +3174,7 @@ fn add_light_component(
             outer_angle,
         } => {
             let (component, payload) = stable_component_payload(
-                "acacia.render.SpotLight",
+                "acacia.render.SpotLight3D",
                 &[
                     ("color", vec3_value(*color)),
                     ("intensity", toml::Value::Float(*intensity as f64)),

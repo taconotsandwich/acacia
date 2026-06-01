@@ -42,7 +42,7 @@ fn render_type_from_str(value: &str) -> Option<CameraRenderType> {
 
 fn field_error(name: &str, message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {
-        component: "Camera".to_string(),
+        component: "Camera3D".to_string(),
         message: format!("field '{name}' {}", message.into()),
     }
 }
@@ -120,7 +120,7 @@ fn enum_field<T>(
 }
 
 pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("Camera").is_some() {
+    if registry.get_by_name("Camera3D").is_some() {
         return;
     }
 
@@ -208,7 +208,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         let table = value
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: "Camera".to_string(),
+                component: "Camera3D".to_string(),
                 message: "expected TOML table".to_string(),
             })?;
 
@@ -348,9 +348,9 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
     }));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.render.Camera").unwrap(),
-        "Camera",
-        "Camera",
+        desc::DescriptorKey::new("acacia.render.Camera3D").unwrap(),
+        "Camera3D",
+        "Camera3D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
     );
@@ -457,7 +457,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
     ));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
-        "Camera",
+        "Camera3D",
         component_descriptor,
         type_id,
         serialize_fn,
@@ -475,7 +475,7 @@ mod tests {
     #[test]
     fn camera_enabled_serializes_as_bool() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
@@ -488,7 +488,7 @@ mod tests {
             },
         );
 
-        let descriptor = registry.get_by_name("Camera").unwrap();
+        let descriptor = registry.get_by_name("Camera3D").unwrap();
         let value = (descriptor.serialize_fn)(&world, entity).unwrap();
         let enabled = value
             .as_table()
@@ -501,12 +501,12 @@ mod tests {
     #[test]
     fn camera_enabled_rejects_integer() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
         let entity = world.spawn();
-        let descriptor = registry.get_by_name("Camera").unwrap();
+        let descriptor = registry.get_by_name("Camera3D").unwrap();
         let mut table = toml::map::Map::new();
         table.insert("Enabled".into(), toml::Value::Integer(0));
 
@@ -519,12 +519,12 @@ mod tests {
     #[test]
     fn camera_clear_mode_rejects_unknown_value() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
         let entity = world.spawn();
-        let descriptor = registry.get_by_name("Camera").unwrap();
+        let descriptor = registry.get_by_name("Camera3D").unwrap();
         let mut table = toml::map::Map::new();
         table.insert(
             "ClearMode".into(),
@@ -540,12 +540,12 @@ mod tests {
     #[test]
     fn camera_projection_type_rejects_unknown_value() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
         let entity = world.spawn();
-        let descriptor = registry.get_by_name("Camera").unwrap();
+        let descriptor = registry.get_by_name("Camera3D").unwrap();
         let mut table = toml::map::Map::new();
         table.insert(
             "ProjectionType".into(),
@@ -561,7 +561,7 @@ mod tests {
     #[test]
     fn camera_output_metadata_round_trips() {
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera>("Camera3D");
         let mut registry = NodeComponentRegistry::new();
         register_camera_descriptor(&mut registry);
 
@@ -584,7 +584,7 @@ mod tests {
             },
         );
 
-        let descriptor = registry.get_by_name("Camera").unwrap();
+        let descriptor = registry.get_by_name("Camera3D").unwrap();
         let value = (descriptor.serialize_fn)(&world, entity).unwrap();
 
         let loaded = world.spawn();

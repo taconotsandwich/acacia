@@ -27,8 +27,8 @@ public static class Audio
         }
     }
 
-    /// <summary>Play a loaded spatial sound at a world position and return a lightweight voice handle.</summary>
-    public static AudioVoice PlayAt(AudioAsset sound, Vector3 position, in AudioPlayOptions options = default)
+    /// <summary>Play a loaded 3D spatial sound at a world position.</summary>
+    public static AudioVoice PlayAt3D(AudioAsset sound, Vector3 position, in AudioPlayOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -45,51 +45,98 @@ public static class Audio
                 (IntPtr)(&ffiOptions),
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio play-at failed", status));
+                throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 3D failed", status));
 
             return new AudioVoice(voiceId);
         }
     }
 
-    /// <summary>Play a loaded spatial sound attached to an entity, adding an audio component when needed.</summary>
-    public static AudioVoice PlayAttached(AudioAsset sound, EntityRef target, in AudioPlayOptions options = default)
+    /// <summary>Play a loaded 2D spatial sound at a world position.</summary>
+    public static AudioVoice PlayAt2D(AudioAsset sound, Vector2 position, in AudioPlayOptions options = default)
+    {
+        return PlayAt3D(sound, new Vector3(position.X, position.Y, 0f), options);
+    }
+
+    /// <summary>Play a loaded spatial sound attached to a 3D audio source.</summary>
+    public static AudioVoice PlayAttached3D(AudioAsset sound, EntityRef target, in AudioPlayOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
         EntityGuards.EnsureAlive(target.Inner);
-        EnsureAudioComponent(target.Inner);
-        return PlayOnComponent(target.Inner, sound, options);
+        EnsureAudioSource3D(target.Inner);
+        return PlayOnSource3D(target.Inner, sound, options);
     }
 
-    /// <summary>Create a runtime audio component at the world origin.</summary>
-    public static AudioComponent Spawn(AudioAsset sound, in AudioSpawnOptions options = default)
-    {
-        var component = CreateRuntimeComponent(sound);
-        PlaySpawned(component, sound, options, destroyOwnedNode: true);
-        return component;
-    }
-
-    /// <summary>Create a runtime audio component at a world position.</summary>
-    public static AudioComponent SpawnAt(AudioAsset sound, Vector3 position, in AudioSpawnOptions options = default)
-    {
-        var component = CreateRuntimeComponent(sound);
-        component.Transform3D.WorldPosition = position;
-        PlaySpawned(component, sound, options, destroyOwnedNode: true);
-        return component;
-    }
-
-    /// <summary>Create or reuse an audio component attached to an entity.</summary>
-    public static AudioComponent SpawnAttached(AudioAsset sound, EntityRef target, in AudioSpawnOptions options = default)
+    /// <summary>Play a loaded spatial sound attached to a 2D audio source.</summary>
+    public static AudioVoice PlayAttached2D(AudioAsset sound, EntityRef target, in AudioPlayOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
         EntityGuards.EnsureAlive(target.Inner);
-        EnsureAudioComponent(target.Inner);
+        EnsureAudioSource2D(target.Inner);
+        return PlayOnSource2D(target.Inner, sound, options);
+    }
 
-        var component = new AudioComponent(target);
-        component.SetSound(sound);
-        PlaySpawned(component, sound, options, destroyOwnedNode: false);
-        return component;
+    /// <summary>Create a runtime 3D audio source at the world origin.</summary>
+    public static AudioSource3D Spawn3D(AudioAsset sound, in AudioSpawnOptions options = default)
+    {
+        var source = CreateRuntimeSource3D(sound);
+        PlaySpawned(source, sound, options, destroyOwnedNode: true);
+        return source;
+    }
+
+    /// <summary>Create a runtime 3D audio source at a world position.</summary>
+    public static AudioSource3D SpawnAt3D(AudioAsset sound, Vector3 position, in AudioSpawnOptions options = default)
+    {
+        var source = CreateRuntimeSource3D(sound);
+        source.Transform3D.WorldPosition = position;
+        PlaySpawned(source, sound, options, destroyOwnedNode: true);
+        return source;
+    }
+
+    /// <summary>Create or reuse a 3D audio source attached to an entity.</summary>
+    public static AudioSource3D SpawnAttached3D(AudioAsset sound, EntityRef target, in AudioSpawnOptions options = default)
+    {
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+        EntityGuards.EnsureAlive(target.Inner);
+        EnsureAudioSource3D(target.Inner);
+
+        var source = new AudioSource3D(target);
+        source.SetSound(sound);
+        PlaySpawned(source, sound, options, destroyOwnedNode: false);
+        return source;
+    }
+
+    /// <summary>Create a runtime 2D audio source at the world origin.</summary>
+    public static AudioSource2D Spawn2D(AudioAsset sound, in AudioSpawnOptions options = default)
+    {
+        var source = CreateRuntimeSource2D(sound);
+        PlaySpawned(source, sound, options, destroyOwnedNode: true);
+        return source;
+    }
+
+    /// <summary>Create a runtime 2D audio source at a world position.</summary>
+    public static AudioSource2D SpawnAt2D(AudioAsset sound, Vector2 position, in AudioSpawnOptions options = default)
+    {
+        var source = CreateRuntimeSource2D(sound);
+        source.Transform2D.LocalPosition = position;
+        PlaySpawned(source, sound, options, destroyOwnedNode: true);
+        return source;
+    }
+
+    /// <summary>Create or reuse a 2D audio source attached to an entity.</summary>
+    public static AudioSource2D SpawnAttached2D(AudioAsset sound, EntityRef target, in AudioSpawnOptions options = default)
+    {
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+        EntityGuards.EnsureAlive(target.Inner);
+        EnsureAudioSource2D(target.Inner);
+
+        var source = new AudioSource2D(target);
+        source.SetSound(sound);
+        PlaySpawned(source, sound, options, destroyOwnedNode: false);
+        return source;
     }
 
     /// <summary>Pause or resume the global audio clock.</summary>
@@ -131,7 +178,24 @@ public static class Audio
     /// <summary>Current audio DSP clock time in seconds.</summary>
     public static double DspTime => NativeMethods.acacia_audio_get_dsp_time();
 
-    internal static AudioVoice PlayOnComponent(Entity entity, AudioAsset sound, in AudioPlayOptions options)
+    internal static AudioVoice PlayOnSource3D(Entity entity, AudioAsset sound, in AudioPlayOptions options)
+    {
+        return PlayOnSource(entity, sound, options, NativeMethods.acacia_audio_source3d_play, "Audio source 3D play failed");
+    }
+
+    internal static AudioVoice PlayOnSource2D(Entity entity, AudioAsset sound, in AudioPlayOptions options)
+    {
+        return PlayOnSource(entity, sound, options, NativeMethods.acacia_audio_source2d_play, "Audio source 2D play failed");
+    }
+
+    private delegate StatusCode SourcePlayFn(Entity entity, ulong assetHandle, IntPtr options, IntPtr outVoiceId);
+
+    private static AudioVoice PlayOnSource(
+        Entity entity,
+        AudioAsset sound,
+        in AudioPlayOptions options,
+        SourcePlayFn play,
+        string errorPrefix)
     {
         EnsureUsableAsset(sound);
 
@@ -140,19 +204,19 @@ public static class Audio
             FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
             uint voiceId;
 
-            StatusCode status = NativeMethods.acacia_audio_component_play(
+            StatusCode status = play(
                 entity,
                 sound.Handle,
                 (IntPtr)(&ffiOptions),
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio component play failed", status));
+                throw new InvalidOperationException(NativeErrors.Describe(errorPrefix, status));
 
             return new AudioVoice(voiceId);
         }
     }
 
-    private static AudioComponent CreateRuntimeComponent(AudioAsset sound)
+    private static AudioSource3D CreateRuntimeSource3D(AudioAsset sound)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -161,14 +225,29 @@ public static class Audio
         if (entity.Bits == 0)
             throw new InvalidOperationException("Audio runtime node creation failed.");
 
-        EnsureAudioComponent(entity);
-        var component = new AudioComponent(new EntityRef(entity));
-        component.SetSound(sound);
-        return component;
+        EnsureAudioSource3D(entity);
+        var source = new AudioSource3D(new EntityRef(entity));
+        source.SetSound(sound);
+        return source;
+    }
+
+    private static AudioSource2D CreateRuntimeSource2D(AudioAsset sound)
+    {
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+
+        Entity entity = NativeMethods.acacia_node_create();
+        if (entity.Bits == 0)
+            throw new InvalidOperationException("Audio runtime node creation failed.");
+
+        EnsureAudioSource2D(entity);
+        var source = new AudioSource2D(new EntityRef(entity));
+        source.SetSound(sound);
+        return source;
     }
 
     private static void PlaySpawned(
-        AudioComponent component,
+        AudioSource3D source,
         AudioAsset sound,
         in AudioSpawnOptions options,
         bool destroyOwnedNode)
@@ -176,16 +255,37 @@ public static class Audio
         if (!options.ShouldAutoPlay)
             return;
 
-        component.Play(options.Playback);
+        source.Play(options.Playback);
         if (destroyOwnedNode && options.AutoDestroy && options.Playback.Loop != true && sound.Duration > 0.0)
-            component.Node.DestroyAfter(TimeSpan.FromSeconds(sound.Duration));
+            source.Node.DestroyAfter(TimeSpan.FromSeconds(sound.Duration));
     }
 
-    private static void EnsureAudioComponent(Entity entity)
+    private static void PlaySpawned(
+        AudioSource2D source,
+        AudioAsset sound,
+        in AudioSpawnOptions options,
+        bool destroyOwnedNode)
     {
-        StatusCode status = NativeMethods.acacia_audio_component_add(entity);
+        if (!options.ShouldAutoPlay)
+            return;
+
+        source.Play(options.Playback);
+        if (destroyOwnedNode && options.AutoDestroy && options.Playback.Loop != true && sound.Duration > 0.0)
+            source.Node.DestroyAfter(TimeSpan.FromSeconds(sound.Duration));
+    }
+
+    private static void EnsureAudioSource3D(Entity entity)
+    {
+        StatusCode status = NativeMethods.acacia_audio_source3d_add(entity);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio component add failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D add failed", status));
+    }
+
+    private static void EnsureAudioSource2D(Entity entity)
+    {
+        StatusCode status = NativeMethods.acacia_audio_source2d_add(entity);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D add failed", status));
     }
 
     private static void EnsureUsableAsset(AudioAsset sound)

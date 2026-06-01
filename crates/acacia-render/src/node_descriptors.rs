@@ -6,7 +6,7 @@ use crate::components::{BillboardRenderer, ParticleSystem, SkinnedMeshRenderer};
 use crate::light::{DirectionalLight, PointLight, SpotLight};
 
 pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "SkinnedMeshRenderer";
+    let schema_name: &'static str = "SkinnedMeshRenderer3D";
     let type_id = ComponentTypeId::of::<SkinnedMeshRenderer>();
     let serialize_fn: acacia_node::SerializeFn = std::sync::Arc::new(|world, entity| {
         world
@@ -30,7 +30,7 @@ pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentReg
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        render_descriptor("SkinnedMeshRenderer", "Skinned Mesh Renderer", Vec::new()),
+        render_descriptor("SkinnedMeshRenderer3D", "Skinned Mesh Renderer", Vec::new()),
         type_id,
         serialize_fn,
         deserialize_fn,
@@ -41,9 +41,9 @@ pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentReg
 
 pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<BillboardRenderer>(
-        "BillboardRenderer",
+        "BillboardRenderer3D",
         render_descriptor(
-            "BillboardRenderer",
+            "BillboardRenderer3D",
             "Billboard Renderer",
             vec![
                 asset_ref_field("material", "Material"),
@@ -58,9 +58,9 @@ pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegist
 
 pub fn register_particle_system_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<ParticleSystem>(
-        "ParticleSystem",
+        "ParticleSystem3D",
         render_descriptor(
-            "ParticleSystem",
+            "ParticleSystem3D",
             "Particle System",
             vec![
                 asset_ref_field("material", "Material"),
@@ -84,9 +84,9 @@ pub fn register_particle_system_descriptor(registry: &mut NodeComponentRegistry)
 
 pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<DirectionalLight>(
-        "DirectionalLight",
+        "DirectionalLight3D",
         render_descriptor(
-            "DirectionalLight",
+            "DirectionalLight3D",
             "Directional Light",
             vec![
                 field("color", "Color", desc::FieldType::Color),
@@ -99,9 +99,9 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
 
 pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<PointLight>(
-        "PointLight",
+        "PointLight3D",
         render_descriptor(
-            "PointLight",
+            "PointLight3D",
             "Point Light",
             vec![
                 field("color", "Color", desc::FieldType::Color),
@@ -115,9 +115,9 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
 
 pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<SpotLight>(
-        "SpotLight",
+        "SpotLight3D",
         render_descriptor(
-            "SpotLight",
+            "SpotLight3D",
             "Spot Light",
             vec![
                 field("color", "Color", desc::FieldType::Color),

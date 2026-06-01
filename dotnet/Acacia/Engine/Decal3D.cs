@@ -1,0 +1,88 @@
+namespace Acacia.Engine;
+
+/// <summary>GBuffer decal projection channels.</summary>
+[Flags]
+public enum DecalChannels : byte
+{
+    None = 0,
+    Albedo = 1,
+    Normal = 2,
+    Roughness = 4,
+    All = Albedo | Normal | Roughness,
+}
+
+/// <summary>Projects a material decal from the owning node transform.</summary>
+public sealed partial class Decal3D : Component3D
+{
+    internal Decal3D(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
+
+    /// <summary>The material asset projected by this decal.</summary>
+    public AssetRef<MaterialAsset> Material
+    {
+        get => AssetRef<MaterialAsset>.From(ReadData().Material.ToGuid());
+        set
+        {
+            FfiDecal data = ReadData();
+            data.Material = FfiAssetRef.FromGuid(value.Id.Value);
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Lower priority decals render before higher priority decals.</summary>
+    public int Priority
+    {
+        get => ReadData().Priority;
+        set
+        {
+            FfiDecal data = ReadData();
+            data.Priority = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Layer mask that controls which scene layers this decal affects.</summary>
+    public uint LayerMask
+    {
+        get => ReadData().LayerMask;
+        set
+        {
+            FfiDecal data = ReadData();
+            data.LayerMask = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>GBuffer channels modified by this decal.</summary>
+    public DecalChannels Channels
+    {
+        get => (DecalChannels)ReadData().Channels;
+        set
+        {
+            FfiDecal data = ReadData();
+            data.Channels = (byte)(value & DecalChannels.All);
+            WriteData(data);
+        }
+    }
+
+    private unsafe FfiDecal ReadData()
+    {
+        FfiDecal data;
+        ThrowIfFailed(NativeMethods.acacia_decal_get(Entity.Inner, (nint)(&data)));
+        return data;
+    }
+
+    private unsafe void WriteData(FfiDecal data)
+    {
+        ThrowIfFailed(NativeMethods.acacia_decal_set(Entity.Inner, (nint)(&data)));
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException($"Native Decal3D call failed with status {status}.");
+    }
+}

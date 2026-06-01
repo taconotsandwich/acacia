@@ -133,41 +133,65 @@ returns = "u8"
 params = [{ name = "bus_id", type = "u32" }]
 doc = "Check if a bus is muted."
 
-# --- AudioComponent functions ---
+# --- AudioSource component functions ---
 
 [[functions]]
-name = "acacia_audio_component_stop_all"
+name = "acacia_audio_source3d_stop_all"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "fade_ms", type = "u32" },
 ]
-doc = "Stop all voices on an entity's AudioComponent."
-
-# --- AudioListener component functions ---
+doc = "Stop all voices on an entity's AudioSource3D."
 
 [[functions]]
-name = "acacia_audio_listener_get_volume"
+name = "acacia_audio_source2d_stop_all"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "fade_ms", type = "u32" },
+]
+doc = "Stop all voices on an entity's AudioSource2D."
+
+# --- AudioListener3D component functions ---
+
+[[functions]]
+name = "acacia_audio_listener3d_get_volume"
 returns = "f32"
 params = [{ name = "entity", type = "Entity" }]
-doc = "Get the AudioListener volume for an entity."
+doc = "Get the AudioListener3D volume for an entity."
 
 [[functions]]
-name = "acacia_audio_listener_set_volume"
+name = "acacia_audio_listener3d_set_volume"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "volume", type = "f32" },
 ]
-doc = "Set the AudioListener volume for an entity."
+doc = "Set the AudioListener3D volume for an entity."
 
-# --- AudioComponent get/set (struct-based) ---
+[[functions]]
+name = "acacia_audio_listener2d_get_volume"
+returns = "f32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the AudioListener2D volume for an entity."
+
+[[functions]]
+name = "acacia_audio_listener2d_set_volume"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "volume", type = "f32" },
+]
+doc = "Set the AudioListener2D volume for an entity."
+
+# --- AudioSource get/set (struct-based) ---
 
 [[types]]
-name = "FfiAudioComponent"
+name = "AudioSource"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiAudioComponent"
+csharp_name = "FfiAudioSource"
 fields = [
     { name = "bus_id", type = "u32" },
     { name = "volume", type = "f32" },
@@ -181,19 +205,37 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_audio_component_get"
+name = "acacia_audio_source3d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut FfiAudioComponent" },
+    { name = "out", type = "*mut AudioSource" },
 ]
-doc = "Read the AudioComponent properties from an entity."
+doc = "Read the AudioSource3D properties from an entity."
 
 [[functions]]
-name = "acacia_audio_component_set"
+name = "acacia_audio_source3d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const FfiAudioComponent" },
+    { name = "data", type = "*const AudioSource" },
 ]
-doc = "Write the AudioComponent properties to an entity."
+doc = "Write the AudioSource3D properties to an entity."
+
+[[functions]]
+name = "acacia_audio_source2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut AudioSource" },
+]
+doc = "Read the AudioSource2D properties from an entity."
+
+[[functions]]
+name = "acacia_audio_source2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const AudioSource" },
+]
+doc = "Write the AudioSource2D properties to an entity."

@@ -4,18 +4,22 @@ use std::sync::Mutex;
 
 use acacia_app::{App, Plugin};
 use acacia_core::Entity;
-use acacia_ecs::{Added, GlobalTransform3D, Phase, Query, Res, ResMut, With};
+use acacia_ecs::{Added, GlobalTransform2D, GlobalTransform3D, Phase, Query, Res, ResMut, With};
 use acacia_loader::server::AssetServer;
 
 use crate::command::AudioCommand;
-use crate::components::{AudioComponent, AudioListener};
+use crate::components::{
+    AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
+    AudioSourceSettings,
+};
 use crate::config::AudioConfig;
 use crate::node_descriptors::{
-    register_audio_component_descriptor, register_audio_listener_descriptor,
+    register_audio_listener2d_descriptor, register_audio_listener3d_descriptor,
+    register_audio_source2d_descriptor, register_audio_source3d_descriptor,
 };
 use crate::output::AudioOutputStream;
 use crate::spatial::ListenerState;
-use crate::state::AudioState;
+use crate::state::{AudioSourceDomain, AudioSourceKey, AudioState};
 use crate::stream::vorbis::VorbisLoader;
 use crate::stream::wav::WavLoader;
 use crate::voice::pool::VoicePool;
@@ -68,9 +72,13 @@ impl Plugin for AudioPluginWithoutOutput {
 
 fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     app.world
-        .register_component::<AudioComponent>("AudioComponent");
+        .register_component::<AudioSource3D>("AudioSource3D");
     app.world
-        .register_component::<AudioListener>("AudioListener");
+        .register_component::<AudioListener3D>("AudioListener3D");
+    app.world
+        .register_component::<AudioSource2D>("AudioSource2D");
+    app.world
+        .register_component::<AudioListener2D>("AudioListener2D");
     register_audio_node_components(app);
 
     app.register_settings::<AudioConfig>();
@@ -96,7 +104,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         app.add_resource(AudioState {
             command_tx,
             voice_pool: VoicePool::new(config.physical_voices as usize),
-            tracked_audio_components: HashMap::new(),
+            tracked_audio_sources: HashMap::new(),
         });
     } else if output_mode == AudioOutputMode::ProcessLifetime
         && app.world.get_resource::<AudioOutputDisabled>().is_some()
@@ -116,9 +124,9 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
         app.add_system(Phase::EarlyUpdate, audio_command_drain);
         app.add_system(Phase::LateUpdate, audio_listener_sync);
-        app.add_system(Phase::LateUpdate, audio_component_spatial_update);
+        app.add_system(Phase::LateUpdate, audio_source_spatial_update);
         app.add_system(Phase::LateUpdate, audio_play_on_start);
-        app.add_system(Phase::LateUpdate, audio_component_cleanup);
+        app.add_system(Phase::LateUpdate, audio_source_cleanup);
     }
 }
 
@@ -134,8 +142,10 @@ fn register_audio_node_components(app: &mut App) {
     let registry = app
         .world
         .resource_mut::<acacia_node::NodeComponentRegistry>();
-    register_audio_component_descriptor(registry);
-    register_audio_listener_descriptor(registry);
+    register_audio_source3d_descriptor(registry);
+    register_audio_listener3d_descriptor(registry);
+    register_audio_source2d_descriptor(registry);
+    register_audio_listener2d_descriptor(registry);
 }
 
 fn audio_command_tx(
@@ -191,7 +201,7 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
 
     if let Some(state) = world.get_resource_mut::<AudioState>() {
         let tracked_voice_ids: Vec<VoiceId> = state
-            .tracked_audio_components
+            .tracked_audio_sources
             .drain()
             .flat_map(|(_, voice_ids)| voice_ids)
             .collect();
@@ -216,15 +226,23 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
         state.voice_pool.max_virtual_voices = max_virtual_voices;
     }
 
-    let component_type_id = acacia_core::ComponentTypeId::of::<AudioComponent>();
-    if world.component_registry().get(component_type_id).is_some() {
-        for (_, ptr) in world.iter_component_by_id_mut(component_type_id) {
-            let component = unsafe { &mut *(ptr as *mut AudioComponent) };
-            component.instances.clear();
-        }
-    }
+    clear_source_instances::<AudioSource3D>(world);
+    clear_source_instances::<AudioSource2D>(world);
 
     stopped_count
+}
+
+fn clear_source_instances<T>(world: &mut acacia_ecs::World)
+where
+    T: AudioSourceComponent,
+{
+    let component_type_id = acacia_core::ComponentTypeId::of::<T>();
+    if world.component_registry().get(component_type_id).is_some() {
+        for (_, ptr) in world.iter_component_by_id_mut(component_type_id) {
+            let component = unsafe { &mut *(ptr as *mut T) };
+            component.settings_mut().instances.clear();
+        }
+    }
 }
 
 fn stop_voice_once(
@@ -251,15 +269,12 @@ fn stop_voice_once(
 /// peak levels and update the `DspClock` resource.
 fn audio_command_drain() {}
 
-/// LateUpdate: copy the `AudioListener` entity's world-space transform into
-/// the `ListenerState` resource and send a `SetListenerState` command to the
-/// audio thread.
-///
-/// If no `AudioListener` entity exists, or if `AudioState` is absent, this
-/// system is a no-op. When multiple listeners are present, the first found is
-/// used (matching the spec).
+/// LateUpdate: copy the active audio listener transform into `ListenerState`
+/// and send it to the audio thread. 3D listeners are selected before 2D
+/// listeners when both domains have listeners.
 fn audio_listener_sync(
-    listeners: Query<'_, (&'static AudioListener, &'static GlobalTransform3D)>,
+    listeners_3d: Query<'_, (&'static AudioListener3D, &'static GlobalTransform3D)>,
+    listeners_2d: Query<'_, (&'static AudioListener2D, &'static GlobalTransform2D)>,
     listener_state: Option<ResMut<'_, ListenerState>>,
     state: Option<Res<'_, AudioState>>,
 ) {
@@ -268,146 +283,213 @@ fn audio_listener_sync(
     };
     let Some(state) = state else { return };
 
-    if let Some((_listener, transform)) = listeners.iter().next() {
+    if let Some((_listener, transform)) = listeners_3d.iter().next() {
         let forward = transform.rotation * glam::Vec3::NEG_Z;
         let up = transform.rotation * glam::Vec3::Y;
 
-        listener_state.position = transform.position;
-        listener_state.forward = forward;
-        listener_state.up = up;
+        send_listener_state(&mut listener_state, &state, transform.position, forward, up);
+        return;
+    }
 
-        let _ = state.command_tx.send(AudioCommand::SetListenerState {
-            position: transform.position,
-            forward,
-            up,
-            velocity: listener_state.velocity,
-        });
+    if let Some((_listener, transform)) = listeners_2d.iter().next() {
+        send_listener_state(
+            &mut listener_state,
+            &state,
+            glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
+            glam::Vec3::NEG_Z,
+            glam::Vec3::Y,
+        );
     }
 }
 
-/// LateUpdate: for each `AudioComponent` with active voice instances, send
+fn send_listener_state(
+    listener_state: &mut ListenerState,
+    state: &AudioState,
+    position: glam::Vec3,
+    forward: glam::Vec3,
+    up: glam::Vec3,
+) {
+    listener_state.position = position;
+    listener_state.forward = forward;
+    listener_state.up = up;
+
+    let _ = state.command_tx.send(AudioCommand::SetListenerState {
+        position,
+        forward,
+        up,
+        velocity: listener_state.velocity,
+    });
+}
+
+/// LateUpdate: for each `AudioSource*` with active voice instances, send
 /// `SetVoiceSpatial` commands to update their world-space position on the
 /// audio thread.
-fn audio_component_spatial_update(
-    audio_components: Query<'_, (&'static AudioComponent, &'static GlobalTransform3D)>,
+fn audio_source_spatial_update(
+    sources_3d: Query<'_, (&'static AudioSource3D, &'static GlobalTransform3D)>,
+    sources_2d: Query<'_, (&'static AudioSource2D, &'static GlobalTransform2D)>,
     state: Option<Res<'_, AudioState>>,
 ) {
     let Some(state) = state else { return };
 
-    for (component, transform) in audio_components.iter() {
-        for &voice_id in &component.instances {
-            let _ = state.command_tx.send(AudioCommand::SetVoiceVolume {
-                voice_id,
-                volume: component.volume,
-                fade_ms: 0,
-            });
-            let _ = state.command_tx.send(AudioCommand::SetVoicePitch {
-                voice_id,
-                pitch: component.pitch,
-            });
-            let _ = state.command_tx.send(AudioCommand::SetVoicePan {
-                voice_id,
-                pan: component.pan,
-            });
-            let _ = state.command_tx.send(AudioCommand::SetVoiceSpatial {
-                voice_id,
-                spatial: component.spatial_params_at(transform.position),
-            });
-        }
+    for (source, transform) in sources_3d.iter() {
+        update_source_spatial(&state, source.settings(), transform.position);
+    }
+
+    for (source, transform) in sources_2d.iter() {
+        update_source_spatial(
+            &state,
+            source.settings(),
+            glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
+        );
     }
 }
 
-/// LateUpdate: for newly-added `AudioComponent` components that have
+fn update_source_spatial(state: &AudioState, source: &AudioSourceSettings, position: glam::Vec3) {
+    for &voice_id in &source.instances {
+        let _ = state.command_tx.send(AudioCommand::SetVoiceVolume {
+            voice_id,
+            volume: source.volume,
+            fade_ms: 0,
+        });
+        let _ = state.command_tx.send(AudioCommand::SetVoicePitch {
+            voice_id,
+            pitch: source.pitch,
+        });
+        let _ = state.command_tx.send(AudioCommand::SetVoicePan {
+            voice_id,
+            pan: source.pan,
+        });
+        let _ = state.command_tx.send(AudioCommand::SetVoiceSpatial {
+            voice_id,
+            spatial: source.spatial_params_at(position),
+        });
+    }
+}
+
+/// LateUpdate: for newly-added `AudioSource*` components that have
 /// `play_on_start: true` and a `play_on_start_clip`, allocate a voice and
 /// send a `PlayVoice` command.
 fn audio_play_on_start(
-    audio_components: Query<'_, (Entity, &'static AudioComponent), Added<AudioComponent>>,
+    sources_3d: Query<'_, (Entity, &'static AudioSource3D), Added<AudioSource3D>>,
+    sources_2d: Query<'_, (Entity, &'static AudioSource2D), Added<AudioSource2D>>,
     state: Option<ResMut<'_, AudioState>>,
 ) {
     let Some(mut state) = state else { return };
 
-    for (entity, component) in audio_components.iter() {
-        if !component.play_on_start {
-            continue;
-        }
-        let Some(ref clip) = component.play_on_start_clip else {
-            continue;
-        };
+    for (entity, source) in sources_3d.iter() {
+        play_on_start_source(
+            &mut state,
+            AudioSourceKey {
+                entity,
+                domain: AudioSourceDomain::Source3D,
+            },
+            source.settings(),
+        );
+    }
 
-        let Some(voice_id) = state
-            .voice_pool
-            .allocate(crate::voice::scoring::VirtualVoice {
-                id: crate::VoiceId(0),
-                position: glam::Vec3::ZERO,
-                velocity: glam::Vec3::ZERO,
-                volume: clip.volume,
-                pitch: clip.pitch,
-                pan: 0.0,
-                priority: clip.priority,
-                min_distance: clip.spatial.as_ref().map_or(1.0, |s| s.min_distance),
-                max_distance: clip.spatial.as_ref().map_or(100.0, |s| s.max_distance),
-                attenuation_model: clip.spatial.as_ref().map_or(
-                    crate::spatial::attenuation::AttenuationModel::InverseSquared,
-                    |s| s.attenuation_model.clone(),
-                ),
-                state: crate::voice::source::VoiceState::Playing,
-                bus: clip.bus,
-                playback_position: 0,
-            })
-        else {
-            continue;
-        };
-
-        let _ = state.command_tx.send(AudioCommand::PlayVoice {
-            voice_id,
-            source: VoiceSource::Buffer,
-            bus: clip.bus,
-            priority: clip.priority,
-            clip_data: Arc::clone(&clip.clip_data),
-            clip_sample_rate: clip.clip_sample_rate,
-            clip_channels: clip.clip_channels,
-            start_frame: 0,
-            fade_in_samples: 0,
-            volume: clip.volume,
-            pitch: clip.pitch,
-            pan: 0.0,
-            looping: clip.looping,
-            spatial: clip.spatial.clone(),
-        });
-
-        state
-            .tracked_audio_components
-            .entry(entity)
-            .or_default()
-            .push(voice_id);
+    for (entity, source) in sources_2d.iter() {
+        play_on_start_source(
+            &mut state,
+            AudioSourceKey {
+                entity,
+                domain: AudioSourceDomain::Source2D,
+            },
+            source.settings(),
+        );
     }
 }
 
-/// Cleanup system that detects despawned entities (or entities whose
-/// `AudioComponent` was removed) and sends StopVoice commands for their voices.
-fn audio_component_cleanup(
-    alive_audio_components: Query<'_, Entity, With<AudioComponent>>,
+fn play_on_start_source(state: &mut AudioState, key: AudioSourceKey, source: &AudioSourceSettings) {
+    if !source.play_on_start {
+        return;
+    }
+    let Some(ref clip) = source.play_on_start_clip else {
+        return;
+    };
+
+    let Some(voice_id) = state
+        .voice_pool
+        .allocate(crate::voice::scoring::VirtualVoice {
+            id: crate::VoiceId(0),
+            position: glam::Vec3::ZERO,
+            velocity: glam::Vec3::ZERO,
+            volume: clip.volume,
+            pitch: clip.pitch,
+            pan: 0.0,
+            priority: clip.priority,
+            min_distance: clip.spatial.as_ref().map_or(1.0, |s| s.min_distance),
+            max_distance: clip.spatial.as_ref().map_or(100.0, |s| s.max_distance),
+            attenuation_model: clip.spatial.as_ref().map_or(
+                crate::spatial::attenuation::AttenuationModel::InverseSquared,
+                |s| s.attenuation_model.clone(),
+            ),
+            state: crate::voice::source::VoiceState::Playing,
+            bus: clip.bus,
+            playback_position: 0,
+        })
+    else {
+        return;
+    };
+
+    let _ = state.command_tx.send(AudioCommand::PlayVoice {
+        voice_id,
+        source: VoiceSource::Buffer,
+        bus: clip.bus,
+        priority: clip.priority,
+        clip_data: Arc::clone(&clip.clip_data),
+        clip_sample_rate: clip.clip_sample_rate,
+        clip_channels: clip.clip_channels,
+        start_frame: 0,
+        fade_in_samples: 0,
+        volume: clip.volume,
+        pitch: clip.pitch,
+        pan: 0.0,
+        looping: clip.looping,
+        spatial: clip.spatial.clone(),
+    });
+
+    state
+        .tracked_audio_sources
+        .entry(key)
+        .or_default()
+        .push(voice_id);
+}
+
+/// Cleanup system that detects despawned entities or removed audio sources and
+/// sends StopVoice commands for their voices.
+fn audio_source_cleanup(
+    alive_sources_3d: Query<'_, Entity, With<AudioSource3D>>,
+    alive_sources_2d: Query<'_, Entity, With<AudioSource2D>>,
     state: Option<ResMut<'_, AudioState>>,
 ) {
     let Some(mut state) = state else { return };
 
-    let alive: HashSet<Entity> = {
+    let alive: HashSet<AudioSourceKey> = {
         let mut set = HashSet::new();
-        for e in alive_audio_components.iter() {
-            set.insert(e);
+        for entity in alive_sources_3d.iter() {
+            set.insert(AudioSourceKey {
+                entity,
+                domain: AudioSourceDomain::Source3D,
+            });
+        }
+        for entity in alive_sources_2d.iter() {
+            set.insert(AudioSourceKey {
+                entity,
+                domain: AudioSourceDomain::Source2D,
+            });
         }
         set
     };
 
-    let dead_entries: Vec<Entity> = state
-        .tracked_audio_components
+    let dead_entries: Vec<AudioSourceKey> = state
+        .tracked_audio_sources
         .keys()
         .filter(|e| !alive.contains(e))
         .copied()
         .collect();
 
-    for entity in dead_entries {
-        if let Some(voice_ids) = state.tracked_audio_components.remove(&entity) {
+    for key in dead_entries {
+        if let Some(voice_ids) = state.tracked_audio_sources.remove(&key) {
             for voice_id in voice_ids {
                 let _ = state.command_tx.send(AudioCommand::StopVoice {
                     voice_id,
@@ -422,7 +504,7 @@ fn audio_component_cleanup(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::AudioComponent;
+    use crate::components::AudioSource3D;
     use crate::{VoiceId, VoicePool};
     use acacia_core::AssetId;
     use acacia_loader::AssetLoaderPlugin;
@@ -430,19 +512,26 @@ mod tests {
     use std::collections::HashMap;
     use uuid::Uuid;
 
+    fn source3d_key(entity: Entity) -> AudioSourceKey {
+        AudioSourceKey {
+            entity,
+            domain: AudioSourceDomain::Source3D,
+        }
+    }
+
     fn setup_app() -> (App, crossbeam_channel::Receiver<AudioCommand>) {
         let mut app = App::new();
         app.world
-            .register_component::<AudioComponent>("AudioComponent");
+            .register_component::<AudioSource3D>("AudioSource3D");
         app.world
             .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
         let (tx, rx) = crossbeam_channel::unbounded();
         app.add_resource(AudioState {
             command_tx: tx,
             voice_pool: VoicePool::new(64),
-            tracked_audio_components: HashMap::new(),
+            tracked_audio_sources: HashMap::new(),
         });
-        app.add_system(Phase::LateUpdate, audio_component_cleanup);
+        app.add_system(Phase::LateUpdate, audio_source_cleanup);
         (app, rx)
     }
 
@@ -495,15 +584,15 @@ mod tests {
         {
             let state = app.world.resource_mut::<AudioState>();
             state
-                .tracked_audio_components
-                .insert(entity, vec![voice_id]);
+                .tracked_audio_sources
+                .insert(source3d_key(entity), vec![voice_id]);
         }
 
         app.add_plugin(AudioPlugin::without_output());
 
         let state = app.world.resource::<AudioState>();
         assert_eq!(
-            state.tracked_audio_components.get(&entity),
+            state.tracked_audio_sources.get(&source3d_key(entity)),
             Some(&vec![voice_id])
         );
     }
@@ -516,8 +605,8 @@ mod tests {
         app.add_plugin(NodePlugin);
 
         let registry = app.world.resource::<NodeComponentRegistry>();
-        assert!(registry.get_by_name("AudioComponent").is_some());
-        assert!(registry.get_by_name("AudioListener").is_some());
+        assert!(registry.get_by_name("AudioSource3D").is_some());
+        assert!(registry.get_by_name("AudioListener3D").is_some());
     }
 
     #[test]
@@ -532,24 +621,26 @@ mod tests {
         app.world.assign_id(entity);
         app.world.add_component(
             entity,
-            AudioComponent {
-                sound_id: Some(sound),
-                sound: Some(acacia_loader::Handle::new(sound)),
-                instances: vec![VoiceId(7)],
-                bus: crate::BusId(2),
-                volume: 0.7,
-                pitch: 1.25,
-                pan: -0.2,
-                min_distance: 2.0,
-                max_distance: 30.0,
-                attenuation_model: crate::AttenuationModel::Logarithmic,
-                loop_enabled: true,
-                play_on_start: true,
-                play_on_start_clip: None,
+            AudioSource3D {
+                settings: AudioSourceSettings {
+                    sound_id: Some(sound),
+                    sound: Some(acacia_loader::Handle::new(sound)),
+                    instances: vec![VoiceId(7)],
+                    bus: crate::BusId(2),
+                    volume: 0.7,
+                    pitch: 1.25,
+                    pan: -0.2,
+                    min_distance: 2.0,
+                    max_distance: 30.0,
+                    attenuation_model: crate::AttenuationModel::Logarithmic,
+                    loop_enabled: true,
+                    play_on_start: true,
+                    play_on_start_clip: None,
+                },
             },
         );
         app.world
-            .add_component(entity, AudioListener { volume: 0.8 });
+            .add_component(entity, AudioListener3D { volume: 0.8 });
 
         let registry = app
             .world
@@ -579,7 +670,7 @@ mod tests {
 
         let component = loaded_app
             .world
-            .get_component::<AudioComponent>(loaded)
+            .get_component::<AudioSource3D>(loaded)
             .expect("audio component should load");
         assert_eq!(component.sound_id, Some(sound));
         assert_eq!(
@@ -603,7 +694,7 @@ mod tests {
 
         let listener = loaded_app
             .world
-            .get_component::<AudioListener>(loaded)
+            .get_component::<AudioListener3D>(loaded)
             .expect("audio listener should load");
         assert_eq!(listener.volume, 0.8);
     }
@@ -612,13 +703,13 @@ mod tests {
     fn cleanup_noop_without_audio_state() {
         let mut app = App::new();
         app.world
-            .register_component::<AudioComponent>("AudioComponent");
-        app.add_system(Phase::LateUpdate, audio_component_cleanup);
+            .register_component::<AudioSource3D>("AudioSource3D");
+        app.add_system(Phase::LateUpdate, audio_source_cleanup);
         app.update();
     }
 
     #[test]
-    fn cleanup_noop_with_no_tracked_audio_components() {
+    fn cleanup_noop_with_no_tracked_audio_sources() {
         let (mut app, _rx) = setup_app();
         app.update();
     }
@@ -627,15 +718,15 @@ mod tests {
     fn stop_active_audio_voices_stops_and_resets_playback_state() {
         let (mut app, rx) = setup_app();
         let entity = app.world.spawn();
-        app.world.add_component(entity, AudioComponent::default());
+        app.world.add_component(entity, AudioSource3D::default());
 
         let tracked_voice = VoiceId(10);
         let pooled_voice = VoiceId(11);
         {
             let state = app.world.resource_mut::<AudioState>();
             state
-                .tracked_audio_components
-                .insert(entity, vec![tracked_voice]);
+                .tracked_audio_sources
+                .insert(source3d_key(entity), vec![tracked_voice]);
 
             let voice = crate::VirtualVoice {
                 id: tracked_voice,
@@ -658,7 +749,7 @@ mod tests {
             state.voice_pool.virtual_voices.push(voice);
         }
         app.world
-            .get_component_mut::<AudioComponent>(entity)
+            .get_component_mut::<AudioSource3D>(entity)
             .unwrap()
             .instances
             .extend([tracked_voice, pooled_voice]);
@@ -679,11 +770,11 @@ mod tests {
         assert!(stopped_ids.contains(&pooled_voice));
 
         let state = app.world.resource::<AudioState>();
-        assert!(state.tracked_audio_components.is_empty());
+        assert!(state.tracked_audio_sources.is_empty());
         assert_eq!(state.voice_pool.virtual_count(), 0);
         assert_eq!(state.voice_pool.physical_count(), 0);
 
-        let component = app.world.get_component::<AudioComponent>(entity).unwrap();
+        let component = app.world.get_component::<AudioSource3D>(entity).unwrap();
         assert!(component.instances.is_empty());
     }
 
@@ -691,39 +782,45 @@ mod tests {
     fn cleanup_noop_for_live_entities() {
         let (mut app, rx) = setup_app();
         let entity = app.world.spawn();
-        app.world.add_component(entity, AudioComponent::default());
+        app.world.add_component(entity, AudioSource3D::default());
 
         let vid = VoiceId(42);
         {
             let state = app.world.resource_mut::<AudioState>();
-            state.tracked_audio_components.insert(entity, vec![vid]);
+            state
+                .tracked_audio_sources
+                .insert(source3d_key(entity), vec![vid]);
         }
 
         app.update();
 
-        // Entity is alive and has AudioComponent, so no StopVoice commands.
+        // Entity is alive and has AudioSource3D, so no StopVoice commands.
         assert!(rx.try_recv().is_err());
 
         let state = app.world.resource::<AudioState>();
-        assert!(state.tracked_audio_components.contains_key(&entity));
+        assert!(state
+            .tracked_audio_sources
+            .contains_key(&source3d_key(entity)));
     }
 
     #[test]
     fn spatial_update_sends_component_runtime_properties() {
         let (mut app, rx) = setup_app();
-        app.add_system(Phase::LateUpdate, audio_component_spatial_update);
+        app.add_system(Phase::LateUpdate, audio_source_spatial_update);
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            AudioComponent {
-                instances: vec![VoiceId(17)],
-                volume: 0.45,
-                pitch: 1.35,
-                pan: -0.25,
-                min_distance: 4.0,
-                max_distance: 64.0,
-                attenuation_model: crate::AttenuationModel::Logarithmic,
-                ..Default::default()
+            AudioSource3D {
+                settings: AudioSourceSettings {
+                    instances: vec![VoiceId(17)],
+                    volume: 0.45,
+                    pitch: 1.35,
+                    pan: -0.25,
+                    min_distance: 4.0,
+                    max_distance: 64.0,
+                    attenuation_model: crate::AttenuationModel::Logarithmic,
+                    ..Default::default()
+                },
             },
         );
         app.world.add_component(
@@ -793,7 +890,9 @@ mod tests {
         let v2 = VoiceId(11);
         {
             let state = app.world.resource_mut::<AudioState>();
-            state.tracked_audio_components.insert(entity, vec![v1, v2]);
+            state
+                .tracked_audio_sources
+                .insert(source3d_key(entity), vec![v1, v2]);
 
             let voice = crate::VirtualVoice {
                 id: VoiceId(0),
@@ -838,7 +937,9 @@ mod tests {
         assert!(stopped_ids.contains(&v2));
 
         let state = app.world.resource::<AudioState>();
-        assert!(!state.tracked_audio_components.contains_key(&entity));
+        assert!(!state
+            .tracked_audio_sources
+            .contains_key(&source3d_key(entity)));
         assert_eq!(state.voice_pool.virtual_voices.len(), 0);
     }
 }

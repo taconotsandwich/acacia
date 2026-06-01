@@ -1430,7 +1430,7 @@ mod tests {
     #[test]
     fn canvas_add_get_set_round_trips_target_camera() {
         let mut world = setup();
-        world.register_component::<acacia_render::Camera>("Camera");
+        world.register_component::<acacia_render::Camera>("Camera3D");
         set_world_ptr(&mut world as *mut World);
 
         let canvas_entity = world.spawn();

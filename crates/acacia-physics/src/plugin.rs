@@ -55,12 +55,12 @@ impl PhysicsPlugin {
 
 impl Plugin for PhysicsPlugin {
     fn build(&self, app: &mut App) {
-        app.world.register_component::<Collider>("Collider");
+        app.world.register_component::<Collider>("Collider3D");
         app.world
             .register_component::<ColliderProps>("ColliderProps");
-        app.world.register_component::<Rigidbody>("Rigidbody");
+        app.world.register_component::<Rigidbody>("Rigidbody3D");
         app.world
-            .register_component::<CharacterController>("CharacterController");
+            .register_component::<CharacterController>("CharacterController3D");
 
         if let Err(err) = Self::try_register_node_components(app) {
             tracing::warn!("{err}");
@@ -171,7 +171,7 @@ mod tests {
         assert!(app
             .world
             .resource::<NodeComponentRegistry>()
-            .get_by_name("Rigidbody")
+            .get_by_name("Rigidbody3D")
             .is_some());
     }
 
@@ -183,7 +183,7 @@ mod tests {
         assert!(app
             .world
             .resource::<NodeComponentRegistry>()
-            .get_by_name("Collider")
+            .get_by_name("Collider3D")
             .is_some());
     }
 

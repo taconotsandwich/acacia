@@ -111,7 +111,7 @@ public readonly record struct AudioPlayOptions
     public AudioAttenuation? Attenuation { get; init; }
 }
 
-/// <summary>Options for creating an audio component through <see cref="Audio.Spawn"/>.</summary>
+/// <summary>Options for creating an audio source through <see cref="Audio.Spawn3D"/> or <see cref="Audio.Spawn2D"/>.</summary>
 public readonly record struct AudioSpawnOptions
 {
     /// <summary>Whether the spawned component should begin playback immediately. Defaults to true.</summary>

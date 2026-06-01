@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn collect_draws_skips_empty_meshes() {
         let mut world = World::new();
-        world.register_component::<LineRendererData>("LineRendererData");
+        world.register_component::<LineRendererData>("LineRenderer3D");
         world.insert_resource(LineDrawLists::new());
         let entity = world.spawn();
         world.add_component(entity, LineRendererData::default());
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn collect_draws_copies_cached_mesh() {
         let mut world = World::new();
-        world.register_component::<LineRendererData>("LineRendererData");
+        world.register_component::<LineRendererData>("LineRenderer3D");
         world.insert_resource(LineDrawLists::new());
         let entity = world.spawn();
         let line = rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::Z);
@@ -174,9 +174,9 @@ mod tests {
     #[test]
     fn collect_draws_sorts_back_to_front() {
         let mut world = World::new();
-        world.register_component::<LineRendererData>("LineRendererData");
+        world.register_component::<LineRendererData>("LineRenderer3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<acacia_render::Camera>("Camera");
+        world.register_component::<acacia_render::Camera>("Camera3D");
         world.insert_resource(LineDrawLists::new());
 
         let camera = world.spawn();

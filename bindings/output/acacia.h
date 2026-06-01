@@ -36,7 +36,7 @@ typedef uint8_t acacia_handle_state;
 #define ACACIA_HANDLE_STATE_FAILED 3
 #define ACACIA_HANDLE_STATE_MISSING 4
 
-typedef struct acacia_ffi_audio_component {
+typedef struct acacia_audio_source {
     uint32_t bus_id;
     float volume;
     float pitch;
@@ -46,7 +46,7 @@ typedef struct acacia_ffi_audio_component {
     uint8_t falloff_model;
     uint8_t loop_enabled;
     uint8_t is_playing;
-} acacia_ffi_audio_component;
+} acacia_audio_source;
 
 typedef uint8_t acacia_projection_type;
 #define ACACIA_PROJECTION_TYPE_PERSPECTIVE 0
@@ -713,11 +713,16 @@ acacia_status_code acacia_audio_mixer_set_bus_volume(uint32_t bus_id, float volu
 float acacia_audio_mixer_get_bus_volume(uint32_t bus_id);
 acacia_status_code acacia_audio_mixer_set_bus_muted(uint32_t bus_id, uint8_t muted);
 uint8_t acacia_audio_mixer_get_bus_muted(uint32_t bus_id);
-acacia_status_code acacia_audio_component_stop_all(acacia_entity entity, uint32_t fade_ms);
-float acacia_audio_listener_get_volume(acacia_entity entity);
-acacia_status_code acacia_audio_listener_set_volume(acacia_entity entity, float volume);
-acacia_status_code acacia_audio_component_get(acacia_entity entity, acacia_ffi_audio_component* out);
-acacia_status_code acacia_audio_component_set(acacia_entity entity, const acacia_ffi_audio_component* data);
+acacia_status_code acacia_audio_source3d_stop_all(acacia_entity entity, uint32_t fade_ms);
+acacia_status_code acacia_audio_source2d_stop_all(acacia_entity entity, uint32_t fade_ms);
+float acacia_audio_listener3d_get_volume(acacia_entity entity);
+acacia_status_code acacia_audio_listener3d_set_volume(acacia_entity entity, float volume);
+float acacia_audio_listener2d_get_volume(acacia_entity entity);
+acacia_status_code acacia_audio_listener2d_set_volume(acacia_entity entity, float volume);
+acacia_status_code acacia_audio_source3d_get(acacia_entity entity, acacia_audio_source* out);
+acacia_status_code acacia_audio_source3d_set(acacia_entity entity, const acacia_audio_source* data);
+acacia_status_code acacia_audio_source2d_get(acacia_entity entity, acacia_audio_source* out);
+acacia_status_code acacia_audio_source2d_set(acacia_entity entity, const acacia_audio_source* data);
 acacia_status_code acacia_camera_get(acacia_entity entity, acacia_camera* out);
 acacia_status_code acacia_camera_set(acacia_entity entity, const acacia_camera* data);
 acacia_status_code acacia_camera_get_main(acacia_entity* out);

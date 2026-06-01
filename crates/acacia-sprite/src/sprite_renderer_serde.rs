@@ -19,8 +19,8 @@ use crate::renderer::{
 use crate::serde_helpers::{bool_field, float_field, int_field, parse_asset_id_field};
 use crate::sprite_asset::Sprite;
 
-const SCHEMA_NAME: &str = "SpriteRenderer";
-const DESCRIPTOR_KEY: &str = "acacia.sprite.SpriteRenderer";
+const SCHEMA_NAME: &str = "SpriteRenderer2D";
+const DESCRIPTOR_KEY: &str = "acacia.sprite.SpriteRenderer2D";
 
 pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
@@ -240,7 +240,7 @@ mod tests {
     #[test]
     fn descriptor_round_trips() {
         let mut world = World::new();
-        world.register_component::<SpriteRenderer>("SpriteRenderer");
+        world.register_component::<SpriteRenderer>("SpriteRenderer2D");
         let mut registry = NodeComponentRegistry::new();
         register_sprite_renderer_descriptor(&mut registry);
 

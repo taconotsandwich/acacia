@@ -352,7 +352,7 @@ name = "Root"
     ) -> String {
         let mut components = toml::Table::new();
         let (camera_key, camera_payload) = stable_component_payload(
-            "Camera",
+            "Camera3D",
             vec![
                 ("ProjectionType", toml::Value::String("Perspective".into())),
                 ("Fov", toml::Value::Float(60.0)),
@@ -375,11 +375,11 @@ name = "Root"
             ],
         );
         let (mesh_filter_key, mesh_filter_payload) = stable_component_payload(
-            "MeshFilter",
+            "MeshFilter3D",
             vec![("Mesh", toml::Value::String(mesh_id.to_string()))],
         );
         let (mesh_renderer_key, mesh_renderer_payload) = stable_component_payload(
-            "MeshRenderer",
+            "MeshRenderer3D",
             vec![
                 ("Material", toml::Value::String(material_id.to_string())),
                 ("Enabled", toml::Value::Boolean(true)),
@@ -730,9 +730,9 @@ name = "Root"
         clear_world_ptr();
         let mut world = World::new();
         acacia_node::register_node_runtime_components(&mut world);
-        world.register_component::<acacia_render::Camera>("Camera");
-        world.register_component::<acacia_render::MeshFilter>("MeshFilter");
-        world.register_component::<acacia_render::MeshRenderer>("MeshRenderer");
+        world.register_component::<acacia_render::Camera>("Camera3D");
+        world.register_component::<acacia_render::MeshFilter>("MeshFilter3D");
+        world.register_component::<acacia_render::MeshRenderer>("MeshRenderer3D");
         let mut registry = acacia_node::NodeComponentRegistry::new();
         acacia_render::register_camera_descriptor(&mut registry);
         acacia_render::register_mesh_filter_descriptor(&mut registry);
@@ -778,43 +778,43 @@ name = "Root"
         let overrides = binary_overrides(vec![
             binary_set_property(
                 node_id,
-                "Camera",
+                "Camera3D",
                 "ProjectionType",
                 value_string("Perspective"),
             ),
-            binary_set_property(node_id, "Camera", "Fov", value_f64(75.0)),
-            binary_set_property(node_id, "Camera", "Near", value_f64(0.2)),
-            binary_set_property(node_id, "Camera", "Far", value_f64(500.0)),
-            binary_set_property(node_id, "Camera", "Enabled", value_bool(true)),
-            binary_set_property(node_id, "Camera", "Priority", value_i64(3)),
-            binary_set_property(node_id, "Camera", "ClearMode", value_string("SolidColor")),
-            binary_set_property(node_id, "Camera", "RenderType", value_string("Base")),
-            binary_set_property(node_id, "Camera", "ClearColorR", value_f64(0.25)),
-            binary_set_property(node_id, "Camera", "ClearColorG", value_f64(0.5)),
-            binary_set_property(node_id, "Camera", "ClearColorB", value_f64(0.75)),
-            binary_set_property(node_id, "Camera", "ClearColorA", value_f64(1.0)),
-            binary_set_property(node_id, "Camera", "ViewportX", value_f64(0.0)),
-            binary_set_property(node_id, "Camera", "ViewportY", value_f64(0.0)),
-            binary_set_property(node_id, "Camera", "ViewportWidth", value_f64(1.0)),
-            binary_set_property(node_id, "Camera", "ViewportHeight", value_f64(1.0)),
-            binary_set_property(node_id, "Camera", "CullingMask", value_i64(7)),
-            binary_set_property(node_id, "Camera", "TargetTexture", value_i64(0)),
+            binary_set_property(node_id, "Camera3D", "Fov", value_f64(75.0)),
+            binary_set_property(node_id, "Camera3D", "Near", value_f64(0.2)),
+            binary_set_property(node_id, "Camera3D", "Far", value_f64(500.0)),
+            binary_set_property(node_id, "Camera3D", "Enabled", value_bool(true)),
+            binary_set_property(node_id, "Camera3D", "Priority", value_i64(3)),
+            binary_set_property(node_id, "Camera3D", "ClearMode", value_string("SolidColor")),
+            binary_set_property(node_id, "Camera3D", "RenderType", value_string("Base")),
+            binary_set_property(node_id, "Camera3D", "ClearColorR", value_f64(0.25)),
+            binary_set_property(node_id, "Camera3D", "ClearColorG", value_f64(0.5)),
+            binary_set_property(node_id, "Camera3D", "ClearColorB", value_f64(0.75)),
+            binary_set_property(node_id, "Camera3D", "ClearColorA", value_f64(1.0)),
+            binary_set_property(node_id, "Camera3D", "ViewportX", value_f64(0.0)),
+            binary_set_property(node_id, "Camera3D", "ViewportY", value_f64(0.0)),
+            binary_set_property(node_id, "Camera3D", "ViewportWidth", value_f64(1.0)),
+            binary_set_property(node_id, "Camera3D", "ViewportHeight", value_f64(1.0)),
+            binary_set_property(node_id, "Camera3D", "CullingMask", value_i64(7)),
+            binary_set_property(node_id, "Camera3D", "TargetTexture", value_i64(0)),
             binary_set_property(
                 node_id,
-                "MeshFilter",
+                "MeshFilter3D",
                 "Mesh",
                 value_string(&mesh_id.to_string()),
             ),
             binary_set_property(
                 node_id,
-                "MeshRenderer",
+                "MeshRenderer3D",
                 "Material",
                 value_string(&material_id.to_string()),
             ),
-            binary_set_property(node_id, "MeshRenderer", "Enabled", value_bool(true)),
-            binary_set_property(node_id, "MeshRenderer", "SortLayer", value_i64(2)),
-            binary_set_property(node_id, "MeshRenderer", "SortOrder", value_i64(11)),
-            binary_set_property(node_id, "MeshRenderer", "CastsShadows", value_bool(false)),
+            binary_set_property(node_id, "MeshRenderer3D", "Enabled", value_bool(true)),
+            binary_set_property(node_id, "MeshRenderer3D", "SortLayer", value_i64(2)),
+            binary_set_property(node_id, "MeshRenderer3D", "SortOrder", value_i64(11)),
+            binary_set_property(node_id, "MeshRenderer3D", "CastsShadows", value_bool(false)),
         ]);
 
         let entity = unsafe {

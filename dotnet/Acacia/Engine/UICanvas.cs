@@ -120,7 +120,7 @@ public sealed class UICanvas : Component3D
     }
 
     /// <summary>
-    /// Camera entity used by <see cref="RenderMode.ScreenSpaceCamera"/>. Null means the main camera.
+    /// Camera3D entity used by <see cref="RenderMode.ScreenSpaceCamera"/>. Null means the main camera.
     /// </summary>
     public EntityRef? TargetCamera
     {
@@ -139,7 +139,7 @@ public sealed class UICanvas : Component3D
         }
     }
 
-    public void SetTargetCamera(Camera? camera) =>
+    public void SetTargetCamera(Camera3D? camera) =>
         TargetCamera = camera?.Entity;
 
     /// <summary>UI pixels represented by one world unit for world-space canvases.</summary>

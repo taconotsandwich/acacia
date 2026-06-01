@@ -323,7 +323,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<CharacterController>("CharacterController");
+        world.register_component::<CharacterController>("CharacterController3D");
         world.insert_resource(CharacterMotionBuffer::new());
         world
     }

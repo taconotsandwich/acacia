@@ -9,7 +9,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use crate::components::MeshFilter;
 
 pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "MeshFilter";
+    let schema_name: &'static str = "MeshFilter3D";
     let type_id = ComponentTypeId::of::<MeshFilter>();
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
@@ -50,7 +50,7 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
         Some(Arc::new(move || toml::Value::Table(default_table.clone())));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.render.MeshFilter").unwrap(),
+        desc::DescriptorKey::new("acacia.render.MeshFilter3D").unwrap(),
         schema_name,
         "Mesh Filter",
         desc::ComponentCategory::Rendering,
@@ -103,13 +103,13 @@ mod tests {
     #[test]
     fn mesh_filter_descriptor_writes_runtime_component() {
         let mut world = World::new();
-        world.register_component::<MeshFilter>("MeshFilter");
+        world.register_component::<MeshFilter>("MeshFilter3D");
         let mut registry = NodeComponentRegistry::new();
         register_mesh_filter_descriptor(&mut registry);
 
         let mesh = AssetId::new();
         let entity = world.spawn();
-        let descriptor = registry.get_by_name("MeshFilter").unwrap();
+        let descriptor = registry.get_by_name("MeshFilter3D").unwrap();
         let mut table = toml::map::Map::new();
         table.insert("Mesh".into(), toml::Value::String(mesh.to_string()));
 

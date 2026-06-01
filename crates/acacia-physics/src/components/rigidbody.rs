@@ -78,6 +78,6 @@ mod tests {
 
     #[test]
     fn component_name() {
-        assert_eq!(Rigidbody::name(), "Rigidbody");
+        assert_eq!(Rigidbody::name(), "Rigidbody3D");
     }
 }

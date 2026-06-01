@@ -164,6 +164,6 @@ mod tests {
 
     #[test]
     fn component_name() {
-        assert_eq!(CharacterController::name(), "CharacterController");
+        assert_eq!(CharacterController::name(), "CharacterController3D");
     }
 }

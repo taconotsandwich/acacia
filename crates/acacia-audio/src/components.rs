@@ -22,7 +22,7 @@ pub struct PlayOnStartClip {
 }
 
 #[derive(Debug, Clone)]
-pub struct AudioComponent {
+pub struct AudioSourceSettings {
     pub sound_id: Option<AssetId>,
     pub sound: Option<Handle<AudioClip>>,
     pub instances: Vec<VoiceId>,
@@ -42,7 +42,7 @@ pub struct AudioComponent {
     pub play_on_start_clip: Option<PlayOnStartClip>,
 }
 
-impl Default for AudioComponent {
+impl Default for AudioSourceSettings {
     fn default() -> Self {
         Self {
             sound_id: None,
@@ -62,7 +62,7 @@ impl Default for AudioComponent {
     }
 }
 
-impl AudioComponent {
+impl AudioSourceSettings {
     pub fn spatial_params_at(&self, position: Vec3) -> SpatialParams {
         SpatialParams {
             position,
@@ -75,25 +75,145 @@ impl AudioComponent {
 }
 
 #[derive(Debug, Clone)]
-pub struct AudioListener {
+pub struct AudioSource3D {
+    pub settings: AudioSourceSettings,
+}
+
+impl Default for AudioSource3D {
+    fn default() -> Self {
+        Self {
+            settings: AudioSourceSettings::default(),
+        }
+    }
+}
+
+impl std::ops::Deref for AudioSource3D {
+    type Target = AudioSourceSettings;
+
+    fn deref(&self) -> &Self::Target {
+        &self.settings
+    }
+}
+
+impl std::ops::DerefMut for AudioSource3D {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.settings
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AudioSource2D {
+    pub settings: AudioSourceSettings,
+}
+
+impl Default for AudioSource2D {
+    fn default() -> Self {
+        Self {
+            settings: AudioSourceSettings::default(),
+        }
+    }
+}
+
+impl std::ops::Deref for AudioSource2D {
+    type Target = AudioSourceSettings;
+
+    fn deref(&self) -> &Self::Target {
+        &self.settings
+    }
+}
+
+impl std::ops::DerefMut for AudioSource2D {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.settings
+    }
+}
+
+pub trait AudioSourceComponent: acacia_ecs::Component + Clone + Default {
+    const COMPONENT_NAME: &'static str;
+    const DISPLAY_NAME: &'static str;
+
+    fn settings(&self) -> &AudioSourceSettings;
+    fn settings_mut(&mut self) -> &mut AudioSourceSettings;
+    fn from_settings(settings: AudioSourceSettings) -> Self;
+}
+
+impl AudioSourceComponent for AudioSource3D {
+    const COMPONENT_NAME: &'static str = "AudioSource3D";
+    const DISPLAY_NAME: &'static str = "Audio Source 3D";
+
+    fn settings(&self) -> &AudioSourceSettings {
+        &self.settings
+    }
+
+    fn settings_mut(&mut self) -> &mut AudioSourceSettings {
+        &mut self.settings
+    }
+
+    fn from_settings(settings: AudioSourceSettings) -> Self {
+        Self { settings }
+    }
+}
+
+impl AudioSourceComponent for AudioSource2D {
+    const COMPONENT_NAME: &'static str = "AudioSource2D";
+    const DISPLAY_NAME: &'static str = "Audio Source 2D";
+
+    fn settings(&self) -> &AudioSourceSettings {
+        &self.settings
+    }
+
+    fn settings_mut(&mut self) -> &mut AudioSourceSettings {
+        &mut self.settings
+    }
+
+    fn from_settings(settings: AudioSourceSettings) -> Self {
+        Self { settings }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AudioListener3D {
     pub volume: f32,
 }
 
-impl Default for AudioListener {
+impl Default for AudioListener3D {
     fn default() -> Self {
         Self { volume: 1.0 }
     }
 }
 
-impl acacia_ecs::Component for AudioComponent {
-    fn name() -> &'static str {
-        "AudioComponent"
+#[derive(Debug, Clone)]
+pub struct AudioListener2D {
+    pub volume: f32,
+}
+
+impl Default for AudioListener2D {
+    fn default() -> Self {
+        Self { volume: 1.0 }
     }
 }
 
-impl acacia_ecs::Component for AudioListener {
+impl acacia_ecs::Component for AudioSource3D {
     fn name() -> &'static str {
-        "AudioListener"
+        "AudioSource3D"
+    }
+}
+
+impl acacia_ecs::Component for AudioSource2D {
+    fn name() -> &'static str {
+        "AudioSource2D"
+    }
+}
+
+impl acacia_ecs::Component for AudioListener3D {
+    fn name() -> &'static str {
+        "AudioListener3D"
+    }
+}
+
+impl acacia_ecs::Component for AudioListener2D {
+    fn name() -> &'static str {
+        "AudioListener2D"
     }
 }
 
@@ -104,13 +224,13 @@ mod tests {
 
     #[test]
     fn component_default_has_no_instances() {
-        let e = AudioComponent::default();
+        let e = AudioSource3D::default();
         assert!(e.instances.is_empty());
     }
 
     #[test]
     fn component_default_has_playback_properties() {
-        let e = AudioComponent::default();
+        let e = AudioSource3D::default();
         assert!(e.sound_id.is_none());
         assert!(e.sound.is_none());
         assert_eq!(e.bus, BusId(0));
@@ -128,12 +248,10 @@ mod tests {
 
     #[test]
     fn component_spatial_params_use_stored_properties() {
-        let e = AudioComponent {
-            min_distance: 2.0,
-            max_distance: 30.0,
-            attenuation_model: AttenuationModel::Logarithmic,
-            ..Default::default()
-        };
+        let mut e = AudioSource3D::default();
+        e.min_distance = 2.0;
+        e.max_distance = 30.0;
+        e.attenuation_model = AttenuationModel::Logarithmic;
         let spatial = e.spatial_params_at(Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(spatial.min_distance, 2.0);
@@ -146,13 +264,13 @@ mod tests {
 
     #[test]
     fn listener_default_volume_is_one() {
-        let r = AudioListener::default();
+        let r = AudioListener3D::default();
         assert_eq!(r.volume, 1.0);
     }
 
     #[test]
     fn component_clone() {
-        let mut e = AudioComponent::default();
+        let mut e = AudioSource3D::default();
         e.instances.push(VoiceId(1));
         e.instances.push(VoiceId(2));
         let e2 = e.clone();
@@ -160,12 +278,22 @@ mod tests {
     }
 
     #[test]
-    fn audio_component_name() {
-        assert_eq!(AudioComponent::name(), "AudioComponent");
+    fn audio_source_3d_name() {
+        assert_eq!(AudioSource3D::name(), "AudioSource3D");
     }
 
     #[test]
-    fn audio_listener_name() {
-        assert_eq!(AudioListener::name(), "AudioListener");
+    fn audio_source_2d_name() {
+        assert_eq!(AudioSource2D::name(), "AudioSource2D");
+    }
+
+    #[test]
+    fn audio_listener_3d_name() {
+        assert_eq!(AudioListener3D::name(), "AudioListener3D");
+    }
+
+    #[test]
+    fn audio_listener_2d_name() {
+        assert_eq!(AudioListener2D::name(), "AudioListener2D");
     }
 }

@@ -47,9 +47,9 @@ impl Plugin for SpritePlugin {
         app.world
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
-            .register_component::<SpriteRenderer>("SpriteRenderer");
+            .register_component::<SpriteRenderer>("SpriteRenderer2D");
         app.world
-            .register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer");
+            .register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests

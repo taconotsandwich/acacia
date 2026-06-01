@@ -53,21 +53,22 @@ impl Plugin for RenderGraphPlugin {
             app.add_resource(ParticleBillboardMeshStore::new());
         }
 
-        app.world.register_component::<Camera>("Camera");
+        app.world.register_component::<Camera>("Camera3D");
         app.world
-            .register_component::<DirectionalLight>("DirectionalLight");
-        app.world.register_component::<PointLight>("PointLight");
-        app.world.register_component::<SpotLight>("SpotLight");
+            .register_component::<DirectionalLight>("DirectionalLight3D");
+        app.world.register_component::<PointLight>("PointLight3D");
+        app.world.register_component::<SpotLight>("SpotLight3D");
         app.world.register_component::<ShadowCaster>("ShadowCaster");
-        app.world.register_component::<MeshFilter>("MeshFilter");
-        app.world.register_component::<MeshRenderer>("MeshRenderer");
+        app.world.register_component::<MeshFilter>("MeshFilter3D");
         app.world
-            .register_component::<BillboardRenderer>("BillboardRenderer");
+            .register_component::<MeshRenderer>("MeshRenderer3D");
         app.world
-            .register_component::<ParticleSystem>("ParticleSystem");
+            .register_component::<BillboardRenderer>("BillboardRenderer3D");
         app.world
-            .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
-        app.world.register_component::<Decal>("Decal");
+            .register_component::<ParticleSystem>("ParticleSystem3D");
+        app.world
+            .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+        app.world.register_component::<Decal>("Decal3D");
         app.world.register_component::<LodIndex>("LodIndex");
         app.add_resource(LodConfig::default());
 

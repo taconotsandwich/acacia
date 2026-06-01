@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-/// <summary>Base class for all 2D physics joints connecting two bodies. Mirrors <see cref="Joint"/>.</summary>
+/// <summary>Base class for all 2D physics joints connecting two bodies. Mirrors <see cref="Joint3D"/>.</summary>
 public abstract class Joint2D : Component2D
 {
     internal Joint2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }

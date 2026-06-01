@@ -1265,14 +1265,14 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<BillboardRenderer>("BillboardRenderer");
-        world.register_component::<Decal>("Decal");
-        world.register_component::<MeshFilter>("MeshFilter");
-        world.register_component::<MeshRenderer>("MeshRenderer");
+        world.register_component::<BillboardRenderer>("BillboardRenderer3D");
+        world.register_component::<Decal>("Decal3D");
+        world.register_component::<MeshFilter>("MeshFilter3D");
+        world.register_component::<MeshRenderer>("MeshRenderer3D");
         world.register_component::<MorphTargetRef>("MorphTargetRef");
         world.register_component::<MorphWeights>("MorphWeights");
-        world.register_component::<ParticleSystem>("ParticleSystem");
-        world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
+        world.register_component::<ParticleSystem>("ParticleSystem3D");
+        world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
         world
     }
 

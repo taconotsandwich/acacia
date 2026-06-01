@@ -218,8 +218,10 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::audio::acacia_audio_get_speed_of_sound);
     retain!(acacia_scripting::ffi::audio::acacia_audio_set_speed_of_sound);
     retain!(acacia_scripting::ffi::audio::acacia_audio_get_dsp_time);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_listener_get_volume);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_listener_set_volume);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_listener3d_get_volume);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_listener3d_set_volume);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_listener2d_get_volume);
+    retain!(acacia_scripting::ffi::audio::acacia_audio_listener2d_set_volume);
     retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_stop);
     retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_pause);
     retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_resume);
@@ -237,16 +239,26 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_muted);
     retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_set_bus_paused);
     retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_paused);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_add);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_play);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_set_sound);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_clear_sound);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_has_sound);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_pause_all);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_resume_all);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_stop_all);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_get);
-    retain!(acacia_scripting::ffi::audio_component::acacia_audio_component_set);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_add);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_play);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_set_sound);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_clear_sound);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_has_sound);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_pause_all);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_resume_all);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_stop_all);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_get);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_set);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_add);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_play);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_set_sound);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_clear_sound);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_has_sound);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_pause_all);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_resume_all);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_stop_all);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_get);
+    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_set);
 
     retain!(
         acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_set_blend_shape_weight

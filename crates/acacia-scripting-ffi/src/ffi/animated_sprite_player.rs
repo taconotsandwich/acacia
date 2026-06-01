@@ -263,7 +263,7 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer");
+        world.register_component::<AnimatedSpritePlayer>("AnimatedSpritePlayer2D");
         world
     }
 
