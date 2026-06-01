@@ -308,7 +308,7 @@ fn readback_rgba16f_pixels(gpu: &GpuDevice, target: &wgpu::Texture) -> Vec<[f32;
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
 
@@ -594,6 +594,7 @@ fn lit_rotated_sprite_rotates_tangent_space_normal() {
             color_attachments: &[
                 Some(wgpu::RenderPassColorAttachment {
                     view: &target_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -602,6 +603,7 @@ fn lit_rotated_sprite_rotates_tangent_space_normal() {
                 }),
                 Some(wgpu::RenderPassColorAttachment {
                     view: &normal_target_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -612,6 +614,7 @@ fn lit_rotated_sprite_rotates_tangent_space_normal() {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &view_bg, &[]);

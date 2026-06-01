@@ -28,6 +28,7 @@
 
 use std::sync::OnceLock;
 
+use acacia_core::AssetId;
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
@@ -40,11 +41,13 @@ use acacia_material::{
     MaterialPipelineKind, OpaqueUnlitFeature, SortKey, UnlitMaterial, UnlitPipelineRes,
 };
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
-use acacia_render::camera::{Camera, Projection};
+use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::gpu_cull::GpuCullFeature;
 use acacia_render::gpu_mesh::GpuMesh;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{InstanceBuffer, InstanceData, RenderFeature, RenderTargetSettings};
+use acacia_render::{
+    InstanceBuffer, InstanceData, MaterialId, RenderFeature, RenderTargetSettings,
+};
 use glam::{Mat4, Quat, Vec3};
 
 const VIEW_WIDTH: u32 = 128;
@@ -232,7 +235,9 @@ fn read_rgba8(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let mapped = slice.get_mapped_range();
@@ -304,7 +309,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
         ..RenderTargetSettings::default()
     };
 
-    // Camera looking down -Z at the origin (identity rotation => forward -Z).
+    // Camera3D looking down -Z at the origin (identity rotation => forward -Z).
     let cam_pos = Vec3::new(0.0, 0.0, 5.0);
     let fov_y = std::f32::consts::FRAC_PI_3;
     let aspect = width as f32 / height as f32;
@@ -429,7 +434,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
     let total_instances = cpu_instances.len();
 
     // Cross-check both instances pass the CPU frustum the GPU pass uses.
-    let cam = Camera {
+    let cam = Camera3D {
         projection: Projection::Perspective {
             fov_y,
             aspect,
@@ -476,7 +481,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
     // shared draw command, and the opt-ins (GpuDrivenDraw homogeneous + the
     // BindlessTextures registry + BindlessDraw flag).
     let mut world = World::new();
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let camera_entity = world.spawn();
     world.add_component(camera_entity, cam.clone());
@@ -485,9 +490,12 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
     let mut draw_lists = DrawLists::new();
     draw_lists.unlit.push(DrawCommand {
         entity_index: 0,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh,
         vertex_buffer_override: None,
         model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 1.0,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::FORWARD,
             material_bind_group,

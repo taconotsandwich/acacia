@@ -764,7 +764,7 @@ impl LitPipelineRes {
                             &empty_layout,
                             &bindless_textures_bgl,
                         ],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
             let pipeline = gpu
@@ -805,7 +805,7 @@ impl LitPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 

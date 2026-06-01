@@ -2,7 +2,7 @@ use acacia_ecs::{GlobalTransform3D, Resource, World};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
-use crate::camera::{Camera, Frustum};
+use crate::camera::{Camera3D, Frustum};
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::graph::RenderGraph;
 use crate::indirect::DrawIndexedIndirectArgs;
@@ -35,7 +35,7 @@ const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 176);
 /// the frustum derived from identity admits everything inside clip space.
 fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
     let mut selected: Option<(i32, Frustum, Mat4)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled {
             return;
         }
@@ -703,7 +703,7 @@ impl RenderFeature for GpuCullFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("gpu_cull_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = cull_shader_source_with(use_hiz, multi_batch.is_some());

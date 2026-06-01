@@ -2,7 +2,7 @@
 //!
 //! The lit sibling of `production_gpu_driven_equivalence_live`. It drives the
 //! **live production path** for the LIT (Blinn-Phong) forward pass: a real ECS
-//! `World` with real components + a real `Camera` + real `DirectionalLight` /
+//! `World` with real components + a real `Camera3D` + real `DirectionalLight` /
 //! `PointLight`s, the real `UnlitPlugin` + `LitPlugin` schedule (which adds the
 //! `build_gpu_driven_lit_batches` producer), and the real `RenderPipeline`
 //! features (`UnlitGpuCullFeature` + `LitGpuCullFeature` + `OpaqueUnlitFeature`,
@@ -45,7 +45,7 @@ use acacia_material::{
     GpuDrivenLitConfig, GpuDrivenUnlitConfig, LitMaterial, OpaqueUnlitFeature, UnlitMaterial,
 };
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
-use acacia_render::camera::{Camera, Projection};
+use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::graph::RenderGraph;
 use acacia_render::light::{DirectionalLight, PointLight};
@@ -205,7 +205,9 @@ fn read_rgba8(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let mapped = slice.get_mapped_range();
@@ -399,14 +401,14 @@ fn render_scene(
         }
     }
 
-    // Camera at z=5 looking down -Z.
+    // Camera3D at z=5 looking down -Z.
     let cam_pos = Vec3::new(0.0, 0.0, 5.0);
     let fov_y = std::f32::consts::FRAC_PI_3;
     let aspect = width as f32 / height as f32;
     let camera_entity = app.world.spawn();
     app.world.add_component(
         camera_entity,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y,
                 aspect,
@@ -599,10 +601,8 @@ fn assert_bindless_features_or_skip() -> bool {
         "expected bindless features for the GPU-driven lit path"
     );
     assert!(
-        probe
-            .features()
-            .contains(wgpu::Features::MULTI_DRAW_INDIRECT),
-        "expected MULTI_DRAW_INDIRECT for the multi-batch GPU-driven lit draw"
+        probe.supports_multi_draw_indirect(),
+        "expected multi-draw indirect support for the multi-batch GPU-driven lit draw"
     );
     true
 }

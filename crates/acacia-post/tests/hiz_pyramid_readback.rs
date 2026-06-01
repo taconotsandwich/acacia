@@ -210,7 +210,7 @@ fn build_pyramid_gpu(
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("hiz_test_pl"),
         bind_group_layouts: &[&layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("hiz_test_shader"),
@@ -310,7 +310,7 @@ fn build_pyramid_gpu(
     slice.map_async(wgpu::MapMode::Read, move |r| {
         let _ = tx.send(r);
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv()
         .expect("readback channel closed")
         .expect("map_async failed");

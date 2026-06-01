@@ -56,7 +56,7 @@ use acacia_material::{
     PbrPipelineRes, SkyboxPipelineRes, TonemapFeature,
 };
 use acacia_post::{HiZConfig, SsaoConfig, SsrConfig, VolumetricConfig};
-use acacia_render::camera::{Camera, CurrentRenderCameraOutput, Projection};
+use acacia_render::camera::{Camera3D, CurrentRenderCameraOutput, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::shadow::ShadowUniformBuffer;
 use acacia_render::skybox::Skybox;
@@ -540,7 +540,9 @@ fn read_rgba8_as_rgb(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let mapped = slice.get_mapped_range();
@@ -582,7 +584,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
         ..RenderTargetSettings::default()
     };
 
-    // --- Camera + transform ----------------------------------------------------
+    // --- Camera3D + transform ----------------------------------------------------
     let cam_pos = Vec3::new(0.0, 0.0, 5.0);
     let cam_rot = Quat::IDENTITY;
     let view = Mat4::look_at_rh(cam_pos, Vec3::ZERO, Vec3::Y);
@@ -592,7 +594,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     let probe_world = view_proj * glam::Vec4::new(0.0, 0.0, 0.0, 1.0);
     let surface_ndc_z = (probe_world.z / probe_world.w).clamp(0.0, 1.0);
 
-    // --- Camera uniform buffer + bind group ------------------------------------
+    // --- Camera3D uniform buffer + bind group ------------------------------------
     let model_bg_layout = create_model_bind_group_layout(gpu, &mut bind_groups);
     let camera_ub = CameraUniformBuffer::new(gpu, &mut buffers, &mut bind_groups);
     let uniforms = CameraUniforms {
@@ -683,6 +685,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
             }),
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         gpu.submit(atlas_encoder.finish());
     }
@@ -751,12 +754,12 @@ fn full_stack_pbr_scene_ssim_snapshot() {
 
     // --- World population ------------------------------------------------------
     let mut world = World::new();
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let camera_entity = world.spawn();
     world.add_component(
         camera_entity,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y,
                 aspect: width as f32 / height as f32,

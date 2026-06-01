@@ -150,7 +150,7 @@ fn select_lod_level(
 /// target. Combines the camera's normalized viewport (after sanitization) with
 /// the frame target's pixel extent so split-screen cameras get an accurate
 /// height.
-fn camera_viewport_height(camera: &Camera, frame_target: &FrameTarget) -> f32 {
+fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 {
     let rect = camera
         .viewport
         .pixel_rect(frame_target.width.max(1), frame_target.height.max(1));
@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
-        use crate::camera::{Camera, Projection};
+        use crate::camera::{Camera3D, Projection};
         use crate::components::MeshFilter;
         use crate::frame_target::{FrameTarget, FrameTargetKind};
         use crate::visibility::VisibilityBitset;
@@ -505,7 +505,7 @@ mod tests {
         }
 
         let mut world = World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<MeshFilter>("MeshFilter");
         world.register_component::<LodIndex>("LodIndex");
@@ -523,7 +523,7 @@ mod tests {
         let camera = world.spawn();
         world.add_component(
             camera,
-            Camera {
+            Camera3D {
                 projection: Projection::Perspective {
                     fov_y: std::f32::consts::FRAC_PI_2,
                     aspect: 1.0,
@@ -584,12 +584,12 @@ mod tests {
     /// with sensible defaults.
     #[cfg(test)]
     fn make_lod_world() -> acacia_ecs::World {
-        use crate::camera::Camera;
+        use crate::camera::Camera3D;
         use crate::components::MeshFilter;
         use crate::visibility::VisibilityBitset;
 
         let mut world = acacia_ecs::World::new();
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world.register_component::<MeshFilter>("MeshFilter");
         world.register_component::<LodIndex>("LodIndex");
@@ -630,13 +630,13 @@ mod tests {
     /// Spawn a perspective camera with the test FOV at the origin.
     #[cfg(test)]
     fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
-        use crate::camera::{Camera, Projection};
+        use crate::camera::{Camera3D, Projection};
         use glam::{Quat, Vec3};
 
         let camera = world.spawn();
         world.add_component(
             camera,
-            Camera {
+            Camera3D {
                 projection: Projection::Perspective {
                     fov_y: std::f32::consts::FRAC_PI_2,
                     aspect: 1.0,

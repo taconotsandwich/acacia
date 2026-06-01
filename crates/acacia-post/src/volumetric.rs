@@ -8,7 +8,7 @@
 //!    grid to produce a screen-space `"volumetric_result"` (Rgba16Float) texture.
 
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_render::camera::Camera;
+use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::shadow::ShadowUniformBuffer;
@@ -109,7 +109,7 @@ const _: () = assert!(std::mem::size_of::<IntegrateParamsGpu>() == 112);
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
 fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
     let mut selected: Option<(i32, Mat4, f32, f32)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, _)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, _)| {
         if !camera.enabled {
             return;
         }
@@ -137,7 +137,7 @@ fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
 /// positions to world-space for shadow projection.
 fn active_camera_view(world: &World) -> Mat4 {
     let mut selected: Option<(i32, Mat4)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled {
             return;
         }
@@ -369,7 +369,7 @@ impl RenderFeature for VolumetricFeature {
                         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                             label: Some("volumetric_cluster_params_layout"),
                             bind_group_layouts: &[&layout],
-                            push_constant_ranges: &[],
+                            immediate_size: 0,
                         });
                     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                         label: Some("volumetric_cluster_params_shader"),
@@ -713,7 +713,7 @@ impl RenderFeature for VolumetricFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("volumetric_scatter_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = scatter_shader_source(clustered_active);
@@ -861,7 +861,7 @@ impl RenderFeature for VolumetricFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("volumetric_integrate_layout"),
                         bind_group_layouts: &[&bind_group_layout],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_source = integrate_shader_source();

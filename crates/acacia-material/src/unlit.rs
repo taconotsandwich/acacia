@@ -562,7 +562,7 @@ impl UnlitPipelineRes {
                         material_layout,
                         &gpu_driven_instance_bgl,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let gpu_driven_pipeline =
@@ -603,7 +603,7 @@ impl UnlitPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 
@@ -699,7 +699,7 @@ impl UnlitPipelineRes {
                             &gpu_driven_instance_bgl,
                             &bindless_textures_bgl,
                         ],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
             let pipeline = gpu
@@ -740,7 +740,7 @@ impl UnlitPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 

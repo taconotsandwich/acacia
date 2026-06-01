@@ -32,7 +32,7 @@ use acacia_gpu::{
     TextureHandle, TexturePool, TextureStore,
 };
 use acacia_post::{SsaoConfig, SsaoFeature};
-use acacia_render::camera::{Camera, Projection};
+use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderFeature;
 use glam::{Quat, Vec3};
@@ -230,7 +230,9 @@ fn read_r32_texture(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let mapped = slice.get_mapped_range();
@@ -326,12 +328,12 @@ fn render_ssao(gpu: &GpuDevice, width: u32, height: u32, rotation: Quat) -> Vec<
     );
 
     let mut world = World::new();
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let camera = world.spawn();
     world.add_component(
         camera,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: width as f32 / height as f32,

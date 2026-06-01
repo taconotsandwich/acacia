@@ -947,6 +947,7 @@ mod tests {
             casts_shadows: true,
             indirect_args_offset: None,
             sort_key: SortKey::encode(0, 10, 0, 7),
+            crossfade: false,
         });
         lists.gbuffer.push(DrawCommand {
             entity_index: 3,
@@ -967,6 +968,7 @@ mod tests {
             casts_shadows: true,
             indirect_args_offset: None,
             sort_key: SortKey::encode(0, 0, 0, 3),
+            crossfade: false,
         });
 
         let mut instances = InstanceBuffer::new();

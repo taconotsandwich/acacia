@@ -155,7 +155,12 @@ impl RenderFeature for GBufferFeature {
                         (indirect_args, cmd.indirect_args_offset)
                     {
                         let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(&mut dispatcher, res.gpu.features(), offset, 1);
+                        dispatch_indirect_draws(
+                            &mut dispatcher,
+                            res.gpu.supports_multi_draw_indirect(),
+                            offset,
+                            1,
+                        );
                     } else {
                         pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                     }

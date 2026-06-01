@@ -292,6 +292,8 @@ impl GpuDevice {
         let adapter_max_bind_groups = adapter_limits.max_bind_groups;
         let adapter_max_multiview = adapter_limits.max_multiview_view_count;
         let adapter_max_sampled_textures = adapter_limits.max_sampled_textures_per_shader_stage;
+        let adapter_max_binding_array_elements =
+            adapter_limits.max_binding_array_elements_per_shader_stage;
         let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter_limits);
         limits.max_bind_groups = limits.max_bind_groups.max(7).min(adapter_max_bind_groups);
         // `downlevel_defaults` leaves the multiview view-count limit at 0, which
@@ -313,6 +315,10 @@ impl GpuDevice {
                 .max_sampled_textures_per_shader_stage
                 .max(BINDLESS_TEXTURE_ARRAY_SIZE)
                 .min(adapter_max_sampled_textures);
+            limits.max_binding_array_elements_per_shader_stage = limits
+                .max_binding_array_elements_per_shader_stage
+                .max(BINDLESS_TEXTURE_ARRAY_SIZE)
+                .min(adapter_max_binding_array_elements);
         }
         limits
     }

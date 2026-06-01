@@ -1327,7 +1327,7 @@ impl DeferredLightingPipelineRes {
                         &empty_bg_layout,
                         &ibl_bg_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         // Shadows + IBL pipeline: shadow layout at group 3, then empty at
@@ -1345,7 +1345,7 @@ impl DeferredLightingPipelineRes {
                         &empty_bg_layout,
                         &ibl_bg_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let pipeline = Self::create_pipeline(

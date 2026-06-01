@@ -30,11 +30,11 @@ pub const INDIRECT_ARGS_STRIDE: u64 = std::mem::size_of::<DrawIndexedIndirectArg
 
 /// Returns `true` when the runtime should batch `count` contiguous indirect
 /// draw calls into a single `multi_draw_indexed_indirect`. Returns `false` when
-/// the device lacks `MULTI_DRAW_INDIRECT` (fallback to per-entry direct draws)
-/// or when batching would not save a call (count <= 1).
+/// the device lacks multi-draw support (fallback to per-entry direct draws) or
+/// when batching would not save a call (count <= 1).
 #[inline]
-pub fn should_use_multi_draw(features: wgpu::Features, count: u32) -> bool {
-    count > 1 && features.contains(wgpu::Features::MULTI_DRAW_INDIRECT)
+pub fn should_use_multi_draw(supports_multi_draw: bool, count: u32) -> bool {
+    count > 1 && supports_multi_draw
 }
 
 /// Abstraction over the dispatch surface so the branch logic can be exercised
@@ -47,14 +47,14 @@ pub trait IndirectDispatcher {
 
     /// Issue a batched indexed indirect draw of `count` contiguous entries
     /// starting at `base_offset` bytes into the args buffer. Implementations
-    /// MAY assume the device has `Features::MULTI_DRAW_INDIRECT` enabled --
+    /// MAY assume the device supports multi-draw indirect --
     /// callers must check via [`should_use_multi_draw`] before invoking.
     fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32);
 }
 
 /// Dispatch `count` consecutive indirect draws starting at `base_offset`.
 ///
-/// When `features` contains `MULTI_DRAW_INDIRECT` and `count > 1`, the helper
+/// When `supports_multi_draw` is true and `count > 1`, the helper
 /// issues a single `multi_draw_indexed_indirect`. Otherwise it falls back to
 /// `count` individual `draw_indexed_indirect` calls at successive offsets
 /// `base_offset + i * INDIRECT_ARGS_STRIDE`.
@@ -64,14 +64,14 @@ pub trait IndirectDispatcher {
 /// because each draw call crosses the CPU/GPU boundary.
 pub fn dispatch_indirect_draws<D: IndirectDispatcher + ?Sized>(
     dispatcher: &mut D,
-    features: wgpu::Features,
+    supports_multi_draw: bool,
     base_offset: u64,
     count: u32,
 ) {
     if count == 0 {
         return;
     }
-    if should_use_multi_draw(features, count) {
+    if should_use_multi_draw(supports_multi_draw, count) {
         dispatcher.multi_draw_indexed_indirect(base_offset, count);
     } else {
         for i in 0..u64::from(count) {
@@ -461,36 +461,33 @@ mod tests {
 
     #[test]
     fn should_use_multi_draw_requires_feature_and_more_than_one_entry() {
-        let f_yes = wgpu::Features::MULTI_DRAW_INDIRECT;
-        let f_no = wgpu::Features::empty();
+        assert!(!should_use_multi_draw(true, 0));
+        assert!(!should_use_multi_draw(true, 1));
+        assert!(should_use_multi_draw(true, 2));
+        assert!(should_use_multi_draw(true, 1_000));
 
-        assert!(!should_use_multi_draw(f_yes, 0));
-        assert!(!should_use_multi_draw(f_yes, 1));
-        assert!(should_use_multi_draw(f_yes, 2));
-        assert!(should_use_multi_draw(f_yes, 1_000));
-
-        assert!(!should_use_multi_draw(f_no, 0));
-        assert!(!should_use_multi_draw(f_no, 1));
-        assert!(!should_use_multi_draw(f_no, 2));
-        assert!(!should_use_multi_draw(f_no, 1_000));
+        assert!(!should_use_multi_draw(false, 0));
+        assert!(!should_use_multi_draw(false, 1));
+        assert!(!should_use_multi_draw(false, 2));
+        assert!(!should_use_multi_draw(false, 1_000));
     }
 
     #[test]
     fn dispatch_zero_count_emits_no_calls() {
         let mut trace = TraceDispatcher::default();
-        dispatch_indirect_draws(&mut trace, wgpu::Features::MULTI_DRAW_INDIRECT, 0, 0);
+        dispatch_indirect_draws(&mut trace, true, 0, 0);
         assert!(trace.calls.is_empty());
 
         let mut trace = TraceDispatcher::default();
-        dispatch_indirect_draws(&mut trace, wgpu::Features::empty(), 0, 0);
+        dispatch_indirect_draws(&mut trace, false, 0, 0);
         assert!(trace.calls.is_empty());
     }
 
     #[test]
     fn dispatch_single_count_uses_direct_draw_regardless_of_feature() {
-        for features in [wgpu::Features::MULTI_DRAW_INDIRECT, wgpu::Features::empty()] {
+        for supports_multi_draw in [true, false] {
             let mut trace = TraceDispatcher::default();
-            dispatch_indirect_draws(&mut trace, features, 40, 1);
+            dispatch_indirect_draws(&mut trace, supports_multi_draw, 40, 1);
             assert_eq!(trace.calls, vec![DispatchCall::Single { offset: 40 }]);
         }
     }
@@ -498,7 +495,7 @@ mod tests {
     #[test]
     fn dispatch_with_feature_collapses_to_single_multi_draw() {
         let mut trace = TraceDispatcher::default();
-        dispatch_indirect_draws(&mut trace, wgpu::Features::MULTI_DRAW_INDIRECT, 60, 4);
+        dispatch_indirect_draws(&mut trace, true, 60, 4);
         assert_eq!(
             trace.calls,
             vec![DispatchCall::Multi {
@@ -513,7 +510,7 @@ mod tests {
         let base = 100;
         let count = 4u32;
         let mut trace = TraceDispatcher::default();
-        dispatch_indirect_draws(&mut trace, wgpu::Features::empty(), base, count);
+        dispatch_indirect_draws(&mut trace, false, base, count);
         assert_eq!(
             trace.calls,
             vec![
@@ -532,10 +529,10 @@ mod tests {
         let count = 5u32;
 
         let mut fallback = TraceDispatcher::default();
-        dispatch_indirect_draws(&mut fallback, wgpu::Features::empty(), base, count);
+        dispatch_indirect_draws(&mut fallback, false, base, count);
 
         let mut multi = TraceDispatcher::default();
-        dispatch_indirect_draws(&mut multi, wgpu::Features::MULTI_DRAW_INDIRECT, base, count);
+        dispatch_indirect_draws(&mut multi, true, base, count);
 
         let fallback_byte_range: Vec<u64> = fallback
             .calls

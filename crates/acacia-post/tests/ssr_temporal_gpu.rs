@@ -35,7 +35,7 @@ use acacia_gpu::{
     TextureHandle, TexturePool, TextureStore,
 };
 use acacia_post::{SsrConfig, SsrFeature, SsrTemporalState};
-use acacia_render::camera::{Camera, Projection};
+use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::skybox::Skybox;
 use acacia_render::RenderFeature;
@@ -229,7 +229,9 @@ fn read_rgba16f(
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let mapped = slice.get_mapped_range();
@@ -251,12 +253,12 @@ fn read_rgba16f(
 
 fn make_world() -> World {
     let mut world = World::new();
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let camera = world.spawn();
     world.add_component(
         camera,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 1.0,

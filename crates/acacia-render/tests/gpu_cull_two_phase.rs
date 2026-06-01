@@ -518,7 +518,7 @@ fn read_u32s(gpu: &acacia_gpu::GpuDevice, buf: &wgpu::Buffer, len: usize) -> Vec
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = tx.send(result);
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv()
         .expect("readback channel closed")
         .expect("map_async failed");
@@ -641,7 +641,7 @@ fn run_two_phase(
     let p1_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("phase1_pl"),
         bind_group_layouts: &[&p1_layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     let p1_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("phase1_shader"),
@@ -707,7 +707,7 @@ fn run_two_phase(
     let p2_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("phase2_pl"),
         bind_group_layouts: &[&p2_layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
     let p2_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("phase2_shader"),

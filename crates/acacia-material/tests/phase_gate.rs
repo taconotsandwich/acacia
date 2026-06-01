@@ -13,8 +13,8 @@ use acacia_material::{
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    Camera, CameraClearMode, FrameTargetDescriptor, Frustum, MaterialId, MeshFilter, MeshRenderer,
-    Projection, RenderFeature, RenderGraphPlugin, RenderPipeline, VisibilityBitset,
+    Camera3D, CameraClearMode, FrameTargetDescriptor, Frustum, MaterialId, MeshFilter,
+    MeshRenderer, Projection, RenderFeature, RenderGraphPlugin, RenderPipeline, VisibilityBitset,
 };
 
 use acacia_app::App;
@@ -298,7 +298,7 @@ fn deferred_decal_post_graph_pass_order() {
 
 #[test]
 fn no_camera_empty_world_no_crash() {
-    // An empty world has no Camera component. Building the graph and compiling
+    // An empty world has no Camera3D component. Building the graph and compiling
     // must not panic.
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
@@ -605,7 +605,7 @@ fn gpu_app_scene_renders_mesh_material_through_render_pipeline_system() {
     let camera_entity = app.world.spawn();
     app.world.add_component(
         camera_entity,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 1.0,
@@ -1069,7 +1069,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         },
     );
 
-    // 1. Camera uniform buffer
+    // 1. Camera3D uniform buffer
     let camera_ub = CameraUniformBuffer::new(gpu, &mut buffers, &mut bind_groups);
 
     // 2. Upload camera uniforms (perspective, looking at origin from z=5)
@@ -1556,7 +1556,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
 
     let target_settings = RenderTargetSettings::default();
 
-    // ---- Camera: straight down at the origin ----
+    // ---- Camera3D: straight down at the origin ----
     let eye = Vec3::new(0.0, 12.0, 0.0);
     let view = Mat4::look_at_rh(eye, Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0));
     let proj = Mat4::perspective_rh(60f32.to_radians(), 1.0, 0.1, 100.0);
@@ -1582,6 +1582,9 @@ fn run_deferred_directional_shadow(multiview: bool) {
 
     // ---- Pipelines ----
     let model_bg_layout = acacia_material::create_model_bind_group_layout(gpu, &mut bind_groups);
+    let instance_gpu_buffer =
+        acacia_material::InstanceGpuBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    let instance_bg_layout = instance_gpu_buffer.bind_group_layout;
     let mut light_buffer = LightBuffer::new(gpu, &mut buffers, &mut bind_groups);
     let pbr_pipeline = PbrPipelineRes::new(
         gpu,
@@ -1589,6 +1592,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
         camera_ub.layout,
         light_buffer.bind_group_layout,
         model_bg_layout,
+        instance_bg_layout,
         &target_settings,
     );
     let deferred_pipeline = DeferredLightingPipelineRes::new(
@@ -1761,6 +1765,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
         casts_shadows: false,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
+        crossfade: false,
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
@@ -1781,6 +1786,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
         casts_shadows: true,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
+        crossfade: false,
     });
 
     // ---- Light: directional, traveling (+1,-1,0); shadow enabled ----
@@ -1891,6 +1897,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
     world.insert_resource(target_settings);
     world.insert_resource(camera_ub);
     world.insert_resource(light_buffer);
+    world.insert_resource(instance_gpu_buffer);
     world.insert_resource(pbr_pipeline);
     world.insert_resource(deferred_pipeline);
     world.insert_resource(shadow_pipeline);
@@ -2042,7 +2049,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
 
     let target_settings = RenderTargetSettings::default();
 
-    // ---- Camera: straight down at the origin ----
+    // ---- Camera3D: straight down at the origin ----
     let eye = Vec3::new(0.0, 12.0, 0.0);
     let view = Mat4::look_at_rh(eye, Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0));
     let proj = Mat4::perspective_rh(60f32.to_radians(), 1.0, 0.1, 100.0);
@@ -2068,6 +2075,9 @@ fn run_deferred_point_shadow(cube_array: bool) {
 
     // ---- Pipelines ----
     let model_bg_layout = acacia_material::create_model_bind_group_layout(gpu, &mut bind_groups);
+    let instance_gpu_buffer =
+        acacia_material::InstanceGpuBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    let instance_bg_layout = instance_gpu_buffer.bind_group_layout;
     let mut light_buffer = LightBuffer::new(gpu, &mut buffers, &mut bind_groups);
     let pbr_pipeline = PbrPipelineRes::new(
         gpu,
@@ -2075,6 +2085,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
         camera_ub.layout,
         light_buffer.bind_group_layout,
         model_bg_layout,
+        instance_bg_layout,
         &target_settings,
     );
     let deferred_pipeline = DeferredLightingPipelineRes::new(
@@ -2237,6 +2248,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
         casts_shadows: false,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
+        crossfade: false,
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
@@ -2257,6 +2269,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
         casts_shadows: true,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
+        crossfade: false,
     });
 
     // ---- Light: a point light above and to +X; shadow enabled (6 faces) ----
@@ -2364,6 +2377,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
     world.insert_resource(target_settings);
     world.insert_resource(camera_ub);
     world.insert_resource(light_buffer);
+    world.insert_resource(instance_gpu_buffer);
     world.insert_resource(pbr_pipeline);
     world.insert_resource(deferred_pipeline);
     world.insert_resource(shadow_pipeline);
@@ -2415,7 +2429,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
         (p[0] + p[1] + p[2]) / 3.0
     };
 
-    // Camera is top-down over the origin at 128x128. The point light sits above
+    // Camera3D is top-down over the origin at 128x128. The point light sits above
     // world x=+2; the occluder's shadow lands as a dark band centered near world
     // x=-2 -> screen column ~45 on the y=64 centerline. The lit sample sits on
     // clear, fully-lit ground near world x=+2 -> screen column ~82. Both columns
@@ -2516,7 +2530,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
 
     let target_settings = RenderTargetSettings::default();
 
-    // ---- Camera: straight down at the origin ----
+    // ---- Camera3D: straight down at the origin ----
     let eye = Vec3::new(0.0, 12.0, 0.0);
     let view = Mat4::look_at_rh(eye, Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0));
     let proj = Mat4::perspective_rh(60f32.to_radians(), 1.0, 0.1, 100.0);
@@ -2542,6 +2556,9 @@ fn run_deferred_spot_shadow(spot_array: bool) {
 
     // ---- Pipelines ----
     let model_bg_layout = acacia_material::create_model_bind_group_layout(gpu, &mut bind_groups);
+    let instance_gpu_buffer =
+        acacia_material::InstanceGpuBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    let instance_bg_layout = instance_gpu_buffer.bind_group_layout;
     let mut light_buffer = LightBuffer::new(gpu, &mut buffers, &mut bind_groups);
     let pbr_pipeline = PbrPipelineRes::new(
         gpu,
@@ -2549,6 +2566,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         camera_ub.layout,
         light_buffer.bind_group_layout,
         model_bg_layout,
+        instance_bg_layout,
         &target_settings,
     );
     let deferred_pipeline = DeferredLightingPipelineRes::new(
@@ -2710,6 +2728,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         casts_shadows: false,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
+        crossfade: false,
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
@@ -2730,6 +2749,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         casts_shadows: true,
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
+        crossfade: false,
     });
 
     // ---- Light: a spot at (2, 6, 0) aimed at the origin, wide cone ----
@@ -2835,6 +2855,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
     world.insert_resource(target_settings);
     world.insert_resource(camera_ub);
     world.insert_resource(light_buffer);
+    world.insert_resource(instance_gpu_buffer);
     world.insert_resource(pbr_pipeline);
     world.insert_resource(deferred_pipeline);
     world.insert_resource(shadow_pipeline);
@@ -2886,7 +2907,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         (p[0] + p[1] + p[2]) / 3.0
     };
 
-    // Camera is top-down over the origin at 128x128. The spot sits above world
+    // Camera3D is top-down over the origin at 128x128. The spot sits above world
     // x=+2; the occluder's shadow lands as a dark band centered near world x=-2
     // -> screen column ~45 on the y=64 centerline. The lit sample sits on clear,
     // illuminated ground near world x=+2 -> screen column ~82. The band vanishes

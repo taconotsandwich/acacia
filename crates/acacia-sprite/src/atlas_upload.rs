@@ -27,9 +27,9 @@ use acacia_image::{Image, ImageFormat};
 use acacia_loader::Handle;
 use std::collections::HashMap;
 
-use crate::renderer::SpriteRenderer2D;
 use crate::animation::Animator2D;
 use crate::frame_prep::SpriteNormalMapBindings;
+use crate::renderer::SpriteRenderer2D;
 use crate::sprite_asset::Sprite;
 
 /// Side-table cache mapping `AssetId(TextureAtlas)` to the GPU texture handle

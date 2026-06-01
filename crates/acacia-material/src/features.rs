@@ -316,7 +316,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                     Some((pipeline, bind_group))
                                 })
                                 .flatten();
-                            let features = res.gpu.features();
+                            let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
                             let pass = ctx.wgpu_pass();
                             match bindless {
                                 Some((bindless_pipeline, _)) => {
@@ -353,7 +353,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                         WgpuPassDispatcher::new(pass, indirect_buffer);
                                     dispatch_indirect_draws(
                                         &mut dispatcher,
-                                        features,
+                                        supports_multi_draw,
                                         0,
                                         mb.batch_count,
                                     );
@@ -437,7 +437,12 @@ impl RenderFeature for OpaqueUnlitFeature {
                             (indirect_args, cmd.indirect_args_offset)
                         {
                             let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
-                            dispatch_indirect_draws(&mut dispatcher, res.gpu.features(), offset, 1);
+                            dispatch_indirect_draws(
+                                &mut dispatcher,
+                                res.gpu.supports_multi_draw_indirect(),
+                                offset,
+                                1,
+                            );
                         } else {
                             pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                         }
@@ -511,7 +516,8 @@ impl RenderFeature for OpaqueUnlitFeature {
                                             ],
                                         },
                                     );
-                                    let features = res.gpu.features();
+                                    let supports_multi_draw =
+                                        res.gpu.supports_multi_draw_indirect();
                                     pass.set_pipeline(bindless_pipeline);
                                     pass.set_bind_group(0, camera_bg, &[]);
                                     pass.set_bind_group(1, light_bg, &[]);
@@ -529,7 +535,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                         WgpuPassDispatcher::new(pass, indirect_buffer);
                                     dispatch_indirect_draws(
                                         &mut dispatcher,
-                                        features,
+                                        supports_multi_draw,
                                         0,
                                         mb.batch_count,
                                     );
@@ -596,7 +602,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                 let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
                                 dispatch_indirect_draws(
                                     &mut dispatcher,
-                                    res.gpu.features(),
+                                    res.gpu.supports_multi_draw_indirect(),
                                     offset,
                                     1,
                                 );
@@ -659,7 +665,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                 let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
                                 dispatch_indirect_draws(
                                     &mut dispatcher,
-                                    res.gpu.features(),
+                                    res.gpu.supports_multi_draw_indirect(),
                                     offset,
                                     1,
                                 );
@@ -922,7 +928,12 @@ impl RenderFeature for TransparentFeature {
                         (indirect_args, cmd.indirect_args_offset)
                     {
                         let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(&mut dispatcher, res.gpu.features(), offset, 1);
+                        dispatch_indirect_draws(
+                            &mut dispatcher,
+                            res.gpu.supports_multi_draw_indirect(),
+                            offset,
+                            1,
+                        );
                     } else {
                         pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                     }

@@ -37,7 +37,7 @@ use acacia_gpu::{
     TextureHandle, TexturePool, TextureStore,
 };
 use acacia_post::{SsrConfig, SsrFeature};
-use acacia_render::camera::{Camera, Projection};
+use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderFeature, RenderTargetSettings};
 use glam::Quat;
@@ -232,7 +232,9 @@ fn read_rgba16f_texture(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let mapped = slice.get_mapped_range();
@@ -422,12 +424,12 @@ fn ssr_uses_world_space_normals_with_camera_rotation() {
     );
 
     let mut world = World::new();
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let camera = world.spawn();
     world.add_component(
         camera,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: width as f32 / height as f32,

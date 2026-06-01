@@ -22,6 +22,7 @@
 
 use std::sync::OnceLock;
 
+use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
@@ -36,7 +37,7 @@ use acacia_material::{
 use acacia_mesh::{plane_mesh, Mesh, VertexFormat};
 use acacia_render::gpu_mesh::GpuMesh;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{RenderFeature, RenderTargetSettings};
+use acacia_render::{MaterialId, RenderFeature, RenderTargetSettings};
 use glam::{Mat4, Vec3};
 
 const VIEW_WIDTH: u32 = 128;
@@ -181,7 +182,9 @@ fn read_rgba8(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         tx.send(result).unwrap();
     });
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
 
     let mapped = slice.get_mapped_range();
@@ -223,7 +226,7 @@ fn unlit_draw_loop_covers_center_with_base_color() {
         ..RenderTargetSettings::default()
     };
 
-    // Camera looking down -Z at the origin.
+    // Camera3D looking down -Z at the origin.
     let cam_pos = Vec3::new(0.0, 0.0, 5.0);
     let view = Mat4::look_at_rh(cam_pos, Vec3::ZERO, Vec3::Y);
     let fov_y = std::f32::consts::FRAC_PI_3;
@@ -298,9 +301,12 @@ fn unlit_draw_loop_covers_center_with_base_color() {
     let mut draw_lists = DrawLists::new();
     draw_lists.unlit.push(DrawCommand {
         entity_index: 0,
+        material_id: MaterialId(AssetId::NIL),
         gpu_mesh,
         vertex_buffer_override: None,
         model_matrix,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 1.0,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::FORWARD,
             material_bind_group,

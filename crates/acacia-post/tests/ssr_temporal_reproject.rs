@@ -21,7 +21,7 @@ use acacia_post::{reproject_to_prev_uv, unproject_to_world};
 use glam::{Mat4, Vec2, Vec3};
 
 /// A canonical right-handed perspective view-projection looking down -Z from
-/// the origin. Matches `Camera::projection_matrix` / `view_matrix` for an
+/// the origin. Matches `Camera3D::projection_matrix` / `view_matrix` for an
 /// identity transform, and the SSR snapshot fixture's camera.
 fn camera_view_proj() -> Mat4 {
     let proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);

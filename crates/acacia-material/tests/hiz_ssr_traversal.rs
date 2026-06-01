@@ -25,7 +25,7 @@ use acacia_gpu::{
     TextureHandle, TexturePool, TextureStore,
 };
 use acacia_post::{SsrConfig, SsrFeature};
-use acacia_render::camera::{Camera, Projection};
+use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderFeature, RenderTargetSettings};
 use glam::{Mat4, Vec2, Vec3, Vec4};
@@ -196,7 +196,9 @@ fn read_rgba16f(
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
     let mut out = vec![[0f32; 4]; (w * ht) as usize];
@@ -554,12 +556,12 @@ fn hiz_trace_skips_empty_space_and_finds_known_reflector() {
     );
 
     let mut world = World::new();
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let cam = world.spawn();
     world.add_component(
         cam,
-        Camera {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y,
                 aspect,
