@@ -9,7 +9,7 @@ namespace Acacia.Engine.Cinemachine;
 /// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
 /// highest-priority one (tie broken by lowest entity index), drives a
 /// <see cref="BlendStateMachine"/> toward that VCam's state, and writes the result to
-/// <see cref="Camera.Main"/>.
+/// <see cref="Camera3D.Main"/>.
 /// <para>
 /// The resolve-and-blend logic is factored into the pure, App-free
 /// <see cref="Resolve(IReadOnlyList{Candidate}, float)"/> so it can be unit tested
@@ -130,7 +130,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
 
         CameraState output = Resolve(candidates, dt);
 
-        EntityRef mainEntity = Camera.Main;
+        EntityRef mainEntity = Camera3D.Main;
         if (!mainEntity.IsAlive)
             return;
 
@@ -139,11 +139,11 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
 
     private static void WriteToCamera(EntityRef cameraEntity, in CameraState state)
     {
-        if (cameraEntity.Node?.TryGet<Camera>(out var camera) == true && camera is not null)
+        if (cameraEntity.Node?.TryGet<Camera3D>(out var camera) == true && camera is not null)
         {
             camera.Transform3D.SetWorldPose(new NodePose(state.Position, state.Rotation, Vector3.One));
 
-            // CameraState.FieldOfView is in degrees; the Camera component's Fov is in
+            // CameraState.FieldOfView is in degrees; the Camera3D component's Fov is in
             // radians.
             camera.Fov = state.FieldOfView * (MathF.PI / 180f);
             camera.Near = state.NearClip;

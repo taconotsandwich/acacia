@@ -83,7 +83,7 @@ public sealed partial class Camera2D : Component2D
             unsafe
             {
                 FfiCamera2D data;
-                NativeMethods.acacia_camera_2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
                 return data.Priority;
             }
         }
@@ -92,9 +92,9 @@ public sealed partial class Camera2D : Component2D
             unsafe
             {
                 FfiCamera2D data;
-                NativeMethods.acacia_camera_2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
                 data.Priority = value;
-                NativeMethods.acacia_camera_2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_camera2d_set(Entity.Inner, (nint)(&data));
             }
         }
     }
