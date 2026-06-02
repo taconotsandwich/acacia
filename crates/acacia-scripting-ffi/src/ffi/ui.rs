@@ -169,8 +169,15 @@ fn sync_class_attribute(node: &mut acacia_ui::DomNode) {
 ///
 /// Returns `None` and sets the last error on failure.
 unsafe fn read_str(ptr: *const u8, len: i32) -> Option<String> {
-    if ptr.is_null() || len < 0 {
-        set_last_error("null string pointer or negative length");
+    if len < 0 {
+        set_last_error("negative string length");
+        return None;
+    }
+    if len == 0 {
+        return Some(String::new());
+    }
+    if ptr.is_null() {
+        set_last_error("null string pointer");
         return None;
     }
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
@@ -1611,6 +1618,32 @@ mod tests {
         assert_eq!(text, "Updated");
 
         unsafe { acacia_ui_free_string(ptr, len) };
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_text_accepts_empty_null_pointer() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let (ffi_e, _entity) = setup_with_canvas(&mut world);
+
+        let selector = b"div";
+        let mut handle: u64 = 0;
+        unsafe { acacia_ui_query(ffi_e, selector.as_ptr(), selector.len() as i32, &mut handle) };
+
+        let status = unsafe { acacia_ui_element_set_text(handle, std::ptr::null(), 0) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut ptr: *const u8 = std::ptr::null();
+        let mut len: i32 = -1;
+        let status = unsafe { acacia_ui_element_get_text(handle, &mut ptr, &mut len) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            len, 0,
+            "empty text should be accepted from managed fixed empty arrays"
+        );
 
         clear_world_ptr();
     }
