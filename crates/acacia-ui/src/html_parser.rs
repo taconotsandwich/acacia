@@ -1,9 +1,9 @@
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Ref, RefCell};
 
 use html5ever::tendril::{StrTendril, TendrilSink};
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
-use html5ever::{Attribute, ExpandedName, QualName};
+use html5ever::{Attribute, QualName};
 use markup5ever::{local_name, namespace_url, ns};
 
 use crate::dom::{DomNode, DomTree};
@@ -15,18 +15,17 @@ struct SinkData {
 
 struct DomSink {
     data: RefCell<SinkData>,
-    fallback_name: QualName,
 }
 
 impl DomSink {
     fn new() -> Self {
         let root = DomNode::new("html");
+        let root_name = QualName::new(None, ns!(html), local_name!("html"));
         Self {
             data: RefCell::new(SinkData {
                 nodes: vec![root],
-                qual_names: vec![None],
+                qual_names: vec![Some(root_name)],
             }),
-            fallback_name: QualName::new(None, ns!(html), local_name!("")),
         }
     }
 }
@@ -34,7 +33,7 @@ impl DomSink {
 impl TreeSink for DomSink {
     type Handle = usize;
     type Output = DomTree;
-    type ElemName<'a> = ExpandedName<'a>;
+    type ElemName<'a> = Ref<'a, QualName>;
 
     fn finish(self) -> DomTree {
         let data = self.data.into_inner();
@@ -50,12 +49,12 @@ impl TreeSink for DomSink {
         0
     }
 
-    fn elem_name<'a>(&'a self, _target: &'a usize) -> ExpandedName<'a> {
-        // We cannot return a reference into the RefCell since the borrow
-        // would escape. Return a reference to the fallback QualName stored
-        // on the sink struct. html5ever uses this for namespace checks only;
-        // the actual tag is already stored on DomNode.tag.
-        self.fallback_name.expanded()
+    fn elem_name<'a>(&'a self, target: &'a usize) -> Ref<'a, QualName> {
+        Ref::map(self.data.borrow(), |data| {
+            data.qual_names[*target]
+                .as_ref()
+                .expect("elem_name called on a non-element node")
+        })
     }
 
     fn create_element(&self, name: QualName, attrs: Vec<Attribute>, _flags: ElementFlags) -> usize {

@@ -33,6 +33,19 @@ fn parse_simple_html() {
 }
 
 #[test]
+fn parse_preserves_sibling_elements() {
+    let dom = parse_html(r#"<div id="a"></div><div id="b"></div>"#);
+    let a = dom.query_selector("#a").expect("should find div#a");
+    let b = dom.query_selector("#b").expect("should find div#b");
+
+    assert_eq!(
+        dom.node(a).parent,
+        dom.node(b).parent,
+        "adjacent elements should remain siblings"
+    );
+}
+
+#[test]
 fn parse_malformed_html() {
     let dom = parse_html("<div><span>unclosed");
     // html5ever recovers from malformed HTML gracefully
