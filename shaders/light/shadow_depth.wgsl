@@ -1,7 +1,8 @@
 // light/shadow_depth.wgsl - Depth-only pass for shadow map rendering
 //
 // Renders geometry from the light's perspective. Only outputs depth,
-// no color attachment needed. Used by each CSM cascade pass.
+// no color attachment needed. Used by each CSM cascade pass (atlas/fallback
+// path) and by every local (point/spot) shadow tile.
 
 struct LightUniforms {
     light_vp: mat4x4<f32>,

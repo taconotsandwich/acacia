@@ -77,13 +77,13 @@ pub use node_descriptors::{
     register_particle_system_descriptor, register_point_light_descriptor,
     register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
-pub use pass::{PassId, PassKind, StencilPassConfig};
+pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::RenderPipeline;
 pub use plugin::RenderGraphPlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use shadow::{
-    compute_cascade_splits, compute_cascade_view_proj, CascadeData, ShadowAtlas, ShadowBuffer,
-    ShadowConfig, ShadowState, MAX_CASCADES,
+    compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,
+    ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
 };
 pub use skybox::Skybox;
 pub use systems::frustum_cull_system;

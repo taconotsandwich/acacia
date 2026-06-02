@@ -12,8 +12,10 @@ use acacia_gpu::{
 use acacia_image::{Image, ImageFormat};
 use acacia_loader::Handle;
 use acacia_render::gpu_mesh::GpuMesh;
-use acacia_render::{DrawIndexedIndirectArgs, IndirectDrawBuffer, MaterialId};
-use glam::Mat4;
+use acacia_render::{
+    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, MaterialId,
+};
+use glam::{Mat4, Vec3};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind,
@@ -26,9 +28,12 @@ use crate::sort_key::SortKey;
 /// A single draw command.
 pub struct DrawCommand {
     pub entity_index: u32,
+    pub material_id: MaterialId,
     pub gpu_mesh: GpuMesh,
     pub vertex_buffer_override: Option<BufferHandle>,
     pub model_matrix: Mat4,
+    pub bounds_center: Vec3,
+    pub bounds_radius: f32,
     pub material_bind_groups: MaterialPassBindGroups,
     pub model_bind_group: BindGroupHandle,
     pub alpha_mode: AlphaMode,
@@ -627,6 +632,27 @@ pub struct DrawLists {
 
 impl Resource for DrawLists {}
 
+fn material_instance_key(material_id: MaterialId) -> u32 {
+    let uuid = material_id.0.uuid();
+    let bytes = uuid.as_bytes();
+    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+}
+
+fn instance_data_for_command(instance_index: usize, cmd: &DrawCommand) -> InstanceData {
+    let instance_key = instance_index.min(u32::MAX as usize) as u32;
+    InstanceData {
+        model_matrix: cmd.model_matrix.to_cols_array_2d(),
+        bounds_center: cmd.bounds_center.to_array(),
+        bounds_radius: cmd.bounds_radius,
+        mesh_id: instance_key,
+        material_id: material_instance_key(cmd.material_id),
+        entity_index: cmd.entity_index,
+        lod_level: 0,
+        crossfade_factor: 0.0,
+        _padding: [0.0; 3],
+    }
+}
+
 impl DrawLists {
     pub fn new() -> Self {
         Self {
@@ -675,6 +701,23 @@ impl DrawLists {
                     first_instance: 0,
                 },
             );
+        }
+    }
+
+    pub fn rebuild_instance_buffer(&self, instances: &mut InstanceBuffer) {
+        instances.clear();
+        for (instance_index, cmd) in self
+            .gbuffer
+            .iter()
+            .chain(self.unlit.iter())
+            .chain(self.lit.iter())
+            .chain(self.stylized.iter())
+            .chain(self.transparent.iter())
+            .enumerate()
+        {
+            if !instances.try_push(instance_data_for_command(instance_index, cmd)) {
+                break;
+            }
         }
     }
 }
@@ -768,9 +811,12 @@ mod tests {
         let override_buffer = unsafe { BufferHandle::from_bits(1 << 32) };
         let cmd = DrawCommand {
             entity_index: 0,
+            material_id: MaterialId(AssetId::NIL),
             gpu_mesh,
             vertex_buffer_override: Some(override_buffer),
             model_matrix: Mat4::IDENTITY,
+            bounds_center: Vec3::ZERO,
+            bounds_radius: 1.0,
             material_bind_groups: MaterialPassBindGroups::for_passes(
                 MaterialPassMask::FORWARD,
                 BindGroupHandle::PLACEHOLDER,
@@ -790,6 +836,70 @@ mod tests {
             Some(BindGroupHandle::PLACEHOLDER)
         );
         assert_eq!(cmd.material_bind_group_for(MaterialPassMask::GBUFFER), None);
+    }
+
+    #[test]
+    fn rebuild_instance_buffer_uses_sorted_draw_order() {
+        let gpu_mesh = GpuMesh {
+            vertex_buffer: BufferHandle::PLACEHOLDER,
+            index_buffer: BufferHandle::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: acacia_mesh::VertexFormat::Position,
+        };
+        let material_id = MaterialId(AssetId::NIL);
+        let mut lists = DrawLists::new();
+        lists.unlit.push(DrawCommand {
+            entity_index: 7,
+            material_id,
+            gpu_mesh: gpu_mesh.clone(),
+            vertex_buffer_override: None,
+            model_matrix: Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0)),
+            bounds_center: Vec3::new(4.0, 5.0, 6.0),
+            bounds_radius: 2.0,
+            material_bind_groups: MaterialPassBindGroups::for_passes(
+                MaterialPassMask::FORWARD,
+                BindGroupHandle::PLACEHOLDER,
+            ),
+            model_bind_group: BindGroupHandle::PLACEHOLDER,
+            alpha_mode: AlphaMode::Opaque,
+            pipeline_kind: MaterialPipelineKind::Unlit,
+            material_passes: MaterialPassMask::FORWARD,
+            casts_shadows: true,
+            indirect_args_offset: None,
+            sort_key: SortKey::encode(0, 10, 0, 7),
+        });
+        lists.gbuffer.push(DrawCommand {
+            entity_index: 3,
+            material_id,
+            gpu_mesh,
+            vertex_buffer_override: None,
+            model_matrix: Mat4::IDENTITY,
+            bounds_center: Vec3::new(8.0, 9.0, 10.0),
+            bounds_radius: 4.0,
+            material_bind_groups: MaterialPassBindGroups::for_passes(
+                MaterialPassMask::GBUFFER,
+                BindGroupHandle::PLACEHOLDER,
+            ),
+            model_bind_group: BindGroupHandle::PLACEHOLDER,
+            alpha_mode: AlphaMode::Opaque,
+            pipeline_kind: MaterialPipelineKind::Pbr,
+            material_passes: MaterialPassMask::GBUFFER,
+            casts_shadows: true,
+            indirect_args_offset: None,
+            sort_key: SortKey::encode(0, 0, 0, 3),
+        });
+
+        let mut instances = InstanceBuffer::new();
+        lists.rebuild_instance_buffer(&mut instances);
+
+        assert_eq!(instances.len(), 2);
+        assert_eq!(instances.data()[0].entity_index, 3);
+        assert_eq!(instances.data()[0].bounds_center, [8.0, 9.0, 10.0]);
+        assert_eq!(instances.data()[0].bounds_radius, 4.0);
+        assert_eq!(instances.data()[1].entity_index, 7);
+        assert_eq!(instances.data()[1].bounds_center, [4.0, 5.0, 6.0]);
+        assert_eq!(instances.data()[1].bounds_radius, 2.0);
     }
 
     #[test]

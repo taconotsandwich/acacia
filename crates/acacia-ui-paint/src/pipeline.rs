@@ -71,7 +71,7 @@ fn create_ui_pipeline(
         },
         depth_stencil: depth_format.map(depth_state),
         multisample: wgpu::MultisampleState::default(),
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }
@@ -174,21 +174,21 @@ impl UiPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_rect_pipeline"),
                     bind_group_layouts: &[&view_bg_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
         let shadow_pipeline_layout =
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_shadow_pipeline"),
                     bind_group_layouts: &[&view_bg_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
         let text_pipeline_layout =
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_text_pipeline"),
                     bind_group_layouts: &[&view_bg_layout, &text_bg_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let rect_pipeline = create_ui_pipeline(
@@ -245,7 +245,7 @@ impl UiPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_image_pipeline"),
                     bind_group_layouts: &[&view_bg_layout, &text_bg_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let image_pipeline = create_ui_pipeline(

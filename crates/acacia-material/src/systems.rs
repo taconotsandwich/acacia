@@ -16,7 +16,9 @@ use acacia_render::components::{
     ParticleBillboardMeshStore, ParticleSystem, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
 use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
-use acacia_render::{IndirectDrawBuffer, MaterialId, MeshGpuStore, MeshVertexOverrideStore};
+use acacia_render::{
+    IndirectDrawBuffer, InstanceBuffer, MaterialId, MeshGpuStore, MeshVertexOverrideStore,
+};
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
@@ -48,6 +50,7 @@ type CollectDrawSceneResources<'a> = (
     Option<Res<'a, MaterialStore>>,
     Option<Res<'a, MeshVertexOverrideStore>>,
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
+    Option<ResMut<'a, InstanceBuffer>>,
     Option<ResMut<'a, IndirectDrawBuffer>>,
 );
 
@@ -501,7 +504,8 @@ pub fn collect_draw_lists(
         material_bind_groups,
         default_materials,
     ) = gpu_resources;
-    let (material_store, vertex_overrides, skinned_gpu_store, indirect_draws) = scene_resources;
+    let (material_store, vertex_overrides, skinned_gpu_store, instance_buffer, indirect_draws) =
+        scene_resources;
     let (
         Some(gpu),
         Some(mut buffers),
@@ -588,6 +592,10 @@ pub fn collect_draw_lists(
         let material_bind_groups =
             MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group);
 
+        let Some(mesh) = mesh_filter.mesh.get() else {
+            continue;
+        };
+        let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
         let Some(gpu_mesh) = mesh_gpu_store
             .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
             .cloned()
@@ -615,9 +623,12 @@ pub fn collect_draw_lists(
 
         let command = DrawCommand {
             entity_index: entity.index(),
+            material_id: renderer.material,
             gpu_mesh,
             vertex_buffer_override,
             model_matrix,
+            bounds_center,
+            bounds_radius,
             material_bind_groups,
             model_bind_group,
             alpha_mode: material_info.alpha_mode,
@@ -698,6 +709,7 @@ pub fn collect_draw_lists(
             let Some(mesh) = mesh_filter.mesh.get() else {
                 continue;
             };
+            let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
             let Some(vertex_bytes) = skinned_renderer.build_vertex_bytes(mesh.as_ref()) else {
                 skinned_gpu_store.remove(entity, &mut buffers);
                 tracing::warn!(
@@ -737,9 +749,12 @@ pub fn collect_draw_lists(
 
             let command = DrawCommand {
                 entity_index: entity.index(),
+                material_id: renderer.material,
                 gpu_mesh,
                 vertex_buffer_override: Some(skinned_vertex_buffer),
                 model_matrix,
+                bounds_center,
+                bounds_radius,
                 material_bind_groups,
                 model_bind_group,
                 alpha_mode: material_info.alpha_mode,
@@ -766,6 +781,10 @@ pub fn collect_draw_lists(
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
     material_bind_groups.cleanup_stale(&live_materials, &mut buffers, &mut bind_groups);
     draw_lists.sort();
+    if let Some(mut instance_buffer) = instance_buffer {
+        draw_lists.rebuild_instance_buffer(&mut instance_buffer);
+        let _ = instance_buffer.upload(&gpu, &mut buffers);
+    }
     if let Some(mut indirect_draws) = indirect_draws {
         draw_lists.rebuild_indirect_draws(&mut indirect_draws);
         let _ = indirect_draws.upload(&gpu, &mut buffers);
@@ -1054,6 +1073,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     let mut particle_meshes = world
         .remove_resource::<ParticleBillboardMeshStore>()
         .unwrap_or_else(ParticleBillboardMeshStore::new);
+    let mut instance_buffer = world.remove_resource::<InstanceBuffer>();
     let mut indirect_draws = world.remove_resource::<IndirectDrawBuffer>();
     draw_lists.clear();
 
@@ -1125,6 +1145,10 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             let material_bind_groups =
                 MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group);
 
+            let Some(mesh) = mesh_filter.mesh.get() else {
+                continue;
+            };
+            let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
             let Some(gpu_mesh) = mesh_gpu_store
                 .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
                 .cloned()
@@ -1152,9 +1176,12 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             let camera_distance = transform.position.distance(job.transform.position);
             let command = DrawCommand {
                 entity_index: entity.index(),
+                material_id: renderer.material,
                 gpu_mesh,
                 vertex_buffer_override,
                 model_matrix,
+                bounds_center,
+                bounds_radius,
                 material_bind_groups,
                 model_bind_group,
                 alpha_mode: material_info.alpha_mode,
@@ -1237,6 +1264,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 let Some(mesh) = mesh_filter.mesh.get() else {
                     continue;
                 };
+                let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
                 let Some(vertex_bytes) = skinned_renderer.build_vertex_bytes(mesh.as_ref()) else {
                     store.remove(entity, &mut buffers);
                     tracing::warn!(
@@ -1277,9 +1305,12 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 let camera_distance = transform.position.distance(job.transform.position);
                 let command = DrawCommand {
                     entity_index: entity.index(),
+                    material_id: renderer.material,
                     gpu_mesh,
                     vertex_buffer_override: Some(skinned_vertex_buffer),
                     model_matrix,
+                    bounds_center,
+                    bounds_radius,
                     material_bind_groups,
                     model_bind_group,
                     alpha_mode: material_info.alpha_mode,
@@ -1367,9 +1398,12 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             let camera_distance = transform.position.distance(job.transform.position);
             let command = DrawCommand {
                 entity_index: entity.index(),
+                material_id: renderer.material,
                 gpu_mesh,
                 vertex_buffer_override: None,
                 model_matrix,
+                bounds_center: transform.position,
+                bounds_radius: radius,
                 material_bind_groups: prepared.material_bind_groups,
                 model_bind_group,
                 alpha_mode: prepared.alpha_mode,
@@ -1460,9 +1494,12 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             let camera_distance = transform.position.distance(job.transform.position);
             let command = DrawCommand {
                 entity_index: entity.index(),
+                material_id: system.material,
                 gpu_mesh,
                 vertex_buffer_override: None,
                 model_matrix,
+                bounds_center: transform.position,
+                bounds_radius: radius,
                 material_bind_groups: prepared.material_bind_groups,
                 model_bind_group,
                 alpha_mode: prepared.alpha_mode,
@@ -1490,6 +1527,10 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
     material_bind_groups.cleanup_stale(&live_materials, &mut buffers, &mut bind_groups);
     draw_lists.sort();
+    if let Some(instances) = instance_buffer.as_mut() {
+        draw_lists.rebuild_instance_buffer(instances);
+        let _ = instances.upload(&gpu, &mut buffers);
+    }
     if let Some(indirect) = indirect_draws.as_mut() {
         draw_lists.rebuild_indirect_draws(indirect);
         let _ = indirect.upload(&gpu, &mut buffers);
@@ -1507,6 +1548,9 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     world.insert_resource(draw_lists);
     world.insert_resource(billboard_quad);
     world.insert_resource(particle_meshes);
+    if let Some(instances) = instance_buffer {
+        world.insert_resource(instances);
+    }
     if let Some(store) = skinned_gpu_store {
         world.insert_resource(store);
     }
@@ -1585,6 +1629,16 @@ fn render_one_camera_output(
         clears_depth: output.clear_depth,
         draws_skybox: output.draws_skybox,
     });
+
+    // Seed the build-time multiview capability flag from the device *before*
+    // building the graph. Shadow/lighting features read this to pick the
+    // multiview cascade-array path vs the single-atlas fallback; `GpuDevice`
+    // is still present here but is removed below before graph execution.
+    let multiview_support = world
+        .get_resource::<GpuDevice>()
+        .map(|gpu| gpu.supports_multiview())
+        .unwrap_or(false);
+    world.insert_resource(acacia_render::MultiviewSupport(multiview_support));
 
     let pipeline = world.resource::<RenderPipeline>();
     pipeline.build_graph(graph, world);

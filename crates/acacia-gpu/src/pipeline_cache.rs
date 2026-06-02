@@ -97,7 +97,7 @@ impl PipelineCache {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some(desc.label),
                     bind_group_layouts: &bind_group_layouts,
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let fragment_module;
@@ -128,7 +128,7 @@ impl PipelineCache {
                 primitive: desc.primitive,
                 depth_stencil: desc.depth_stencil.clone(),
                 multisample: desc.multisample,
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             });
 
@@ -168,14 +168,14 @@ impl PipelineCache {
             .collect::<Result<Vec<_>, _>>()?;
 
         let _guard = gpu.error_scope_lock();
-        gpu.device().push_error_scope(wgpu::ErrorFilter::Validation);
+        let scope = gpu.device().push_error_scope(wgpu::ErrorFilter::Validation);
 
         let pipeline_layout =
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some(desc.label),
                     bind_group_layouts: &bind_group_layouts,
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let pipeline = gpu
@@ -189,7 +189,7 @@ impl PipelineCache {
                 cache: None,
             });
 
-        if let Some(err) = pollster::block_on(gpu.device().pop_error_scope()) {
+        if let Some(err) = pollster::block_on(scope.pop()) {
             return Err(GpuError::ShaderCompilation(format!("{err}")));
         }
 

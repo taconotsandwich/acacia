@@ -384,7 +384,7 @@ impl LitPipelineRes {
                         model_layout,
                         material_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
         let forward_plus_pipeline_layout =
             gpu.device()
@@ -397,7 +397,7 @@ impl LitPipelineRes {
                         material_layout,
                         &forward_plus_bg_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let vertex_layout = wgpu::VertexBufferLayout {
@@ -470,7 +470,7 @@ impl LitPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 })
         };

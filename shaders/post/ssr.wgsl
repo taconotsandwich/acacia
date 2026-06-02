@@ -29,10 +29,6 @@ fn project_to_uv(view_pos: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, ndc.z);
 }
 
-fn saturate_f32(x: f32) -> f32 {
-    return clamp(x, 0.0, 1.0);
-}
-
 @compute @workgroup_size(8, 8, 1)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dims = textureDimensions(output_tex);
@@ -103,16 +99,20 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     if hit {
-        // Fade at screen edges
-        let edge_fade = 1.0 - smoothstep(0.8, 1.0, max(
+        // Edge and roughness fades are bounded [0,1] weights, precision-safe in
+        // half precision; compute them in `hf` (identity under the f32 prelude).
+        // The ray-march positions, projection, and hit test above stay f32 --
+        // they select which texels are sampled and must not shift. `hit_color`
+        // is HDR reflected scene colour and stays f32 through the final scale.
+        let edge_fade = hf(1.0) - hf(smoothstep(0.8, 1.0, max(
             abs(hit_uv.x * 2.0 - 1.0),
             abs(hit_uv.y * 2.0 - 1.0)
-        ));
+        )));
         // Fade based on roughness
-        let roughness_fade = 1.0 - roughness * 2.0;
-        let fade = edge_fade * saturate_f32(roughness_fade);
+        let roughness_fade = hf(1.0) - hf(roughness) * hf(2.0);
+        let fade = edge_fade * clamp(roughness_fade, hf(0.0), hf(1.0));
 
-        textureStore(output_tex, coord, vec4<f32>(hit_color * fade, fade));
+        textureStore(output_tex, coord, vec4<f32>(hit_color * f32(fade), f32(fade)));
     } else {
         textureStore(output_tex, coord, vec4<f32>(0.0));
     }

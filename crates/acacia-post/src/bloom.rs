@@ -7,10 +7,14 @@
 //! 3. `bloom_combine` adds the blurred bloom into a full-resolution
 //!    `bloomed_hdr` target.
 
+use std::sync::Arc;
+
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use wgpu::util::DeviceExt;
+
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 
 const BLOOM_SHADER: &str = include_str!("../../../shaders/post/bloom.wgsl");
 const MAX_BLUR_RADIUS: u32 = 8;
@@ -83,17 +87,25 @@ impl BloomSettings {
 /// HDR bloom render feature that produces `bloomed_hdr`.
 pub struct BloomFeature {
     config: BloomConfig,
+    /// Build-once cache for the three bloom pipelines (prefilter/blur/combine),
+    /// shared by all three per-frame execute closures. Keyed on the `f16`/`f32`
+    /// shader variant and the HDR target format.
+    pipelines: Arc<PostPipelineCell<BloomPipelines>>,
 }
 
 impl BloomFeature {
     pub fn new() -> Self {
         Self {
             config: BloomConfig::default(),
+            pipelines: PostPipelineCell::new(),
         }
     }
 
     pub fn with_config(config: BloomConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            pipelines: PostPipelineCell::new(),
+        }
     }
 
     pub fn config(&self) -> BloomConfig {
@@ -145,7 +157,8 @@ impl RenderFeature for BloomFeature {
         let half_width = graph.viewport_width().div_ceil(2).max(1);
         let half_height = graph.viewport_height().div_ceil(2).max(1);
 
-        graph.add_pass("bloom_prefilter", |b| {
+        let prefilter_cell = Arc::clone(&self.pipelines);
+        graph.add_pass("bloom_prefilter", move |b| {
             b.read("hdr");
             b.write_color_scaled("bloom_prefilter", hdr_format, 0.5);
             b.set_execute(move |ctx, res| {
@@ -163,6 +176,7 @@ impl RenderFeature for BloomFeature {
                 };
 
                 let device = res.gpu.device();
+                let pipelines = bloom_pipelines(&prefilter_cell, res, hdr_format);
                 let sampler = linear_sampler(device, "bloom_prefilter_sampler");
                 let params = BloomPrefilterParamsGpu {
                     threshold: settings.threshold,
@@ -170,36 +184,24 @@ impl RenderFeature for BloomFeature {
                     _padding: [0.0; 2],
                 };
                 let params_buffer = uniform_buffer(device, "bloom_prefilter_params", &params);
-                let bind_group_layout = texture_params_layout(
-                    device,
-                    "bloom_prefilter_bgl",
-                    wgpu::ShaderStages::FRAGMENT,
-                );
                 let bind_group = texture_params_bind_group(
                     device,
                     "bloom_prefilter_bg",
-                    &bind_group_layout,
+                    &pipelines.texture_params_layout,
                     hdr_view,
                     &sampler,
                     &params_buffer,
                 );
-                let pipeline = render_pipeline(
-                    device,
-                    "bloom_prefilter_pipeline",
-                    &bind_group_layout,
-                    hdr_format,
-                    "fs_prefilter",
-                    None,
-                );
 
                 let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline);
+                pass.set_pipeline(&pipelines.prefilter_pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
             });
         });
 
-        graph.add_pass("bloom_blur", |b| {
+        let blur_cell = Arc::clone(&self.pipelines);
+        graph.add_pass("bloom_blur", move |b| {
             b.read("bloom_prefilter");
             b.write_color_scaled("bloom_result", hdr_format, 0.5);
             b.set_execute(move |ctx, res| {
@@ -217,6 +219,7 @@ impl RenderFeature for BloomFeature {
                 };
 
                 let device = res.gpu.device();
+                let pipelines = bloom_pipelines(&blur_cell, res, hdr_format);
                 let sampler = linear_sampler(device, "bloom_blur_sampler");
                 let params = BloomBlurParamsGpu {
                     texel_size: [1.0 / half_width as f32, 1.0 / half_height as f32],
@@ -224,33 +227,24 @@ impl RenderFeature for BloomFeature {
                     _padding: 0.0,
                 };
                 let params_buffer = uniform_buffer(device, "bloom_blur_params", &params);
-                let bind_group_layout =
-                    texture_params_layout(device, "bloom_blur_bgl", wgpu::ShaderStages::FRAGMENT);
                 let bind_group = texture_params_bind_group(
                     device,
                     "bloom_blur_bg",
-                    &bind_group_layout,
+                    &pipelines.texture_params_layout,
                     prefilter_view,
                     &sampler,
                     &params_buffer,
                 );
-                let pipeline = render_pipeline(
-                    device,
-                    "bloom_blur_pipeline",
-                    &bind_group_layout,
-                    hdr_format,
-                    "fs_blur",
-                    None,
-                );
 
                 let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline);
+                pass.set_pipeline(&pipelines.blur_pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
             });
         });
 
-        graph.add_pass("bloom_combine", |b| {
+        let combine_cell = Arc::clone(&self.pipelines);
+        graph.add_pass("bloom_combine", move |b| {
             b.read("hdr");
             b.read("bloom_result");
             b.write_color("bloomed_hdr", hdr_format);
@@ -281,6 +275,7 @@ impl RenderFeature for BloomFeature {
                 };
 
                 let device = res.gpu.device();
+                let pipelines = bloom_pipelines(&combine_cell, res, hdr_format);
                 let sampler = linear_sampler(device, "bloom_combine_sampler");
                 let params = BloomCombineParamsGpu {
                     intensity: settings.intensity,
@@ -288,27 +283,18 @@ impl RenderFeature for BloomFeature {
                     _padding: [0.0; 2],
                 };
                 let params_buffer = uniform_buffer(device, "bloom_combine_params", &params);
-                let bind_group_layout = combine_layout(device, "bloom_combine_bgl");
                 let bind_group = combine_bind_group(
                     device,
                     "bloom_combine_bg",
-                    &bind_group_layout,
+                    &pipelines.combine_layout,
                     hdr_view,
                     bloom_view,
                     &sampler,
                     &params_buffer,
                 );
-                let pipeline = render_pipeline(
-                    device,
-                    "bloom_combine_pipeline",
-                    &bind_group_layout,
-                    hdr_format,
-                    "fs_combine",
-                    None,
-                );
 
                 let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline);
+                pass.set_pipeline(&pipelines.combine_pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
             });
@@ -320,12 +306,31 @@ impl RenderFeature for BloomFeature {
     }
 }
 
+/// Fetch the build-once bloom pipelines for `res`'s device, building them on the
+/// first call. Keyed on the device's `f16` support and the HDR target format, so
+/// the cached pipelines are always identical to what an inline build would
+/// produce for the current device and target.
+fn bloom_pipelines(
+    cell: &PostPipelineCell<BloomPipelines>,
+    res: &acacia_render::RenderResources,
+    hdr_format: wgpu::TextureFormat,
+) -> Arc<BloomPipelines> {
+    let supports_f16 = res.gpu.supports_f16();
+    cell.get_or_build(
+        PostPipelineKey {
+            supports_f16,
+            target_format: hdr_format,
+        },
+        || BloomPipelines::build(res.gpu.device(), supports_f16, hdr_format),
+    )
+}
+
 fn linear_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some(label),
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
-        mipmap_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
         ..Default::default()
     })
 }
@@ -499,29 +504,88 @@ fn combine_bind_group<'a>(
     })
 }
 
+/// Build-once GPU pipelines for the three bloom passes.
+///
+/// All three passes share a single bloom shader module (its `f16`/`f32` variant
+/// selected from the device) and differ only by fragment entry point and bind
+/// group layout. The prefilter and blur passes use the two-texture
+/// `texture_params` layout; combine uses the `combine` layout. The pipelines and
+/// layouts are created on the first frame and reused thereafter; only the
+/// per-frame sampler, uniform buffer, and bind groups are rebuilt each frame.
+struct BloomPipelines {
+    texture_params_layout: wgpu::BindGroupLayout,
+    combine_layout: wgpu::BindGroupLayout,
+    prefilter_pipeline: wgpu::RenderPipeline,
+    blur_pipeline: wgpu::RenderPipeline,
+    combine_pipeline: wgpu::RenderPipeline,
+}
+
+impl BloomPipelines {
+    fn build(device: &wgpu::Device, supports_f16: bool, hdr_format: wgpu::TextureFormat) -> Self {
+        let shader_source = crate::precision::with_precision_prelude(BLOOM_SHADER, supports_f16);
+        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("bloom_shader"),
+            source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+        });
+
+        let texture_params_layout =
+            texture_params_layout(device, "bloom_prefilter_bgl", wgpu::ShaderStages::FRAGMENT);
+        let combine_layout = combine_layout(device, "bloom_combine_bgl");
+
+        let prefilter_pipeline = render_pipeline(
+            device,
+            &shader_module,
+            "bloom_prefilter_pipeline",
+            &texture_params_layout,
+            hdr_format,
+            "fs_prefilter",
+        );
+        let blur_pipeline = render_pipeline(
+            device,
+            &shader_module,
+            "bloom_blur_pipeline",
+            &texture_params_layout,
+            hdr_format,
+            "fs_blur",
+        );
+        let combine_pipeline = render_pipeline(
+            device,
+            &shader_module,
+            "bloom_combine_pipeline",
+            &combine_layout,
+            hdr_format,
+            "fs_combine",
+        );
+
+        Self {
+            texture_params_layout,
+            combine_layout,
+            prefilter_pipeline,
+            blur_pipeline,
+            combine_pipeline,
+        }
+    }
+}
+
 fn render_pipeline(
     device: &wgpu::Device,
+    shader_module: &wgpu::ShaderModule,
     label: &'static str,
     bind_group_layout: &wgpu::BindGroupLayout,
     target_format: wgpu::TextureFormat,
     fragment_entry: &'static str,
-    blend: Option<wgpu::BlendState>,
 ) -> wgpu::RenderPipeline {
-    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("bloom_shader"),
-        source: wgpu::ShaderSource::Wgsl(BLOOM_SHADER.into()),
-    });
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(label),
         bind_group_layouts: &[bind_group_layout],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(&pipeline_layout),
         vertex: wgpu::VertexState {
-            module: &shader_module,
+            module: shader_module,
             entry_point: Some("vs_main"),
             buffers: &[],
             compilation_options: Default::default(),
@@ -533,16 +597,16 @@ fn render_pipeline(
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
-            module: &shader_module,
+            module: shader_module,
             entry_point: Some(fragment_entry),
             targets: &[Some(wgpu::ColorTargetState {
                 format: target_format,
-                blend,
+                blend: None,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
             compilation_options: Default::default(),
         }),
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }

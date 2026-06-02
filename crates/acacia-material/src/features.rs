@@ -84,10 +84,14 @@ impl RenderFeature for OpaqueUnlitFeature {
                 let lit_pipeline = world.get_resource::<LitPipelineRes>();
                 let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
                 let light_buffer = world.get_resource::<LightBuffer>();
-                let indirect_args = world
-                    .get_resource::<IndirectDrawBuffer>()
-                    .and_then(|indirect| indirect.gpu_buffer())
-                    .and_then(|handle| res.buffers.get(handle).ok());
+                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
+                    world
+                        .get_resource::<IndirectDrawBuffer>()
+                        .and_then(|indirect| indirect.gpu_buffer())
+                        .and_then(|handle| res.buffers.get(handle).ok())
+                } else {
+                    None
+                };
                 let forward_plus_bg = lit_pipeline.and_then(|pipeline| {
                     let params_id = *res.resource_names.get("forward_plus_params")?;
                     let clusters_id = *res.resource_names.get("forward_plus_clusters")?;
@@ -373,10 +377,14 @@ impl RenderFeature for TransparentFeature {
                 let pbr_pipeline = world.get_resource::<PbrPipelineRes>();
                 let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
                 let light_buffer = world.get_resource::<LightBuffer>();
-                let indirect_args = world
-                    .get_resource::<IndirectDrawBuffer>()
-                    .and_then(|indirect| indirect.gpu_buffer())
-                    .and_then(|handle| res.buffers.get(handle).ok());
+                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
+                    world
+                        .get_resource::<IndirectDrawBuffer>()
+                        .and_then(|indirect| indirect.gpu_buffer())
+                        .and_then(|handle| res.buffers.get(handle).ok())
+                } else {
+                    None
+                };
                 let forward_plus_bg = lit_pipeline.and_then(|pipeline| {
                     let params_id = *res.resource_names.get("forward_plus_params")?;
                     let clusters_id = *res.resource_names.get("forward_plus_clusters")?;

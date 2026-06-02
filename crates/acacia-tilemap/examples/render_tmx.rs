@@ -568,7 +568,7 @@ fn read_target_rgba(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = tx.send(result);
     });
-    device.poll(wgpu::Maintain::Wait);
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     rx.recv()
         .map_err(|e| format!("readback channel closed: {e}"))?
         .map_err(|e| format!("buffer map failed: {e:?}"))?;

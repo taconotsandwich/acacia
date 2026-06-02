@@ -33,12 +33,12 @@ fn light2d_shader_compiles_without_panicking() {
 
     // Push errors into a scope so a shader-compile failure surfaces as a
     // test failure rather than a silent log message.
-    device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let _module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("light2d.wgsl test"),
         source: wgpu::ShaderSource::Wgsl(LIGHT2D_WGSL.into()),
     });
-    let err = pollster::block_on(device.pop_error_scope());
+    let err = pollster::block_on(scope.pop());
     assert!(
         err.is_none(),
         "light2d.wgsl failed to compile: {err:?}\n\nshader source:\n{LIGHT2D_WGSL}"
@@ -50,12 +50,12 @@ fn shadow2d_shader_compiles_without_panicking() {
     let Some(gpu) = try_init_gpu() else { return };
     let device = gpu.device();
 
-    device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let _module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("shadow2d.wgsl test"),
         source: wgpu::ShaderSource::Wgsl(SHADOW2D_WGSL.into()),
     });
-    let err = pollster::block_on(device.pop_error_scope());
+    let err = pollster::block_on(scope.pop());
     assert!(
         err.is_none(),
         "shadow2d.wgsl failed to compile: {err:?}\n\nshader source:\n{SHADOW2D_WGSL}"

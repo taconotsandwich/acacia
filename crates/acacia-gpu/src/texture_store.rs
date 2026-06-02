@@ -13,6 +13,7 @@ pub struct TextureEntry {
     pub size: wgpu::Extent3d,
     pub mip_level_count: u32,
     pub sample_count: u32,
+    pub usage: wgpu::TextureUsages,
 }
 
 pub struct TextureDescriptor<'a> {
@@ -59,6 +60,7 @@ impl TextureStore {
             size: desc.size,
             mip_level_count: desc.mip_level_count,
             sample_count: desc.sample_count,
+            usage: desc.usage,
         })
     }
 
@@ -75,6 +77,7 @@ impl TextureStore {
         sample_count: u32,
     ) -> TextureHandle {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let usage = texture.usage();
         self.slots.insert(TextureEntry {
             texture: texture.clone(),
             view,
@@ -82,6 +85,7 @@ impl TextureStore {
             size,
             mip_level_count: 1,
             sample_count,
+            usage,
         })
     }
 
@@ -149,6 +153,11 @@ impl TextureStore {
     pub fn sample_count(&self, handle: TextureHandle) -> Result<u32, GpuError> {
         let entry = self.slots.get(handle)?;
         Ok(entry.sample_count)
+    }
+
+    pub fn usage(&self, handle: TextureHandle) -> Result<wgpu::TextureUsages, GpuError> {
+        let entry = self.slots.get(handle)?;
+        Ok(entry.usage)
     }
 
     pub fn mip_level_count(&self, handle: TextureHandle) -> Result<u32, GpuError> {

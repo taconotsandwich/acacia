@@ -173,7 +173,9 @@ impl ComputeBufferRegistry {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        gpu.device().poll(wgpu::Maintain::Wait);
+        gpu.device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("device poll");
         receiver
             .recv()
             .map_err(|err| err.to_string())?

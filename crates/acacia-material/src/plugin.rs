@@ -4,8 +4,8 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_loader::AssetServer;
 use acacia_render::shadow::{ShadowConfig, ShadowState};
 use acacia_render::{
-    invalidate_mesh_gpu_cache_system, MeshGpuStore, RenderPipeline, RenderTargetSettings,
-    VisibilityBitset,
+    invalidate_mesh_gpu_cache_system, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore,
+    RenderPipeline, RenderTargetSettings, VisibilityBitset,
 };
 
 use crate::draw::{
@@ -34,6 +34,8 @@ impl Plugin for UnlitPlugin {
         app.add_resource(ModelBindGroupStore::new());
         app.add_resource(MaterialBindGroupStore::new());
         app.add_resource(VisibilityBitset::new());
+        app.add_resource(InstanceBuffer::new());
+        app.add_resource(IndirectDrawBuffer::new());
 
         // Ensure RenderPipeline exists
         if app.world.get_resource::<RenderPipeline>().is_none() {
@@ -216,6 +218,8 @@ mod tests {
         let _ = app.world.resource::<MaterialStore>();
         let _ = app.world.resource::<MeshGpuStore>();
         let _ = app.world.resource::<VisibilityBitset>();
+        let _ = app.world.resource::<InstanceBuffer>();
+        let _ = app.world.resource::<IndirectDrawBuffer>();
         let _ = app.world.resource::<DrawLists>();
 
         // Pipeline has 7 features (shadow_csm, gbuffer, deferred_lighting, opaque_unlit, skybox, tonemap, composite)

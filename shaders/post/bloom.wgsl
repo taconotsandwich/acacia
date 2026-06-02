@@ -28,13 +28,17 @@ struct BloomParams {
 @group(0) @binding(3) var<uniform> params: BloomParams;
 
 fn bright_pass(color: vec3<f32>, threshold: f32, knee: f32) -> vec3<f32> {
+    // `brightness` is the max HDR channel and may have wide dynamic range, so it
+    // stays f32. The soft-knee curve below operates on values bounded by the
+    // knee width and the [0,1]-ish contribution ratio, which are precision-safe
+    // in half precision; run them in `hf` (identity under the f32 prelude).
     let brightness = max(max(color.r, color.g), color.b);
-    let safe_knee = max(knee, 0.0001);
-    let soft = clamp(brightness - threshold + safe_knee, 0.0, 2.0 * safe_knee);
-    let soft_contribution = soft * soft / (4.0 * safe_knee + 0.0001);
-    let hard_contribution = max(brightness - threshold, 0.0);
-    let contribution = max(soft_contribution, hard_contribution) / max(brightness, 0.0001);
-    return color * contribution;
+    let safe_knee = max(hf(knee), hf(0.0001));
+    let soft = clamp(hf(brightness) - hf(threshold) + safe_knee, hf(0.0), hf(2.0) * safe_knee);
+    let soft_contribution = soft * soft / (hf(4.0) * safe_knee + hf(0.0001));
+    let hard_contribution = max(hf(brightness) - hf(threshold), hf(0.0));
+    let contribution = max(soft_contribution, hard_contribution) / max(hf(brightness), hf(0.0001));
+    return color * f32(contribution);
 }
 
 @fragment

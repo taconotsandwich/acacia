@@ -19,6 +19,10 @@ pub enum VirtualResourceDesc {
     Texture {
         format: wgpu::TextureFormat,
         sizing: ResourceSizing,
+        /// Number of array layers. `1` for an ordinary 2D texture; `> 1` for an
+        /// array target (`depth_or_array_layers` on the physical texture, whose
+        /// default view is `D2Array`). Used by multiview passes.
+        array_layers: u32,
     },
     Buffer {
         usage: wgpu::BufferUsages,
@@ -91,6 +95,7 @@ mod tests {
         let desc = VirtualResourceDesc::Texture {
             format: wgpu::TextureFormat::Rgba8Unorm,
             sizing: ResourceSizing::ViewportRelative(1.0),
+            array_layers: 1,
         };
         match &desc {
             VirtualResourceDesc::Texture { format, .. } => {

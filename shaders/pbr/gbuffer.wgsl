@@ -228,7 +228,13 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     // Pack NDC depth [0,1] into the emissive alpha channel so the deferred
     // lighting pass can reconstruct world position without needing a depth
     // texture binding (Depth32Float cannot bind as Float { filterable }).
-    let ndc_depth = in.clip_position.z / in.clip_position.w;
+    //
+    // In a fragment shader `@builtin(position)` is the framebuffer position:
+    // `.z` is already the NDC depth in [0,1] and `.w` is the interpolated
+    // `1/clip.w`. Dividing `.z` by `.w` therefore yields `z_ndc * clip.w`, not
+    // the depth, which corrupts world-position reconstruction (and breaks
+    // shadow sampling). The framebuffer `.z` is exactly the value we want.
+    let ndc_depth = in.clip_position.z;
     out.emissive = vec4<f32>(surface.emissive, ndc_depth);
 
     return out;

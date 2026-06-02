@@ -6,6 +6,66 @@ pub const MAX_LOCAL_SHADOW_SLOTS: usize = 64;
 pub const POINT_SHADOW_FACE_COUNT: u32 = 6;
 pub const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
 
+/// Maximum number of point lights that receive a hardware cube-array shadow on
+/// the multiview path. Each point light owns `POINT_SHADOW_FACE_COUNT` (6)
+/// contiguous layers of the `shadow_point_cubes` depth cube-array, so the array
+/// has `6 * MAX_POINT_SHADOWS` layers. Bounded to stay within the local shadow
+/// budget: `6 * MAX_POINT_SHADOWS == 48 <= MAX_LOCAL_SHADOW_SLOTS (64)`, so the
+/// atlas fallback path can shadow the same set of point lights identically.
+pub const MAX_POINT_SHADOWS: u32 = 8;
+
+/// Total layer count of the point-light depth cube-array (`6 * MAX_POINT_SHADOWS`).
+pub const POINT_CUBE_ARRAY_LAYERS: u32 = POINT_SHADOW_FACE_COUNT * MAX_POINT_SHADOWS;
+
+/// Number of views (array layers) a single spot-shadow multiview pass renders.
+/// Spot lights batch into windowed multiview passes of this width, so a pass
+/// covers the spot layer window `[w * SPOT_MULTIVIEW_VIEWS, (w+1) *
+/// SPOT_MULTIVIEW_VIEWS)`. It must be `<= GpuDevice::max_multiview_view_count()`
+/// (8 on this Metal adapter); the spot-array path is adapter-gated on that bound
+/// and falls back to the atlas when the cap is smaller, so the window width is a
+/// stable build-time constant (no runtime-variable pipeline mask is needed).
+pub const SPOT_MULTIVIEW_VIEWS: u32 = 8;
+
+/// Maximum number of spot lights that receive a 2D-array-layer shadow on the
+/// multiview path. Each spot owns one layer of the `shadow_spot_array` depth
+/// `Texture2dArray`. Chosen so the atlas FALLBACK still fits every local light
+/// within the shared budget: points can take up to `POINT_CUBE_ARRAY_LAYERS`
+/// (`6 * MAX_POINT_SHADOWS == 48`) atlas tiles, leaving
+/// `MAX_LOCAL_SHADOW_SLOTS - POINT_CUBE_ARRAY_LAYERS == 64 - 48 == 16` for spots.
+/// A multiple of `SPOT_MULTIVIEW_VIEWS` so the spot layers partition into exactly
+/// `MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS` full-width multiview windows.
+pub const MAX_SPOT_SHADOWS: u32 = MAX_LOCAL_SHADOW_SLOTS as u32 - POINT_CUBE_ARRAY_LAYERS;
+
+const _: () = assert!(
+    MAX_SPOT_SHADOWS.is_multiple_of(SPOT_MULTIVIEW_VIEWS),
+    "MAX_SPOT_SHADOWS must be a multiple of SPOT_MULTIVIEW_VIEWS so spot layers \
+     partition into full-width multiview windows"
+);
+
+const _: () = assert!(
+    POINT_CUBE_ARRAY_LAYERS + MAX_SPOT_SHADOWS <= MAX_LOCAL_SHADOW_SLOTS as u32,
+    "atlas fallback budget exceeded: point face tiles + spot tiles must fit in \
+     MAX_LOCAL_SHADOW_SLOTS"
+);
+
+/// Number of spot-shadow multiview windows the `shadow_spot_array` partitions
+/// into (`MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS`). One windowed pass is emitted
+/// per window that holds at least one shadowed spot this frame.
+pub const SPOT_MULTIVIEW_WINDOWS: u32 = MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS;
+
+/// Build-time capability flag: whether the device supports multiview render
+/// passes (`Features::MULTIVIEW`).
+///
+/// Seeded into the world from `GpuDevice::supports_multiview()` before the
+/// render graph is built, so shadow/lighting features can choose the multiview
+/// cascade-array path vs the single-atlas fallback path *at graph-build time*
+/// without reaching for the (non-`Clone`, sometimes-absent) `GpuDevice`.
+/// Defaults to `false` when the resource is missing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MultiviewSupport(pub bool);
+
+impl Resource for MultiviewSupport {}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShadowQuality {
     Low,
@@ -96,6 +156,16 @@ pub struct LocalShadowData {
     pub light_index: u32,
     pub face_index: u32,
     pub kind: LocalShadowKind,
+    /// For `PointFace` on the cube-array multiview path: the point light's index
+    /// in `[0, MAX_POINT_SHADOWS)`. The six faces of point light `n` render into
+    /// the `shadow_point_cubes` layer window `[6*n, 6*n + 6)`. Unused (`0`) by
+    /// the atlas fallback path and by spot slots.
+    pub point_cube_index: u32,
+    /// For `Spot` on the 2D-array multiview path: the spot light's layer in
+    /// `[0, MAX_SPOT_SHADOWS)` of the `shadow_spot_array` depth `Texture2dArray`.
+    /// Spots batch into multiview windows of `SPOT_MULTIVIEW_VIEWS` layers. Unused
+    /// (`0`) by the atlas fallback path and by point-face slots.
+    pub spot_array_index: u32,
 }
 
 /// Per-frame shadow state computed from the camera and directional light.
@@ -130,7 +200,23 @@ pub struct ShadowBuffer {
     pub bias: f32,
     pub normal_bias: f32,
     pub filter_radius: u32,
-    pub _padding: [u32; 3],
+    /// When `1`, directional cascades live in the `shadow_cascades`
+    /// `texture_depth_2d_array` (one cascade per array layer, multiview path).
+    /// When `0`, cascades are tiled into the `shadow_atlas` `texture_depth_2d`
+    /// (fallback path) and `cascade_uv_rects` selects each cascade's tile.
+    pub use_cascade_array: u32,
+    /// When `1`, point lights sample the `shadow_point_cubes`
+    /// `texture_depth_cube_array` (six faces per light, hardware cube selection,
+    /// multiview path). When `0`, point faces are tiled into the `shadow_atlas`
+    /// and `local_uv_rects` selects each face tile (fallback path).
+    pub use_point_cube_array: u32,
+    /// When `1`, spot lights sample the `shadow_spot_array`
+    /// `texture_depth_2d_array` (one layer per spot, multiview path), with the
+    /// spot's layer read from `local_uv_rects[slot].x`. When `0`, spot shadows are
+    /// tiled into the `shadow_atlas` and `local_uv_rects` selects each tile
+    /// (fallback path). Repurposes the last padding word, so `ShadowBuffer` stays
+    /// 5488 bytes.
+    pub use_spot_array: u32,
     pub local_light_vp: [[[f32; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
     pub local_uv_rects: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
 }
@@ -294,6 +380,68 @@ pub fn compute_point_light_view_proj(position: Vec3, face_index: u32, range: f32
         far,
     );
     proj * view
+}
+
+/// View-projection for one face of a point light's hardware cube shadow.
+///
+/// Unlike [`compute_point_light_view_proj`] (which feeds the flat-atlas path and
+/// only needs the major-axis depth to be correct), this builds each face to
+/// match the **WebGPU cube-map sampling convention** exactly, so that when the
+/// lit shader samples `texture_depth_cube_array` with a light-space direction,
+/// the hardware fetches the very texel this face stored for that direction.
+///
+/// `face_index` is the cube layer order `+X, -X, +Y, -Y, +Z, -Z` (0..6), which
+/// is the order `TextureViewDimension::CubeArray` expects within each light's
+/// six-layer block. The per-face right/up axes below are chosen so that a world
+/// direction `d` on the face projects to framebuffer UV `(sc/|ma|+1)/2,
+/// (tc/|ma|+1)/2` -- the same `(sc, tc, ma)` the GPU derives -- after the
+/// projection's NDC-to-UV flip. The projection is the same 90-degree
+/// `perspective_rh(near, far)` used by the atlas path, so the stored NDC depth
+/// (and thus the comparison reconstruction in `lighting.wgsl`) is identical.
+pub fn compute_point_cube_face_view_proj(position: Vec3, face_index: u32, range: f32) -> Mat4 {
+    let (forward, right, up) = point_cube_face_basis(face_index);
+    // World-to-view for an orthonormal basis, RH (camera looks along +forward,
+    // so view -Z == forward). Rows are right / up / -forward with the eye
+    // translation folded in; glam is column-major so transpose into columns.
+    let neg_fwd = -forward;
+    let view = Mat4::from_cols(
+        Vec4::new(right.x, up.x, neg_fwd.x, 0.0),
+        Vec4::new(right.y, up.y, neg_fwd.y, 0.0),
+        Vec4::new(right.z, up.z, neg_fwd.z, 0.0),
+        Vec4::new(
+            -right.dot(position),
+            -up.dot(position),
+            -neg_fwd.dot(position),
+            1.0,
+        ),
+    );
+    let far = range.max(LOCAL_SHADOW_NEAR_PLANE + 0.001);
+    let proj = Mat4::perspective_rh(
+        std::f32::consts::FRAC_PI_2,
+        1.0,
+        LOCAL_SHADOW_NEAR_PLANE,
+        far,
+    );
+    proj * view
+}
+
+/// Per-face `(forward, right, up)` for [`compute_point_cube_face_view_proj`],
+/// matching the WebGPU cube-map face convention (layer order `+X,-X,+Y,-Y,+Z,-Z`).
+fn point_cube_face_basis(face_index: u32) -> (Vec3, Vec3, Vec3) {
+    match face_index % POINT_SHADOW_FACE_COUNT {
+        // +X: ma=rx, sc=-rz, tc=-ry  -> right=-Z, up=+Y
+        0 => (Vec3::X, Vec3::NEG_Z, Vec3::Y),
+        // -X: ma=rx, sc=+rz, tc=-ry  -> right=+Z, up=+Y
+        1 => (Vec3::NEG_X, Vec3::Z, Vec3::Y),
+        // +Y: ma=ry, sc=+rx, tc=+rz  -> right=+X, up=-Z
+        2 => (Vec3::Y, Vec3::X, Vec3::NEG_Z),
+        // -Y: ma=ry, sc=+rx, tc=-rz  -> right=+X, up=+Z
+        3 => (Vec3::NEG_Y, Vec3::X, Vec3::Z),
+        // +Z: ma=rz, sc=+rx, tc=-ry  -> right=+X, up=+Y
+        4 => (Vec3::Z, Vec3::X, Vec3::Y),
+        // -Z: ma=rz, sc=-rx, tc=-ry  -> right=-X, up=+Y
+        _ => (Vec3::NEG_Z, Vec3::NEG_X, Vec3::Y),
+    }
 }
 
 pub fn point_shadow_face_index(light_to_fragment: Vec3) -> u32 {
@@ -518,6 +666,7 @@ mod tests {
         assert_eq!(buf.bias, 0.0);
         assert_eq!(buf.normal_bias, 0.0);
         assert_eq!(buf.filter_radius, 0);
+        assert_eq!(buf.use_cascade_array, 0);
     }
 
     #[test]
@@ -563,6 +712,99 @@ mod tests {
                     assert!(matrix.col(i)[j].is_finite());
                 }
             }
+        }
+    }
+
+    /// Reference WebGPU/D3D cube-map mapping: returns `(face, u, v)` for a
+    /// direction, with face layer order `+X,-X,+Y,-Y,+Z,-Z` and `u,v` in [0,1]
+    /// with the standard `(sc/|ma|+1)/2`, `(tc/|ma|+1)/2` formulas.
+    fn reference_cube_face_uv(d: Vec3) -> (u32, f32, f32) {
+        let a = d.abs();
+        let (face, sc, tc, ma);
+        if a.x >= a.y && a.x >= a.z {
+            if d.x >= 0.0 {
+                face = 0;
+                sc = -d.z;
+                tc = -d.y;
+                ma = a.x;
+            } else {
+                face = 1;
+                sc = d.z;
+                tc = -d.y;
+                ma = a.x;
+            }
+        } else if a.y >= a.z {
+            if d.y >= 0.0 {
+                face = 2;
+                sc = d.x;
+                tc = d.z;
+                ma = a.y;
+            } else {
+                face = 3;
+                sc = d.x;
+                tc = -d.z;
+                ma = a.y;
+            }
+        } else if d.z >= 0.0 {
+            face = 4;
+            sc = d.x;
+            tc = -d.y;
+            ma = a.z;
+        } else {
+            face = 5;
+            sc = -d.x;
+            tc = -d.y;
+            ma = a.z;
+        }
+        ((face), (sc / ma) * 0.5 + 0.5, (tc / ma) * 0.5 + 0.5)
+    }
+
+    /// The cube-array render VPs must agree with hardware cube sampling: a
+    /// world direction `d` projected by the face VP for `reference_cube_face_uv`'s
+    /// face must land at the same framebuffer UV the GPU samples for `d`. This is
+    /// the correctness contract behind `texture_depth_cube_array` point shadows.
+    #[test]
+    fn cube_face_view_proj_matches_hardware_cube_uv() {
+        let position = Vec3::new(2.0, -3.0, 1.5);
+        let range = 40.0;
+        let dirs = [
+            Vec3::new(0.9, 0.2, -0.3),
+            Vec3::new(-0.8, 0.1, 0.25),
+            Vec3::new(0.15, 0.95, 0.2),
+            Vec3::new(0.2, -0.9, -0.15),
+            Vec3::new(0.1, -0.2, 0.97),
+            Vec3::new(-0.12, 0.18, -0.93),
+            Vec3::new(0.5, 0.5, 0.3),
+            Vec3::new(-0.4, -0.6, 0.2),
+        ];
+        for d in dirs {
+            let (face, u_expected, v_expected) = reference_cube_face_uv(d);
+            let vp = compute_point_cube_face_view_proj(position, face, range);
+            // Project a world point along `d` from the light.
+            let world = position + d * 5.0;
+            let clip = vp * Vec4::new(world.x, world.y, world.z, 1.0);
+            assert!(clip.w > 0.0, "point should be in front of face {face}");
+            let ndc = clip.truncate() / clip.w;
+            // NDC -> framebuffer UV (y flips for top-left texture origin).
+            let u = ndc.x * 0.5 + 0.5;
+            let v = -ndc.y * 0.5 + 0.5;
+            assert!(
+                (u - u_expected).abs() < 1e-4 && (v - v_expected).abs() < 1e-4,
+                "face {face}: dir {d:?} projected to uv ({u:.5},{v:.5}), \
+                 hardware samples ({u_expected:.5},{v_expected:.5})"
+            );
+            // Depth stored must be reconstructible from the major axis, matching
+            // `linear_depth_to_ndc(major, near, far)` used by the lit shader.
+            let near = LOCAL_SHADOW_NEAR_PLANE;
+            let far = range.max(near + 0.001);
+            let major = (d * 5.0).abs().max_element();
+            let expected_depth = far * (1.0 - near / major) / (far - near);
+            assert!(
+                (ndc.z - expected_depth).abs() < 1e-4,
+                "face {face}: stored ndc.z {:.5} != major-axis reconstruction {:.5}",
+                ndc.z,
+                expected_depth
+            );
         }
     }
 }

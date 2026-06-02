@@ -1,4 +1,5 @@
 use acacia_ecs::Resource;
+use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
 use bytemuck::{Pod, Zeroable};
 
 const DEFAULT_CAPACITY: u32 = 4096;
@@ -43,6 +44,9 @@ pub struct InstanceBuffer {
     data: Vec<InstanceData>,
     /// Maximum number of instances the GPU buffer can hold.
     capacity: u32,
+    gpu_buffer: Option<BufferHandle>,
+    gpu_capacity_bytes: u64,
+    dirty: bool,
 }
 
 impl Resource for InstanceBuffer {}
@@ -52,6 +56,9 @@ impl InstanceBuffer {
         Self {
             data: Vec::new(),
             capacity: DEFAULT_CAPACITY,
+            gpu_buffer: None,
+            gpu_capacity_bytes: 0,
+            dirty: false,
         }
     }
 
@@ -59,15 +66,29 @@ impl InstanceBuffer {
         Self {
             data: Vec::with_capacity(capacity as usize),
             capacity,
+            gpu_buffer: None,
+            gpu_capacity_bytes: 0,
+            dirty: false,
         }
     }
 
     pub fn clear(&mut self) {
         self.data.clear();
+        self.dirty = true;
     }
 
     pub fn push(&mut self, instance: InstanceData) {
         self.data.push(instance);
+        self.dirty = true;
+    }
+
+    pub fn try_push(&mut self, instance: InstanceData) -> bool {
+        if self.data.len() >= self.capacity as usize {
+            return false;
+        }
+        self.data.push(instance);
+        self.dirty = true;
+        true
     }
 
     pub fn len(&self) -> usize {
@@ -82,8 +103,49 @@ impl InstanceBuffer {
         bytemuck::cast_slice(&self.data)
     }
 
+    pub fn data(&self) -> &[InstanceData] {
+        &self.data
+    }
+
     pub fn capacity(&self) -> u32 {
         self.capacity
+    }
+
+    pub fn gpu_buffer(&self) -> Option<BufferHandle> {
+        self.gpu_buffer
+    }
+
+    pub fn upload(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore) -> Option<BufferHandle> {
+        if self.data.is_empty() {
+            return None;
+        }
+
+        let required_bytes = self.as_bytes().len() as u64;
+        if self.gpu_buffer.is_none() || self.gpu_capacity_bytes < required_bytes {
+            if let Some(old) = self.gpu_buffer.take() {
+                let _ = buffers.destroy(old);
+            }
+            self.gpu_buffer = Some(buffers.create(
+                gpu,
+                &BufferDescriptor {
+                    label: "instance_data",
+                    size: required_bytes.max(1),
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                },
+            ));
+            self.gpu_capacity_bytes = required_bytes.max(1);
+            self.dirty = true;
+        }
+
+        let handle = self.gpu_buffer?;
+        if self.dirty {
+            let bytes = self.as_bytes().to_vec();
+            if buffers.write(gpu, handle, 0, &bytes).is_err() {
+                return None;
+            }
+            self.dirty = false;
+        }
+        Some(handle)
     }
 }
 
@@ -145,5 +207,25 @@ mod tests {
         let buf = InstanceBuffer::with_capacity(8192);
         assert_eq!(buf.capacity(), 8192);
         assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn try_push_respects_capacity() {
+        let mut buf = InstanceBuffer::with_capacity(1);
+        assert!(buf.try_push(bytemuck::Zeroable::zeroed()));
+        assert!(!buf.try_push(bytemuck::Zeroable::zeroed()));
+        assert_eq!(buf.len(), 1);
+    }
+
+    #[test]
+    fn data_exposes_staged_instances() {
+        let mut buf = InstanceBuffer::new();
+        let instance = InstanceData {
+            entity_index: 42,
+            ..bytemuck::Zeroable::zeroed()
+        };
+        buf.push(instance);
+
+        assert_eq!(buf.data()[0].entity_index, 42);
     }
 }

@@ -45,7 +45,10 @@ pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, Pbr
 pub use pbr_features::{DeferredLightingFeature, GBufferFeature};
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
-pub use shadow_feature::{prepare_shadows, ShadowDepthPipelineRes, ShadowFeature};
+pub use shadow_feature::{
+    point_cube_resolution, prepare_shadows, spot_array_resolution, ShadowDepthPipelineRes,
+    ShadowFeature,
+};
 pub use skybox_feature::{SkyboxFeature, SkyboxParams, SkyboxPipelineRes};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};

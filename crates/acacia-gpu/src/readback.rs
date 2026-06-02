@@ -112,7 +112,9 @@ impl ReadbackRegistry {
         gpu: Option<&GpuDevice>,
     ) -> Option<ReadbackStatus> {
         if let Some(gpu) = gpu {
-            gpu.device().poll(wgpu::Maintain::Poll);
+            gpu.device()
+                .poll(wgpu::PollType::Poll)
+                .expect("device poll");
         }
         let req = self.requests.get_mut(handle).ok()?;
         if req.status == ReadbackStatus::Pending {
@@ -296,7 +298,9 @@ mod tests {
         gpu: &GpuDevice,
     ) -> Option<ReadbackStatus> {
         for _ in 0..64 {
-            gpu.device().poll(wgpu::Maintain::Wait);
+            gpu.device()
+                .poll(wgpu::PollType::wait_indefinitely())
+                .unwrap();
             std::thread::yield_now();
             match reg.poll(handle, Some(gpu)) {
                 Some(ReadbackStatus::Pending) => continue,

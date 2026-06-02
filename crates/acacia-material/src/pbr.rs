@@ -757,7 +757,7 @@ impl PbrPipelineRes {
                         model_layout,
                         material_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
         let transparent_pipeline_layout =
             gpu.device()
@@ -769,7 +769,7 @@ impl PbrPipelineRes {
                         model_layout,
                         material_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let vertex_layout = wgpu::VertexBufferLayout {
@@ -855,7 +855,7 @@ impl PbrPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 
@@ -897,7 +897,7 @@ impl PbrPipelineRes {
                         count: sample_count,
                         ..Default::default()
                     },
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 
@@ -1012,6 +1012,7 @@ impl DeferredLightingPipelineRes {
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                     label: Some("shadow_data"),
                     entries: &[
+                        // binding 0: 2D shadow atlas (locals + fallback cascades)
                         wgpu::BindGroupLayoutEntry {
                             binding: 0,
                             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -1038,6 +1039,48 @@ impl DeferredLightingPipelineRes {
                             },
                             count: None,
                         },
+                        // binding 3: directional cascade depth array (multiview
+                        // path). Bound to a 1-layer dummy on the fallback path so
+                        // the single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_cascade_array` gates its use.
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::D2Array,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        // binding 4: point-light depth cube-array (multiview
+                        // path). Bound to a 6-layer 1x1 dummy on the fallback path
+                        // so the single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_point_cube_array` gates its use.
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::CubeArray,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        // binding 5: spot-light depth 2D-array (multiview path).
+                        // Bound to a 1-layer 1x1 dummy on the fallback path so the
+                        // single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_spot_array` gates its use.
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 5,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::D2Array,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
                     ],
                 });
 
@@ -1051,7 +1094,7 @@ impl DeferredLightingPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("deferred_lighting_pipeline"),
                     bind_group_layouts: &[&gbuffer_bg_layout, camera_layout, light_buffer_layout],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let shadow_pipeline_layout =
@@ -1064,7 +1107,7 @@ impl DeferredLightingPipelineRes {
                         light_buffer_layout,
                         &shadow_bg_layout,
                     ],
-                    push_constant_ranges: &[],
+                    immediate_size: 0,
                 });
 
         let pipeline = Self::create_pipeline(
@@ -1123,7 +1166,7 @@ impl DeferredLightingPipelineRes {
                 },
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
     }

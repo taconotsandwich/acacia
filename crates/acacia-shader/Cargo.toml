@@ -9,7 +9,7 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu" }
-naga = { version = "24", features = ["wgsl-in"] }
+naga = { version = "28", features = ["wgsl-in"] }
 xxhash-rust.workspace = true
 serde.workspace = true
 thiserror.workspace = true

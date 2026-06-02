@@ -109,7 +109,9 @@ impl TimestampQueryPool {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = tx.send(result);
         });
-        gpu.device().poll(wgpu::Maintain::Wait);
+        gpu.device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("device poll");
 
         let Ok(Ok(())) = rx.recv() else {
             return Vec::new();

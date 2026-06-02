@@ -198,6 +198,17 @@ impl RenderGraph {
                             allocations
                                 .resolve_target_handle(res_id)
                                 .and_then(|resolve_handle| {
+                                    // The resolve target is the single-sample
+                                    // companion that later passes sample/read.
+                                    // It must never be TRANSIENT (memoryless),
+                                    // or that read would observe undefined data.
+                                    debug_assert!(
+                                        !textures
+                                            .usage(resolve_handle)
+                                            .map(|u| u.contains(wgpu::TextureUsages::TRANSIENT))
+                                            .unwrap_or(false),
+                                        "resolve target (a sampled texture) must not be TRANSIENT"
+                                    );
                                     let resolve_texture = textures.texture(resolve_handle).ok()?;
                                     let resolve_view = resolve_texture
                                         .create_view(&wgpu::TextureViewDescriptor::default());
@@ -205,6 +216,19 @@ impl RenderGraph {
                                     attachment_views.push(resolve_view);
                                     Some(resolve_index)
                                 });
+
+                        // Invariant: a TRANSIENT attachment is discarded after
+                        // use, so it must be paired with a resolve target that
+                        // captures its result. Marking it TRANSIENT without a
+                        // resolve would store nothing usable downstream.
+                        debug_assert!(
+                            resolve_index.is_some()
+                                || !textures
+                                    .usage(attachment_handle)
+                                    .map(|u| u.contains(wgpu::TextureUsages::TRANSIENT))
+                                    .unwrap_or(false),
+                            "TRANSIENT color attachment must have a resolve target"
+                        );
                         color_plans.push(ColorAttachmentPlan {
                             view_index,
                             resolve_index,
@@ -216,24 +240,78 @@ impl RenderGraph {
                         color_plans
                             .iter()
                             .map(|plan| {
+                                // When a resolve target is present the attachment
+                                // is a multisampled (and TRANSIENT) intermediate
+                                // whose samples are fully captured by the resolve;
+                                // discard them afterward. wgpu 28 *requires*
+                                // StoreOp::Discard for TRANSIENT color attachments,
+                                // and the resolve target retains the result for
+                                // later sampling. Non-resolved attachments are the
+                                // real, potentially-sampled targets and must Store.
+                                let store = if plan.resolve_index.is_some() {
+                                    wgpu::StoreOp::Discard
+                                } else {
+                                    wgpu::StoreOp::Store
+                                };
                                 Some(wgpu::RenderPassColorAttachment {
                                     view: &attachment_views[plan.view_index],
+                                    depth_slice: None,
                                     resolve_target: plan
                                         .resolve_index
                                         .map(|index| &attachment_views[index]),
                                     ops: wgpu::Operations {
                                         load: plan.load,
-                                        store: wgpu::StoreOp::Store,
+                                        store,
                                     },
                                 })
                             })
                             .collect();
 
+                    // For a multiview pass, every draw is broadcast across the
+                    // contiguous layer window `[base_layer, base_layer +
+                    // view_count)` of the (D2Array) depth attachment, with
+                    // `@builtin(view_index)` (0-based within the pass) selecting
+                    // the layer -- the physical layer written is `base_layer +
+                    // view_index`. Plain MULTIVIEW (no SELECTIVE_MULTIVIEW)
+                    // requires the full mask `(1 << view_count) - 1`; this must
+                    // match the pipeline's `multiview_mask` exactly.
+                    let multiview = pass_desc.multiview;
+                    let multiview_mask = multiview
+                        .and_then(|mv| std::num::NonZeroU32::new((1u32 << mv.layer_count) - 1));
+                    debug_assert!(
+                        multiview_mask.is_none() || gpu.supports_multiview(),
+                        "pass \"{}\" requests multiview but the device lacks Features::MULTIVIEW",
+                        pass_desc.name
+                    );
+                    debug_assert!(
+                        multiview
+                            .is_none_or(|mv| { mv.layer_count <= gpu.max_multiview_view_count() }),
+                        "pass \"{}\" requests {} multiview views, exceeding the device cap of {}",
+                        pass_desc.name,
+                        multiview.map(|mv| mv.layer_count).unwrap_or(0),
+                        gpu.max_multiview_view_count(),
+                    );
+
                     let mut depth_views = Vec::new();
                     let depth_plan = pass_desc.depth_output.and_then(|res_id| {
                         let handle = allocations.attachment_handle(res_id)?;
                         let texture = textures.texture(handle).ok()?;
-                        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+                        // A multiview pass targets a contiguous layer window of
+                        // the array, so the attachment must be an explicit
+                        // `D2Array` view restricted to `[base_layer, base_layer +
+                        // view_count)`. wgpu derives the view count (and thus the
+                        // required mask) from the view's layer span, and the HAL
+                        // offsets each `view_index` from the view's base layer.
+                        // Non-multiview passes keep the texture's default view.
+                        let view = match multiview {
+                            Some(mv) => texture.create_view(&wgpu::TextureViewDescriptor {
+                                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                                base_array_layer: mv.base_layer,
+                                array_layer_count: Some(mv.layer_count),
+                                ..Default::default()
+                            }),
+                            None => texture.create_view(&wgpu::TextureViewDescriptor::default()),
+                        };
                         let view_index = depth_views.len();
                         depth_views.push(view);
                         let load = if pass_desc.reads.contains(&res_id) {
@@ -275,6 +353,7 @@ impl RenderGraph {
                             label: Some(&pass_desc.name),
                             color_attachments: &color_attachments,
                             depth_stencil_attachment: depth_attachment,
+                            multiview_mask,
                             ..Default::default()
                         });
 
@@ -730,7 +809,9 @@ mod tests {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).unwrap();
         });
-        gpu.device().poll(wgpu::Maintain::Wait);
+        gpu.device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
         rx.recv().unwrap().unwrap();
 
         let data = slice.get_mapped_range();

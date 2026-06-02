@@ -18,6 +18,32 @@ pub struct StencilPassConfig {
     pub store: wgpu::StoreOp,
 }
 
+/// Multiview configuration for a render pass.
+///
+/// When set, the pass renders to a contiguous *window* of `layer_count` array
+/// layers -- `[base_layer, base_layer + layer_count)` -- of its (D2Array) depth
+/// attachment in a single pass, broadcasting each draw across the window with
+/// `@builtin(view_index)` selecting the layer in the shader. `view_index` is
+/// 0-based within the pass, so the physical layer written is
+/// `base_layer + view_index`. The matching pipeline must be built with the same
+/// `multiview_mask` of `(1 << layer_count) - 1` (plain `Features::MULTIVIEW`
+/// requires the full contiguous mask).
+///
+/// `base_layer` defaults to `0` (set via `set_multiview`), which renders the
+/// first `layer_count` layers of the array -- identical to a full-array pass.
+/// A nonzero `base_layer` (set via `set_multiview_window`) lets several passes
+/// each target a disjoint window of one larger array, keeping every pass within
+/// the adapter's `max_multiview_view_count`.
+#[derive(Debug, Clone, Copy)]
+pub struct MultiviewConfig {
+    /// First physical array layer this pass renders to.
+    pub base_layer: u32,
+    /// Number of contiguous layers (views) in the window. The executor derives
+    /// the pass's `multiview_mask` as `(1 << layer_count) - 1`, which the
+    /// pipeline must match.
+    pub layer_count: u32,
+}
+
 /// Describes a pass's declared inputs and outputs.
 pub struct PassDescriptor {
     pub(crate) name: String,
@@ -26,6 +52,7 @@ pub struct PassDescriptor {
     pub(crate) depth_output: Option<VirtualResourceId>,
     pub(crate) depth_region: Option<wgpu::Extent3d>,
     pub(crate) stencil_config: Option<StencilPassConfig>,
+    pub(crate) multiview: Option<MultiviewConfig>,
     pub(crate) reads: Vec<VirtualResourceId>,
     pub(crate) buffer_writes: Vec<VirtualResourceId>,
     pub(crate) buffer_reads: Vec<VirtualResourceId>,
@@ -40,6 +67,7 @@ impl PassDescriptor {
             depth_output: None,
             depth_region: None,
             stencil_config: None,
+            multiview: None,
             reads: Vec::new(),
             buffer_writes: Vec::new(),
             buffer_reads: Vec::new(),

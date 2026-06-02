@@ -15,7 +15,7 @@ pub struct GpuDevice {
     limits: wgpu::Limits,
     features: wgpu::Features,
     device_lost: Arc<AtomicBool>,
-    /// Serializes `push_error_scope` / `pop_error_scope` pairs so they don't
+    /// Serializes `push_error_scope` / scope `.pop()` pairs so they don't
     /// interleave when multiple threads share a single device (e.g. tests).
     error_scope_lock: Mutex<()>,
 }
@@ -48,15 +48,13 @@ impl GpuDevice {
 
         let requested_features = Self::required_features() | Self::optional_features(&adapter);
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("acacia"),
                 required_features: requested_features,
                 required_limits: Self::required_limits(&adapter),
                 ..Default::default()
-            },
-            None,
-        ))?;
+            }))?;
 
         device.set_device_lost_callback(move |_reason, _msg| {
             device_lost_clone.store(true, Ordering::Release);
@@ -141,12 +139,61 @@ impl GpuDevice {
         self.features.contains(wgpu::Features::TIMESTAMP_QUERY)
     }
 
+    /// Whether the device enabled multiview render passes (and the
+    /// `@builtin(view_index)` shader builtin). Required to render to an array
+    /// target's layers in a single pass.
+    pub fn supports_multiview(&self) -> bool {
+        self.features.contains(wgpu::Features::MULTIVIEW)
+    }
+
+    /// Whether the device enabled the `f16` shader type (`enable f16;`).
+    /// Post-processing compute kernels use this to run precision-tolerant
+    /// intermediate ALU in half precision (faster/lower-power on Apple Silicon),
+    /// falling back to an f32 variant when this returns `false`.
+    pub fn supports_f16(&self) -> bool {
+        self.features.contains(wgpu::Features::SHADER_F16)
+    }
+
+    /// Whether indexed multi-draw indirect calls may be issued.
+    ///
+    /// In wgpu 28, fixed-count multi-draw indirect is gated by the adapter's
+    /// downlevel indirect-execution flag rather than a device feature bit.
+    pub fn supports_multi_draw_indirect(&self) -> bool {
+        self.adapter
+            .get_downlevel_capabilities()
+            .flags
+            .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION)
+    }
+
+    /// Whether count-buffer variants of multi-draw indirect calls are enabled.
+    pub fn supports_multi_draw_indirect_count(&self) -> bool {
+        self.features
+            .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT)
+    }
+
+    /// The maximum number of views (contiguous array layers) a single multiview
+    /// render pass may target. Empirically below the 32-bit mask ceiling on some
+    /// adapters (e.g. 8 on Apple/Metal), so multiview passes must keep their
+    /// `view_count` at or under this cap.
+    pub fn max_multiview_view_count(&self) -> u32 {
+        self.limits.max_multiview_view_count
+    }
+
+    /// Required byte alignment for a uniform buffer binding's offset. Offsets
+    /// passed to `BufferBinding`/dynamic bind groups must be a multiple of this
+    /// (256 on most adapters). Used to stride per-light uniform sub-ranges.
+    pub fn min_uniform_buffer_offset_alignment(&self) -> u32 {
+        self.limits.min_uniform_buffer_offset_alignment
+    }
+
     pub fn is_device_lost(&self) -> bool {
         self.device_lost.load(Ordering::Acquire)
     }
 
     pub fn poll_wait(&self) {
-        self.device.poll(wgpu::Maintain::Wait);
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("device poll");
     }
 
     /// Poll the device to completion, then destroy it. Used by test cleanup
@@ -156,7 +203,7 @@ impl GpuDevice {
         self.device.destroy();
     }
 
-    /// Lock that serializes `push_error_scope`/`pop_error_scope` pairs.
+    /// Lock that serializes `push_error_scope` / scope `.pop()` pairs.
     pub fn error_scope_lock(&self) -> std::sync::MutexGuard<'_, ()> {
         self.error_scope_lock.lock().unwrap()
     }
@@ -175,10 +222,10 @@ impl GpuDevice {
             }));
 
         match hint_adapter {
-            Some(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
+            Ok(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
             _ => {
                 let mut all: Vec<wgpu::Adapter> =
-                    instance.enumerate_adapters(wgpu::Backends::PRIMARY);
+                    pollster::block_on(instance.enumerate_adapters(wgpu::Backends::PRIMARY));
                 all.sort_by_key(|a| match a.get_info().device_type {
                     wgpu::DeviceType::DiscreteGpu => 0,
                     wgpu::DeviceType::IntegratedGpu => 1,
@@ -207,6 +254,9 @@ impl GpuDevice {
             wgpu::Features::TEXTURE_COMPRESSION_BC,
             wgpu::Features::TEXTURE_COMPRESSION_ETC2,
             wgpu::Features::TEXTURE_COMPRESSION_ASTC,
+            wgpu::Features::MULTIVIEW,
+            wgpu::Features::SHADER_F16,
+            wgpu::Features::MULTI_DRAW_INDIRECT_COUNT,
         ] {
             if supported.contains(feature) {
                 features |= feature;
@@ -218,8 +268,14 @@ impl GpuDevice {
     fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
         let adapter_limits = adapter.limits();
         let adapter_max_bind_groups = adapter_limits.max_bind_groups;
+        let adapter_max_multiview = adapter_limits.max_multiview_view_count;
         let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter_limits);
         limits.max_bind_groups = limits.max_bind_groups.max(5).min(adapter_max_bind_groups);
+        // `downlevel_defaults` leaves the multiview view-count limit at 0, which
+        // would reject any multiview pass even when the MULTIVIEW feature is
+        // enabled. Raise it to the adapter's advertised maximum so array-target
+        // multiview passes (e.g. multiview shadows) are usable.
+        limits.max_multiview_view_count = adapter_max_multiview;
         limits
     }
 }
@@ -245,5 +301,38 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let info = gpu.adapter_info();
         assert!(!info.name.is_empty());
+    }
+
+    #[test]
+    fn supports_f16_matches_enabled_feature() {
+        let Some(gpu) = try_init_gpu() else { return };
+        // `supports_f16()` must reflect whether SHADER_F16 was enabled on the
+        // device. The value is adapter-dependent, so only assert consistency.
+        assert_eq!(
+            gpu.supports_f16(),
+            gpu.features().contains(wgpu::Features::SHADER_F16),
+        );
+    }
+
+    #[test]
+    fn supports_multi_draw_indirect_matches_downlevel_capability() {
+        let Some(gpu) = try_init_gpu() else { return };
+        let downlevel = gpu.adapter().get_downlevel_capabilities();
+        assert_eq!(
+            gpu.supports_multi_draw_indirect(),
+            downlevel
+                .flags
+                .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION),
+        );
+    }
+
+    #[test]
+    fn supports_multi_draw_indirect_count_matches_enabled_feature() {
+        let Some(gpu) = try_init_gpu() else { return };
+        assert_eq!(
+            gpu.supports_multi_draw_indirect_count(),
+            gpu.features()
+                .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT),
+        );
     }
 }

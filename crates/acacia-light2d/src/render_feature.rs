@@ -254,7 +254,7 @@ impl RenderFeature for Light2DRenderFeature {
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("light2d_pipeline_layout"),
                         bind_group_layouts: &[&sprite_bgl, light_bgl, &view_uniform_bgl],
-                        push_constant_ranges: &[],
+                        immediate_size: 0,
                     });
 
                 let shader_src = include_str!("../../../shaders/light2d/light2d.wgsl");
@@ -288,7 +288,7 @@ impl RenderFeature for Light2DRenderFeature {
                         })],
                         compilation_options: Default::default(),
                     }),
-                    multiview: None,
+                    multiview_mask: None,
                     cache: None,
                 });
 
