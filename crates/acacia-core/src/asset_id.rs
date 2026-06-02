@@ -70,13 +70,6 @@ impl FromStr for AssetId {
     }
 }
 
-const _: () = {
-    fn _assert_send_sync<T: Send + Sync>() {}
-    fn _check() {
-        _assert_send_sync::<AssetId>();
-    }
-};
-
 // ---------------------------------------------------------------------------
 // Resource trait
 // ---------------------------------------------------------------------------
@@ -382,5 +375,37 @@ mod tests {
 
         let r = AssetRef::<Dummy>::default();
         assert!(r.is_nil());
+    }
+
+    #[test]
+    fn asset_id_default_is_random() {
+        // Default delegates to AssetId::new(), so two defaults are distinct.
+        assert_ne!(AssetId::default(), AssetId::default());
+    }
+
+    #[test]
+    fn asset_id_is_send_sync() {
+        // Compile-time guarantee, enforced as a test (was a `const _` block).
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<AssetId>();
+    }
+
+    #[test]
+    #[allow(clippy::clone_on_copy)]
+    fn asset_ref_clone_debug_hash() {
+        struct Dummy;
+        impl Resource for Dummy {}
+
+        let r = AssetRef::<Dummy>::new(AssetId::new());
+
+        let cloned = r.clone();
+        assert_eq!(r, cloned);
+
+        let dbg = format!("{:?}", r);
+        assert!(dbg.contains("AssetRef"));
+
+        let mut set = std::collections::HashSet::new();
+        set.insert(r);
+        assert!(set.contains(&cloned));
     }
 }
