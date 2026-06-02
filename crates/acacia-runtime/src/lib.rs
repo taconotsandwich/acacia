@@ -314,6 +314,8 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_flip_y);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_x);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_y);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_visible);
+    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_visible);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sorting_order);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
     retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_play);

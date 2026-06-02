@@ -229,6 +229,7 @@ pub struct PendingSpriteRenderer {
     pub sprite: Option<AssetId>,
     pub flip_x: Option<bool>,
     pub flip_y: Option<bool>,
+    pub visible: Option<bool>,
     pub order_in_layer: Option<i16>,
 }
 
@@ -525,6 +526,12 @@ pub fn overlay_record_sprite_renderer_flip_x(entity: Entity, flip: bool) {
 pub fn overlay_record_sprite_renderer_flip_y(entity: Entity, flip: bool) {
     SPRITE_RENDERER_OVERLAY.with(|o| {
         o.borrow_mut().entry(entity).or_default().flip_y = Some(flip);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_visible(entity: Entity, visible: bool) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().visible = Some(visible);
     });
 }
 

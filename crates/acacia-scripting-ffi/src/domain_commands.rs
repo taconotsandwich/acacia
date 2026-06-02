@@ -57,6 +57,10 @@ pub enum DomainCommand {
         entity: Entity,
         flip: bool,
     },
+    SetSpriteRendererVisible {
+        entity: Entity,
+        visible: bool,
+    },
     SetSpriteRendererSortingOrder {
         entity: Entity,
         order: i16,
@@ -332,6 +336,15 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                         world.get_component_mut::<acacia_sprite::SpriteRenderer2D>(entity)
                     {
                         renderer.flags.set(acacia_sprite::FLAG_FLIP_Y, flip);
+                    }
+                }
+            }
+            DomainCommand::SetSpriteRendererVisible { entity, visible } => {
+                if world.is_alive(entity) {
+                    if let Some(renderer) =
+                        world.get_component_mut::<acacia_sprite::SpriteRenderer2D>(entity)
+                    {
+                        renderer.flags.set(acacia_sprite::FLAG_VISIBLE, visible);
                     }
                 }
             }

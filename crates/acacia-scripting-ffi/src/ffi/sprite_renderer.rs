@@ -12,7 +12,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_sprite::sprite_asset::Sprite;
-use acacia_sprite::{SpriteRenderer2D, FLAG_FLIP_X, FLAG_FLIP_Y};
+use acacia_sprite::{SpriteRenderer2D, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 
 unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     if asset_id_ptr.is_null() {
@@ -304,6 +304,81 @@ pub extern "C" fn acacia_sprite_renderer2d_get_flip_y(entity: FfiEntity) -> FfiB
     }
 }
 
+/// Set the visibility flag on an entity's `SpriteRenderer2D` component.
+///
+/// This only controls sprite emission; it does not disable the entity, scripts,
+/// child nodes, physics, or animation state.
+#[no_mangle]
+pub extern "C" fn acacia_sprite_renderer2d_set_visible(
+    entity: FfiEntity,
+    visible: FfiBool,
+) -> StatusCode {
+    let visible = bool::from(visible);
+    if acacia_scripting_core::script_commands::is_deferred() {
+        let e = acacia_core::Entity::from(entity);
+        acacia_scripting_core::script_commands::overlay_record_sprite_renderer_visible(e, visible);
+        crate::domain_commands::push_domain_command(
+            crate::domain_commands::DomainCommand::SetSpriteRendererVisible { entity: e, visible },
+        );
+        return StatusCode::Ok;
+    }
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) else {
+            set_last_error("entity has no SpriteRenderer2D");
+            return StatusCode::ComponentNotFound;
+        };
+        renderer.flags.set(FLAG_VISIBLE, visible);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the visibility flag from an entity's `SpriteRenderer2D` component.
+///
+/// Returns false if the entity is dead, missing the component, or no world
+/// pointer is installed.
+#[no_mangle]
+pub extern "C" fn acacia_sprite_renderer2d_get_visible(entity: FfiEntity) -> FfiBool {
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return FfiBool::FALSE;
+        }
+        let Some(renderer) = world.get_component::<SpriteRenderer2D>(e) else {
+            set_last_error("entity has no SpriteRenderer2D");
+            return FfiBool::FALSE;
+        };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            if let Some(pending) =
+                acacia_scripting_core::script_commands::overlay_get_sprite_renderer(e)
+            {
+                if let Some(visible) = pending.visible {
+                    return FfiBool::from(visible);
+                }
+            }
+        }
+        FfiBool::from(renderer.is_visible())
+    }) {
+        Some(value) => value,
+        None => {
+            set_last_error("no world pointer set");
+            FfiBool::FALSE
+        }
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn acacia_sprite_renderer2d_set_sorting_order(
     entity: FfiEntity,
@@ -521,6 +596,40 @@ mod tests {
     }
 
     #[test]
+    fn set_visible_toggles_renderer_flag() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let initial = SpriteRenderer2D::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
+
+        assert_eq!(acacia_sprite_renderer2d_get_visible(entity), FfiBool::TRUE);
+
+        let status = acacia_sprite_renderer2d_set_visible(entity, FfiBool::FALSE);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer2d_get_visible(entity), FfiBool::FALSE);
+        with_world_mut(|w| {
+            let r = w
+                .get_component::<SpriteRenderer2D>(acacia_core::Entity::from(entity))
+                .expect("renderer present");
+            assert!(!r.is_visible());
+        });
+
+        let status = acacia_sprite_renderer2d_set_visible(entity, FfiBool::TRUE);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer2d_get_visible(entity), FfiBool::TRUE);
+        with_world_mut(|w| {
+            let r = w
+                .get_component::<SpriteRenderer2D>(acacia_core::Entity::from(entity))
+                .expect("renderer present");
+            assert!(r.is_visible());
+        });
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn sorting_order_round_trips_to_renderer_component() {
         reset_dispatch_state();
         let mut world = setup_world();
@@ -574,6 +683,10 @@ mod tests {
             StatusCode::Ok
         );
         assert_eq!(
+            acacia_sprite_renderer2d_set_visible(entity, FfiBool::FALSE),
+            StatusCode::Ok
+        );
+        assert_eq!(
             acacia_sprite_renderer2d_set_sorting_order(entity, 12),
             StatusCode::Ok
         );
@@ -585,6 +698,7 @@ mod tests {
         );
         assert_eq!(out, next_bytes);
         assert_eq!(acacia_sprite_renderer2d_get_flip_x(entity), FfiBool::TRUE);
+        assert_eq!(acacia_sprite_renderer2d_get_visible(entity), FfiBool::FALSE);
         assert_eq!(acacia_sprite_renderer2d_get_sorting_order(entity), 12);
 
         let live = world
@@ -592,6 +706,7 @@ mod tests {
             .expect("renderer present");
         assert_eq!(live.sprite.id(), initial_id);
         assert!(!live.flip_x());
+        assert!(live.is_visible());
         assert_eq!(live.order_in_layer, 0);
 
         end_script_overlay();
@@ -608,6 +723,7 @@ mod tests {
             .expect("renderer present");
         assert_eq!(live.sprite.id(), next_id);
         assert!(live.flip_x());
+        assert!(!live.is_visible());
         assert_eq!(live.order_in_layer, 12);
 
         clear_world_ptr();

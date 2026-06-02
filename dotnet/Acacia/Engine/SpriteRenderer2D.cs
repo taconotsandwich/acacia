@@ -29,6 +29,19 @@ public sealed class SpriteRenderer2D : Renderer2D
             (byte)(value ? 1 : 0)));
     }
 
+    /// <summary>Whether this sprite participates in 2D sprite rendering.</summary>
+    /// <remarks>
+    /// This does not disable the entity, scripts, child nodes, physics, or
+    /// animation state; it only suppresses this renderer's sprite emission.
+    /// </remarks>
+    public bool Visible
+    {
+        get => NativeMethods.acacia_sprite_renderer2d_get_visible(Entity.Inner) != 0;
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_visible(
+            Entity.Inner,
+            (byte)(value ? 1 : 0)));
+    }
+
     /// <summary>Sorting order within the same layer.</summary>
     public int SortingOrder
     {
