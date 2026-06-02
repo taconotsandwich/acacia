@@ -364,16 +364,20 @@ mod tests {
         assert_eq!(*out[1], 7);
     }
 
-    fn box_frustum(r: f32) -> Frustum {
+    fn box_frustum_at(c: Vec3, r: f32) -> Frustum {
         use crate::aabb::Plane;
         Frustum::new([
-            Plane::from_normal_and_point(Vec3::X, Vec3::new(-r, 0.0, 0.0)),
-            Plane::from_normal_and_point(-Vec3::X, Vec3::new(r, 0.0, 0.0)),
-            Plane::from_normal_and_point(Vec3::Y, Vec3::new(0.0, -r, 0.0)),
-            Plane::from_normal_and_point(-Vec3::Y, Vec3::new(0.0, r, 0.0)),
-            Plane::from_normal_and_point(Vec3::Z, Vec3::new(0.0, 0.0, -r)),
-            Plane::from_normal_and_point(-Vec3::Z, Vec3::new(0.0, 0.0, r)),
+            Plane::from_normal_and_point(Vec3::X, c - Vec3::X * r),
+            Plane::from_normal_and_point(-Vec3::X, c + Vec3::X * r),
+            Plane::from_normal_and_point(Vec3::Y, c - Vec3::Y * r),
+            Plane::from_normal_and_point(-Vec3::Y, c + Vec3::Y * r),
+            Plane::from_normal_and_point(Vec3::Z, c - Vec3::Z * r),
+            Plane::from_normal_and_point(-Vec3::Z, c + Vec3::Z * r),
         ])
+    }
+
+    fn box_frustum(r: f32) -> Frustum {
+        box_frustum_at(Vec3::ZERO, r)
     }
 
     #[test]
@@ -421,12 +425,18 @@ mod tests {
                 map.insert(Aabb::from_center_half_extents(center, Vec3::splat(0.5)), id);
             }
         }
-        let hits: Vec<i32> = map.query_frustum(&box_frustum(20.0)).copied().collect();
-        assert_eq!(
-            hits,
-            vec![0],
-            "only the element at the origin is within the frustum"
+        map.insert(
+            Aabb::from_center_half_extents(Vec3::splat(500.0), Vec3::splat(1.0)),
+            7777,
         );
+        // A small frustum around the far +++ element: the seven first-level
+        // children that span a negative range on some axis are culled; only the
+        // +++ child is recursed into.
+        let hits: Vec<i32> = map
+            .query_frustum(&box_frustum_at(Vec3::splat(500.0), 40.0))
+            .copied()
+            .collect();
+        assert_eq!(hits, vec![7777]);
     }
 
     #[test]

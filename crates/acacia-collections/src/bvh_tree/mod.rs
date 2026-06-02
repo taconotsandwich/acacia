@@ -265,6 +265,55 @@ mod tests {
     }
 
     #[test]
+    fn default_is_empty() {
+        let tree: BvhTree<u32> = BvhTree::default();
+        assert!(tree.is_empty());
+    }
+
+    #[test]
+    fn update_out_of_range_handle_is_noop() {
+        let mut tree: BvhTree<u32> = BvhTree::empty();
+        tree.update(BvhHandle::from_raw_parts(9999, 0), cube_at(Vec3::ZERO, 1.0));
+        assert!(tree.is_empty());
+    }
+
+    #[test]
+    fn query_aabb_into_empty_then_hit() {
+        let empty: BvhTree<u32> = BvhTree::empty();
+        let mut out: Vec<&u32> = Vec::new();
+        assert_eq!(empty.query_aabb_into(cube_at(Vec3::ZERO, 1.0), &mut out), 0);
+
+        let mut tree: BvhTree<u32> = BvhTree::empty();
+        tree.insert(cube_at(Vec3::ZERO, 1.0), 7);
+        let n = tree.query_aabb_into(cube_at(Vec3::splat(-1.0), 3.0), &mut out);
+        assert_eq!(n, 1);
+        assert_eq!(*out[0], 7);
+    }
+
+    #[test]
+    fn query_sphere_includes_near_excludes_far_in_bbox() {
+        let mut tree: BvhTree<u32> = BvhTree::empty();
+        tree.insert(cube_at(Vec3::ZERO, 1.0), 1);
+        // Inside the sphere's bounding box [-2, 2]^3 but ~2.4 from the origin,
+        // so the tighter sphere predicate rejects it (the per-leaf `continue`).
+        tree.insert(cube_at(Vec3::new(1.7, 1.7, 0.0), 0.1), 2);
+        let hits: Vec<u32> = tree.query_sphere(Vec3::ZERO, 2.0).copied().collect();
+        assert_eq!(hits, vec![1]);
+    }
+
+    #[test]
+    fn raycast_hits_box_in_path() {
+        let mut tree: BvhTree<u32> = BvhTree::empty();
+        tree.insert(
+            Aabb::from_min_max(Vec3::new(4.0, -1.0, -1.0), Vec3::new(6.0, 1.0, 1.0)),
+            1,
+        );
+        let hits: Vec<RayHit<u32>> = tree.raycast(Vec3::ZERO, Vec3::X, 100.0).collect();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(*hits[0].value, 1);
+    }
+
+    #[test]
     fn insert_then_query_finds_element() {
         let mut tree: BvhTree<u32> = BvhTree::empty();
         let aabb = cube_at(Vec3::new(1.0, 2.0, 3.0), 0.5);
