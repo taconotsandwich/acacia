@@ -136,6 +136,7 @@ public static class ScriptBridge
 
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.LateUpdate;
+        Time.DeltaTime = deltaTime;
         AcaciaScript.Current = behaviour;
         ((ILateUpdate)behaviour).LateUpdate();
         AcaciaScript.Current = null;
