@@ -364,6 +364,98 @@ mod tests {
         assert_eq!(*out[1], 7);
     }
 
+    fn box_frustum(r: f32) -> Frustum {
+        use crate::aabb::Plane;
+        Frustum::new([
+            Plane::from_normal_and_point(Vec3::X, Vec3::new(-r, 0.0, 0.0)),
+            Plane::from_normal_and_point(-Vec3::X, Vec3::new(r, 0.0, 0.0)),
+            Plane::from_normal_and_point(Vec3::Y, Vec3::new(0.0, -r, 0.0)),
+            Plane::from_normal_and_point(-Vec3::Y, Vec3::new(0.0, r, 0.0)),
+            Plane::from_normal_and_point(Vec3::Z, Vec3::new(0.0, 0.0, -r)),
+            Plane::from_normal_and_point(-Vec3::Z, Vec3::new(0.0, 0.0, r)),
+        ])
+    }
+
+    #[test]
+    fn insert_batch_inserts_all() {
+        let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+        map.insert_batch((0..5u32).map(|i| (cube_at(Vec3::splat(i as f32), 0.5), i)));
+        assert_eq!(map.len(), 5);
+    }
+
+    #[test]
+    fn query_sphere_negative_radius_is_empty() {
+        let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+        map.insert(cube_at(Vec3::ZERO, 1.0), 1);
+        assert_eq!(map.query_sphere(Vec3::ZERO, -1.0).count(), 0);
+    }
+
+    #[test]
+    fn queries_skip_dead_slots() {
+        // Two elements share the root octant; removing one leaves a dead slot
+        // that every query type must skip without yielding it.
+        let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+        let h = map.insert(cube_at(Vec3::new(0.0, 0.0, 0.0), 0.5), 1);
+        map.insert(cube_at(Vec3::new(0.2, 0.0, 0.0), 0.5), 2);
+        assert!(map.remove(h).is_some());
+
+        let region = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        let aabb_hits: Vec<u32> = map.query_aabb(region).copied().collect();
+        assert_eq!(aabb_hits, vec![2]);
+        let sphere_hits: Vec<u32> = map.query_sphere(Vec3::ZERO, 2.0).copied().collect();
+        assert_eq!(sphere_hits, vec![2]);
+        let frustum_hits: Vec<u32> = map.query_frustum(&box_frustum(2.0)).copied().collect();
+        assert_eq!(frustum_hits, vec![2]);
+    }
+
+    #[test]
+    fn query_frustum_culls_and_recurses_on_subdivided_tree() {
+        // Spread elements widely so the octree subdivides into children, then a
+        // small box frustum near the origin must cull far children, recurse into
+        // near ones, and return only elements inside the frustum.
+        let mut map: SpatialMap<i32> = SpatialMap::new(SpatialMapConfig::default());
+        for x in -5..=5 {
+            for y in -5..=5 {
+                let id = x * 100 + y;
+                let center = Vec3::new(x as f32 * 30.0, y as f32 * 30.0, 0.0);
+                map.insert(Aabb::from_center_half_extents(center, Vec3::splat(0.5)), id);
+            }
+        }
+        let hits: Vec<i32> = map.query_frustum(&box_frustum(20.0)).copied().collect();
+        assert_eq!(
+            hits,
+            vec![0],
+            "only the element at the origin is within the frustum"
+        );
+    }
+
+    #[test]
+    fn update_no_op_and_relocate_branches() {
+        let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+        // Out-of-range handle: `slots.get` is None, silent no-op.
+        map.update(
+            SpatialHandle::from_raw_parts(9999, 0),
+            cube_at(Vec3::ZERO, 1.0),
+        );
+        // Removed handle: generation mismatch, silent no-op.
+        let h = map.insert(cube_at(Vec3::ZERO, 1.0), 1);
+        assert!(map.remove(h).is_some());
+        map.update(h, cube_at(Vec3::splat(50.0), 1.0));
+        assert_eq!(map.len(), 0);
+
+        // Live element relocated far enough to move to a different octant.
+        let h2 = map.insert(cube_at(Vec3::ZERO, 0.5), 2);
+        for i in 0..40 {
+            map.insert(cube_at(Vec3::splat(i as f32 * 8.0), 0.5), 100 + i);
+        }
+        map.update(h2, cube_at(Vec3::splat(180.0), 0.5));
+        let hits: Vec<u32> = map
+            .query_aabb(cube_at(Vec3::splat(180.0), 0.5))
+            .copied()
+            .collect();
+        assert!(hits.contains(&2));
+    }
+
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

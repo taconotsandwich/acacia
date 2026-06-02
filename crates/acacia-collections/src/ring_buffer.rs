@@ -454,10 +454,8 @@ mod tests {
         let mut buf = RingBuffer::new(1, OverflowPolicy::Error);
         buf.push(DropCounter::new(counter.clone())).unwrap();
         let rejected = buf.push(DropCounter::new(counter.clone()));
-        let recovered = match rejected {
-            Err(v) => v,
-            Ok(_) => panic!("expected Err"),
-        };
+        let recovered =
+            rejected.expect_err("push into a full Error-policy buffer must be rejected");
         assert_eq!(counter.load(Ordering::SeqCst), 0);
         drop(recovered);
         assert_eq!(counter.load(Ordering::SeqCst), 1);

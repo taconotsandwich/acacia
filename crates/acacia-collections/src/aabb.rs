@@ -257,6 +257,13 @@ mod tests {
     }
 
     #[test]
+    fn plane_new_signed_distance() {
+        let p = Plane::new(Vec3::X, 2.0);
+        assert_eq!(p.signed_distance(Vec3::new(5.0, 0.0, 0.0)), 3.0);
+        assert_eq!(p.signed_distance(Vec3::new(2.0, 9.0, -4.0)), 0.0);
+    }
+
+    #[test]
     fn intersects_sphere_fully_inside() {
         let a = unit_box();
         assert!(a.intersects_sphere(Vec3::splat(0.5), 0.1));

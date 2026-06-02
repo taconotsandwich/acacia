@@ -129,4 +129,13 @@ mod tests {
         let b = SpatialHandle::new(1, 5);
         assert_ne!(a, b);
     }
+
+    #[test]
+    fn raw_parts_round_trip() {
+        let s = SpatialHandle::from_raw_parts(12, 34);
+        assert_eq!(s.into_raw_parts(), (12, 34));
+
+        let b = BvhHandle::from_raw_parts(56, 78);
+        assert_eq!(b.into_raw_parts(), (56, 78));
+    }
 }
