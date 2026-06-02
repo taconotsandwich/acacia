@@ -2190,3 +2190,130 @@ mod tests {
         assert_eq!(vertices[0].uv, [0.0, 1.0]);
     }
 }
+
+#[cfg(test)]
+mod camera_job_tests {
+    //! Coverage for `camera_render_jobs` guard branches not hit by the tests in
+    //! the module above: disabled cameras, an empty camera set, and overlay
+    //! cameras when no `CameraOverlayStack` resource exists.
+
+    use super::*;
+    use acacia_ecs::World;
+    use acacia_render::camera::Projection;
+
+    fn make_camera() -> Camera3D {
+        Camera3D {
+            projection: Projection::Perspective {
+                fov_y: std::f32::consts::FRAC_PI_2,
+                aspect: 1.0,
+                near: 0.1,
+                far: 100.0,
+            },
+            ..Default::default()
+        }
+    }
+
+    fn setup() -> World {
+        let mut world = World::new();
+        world.register_component::<Camera3D>("Camera3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world
+    }
+
+    /// A disabled base camera is filtered out by the `enabled` guard.
+    #[test]
+    fn excludes_disabled_camera() {
+        let mut world = setup();
+
+        let enabled = world.spawn();
+        world.add_component(
+            enabled,
+            Camera3D {
+                priority: 1,
+                ..make_camera()
+            },
+        );
+        world.add_component(enabled, GlobalTransform3D::identity());
+
+        let disabled = world.spawn();
+        world.add_component(
+            disabled,
+            Camera3D {
+                priority: 2,
+                enabled: false,
+                ..make_camera()
+            },
+        );
+        world.add_component(disabled, GlobalTransform3D::identity());
+
+        let jobs = camera_render_jobs(&world);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].entity, enabled);
+    }
+
+    /// No cameras at all yields no render jobs.
+    #[test]
+    fn empty_without_cameras() {
+        let world = setup();
+        assert!(camera_render_jobs(&world).is_empty());
+    }
+
+    /// An overlay camera produces no job when no `CameraOverlayStack` resource
+    /// exists (distinct from the empty-stack case).
+    #[test]
+    fn excludes_overlay_without_stack_resource() {
+        let mut world = setup();
+
+        let overlay = world.spawn();
+        world.add_component(
+            overlay,
+            Camera3D {
+                priority: 100,
+                render_type: CameraRenderType::Overlay,
+                ..make_camera()
+            },
+        );
+        world.add_component(overlay, GlobalTransform3D::identity());
+
+        // Deliberately insert no CameraOverlayStack resource.
+        assert!(camera_render_jobs(&world).is_empty());
+    }
+
+    /// A disabled overlay is filtered out even when registered in the stack.
+    #[test]
+    fn excludes_disabled_overlay_in_stack() {
+        let mut world = setup();
+
+        let base = world.spawn();
+        world.add_component(
+            base,
+            Camera3D {
+                priority: 5,
+                ..make_camera()
+            },
+        );
+        world.add_component(base, GlobalTransform3D::identity());
+
+        let overlay = world.spawn();
+        world.add_component(
+            overlay,
+            Camera3D {
+                priority: 100,
+                enabled: false,
+                render_type: CameraRenderType::Overlay,
+                ..make_camera()
+            },
+        );
+        world.add_component(overlay, GlobalTransform3D::identity());
+
+        let mut stack = CameraOverlayStack::default();
+        stack.add_overlay(base, overlay);
+        world.insert_resource(stack);
+
+        let jobs = camera_render_jobs(&world);
+        assert_eq!(
+            jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
+            vec![base]
+        );
+    }
+}
