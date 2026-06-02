@@ -1735,3 +1735,297 @@ mod proptest_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod error_variant_tests {
+    //! Coverage for loader validation error paths not exercised elsewhere:
+    //! world-UUID collision, cyclic hierarchies, 2D transform validation,
+    //! node-name rules, and the `load_node` root-count guard. Every error path
+    //! must leave the world unspawned.
+
+    use super::*;
+    use crate::registry::NodeComponentRegistry;
+    use acacia_ecs::hierarchy::{Children, Parent};
+    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+    use acacia_ecs::World;
+
+    fn setup_world() -> World {
+        let mut world = World::new();
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<Parent>("Parent");
+        world.register_component::<Children>("Children");
+        world
+    }
+
+    /// A node UUID that collides with an entity already in the world is rejected
+    /// (the collision-with-existing-world branch, distinct from in-file dupes).
+    #[test]
+    fn world_uuid_collision_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+
+        let uuid = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
+        let existing = world.spawn();
+        world.assign_specific_id(existing, uuid);
+
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Collision Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Dup"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(result, Err(NodeError::DuplicateUuid(u)) if u == uuid));
+        // Only the pre-existing entity remains; nothing was spawned.
+        assert_eq!(world.alive_count(), 1);
+    }
+
+    /// A parent cycle (A -> B -> A) has no root, so topological sort drops nodes
+    /// and the loader reports a cyclic/unreachable hierarchy.
+    #[test]
+    fn cyclic_hierarchy_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Cycle Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "A"
+order = 0
+parent = "00000000-0000-0000-0000-000000000020"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000020"
+name = "B"
+order = 1
+parent = "00000000-0000-0000-0000-000000000010"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(result, Err(NodeError::CyclicInstance(_))));
+        assert_eq!(world.alive_count(), 0);
+    }
+
+    /// Non-finite component in a `[node.transform_2d]` position is rejected
+    /// during the typed transform parse.
+    #[test]
+    fn non_finite_2d_position_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Bad 2D Position"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Sprite"
+order = 0
+
+[node.transform_2d]
+position = [inf, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::ComponentDeserialize { message, .. }) if message.contains("position[0]")
+        ));
+        assert_eq!(world.alive_count(), 0);
+    }
+
+    /// A non-finite `[node.transform_2d]` rotation scalar is rejected.
+    #[test]
+    fn non_finite_2d_rotation_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Bad 2D Rotation"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Sprite"
+order = 0
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = nan
+scale = [1.0, 1.0]
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::ComponentDeserialize { message, .. })
+                if message.contains("rotation must be finite")
+        ));
+        assert_eq!(world.alive_count(), 0);
+    }
+
+    /// `.` and `..` are reserved node names.
+    #[test]
+    fn name_dot_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Dot Name Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "."
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::ComponentDeserialize { component, message })
+                if component == "Name" && message.contains("cannot be")
+        ));
+        assert_eq!(world.alive_count(), 0);
+    }
+
+    /// A control character in a node name is rejected.
+    #[test]
+    fn name_control_char_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        // The TOML basic string decodes "\n" to a literal newline (control char).
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Control Char Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Bad\nName"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::ComponentDeserialize { component, message })
+                if component == "Name" && message.contains("control character")
+        ));
+        assert_eq!(world.alive_count(), 0);
+    }
+
+    /// A node name longer than 256 bytes is rejected.
+    #[test]
+    fn name_too_long_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        let long_name = "a".repeat(257);
+        let toml_str = format!(
+            r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Long Name Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "{long_name}"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#
+        );
+
+        let result = load_node(&mut world, &registry, &toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::ComponentDeserialize { component, message })
+                if component == "Name" && message.contains("256")
+        ));
+        assert_eq!(world.alive_count(), 0);
+    }
+
+    /// A node file with two roots is rejected by `load_node`'s root-count guard
+    /// (the existing multi-root test only covers `instantiate_node_asset`).
+    #[test]
+    fn load_node_multiple_roots_rejected() {
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Two Roots Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "RootA"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000020"
+name = "RootB"
+order = 1
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
+        assert_eq!(world.alive_count(), 0);
+    }
+}
