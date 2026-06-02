@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle};
 use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiDrawList, UiGpuBuffers};
@@ -196,6 +196,18 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut loaded_app = App::new();
     loaded_app.add_plugin(NodePlugin);
     loaded_app.add_plugin(UiPlugin);
+    let loaded_doc = loaded_app
+        .world
+        .get_resource::<AssetServer>()
+        .expect("AssetServer should be registered")
+        .load_from_bytes::<UIDocument>(
+            document,
+            b"<html><body><div id=\"loaded\">hi</div></body></html>",
+        );
+    assert!(
+        loaded_doc.get().is_some(),
+        "test document should be loaded before node load"
+    );
     let loaded_registry = loaded_app
         .world
         .remove_resource::<NodeComponentRegistry>()
@@ -209,6 +221,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .get_component::<UICanvas>(loaded)
         .expect("ui canvas should load");
     assert_eq!(canvas.document.id(), document);
+    assert!(
+        canvas.document.get().is_some(),
+        "serialized UICanvas document handle should use the AssetServer handle"
+    );
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.sort_order, 12);
     assert_eq!(canvas.target_camera, None);
