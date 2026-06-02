@@ -467,6 +467,13 @@ fn canonical_tileset_handle(
     server: Option<&AssetServer>,
     handle: &Handle<Tileset>,
 ) -> Handle<Tileset> {
+    // A handle that already carries loaded data (baked into a node file, or set
+    // up directly in tests) is authoritative — use it as-is. Only a bare runtime
+    // handle, whose payload lives in the server's canonical table, needs to be
+    // resolved through the AssetServer. Mirrors the atlas resolver above.
+    if handle.get().is_some() {
+        return handle.clone();
+    }
     match server {
         Some(server) => server
             .get_handle::<Tileset>(handle.id())
