@@ -1680,6 +1680,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_material_set_emissive(ulong id_lo, ulong id_hi, float r, float g, float b);
 
+    /// <summary>Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_mesh_create_primitive(byte kind, uint param0, uint param1, IntPtr asset_id_ptr);
+
     /// <summary>Read the MeshRenderer3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_mesh_renderer_get(Entity entity, IntPtr @out);

@@ -23,6 +23,7 @@ pub mod light;
 pub mod light2d;
 pub mod line_renderer;
 pub mod material;
+pub mod mesh;
 pub mod mesh_renderer;
 pub mod navigation;
 pub mod navigation_builder;

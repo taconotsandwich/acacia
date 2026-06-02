@@ -1,0 +1,10 @@
+[[functions]]
+name = "acacia_mesh_create_primitive"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u8" },
+    { name = "param0", type = "u32" },
+    { name = "param1", type = "u32" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks)."

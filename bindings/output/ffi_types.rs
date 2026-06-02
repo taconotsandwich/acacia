@@ -531,6 +531,27 @@ pub struct FfiOffMeshLinkDataFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshBakeSettingsFfi {
+    pub cell_size: f32,
+    pub cell_height: f32,
+    pub min_region_area: u32,
+    pub merge_region_area: u32,
+    pub max_edge_length: f32,
+    pub max_simplification_error: f32,
+    pub max_verts_per_poly: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+    pub detail_sample_distance: f32,
+    pub detail_sample_max_error: f32,
+    pub two_sided_surfaces: u8,
+    pub _pad3: u8,
+    pub _pad4: u8,
+    pub _pad5: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshStatsFfi {
     pub estimated_bytes: u64,
     pub vertex_count: u32,
