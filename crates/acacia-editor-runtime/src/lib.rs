@@ -33,12 +33,14 @@ use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
 use acacia_app::{App, ConsolePlugin, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
 use acacia_core::Entity;
+use acacia_ecs::{DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTypeMap};
 use acacia_editor::play::{PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeFile, NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
+use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
 use uuid::Uuid;
@@ -272,6 +274,72 @@ impl PlayModeBackend for RuntimePlayBackend {
         .map_err(|err| PlayError::backend(format!("world snapshot failed: {err}")))
     }
 
+    fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        if session.scripting.is_none() {
+            return Err(PlayError::backend(
+                "no managed scripts are running in this play session",
+            ));
+        }
+        // Copy the entity list first so the mutable world borrow below does not
+        // conflict with reading `session.entities`.
+        let entities = session.entities.clone();
+        let world = &mut session.app.world;
+
+        // Resolve the script's type id and the target field's encoding metadata
+        // from the loaded field map (keyed by the script class name).
+        let (type_id, entry) = {
+            let field_map = world.get_resource::<FieldMapResource>().ok_or_else(|| {
+                PlayError::backend("script field map is not loaded; was the project built?")
+            })?;
+            let blob = field_map
+                .get_by_name(script)
+                .ok_or_else(|| PlayError::backend(format!("unknown script type '{script}'")))?;
+            let entry = blob
+                .dynamic_fields
+                .iter()
+                .find(|dynamic| dynamic.name == field)
+                .cloned()
+                .ok_or_else(|| {
+                    PlayError::backend(format!(
+                        "script '{script}' has no string field '{field}' to receive a command"
+                    ))
+                })?;
+            (blob.type_id, entry)
+        };
+
+        // Encode the command into the managed dynamic-field binary format (the
+        // same path scene-load hydration uses), so the next step's sync-from-ECS
+        // delivers it to the running C# instance verbatim.
+        let bytes = dynamic_toml_to_binary(&toml::Value::String(value.to_owned()), &entry)
+            .ok_or_else(|| PlayError::backend("failed to encode command value"))?;
+
+        // Find the live entity carrying this script.
+        let component_id = world
+            .get_resource::<ScriptTypeMap>()
+            .and_then(|map| map.component_id(ScriptTypeId(type_id)))
+            .ok_or_else(|| PlayError::backend("script type is not registered in the world"))?;
+        let target = entities
+            .into_iter()
+            .find(|&entity| world.has_component_by_id(entity, component_id))
+            .ok_or_else(|| {
+                PlayError::backend(format!("no live entity is running script '{script}'"))
+            })?;
+
+        // Write the field. Attached scripts with dynamic fields already carry a
+        // DynamicScriptFields component (created during hydration); guard the
+        // empty case anyway so we never clobber existing dynamic fields.
+        if world.get_component::<DynamicScriptFields>(target).is_none() {
+            world.add_component(target, DynamicScriptFields::default());
+        }
+        world
+            .get_component_mut::<DynamicScriptFields>(target)
+            .expect("DynamicScriptFields present after ensure")
+            .set(type_id, field.to_owned(), DynamicFieldValue::binary(bytes));
+
+        Ok(())
+    }
+
     fn is_active(&self) -> bool {
         self.session.is_some()
     }
@@ -445,6 +513,15 @@ mod tests {
         // The freshly loaded world reads back at the authored height.
         let readback = backend.snapshot().unwrap();
         assert!((body_y(&readback) - 10.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn send_command_without_session_errors() {
+        let mut backend = RuntimePlayBackend::new();
+        let err = backend
+            .send_command("ChessGame", "Command", "e2e4")
+            .unwrap_err();
+        assert!(matches!(err, PlayError::NotActive));
     }
 
     #[test]

@@ -34,6 +34,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.StepFrame",
     "Acacia.Editor.EditorApplication.ExitPlayMode",
     "Acacia.Editor.EditorApplication.PlayStateSnapshot",
+    "Acacia.Editor.EditorApplication.SendCommand",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
@@ -450,6 +451,58 @@ impl EditorHost {
         }
     }
 
+    /// Inject a string command into a live play session's script field — the
+    /// headless "input" path for command-driven games. Forwards `script`,
+    /// `field` (default `"Command"`), and `value` to the runtime backend, which
+    /// writes the field so the running script reads it on the next `StepFrame`.
+    fn send_command_to_backend(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let Some(backend) = self.play_backend.as_mut() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No play backend is installed.",
+            );
+        };
+        let Some(script) = request
+            .arguments
+            .get("script")
+            .and_then(EditorHostValue::as_str)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "SendCommand requires a 'script' string argument (the script class name).",
+            );
+        };
+        let field = request
+            .arguments
+            .get("field")
+            .and_then(EditorHostValue::as_str)
+            .unwrap_or("Command");
+        let Some(value) = request
+            .arguments
+            .get("value")
+            .and_then(EditorHostValue::as_str)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "SendCommand requires a 'value' string argument.",
+            );
+        };
+        match backend.send_command(script, field, value) {
+            Ok(()) => command_response(
+                EditorCommandResult::succeeded(
+                    format!("Sent command to {script}.{field}."),
+                    "editor",
+                    vec![crate::service::EditorRefreshHint::Console],
+                ),
+                None,
+            ),
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Send command failed: {err}"),
+            ),
+        }
+    }
+
     /// Install the built-in component manifest. Applies it to the current
     /// service immediately and retains it so it survives a project open/create
     /// (both of which replace the service with a freshly opened one).
@@ -574,6 +627,7 @@ impl EditorHost {
                 }
             }
             "Acacia.Editor.EditorApplication.PlayStateSnapshot" => self.play_state_snapshot(),
+            "Acacia.Editor.EditorApplication.SendCommand" => self.send_command_to_backend(&request),
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
             | "Acacia.Editor.Scene.SceneDocument.Save" => {
@@ -3850,6 +3904,33 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             Vec::new(),
             "object: serialized NodeFile { node_file, node: [..] }",
             vec!["Errors when no runtime backend is installed or no play session is active."],
+        ),
+        "Acacia.Editor.EditorApplication.SendCommand" => route_descriptor(
+            route,
+            "command",
+            "Inject a string command into a live play session by writing a running script's public string field. The headless 'input' channel for command-driven games (e.g. feeding a chess move): the script reads the value on the next StepFrame. Requires a runtime backend and an active scripted play session.",
+            vec![
+                route_arg(
+                    "script",
+                    "string",
+                    true,
+                    "Script class name as it appears in the scene 'scripts' table (e.g. \"ChessGame\").",
+                ),
+                route_arg(
+                    "field",
+                    "string",
+                    false,
+                    "Public string field on the script to write (default \"Command\").",
+                ),
+                route_arg(
+                    "value",
+                    "string",
+                    true,
+                    "The command value delivered to the script (e.g. a UCI move \"e2e4\").",
+                ),
+            ],
+            "command result",
+            vec!["Errors when no backend/active session, or the script/field is unknown."],
         ),
         "Acacia.Editor.EditorApplication.SaveCurrentScene"
         | "Acacia.Editor.EditorApplication.SaveAll"

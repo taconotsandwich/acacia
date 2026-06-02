@@ -97,6 +97,24 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// read component values the simulation produced. Errors if not active.
     fn snapshot(&self) -> Result<NodeFile, PlayError>;
 
+    /// Deliver `value` into a live script's public string `field` so the running
+    /// script reads it on the next [`step`](Self::step). This is the headless
+    /// "input" channel for turn-based / command-driven games (e.g. feeding a
+    /// chess move): there is no keyboard, so an agent injects commands instead.
+    ///
+    /// `script` is the script class name as it appears in the scene `scripts`
+    /// table; `field` is a public `string` field on that script. Errors if not
+    /// active, if the script/field is unknown, or if the backend cannot inject.
+    ///
+    /// The default implementation reports that injection is unsupported, so
+    /// backends that only observe (and test doubles) need not implement it.
+    fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
+        let _ = (script, field, value);
+        Err(PlayError::backend(
+            "this play backend does not support command injection",
+        ))
+    }
+
     /// Whether a play session is currently active.
     fn is_active(&self) -> bool;
 }
