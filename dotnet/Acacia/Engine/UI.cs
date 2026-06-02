@@ -10,6 +10,8 @@ namespace Acacia.Engine;
 /// </summary>
 public static class UI
 {
+    private static readonly Queue<UIEvent> s_pendingEvents = new();
+
     /// <summary>
     /// Query the UICanvas on the current script's entity for an element matching
     /// the CSS-like selector. Returns null if the canvas or element is not found.
@@ -64,6 +66,25 @@ public static class UI
         if (buffer.Length == 0)
             return 0;
 
+        int count = 0;
+        while (count < buffer.Length && s_pendingEvents.Count > 0)
+        {
+            buffer[count] = s_pendingEvents.Dequeue();
+            count++;
+        }
+
+        if (count == buffer.Length)
+            return count;
+
+        count += ReadNativeEvents(buffer[count..]);
+        return count;
+    }
+
+    private static int ReadNativeEvents(Span<UIEvent> buffer)
+    {
+        if (buffer.Length == 0)
+            return 0;
+
         Span<FfiUiEvent> nativeEvents = buffer.Length <= 128
             ? stackalloc FfiUiEvent[buffer.Length]
             : new FfiUiEvent[buffer.Length];
@@ -110,9 +131,12 @@ public static class UI
 
         while (true)
         {
-            int count = ReadEvents(buffer);
+            int count = ReadNativeEvents(buffer);
             for (int i = 0; i < count; i++)
+            {
                 Events.Send(buffer[i]);
+                s_pendingEvents.Enqueue(buffer[i]);
+            }
 
             if (count < ChunkSize)
                 return;
