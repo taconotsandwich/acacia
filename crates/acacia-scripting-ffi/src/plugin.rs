@@ -1,7 +1,15 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
+use acacia_core::Entity;
 use acacia_ecs::tags::LayerNames;
-use acacia_ecs::Phase;
+use acacia_ecs::{GlobalTransform2D, LocalTransform2D, Phase, World};
+use acacia_scripting_core::ffi::camera_2d::{
+    install_camera2d_projection_adapters, Camera2DProjectionError,
+};
+use acacia_scripting_core::types::FfiVec2;
+use acacia_scripting_core::StatusCode;
+use acacia_sprite::{Camera2D, PixelsPerUnit, ScreenSize};
+use glam::Vec2;
 
 use crate::systems::{script_fixed_update, script_late_update, script_swap_events, script_update};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
@@ -21,6 +29,8 @@ pub struct ScriptingPlugin;
 
 impl Plugin for ScriptingPlugin {
     fn build(&self, app: &mut App) {
+        install_camera2d_projection_adapters(camera2d_screen_to_world, camera2d_world_to_screen);
+
         app.add_resource(ScriptDispatcher::new());
         if app.world.get_resource::<TimeResource>().is_none() {
             app.add_resource(TimeResource::default());
@@ -80,6 +90,75 @@ impl Plugin for ScriptingPlugin {
             }
         });
     }
+}
+
+fn camera2d_context(
+    world: &World,
+    entity: Entity,
+) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), Camera2DProjectionError> {
+    let camera = world
+        .get_component::<Camera2D>(entity)
+        .copied()
+        .ok_or_else(|| {
+            Camera2DProjectionError::new(StatusCode::ComponentNotFound, "entity has no Camera2D")
+        })?;
+    let position = world
+        .get_component::<GlobalTransform2D>(entity)
+        .map(|transform| transform.position)
+        .or_else(|| {
+            world
+                .get_component::<LocalTransform2D>(entity)
+                .map(|transform| transform.position)
+        })
+        .unwrap_or(Vec2::ZERO);
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .copied()
+        .unwrap_or_default();
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .copied()
+        .unwrap_or_default();
+
+    Ok((camera, position, screen, ppu))
+}
+
+fn camera2d_screen_to_world(
+    world: &World,
+    entity: Entity,
+    screen_point: FfiVec2,
+) -> Result<FfiVec2, Camera2DProjectionError> {
+    let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
+    let result = acacia_sprite::screen_to_world(
+        &camera,
+        position,
+        Vec2::new(screen_point.x, screen_point.y),
+        &screen,
+        &ppu,
+    );
+    Ok(FfiVec2 {
+        x: result.x,
+        y: result.y,
+    })
+}
+
+fn camera2d_world_to_screen(
+    world: &World,
+    entity: Entity,
+    world_point: FfiVec2,
+) -> Result<FfiVec2, Camera2DProjectionError> {
+    let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
+    let result = acacia_sprite::world_to_screen(
+        &camera,
+        position,
+        Vec2::new(world_point.x, world_point.y),
+        &screen,
+        &ppu,
+    );
+    Ok(FfiVec2 {
+        x: result.x,
+        y: result.y,
+    })
 }
 
 #[cfg(test)]

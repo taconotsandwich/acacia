@@ -1,20 +1,15 @@
 //! FFI for `Camera2D`.
 //!
-//! **Foundation status**: these FFI entry points exist so the C# bindgen
-//! produces a complete `NativeMethods.g.cs` (avoiding `EntryPointNotFoundException`
-//! at runtime when a script calls them). They currently route the calls
-//! through layout-compatible reads/writes against the registered "Camera2D"
-//! component, looked up by name. The `2d/sprite` branch will replace the
-//! body of these functions with direct `acacia_sprite::Camera2D` usage and
-//! resource-driven screen-to-world conversion.
-//!
-//! Restriction (foundation only): the screen<->world conversion functions
-//! return `Unsupported` until the sprite branch wires `ScreenSize` and
-//! `PixelsPerUnit` resources in (they need an `acacia-sprite` dep we cannot
-//! take here without creating a cycle via `acacia-animation -> acacia-node ->
-//! acacia-scripting-core`).
+//! The component get/set bridge lives in `acacia-scripting-core` because core
+//! can operate through layout-compatible reads/writes against the registered
+//! "Camera2D" component. Screen/world projection needs `acacia-sprite`
+//! resources, so the domain FFI crate installs projection adapters at plugin
+//! build time. This keeps the public C ABI stable without adding an
+//! `acacia-sprite` dependency cycle to core.
 
-use acacia_core::ComponentTypeId;
+use std::sync::OnceLock;
+
+use acacia_core::{ComponentTypeId, Entity};
 
 use crate::error_buffer::set_last_error;
 use crate::ffi::world_ptr::with_world;
@@ -30,6 +25,32 @@ struct Camera2DLayout {
     zoom: f32,
     background_color: [f32; 4],
     priority: i32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Camera2DProjectionError {
+    pub status: StatusCode,
+    pub message: &'static str,
+}
+
+impl Camera2DProjectionError {
+    pub fn new(status: StatusCode, message: &'static str) -> Self {
+        Self { status, message }
+    }
+}
+
+pub type Camera2DProjectionFn =
+    fn(&acacia_ecs::World, Entity, FfiVec2) -> Result<FfiVec2, Camera2DProjectionError>;
+
+static CAMERA2D_SCREEN_TO_WORLD: OnceLock<Camera2DProjectionFn> = OnceLock::new();
+static CAMERA2D_WORLD_TO_SCREEN: OnceLock<Camera2DProjectionFn> = OnceLock::new();
+
+pub fn install_camera2d_projection_adapters(
+    screen_to_world: Camera2DProjectionFn,
+    world_to_screen: Camera2DProjectionFn,
+) {
+    let _ = CAMERA2D_SCREEN_TO_WORLD.set(screen_to_world);
+    let _ = CAMERA2D_WORLD_TO_SCREEN.set(world_to_screen);
 }
 
 fn ffi_from_layout(l: Camera2DLayout) -> FfiCamera2D {
@@ -273,40 +294,88 @@ pub unsafe extern "C" fn acacia_camera2d_set(
     }
 }
 
+fn project_camera2d_point(
+    entity: FfiEntity,
+    input: *const FfiVec2,
+    out: *mut FfiVec2,
+    adapter: Option<Camera2DProjectionFn>,
+    missing_adapter_message: &'static str,
+) -> StatusCode {
+    if input.is_null() || out.is_null() {
+        set_last_error("null pointer passed to Camera2D projection");
+        return StatusCode::InvalidArgument;
+    }
+    let Some(project) = adapter else {
+        set_last_error(missing_adapter_message);
+        return StatusCode::InternalError;
+    };
+    let point = unsafe { *input };
+
+    match with_world(|world| {
+        let e = Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match project(world, e, point) {
+            Ok(result) => {
+                unsafe {
+                    *out = result;
+                }
+                StatusCode::Ok
+            }
+            Err(err) => {
+                set_last_error(err.message);
+                err.status
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 /// Convert a screen-space pixel point into world-space.
-///
-/// Foundation-only: returns `Unsupported`. The `2d/sprite` branch implements
-/// the math, depending on `ScreenSize` and `PixelsPerUnit` resources from
-/// `acacia-sprite` which this crate cannot import without a dependency cycle.
 ///
 /// # Safety
 ///
 /// `screen_point` and `out` must be valid non-null pointers.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_camera2d_screen_to_world(
-    _entity: FfiEntity,
-    _screen_point: *const FfiVec2,
-    _out: *mut FfiVec2,
+    entity: FfiEntity,
+    screen_point: *const FfiVec2,
+    out: *mut FfiVec2,
 ) -> StatusCode {
-    set_last_error("Camera2D.ScreenToWorld is unimplemented in 2d/foundation; ships in 2d/sprite");
-    StatusCode::InternalError
+    project_camera2d_point(
+        entity,
+        screen_point,
+        out,
+        CAMERA2D_SCREEN_TO_WORLD.get().copied(),
+        "Camera2D.ScreenToWorld adapter is not installed (add SpritePlugin)",
+    )
 }
 
 /// Convert a world-space point into screen-space pixels.
-///
-/// Foundation-only: returns `Unsupported`. See `acacia_camera2d_screen_to_world`.
 ///
 /// # Safety
 ///
 /// `world_point` and `out` must be valid non-null pointers.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_camera2d_world_to_screen(
-    _entity: FfiEntity,
-    _world_point: *const FfiVec2,
-    _out: *mut FfiVec2,
+    entity: FfiEntity,
+    world_point: *const FfiVec2,
+    out: *mut FfiVec2,
 ) -> StatusCode {
-    set_last_error("Camera2D.WorldToScreen is unimplemented in 2d/foundation; ships in 2d/sprite");
-    StatusCode::InternalError
+    project_camera2d_point(
+        entity,
+        world_point,
+        out,
+        CAMERA2D_WORLD_TO_SCREEN.get().copied(),
+        "Camera2D.WorldToScreen adapter is not installed (add SpritePlugin)",
+    )
 }
 
 #[cfg(test)]

@@ -98,4 +98,42 @@ public sealed partial class Camera2D : Component2D
             }
         }
     }
+
+    /// <summary>Project a world-space point to screen coordinates in pixels, origin top-left.</summary>
+    public Vector2 WorldToScreenPoint(Vector2 worldPoint)
+    {
+        unsafe
+        {
+            var nativeWorldPoint = new Vec2 { X = worldPoint.X, Y = worldPoint.Y };
+            Vec2 result;
+            var status = NativeMethods.acacia_camera2d_world_to_screen(
+                Entity.Inner,
+                (nint)(&nativeWorldPoint),
+                (nint)(&result));
+            ThrowIfFailed(status, "failed to project Camera2D world point");
+            return new Vector2(result.X, result.Y);
+        }
+    }
+
+    /// <summary>Unproject a screen-space pixel point, origin top-left, into world space.</summary>
+    public Vector2 ScreenToWorldPoint(Vector2 screenPoint)
+    {
+        unsafe
+        {
+            var nativeScreenPoint = new Vec2 { X = screenPoint.X, Y = screenPoint.Y };
+            Vec2 result;
+            var status = NativeMethods.acacia_camera2d_screen_to_world(
+                Entity.Inner,
+                (nint)(&nativeScreenPoint),
+                (nint)(&result));
+            ThrowIfFailed(status, "failed to unproject Camera2D screen point");
+            return new Vector2(result.X, result.Y);
+        }
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
 }
