@@ -809,7 +809,19 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             CoreCommand::SetTransform { entity, transform } => {
                 if world.is_alive(entity) {
                     let lt: acacia_ecs::transform3d::LocalTransform3D = transform.into();
-                    world.add_component(entity, lt);
+                    // Mutate in place when the component already exists so the
+                    // change marks the transform dirty (same path as SetPosition).
+                    // Replacing via add_component on an existing component sets
+                    // neither added_bits nor dirty_bits, so PreRender transform
+                    // propagation skips it and the new rotation never reaches the
+                    // GlobalTransform3D that frustum culling reads.
+                    if let Some(existing) =
+                        world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
+                    {
+                        *existing = lt;
+                    } else {
+                        world.add_component(entity, lt);
+                    }
                 }
             }
             CoreCommand::SetPosition { entity, position } => {
