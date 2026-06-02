@@ -35,6 +35,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.ExitPlayMode",
     "Acacia.Editor.EditorApplication.PlayStateSnapshot",
     "Acacia.Editor.EditorApplication.SendCommand",
+    "Acacia.Editor.EditorApplication.RenderFrame",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
@@ -503,6 +504,62 @@ impl EditorHost {
         }
     }
 
+    /// Render the current scene to an image file (a headless "screenshot") so an
+    /// agent can see what it is building. Forwards the current scene + an output
+    /// path and size to the runtime backend, which renders offscreen and writes
+    /// the PNG. Returns the path plus a cheap content summary.
+    fn render_frame_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        if self.play_backend.is_none() {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No play backend is installed.",
+            );
+        }
+        let Some(path) = request
+            .arguments
+            .get("path")
+            .or_else(|| request.arguments.get("output"))
+            .and_then(EditorHostValue::as_str)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "RenderFrame requires a 'path' string argument (the output image file).",
+            );
+        };
+        let width = request
+            .arguments
+            .get("width")
+            .and_then(EditorHostValue::as_u64)
+            .unwrap_or(640)
+            .clamp(1, 8192) as u32;
+        let height = request
+            .arguments
+            .get("height")
+            .and_then(EditorHostValue::as_u64)
+            .unwrap_or(360)
+            .clamp(1, 8192) as u32;
+
+        let node_file = match self.service.to_node_file() {
+            Ok(node_file) => node_file,
+            Err(err) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Failed to serialize scene for render: {err}"),
+                )
+            }
+        };
+        let project_root = PathBuf::from(self.service.project_path());
+        let output = PathBuf::from(path);
+        let backend = self.play_backend.as_mut().expect("backend present");
+        match backend.render_frame(&node_file, &project_root, width, height, &output) {
+            Ok(frame) => EditorHostResponse::success(Some(render_frame_value(&frame))),
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Render failed: {err}"),
+            ),
+        }
+    }
+
     /// Install the built-in component manifest. Applies it to the current
     /// service immediately and retains it so it survives a project open/create
     /// (both of which replace the service with a freshly opened one).
@@ -628,6 +685,7 @@ impl EditorHost {
             }
             "Acacia.Editor.EditorApplication.PlayStateSnapshot" => self.play_state_snapshot(),
             "Acacia.Editor.EditorApplication.SendCommand" => self.send_command_to_backend(&request),
+            "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
             | "Acacia.Editor.Scene.SceneDocument.Save" => {
@@ -3932,6 +3990,33 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when no backend/active session, or the script/field is unknown."],
         ),
+        "Acacia.Editor.EditorApplication.RenderFrame" => route_descriptor(
+            route,
+            "command",
+            "Render the current scene to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the scene's camera drives the view and clear color.",
+            vec![
+                route_arg(
+                    "path",
+                    "string",
+                    true,
+                    "Output image file to write (PNG, by extension).",
+                ),
+                route_arg(
+                    "width",
+                    "u64",
+                    false,
+                    "Image width in pixels (default 640).",
+                ),
+                route_arg(
+                    "height",
+                    "u64",
+                    false,
+                    "Image height in pixels (default 360).",
+                ),
+            ],
+            "object: { path, width, height, nonBlank, meanLuma }",
+            vec!["Errors when no runtime backend is installed or no GPU adapter is available."],
+        ),
         "Acacia.Editor.EditorApplication.SaveCurrentScene"
         | "Acacia.Editor.EditorApplication.SaveAll"
         | "Acacia.Editor.Scene.SceneDocument.Save" => route_descriptor(
@@ -4897,6 +4982,16 @@ fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) ->
             .map(|(key, value)| (key.to_string(), value))
             .collect(),
     )
+}
+
+fn render_frame_value(frame: &crate::play::RenderedFrame) -> EditorHostValue {
+    object([
+        ("path", frame.path.display().to_string().into()),
+        ("width", (frame.width as u64).into()),
+        ("height", (frame.height as u64).into()),
+        ("nonBlank", frame.non_blank.into()),
+        ("meanLuma", EditorHostValue::F64(frame.mean_luma as f64)),
+    ])
 }
 
 fn response_json(response: EditorHostResponse) -> String {

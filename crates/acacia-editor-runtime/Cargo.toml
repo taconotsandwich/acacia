@@ -14,10 +14,17 @@ acacia-app = { path = "../acacia-app", features = ["console"] }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-material = { path = "../acacia-material" }
+acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
+acacia-render = { path = "../acacia-render" }
 acacia-runtime = { path = "../acacia-runtime" }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
+glam = { workspace = true }
+image = { workspace = true }
 toml.workspace = true
 uuid = { workspace = true }

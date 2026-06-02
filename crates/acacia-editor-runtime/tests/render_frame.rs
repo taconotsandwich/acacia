@@ -1,0 +1,140 @@
+//! Headless offscreen rendering: render a scene to an image and read back a
+//! cheap content summary. Proves the editor can hand an agent a rendered frame
+//! without a window. Requires a GPU adapter, so it is `#[ignore]`d (CI without a
+//! device skips gracefully):
+//!
+//! ```text
+//! cargo test -p acacia-editor-runtime --test render_frame -- --ignored
+//! ```
+
+use std::path::Path;
+
+use acacia_editor::play::PlayModeBackend;
+use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_node::NodeFile;
+
+const CAMERA_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000aa"
+name = "RenderTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000c1"
+name = "Camera"
+order = 0
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.05
+ClearColorG = 0.55
+ClearColorB = 0.65
+ClearColorA = 1.0
+"#;
+
+// A camera looking down -Z at a box at the origin. The box references a mesh and
+// material that do not exist on disk; `render_frame` stands in a placeholder
+// cube, so this exercises geometry rendering through the route.
+const CUBE_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ab"
+name = "CubeTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d0"
+name = "Scene"
+order = 0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d1"
+name = "Camera"
+order = 0
+parent = "00000000-0000-0000-0000-0000000000d0"
+
+[node.transform_3d]
+position = [0.0, 0.0, 3.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.04
+ClearColorG = 0.04
+ClearColorB = 0.08
+ClearColorA = 1.0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d2"
+name = "Box"
+order = 1
+parent = "00000000-0000-0000-0000-0000000000d0"
+
+[node.components.MeshFilter3D]
+Mesh = "00000000-0000-0000-0000-0000000000f0"
+
+[node.components.MeshRenderer3D]
+Material = "00000000-0000-0000-0000-0000000000f1"
+Enabled = true
+"#;
+
+fn skip_if_no_gpu(err: &acacia_editor::play::PlayError) -> bool {
+    let msg = err.to_string();
+    if msg.contains("no GPU adapter") {
+        eprintln!("skip: {msg}");
+        return true;
+    }
+    false
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_camera_clear_to_image() {
+    let scene: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse scene");
+    let mut backend = RuntimePlayBackend::new();
+    let out = std::env::temp_dir().join("acacia-render-test-camera.png");
+    let _ = std::fs::remove_file(&out);
+
+    let frame = match backend.render_frame(&scene, Path::new("."), 320, 180, &out) {
+        Ok(frame) => frame,
+        Err(err) if skip_if_no_gpu(&err) => return,
+        Err(err) => panic!("render failed: {err}"),
+    };
+
+    eprintln!(
+        "camera clear -> nonBlank={} meanLuma={:.4} ({}x{})",
+        frame.non_blank, frame.mean_luma, frame.width, frame.height
+    );
+    assert!(out.is_file(), "image file should be written");
+    assert_eq!((frame.width, frame.height), (320, 180));
+    assert!(
+        frame.mean_luma > 0.05,
+        "expected a non-black clear color, got mean luma {}",
+        frame.mean_luma
+    );
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_cube_geometry_to_image() {
+    let scene: NodeFile = toml::from_str(CUBE_SCENE).expect("parse scene");
+    let mut backend = RuntimePlayBackend::new();
+    let out = std::env::temp_dir().join("acacia-render-test-cube.png");
+    let _ = std::fs::remove_file(&out);
+
+    let frame = match backend.render_frame(&scene, Path::new("."), 320, 320, &out) {
+        Ok(frame) => frame,
+        Err(err) if skip_if_no_gpu(&err) => return,
+        Err(err) => panic!("render failed: {err}"),
+    };
+
+    eprintln!(
+        "cube -> nonBlank={} meanLuma={:.4} (image at {})",
+        frame.non_blank,
+        frame.mean_luma,
+        out.display()
+    );
+    assert!(out.is_file(), "image file should be written");
+    // A lit cube on a dark background is not a flat color: some pixels differ
+    // from the clear, proving geometry actually rasterized.
+    assert!(
+        frame.non_blank,
+        "expected the placeholder cube to render visible geometry (non-uniform frame)"
+    );
+}

@@ -1,10 +1,12 @@
 //! Live-engine play backend for the headless editor.
 //!
 //! Implements [`acacia_editor::play::PlayModeBackend`] by owning a windowless
-//! [`acacia_app::App`] with simulation plugins (no window, no render). Loading a
-//! scene, ticking frames, and reading state back all run against a real ECS
-//! world, so an agent driving the editor host can verify that edits actually
-//! behave at runtime — not just that they were recorded.
+//! [`acacia_app::App`]. Loading a scene, ticking frames, and reading state back
+//! all run against a real ECS world, so an agent driving the editor host can
+//! verify that edits actually behave at runtime — not just that they were
+//! recorded. It can additionally render a scene to an image offscreen
+//! ([`render_frame`](PlayModeBackend::render_frame)) — a headless "screenshot",
+//! no window required — so an agent can *see* what it is building.
 //!
 //! ## Two tiers
 //!
@@ -32,14 +34,25 @@ use acacia_api_desc::DescriptorId;
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
 use acacia_app::{App, ConsolePlugin, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
-use acacia_core::Entity;
-use acacia_ecs::{DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTypeMap};
-use acacia_editor::play::{PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult};
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{
+    DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, ScriptTypeId, ScriptTypeMap,
+};
+use acacia_editor::play::{
+    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult, RenderedFrame,
+};
+use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
+use acacia_loader::Handle;
+use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
+use acacia_mesh::{cube_mesh, Mesh};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeFile, NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
+use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render::frame_target::FrameTargetDescriptor;
+use acacia_render::RenderGraphPlugin;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
@@ -107,6 +120,30 @@ impl RuntimePlayBackend {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin);
+        app
+    }
+
+    /// Build a windowless render-capable `App`: the node runtime plus the
+    /// offscreen render stack (render graph, GPU device + stores, unlit
+    /// pipeline). No winit/surface — frames are rendered to a texture and read
+    /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
+    /// headless screenshot of a scene.
+    fn build_render_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(NodePlugin);
+        // RenderGraph resource + Camera3D/MeshFilter/MeshRenderer descriptors +
+        // the transform-propagation system the renderer reads from.
+        app.add_plugin(RenderGraphPlugin);
+        // GpuDevice + TextureStore/BufferStore/... (no surface needed).
+        app.add_plugin(GpuPlugin);
+        // RenderPipeline + render_pipeline_system in Phase::Render.
+        app.add_plugin(UnlitPlugin);
+        // GlobalTransform3D is not auto-registered by the plugins above; the
+        // renderer reads world-space transforms from it (registration is
+        // idempotent if a plugin already did it).
+        app.world
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
         app
     }
 
@@ -340,9 +377,178 @@ impl PlayModeBackend for RuntimePlayBackend {
         Ok(())
     }
 
+    fn render_frame(
+        &mut self,
+        scene: &NodeFile,
+        _project_root: &Path,
+        width: u32,
+        height: u32,
+        output: &Path,
+    ) -> Result<RenderedFrame, PlayError> {
+        let width = width.max(1);
+        let height = height.max(1);
+
+        let mut app = Self::build_render_app();
+
+        // Translate authoring components into canonical descriptor form, then
+        // load into the live world. Scripts are dropped: a screenshot renders
+        // geometry as authored, not behavior. The scene's own camera (if any)
+        // drives the view and clear color; with no camera the graph still does a
+        // default clear pass.
+        let (canonical, _logs) = {
+            let registry = app
+                .world
+                .get_resource::<NodeComponentRegistry>()
+                .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
+            canonicalize_scene(scene, registry, false)
+        };
+        load_node_file_into_world(&mut app.world, &canonical)
+            .map_err(|err| PlayError::backend(format!("scene load failed: {err}")))?;
+
+        // Editor preview: stand in a placeholder cube for any mesh that has not
+        // been imported yet, so a screenshot shows scene structure rather than an
+        // empty frame.
+        inject_placeholder_geometry(&mut app.world);
+
+        // No GPU adapter (e.g. headless CI without a device) -> cannot render.
+        if app.world.get_resource::<GpuDevice>().is_none() {
+            return Err(PlayError::backend(
+                "no GPU adapter is available for offscreen rendering",
+            ));
+        }
+
+        // Allocate an offscreen render target with COPY_SRC for readback. The
+        // descriptor borrows GpuDevice + TextureStore, so remove/reinsert them
+        // around the call (mirrors the render pipeline's own pattern).
+        let target = {
+            let gpu = app
+                .world
+                .remove_resource::<GpuDevice>()
+                .expect("GpuDevice present");
+            let mut textures = app
+                .world
+                .remove_resource::<TextureStore>()
+                .ok_or_else(|| PlayError::backend("texture store is missing"))?;
+            let target = FrameTargetDescriptor::editor_viewport(width, height)
+                .with_debug_readback()
+                .create(&gpu, &mut textures);
+            app.world.insert_resource(gpu);
+            app.world.insert_resource(textures);
+            target
+        };
+
+        // The render pipeline consumes FrameTarget as a world resource.
+        app.world.insert_resource(target.clone());
+        app.update();
+
+        let gpu = app
+            .world
+            .get_resource::<GpuDevice>()
+            .expect("GpuDevice present after render");
+        let textures = app
+            .world
+            .get_resource::<TextureStore>()
+            .expect("TextureStore present after render");
+        let texture = textures
+            .texture(target.texture)
+            .map_err(|err| PlayError::backend(format!("render target texture missing: {err}")))?;
+        let pixels = read_texture_rgba8(gpu, texture, width, height);
+
+        let (non_blank, mean_luma) = summarize_pixels(&pixels);
+
+        let image = image::RgbaImage::from_raw(width, height, pixels)
+            .ok_or_else(|| PlayError::backend("rendered pixel buffer size mismatch"))?;
+        image
+            .save(output)
+            .map_err(|err| PlayError::backend(format!("failed to write image: {err}")))?;
+
+        Ok(RenderedFrame {
+            path: output.to_path_buf(),
+            width,
+            height,
+            non_blank,
+            mean_luma,
+        })
+    }
+
     fn is_active(&self) -> bool {
         self.session.is_some()
     }
+}
+
+/// Give every [`MeshRenderer`] whose mesh asset is not loaded a placeholder unit
+/// cube and a default material, so a headless screenshot of a scene shows box
+/// stand-ins for geometry that has not been imported yet rather than nothing.
+/// Renderers whose mesh and material already resolve are left untouched, so real
+/// game scenes render their actual assets.
+fn inject_placeholder_geometry(world: &mut acacia_ecs::World) {
+    // One shared, pre-loaded cube for every placeholder.
+    let placeholder = Handle::<Mesh>::new(AssetId::new());
+    placeholder.set_loading();
+    placeholder.set_loaded(cube_mesh());
+
+    let renderers: Vec<(Entity, MaterialId)> = world
+        .iter_all_instances::<MeshRenderer>()
+        .iter()
+        .map(|(entity, renderer)| (*entity, renderer.material))
+        .collect();
+
+    for (entity, material) in renderers {
+        let needs_mesh = world
+            .get_component::<MeshFilter>(entity)
+            .map(|filter| filter.mesh.get().is_none())
+            .unwrap_or(true);
+        if needs_mesh {
+            world.add_component(
+                entity,
+                MeshFilter {
+                    mesh: placeholder.clone(),
+                    lod_meshes: Vec::new(),
+                },
+            );
+        }
+
+        let has_material = world
+            .get_resource::<MaterialStore>()
+            .is_some_and(|store| store.contains(material));
+        if !has_material {
+            if let Some(store) = world.get_resource_mut::<MaterialStore>() {
+                store.insert(
+                    material,
+                    UnlitMaterial {
+                        base_color: [0.85, 0.45, 0.25, 1.0],
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// Cheap content summary of a tightly packed RGBA8 buffer: whether any pixel
+/// differs from the first (so the frame is more than a flat clear color) and the
+/// mean luminance in `0.0..=1.0`.
+fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
+    if pixels.len() < 4 {
+        return (false, 0.0);
+    }
+    let first = &pixels[0..3];
+    let mut non_blank = false;
+    let mut luma_sum = 0.0f64;
+    let mut count = 0u64;
+    for px in pixels.chunks_exact(4) {
+        if &px[0..3] != first {
+            non_blank = true;
+        }
+        luma_sum += 0.2126 * px[0] as f64 + 0.7152 * px[1] as f64 + 0.0722 * px[2] as f64;
+        count += 1;
+    }
+    let mean = if count > 0 {
+        (luma_sum / count as f64) / 255.0
+    } else {
+        0.0
+    };
+    (non_blank, mean as f32)
 }
 
 /// Rewrite an authoring [`NodeFile`] so its component tables are keyed by

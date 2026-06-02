@@ -58,6 +58,21 @@ pub struct PlayStepResult {
     pub logs: Vec<PlayLog>,
 }
 
+/// Result of rendering a scene to an image file. Lets a headless agent confirm
+/// a frame was actually produced (and roughly what is in it) without a display.
+#[derive(Clone, Debug)]
+pub struct RenderedFrame {
+    /// Absolute path of the written image.
+    pub path: std::path::PathBuf,
+    pub width: u32,
+    pub height: u32,
+    /// True if the frame has visible content beyond a single flat clear color
+    /// (i.e. the rendered pixels are not all identical).
+    pub non_blank: bool,
+    /// Mean luminance in `0.0..=1.0` — a cheap "did anything light up" signal.
+    pub mean_luma: f32,
+}
+
 /// Failure modes a [`PlayModeBackend`] can report to the host.
 #[derive(Debug, thiserror::Error)]
 pub enum PlayError {
@@ -112,6 +127,26 @@ pub trait PlayModeBackend: std::fmt::Debug {
         let _ = (script, field, value);
         Err(PlayError::backend(
             "this play backend does not support command injection",
+        ))
+    }
+
+    /// Render `scene` to an image file at `output` (a headless "screenshot") so
+    /// an agent can *see* what it is building, not just read state back. Renders
+    /// offscreen — no window required. `project_root` resolves any scene assets.
+    ///
+    /// The default implementation reports that rendering is unsupported, so
+    /// non-rendering backends and test doubles need not implement it.
+    fn render_frame(
+        &mut self,
+        scene: &NodeFile,
+        project_root: &Path,
+        width: u32,
+        height: u32,
+        output: &Path,
+    ) -> Result<RenderedFrame, PlayError> {
+        let _ = (scene, project_root, width, height, output);
+        Err(PlayError::backend(
+            "this play backend does not support headless rendering",
         ))
     }
 
