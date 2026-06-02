@@ -19,7 +19,9 @@ use crate::file::{
     NodeFile, Transform2DData, Transform3DData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource};
-use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
+use crate::registry::{
+    default_descriptor_key_for_component, NodeComponentDescriptor, NodeComponentRegistry,
+};
 
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
@@ -322,6 +324,17 @@ fn deserialize_node_components(
         if let Some(descriptor) = registry.get_by_name(component_name) {
             (descriptor.deserialize_fn)(world, entity, value)?;
             continue;
+        }
+
+        if component_name
+            .parse::<acacia_api_desc::DescriptorId>()
+            .is_err()
+        {
+            let descriptor_key = default_descriptor_key_for_component(component_name);
+            if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
+                (descriptor.deserialize_fn)(world, entity, value)?;
+                continue;
+            }
         }
 
         // Stable descriptor-id path: the key must parse as a `DescriptorId`
@@ -1441,6 +1454,45 @@ scale = [1.0, 1.0, 1.0]
             Err(NodeError::ComponentDeserialize { component, .. }) if component == "not-a-uuid"
         ));
         assert_eq!(world.alive_count(), 0);
+    }
+
+    #[test]
+    fn legacy_component_alias_uses_friendly_fields() {
+        let mut registry = NodeComponentRegistry::new();
+        registry.register_with_fields::<Speed>(
+            "SpriteRenderer2D",
+            vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+        );
+
+        let mut world = World::new();
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<Speed>("Speed");
+
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Legacy Alias Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "TestNode"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.SpriteRenderer]
+value = 3.5
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str).unwrap();
+        let entity = result.all_entities[0];
+        let speed = world.get_component::<Speed>(entity).unwrap();
+        assert_eq!(speed.value, 3.5);
     }
 
     #[test]

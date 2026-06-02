@@ -174,21 +174,21 @@ pub fn try_decode_component_payload(
         return Err("component payload must be a table".to_string());
     };
 
-    let unknown_keys: Vec<&str> = table
-        .keys()
-        .filter_map(|key| (key != COMPONENT_FIELDS_FIELD).then_some(key.as_str()))
-        .collect();
-    if !unknown_keys.is_empty() {
-        return Err(format!(
-            "component payload contains unsupported keys: {}",
-            unknown_keys.join(", ")
-        ));
-    }
-
-    let fields = table
-        .get(COMPONENT_FIELDS_FIELD)
-        .ok_or_else(|| "component payload is missing a stable fields table".to_string())?
-        .clone();
+    let fields = if let Some(fields) = table.get(COMPONENT_FIELDS_FIELD) {
+        let unknown_keys: Vec<&str> = table
+            .keys()
+            .filter_map(|key| (key != COMPONENT_FIELDS_FIELD).then_some(key.as_str()))
+            .collect();
+        if !unknown_keys.is_empty() {
+            return Err(format!(
+                "component payload contains unsupported keys: {}",
+                unknown_keys.join(", ")
+            ));
+        }
+        fields.clone()
+    } else {
+        toml::Value::Table(table.clone())
+    };
 
     if fields.as_table().is_none() {
         return Err("component fields must be a table keyed by field id".to_string());
