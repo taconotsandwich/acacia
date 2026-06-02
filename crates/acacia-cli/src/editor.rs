@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    io::{BufRead, Write},
+    path::Path,
+};
 
 use acacia_editor::host::{EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use clap::Subcommand;
@@ -33,6 +37,11 @@ pub enum EditorAction {
         /// Editor API route to describe.
         api: Option<String>,
     },
+
+    /// Run a stateful session: read line-delimited JSON requests on stdin and
+    /// write one compact JSON response per request on stdout, against a single
+    /// long-lived editor host so mutations persist across requests.
+    Session,
 }
 
 pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
@@ -75,6 +84,10 @@ pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), Cl
             };
             host.dispatch(request)
         }
+        EditorAction::Session => {
+            run_session(&mut host, std::io::stdin().lock(), std::io::stdout().lock())?;
+            return Ok(());
+        }
     };
 
     let output = response_to_json(response);
@@ -84,6 +97,97 @@ pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), Cl
         return Err(CliError::Other("editor host request failed".to_string()));
     }
     Ok(())
+}
+
+/// Drive a long-lived host as a line-delimited JSON-RPC session.
+///
+/// Each non-blank input line is one request object using the same ordinary-JSON
+/// shape as the `dispatch` subcommand: `{"api": "<route>", "arguments": { .. },
+/// "command": <bool>}` (`arguments` and `command` optional). Each request is
+/// answered with one compact JSON response line in the same shape as `snapshot`
+/// / `dispatch` output (plain JSON values, not serde-tagged). A bad line yields
+/// an error response and does not end the session; the session ends on EOF.
+fn run_session(
+    host: &mut EditorHost,
+    input: impl BufRead,
+    mut output: impl Write,
+) -> Result<(), CliError> {
+    for line in input.lines() {
+        let line = line?;
+        let request = line.trim();
+        if request.is_empty() {
+            continue;
+        }
+        let response = process_session_line(host, request);
+        let encoded = serde_json::to_string(&response)
+            .unwrap_or_else(|err| session_error_json(&format!("failed to encode response: {err}")));
+        output.write_all(encoded.as_bytes())?;
+        output.write_all(b"\n")?;
+        output.flush()?;
+    }
+    Ok(())
+}
+
+/// Parse one ordinary-JSON request line, dispatch it, and return the response as
+/// a `serde_json::Value`. Parse errors become an error response value rather
+/// than propagating, so the caller can keep the session alive.
+fn process_session_line(host: &mut EditorHost, line: &str) -> Value {
+    let request = match build_session_request(line) {
+        Ok(request) => request,
+        Err(message) => return session_error_value(&message),
+    };
+    response_to_json(host.dispatch(request))
+}
+
+fn build_session_request(line: &str) -> Result<EditorHostRequest, String> {
+    let parsed = serde_json::from_str::<Value>(line)
+        .map_err(|err| format!("invalid request JSON: {err}"))?;
+    let Value::Object(mut fields) = parsed else {
+        return Err("request must be a JSON object".to_string());
+    };
+
+    let api = match fields.remove("api") {
+        Some(Value::String(api)) => api,
+        Some(_) => return Err("request \"api\" must be a string".to_string()),
+        None => return Err("request is missing required \"api\" field".to_string()),
+    };
+
+    let command = match fields.get("command") {
+        Some(Value::Bool(command)) => *command,
+        Some(_) => return Err("request \"command\" must be a boolean".to_string()),
+        None => false,
+    };
+
+    let mut request = if command {
+        EditorHostRequest::command(api)
+    } else {
+        EditorHostRequest::value(api)
+    };
+    request.arguments = match fields.remove("arguments") {
+        Some(Value::Object(arguments)) => arguments
+            .into_iter()
+            .map(|(key, value)| (key, json_to_host_value(value)))
+            .collect(),
+        Some(Value::Null) | None => BTreeMap::new(),
+        Some(_) => return Err("request \"arguments\" must be a JSON object".to_string()),
+    };
+    Ok(request)
+}
+
+fn session_error_value(message: &str) -> Value {
+    json!({
+        "value": Value::Null,
+        "error": json!({ "kind": "InvalidArguments", "message": message }),
+        "message": "",
+        "refreshHints": [],
+    })
+}
+
+fn session_error_json(message: &str) -> String {
+    serde_json::to_string(&session_error_value(message)).unwrap_or_else(|_| {
+        r#"{"value":null,"error":{"kind":"HostFailure","message":"session encode failure"},"message":"","refreshHints":[]}"#
+            .to_string()
+    })
 }
 
 fn parse_arguments(args: &str) -> Result<BTreeMap<String, EditorHostValue>, CliError> {
@@ -174,4 +278,128 @@ fn print_json(value: Value) -> Result<(), CliError> {
         .map_err(|err| CliError::Other(format!("failed to encode editor output: {err}")))?;
     println!("{output}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn copy_dir_all(src: &Path, dst: &Path) {
+        fs::create_dir_all(dst).unwrap();
+        for entry in fs::read_dir(src).unwrap() {
+            let entry = entry.unwrap();
+            let from = entry.path();
+            let to = dst.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_dir_all(&from, &to);
+            } else {
+                fs::copy(&from, &to).unwrap();
+            }
+        }
+    }
+
+    fn sample_project_copy() -> (tempfile::TempDir, PathBuf) {
+        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("audio-core");
+        copy_dir_all(&sample, &project);
+        (temp, project)
+    }
+
+    fn run_lines(host: &mut EditorHost, requests: &[&str]) -> Vec<Value> {
+        let input = requests.join("\n");
+        let mut output = Vec::new();
+        run_session(host, input.as_bytes(), &mut output).unwrap();
+        String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn session_persists_state_across_requests_and_saves_to_disk() {
+        let (_temp, project) = sample_project_copy();
+        let scene_file = project.join("Scenes/AudioCore.scene.toml");
+        assert!(!fs::read_to_string(&scene_file)
+            .unwrap()
+            .contains("SessionTestNode"));
+
+        let mut host = EditorHost::new();
+        let responses = run_lines(
+            &mut host,
+            &[
+                &format!(
+                    r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
+                    project.display()
+                ),
+                r#"{"api":"Acacia.Editor.Scene.SceneHierarchy.CreateEntity","arguments":{"name":"SessionTestNode"}}"#,
+                r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+                r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentScene","command":true}"#,
+            ],
+        );
+
+        assert_eq!(responses.len(), 4, "one response per request line");
+        // Every request succeeded.
+        for response in &responses {
+            assert!(response["error"].is_null(), "unexpected error: {response}");
+        }
+
+        // The snapshot taken AFTER the create reflects the new node, proving the
+        // mutation persisted across requests within one session.
+        let scene_nodes = responses[2]["value"]["sceneNodes"].as_array().unwrap();
+        assert!(
+            scene_nodes
+                .iter()
+                .any(|node| node["name"] == "SessionTestNode"),
+            "created node missing from later snapshot: {scene_nodes:?}"
+        );
+
+        // The save wrote the mutation through to disk.
+        let saved = fs::read_to_string(&scene_file).unwrap();
+        assert!(
+            saved.contains("SessionTestNode"),
+            "save did not persist node to disk"
+        );
+    }
+
+    #[test]
+    fn session_survives_malformed_lines_and_keeps_going() {
+        let mut host = EditorHost::new();
+        let responses = run_lines(
+            &mut host,
+            &[
+                "not json at all",
+                r#"{"arguments":{}}"#,
+                r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+            ],
+        );
+
+        assert_eq!(responses.len(), 3);
+        assert_eq!(responses[0]["error"]["kind"], "InvalidArguments");
+        assert_eq!(responses[1]["error"]["kind"], "InvalidArguments");
+        // A valid request after bad lines is still served.
+        assert!(responses[2]["error"].is_null());
+    }
+
+    #[test]
+    fn build_session_request_rejects_bad_shapes() {
+        assert!(build_session_request("[]").is_err());
+        assert!(build_session_request(r#"{"api":42}"#).is_err());
+        assert!(build_session_request(r#"{"arguments":{}}"#).is_err());
+        assert!(build_session_request(r#"{"api":"X","arguments":[]}"#).is_err());
+
+        let request =
+            build_session_request(r#"{"api":"X","arguments":{"name":"n"},"command":true}"#)
+                .unwrap();
+        assert_eq!(request.api, "X");
+        assert!(!request.expects_result);
+        assert_eq!(
+            request.arguments.get("name"),
+            Some(&EditorHostValue::String("n".to_string()))
+        );
+    }
 }
