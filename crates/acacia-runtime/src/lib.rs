@@ -89,10 +89,35 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_position_2d);
     retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_get);
     retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_set);
+    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_screen_to_world);
+    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_world_to_screen);
+
+    retain!(acacia_scripting::ffi::window::acacia_window_get_width);
+    retain!(acacia_scripting::ffi::window::acacia_window_get_height);
+    retain!(acacia_scripting::ffi::window::acacia_window_set_size);
+    retain!(acacia_scripting::ffi::window::acacia_window_get_title);
+    retain!(acacia_scripting::ffi::window::acacia_window_set_title);
+    retain!(acacia_scripting::ffi::window::acacia_window_get_scale_factor);
+    retain!(acacia_scripting::ffi::window::acacia_window_is_focused);
+    retain!(acacia_scripting::ffi::window::acacia_window_is_minimized);
+    retain!(acacia_scripting::ffi::window::acacia_window_is_close_requested);
+    retain!(acacia_scripting::ffi::window::acacia_window_is_resized_this_frame);
+    retain!(acacia_scripting::ffi::window::acacia_window_get_mode);
+    retain!(acacia_scripting::ffi::window::acacia_window_set_mode);
+    retain!(acacia_scripting::ffi::window::acacia_window_is_resizable);
+    retain!(acacia_scripting::ffi::window::acacia_window_set_resizable);
+    retain!(acacia_scripting::ffi::window::acacia_window_is_vsync_enabled);
+    retain!(acacia_scripting::ffi::window::acacia_window_set_vsync);
+    retain!(acacia_scripting::ffi::window::acacia_window_is_cursor_visible);
+    retain!(acacia_scripting::ffi::window::acacia_window_set_cursor_visible);
+    retain!(acacia_scripting::ffi::window::acacia_window_get_cursor_lock_mode);
+    retain!(acacia_scripting::ffi::window::acacia_window_set_cursor_lock_mode);
+    retain!(acacia_scripting::ffi::window::acacia_window_request_close);
 
     retain!(acacia_scripting::ffi::node::acacia_node_create);
     retain!(acacia_scripting::ffi::node::acacia_node_is_node);
     retain!(acacia_scripting::ffi::node::acacia_node_get_id);
+    retain!(acacia_scripting::ffi::node::acacia_node_clone);
     retain!(acacia_scripting::ffi::node::acacia_node_destroy);
     retain!(acacia_scripting::ffi::node::acacia_node_destroy_deferred);
     retain!(acacia_scripting::ffi::node::acacia_node_find_by_id);
