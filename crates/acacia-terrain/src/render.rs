@@ -862,7 +862,7 @@ mod tests {
         TextureStore,
     };
     use acacia_loader::Handle;
-    use acacia_render::camera::{Camera, CameraRenderType, Projection};
+    use acacia_render::camera::{Camera3D, CameraRenderType, Projection};
     use acacia_render::graph::RenderGraph;
     use glam::UVec2;
 
@@ -1053,7 +1053,7 @@ mod tests {
         world.register_component::<TerrainTile>("TerrainTile");
         world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
         world.register_component::<Parent>("Parent");
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let settings = RenderTargetSettings::default();
@@ -1144,7 +1144,7 @@ mod tests {
         let camera_entity = world.spawn();
         world.add_component(
             camera_entity,
-            Camera {
+            Camera3D {
                 projection: Projection::Orthographic {
                     left: -40.0,
                     right: 40.0,
@@ -1156,7 +1156,7 @@ mod tests {
                 priority: 0,
                 enabled: true,
                 render_type: CameraRenderType::Base,
-                ..Camera::default()
+                ..Camera3D::default()
             },
         );
         world.add_component(

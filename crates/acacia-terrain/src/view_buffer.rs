@@ -12,7 +12,7 @@
 //! Mirrors `acacia_material::systems::active_camera_settings` and
 //! [`crate::plugin::TerrainPlugin`]'s streaming-camera adapter: pick
 //! the highest-priority enabled `Base` camera carrying both
-//! [`acacia_render::camera::Camera`] and `GlobalTransform3D`. When no
+//! [`acacia_render::camera::Camera3D`] and `GlobalTransform3D`. When no
 //! such camera exists the system writes a zeroed `ViewUniform` so
 //! the bind group stays bound and the draw closure short-circuits
 //! cleanly (degenerate transform == no visible draws).
@@ -26,7 +26,7 @@
 
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::GpuDevice;
-use acacia_render::camera::{Camera, CameraRenderType, Frustum};
+use acacia_render::camera::{Camera3D, CameraRenderType, Frustum};
 use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 
@@ -67,7 +67,7 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
 /// as before frustum culling was wired in.
 pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
     let mut best: Option<(i32, Frustum)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled || camera.render_type != CameraRenderType::Base {
             return;
         }
@@ -88,7 +88,7 @@ pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
 /// fallback in [`crate::plugin::TerrainPlugin`].
 pub fn active_camera_world_position(world: &World) -> Vec3 {
     let mut best: Option<(i32, Vec3)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled || camera.render_type != CameraRenderType::Base {
             return;
         }
@@ -155,7 +155,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
 /// unspecified.
 fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
     let mut best: Option<(i32, Mat4, Vec3)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled || camera.render_type != CameraRenderType::Base {
             return;
         }
@@ -182,11 +182,11 @@ fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
 mod tests {
     use super::*;
     use acacia_ecs::world::World;
-    use acacia_render::camera::{Camera, CameraRenderType, Projection};
+    use acacia_render::camera::{Camera3D, CameraRenderType, Projection};
     use glam::Quat;
 
-    fn perspective_camera(priority: i32) -> Camera {
-        Camera {
+    fn perspective_camera(priority: i32) -> Camera3D {
+        Camera3D {
             projection: Projection::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 16.0 / 9.0,
@@ -196,12 +196,12 @@ mod tests {
             priority,
             enabled: true,
             render_type: CameraRenderType::Base,
-            ..Camera::default()
+            ..Camera3D::default()
         }
     }
 
     fn register_components(world: &mut World) {
-        world.register_component::<Camera>("Camera");
+        world.register_component::<Camera3D>("Camera3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     }
 

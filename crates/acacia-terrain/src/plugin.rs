@@ -47,7 +47,7 @@ use acacia_ecs::{GlobalTransform3D, Phase, World};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 use acacia_physics::{Collider, ColliderProps, Layers};
-use acacia_render::camera::{Camera, CameraRenderType};
+use acacia_render::camera::{Camera3D, CameraRenderType};
 use glam::Vec3;
 
 use crate::authoring::persist_tile_edits_system;
@@ -159,7 +159,7 @@ fn terrain_streaming_with_active_camera(world: &mut World) {
 /// Resolve the world position of the engine's active base camera.
 ///
 /// Mirrors `acacia_material::systems::active_camera_settings`: among
-/// all entities carrying both `Camera` and `GlobalTransform3D`, select
+/// all entities carrying both `Camera3D` and `GlobalTransform3D`, select
 /// the enabled `Base` camera with the highest `priority`. Returns
 /// `None` if no such camera exists (the streaming system then
 /// short-circuits all tiles to `Unloaded`, which is the expected
@@ -172,7 +172,7 @@ fn terrain_streaming_with_active_camera(world: &mut World) {
 /// is intentionally unspecified.
 fn active_camera_world_position(world: &World) -> Option<Vec3> {
     let mut best: Option<(i32, Vec3)> = None;
-    world.query_each::<(&Camera, &GlobalTransform3D), ()>(|(camera, transform)| {
+    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
         if !camera.enabled || camera.render_type != CameraRenderType::Base {
             return;
         }
@@ -196,7 +196,7 @@ mod tests {
     use acacia_core::AssetId;
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_loader::{AssetLoaderPlugin, Handle};
-    use acacia_render::camera::{Camera, CameraRenderType};
+    use acacia_render::camera::{Camera3D, CameraRenderType};
     use glam::{Quat, UVec2};
 
     use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
@@ -210,7 +210,7 @@ mod tests {
         // but we don't depend on it here.
         app.world.register_component::<Children>("Children");
         app.world.register_component::<Parent>("Parent");
-        app.world.register_component::<Camera>("Camera");
+        app.world.register_component::<Camera3D>("Camera3D");
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
         app
@@ -220,11 +220,11 @@ mod tests {
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            Camera {
+            Camera3D {
                 priority,
                 enabled: true,
                 render_type: CameraRenderType::Base,
-                ..Camera::default()
+                ..Camera3D::default()
             },
         );
         app.world.add_component(
@@ -394,11 +394,11 @@ mod tests {
         let disabled = app.world.spawn();
         app.world.add_component(
             disabled,
-            Camera {
+            Camera3D {
                 priority: 100,
                 enabled: false,
                 render_type: CameraRenderType::Base,
-                ..Camera::default()
+                ..Camera3D::default()
             },
         );
         app.world.add_component(

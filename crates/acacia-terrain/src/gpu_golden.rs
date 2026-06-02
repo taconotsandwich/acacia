@@ -40,7 +40,7 @@ use acacia_gpu::{
 };
 use acacia_image::Image;
 use acacia_loader::Handle;
-use acacia_render::camera::{Camera, CameraRenderType, Projection};
+use acacia_render::camera::{Camera3D, CameraRenderType, Projection};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
@@ -292,7 +292,7 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<Parent>("Parent");
-    world.register_component::<Camera>("Camera");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let settings = RenderTargetSettings::default();
@@ -380,7 +380,7 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
     let half = opts.tile_world_size * 0.625;
     world.add_component(
         camera_entity,
-        Camera {
+        Camera3D {
             projection: Projection::Orthographic {
                 left: -half,
                 right: half,
@@ -392,7 +392,7 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
             priority: 0,
             enabled: true,
             render_type: CameraRenderType::Base,
-            ..Camera::default()
+            ..Camera3D::default()
         },
     );
     let centre = opts.tile_world_size * 0.5;
