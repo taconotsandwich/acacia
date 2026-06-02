@@ -31,7 +31,7 @@ pub struct TilemapRenderPlugin;
 impl Plugin for TilemapRenderPlugin {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            pipeline.add_feature(Box::new(TilemapRenderFeature::default()));
+            insert_tilemap_feature(pipeline);
         } else {
             tracing::warn!(
                 "TilemapRenderPlugin: RenderPipeline resource missing; tilemap render feature \
@@ -54,9 +54,47 @@ impl Plugin for TilemapRenderPlugin {
     }
 }
 
+fn insert_tilemap_feature(pipeline: &mut RenderPipeline) {
+    let info = pipeline.feature_info();
+    if let Some(composite_index) = info
+        .iter()
+        .position(|feature| feature.id == "acacia::composite")
+    {
+        let insert_index = info
+            .iter()
+            .position(|feature| feature.id == "acacia::ui_overlay")
+            .unwrap_or(composite_index);
+        pipeline.insert_feature(
+            insert_index,
+            Box::new(TilemapRenderFeature::with_target("ldr")),
+        );
+    } else {
+        pipeline.add_feature(Box::new(TilemapRenderFeature::default()));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_ecs::World;
+    use acacia_render::feature::{PipelineSlot, RenderFeature};
+    use acacia_render::graph::RenderGraph;
+
+    struct TestFeature {
+        id: &'static str,
+    }
+
+    impl RenderFeature for TestFeature {
+        fn id(&self) -> &'static str {
+            self.id
+        }
+
+        fn name(&self) -> &str {
+            self.id
+        }
+
+        fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    }
 
     #[test]
     fn plugin_no_op_without_render_pipeline() {
@@ -77,5 +115,40 @@ mod tests {
              features: {ids:?}"
         );
         assert_eq!(pipeline.feature_count(), 1);
+    }
+
+    #[test]
+    fn plugin_targets_ldr_before_ui_when_composite_pipeline_present() {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::tonemap",
+        }));
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::ui_overlay",
+        }));
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::composite",
+        }));
+
+        insert_tilemap_feature(&mut pipeline);
+
+        let info = pipeline.feature_info();
+        let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
+        assert_eq!(
+            ids,
+            vec![
+                "acacia::tonemap",
+                "acacia::tilemap",
+                "acacia::ui_overlay",
+                "acacia::composite"
+            ]
+        );
+        let tilemap = info
+            .iter()
+            .find(|feature| feature.id == "acacia::tilemap")
+            .expect("tilemap feature should be registered");
+        assert!(tilemap
+            .produces
+            .contains(&PipelineSlot::Color("ldr".to_string())));
     }
 }

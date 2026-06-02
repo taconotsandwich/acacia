@@ -10,7 +10,10 @@ use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
+use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_sprite::{atlas_bind_group_layout, view_bind_group_layout};
+
+use crate::render_feature::TILEMAP_FEATURE_ID;
 
 use crate::pipeline::{
     compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
@@ -94,17 +97,14 @@ impl TilemapRenderResources {
 
 /// `EarlyUpdate` system: if `TilemapRenderResources` is missing or stale,
 /// rebuild it. Idempotent and cheap once the cache is fresh. Prefers the
-/// active `FrameTarget` format so the tilemap pipeline matches the swapchain
-/// when running standalone; falls back to `RenderTargetSettings.hdr_format`
-/// for headless contexts.
+/// active render feature target so the tilemap pipeline matches either the
+/// swapchain in standalone 2D or `RenderTargetSettings.ldr_format` when the
+/// feature is inserted before UI/composite in the LDR chain.
 pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::World) {
     let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
         return;
     };
-    let target_format = world
-        .get_resource::<acacia_render::FrameTarget>()
-        .map(|ft| ft.format)
-        .unwrap_or(settings.hdr_format);
+    let target_format = tilemap_target_format(world, &settings);
 
     if let Some(existing) = world.get_resource::<TilemapRenderResources>() {
         if existing.matches(target_format, &settings) {
@@ -117,6 +117,47 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     };
     let resources = TilemapRenderResources::with_color_format(gpu, &settings, target_format);
     world.insert_resource(resources);
+}
+
+fn tilemap_target_format(
+    world: &acacia_ecs::world::World,
+    settings: &RenderTargetSettings,
+) -> wgpu::TextureFormat {
+    if let Some(pipeline) = world.get_resource::<RenderPipeline>() {
+        if let Some(feature) = pipeline
+            .feature_info()
+            .into_iter()
+            .find(|feature| feature.id == TILEMAP_FEATURE_ID)
+        {
+            if feature
+                .produces
+                .iter()
+                .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "ldr"))
+            {
+                return settings.ldr_format;
+            }
+            if feature
+                .produces
+                .iter()
+                .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "hdr"))
+            {
+                return settings.hdr_format;
+            }
+            if feature.produces.iter().any(
+                |slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT),
+            ) {
+                return world
+                    .get_resource::<FrameTarget>()
+                    .map(|ft| ft.format)
+                    .unwrap_or(settings.hdr_format);
+            }
+        }
+    }
+
+    world
+        .get_resource::<FrameTarget>()
+        .map(|ft| ft.format)
+        .unwrap_or(settings.hdr_format)
 }
 
 pub(crate) fn register_lazy_init_system(app: &mut App) {

@@ -10,6 +10,8 @@ use acacia_app::App;
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, TextureDescriptor, TextureDimension, TextureHandle, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
+use acacia_render::{FrameTarget, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{PipelineSlot, RenderPipeline};
 use bytemuck::cast_slice;
 use wgpu::util::DeviceExt;
 
@@ -277,10 +279,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
         // available.
         return;
     };
-    let target_format = world
-        .get_resource::<acacia_render::FrameTarget>()
-        .map(|ft| ft.format)
-        .unwrap_or(settings.hdr_format);
+    let target_format = sprite_target_format(world, &settings);
 
     if let Some(existing) = world.get_resource::<SpriteRenderResources>() {
         if existing.matches(target_format, &settings) {
@@ -317,6 +316,47 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
         SpriteRenderResources::with_color_format(gpu, &settings, target_format)
     };
     world.insert_resource(resources);
+}
+
+fn sprite_target_format(
+    world: &acacia_ecs::world::World,
+    settings: &RenderTargetSettings,
+) -> wgpu::TextureFormat {
+    if let Some(pipeline) = world.get_resource::<RenderPipeline>() {
+        if let Some(feature) = pipeline
+            .feature_info()
+            .into_iter()
+            .find(|feature| feature.id == "acacia::sprite")
+        {
+            if feature
+                .produces
+                .iter()
+                .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "ldr"))
+            {
+                return settings.ldr_format;
+            }
+            if feature
+                .produces
+                .iter()
+                .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "hdr"))
+            {
+                return settings.hdr_format;
+            }
+            if feature.produces.iter().any(
+                |slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT),
+            ) {
+                return world
+                    .get_resource::<FrameTarget>()
+                    .map(|ft| ft.format)
+                    .unwrap_or(settings.hdr_format);
+            }
+        }
+    }
+
+    world
+        .get_resource::<FrameTarget>()
+        .map(|ft| ft.format)
+        .unwrap_or(settings.hdr_format)
 }
 
 /// Allocate a 1×1 neutral normal texture in `textures` and return its
