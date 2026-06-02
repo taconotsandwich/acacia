@@ -751,3 +751,244 @@ mod tests {
         clear_world_ptr();
     }
 }
+
+#[cfg(test)]
+mod dual_path_tests {
+    //! Coverage for the deferred-vs-immediate dual paths and the error guards
+    //! (null pointer, no world pointer, dead entity, missing component) that the
+    //! happy-path read-your-writes tests above do not reach.
+
+    use super::*;
+    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::script_commands::{
+        begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
+    };
+    use acacia_ecs::world::World;
+    use glam::{Quat, Vec3};
+
+    /// Reset thread-local dispatch state and return an empty world with the
+    /// transform component registered.
+    fn fresh_world() -> World {
+        clear_world_ptr();
+        exit_deferred();
+        let _ = take_commands();
+        end_script_overlay();
+
+        let mut world = World::new();
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world
+    }
+
+    fn with_transform(world: &mut World) -> FfiEntity {
+        let e = world.spawn();
+        world.add_component(
+            e,
+            LocalTransform3D {
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+        FfiEntity::from(e)
+    }
+
+    fn identity_ffi_transform() -> FfiTransform3D {
+        FfiTransform3D {
+            position: FfiVec3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            rotation: FfiQuat::from(Quat::IDENTITY),
+            scale: FfiVec3 {
+                x: 1.0,
+                y: 1.0,
+                z: 1.0,
+            },
+        }
+    }
+
+    #[test]
+    fn set_position_null_pointer_returns_invalid_argument() {
+        let mut world = fresh_world();
+        let entity = with_transform(&mut world);
+        set_world_ptr(&mut world as *mut World);
+
+        let status = unsafe { acacia_entity_set_position_3d(entity, std::ptr::null()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_position_null_pointer_returns_invalid_argument() {
+        let mut world = fresh_world();
+        let entity = with_transform(&mut world);
+        set_world_ptr(&mut world as *mut World);
+
+        let status = unsafe { acacia_entity_get_position_3d(entity, std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_position_without_world_ptr_returns_internal_error() {
+        // fresh_world() clears the thread-local pointer; we deliberately leave it unset.
+        let mut world = fresh_world();
+        let entity = with_transform(&mut world);
+
+        let mut out = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn get_position_on_dead_entity_returns_entity_dead() {
+        let mut world = fresh_world();
+        let entity = with_transform(&mut world);
+        world.despawn(acacia_core::Entity::from(entity));
+        set_world_ptr(&mut world as *mut World);
+
+        let mut out = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+        assert_eq!(status, StatusCode::EntityDead);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn immediate_get_position_on_missing_component_returns_component_not_found() {
+        let mut world = fresh_world();
+        let entity = FfiEntity::from(world.spawn());
+        set_world_ptr(&mut world as *mut World);
+
+        let mut out = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn immediate_set_position_on_missing_component_returns_component_not_found() {
+        let mut world = fresh_world();
+        let entity = FfiEntity::from(world.spawn());
+        set_world_ptr(&mut world as *mut World);
+
+        let pos = FfiVec3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        };
+        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert!(
+            take_commands().is_empty(),
+            "immediate path must not enqueue"
+        );
+
+        clear_world_ptr();
+    }
+
+    /// Contrast with the immediate path: a deferred set_position only records an
+    /// overlay and queues a command, so it returns Ok even without a live
+    /// component (the queued write is reconciled at flush).
+    #[test]
+    fn deferred_set_position_on_missing_component_is_ok() {
+        let mut world = fresh_world();
+        let entity = FfiEntity::from(world.spawn());
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        let pos = FfiVec3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        };
+        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(
+            !take_commands().is_empty(),
+            "deferred path must enqueue a command"
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        clear_world_ptr();
+    }
+
+    /// `set_transform_3d` inserts the component when it is missing (immediate).
+    #[test]
+    fn immediate_set_transform_adds_component_when_missing() {
+        let mut world = fresh_world();
+        let e = world.spawn();
+        let entity = FfiEntity::from(e);
+        set_world_ptr(&mut world as *mut World);
+
+        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+        assert_eq!(status, StatusCode::Ok);
+
+        clear_world_ptr();
+
+        let live = world
+            .get_component::<LocalTransform3D>(e)
+            .expect("set_transform must add the component");
+        assert_eq!(live.position, Vec3::new(1.0, 2.0, 3.0));
+    }
+
+    /// A deferred set_transform on a component-less entity returns Ok (queued),
+    /// but a later get_transform still reports ComponentNotFound: read-through
+    /// only merges the overlay over a *live* component.
+    #[test]
+    fn deferred_set_transform_on_missing_component_ok_but_get_not_found() {
+        let mut world = fresh_world();
+        let entity = FfiEntity::from(world.spawn());
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        let set_status =
+            unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+        assert_eq!(set_status, StatusCode::Ok);
+
+        let mut out = FfiTransform3D {
+            position: FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            rotation: FfiQuat {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                w: 1.0,
+            },
+            scale: FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        let get_status = unsafe { acacia_entity_get_transform_3d(entity, &mut out) };
+        assert_eq!(get_status, StatusCode::ComponentNotFound);
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+}
