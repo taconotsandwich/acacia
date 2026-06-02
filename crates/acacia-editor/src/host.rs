@@ -37,6 +37,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
+    "Acacia.Editor.Build.BuildScripts",
     "Acacia.Editor.Scene.SceneDocument.Save",
     "Acacia.Editor.Launcher.Launcher.RecentProjects",
     "Acacia.Editor.Launcher.Launcher.Settings",
@@ -582,6 +583,9 @@ impl EditorHost {
                 EditorCommandResult::no_op("Repaint requested.", "editor", Vec::new()),
                 None,
             ),
+            "Acacia.Editor.Build.BuildScripts" => {
+                command_response(self.service.build_scripts(), None)
+            }
             "Acacia.Editor.Launcher.Launcher.RecentProjects" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     self.launcher
@@ -3864,6 +3868,14 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             Vec::new(),
             "no-op command result",
             Vec::new(),
+        ),
+        "Acacia.Editor.Build.BuildScripts" => route_descriptor(
+            route,
+            "command",
+            "Compile the project's C# scripts with `dotnet build`.",
+            Vec::new(),
+            "command result",
+            vec!["On failure the command message carries the dotnet stdout/stderr so an agent can act on compile diagnostics. Requires the dotnet toolchain."],
         ),
         "Acacia.Editor.Launcher.Launcher.RecentProjects" => route_descriptor(
             route,
