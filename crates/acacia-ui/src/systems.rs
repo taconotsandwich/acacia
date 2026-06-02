@@ -4,6 +4,7 @@ use acacia_app::Time;
 use acacia_ecs::World;
 use acacia_image::Image;
 use acacia_loader::AssetServer;
+use acacia_sprite::{Sprite, TextureAtlas};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, PaintList, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiImageInstance,
@@ -24,6 +25,12 @@ use crate::canvas_state::{
 };
 use crate::dom::DomTree;
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ResolvedUiImage {
+    uv_min: [f32; 2],
+    uv_max: [f32; 2],
+}
 
 // ---------------------------------------------------------------------------
 // Canvas sync: bridges UICanvas entities -> UiDocumentStore
@@ -1186,7 +1193,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             pipeline_res,
         );
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
-        upload_referenced_ui_images(
+        let sprite_uvs = resolve_referenced_ui_images(
             gpu_buffers,
             if asset_server_ptr.is_null() {
                 None
@@ -1198,11 +1205,18 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             pipeline_res,
             &image_keys,
         );
+        let resolved_image_instances;
+        let image_instances = if sprite_uvs.is_empty() {
+            &draw_list.image_instances
+        } else {
+            resolved_image_instances = resolved_ui_image_instances(draw_list, &sprite_uvs);
+            &resolved_image_instances
+        };
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
         gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
         gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
-        gpu_buffers.upload_image_instances(queue, &draw_list.image_instances);
+        gpu_buffers.upload_image_instances(queue, image_instances);
 
         if atlas.is_dirty() {
             gpu_buffers.upload_atlas(queue, atlas.data(), atlas.width(), atlas.height());
@@ -1289,7 +1303,7 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             pipeline_res,
         );
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
-        upload_referenced_ui_images(
+        let sprite_uvs = resolve_referenced_ui_images(
             gpu_buffers,
             if asset_server_ptr.is_null() {
                 None
@@ -1301,11 +1315,18 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             pipeline_res,
             &image_keys,
         );
+        let resolved_image_instances;
+        let image_instances = if sprite_uvs.is_empty() {
+            &draw_list.image_instances
+        } else {
+            resolved_image_instances = resolved_ui_image_instances(draw_list, &sprite_uvs);
+            &resolved_image_instances
+        };
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
         gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
         gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
-        gpu_buffers.upload_image_instances(queue, &draw_list.image_instances);
+        gpu_buffers.upload_image_instances(queue, image_instances);
 
         if atlas.is_dirty() {
             gpu_buffers.upload_atlas(queue, atlas.data(), atlas.width(), atlas.height());
@@ -1331,19 +1352,26 @@ fn ui_image_keys(draw_list: &UiDrawList) -> Vec<String> {
     keys
 }
 
-fn upload_referenced_ui_images(
+fn resolve_referenced_ui_images(
     gpu_buffers: &mut UiGpuBuffers,
     asset_server: Option<&AssetServer>,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     pipeline_res: &UiPipelineRes,
     image_keys: &[String],
-) {
+) -> HashMap<String, ResolvedUiImage> {
+    let mut sprite_uvs = HashMap::new();
     let Some(asset_server) = asset_server else {
-        return;
+        return sprite_uvs;
     };
 
     for key in image_keys {
+        if let Some(resolved) =
+            resolve_sprite_ui_image(gpu_buffers, asset_server, device, queue, pipeline_res, key)
+        {
+            sprite_uvs.insert(key.clone(), resolved);
+            continue;
+        }
         if gpu_buffers.image_bind_group(key).is_some() {
             continue;
         }
@@ -1355,6 +1383,72 @@ fn upload_referenced_ui_images(
         };
         gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
     }
+    sprite_uvs
+}
+
+fn resolve_sprite_ui_image(
+    gpu_buffers: &mut UiGpuBuffers,
+    asset_server: &AssetServer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    pipeline_res: &UiPipelineRes,
+    key: &str,
+) -> Option<ResolvedUiImage> {
+    let handle = asset_server.load_key::<Sprite>(key).ok()?;
+    let sprite = handle.get()?;
+    let atlas_handle = &sprite.atlas;
+    let atlas = atlas_handle.get()?;
+    let texture = atlas.texture.as_ref()?;
+    let image = texture.get()?;
+    if gpu_buffers.image_bind_group(key).is_none() {
+        gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
+    }
+    if gpu_buffers.image_bind_group(key).is_none() {
+        return None;
+    }
+    Some(sprite_ui_image_uv(&sprite, &atlas))
+}
+
+fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage {
+    let atlas_width = atlas.width.max(1) as f32;
+    let atlas_height = atlas.height.max(1) as f32;
+    ResolvedUiImage {
+        uv_min: [
+            sprite.rect.min.x / atlas_width,
+            sprite.rect.min.y / atlas_height,
+        ],
+        uv_max: [
+            sprite.rect.max.x / atlas_width,
+            sprite.rect.max.y / atlas_height,
+        ],
+    }
+}
+
+fn resolved_ui_image_instances(
+    draw_list: &UiDrawList,
+    sprite_uvs: &HashMap<String, ResolvedUiImage>,
+) -> Vec<UiTextInstance> {
+    let mut instances = draw_list.image_instances.clone();
+    for batch in &draw_list.batches {
+        if batch.kind != BatchKind::Image || batch.instance_count == 0 {
+            continue;
+        }
+        let Some(key) = batch.image_key.as_deref() else {
+            continue;
+        };
+        let Some(resolved) = sprite_uvs.get(key) else {
+            continue;
+        };
+        let start = batch.instance_start as usize;
+        let end = start
+            .saturating_add(batch.instance_count as usize)
+            .min(instances.len());
+        for instance in &mut instances[start..end] {
+            instance.uv_min = resolved.uv_min;
+            instance.uv_max = resolved.uv_max;
+        }
+    }
+    instances
 }
 
 // ---------------------------------------------------------------------------
@@ -1652,5 +1746,66 @@ mod tests {
         assert_eq!(line_text_offset_x(TextAlign::Left, 100.0, 40.0), 0.0);
         assert_eq!(line_text_offset_x(TextAlign::Center, 100.0, 40.0), 30.0);
         assert_eq!(line_text_offset_x(TextAlign::Right, 100.0, 40.0), 60.0);
+    }
+
+    #[test]
+    fn sprite_image_uvs_rewrite_matching_image_batches() {
+        let mut draw_list = UiDrawList::new();
+        draw_list.image_instances = vec![
+            UiTextInstance {
+                position: [0.0, 0.0],
+                size: [16.0, 16.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0, 1.0, 1.0, 1.0],
+            },
+            UiTextInstance {
+                position: [16.0, 0.0],
+                size: [16.0, 16.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0, 1.0, 1.0, 1.0],
+            },
+            UiTextInstance {
+                position: [32.0, 0.0],
+                size: [16.0, 16.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0, 1.0, 1.0, 1.0],
+            },
+        ];
+        draw_list.batches = vec![
+            UiBatch {
+                kind: BatchKind::Image,
+                instance_start: 0,
+                instance_count: 2,
+                scissor: None,
+                image_key: Some("hero".to_string()),
+            },
+            UiBatch {
+                kind: BatchKind::Image,
+                instance_start: 2,
+                instance_count: 1,
+                scissor: None,
+                image_key: Some("background".to_string()),
+            },
+        ];
+
+        let mut sprite_uvs = HashMap::new();
+        sprite_uvs.insert(
+            "hero".to_string(),
+            ResolvedUiImage {
+                uv_min: [0.25, 0.5],
+                uv_max: [0.5, 0.75],
+            },
+        );
+
+        let instances = resolved_ui_image_instances(&draw_list, &sprite_uvs);
+        assert_eq!(instances[0].uv_min, [0.25, 0.5]);
+        assert_eq!(instances[0].uv_max, [0.5, 0.75]);
+        assert_eq!(instances[1].uv_min, [0.25, 0.5]);
+        assert_eq!(instances[1].uv_max, [0.5, 0.75]);
+        assert_eq!(instances[2].uv_min, [0.0, 0.0]);
+        assert_eq!(instances[2].uv_max, [1.0, 1.0]);
     }
 }

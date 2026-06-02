@@ -994,6 +994,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-sprite",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-ui-style",
