@@ -491,3 +491,161 @@ mod tests {
         assert_eq!(gt, deserialized);
     }
 }
+
+#[cfg(test)]
+mod dirty_flag_tests {
+    //! Coverage for the dirty-flag optimization and incomplete-hierarchy guard
+    //! branches in `propagate_transforms_2d` / `propagate_children_2d` that the
+    //! happy-path tests above never reach.
+
+    use glam::Vec2;
+    use smallvec::SmallVec;
+
+    use crate::hierarchy::{Children, Parent};
+    use crate::world::World;
+
+    use super::{GlobalTransform2D, LocalTransform2D};
+
+    fn setup_world() -> World {
+        let mut world = World::new();
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        world.register_component::<Parent>("Parent");
+        world.register_component::<Children>("Children");
+        world
+    }
+
+    fn approx_eq(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-5
+    }
+
+    fn at(position: Vec2) -> LocalTransform2D {
+        LocalTransform2D {
+            position,
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        }
+    }
+
+    /// Parent moves while the child's `LocalTransform2D` stays clean: the
+    /// `parent_changed` branch must still recompute the child.
+    #[test]
+    fn parent_change_forces_clean_child_update() {
+        let mut world = setup_world();
+
+        let parent = world.spawn();
+        world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+        let child = world.spawn();
+        world.add_component(child, at(Vec2::new(5.0, 0.0)));
+        world.add_component(child, Parent(parent));
+        world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+
+        world.propagate_transforms_2d();
+        let g0 = *world.get_component::<GlobalTransform2D>(child).unwrap();
+        assert!(approx_eq(g0.position.x, 15.0));
+
+        // New frame: only the parent is dirty; the child is clean.
+        world.clear_change_bits();
+        world.add_component(parent, at(Vec2::new(100.0, 0.0)));
+        world.propagate_transforms_2d();
+
+        let g1 = world.get_component::<GlobalTransform2D>(child).unwrap();
+        assert!(approx_eq(g1.position.x, 105.0));
+    }
+
+    /// Nothing is dirty after a clear, so a clean subtree is pruned. We prove it
+    /// by poking the child's `GlobalTransform2D` via `get_component_mut` (which
+    /// does NOT set change bits) and asserting the sentinel survives.
+    #[test]
+    fn clean_subtree_is_pruned() {
+        let mut world = setup_world();
+
+        let parent = world.spawn();
+        world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+        let child = world.spawn();
+        world.add_component(child, at(Vec2::new(5.0, 0.0)));
+        world.add_component(child, Parent(parent));
+        world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+
+        world.propagate_transforms_2d();
+        world.clear_change_bits();
+
+        world
+            .get_component_mut::<GlobalTransform2D>(child)
+            .unwrap()
+            .position = Vec2::new(999.0, 999.0);
+
+        world.propagate_transforms_2d();
+
+        let g = world.get_component::<GlobalTransform2D>(child).unwrap();
+        assert!(approx_eq(g.position.x, 999.0));
+    }
+
+    /// A despawned child left dangling in the parent's `Children` list must be
+    /// skipped without panicking.
+    #[test]
+    fn dead_child_in_hierarchy_is_skipped() {
+        let mut world = setup_world();
+
+        let parent = world.spawn();
+        world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+        let child = world.spawn();
+        world.add_component(child, at(Vec2::new(5.0, 0.0)));
+        world.add_component(child, Parent(parent));
+        world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+
+        world.propagate_transforms_2d();
+
+        assert!(world.despawn(child));
+        assert!(!world.is_alive(child));
+
+        world.clear_change_bits();
+        world.add_component(parent, at(Vec2::new(20.0, 0.0)));
+        world.propagate_transforms_2d();
+
+        let pg = world.get_component::<GlobalTransform2D>(parent).unwrap();
+        assert!(approx_eq(pg.position.x, 20.0));
+    }
+
+    /// A child listed in `Children` but missing its `LocalTransform2D` is
+    /// skipped; the parent still propagates.
+    #[test]
+    fn child_without_local_transform_is_skipped() {
+        let mut world = setup_world();
+
+        let parent = world.spawn();
+        world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+        let child = world.spawn();
+        world.add_component(child, Parent(parent));
+        world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+
+        world.propagate_transforms_2d();
+
+        assert!(world.get_component::<GlobalTransform2D>(parent).is_some());
+        assert!(world.get_component::<GlobalTransform2D>(child).is_none());
+    }
+
+    /// When a (clean) parent root has no `GlobalTransform2D` yet, a dirty child
+    /// hits the missing-parent-global guard and is skipped.
+    #[test]
+    fn child_skipped_when_parent_global_missing() {
+        let mut world = setup_world();
+
+        let parent = world.spawn();
+        world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+        let child = world.spawn();
+        world.add_component(child, at(Vec2::new(5.0, 0.0)));
+        world.add_component(child, Parent(parent));
+        world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+
+        // Clear so the parent is clean (never gets a global this pass); dirty
+        // only the child.
+        world.clear_change_bits();
+        world.add_component(child, at(Vec2::new(7.0, 0.0)));
+
+        world.propagate_transforms_2d();
+
+        assert!(world.get_component::<GlobalTransform2D>(parent).is_none());
+        assert!(world.get_component::<GlobalTransform2D>(child).is_none());
+    }
+}
