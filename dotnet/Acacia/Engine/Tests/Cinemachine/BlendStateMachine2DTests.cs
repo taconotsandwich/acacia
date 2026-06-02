@@ -71,4 +71,48 @@ public class BlendStateMachine2DTests
         sm.Advance(0.25f);
         Assert.Equal(1.25f, sm.Output.Position.X, 4);
     }
+
+    [Fact]
+    public void Retarget_BeforeInit_SnapsImmediately_NoBlend()
+    {
+        var sm = new BlendStateMachine2D();
+        sm.Retarget(At(3f));
+
+        Assert.False(sm.IsBlending);
+        Assert.Equal(3f, sm.Output.Position.X);
+        Assert.Equal(1f, sm.Progress);
+    }
+
+    [Fact]
+    public void Retarget_WhileSettled_TracksPoseDirectly_NoBlend()
+    {
+        var sm = new BlendStateMachine2D();
+        sm.Snap(At(0f));
+
+        sm.Retarget(At(5f));
+        Assert.False(sm.IsBlending);
+        Assert.Equal(5f, sm.Output.Position.X, 4);
+
+        sm.Retarget(At(8f));
+        Assert.False(sm.IsBlending);
+        Assert.Equal(8f, sm.Output.Position.X, 4);
+    }
+
+    [Fact]
+    public void Retarget_EveryFrameWhileBlending_PreservesTimerAndSettles()
+    {
+        var sm = new BlendStateMachine2D();
+        sm.Snap(At(0f));
+
+        sm.SetTarget(At(10f), 1.0f, Ease.Linear);
+        for (int i = 0; i < 10; i++)
+        {
+            sm.Retarget(At(10f + i));
+            sm.Advance(0.1f);
+        }
+
+        Assert.False(sm.IsBlending);
+        Assert.Equal(1f, sm.Progress);
+        Assert.Equal(19f, sm.Output.Position.X, 4);
+    }
 }

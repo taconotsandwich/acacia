@@ -121,6 +121,31 @@ public sealed class BlendStateMachine
     }
 
     /// <summary>
+    /// Update the destination of the <i>current</i> live VCam without restarting the
+    /// blend. Used when the same VCam stays live but its pose moves frame-to-frame:
+    /// an in-flight blend keeps its elapsed time and easing curve and simply tracks the
+    /// VCam's latest pose, and once settled the output follows the pose exactly. Unlike
+    /// <see cref="SetTarget"/> this never resets the timer or snapshots a new origin, so
+    /// a continuously-moving live VCam settles instead of restarting every frame.
+    /// </summary>
+    public void Retarget(in CameraState target)
+    {
+        if (!_initialized)
+        {
+            Snap(target);
+            return;
+        }
+
+        _target = target;
+        if (!_blending)
+        {
+            // Settled on this VCam: follow its pose directly.
+            _from = target;
+            _output = target;
+        }
+    }
+
+    /// <summary>
     /// Advance the active blend by <paramref name="dt"/> and recompute the output.
     /// A no-op (beyond returning the settled output) when idle.
     /// </summary>

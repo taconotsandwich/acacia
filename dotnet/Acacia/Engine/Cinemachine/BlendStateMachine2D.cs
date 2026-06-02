@@ -86,6 +86,27 @@ public sealed class BlendStateMachine2D
         }
     }
 
+    /// <summary>
+    /// Update the destination of the current live VCam without restarting the blend.
+    /// Used when the same VCam stays live but its pose moves frame-to-frame so a
+    /// continuously-moving live VCam settles instead of restarting every frame.
+    /// </summary>
+    public void Retarget(in CameraState2D target)
+    {
+        if (!_initialized)
+        {
+            Snap(target);
+            return;
+        }
+
+        _target = target;
+        if (!_blending)
+        {
+            _from = target;
+            _output = target;
+        }
+    }
+
     /// <summary>Advance the active blend by <paramref name="dt"/>.</summary>
     public CameraState2D Advance(float dt)
     {

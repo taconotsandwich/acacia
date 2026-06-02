@@ -221,4 +221,64 @@ public class CameraBrainResolveTests
         Assert.Equal(c.Y, lastPos.Y, 3);
         Assert.False(brain.IsBlending);
     }
+
+    // Same live VCam that merely MOVES must not restart the blend every frame. Before
+    // the fix each frame issued a fresh SetTarget, so the brain was stuck in a perpetual
+    // catch-up blend and the camera lagged the VCam. Now the same live VCam is retargeted:
+    // the output tracks its latest pose exactly and the brain never enters a blend.
+    [Fact]
+    public void Resolve_SameLiveVCamMoving_TracksExactly_NeverPerpetuallyBlends()
+    {
+        const float dt = 0.1f;
+        var brain = new CameraBrain
+        {
+            DefaultBlendDuration = 1.0f,
+            DefaultBlendEase = Ease.Linear,
+        };
+
+        // Frame 0: first activation snaps to the VCam (no blend from a stale default).
+        CameraState s0 = brain.Resolve(
+            new List<CameraBrain.Candidate> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
+        Assert.Equal(0f, s0.Position.X);
+        Assert.False(brain.IsBlending);
+
+        // The SAME VCam (index 1) steps forward every frame for well past the blend
+        // duration: output == pose, ActiveVCam stable, never blending.
+        for (int i = 1; i <= 30; i++)
+        {
+            CameraState s = brain.Resolve(
+                new List<CameraBrain.Candidate> { Candidate(10, 1, new Vector3(i, 0, 0)) }, dt);
+            Assert.Equal(1UL, brain.ActiveVCam);
+            Assert.False(brain.IsBlending);
+            Assert.Equal((float)i, s.Position.X, 4);
+        }
+    }
+
+    // A genuine VCam identity change must still begin a blend (the fix only suppresses
+    // the restart for the SAME live VCam, it must not suppress real handovers).
+    [Fact]
+    public void Resolve_DifferentVCam_StillBlends()
+    {
+        const float dt = 0.1f;
+        var brain = new CameraBrain
+        {
+            DefaultBlendDuration = 1.0f,
+            DefaultBlendEase = Ease.Linear,
+        };
+
+        brain.Resolve(new List<CameraBrain.Candidate> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
+        Assert.False(brain.IsBlending);
+
+        // A higher-priority VCam (different entity index) takes over: a blend begins.
+        CameraState s = brain.Resolve(
+            new List<CameraBrain.Candidate>
+            {
+                Candidate(10, 1, new Vector3(0, 0, 0)),
+                Candidate(20, 2, new Vector3(100, 0, 0)),
+            },
+            dt);
+        Assert.Equal(2UL, brain.ActiveVCam);
+        Assert.True(brain.IsBlending);
+        Assert.True(s.Position.X < 100f); // mid-blend, not snapped
+    }
 }

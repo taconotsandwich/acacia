@@ -97,10 +97,20 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             }
         }
 
+        // A blend should only begin when the LIVE VCam's IDENTITY changes. If the same
+        // VCam stays live and merely moves, retarget the blend (continuation) so a
+        // continuously-moving live VCam settles and tracks instead of restarting the
+        // blend — and resetting its elapsed time — every frame.
+        bool sameLiveVCam = _hasActive && winner.EntityIndex == _activeEntityIndex;
+
         _activeEntityIndex = winner.EntityIndex;
         _hasActive = true;
 
-        _blend.SetTarget(winner.State, DefaultBlendDuration, DefaultBlendEase);
+        if (sameLiveVCam)
+            _blend.Retarget(winner.State);
+        else
+            _blend.SetTarget(winner.State, DefaultBlendDuration, DefaultBlendEase);
+
         return _blend.Advance(dt);
     }
 

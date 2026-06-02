@@ -105,4 +105,31 @@ public class CameraBrain2DResolveTests
         Assert.Equal(expectedAfter.X, afterInterrupt.Position.X, 4);
         Assert.Equal(expectedAfter.Y, afterInterrupt.Position.Y, 4);
     }
+
+    // Same live VCam that merely moves must track exactly and never perpetually blend
+    // (2D twin of the CameraBrain regression).
+    [Fact]
+    public void Resolve_SameLiveVCamMoving_TracksExactly_NeverPerpetuallyBlends()
+    {
+        const float dt = 0.1f;
+        var brain = new CameraBrain2D
+        {
+            DefaultBlendDuration = 1.0f,
+            DefaultBlendEase = Ease.Linear,
+        };
+
+        CameraState2D s0 = brain.Resolve(
+            new List<CameraBrain2D.Candidate> { Candidate(10, 1, new Vector2(0, 0)) }, dt);
+        Assert.Equal(0f, s0.Position.X);
+        Assert.False(brain.IsBlending);
+
+        for (int i = 1; i <= 30; i++)
+        {
+            CameraState2D s = brain.Resolve(
+                new List<CameraBrain2D.Candidate> { Candidate(10, 1, new Vector2(i, 0)) }, dt);
+            Assert.Equal(1UL, brain.ActiveVCam);
+            Assert.False(brain.IsBlending);
+            Assert.Equal((float)i, s.Position.X, 4);
+        }
+    }
 }
