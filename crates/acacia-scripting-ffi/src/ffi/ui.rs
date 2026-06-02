@@ -68,6 +68,21 @@ fn bits_to_optional_entity(bits: u64) -> Option<acacia_core::Entity> {
     }
 }
 
+fn ui_document_handle(
+    world: &acacia_ecs::World,
+    document_id: [u8; 16],
+) -> acacia_loader::Handle<acacia_ui::UIDocument> {
+    let asset_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(document_id));
+    if asset_id == acacia_core::AssetId::NIL {
+        return acacia_loader::Handle::new(asset_id);
+    }
+
+    world
+        .get_resource::<acacia_loader::AssetServer>()
+        .map(|server| server.load::<acacia_ui::UIDocument>(asset_id))
+        .unwrap_or_else(|| acacia_loader::Handle::new(asset_id))
+}
+
 fn validate_target_camera(
     world: &acacia_ecs::World,
     target_camera_bits: u64,
@@ -270,11 +285,10 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
         if let Err(status) = validate_canvas_world_settings(&ffi) {
             return status;
         }
+        let document = ui_document_handle(world, ffi.document_id);
         match world.get_component_mut::<acacia_ui::UICanvas>(e) {
             Some(canvas) => {
-                canvas.document = acacia_loader::Handle::new(acacia_core::AssetId::from_uuid(
-                    uuid::Uuid::from_bytes(ffi.document_id),
-                ));
+                canvas.document = document;
                 canvas.mode = mode;
                 canvas.sort_order = ffi.sort_order;
                 canvas.target_camera = target_camera;
@@ -336,10 +350,9 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
         if let Err(status) = validate_canvas_world_settings(&ffi) {
             return status;
         }
+        let document = ui_document_handle(world, ffi.document_id);
         let canvas = acacia_ui::UICanvas {
-            document: acacia_loader::Handle::new(acacia_core::AssetId::from_uuid(
-                uuid::Uuid::from_bytes(ffi.document_id),
-            )),
+            document,
             mode,
             sort_order: ffi.sort_order,
             target_camera,
@@ -1459,6 +1472,38 @@ mod tests {
         let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.target_camera, 0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn canvas_add_loads_document_through_asset_server() {
+        let mut world = setup();
+        let mut server = acacia_loader::AssetServer::new();
+        server.register_loader(acacia_ui::UIDocumentLoader);
+        let document_id = acacia_core::AssetId::new();
+        let loaded = server.load_from_bytes::<acacia_ui::UIDocument>(
+            document_id,
+            b"<html><body><div id=\"loaded\">hi</div></body></html>",
+        );
+        assert!(loaded.get().is_some());
+        world.insert_resource(server);
+        set_world_ptr(&mut world as *mut World);
+
+        let canvas_entity = world.spawn();
+        let mut data = default_ffi_canvas();
+        data.document_id = *document_id.uuid().as_bytes();
+
+        let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let canvas = world
+            .get_component::<acacia_ui::UICanvas>(canvas_entity)
+            .expect("canvas should be added");
+        assert!(
+            canvas.document.get().is_some(),
+            "managed UICanvas document handles should use the AssetServer handle"
+        );
 
         clear_world_ptr();
     }

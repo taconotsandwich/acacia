@@ -2,9 +2,22 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
+use acacia_loader::{AssetServer, Handle};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::canvas::{RenderMode, UICanvas};
+use crate::document::UIDocument;
+
+fn ui_document_handle(world: &acacia_ecs::World, document_id: AssetId) -> Handle<UIDocument> {
+    if document_id == AssetId::NIL {
+        return Handle::new(document_id);
+    }
+
+    world
+        .get_resource::<AssetServer>()
+        .map(|server| server.load::<UIDocument>(document_id))
+        .unwrap_or_else(|| Handle::new(document_id))
+}
 
 pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("UICanvas").is_some() {
@@ -66,7 +79,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
                 component: "UICanvas".to_string(),
                 message: format!("invalid Document UUID: {e}"),
             })?;
-        let document = acacia_loader::Handle::new(AssetId::from_uuid(doc_uuid));
+        let document = ui_document_handle(world, AssetId::from_uuid(doc_uuid));
 
         let mode_str = table
             .get("RenderMode")
