@@ -159,7 +159,7 @@ public static class DataBridge
             var assetId = ParseAssetId(Marshal.PtrToStringUTF8(assetIdPtr, assetIdLen)!);
             var toml = Marshal.PtrToStringUTF8(tomlPtr, tomlLen)!;
 
-            return ReloadDataAsset(assetId, toml);
+            return ReloadCachedDataAsset(assetId, toml);
         }
         catch
         {
@@ -172,7 +172,7 @@ public static class DataBridge
         _cache.Clear();
     }
 
-    internal static int ReloadDataAsset(AssetId assetId, string toml)
+    internal static int ReloadCachedDataAsset(AssetId assetId, string toml)
     {
         if (!_cache.TryGetValue(assetId, out var instance)) return -1;
 

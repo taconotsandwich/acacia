@@ -763,7 +763,7 @@ public class BehaviorGraphAssetTests
         Assert.Equal(0, DataBridge.CacheDataAsset(id, original.ToAcaciaDataToml()));
         var cached = Assert.IsType<BehaviorGraphAsset>(DataBridge.GetCached(id));
 
-        Assert.Equal(0, DataBridge.ReloadDataAsset(id, replacement.ToAcaciaDataToml()));
+        Assert.Equal(0, DataBridge.ReloadCachedDataAsset(id, replacement.ToAcaciaDataToml()));
 
         Assert.Same(cached, DataBridge.GetCached(id));
         AssertGraphEqual(replacement, cached);
