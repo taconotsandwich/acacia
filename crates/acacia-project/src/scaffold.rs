@@ -518,6 +518,12 @@ pub fn generate_directory_build_props(
 <Project>
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Mark the user project as the game's leaf assembly so the Acacia source
+         generator emits GeneratedRuntimeBootstrap (the managed FFI surface the
+         CoreCLR host resolves to run scripts in play mode). The bootstrap's
+         module initializer only registers managed factories, so the field
+         scanner / reload build that also consumes this assembly is unaffected. -->
+    <AcaciaGameAssembly>true</AcaciaGameAssembly>
   </PropertyGroup>
   <!-- Redirect IL build outputs into .acacia-cache so the project tree stays
        clean for normal C# tooling (IDE, `dotnet build`, FieldScanner reload). -->
@@ -526,6 +532,7 @@ pub fn generate_directory_build_props(
     <BaseIntermediateOutputPath>{script_obj_path}</BaseIntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
+    <CompilerVisibleProperty Include="AcaciaGameAssembly" />
     <Reference Include="Acacia.Engine">
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}

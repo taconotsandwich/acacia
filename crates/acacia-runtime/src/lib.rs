@@ -661,6 +661,63 @@ fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
     }
 }
 
+/// Load CoreCLR managed scripts from a built `scripts_dir` into `app` and attach
+/// the loaded scene's pending managed scripts, for driving a headless play
+/// session outside the normal runtime boot path (e.g. the editor play backend).
+///
+/// Returns `Ok(true)` when a managed runtime was loaded, `Ok(false)` when the
+/// directory has no `*.runtimeconfig.json` (no managed code to run), and `Err`
+/// on a load failure. [`acacia_scripting::ScriptingPlugin`] must already be
+/// added to `app` so the resolved dispatchers are wired into the scheduler, and
+/// the scene must already be loaded so pending script fields exist to attach.
+///
+/// The CoreCLR runtime is process-global: only one managed play session can be
+/// initialized per process, and all calls must occur on the same thread.
+pub fn setup_managed_play(
+    app: &mut App,
+    scripts_dir: &std::path::Path,
+) -> Result<bool, acacia_scripting::hosting::runtime::ScriptingError> {
+    let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
+        return Ok(false);
+    };
+    let Some(assembly_stem) = coreclr_runtime_config_stem(&runtime_config) else {
+        return Err(
+            acacia_scripting::hosting::runtime::ScriptingError::AssemblyNotFound(
+                runtime_config.display().to_string(),
+            ),
+        );
+    };
+    let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
+    // Verify the managed assembly exists BEFORE initializing CoreCLR. CoreCLR is
+    // process-global and cannot be re-initialized; a caller that treats `Err` as
+    // "CoreCLR was touched" must not have the guard burned by an incomplete or
+    // cleaned build. Returning `Ok(false)` here lets the caller fall back to a
+    // non-scripted session and retry after a rebuild.
+    if !assembly.is_file() {
+        return Ok(false);
+    }
+
+    let host = acacia_scripting::hosting::bridge::CoreClrHost::init(&runtime_config)?;
+    {
+        let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+            &mut app.world as *mut acacia_ecs::World,
+        ) else {
+            return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
+        };
+        host.initialize_project_assembly(&assembly)?;
+    }
+    let (dispatcher, data_dispatcher, play_dispatcher) =
+        host.resolve_project_dispatchers(&assembly, &assembly_stem)?;
+    app.world.insert_resource(dispatcher);
+    app.world.insert_resource(data_dispatcher);
+    app.world.insert_resource(play_dispatcher);
+    app.world
+        .insert_resource(ManagedCoreClrRuntimeResource { _host: host });
+
+    attach_pending_managed_scripts(app);
+    Ok(true)
+}
+
 fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     let extension = native_script_extension();
     let mut files = collect_files(scripts_dir).ok()?;

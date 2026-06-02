@@ -6,26 +6,32 @@
 //! world, so an agent driving the editor host can verify that edits actually
 //! behave at runtime — not just that they were recorded.
 //!
-//! ## Determinism
+//! ## Two tiers
 //!
-//! Physics steps at a fixed internal timestep (`PhysicsConfig::fixed_timestep`),
-//! and with no `FixedTimestep` resource installed the scheduler runs the
-//! `FixedUpdate` phase exactly once per frame (see
-//! `acacia_ecs::schedule::Schedule::run_fixed_update`). One [`step`](PlayModeBackend::step)
-//! call therefore advances the simulation by one fixed tick, independent of
-//! wall-clock time, so repeated runs of the same scene produce identical
-//! results.
-//!
-//! ## Scope
-//!
-//! This is the Rust-simulation tier: transforms and physics. C# script
-//! execution (which requires booting CoreCLR) layers on top in a later phase by
-//! adding the scripting plugin and managed dispatcher to [`build_app`].
+//! - **Physics-only** ([`RuntimePlayBackend::build_app`]): the node runtime plus
+//!   physics, no window/render and no C#. Physics steps at a fixed internal
+//!   timestep (`PhysicsConfig::fixed_timestep`), and with no `FixedTimestep`
+//!   resource installed the scheduler runs the `FixedUpdate` phase exactly once
+//!   per frame (see `acacia_ecs::schedule::Schedule::run_fixed_update`). One
+//!   [`step`](PlayModeBackend::step) therefore advances the simulation by one
+//!   fixed tick **independent of wall-clock time**, so repeated runs of the same
+//!   scene produce identical results.
+//! - **Scripting** ([`RuntimePlayBackend::build_scripting_app`]): adds the CoreCLR
+//!   managed runtime so a project's C# scripts run during play, used when the
+//!   project has been built. This tier also adds `MinimalPlugins`, whose
+//!   `update_time_system` advances `Time` from the wall clock so scripts see a
+//!   real frame delta — so the **scripting tier is not deterministic** across
+//!   runs the way the physics-only tier is. The CoreCLR runtime is process-global
+//!   and one-shot, so only a single scripted play session is supported per
+//!   process (a second attempt errors rather than crashing; restart to retry).
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_api_desc::DescriptorId;
-use acacia_app::App;
+use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
+use acacia_app::{App, ConsolePlugin, MinimalPlugins};
+use acacia_console::{LogLevel, LogSource};
 use acacia_core::Entity;
 use acacia_editor::play::{PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult};
 use acacia_node::file::{component_storage_key, encode_component_payload};
@@ -33,7 +39,25 @@ use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeFile, NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
+use acacia_scripting::ScriptingPlugin;
+use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
 use uuid::Uuid;
+
+/// Set once a scripted session has *attempted* to initialize CoreCLR in this
+/// process. The CoreCLR runtime and the managed log collector are process-global
+/// and one-shot: a second initialization crashes. The guard therefore stays set
+/// even when `setup_managed_play` returns `Err`, because by then `CoreClrHost`
+/// may already be up and re-initializing it would abort the process — the safe
+/// choice is to refuse a retry (restart to run scripts again). It is only
+/// released when no initialization was attempted at all (no built assembly), so
+/// a project that simply has not been built yet stays retryable. To keep that
+/// retryable case from being mistaken for a failure, `setup_managed_play`
+/// verifies the assembly exists *before* touching CoreCLR.
+static SCRIPTED_SESSION_STARTED: AtomicBool = AtomicBool::new(false);
+
+/// Build output directory the editor's `BuildScripts` route writes to, relative
+/// to the project root.
+const SCRIPTS_DIR: &str = "build/editor/debug/scripts-native";
 
 /// A [`PlayModeBackend`] backed by a live headless engine `App`.
 #[derive(Default)]
@@ -50,6 +74,15 @@ struct PlaySession {
     entities: Vec<Entity>,
     /// Frames advanced since `enter`, monotonic.
     frame: u64,
+    /// `Some` when C# scripts are running; tracks the last drained console id.
+    scripting: Option<ScriptingState>,
+}
+
+/// Per-session managed-scripting state.
+struct ScriptingState {
+    /// Highest `LogStore` entry id already forwarded to the editor console, so
+    /// each `step` only emits newly produced log lines.
+    last_log_id: u64,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {
@@ -65,14 +98,64 @@ impl RuntimePlayBackend {
         Self::default()
     }
 
-    /// Build the simulation `App`: a windowless world with the node runtime and
-    /// physics. No `FixedTimestep` resource is installed, so `FixedUpdate` runs
-    /// once per frame for deterministic stepping.
+    /// Build the physics-only simulation `App`: a windowless world with the node
+    /// runtime and physics. No `FixedTimestep` resource is installed, so
+    /// `FixedUpdate` runs once per frame for deterministic stepping.
     fn build_app() -> App {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin);
         app
+    }
+
+    /// Build the scripting-enabled `App`: physics plus the managed scripting
+    /// runtime (`MinimalPlugins` supplies `Time` so scripts see a frame delta),
+    /// and the console plugin so C# `Debug.Log` output can be drained.
+    fn build_scripting_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(NodePlugin);
+        app.add_plugin(PhysicsPlugin);
+        app.add_plugin(ScriptingPlugin);
+        app.add_plugin(ConsolePlugin);
+        app
+    }
+
+    /// Load and attach the project's built C# scripts into `app`, wiring console
+    /// log capture. Returns `Ok(Some(state))` when managed scripts loaded,
+    /// `Ok(None)` when there was no managed assembly, or `Err` on failure. Errors
+    /// when a scripted session already ran in this process (CoreCLR is one-shot).
+    fn setup_scripting(
+        app: &mut App,
+        scripts_dir: &Path,
+    ) -> Result<Option<ScriptingState>, String> {
+        if SCRIPTED_SESSION_STARTED.swap(true, Ordering::SeqCst) {
+            return Err(
+                "a scripted play session already ran in this process; the CoreCLR runtime cannot \
+                 be reinitialized in-process — restart to run scripts again"
+                    .to_string(),
+            );
+        }
+
+        // Capture C# Debug.Log output for the editor console. The collector is
+        // process-global and one-shot, matching the single scripted session.
+        let receiver = init_log_collector();
+        app.world.insert_resource(LogReceiverResource(receiver));
+
+        match acacia_runtime::setup_managed_play(app, scripts_dir) {
+            Ok(true) => Ok(Some(ScriptingState { last_log_id: 0 })),
+            Ok(false) => {
+                // No managed assembly was loaded (the project is not built), so
+                // CoreCLR was never touched — release the guard so a later
+                // attempt after a build can proceed.
+                SCRIPTED_SESSION_STARTED.store(false, Ordering::SeqCst);
+                Ok(None)
+            }
+            // Deliberately keep the guard set: a hard error means CoreCLR
+            // initialization was reached and may have partially succeeded, so a
+            // retry could abort the process. See SCRIPTED_SESSION_STARTED.
+            Err(err) => Err(err.to_string()),
+        }
     }
 }
 
@@ -80,23 +163,34 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn enter(
         &mut self,
         scene: &NodeFile,
-        _project_root: &Path,
+        project_root: &Path,
     ) -> Result<PlayStepResult, PlayError> {
         if self.session.is_some() {
             return Err(PlayError::AlreadyActive);
         }
-        let mut app = Self::build_app();
+
+        // Scripts run only when the project has already been built (the editor's
+        // BuildScripts route writes here). Without a build, fall back to the
+        // physics-only tier.
+        let scripts_dir = project_root.join(SCRIPTS_DIR);
+        let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
+
+        let mut app = if want_scripts {
+            Self::build_scripting_app()
+        } else {
+            Self::build_app()
+        };
 
         // Translate the editor's authoring scene (components keyed by name) into
-        // the canonical descriptor-id form the runtime loader expects, using the
-        // descriptors the plugins registered. Already-canonical scenes pass
-        // through unchanged.
+        // the canonical descriptor-id form the runtime loader expects. Keep the
+        // per-node `scripts` tables when scripting is enabled so the loader can
+        // turn them into pending managed-script attachments.
         let (canonical, mut logs) = {
             let registry = app
                 .world
                 .get_resource::<NodeComponentRegistry>()
                 .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-            canonicalize_scene(scene, registry)
+            canonicalize_scene(scene, registry, want_scripts)
         };
 
         let load = load_node_file_into_world(&mut app.world, &canonical)
@@ -107,26 +201,58 @@ impl PlayModeBackend for RuntimePlayBackend {
             "Entered play mode: loaded {entity_count} entit{}.",
             if entity_count == 1 { "y" } else { "ies" }
         )));
+
+        let scripting = if want_scripts {
+            match Self::setup_scripting(&mut app, &scripts_dir) {
+                Ok(Some(state)) => {
+                    logs.push(PlayLog::info("Loaded C# scripts for play."));
+                    Some(state)
+                }
+                Ok(None) => None,
+                Err(err) => {
+                    // Scripting setup failed; the scene still runs physics-only.
+                    logs.push(PlayLog::new(
+                        PlayLogLevel::Warn,
+                        format!("C# scripts not loaded: {err}"),
+                        "play",
+                    ));
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
         self.session = Some(PlaySession {
             app,
             node_id: load.node_id,
             node_name: load.node_name,
             entities: load.all_entities,
             frame: 0,
+            scripting,
         });
 
+        // Surface any C# logs emitted during attach (Awake/OnEnable run there).
+        if let Some(session) = self.session.as_mut() {
+            logs.extend(drain_session_logs(session));
+        }
         Ok(PlayStepResult { frame: 0, logs })
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         for _ in 0..frames {
+            // Stamp the frame number so captured logs carry it, then tick.
+            if session.scripting.is_some() {
+                set_current_frame(session.frame + 1);
+            }
             session.app.update();
             session.frame += 1;
         }
+        let logs = drain_session_logs(session);
         Ok(PlayStepResult {
             frame: session.frame,
-            logs: Vec::new(),
+            logs,
         })
     }
 
@@ -160,11 +286,16 @@ impl PlayModeBackend for RuntimePlayBackend {
 /// re-encode. Components whose key already parses as a descriptor id are passed
 /// through (the scene is already canonical). Unknown component names — those
 /// whose plugin is not loaded in this play tier — are dropped with a warning
-/// rather than failing the whole load. C# scripts are not executed in this tier,
-/// so they are dropped with a warning too.
+/// rather than failing the whole load.
+///
+/// `keep_scripts` controls the per-node `scripts` table: when `true` (managed
+/// scripting is enabled) the tables are preserved so the loader can produce
+/// pending managed-script attachments; when `false` they are dropped with a
+/// warning since this tier cannot run C#.
 fn canonicalize_scene(
     scene: &NodeFile,
     registry: &NodeComponentRegistry,
+    keep_scripts: bool,
 ) -> (NodeFile, Vec<PlayLog>) {
     let mut logs = Vec::new();
     let mut out = scene.clone();
@@ -202,7 +333,7 @@ fn canonicalize_scene(
         }
         node.components = canonical;
 
-        if !node.scripts.is_empty() {
+        if !keep_scripts && !node.scripts.is_empty() {
             logs.push(PlayLog::new(
                 PlayLogLevel::Warn,
                 format!(
@@ -215,6 +346,61 @@ fn canonicalize_scene(
         }
     }
     (out, logs)
+}
+
+/// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
+/// managed script assembly is present to load.
+fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
+    std::fs::read_dir(dir)
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| name.ends_with(".runtimeconfig.json"))
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Drain newly produced console entries (including C# `Debug.Log`) from a
+/// scripting session and convert them to [`PlayLog`]s for the editor console.
+/// Returns empty for physics-only sessions.
+fn drain_session_logs(session: &mut PlaySession) -> Vec<PlayLog> {
+    if session.scripting.is_none() {
+        return Vec::new();
+    }
+    let last_id = session.scripting.as_ref().unwrap().last_log_id;
+    let mut max_id = last_id;
+    let mut out = Vec::new();
+    if let Some(store) = session.app.world.get_resource::<LogStoreResource>() {
+        for entry in store.0.entries_since(last_id) {
+            max_id = max_id.max(entry.id);
+            out.push(PlayLog::new(
+                map_log_level(entry.level),
+                entry.message.to_string(),
+                log_source_label(&entry.source),
+            ));
+        }
+    }
+    session.scripting.as_mut().unwrap().last_log_id = max_id;
+    out
+}
+
+fn map_log_level(level: LogLevel) -> PlayLogLevel {
+    match level {
+        LogLevel::Warning => PlayLogLevel::Warn,
+        LogLevel::Error | LogLevel::Assert => PlayLogLevel::Error,
+        LogLevel::Verbose | LogLevel::Log => PlayLogLevel::Info,
+    }
+}
+
+fn log_source_label(source: &LogSource) -> String {
+    match source {
+        LogSource::CSharp { file, line } => format!("csharp:{file}:{line}"),
+        LogSource::Rust { module, .. } => format!("rust:{module}"),
+        LogSource::Engine => "engine".to_string(),
+    }
 }
 
 #[cfg(test)]

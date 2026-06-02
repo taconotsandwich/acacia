@@ -10,10 +10,14 @@ path = "src/lib.rs"
 [dependencies]
 acacia-editor = { path = "../acacia-editor" }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-app = { path = "../acacia-app" }
+acacia-app = { path = "../acacia-app", features = ["console"] }
+acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
+acacia-runtime = { path = "../acacia-runtime" }
+acacia-scripting = { path = "../acacia-scripting" }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 toml.workspace = true
 uuid = { workspace = true }
