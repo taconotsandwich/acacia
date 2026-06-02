@@ -60,7 +60,7 @@ version = "0.1.0"
 
 [build]
 startup_scene = "assets/scenes/main.acacia"
-targets = ["windows", "linux", "web"]
+targets = ["windows", "linux", "macos"]
 aot = false
 
 [audio]
@@ -85,7 +85,7 @@ version = "0.1.0"
 
 [build]
 startup_scene = "assets/scenes/main.acacia"
-targets = ["windows", "linux", "web"]
+targets = ["windows", "linux", "macos"]
 aot = false
 
 [audio]
