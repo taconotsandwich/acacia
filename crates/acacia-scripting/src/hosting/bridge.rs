@@ -34,6 +34,12 @@ impl CoreClrHost {
         })
     }
 
+    /// Borrow the underlying runtime to resolve ad-hoc function pointers without
+    /// re-initializing CoreCLR (which can only be started once per process).
+    pub fn runtime(&self) -> &CoreClrRuntime {
+        &self.runtime
+    }
+
     pub fn resolve_dispatchers(
         &self,
         engine_dll: &Path,

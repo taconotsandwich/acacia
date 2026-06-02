@@ -2,7 +2,7 @@
 
 use std::alloc::Layout;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use acacia_core::ComponentTypeId;
 use acacia_ecs::script_host::{CallbackMask, GCHandle, ScriptTypeId};
@@ -11,9 +11,7 @@ use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting::dispatch::ScriptDispatcher;
-use acacia_scripting::hosting::bridge::init_managed_runtime;
-use acacia_scripting::hosting::hostfxr::{discover_hostfxr, Hostfxr};
-use acacia_scripting::hosting::runtime::CoreClrRuntime;
+use acacia_scripting::hosting::bridge::CoreClrHost;
 use acacia_scripting::systems::script_update;
 
 fn fixture_dir() -> std::path::PathBuf {
@@ -60,18 +58,39 @@ fn engine_dll_path() -> std::path::PathBuf {
         .join("Acacia.Engine.dll")
 }
 
-fn setup_world_with_managed_dispatcher() -> World {
-    let (_, config) = build_and_get_paths();
+/// CoreCLR can be initialized only once per process, and cargo runs every test
+/// in this binary in the same process. Build the fixtures and initialize one
+/// host on first use, then share it — re-initializing returns hostfxr
+/// `0x80008081` (HostApiUnsupportedScenario).
+fn shared_host() -> &'static CoreClrHost {
+    static HOST: OnceLock<CoreClrHost> = OnceLock::new();
+    HOST.get_or_init(|| {
+        let (_, config) = build_and_get_paths();
+        CoreClrHost::init(&config).expect("CoreCLR host init should succeed")
+    })
+}
+
+/// Serialize the managed tests. They share one CoreCLR runtime and touch
+/// process-global state (the asset-database path and the managed `DataBridge`
+/// cache), so they must not run concurrently.
+fn serial() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
+    let serial = serial();
     let engine_dll = engine_dll_path();
 
-    let (dispatcher, data_dispatcher) =
-        init_managed_runtime(&engine_dll, &config).expect("managed runtime init should succeed");
+    let (dispatcher, data_dispatcher) = shared_host()
+        .resolve_dispatchers(&engine_dll)
+        .expect("managed runtime init should succeed");
 
     let mut world = World::new();
     world.insert_resource(dispatcher);
     world.insert_resource(data_dispatcher);
     world.insert_resource(ScriptTypeMap::new());
-    world
+    (serial, world)
 }
 
 fn retain_managed_pinvoke_exports() {
@@ -228,7 +247,7 @@ fn has_script(world: &World, entity: acacia_core::Entity, script_type_id: Script
 
 #[test]
 fn managed_runtime_init_succeeds() {
-    let _world = setup_world_with_managed_dispatcher();
+    let (_serial, _world) = setup_world_with_managed_dispatcher();
 }
 
 #[test]
@@ -251,11 +270,10 @@ fn assets_load_data_ref_loads_acaciadata_from_asset_database() {
         }
     }
 
-    let (assembly_dll, config) = build_and_get_paths();
+    let (assembly_dll, _) = build_and_get_paths();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
@@ -316,11 +334,10 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
     use acacia_loader::{AssetServer, HandleState};
     use acacia_scripting::ffi::world_ptr::enter_world_ptr;
 
-    let (assembly_dll, config) = build_and_get_paths();
+    let (assembly_dll, _) = build_and_get_paths();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     let load_asset_ptr = runtime
@@ -370,7 +387,7 @@ name = "Root"
 
 #[test]
 fn start_called_once_across_frames() {
-    let mut world = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
     let tid = ScriptTypeId(1);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
@@ -387,7 +404,7 @@ fn start_called_once_across_frames() {
 
 #[test]
 fn disabled_script_skips_start_and_update() {
-    let mut world = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
     let tid = ScriptTypeId(2);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
@@ -403,7 +420,7 @@ fn disabled_script_skips_start_and_update() {
 
 #[test]
 fn multiple_scripts_per_entity_all_started() {
-    let mut world = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
     let tid1 = ScriptTypeId(3);
     let tid2 = ScriptTypeId(4);
@@ -426,7 +443,7 @@ fn multiple_scripts_per_entity_all_started() {
 
 #[test]
 fn despawn_removes_scripts() {
-    let mut world = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
     let tid = ScriptTypeId(5);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
@@ -442,7 +459,7 @@ fn despawn_removes_scripts() {
 
 #[test]
 fn already_started_script_skips_on_start() {
-    let mut world = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
     let tid = ScriptTypeId(6);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
@@ -458,7 +475,7 @@ fn already_started_script_skips_on_start() {
 
 #[test]
 fn multiple_entities_all_get_started() {
-    let mut world = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let e1 = world.spawn();
     let e2 = world.spawn();
     let e3 = world.spawn();
@@ -492,11 +509,10 @@ fn multiple_entities_all_get_started() {
 /// context, so type identity is preserved end-to-end.
 #[test]
 fn end_to_end_start_counter_with_real_gc_handle() {
-    let (assembly_dll, config) = build_and_get_paths();
+    let (assembly_dll, _) = build_and_get_paths();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
@@ -622,11 +638,10 @@ fn end_to_end_start_counter_with_real_gc_handle() {
 
 #[test]
 fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
-    let (assembly_dll, config) = build_and_get_paths();
+    let (assembly_dll, _) = build_and_get_paths();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
@@ -728,11 +743,10 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
 /// After 60 frames at 1/60 s and speed 10, X should be ~10.0.
 #[test]
 fn player_mover_60_frames() {
-    let (assembly_dll, config) = build_and_get_paths();
+    let (assembly_dll, _) = build_and_get_paths();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     let delta_time: f32 = 1.0 / 60.0;
@@ -828,20 +842,18 @@ fn player_mover_60_frames() {
 fn hot_reload_alc() {
     use acacia_scripting::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
 
-    let (_, config) = build_and_get_paths();
     let engine_dll = engine_dll_path();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
-    let callbacks = ReloadCallbacks::resolve(&runtime, &engine_dll)
+    let callbacks = ReloadCallbacks::resolve(runtime, &engine_dll)
         .expect("ReloadCallbacks must resolve from engine DLL");
 
     let result = full_reload(&callbacks);
     assert!(result.is_ok(), "full_reload must succeed: {:?}", result);
 
-    let fresh = re_resolve_callbacks(&runtime, &engine_dll);
+    let fresh = re_resolve_callbacks(runtime, &engine_dll);
     assert!(
         fresh.is_ok(),
         "re_resolve_callbacks must succeed after reload"
@@ -904,11 +916,10 @@ fn nativeaot_parity_scenario() {
 /// reproducible trace guards against regressions in the update math.
 #[test]
 fn position_trace_snapshot() {
-    let (assembly_dll, config) = build_and_get_paths();
+    let (assembly_dll, _) = build_and_get_paths();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     let delta_time: f32 = 1.0 / 60.0;
@@ -1007,11 +1018,10 @@ fn position_trace_snapshot() {
 #[test]
 #[ignore] // Requires .NET SDK; run with: cargo test --features dotnet -- --ignored
 fn hot_reload_preserves_state_and_applies_new_speed() {
-    let (assembly_dll, config) = build_and_get_paths();
+    let (assembly_dll, _) = build_and_get_paths();
 
-    let hostfxr_path = discover_hostfxr().expect("hostfxr must be discoverable");
-    let hostfxr = Hostfxr::load(&hostfxr_path).expect("hostfxr must load");
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime must init");
+    let _serial = serial();
+    let runtime = shared_host().runtime();
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     let delta_time: f32 = 1.0 / 60.0;

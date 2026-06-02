@@ -47,6 +47,26 @@ fn runtime_config_path() -> std::path::PathBuf {
         .join("TestAssembly.runtimeconfig.json")
 }
 
+/// CoreCLR can be initialized only once per process, and cargo runs every test
+/// in this binary in the same process. Initialize one runtime on first use and
+/// share it — re-initializing returns hostfxr `0x80008081`
+/// (HostApiUnsupportedScenario). The tests here are stateless, so they can
+/// share the runtime while still running in parallel.
+fn shared_runtime() -> &'static CoreClrRuntime {
+    static RUNTIME: OnceLock<(Hostfxr, CoreClrRuntime)> = OnceLock::new();
+    &RUNTIME
+        .get_or_init(|| {
+            build_test_assembly();
+            let config = runtime_config_path();
+            let hostfxr = Hostfxr::load(&discover_hostfxr().expect("hostfxr must be discoverable"))
+                .expect("hostfxr must load");
+            let runtime =
+                CoreClrRuntime::init(&hostfxr, &config).expect("runtime init should succeed");
+            (hostfxr, runtime)
+        })
+        .1
+}
+
 #[test]
 fn discover_hostfxr_succeeds() {
     let path = discover_hostfxr().expect("hostfxr should be discoverable");
@@ -61,22 +81,13 @@ fn load_hostfxr_succeeds() {
 
 #[test]
 fn init_runtime_succeeds() {
-    build_test_assembly();
-    let config = runtime_config_path();
-
-    let hostfxr_path = discover_hostfxr().unwrap();
-    let hostfxr = Hostfxr::load(&hostfxr_path).unwrap();
-    let _runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime init should succeed");
+    let _runtime = shared_runtime();
 }
 
 #[test]
 fn call_managed_pong() {
     let assembly_path = build_test_assembly();
-    let config = runtime_config_path();
-
-    let hostfxr_path = discover_hostfxr().unwrap();
-    let hostfxr = Hostfxr::load(&hostfxr_path).unwrap();
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).unwrap();
+    let runtime = shared_runtime();
 
     let fn_ptr = runtime
         .get_function_pointer(
@@ -93,11 +104,7 @@ fn call_managed_pong() {
 #[test]
 fn call_managed_add() {
     let assembly_path = build_test_assembly();
-    let config = runtime_config_path();
-
-    let hostfxr_path = discover_hostfxr().unwrap();
-    let hostfxr = Hostfxr::load(&hostfxr_path).unwrap();
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).unwrap();
+    let runtime = shared_runtime();
 
     let fn_ptr = runtime
         .get_function_pointer(
@@ -113,12 +120,7 @@ fn call_managed_add() {
 
 #[test]
 fn assembly_not_found_error() {
-    build_test_assembly();
-    let config = runtime_config_path();
-
-    let hostfxr_path = discover_hostfxr().unwrap();
-    let hostfxr = Hostfxr::load(&hostfxr_path).unwrap();
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).unwrap();
+    let runtime = shared_runtime();
 
     let result = runtime.get_function_pointer(
         Path::new("/nonexistent/assembly.dll"),
@@ -131,11 +133,7 @@ fn assembly_not_found_error() {
 #[test]
 fn function_not_found_error() {
     let assembly_path = build_test_assembly();
-    let config = runtime_config_path();
-
-    let hostfxr_path = discover_hostfxr().unwrap();
-    let hostfxr = Hostfxr::load(&hostfxr_path).unwrap();
-    let runtime = CoreClrRuntime::init(&hostfxr, &config).unwrap();
+    let runtime = shared_runtime();
 
     let result = runtime.get_function_pointer(
         &assembly_path,
