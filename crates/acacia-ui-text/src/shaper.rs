@@ -52,10 +52,12 @@ impl TextShaper {
                     glyph_id: glyph.glyph_id,
                     font_id: glyph.font_id,
                     cache_key: physical.cache_key,
-                    x: glyph.x,
-                    y: glyph.y,
+                    x: physical.x as f32,
+                    y: line_y + physical.y as f32,
                     width: glyph.w,
                     height: line_height,
+                    uv_min: [0.0, 0.0],
+                    uv_max: [0.0, 0.0],
                 };
                 total_width = total_width.max(glyph.x + glyph.w);
                 glyphs.push(shaped);

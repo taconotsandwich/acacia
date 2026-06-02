@@ -216,6 +216,19 @@ mod tests {
     }
 
     #[test]
+    fn ua_hides_document_metadata_elements() {
+        for tag in ["head", "style", "script", "link", "meta", "title"] {
+            let dom = TestDom::single(tag);
+            let style = StyleResolver::resolve(&dom, 0, None, &[]);
+            assert_eq!(
+                style.display,
+                Display::None,
+                "UA stylesheet should hide <{tag}>"
+            );
+        }
+    }
+
+    #[test]
     fn author_overrides_ua_at_equal_specificity() {
         // UA: body { margin: 8px; }  (type selector, specificity = 1)
         // Author: body { margin: 0; } (type selector, specificity = 1)

@@ -8,8 +8,11 @@ use acacia_ui_paint::{
     UiPainter, UiPipelineRes, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
     UiTextInstance, UiWorldSpaceDrawList,
 };
-use acacia_ui_style::{ComputedStyle, Display, LengthPercentage, Overflow, StyleResolver};
-use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText, TextShaper};
+use acacia_ui_style::{
+    ComputedStyle, Display, LengthPercentage, LengthPercentageAuto, Overflow, StyleResolver,
+    TextAlign,
+};
+use acacia_ui_text::{FontSystem, GlyphAtlas, GlyphKey, ShapedText, TextShaper};
 
 use crate::transition;
 
@@ -375,19 +378,50 @@ pub fn ui_layout_system(world: &mut World) {
         if !has_dirty {
             continue;
         }
+        apply_intrinsic_text_sizes(state);
         state.layout_tree.compute(canvas_w, canvas_h);
+        state.geometry_cache.clear();
         for node in &mut state.dom.nodes {
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
-                node.dirty.insert(DirtyFlags::PAINT_DIRTY);
             }
+            node.dirty.insert(DirtyFlags::PAINT_DIRTY);
         }
+    }
+}
+
+fn apply_intrinsic_text_sizes(state: &mut UICanvasState) {
+    for i in 0..state.dom.nodes.len() {
+        let Some(taffy_id) = state.dom.nodes[i].taffy_node else {
+            continue;
+        };
+        let Some(shaped) = state.shaped_text.get(&(i as u32)) else {
+            continue;
+        };
+        let mut taffy_style = computed_to_taffy(&state.dom.nodes[i].computed_style);
+        if matches!(
+            state.dom.nodes[i].computed_style.width,
+            LengthPercentageAuto::Auto
+        ) {
+            taffy_style.size.width = taffy::Dimension::Length(shaped.width.max(0.0));
+        }
+        if matches!(
+            state.dom.nodes[i].computed_style.height,
+            LengthPercentageAuto::Auto
+        ) {
+            taffy_style.size.height = taffy::Dimension::Length(shaped.height.max(0.0));
+        }
+        state.layout_tree.set_style(taffy_id, taffy_style);
     }
 }
 
 fn viewport_size(world: &mut World) -> (f32, f32) {
     if let Some(ws) = world.get_resource::<acacia_window::WindowState>() {
-        (ws.width as f32, ws.height as f32)
+        let scale = (ws.scale_factor as f32).max(0.0001);
+        (
+            (ws.width as f32 / scale).max(1.0),
+            (ws.height as f32 / scale).max(1.0),
+        )
     } else {
         (1920.0, 1080.0)
     }
@@ -420,6 +454,11 @@ pub fn ui_text_shaping_system(world: &mut World) {
     };
     let font_system_ptr: *mut FontSystem = font_system;
 
+    let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() else {
+        return;
+    };
+    let atlas_ptr: *mut GlyphAtlas = atlas;
+
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
@@ -450,8 +489,51 @@ pub fn ui_text_shaping_system(world: &mut World) {
             } else {
                 Some(family.as_str())
             };
-            let shaped = shaper.shape(fs, &text, family_ref, Some(weight), canvas_w);
+            let mut shaped = shaper.shape(fs, &text, family_ref, Some(weight), canvas_w);
+            // SAFETY: GlyphAtlas, FontSystem, and UiDocumentStore are disjoint resources.
+            let atlas = unsafe { &mut *atlas_ptr };
+            populate_glyph_uvs(&mut shaped, fs, atlas, font_size);
             state.shaped_text.insert(i as u32, shaped);
+        }
+    }
+}
+
+fn populate_glyph_uvs(
+    shaped: &mut ShapedText,
+    font_system: &mut FontSystem,
+    atlas: &mut GlyphAtlas,
+    font_size: f32,
+) {
+    for line in &shaped.lines {
+        for glyph in &line.glyphs {
+            let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
+            let _ = atlas.get_or_insert(font_system, key, glyph.cache_key);
+        }
+    }
+
+    let atlas_width = atlas.width().max(1) as f32;
+    let atlas_height = atlas.height().max(1) as f32;
+    for line in &mut shaped.lines {
+        for glyph in &mut line.glyphs {
+            let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
+            let Some(region) = atlas.lookup(&key).copied() else {
+                continue;
+            };
+            if region.width == 0 || region.height == 0 {
+                continue;
+            }
+            glyph.uv_min = [
+                region.x as f32 / atlas_width,
+                region.y as f32 / atlas_height,
+            ];
+            glyph.uv_max = [
+                (region.x as f32 + region.width as f32) / atlas_width,
+                (region.y as f32 + region.height as f32) / atlas_height,
+            ];
+            glyph.x += region.left as f32;
+            glyph.y -= region.top as f32;
+            glyph.width = region.width as f32;
+            glyph.height = region.height as f32;
         }
     }
 }
@@ -482,6 +564,8 @@ pub fn ui_paint_system(world: &mut World) {
             &mut state.geometry_cache,
             &state.compositor_opacity,
             state.dom.root,
+            0.0,
+            0.0,
             &mut painter,
             &mut overlay_builder,
         );
@@ -514,6 +598,7 @@ pub fn ui_paint_system(world: &mut World) {
     }
 
     let draw_list = overlay_builder.finish();
+
     if let Some(existing) = world.get_resource_mut::<UiDrawList>() {
         *existing = draw_list;
     }
@@ -548,6 +633,8 @@ fn paint_node_cached(
     cache: &mut GeometryCache,
     compositor_opacity: &HashMap<u32, f32>,
     idx: u32,
+    origin_x: f32,
+    origin_y: f32,
     painter: &mut UiPainter,
     builder: &mut DrawListBuilder,
 ) {
@@ -562,12 +649,23 @@ fn paint_node_cached(
         None => return,
     };
     let layout = layout_tree.layout(taffy_id);
+    let absolute_layout = acacia_ui_layout::LayoutResult {
+        x: origin_x + layout.x,
+        y: origin_y + layout.y,
+        width: layout.width,
+        height: layout.height,
+    };
 
     // Clip management always runs regardless of dirty state so that the
     // scissor stack remains correct for child nodes.
     let clip_pushed = style.overflow == Overflow::Hidden;
     if clip_pushed {
-        painter.push_clip(layout.x, layout.y, layout.width, layout.height);
+        painter.push_clip(
+            absolute_layout.x,
+            absolute_layout.y,
+            absolute_layout.width,
+            absolute_layout.height,
+        );
         builder.set_scissor(painter.current_scissor());
     }
 
@@ -577,11 +675,16 @@ fn paint_node_cached(
             // Compositor layer promotion: emit geometry at opacity=1.0 so the
             // cache stores opacity-neutral instances. Then replay with the
             // current interpolated opacity applied.
-            let geo = emit_node_geometry_with_opacity(style, &layout, shaped_text.get(&idx), 1.0);
+            let geo = emit_node_geometry_with_opacity(
+                style,
+                &absolute_layout,
+                shaped_text.get(&idx),
+                1.0,
+            );
             replay_geometry_with_opacity(&geo, builder, opacity);
             cache.insert(idx, geo);
         } else {
-            let geo = emit_node_geometry(style, &layout, shaped_text.get(&idx));
+            let geo = emit_node_geometry(style, &absolute_layout, shaped_text.get(&idx));
             replay_geometry(&geo, builder);
             cache.insert(idx, geo);
         }
@@ -607,6 +710,8 @@ fn paint_node_cached(
             cache,
             compositor_opacity,
             child_idx,
+            absolute_layout.x,
+            absolute_layout.y,
             painter,
             builder,
         );
@@ -723,13 +828,15 @@ fn emit_node_geometry_with_opacity(
     if let Some(shaped) = shaped {
         let c = style.color;
         for line in &shaped.lines {
+            let text_offset_x =
+                line_text_offset_x(style.text_align, layout.width, shaped_line_width(line));
             for glyph in &line.glyphs {
                 if glyph.width > 0.0 && glyph.height > 0.0 {
                     geo.text.push(UiTextInstance {
-                        position: [layout.x + glyph.x, layout.y + line.y + glyph.y],
+                        position: [layout.x + text_offset_x + glyph.x, layout.y + glyph.y],
                         size: [glyph.width, glyph.height],
-                        uv_min: [0.0, 0.0],
-                        uv_max: [1.0, 1.0],
+                        uv_min: glyph.uv_min,
+                        uv_max: glyph.uv_max,
                         color: [c.r, c.g, c.b, c.a * opacity],
                     });
                 }
@@ -738,6 +845,22 @@ fn emit_node_geometry_with_opacity(
     }
 
     geo
+}
+
+fn shaped_line_width(line: &acacia_ui_text::ShapedLine) -> f32 {
+    line.glyphs
+        .iter()
+        .map(|glyph| glyph.x + glyph.width)
+        .fold(0.0f32, f32::max)
+}
+
+fn line_text_offset_x(text_align: TextAlign, layout_width: f32, line_width: f32) -> f32 {
+    let remaining = (layout_width - line_width).max(0.0);
+    match text_align {
+        TextAlign::Center => remaining * 0.5,
+        TextAlign::Right => remaining,
+        TextAlign::Left | TextAlign::Justify => 0.0,
+    }
 }
 
 /// Push all instances from a [`NodeGeometry`] into the draw-list builder.
@@ -1163,12 +1286,65 @@ fn push_ui_event(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn hit_test_node(
+    dom: &DomTree,
+    layout_tree: &LayoutTree,
+    idx: u32,
+    origin_x: f32,
+    origin_y: f32,
+    mx: f32,
+    my: f32,
+    hovered_node: &mut Option<u32>,
+) {
+    let node = &dom.nodes[idx as usize];
+    if node.computed_style.display == Display::None {
+        return;
+    }
+
+    let (node_x, node_y) = if let Some(taffy_id) = node.taffy_node {
+        let layout = layout_tree.layout(taffy_id);
+        let x = origin_x + layout.x;
+        let y = origin_y + layout.y;
+        if node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
+            && mx >= x
+            && mx <= x + layout.width
+            && my >= y
+            && my <= y + layout.height
+        {
+            *hovered_node = Some(idx);
+        }
+        (x, y)
+    } else {
+        (origin_x, origin_y)
+    };
+
+    for &child_idx in &node.children {
+        hit_test_node(
+            dom,
+            layout_tree,
+            child_idx,
+            node_x,
+            node_y,
+            mx,
+            my,
+            hovered_node,
+        );
+    }
+}
+
 pub fn ui_input_system(world: &mut World) {
+    let scale = world
+        .get_resource::<acacia_window::WindowState>()
+        .map(|state| (state.scale_factor as f32).max(0.0001))
+        .unwrap_or(1.0);
     let (mx, my, any_held, pointer_down, pointer_up, scroll_delta) = {
         let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
             return;
         };
-        let [mx, my] = input.raw_state.mouse.position;
+        let [raw_mx, raw_my] = input.raw_state.mouse.position;
+        let mx = raw_mx / scale;
+        let my = raw_my / scale;
         let held = !input.raw_state.mouse.held.is_empty();
         let pointer_down = input
             .raw_state
@@ -1200,28 +1376,16 @@ pub fn ui_input_system(world: &mut World) {
     for (&entity, state) in store.iter_mut() {
         // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
         let mut hovered_node: Option<u32> = None;
-
-        for i in 0..state.dom.nodes.len() {
-            let node = &state.dom.nodes[i];
-            if node.computed_style.display == Display::None {
-                continue;
-            }
-            if node.computed_style.pointer_events == acacia_ui_style::PointerEvents::None {
-                continue;
-            }
-            let taffy_id = match node.taffy_node {
-                Some(id) => id,
-                None => continue,
-            };
-            let layout = state.layout_tree.layout(taffy_id);
-            if mx >= layout.x
-                && mx <= layout.x + layout.width
-                && my >= layout.y
-                && my <= layout.y + layout.height
-            {
-                hovered_node = Some(i as u32);
-            }
-        }
+        hit_test_node(
+            &state.dom,
+            &state.layout_tree,
+            state.dom.root,
+            0.0,
+            0.0,
+            mx,
+            my,
+            &mut hovered_node,
+        );
 
         if state.hovered_node != hovered_node {
             if let Some(previous) = state.hovered_node {
@@ -1378,4 +1542,16 @@ fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
     state
         .dom
         .mark_dirty(node_idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_align_offsets_lines_inside_layout_width() {
+        assert_eq!(line_text_offset_x(TextAlign::Left, 100.0, 40.0), 0.0);
+        assert_eq!(line_text_offset_x(TextAlign::Center, 100.0, 40.0), 30.0);
+        assert_eq!(line_text_offset_x(TextAlign::Right, 100.0, 40.0), 60.0);
+    }
 }

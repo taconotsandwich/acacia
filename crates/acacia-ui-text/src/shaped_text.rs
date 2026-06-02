@@ -21,4 +21,6 @@ pub struct ShapedGlyph {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+    pub uv_min: [f32; 2],
+    pub uv_max: [f32; 2],
 }

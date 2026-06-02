@@ -58,6 +58,157 @@ mod tests {
     }
 
     #[test]
+    fn flex_column_percent_child_fills_parent() {
+        let mut tree = LayoutTree::new();
+
+        let container_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(400.0),
+            ..Default::default()
+        };
+        let container = tree.add_node(computed_to_taffy(&container_style), 0);
+
+        let child_style = ComputedStyle {
+            display: Display::Flex,
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let child = tree.add_node(computed_to_taffy(&child_style), 1);
+        tree.add_child(container, child);
+
+        tree.compute(800.0, 600.0);
+
+        let layout = tree.layout(child);
+        assert!((layout.width - 200.0).abs() < 0.01);
+        assert!((layout.height - 400.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn nested_percent_flex_column_child_fills_parent() {
+        let mut tree = LayoutTree::new();
+
+        let root_style = ComputedStyle {
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(400.0),
+            ..Default::default()
+        };
+        let root = tree.add_node(computed_to_taffy(&root_style), 0);
+
+        let body_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let body = tree.add_node(computed_to_taffy(&body_style), 1);
+        tree.add_child(root, body);
+
+        let child_style = ComputedStyle {
+            display: Display::Flex,
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let child = tree.add_node(computed_to_taffy(&child_style), 2);
+        tree.add_child(body, child);
+
+        tree.compute(800.0, 600.0);
+
+        let layout = tree.layout(child);
+        assert!((layout.width - 200.0).abs() < 0.01);
+        assert!((layout.height - 400.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn browser_document_shell_percent_child_fills_parent() {
+        let mut tree = LayoutTree::new();
+
+        let root_style = ComputedStyle {
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let root = tree.add_node(computed_to_taffy(&root_style), 0);
+
+        let html_style = ComputedStyle {
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let html = tree.add_node(computed_to_taffy(&html_style), 1);
+        tree.add_child(root, html);
+
+        let body_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let body = tree.add_node(computed_to_taffy(&body_style), 2);
+        tree.add_child(html, body);
+
+        let game_style = ComputedStyle {
+            display: Display::Flex,
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let game = tree.add_node(computed_to_taffy(&game_style), 3);
+        tree.add_child(body, game);
+
+        tree.compute(200.0, 400.0);
+
+        let layout = tree.layout(game);
+        assert!((layout.width - 200.0).abs() < 0.01);
+        assert!((layout.height - 400.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn percent_flex_child_fills_after_hidden_siblings() {
+        let mut tree = LayoutTree::new();
+
+        let body_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(400.0),
+            ..Default::default()
+        };
+        let body = tree.add_node(computed_to_taffy(&body_style), 0);
+
+        let hidden_style = ComputedStyle {
+            display: Display::None,
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let hidden_a = tree.add_node(computed_to_taffy(&hidden_style), 1);
+        let hidden_b = tree.add_node(computed_to_taffy(&hidden_style), 2);
+        tree.add_child(body, hidden_a);
+        tree.add_child(body, hidden_b);
+
+        let game_style = ComputedStyle {
+            display: Display::Flex,
+            width: LengthPercentageAuto::Percent(100.0),
+            height: LengthPercentageAuto::Percent(100.0),
+            ..Default::default()
+        };
+        let game = tree.add_node(computed_to_taffy(&game_style), 3);
+        tree.add_child(body, game);
+
+        tree.compute(800.0, 600.0);
+
+        let layout = tree.layout(game);
+        assert!((layout.width - 200.0).abs() < 0.01);
+        assert!((layout.height - 400.0).abs() < 0.01);
+    }
+
+    #[test]
     fn flex_wrap_line_count() {
         let mut tree = LayoutTree::new();
 

@@ -33,6 +33,8 @@ pub struct AtlasRegion {
     pub y: u16,
     pub width: u16,
     pub height: u16,
+    pub left: i32,
+    pub top: i32,
 }
 
 pub struct GlyphAtlas {
@@ -91,6 +93,8 @@ impl GlyphAtlas {
                 y: 0,
                 width: 0,
                 height: 0,
+                left: 0,
+                top: 0,
             };
             self.cache.insert(key, region);
             return Ok(region);
@@ -119,6 +123,8 @@ impl GlyphAtlas {
             y: packed.y as u16,
             width: glyph_w as u16,
             height: glyph_h as u16,
+            left: image.placement.left,
+            top: image.placement.top,
         };
         self.cache.insert(key, region);
         self.dirty = true;
@@ -201,6 +207,8 @@ impl GlyphAtlas {
                         y: packed.y as u16,
                         width: region.width,
                         height: region.height,
+                        left: region.left,
+                        top: region.top,
                     },
                 );
             }

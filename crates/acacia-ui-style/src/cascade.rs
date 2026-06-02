@@ -19,6 +19,7 @@ enum CascadeOrigin {
 
 const UA_CSS: &str = r#"
 html, body, div, section, article, nav, aside, header, footer, main { display: block; }
+head, style, script, link, meta, title { display: none; }
 body { margin: 8px; }
 "#;
 

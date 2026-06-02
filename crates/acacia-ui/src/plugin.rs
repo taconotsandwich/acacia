@@ -49,8 +49,8 @@ impl Plugin for UiPlugin {
         app.add_exclusive_system(Phase::LateUpdate, ui_input_system);
         app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
         app.add_exclusive_system(Phase::LateUpdate, ui_transition_system);
-        app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
         app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
+        app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
         app.add_exclusive_system(Phase::PreRender, ui_paint_system);
         app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);
 
@@ -62,13 +62,28 @@ impl Plugin for UiPlugin {
         }
 
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            let info = pipeline.feature_info();
-            let idx = info
-                .iter()
-                .position(|f| f.id == "acacia::tonemap")
-                .map(|i| i + 1)
-                .unwrap_or(pipeline.feature_count());
-            pipeline.insert_feature(idx, Box::new(UiOverlayFeature));
+            insert_ui_overlay_feature(pipeline);
         }
     }
+}
+
+fn insert_ui_overlay_feature(pipeline: &mut RenderPipeline) {
+    let info = pipeline.feature_info();
+    if info
+        .iter()
+        .any(|feature| feature.id == "acacia::ui_overlay")
+    {
+        return;
+    }
+
+    let idx = info
+        .iter()
+        .position(|feature| feature.id == "acacia::composite")
+        .or_else(|| {
+            info.iter()
+                .position(|feature| feature.id == "acacia::tonemap")
+                .map(|index| index + 1)
+        })
+        .unwrap_or(pipeline.feature_count());
+    pipeline.insert_feature(idx, Box::new(UiOverlayFeature));
 }
