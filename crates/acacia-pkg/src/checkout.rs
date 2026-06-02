@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::error::PkgError;
-use crate::git_cache::GitCache;
+use crate::git_cache::{git_in_bare, GitCache};
 
 /// Manages per-project read-only checkouts in `.acacia-packages/{name}/`.
 pub struct Checkout {
@@ -42,9 +42,8 @@ impl Checkout {
         let bare_dir = cache.ensure_cloned(name, url)?;
 
         // Use git archive to extract files (avoids .git directory in checkout)
-        let output = Command::new("git")
+        let output = git_in_bare(&bare_dir)
             .args(["archive", commit])
-            .current_dir(&bare_dir)
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .output()?;
@@ -212,7 +211,10 @@ version = "1.0.0"
     }
 
     fn run_git(dir: &Path, args: &[&str]) -> String {
+        // The fixture runs `rev-parse` inside the bare clone; pre-authorize it
+        // so a host `safe.bareRepository=explicit` config can't block setup.
         let output = Command::new("git")
+            .args(["-c", "safe.bareRepository=all"])
             .args(args)
             .current_dir(dir)
             .output()

@@ -3,6 +3,17 @@ use std::process::Command;
 
 use crate::error::PkgError;
 
+/// Build a `git` command pre-authorized to operate inside the bare clones this
+/// cache owns. Without `-c safe.bareRepository=all`, a host or CI git config of
+/// `safe.bareRepository=explicit` makes git refuse every command whose working
+/// directory is a bare repo (exit 128), which is exactly how we drive these
+/// clones (`fetch`, `tag`, `rev-parse`, `show`, `archive`).
+pub(crate) fn git_in_bare(dir: &Path) -> Command {
+    let mut cmd = Command::new("git");
+    cmd.args(["-c", "safe.bareRepository=all"]).current_dir(dir);
+    cmd
+}
+
 /// Global bare-clone cache at `~/.acacia/packages/git/`.
 /// Directory names: `{package-name}-{hash(url)[0..8]}`.
 pub struct GitCache {
@@ -36,9 +47,8 @@ impl GitCache {
     pub fn ensure_cloned(&self, name: &str, url: &str) -> Result<PathBuf, PkgError> {
         let dir = self.repo_dir(name, url);
         if dir.exists() {
-            let status = Command::new("git")
+            let status = git_in_bare(&dir)
                 .args(["fetch", "--tags", "--prune"])
-                .current_dir(&dir)
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status()?;
@@ -66,9 +76,8 @@ impl GitCache {
     /// List remote tags matching `v{semver}` pattern.
     pub fn list_tags(&self, name: &str, url: &str) -> Result<Vec<String>, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = Command::new("git")
+        let output = git_in_bare(&dir)
             .args(["tag", "--list", "v*"])
-            .current_dir(&dir)
             .output()?;
         if !output.status.success() {
             return Err(PkgError::PackageNotFound(format!(
@@ -87,9 +96,8 @@ impl GitCache {
     /// Resolve a ref (tag, branch, or rev) to a full commit SHA.
     pub fn resolve_ref(&self, name: &str, url: &str, refspec: &str) -> Result<String, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = Command::new("git")
+        let output = git_in_bare(&dir)
             .args(["rev-parse", refspec])
-            .current_dir(&dir)
             .output()?;
         if !output.status.success() {
             return Err(PkgError::CommitNotFound {
@@ -110,9 +118,8 @@ impl GitCache {
         file_path: &str,
     ) -> Result<String, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = Command::new("git")
+        let output = git_in_bare(&dir)
             .args(["show", &format!("{commit}:{file_path}")])
-            .current_dir(&dir)
             .output()?;
         if !output.status.success() {
             return Err(PkgError::CommitNotFound {
