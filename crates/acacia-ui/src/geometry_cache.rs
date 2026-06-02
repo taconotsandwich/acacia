@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_ui_paint::{UiRectInstance, UiShadowInstance, UiTextInstance};
+use acacia_ui_paint::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 
 /// Cached rendered geometry for a single DOM node.
 ///
@@ -10,7 +10,7 @@ use acacia_ui_paint::{UiRectInstance, UiShadowInstance, UiTextInstance};
 pub struct NodeGeometry {
     pub shadows: Vec<UiShadowInstance>,
     pub rects: Vec<UiRectInstance>,
-    pub images: Vec<UiTextInstance>,
+    pub images: Vec<UiImageInstance>,
     pub text: Vec<UiTextInstance>,
 }
 
@@ -41,8 +41,8 @@ impl NodeGeometry {
             .images
             .iter()
             .map(|i| {
-                let mut i = *i;
-                i.color[3] *= opacity;
+                let mut i = i.clone();
+                i.instance.color[3] *= opacity;
                 i
             })
             .collect();
@@ -167,12 +167,15 @@ mod tests {
                 inset: 0.0,
                 _padding: 0.0,
             }],
-            images: vec![UiTextInstance {
-                position: [0.0, 0.0],
-                size: [64.0, 64.0],
-                uv_min: [0.0, 0.0],
-                uv_max: [1.0, 1.0],
-                color: [1.0, 1.0, 1.0, 1.0],
+            images: vec![UiImageInstance {
+                key: "textures/icon.png".to_string(),
+                instance: UiTextInstance {
+                    position: [0.0, 0.0],
+                    size: [64.0, 64.0],
+                    uv_min: [0.0, 0.0],
+                    uv_max: [1.0, 1.0],
+                    color: [1.0, 1.0, 1.0, 1.0],
+                },
             }],
             text: vec![UiTextInstance {
                 position: [10.0, 10.0],
@@ -188,7 +191,7 @@ mod tests {
         // RGB channels unchanged, alpha multiplied by 0.5
         assert_eq!(adjusted.rects[0].color, [1.0, 0.0, 0.0, 0.5]);
         assert!((adjusted.shadows[0].color[3] - 0.4).abs() < 1e-6);
-        assert_eq!(adjusted.images[0].color, [1.0, 1.0, 1.0, 0.5]);
+        assert_eq!(adjusted.images[0].instance.color, [1.0, 1.0, 1.0, 0.5]);
         assert!((adjusted.text[0].color[3] - 0.45).abs() < 1e-6);
 
         // Position/size/other fields unchanged

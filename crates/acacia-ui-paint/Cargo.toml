@@ -13,6 +13,7 @@ server = []
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-image = { path = "../acacia-image" }
 acacia-render = { path = "../acacia-render" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }

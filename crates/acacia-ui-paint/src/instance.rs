@@ -18,6 +18,12 @@ pub struct UiTextInstance {
     pub color: [f32; 4],
 }
 
+#[derive(Clone, Debug)]
+pub struct UiImageInstance {
+    pub key: String,
+    pub instance: UiTextInstance,
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiShadowInstance {

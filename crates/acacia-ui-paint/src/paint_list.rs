@@ -1,10 +1,10 @@
-use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 
 pub struct PaintList {
     pub rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
     pub shadows: Vec<UiShadowInstance>,
-    pub images: Vec<UiTextInstance>,
+    pub images: Vec<UiImageInstance>,
 }
 
 impl PaintList {

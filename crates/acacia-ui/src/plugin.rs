@@ -40,6 +40,7 @@ impl Plugin for UiPlugin {
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(acacia_image::ImageLoader);
             server.register_loader(UIDocumentLoader);
         }
 

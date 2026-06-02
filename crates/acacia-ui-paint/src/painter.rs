@@ -1,4 +1,4 @@
-use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 use crate::paint_list::PaintList;
 
 pub struct UiPainter {
@@ -130,6 +130,7 @@ impl UiPainter {
     pub fn emit_image(
         &self,
         list: &mut PaintList,
+        key: impl Into<String>,
         x: f32,
         y: f32,
         w: f32,
@@ -146,12 +147,15 @@ impl UiPainter {
                 return;
             }
         }
-        list.images.push(UiTextInstance {
-            position: [x, y],
-            size: [w, h],
-            uv_min,
-            uv_max,
-            color,
+        list.images.push(UiImageInstance {
+            key: key.into(),
+            instance: UiTextInstance {
+                position: [x, y],
+                size: [w, h],
+                uv_min,
+                uv_max,
+                color,
+            },
         });
     }
 

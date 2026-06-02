@@ -989,6 +989,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-image",
  "acacia-input",
  "acacia-loader",
  "acacia-node",
@@ -1004,6 +1005,7 @@ dependencies = [
  "thiserror 2.0.18",
  "toml",
  "uuid",
+ "wgpu",
 ]
 
 [[package]]
@@ -1023,6 +1025,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-image",
  "acacia-render",
  "acacia-sprite",
  "acacia-ui-layout",

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_ecs::Resource;
+use acacia_image::{Image, ImageFormat};
 
 use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
 use crate::pipeline::UiPipelineRes;
@@ -450,6 +451,37 @@ impl UiGpuBuffers {
                 bind_group,
             },
         );
+    }
+
+    pub fn ensure_image_texture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipeline_res: &UiPipelineRes,
+        key: &str,
+        image: &Image,
+    ) -> bool {
+        if self.image_textures.contains_key(key) {
+            return true;
+        }
+        if image.format != ImageFormat::Rgba8 || !image.is_data_complete() {
+            return false;
+        }
+
+        self.load_image_texture(
+            device,
+            queue,
+            pipeline_res,
+            key,
+            &image.data,
+            image.width,
+            image.height,
+        );
+        self.image_textures.contains_key(key)
+    }
+
+    pub fn image_bind_group(&self, key: &str) -> Option<&wgpu::BindGroup> {
+        self.image_textures.get(key).map(|entry| &entry.bind_group)
     }
 
     pub fn view_dynamic_offset(&self, index: usize) -> u32 {

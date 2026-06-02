@@ -242,6 +242,7 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
         instance_start: 0,
         instance_count: 1,
         scissor: None,
+        image_key: None,
     });
     gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
 
@@ -338,6 +339,7 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         instance_start: 0,
         instance_count: 1,
         scissor: None,
+        image_key: None,
     });
     gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
 
@@ -443,6 +445,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         instance_start: 0,
         instance_count: 1,
         scissor: None,
+        image_key: None,
     });
     gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
 
@@ -574,6 +577,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
         instance_start: 0,
         instance_count: 1,
         scissor: None,
+        image_key: None,
     });
     gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
 

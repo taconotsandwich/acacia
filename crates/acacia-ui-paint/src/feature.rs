@@ -83,7 +83,10 @@ fn render_ui_batches(
                 let Some(ref bg0) = gpu_buffers.image_bg else {
                     continue;
                 };
-                let Some(ref bg1) = gpu_buffers.image_atlas_bg else {
+                let Some(image_key) = batch.image_key.as_deref() else {
+                    continue;
+                };
+                let Some(bg1) = gpu_buffers.image_bind_group(image_key) else {
                     continue;
                 };
                 let pipeline = if depth_test {

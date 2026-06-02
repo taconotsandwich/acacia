@@ -16,6 +16,7 @@ pub struct UiBatch {
     pub instance_start: u32,
     pub instance_count: u32,
     pub scissor: Option<[u32; 4]>,
+    pub image_key: Option<String>,
 }
 
 #[derive(Clone)]
@@ -150,6 +151,7 @@ mod tests {
             instance_start: 0,
             instance_count: 1,
             scissor: None,
+            image_key: None,
         });
         list.rect_instances.push(UiRectInstance {
             position: [0.0, 0.0],

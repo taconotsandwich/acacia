@@ -17,6 +17,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             instance_start: 0,
             instance_count: paint_list.shadows.len() as u32,
             scissor,
+            image_key: None,
         });
         draw_list
             .shadow_instances
@@ -29,6 +30,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             instance_start: 0,
             instance_count: paint_list.rects.len() as u32,
             scissor,
+            image_key: None,
         });
         draw_list
             .rect_instances
@@ -41,20 +43,40 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             instance_start: 0,
             instance_count: paint_list.text.len() as u32,
             scissor,
+            image_key: None,
         });
         draw_list.text_instances.extend_from_slice(&paint_list.text);
     }
 
-    if !paint_list.images.is_empty() {
+    let mut image_start = 0u32;
+    let mut image_key: Option<&str> = None;
+    for image in &paint_list.images {
+        if image_key.is_none() {
+            image_key = Some(&image.key);
+        } else if image_key != Some(image.key.as_str()) {
+            let image_end = draw_list.image_instances.len() as u32;
+            draw_list.batches.push(UiBatch {
+                kind: BatchKind::Image,
+                instance_start: image_start,
+                instance_count: image_end - image_start,
+                scissor,
+                image_key: image_key.map(str::to_string),
+            });
+            image_start = image_end;
+            image_key = Some(&image.key);
+        }
+        draw_list.image_instances.push(image.instance);
+    }
+
+    if let Some(key) = image_key {
+        let image_end = draw_list.image_instances.len() as u32;
         draw_list.batches.push(UiBatch {
             kind: BatchKind::Image,
-            instance_start: 0,
-            instance_count: paint_list.images.len() as u32,
+            instance_start: image_start,
+            instance_count: image_end - image_start,
             scissor,
+            image_key: Some(key.to_string()),
         });
-        draw_list
-            .image_instances
-            .extend_from_slice(&paint_list.images);
     }
 
     draw_list
@@ -63,7 +85,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instance::{UiRectInstance, UiTextInstance};
+    use crate::instance::{UiImageInstance, UiRectInstance, UiTextInstance};
 
     #[test]
     fn empty_paint_list_produces_no_batches() {
@@ -116,6 +138,40 @@ mod tests {
         assert_eq!(draw_list.batches[0].kind, BatchKind::Text);
         assert_eq!(draw_list.batches[0].instance_count, 1);
         assert_eq!(draw_list.text_instances.len(), 1);
+    }
+
+    #[test]
+    fn images_split_batches_by_key() {
+        let mut list = PaintList::new();
+        list.images.push(UiImageInstance {
+            key: "ui/a.png".to_string(),
+            instance: UiTextInstance {
+                position: [0.0, 0.0],
+                size: [8.0, 8.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0; 4],
+            },
+        });
+        list.images.push(UiImageInstance {
+            key: "ui/b.png".to_string(),
+            instance: UiTextInstance {
+                position: [8.0, 0.0],
+                size: [8.0, 8.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0; 4],
+            },
+        });
+
+        let painter = UiPainter::new();
+        let draw_list = build_draw_list(&list, &painter);
+        assert_eq!(draw_list.batches.len(), 2);
+        assert_eq!(draw_list.batches[0].kind, BatchKind::Image);
+        assert_eq!(draw_list.batches[0].image_key.as_deref(), Some("ui/a.png"));
+        assert_eq!(draw_list.batches[1].kind, BatchKind::Image);
+        assert_eq!(draw_list.batches[1].image_key.as_deref(), Some("ui/b.png"));
+        assert_eq!(draw_list.image_instances.len(), 2);
     }
 
     #[test]

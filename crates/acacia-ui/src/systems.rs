@@ -2,11 +2,13 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_app::Time;
 use acacia_ecs::World;
+use acacia_image::Image;
+use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
-    BatchKind, PaintList, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
-    UiPainter, UiPipelineRes, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
-    UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, PaintList, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiImageInstance,
+    UiOverlayDrawList, UiPainter, UiPipelineRes, UiRectInstance, UiScreenCameraDrawList,
+    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     ComputedStyle, Display, LengthPercentage, LengthPercentageAuto, Overflow, StyleResolver,
@@ -783,12 +785,15 @@ fn emit_node_geometry_with_opacity(
 
     // Background image
     if !style.background_image.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
-        geo.images.push(UiTextInstance {
-            position: [layout.x, layout.y],
-            size: [layout.width, layout.height],
-            uv_min: [0.0, 0.0],
-            uv_max: [1.0, 1.0],
-            color: [1.0, 1.0, 1.0, opacity],
+        geo.images.push(UiImageInstance {
+            key: style.background_image.clone(),
+            instance: UiTextInstance {
+                position: [layout.x, layout.y],
+                size: [layout.width, layout.height],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0, 1.0, 1.0, opacity],
+            },
         });
     }
 
@@ -888,9 +893,9 @@ fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilde
         builder.push_rect(r);
     }
     for i in &geo.images {
-        let mut i = *i;
+        let mut i = i.clone();
         if apply {
-            i.color[3] *= opacity;
+            i.instance.color[3] *= opacity;
         }
         builder.push_image(i);
     }
@@ -981,6 +986,7 @@ struct DrawListBuilder {
     rect_batch_start: u32,
     text_batch_start: u32,
     image_batch_start: u32,
+    current_image_key: Option<String>,
 }
 
 impl DrawListBuilder {
@@ -992,6 +998,7 @@ impl DrawListBuilder {
             rect_batch_start: 0,
             text_batch_start: 0,
             image_batch_start: 0,
+            current_image_key: None,
         }
     }
 
@@ -1018,8 +1025,16 @@ impl DrawListBuilder {
         self.draw_list.text_instances.push(text);
     }
 
-    fn push_image(&mut self, image: UiTextInstance) {
-        self.draw_list.image_instances.push(image);
+    fn push_image(&mut self, image: UiImageInstance) {
+        let pending_image_count =
+            self.draw_list.image_instances.len() as u32 - self.image_batch_start;
+        if pending_image_count == 0 {
+            self.current_image_key = Some(image.key.clone());
+        } else if self.current_image_key.as_deref() != Some(image.key.as_str()) {
+            self.flush();
+            self.current_image_key = Some(image.key.clone());
+        }
+        self.draw_list.image_instances.push(image.instance);
     }
 
     fn flush(&mut self) {
@@ -1032,6 +1047,7 @@ impl DrawListBuilder {
                 instance_start: self.shadow_batch_start,
                 instance_count: shadow_count,
                 scissor: self.current_scissor,
+                image_key: None,
             });
             self.shadow_batch_start = shadow_end;
         }
@@ -1044,6 +1060,7 @@ impl DrawListBuilder {
                 instance_start: self.rect_batch_start,
                 instance_count: rect_count,
                 scissor: self.current_scissor,
+                image_key: None,
             });
             self.rect_batch_start = rect_end;
         }
@@ -1056,6 +1073,7 @@ impl DrawListBuilder {
                 instance_start: self.text_batch_start,
                 instance_count: text_count,
                 scissor: self.current_scissor,
+                image_key: None,
             });
             self.text_batch_start = text_end;
         }
@@ -1068,8 +1086,10 @@ impl DrawListBuilder {
                 instance_start: self.image_batch_start,
                 instance_count: image_count,
                 scissor: self.current_scissor,
+                image_key: self.current_image_key.clone(),
             });
             self.image_batch_start = image_end;
+            self.current_image_key = None;
         }
     }
 
@@ -1113,12 +1133,18 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     if draw_list.batches.is_empty() {
         return;
     }
+    let image_keys = ui_image_keys(draw_list);
     let draw_list_ptr: *const UiDrawList = draw_list;
 
     let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() else {
         return;
     };
     let gpu_ptr: *const acacia_gpu::GpuDevice = gpu;
+
+    let asset_server_ptr = world
+        .get_resource::<AssetServer>()
+        .map(|server| server as *const AssetServer)
+        .unwrap_or(std::ptr::null());
 
     let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
         return;
@@ -1160,6 +1186,18 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             pipeline_res,
         );
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
+        upload_referenced_ui_images(
+            gpu_buffers,
+            if asset_server_ptr.is_null() {
+                None
+            } else {
+                Some(&*asset_server_ptr)
+            },
+            device,
+            queue,
+            pipeline_res,
+            &image_keys,
+        );
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
         gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
@@ -1205,7 +1243,13 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     if draw_list.batches.is_empty() {
         return;
     }
+    let image_keys = ui_image_keys(draw_list);
     let draw_list_ptr: *const UiDrawList = draw_list;
+
+    let asset_server_ptr = world
+        .get_resource::<AssetServer>()
+        .map(|server| server as *const AssetServer)
+        .unwrap_or(std::ptr::null());
 
     let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
         return;
@@ -1245,6 +1289,18 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             pipeline_res,
         );
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
+        upload_referenced_ui_images(
+            gpu_buffers,
+            if asset_server_ptr.is_null() {
+                None
+            } else {
+                Some(&*asset_server_ptr)
+            },
+            device,
+            queue,
+            pipeline_res,
+            &image_keys,
+        );
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
         gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
@@ -1255,6 +1311,49 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             gpu_buffers.upload_atlas(queue, atlas.data(), atlas.width(), atlas.height());
             atlas.clear_dirty();
         }
+    }
+}
+
+fn ui_image_keys(draw_list: &UiDrawList) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut keys = Vec::new();
+    for batch in &draw_list.batches {
+        if batch.kind != BatchKind::Image || batch.instance_count == 0 {
+            continue;
+        }
+        let Some(key) = batch.image_key.as_deref() else {
+            continue;
+        };
+        if seen.insert(key.to_string()) {
+            keys.push(key.to_string());
+        }
+    }
+    keys
+}
+
+fn upload_referenced_ui_images(
+    gpu_buffers: &mut UiGpuBuffers,
+    asset_server: Option<&AssetServer>,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    pipeline_res: &UiPipelineRes,
+    image_keys: &[String],
+) {
+    let Some(asset_server) = asset_server else {
+        return;
+    };
+
+    for key in image_keys {
+        if gpu_buffers.image_bind_group(key).is_some() {
+            continue;
+        }
+        let Ok(handle) = asset_server.load_key::<Image>(key) else {
+            continue;
+        };
+        let Some(image) = handle.get() else {
+            continue;
+        };
+        gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
     }
 }
 
