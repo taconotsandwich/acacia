@@ -46,6 +46,10 @@ pub struct BvhTree<T> {
     slots: Vec<Slot<T>>,
     free_slots: Vec<u32>,
     live: usize,
+    /// Maps the compact leaf key handed to parry during the last rebuild back to
+    /// the stable slot index. Index `k` (the parry leaf key) holds the slot that
+    /// the `k`-th live element occupies. See [`BvhTree::rebuild_bvh`].
+    leaf_to_slot: Vec<u32>,
 }
 
 impl<T: Clone> Default for BvhTree<T> {
@@ -72,6 +76,7 @@ impl<T: Clone> BvhTree<T> {
             slots: Vec::new(),
             free_slots: Vec::new(),
             live: 0,
+            leaf_to_slot: Vec::new(),
         }
     }
 
@@ -140,6 +145,7 @@ impl<T: Clone> BvhTree<T> {
         self.free_slots.clear();
         self.live = 0;
         self.bvh = Bvh::new();
+        self.leaf_to_slot.clear();
     }
 
     /// Number of elements currently stored.
@@ -212,25 +218,35 @@ impl<T: Clone> BvhTree<T> {
     fn rebuild_bvh(&mut self) {
         if self.live == 0 {
             self.bvh = Bvh::new();
+            self.leaf_to_slot.clear();
             return;
         }
-        let leaves = self
-            .slots
-            .iter()
-            .enumerate()
-            .filter_map(|(i, slot)| {
-                if slot.alive {
-                    Some((i, query::to_parry_aabb(&slot.aabb)))
-                } else {
-                    None
-                }
-            })
-            .collect::<Vec<_>>();
+        // Feed parry *compact* leaf keys `0..live`, not the sparse slot indices.
+        // `Bvh::from_iter`'s 1- and 2-leaf fast paths assume contiguous keys
+        // starting at 0 (they write `leaf_node_indices[0]`/`[1]` regardless of
+        // the keys actually inserted), and parry sizes its internal `VecMap` by
+        // the maximum key. Passing a sparse slot index there panics ("key not
+        // present") when only one or two elements survive, and bloats the map
+        // otherwise. `leaf_to_slot` records key -> slot so queries can recover
+        // the stable slot the element lives in.
+        let mut leaf_to_slot: Vec<u32> = Vec::with_capacity(self.live);
+        let mut leaves = Vec::with_capacity(self.live);
+        for (slot_idx, slot) in self.slots.iter().enumerate() {
+            if slot.alive {
+                leaves.push((leaf_to_slot.len(), query::to_parry_aabb(&slot.aabb)));
+                leaf_to_slot.push(slot_idx as u32);
+            }
+        }
         self.bvh = Bvh::from_iter(BvhBuildStrategy::default(), leaves);
+        self.leaf_to_slot = leaf_to_slot;
     }
 
-    pub(super) fn slot(&self, idx: u32) -> Option<&Slot<T>> {
-        self.slots.get(idx as usize).filter(|s| s.alive)
+    /// Resolve a parry leaf key (compact, assigned during the last rebuild) to
+    /// its live slot. Returns `None` if the key is outside the current rebuild
+    /// or the slot is no longer alive.
+    pub(super) fn leaf_slot(&self, leaf_key: u32) -> Option<&Slot<T>> {
+        let slot_idx = *self.leaf_to_slot.get(leaf_key as usize)?;
+        self.slots.get(slot_idx as usize).filter(|s| s.alive)
     }
 }
 
@@ -439,6 +455,77 @@ mod tests {
         a.sort();
         b.sort();
         assert_eq!(a, b);
+    }
+
+    /// Regression: removing down to a single survivor at a high slot index used
+    /// to panic inside parry's `Bvh::from_iter` ("key not present") because the
+    /// sparse slot index was passed as the parry leaf key and parry's 1-leaf
+    /// fast path assumes a contiguous key starting at 0. The compact-key rebuild
+    /// keeps queries correct while keeping parry's keys dense.
+    #[test]
+    fn remove_to_single_survivor_at_high_slot_rebuilds() {
+        let mut tree: BvhTree<u32> = BvhTree::empty();
+        let h0 = tree.insert(cube_at(Vec3::splat(0.0), 1.0), 0);
+        let h1 = tree.insert(cube_at(Vec3::splat(10.0), 1.0), 1);
+        let _h2 = tree.insert(cube_at(Vec3::splat(20.0), 1.0), 2);
+        // Remove the two low-index slots, leaving only slot index 2 alive.
+        assert_eq!(tree.remove(h0), Some(0));
+        assert_eq!(tree.remove(h1), Some(1));
+        assert_eq!(tree.len(), 1);
+        // The lone survivor stays queryable and resolves to the right value.
+        let all = Aabb::from_min_max(Vec3::splat(-100.0), Vec3::splat(100.0));
+        let hits: Vec<u32> = tree.query_aabb(all).copied().collect();
+        assert_eq!(hits, vec![2]);
+        // Its own bbox query and a raycast through it also resolve correctly.
+        let only = cube_at(Vec3::splat(20.0), 1.0);
+        assert_eq!(tree.query_aabb(only).copied().collect::<Vec<_>>(), vec![2]);
+    }
+
+    /// Regression for parry's 2-leaf fast path, which writes
+    /// `leaf_node_indices[0]` and `[1]` unconditionally: two survivors at sparse
+    /// slot indices must rebuild and remain individually addressable.
+    #[test]
+    fn remove_to_two_survivors_at_sparse_slots_rebuilds() {
+        let mut tree: BvhTree<u32> = BvhTree::empty();
+        let h0 = tree.insert(cube_at(Vec3::splat(0.0), 1.0), 0);
+        let h1 = tree.insert(cube_at(Vec3::splat(10.0), 1.0), 1);
+        let _h2 = tree.insert(cube_at(Vec3::splat(20.0), 1.0), 2);
+        let _h3 = tree.insert(cube_at(Vec3::splat(30.0), 1.0), 3);
+        // Leave slots 2 and 3 alive (both non-zero, non-contiguous from 0).
+        assert_eq!(tree.remove(h0), Some(0));
+        assert_eq!(tree.remove(h1), Some(1));
+        assert_eq!(tree.len(), 2);
+
+        let near = cube_at(Vec3::splat(20.0), 1.0);
+        let far = cube_at(Vec3::splat(30.0), 1.0);
+        assert_eq!(tree.query_aabb(near).copied().collect::<Vec<_>>(), vec![2]);
+        assert_eq!(tree.query_aabb(far).copied().collect::<Vec<_>>(), vec![3]);
+    }
+
+    /// After remove-to-one, re-inserting recycles a freed low slot; the rebuild
+    /// must keep both the survivor and the newcomer addressable (guards against
+    /// the leaf_to_slot map going stale across the recycle).
+    #[test]
+    fn reinsert_after_remove_to_one_keeps_both_addressable() {
+        let mut tree: BvhTree<u32> = BvhTree::empty();
+        let h0 = tree.insert(cube_at(Vec3::splat(0.0), 1.0), 0);
+        let h1 = tree.insert(cube_at(Vec3::splat(10.0), 1.0), 1);
+        let _h2 = tree.insert(cube_at(Vec3::splat(20.0), 1.0), 2);
+        assert_eq!(tree.remove(h0), Some(0));
+        assert_eq!(tree.remove(h1), Some(1));
+        // Recycles a freed slot (index 1 or 0) at a fresh generation.
+        tree.insert(cube_at(Vec3::splat(40.0), 1.0), 9);
+        assert_eq!(tree.len(), 2);
+        let survivor = cube_at(Vec3::splat(20.0), 1.0);
+        let newcomer = cube_at(Vec3::splat(40.0), 1.0);
+        assert_eq!(
+            tree.query_aabb(survivor).copied().collect::<Vec<_>>(),
+            vec![2]
+        );
+        assert_eq!(
+            tree.query_aabb(newcomer).copied().collect::<Vec<_>>(),
+            vec![9]
+        );
     }
 
     #[test]

@@ -46,7 +46,7 @@ pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb, out:
     }
     let q = to_parry_aabb(&query);
     for leaf_idx in tree.bvh.intersect_aabb(&q) {
-        if let Some(slot) = tree.slot(leaf_idx) {
+        if let Some(slot) = tree.leaf_slot(leaf_idx) {
             if let Some(v) = slot.value.as_ref() {
                 out.push(v);
             }
@@ -64,7 +64,7 @@ pub(super) fn collect_aabb_smallvec<'a, T: Clone>(
     }
     let q = to_parry_aabb(&query);
     for leaf_idx in tree.bvh.intersect_aabb(&q) {
-        if let Some(slot) = tree.slot(leaf_idx) {
+        if let Some(slot) = tree.leaf_slot(leaf_idx) {
             if let Some(v) = slot.value.as_ref() {
                 out.push(v);
             }
@@ -89,7 +89,7 @@ pub(super) fn collect_sphere_smallvec<'a, T: Clone>(
     let sphere_aabb = Aabb::from_min_max(center - Vec3::splat(r), center + Vec3::splat(r));
     let q = to_parry_aabb(&sphere_aabb);
     for leaf_idx in tree.bvh.intersect_aabb(&q) {
-        if let Some(slot) = tree.slot(leaf_idx) {
+        if let Some(slot) = tree.leaf_slot(leaf_idx) {
             if !slot.aabb.intersects_sphere(center, r) {
                 continue;
             }
@@ -127,7 +127,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
         }
         if node.is_leaf() {
             if let Some(leaf_idx) = node.leaf_data() {
-                if let Some(slot) = tree.slot(leaf_idx) {
+                if let Some(slot) = tree.leaf_slot(leaf_idx) {
                     // Use the slot's own AABB to recompute the entry distance.
                     if let Some(d) = ray_aabb_entry(&slot.aabb, origin, direction, max) {
                         hits.push((d, leaf_idx));
@@ -142,7 +142,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
     hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     hits.into_iter()
         .filter_map(|(d, idx)| {
-            tree.slot(idx)
+            tree.leaf_slot(idx)
                 .and_then(|s| s.value.as_ref())
                 .map(|v| RayHit {
                     value: v,
