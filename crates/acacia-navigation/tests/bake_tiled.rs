@@ -13,8 +13,7 @@ use acacia_navigation::obstacle::ObstacleShape;
 use acacia_navigation::off_mesh_link::OffMeshLink;
 use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::tiled::{
-    read_tile, write_tile, NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery,
-    PORTAL_EDGE_EPS,
+    read_tile, write_tile, NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery, PORTAL_EDGE_EPS,
 };
 use acacia_navigation::{AgentType, AreaModifierShape};
 use glam::{Quat, Vec3};
@@ -146,12 +145,11 @@ fn bake_tiled_portals_have_matching_endpoints() {
     // The set of (from_coord, to_coord, edge_a, edge_b) must match a
     // (to_coord, from_coord, edge_b, edge_a) record on the neighbor when
     // PORTAL_EDGE_EPS is the matching tolerance.
-    let close =
-        |a: Vec3, b: Vec3| -> bool {
-            (a.x - b.x).abs() <= PORTAL_EDGE_EPS
-                && (a.y - b.y).abs() <= PORTAL_EDGE_EPS
-                && (a.z - b.z).abs() <= PORTAL_EDGE_EPS
-        };
+    let close = |a: Vec3, b: Vec3| -> bool {
+        (a.x - b.x).abs() <= PORTAL_EDGE_EPS
+            && (a.y - b.y).abs() <= PORTAL_EDGE_EPS
+            && (a.z - b.z).abs() <= PORTAL_EDGE_EPS
+    };
 
     let mut total_portals = 0_usize;
     let mut matched_portals = 0_usize;
@@ -230,11 +228,7 @@ fn bake_tiled_equals_manual_split() {
                 "tile byte length mismatch at {:?}",
                 coord
             );
-            assert_eq!(
-                bytes, &manual_bytes,
-                "tile bytes differ at {:?}",
-                coord
-            );
+            assert_eq!(bytes, &manual_bytes, "tile bytes differ at {:?}", coord);
         }
     }
 }
@@ -340,7 +334,9 @@ fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
+    let mesh = builder
+        .bake(&agent, &settings)
+        .expect("bake should succeed");
     let query = NavMeshQuery::new(Arc::new(mesh));
 
     let start = Vec3::new(2.0, 0.0, 2.0);
@@ -350,10 +346,7 @@ fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
         !path.waypoints().is_empty(),
         "expected non-empty single-mesh path"
     );
-    assert!(
-        path.is_complete(),
-        "expected complete single-mesh path"
-    );
+    assert!(path.is_complete(), "expected complete single-mesh path");
 }
 
 #[test]
@@ -598,6 +591,9 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
         let output = builder
             .bake_tiled(32.0, &agent, &settings)
             .expect("bake with cross-tile off-mesh link");
-        assert!(output.tiles.len() >= 2, "expected coverage across multiple tiles");
+        assert!(
+            output.tiles.len() >= 2,
+            "expected coverage across multiple tiles"
+        );
     }
 }

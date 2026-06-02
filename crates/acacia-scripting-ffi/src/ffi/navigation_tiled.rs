@@ -553,13 +553,7 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
         max_backoff_ms,
     };
     set_streaming_policy_impl(
-        handle,
-        anchor_x,
-        anchor_y,
-        anchor_z,
-        radius,
-        max_tiles,
-        retry,
+        handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, retry,
     )
 }
 
@@ -998,8 +992,17 @@ mod tests {
 
     #[test]
     fn set_streaming_policy_rejects_invalid_handle() {
-        assert!(!acacia_tiled_nav_set_streaming_policy(0, 0.0, 0.0, 0.0, 5.0, 4));
-        assert!(!acacia_tiled_nav_set_streaming_policy(u64::MAX, 0.0, 0.0, 0.0, 5.0, 4));
+        assert!(!acacia_tiled_nav_set_streaming_policy(
+            0, 0.0, 0.0, 0.0, 5.0, 4
+        ));
+        assert!(!acacia_tiled_nav_set_streaming_policy(
+            u64::MAX,
+            0.0,
+            0.0,
+            0.0,
+            5.0,
+            4
+        ));
     }
 
     #[test]
@@ -1013,7 +1016,9 @@ mod tests {
             5.0,
             4
         ));
-        assert!(!acacia_tiled_nav_set_streaming_policy(h, 0.0, 0.0, 0.0, -1.0, 4));
+        assert!(!acacia_tiled_nav_set_streaming_policy(
+            h, 0.0, 0.0, 0.0, -1.0, 4
+        ));
         acacia_tiled_nav_destroy(h);
     }
 
@@ -1094,9 +1099,7 @@ mod tests {
         let mut byte_len: u32 = 0;
         let ptr = unsafe { acacia_tiled_nav_bake_test_grid_tile(0, 0, &mut byte_len) };
         assert!(!ptr.is_null() && byte_len > 0);
-        let bytes: Vec<u8> = unsafe {
-            std::slice::from_raw_parts(ptr, byte_len as usize).to_vec()
-        };
+        let bytes: Vec<u8> = unsafe { std::slice::from_raw_parts(ptr, byte_len as usize).to_vec() };
         unsafe { acacia_tiled_nav_free_test_bytes(ptr, byte_len) };
 
         let dir = tempfile::tempdir().expect("tempdir");

@@ -77,7 +77,9 @@ pub(crate) fn find_corridor(
     // pass yet (e.g. raw `NavMesh::new(0)` with polygons inserted directly).
     // Fall back to flat A* so we still return a sensible corridor.
     if navmesh.cluster_count() == 0 || navmesh.cluster_ids().is_empty() {
-        return astar::find_corridor(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos);
+        return astar::find_corridor(
+            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
+        );
     }
 
     let start_cluster = navmesh.polygon_cluster(start_poly);
@@ -89,12 +91,7 @@ pub(crate) fn find_corridor(
     if start_cluster == goal_cluster {
         SAME_CLUSTER_HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return astar::find_corridor(
-            navmesh,
-            area_costs,
-            start_poly,
-            start_pos,
-            goal_poly,
-            goal_pos,
+            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
         );
     }
 
@@ -322,7 +319,9 @@ fn refine_corridor(
         // The abstract pathfinder reached the goal cluster directly. Fall
         // back to flat A* across the whole mesh (rare; usually means there
         // are no portals on the path).
-        return astar::find_corridor(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos);
+        return astar::find_corridor(
+            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
+        );
     }
 
     let portals = navmesh.cluster_portals();
@@ -562,10 +561,7 @@ impl Eq for OpenAbstract {}
 impl Ord for OpenAbstract {
     fn cmp(&self, other: &Self) -> Ordering {
         // BinaryHeap is a max-heap; invert so smaller f wins.
-        let primary = other
-            .f
-            .partial_cmp(&self.f)
-            .unwrap_or(Ordering::Equal);
+        let primary = other.f.partial_cmp(&self.f).unwrap_or(Ordering::Equal);
         // Break ties deterministically.
         primary.then_with(|| {
             let a = abstract_node_key(self.node);

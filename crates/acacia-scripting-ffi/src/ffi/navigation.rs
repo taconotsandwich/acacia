@@ -11,9 +11,7 @@ use std::sync::{Mutex, OnceLock};
 
 use acacia_core::Entity;
 use acacia_ecs::LocalTransform3D;
-use acacia_navigation::bake::{
-    BakeSurface, NavMeshBakeSettings, NavMeshBuilder, TiledBakeOutput,
-};
+use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder, TiledBakeOutput};
 use acacia_navigation::{AgentType, NavMeshAgent, NavigationWorld, PathHandle, TileCoord};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -1078,16 +1076,10 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled(
     }
 
     // SAFETY: caller asserts pointer validity for the declared lengths.
-    let raw_verts: &[FfiVec3] = unsafe {
-        std::slice::from_raw_parts(vertices, vertex_count as usize)
-    };
-    let raw_indices: &[u32] = unsafe {
-        std::slice::from_raw_parts(indices, index_count as usize)
-    };
-    let verts: Vec<Vec3> = raw_verts
-        .iter()
-        .map(|v| Vec3::new(v.x, v.y, v.z))
-        .collect();
+    let raw_verts: &[FfiVec3] =
+        unsafe { std::slice::from_raw_parts(vertices, vertex_count as usize) };
+    let raw_indices: &[u32] = unsafe { std::slice::from_raw_parts(indices, index_count as usize) };
+    let verts: Vec<Vec3> = raw_verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect();
 
     let surface = BakeSurface {
         vertices: verts,
@@ -1738,7 +1730,8 @@ mod tests {
         let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
         let mut v = ffi_vec3(99.0, 99.0, 99.0);
-        let ok = unsafe { acacia_nav_agent_get_desired_velocity(ffi_entity, &mut v as *mut FfiVec3) };
+        let ok =
+            unsafe { acacia_nav_agent_get_desired_velocity(ffi_entity, &mut v as *mut FfiVec3) };
         assert!(ok);
         assert!(v.x.abs() < 1e-5 && v.y.abs() < 1e-5 && v.z.abs() < 1e-5);
 
@@ -1770,11 +1763,7 @@ mod tests {
         assert!(!ok, "agent without an active link should return false");
 
         let tag_written = unsafe {
-            acacia_nav_agent_get_current_off_mesh_link_tag(
-                ffi_entity,
-                std::ptr::null_mut(),
-                0,
-            )
+            acacia_nav_agent_get_current_off_mesh_link_tag(ffi_entity, std::ptr::null_mut(), 0)
         };
         assert_eq!(tag_written, 0, "no active link => zero tag bytes");
 
@@ -1838,10 +1827,22 @@ mod tests {
     fn flat_quad_verts_indices() -> (Vec<FfiVec3>, Vec<u32>) {
         let s = 64.0;
         let verts = vec![
-            FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
-            FfiVec3 { x: s, y: 0.0, z: 0.0 },
+            FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            FfiVec3 {
+                x: s,
+                y: 0.0,
+                z: 0.0,
+            },
             FfiVec3 { x: s, y: 0.0, z: s },
-            FfiVec3 { x: 0.0, y: 0.0, z: s },
+            FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: s,
+            },
         ];
         let indices: Vec<u32> = vec![0, 2, 1, 0, 3, 2];
         (verts, indices)
@@ -1898,14 +1899,12 @@ mod tests {
 
             let mut buf: Vec<u8> = vec![0; byte_len as usize];
             let written = unsafe {
-                acacia_nav_bake_tiled_copy_bytes(
-                    handle,
-                    i as u32,
-                    buf.as_mut_ptr(),
-                    byte_len,
-                )
+                acacia_nav_bake_tiled_copy_bytes(handle, i as u32, buf.as_mut_ptr(), byte_len)
             };
-            assert_eq!(written as u32, byte_len, "copy_bytes must write the full tile");
+            assert_eq!(
+                written as u32, byte_len,
+                "copy_bytes must write the full tile"
+            );
 
             // Round-trip through read_tile.
             let tile = acacia_navigation::tiled::read_tile(&buf)

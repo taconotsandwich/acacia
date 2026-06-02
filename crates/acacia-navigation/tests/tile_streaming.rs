@@ -50,7 +50,9 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
                 coord
             );
             let bytes = write_tile(&tile);
-            let path = dir.path().join(format!("tile_{}_{}.atil", coord.x, coord.z));
+            let path = dir
+                .path()
+                .join(format!("tile_{}_{}.atil", coord.x, coord.z));
             std::fs::write(&path, bytes).expect("write tile");
         }
     }
@@ -215,7 +217,11 @@ fn tick_streaming_unloads_tiles_outside_radius() {
     });
     let rt = build_runtime();
     let r = rt.block_on(async { tiled.tick_streaming(&tokio::runtime::Handle::current()) });
-    assert_eq!(r.unloaded, 9, "every tile must be evicted (loaded={})", r.loaded);
+    assert_eq!(
+        r.unloaded, 9,
+        "every tile must be evicted (loaded={})",
+        r.loaded
+    );
     assert_eq!(tiled.loaded_tile_count(), 0);
 }
 
@@ -426,7 +432,10 @@ fn tick_streaming_handles_corrupt_bytes() {
     let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 20);
     assert_eq!(loaded, 0, "corrupt tile must not be loaded");
     assert_eq!(pending, 0, "pending must drain even on decode failure");
-    assert!(failed >= 1, "decode failure should increment failed counter");
+    assert!(
+        failed >= 1,
+        "decode failure should increment failed counter"
+    );
     assert!(
         !tiled.is_loaded(TileCoord::new(0, 0)),
         "corrupt tile must not be present in the loaded set"
@@ -597,7 +606,9 @@ impl TileSource for FlakySource {
         };
         if count <= self.fail_first_n {
             Box::pin(async move {
-                Err(TileSourceError::Io(format!("synthetic flaky failure #{count}")))
+                Err(TileSourceError::Io(format!(
+                    "synthetic flaky failure #{count}"
+                )))
             })
         } else {
             self.fallback.load_tile_bytes(coord)
@@ -608,8 +619,7 @@ impl TileSource for FlakySource {
 #[test]
 fn tick_streaming_retries_transient_failures_until_success() {
     let dir = write_grid_tiles_to_tempdir();
-    let fallback: Arc<dyn TileSource> =
-        Arc::new(FilesystemTileSource::new(dir.path()));
+    let fallback: Arc<dyn TileSource> = Arc::new(FilesystemTileSource::new(dir.path()));
     let flaky = Arc::new(FlakySource {
         fallback: fallback.clone(),
         fail_first_n: 2, // 2 failures then success

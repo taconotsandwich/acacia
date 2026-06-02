@@ -140,16 +140,11 @@ pub unsafe extern "C" fn acacia_nav_builder_add_surface(
         return false;
     }
     // SAFETY: caller asserts pointer validity for the declared lengths.
-    let raw_verts: &[FfiVec3] = unsafe {
-        std::slice::from_raw_parts(vertices_ptr, vertex_count as usize)
-    };
-    let raw_indices: &[u32] = unsafe {
-        std::slice::from_raw_parts(indices_ptr, index_count as usize)
-    };
-    let verts: Vec<Vec3> = raw_verts
-        .iter()
-        .map(|v| Vec3::new(v.x, v.y, v.z))
-        .collect();
+    let raw_verts: &[FfiVec3] =
+        unsafe { std::slice::from_raw_parts(vertices_ptr, vertex_count as usize) };
+    let raw_indices: &[u32] =
+        unsafe { std::slice::from_raw_parts(indices_ptr, index_count as usize) };
+    let verts: Vec<Vec3> = raw_verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect();
 
     let mut reg = lock_registry();
     let entry = match reg.entries.get_mut(&handle) {
@@ -161,7 +156,11 @@ pub unsafe extern "C" fn acacia_nav_builder_add_surface(
         indices: raw_indices.to_vec(),
         // `u8::MAX` is the FFI sentinel for "no override"; any other value
         // becomes the per-surface area override.
-        area_override: if area_id == u8::MAX { None } else { Some(area_id) },
+        area_override: if area_id == u8::MAX {
+            None
+        } else {
+            Some(area_id)
+        },
     });
     true
 }
@@ -256,9 +255,7 @@ pub extern "C" fn acacia_nav_builder_add_area_modifier(
     };
     entry.add_area_modifier(BakeAreaModifier {
         area: area_id,
-        shape: AreaModifierShape::Box {
-            half_extents: half,
-        },
+        shape: AreaModifierShape::Box { half_extents: half },
         transform_pos: center,
         transform_rot: Quat::IDENTITY,
     });
@@ -395,7 +392,11 @@ mod tests {
 
     #[test]
     fn add_surface_rejects_invalid_handle() {
-        let verts = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 3];
+        let verts = [FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        }; 3];
         let indices = [0u32, 1, 2];
         unsafe {
             assert!(!acacia_nav_builder_add_surface(
@@ -411,18 +412,35 @@ mod tests {
 
     #[test]
     fn add_obstacle_box_rejects_invalid_handle() {
-        let center = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-        let half = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
+        let center = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let half = FfiVec3 {
+            x: 1.0,
+            y: 1.0,
+            z: 1.0,
+        };
         assert!(!acacia_nav_builder_add_obstacle_box(0, center, half, 0.0));
     }
 
     #[test]
     fn add_obstacle_capsule_validates_dimensions() {
         let h = acacia_nav_builder_create();
-        let base = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        let base = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
         assert!(!acacia_nav_builder_add_obstacle_capsule(h, base, 0.0, 1.0));
         assert!(!acacia_nav_builder_add_obstacle_capsule(h, base, 1.0, 0.0));
-        assert!(!acacia_nav_builder_add_obstacle_capsule(h, base, f32::NAN, 1.0));
+        assert!(!acacia_nav_builder_add_obstacle_capsule(
+            h,
+            base,
+            f32::NAN,
+            1.0
+        ));
         assert!(acacia_nav_builder_add_obstacle_capsule(h, base, 1.0, 0.5));
         assert!(acacia_nav_builder_destroy(h));
     }
@@ -430,8 +448,16 @@ mod tests {
     #[test]
     fn add_area_modifier_rejects_non_finite_bounds() {
         let h = acacia_nav_builder_create();
-        let mn = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-        let mx = FfiVec3 { x: f32::NAN, y: 1.0, z: 1.0 };
+        let mn = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let mx = FfiVec3 {
+            x: f32::NAN,
+            y: 1.0,
+            z: 1.0,
+        };
         assert!(!acacia_nav_builder_add_area_modifier(h, mn, mx, 1));
         assert!(acacia_nav_builder_destroy(h));
     }
@@ -439,11 +465,30 @@ mod tests {
     #[test]
     fn add_off_mesh_link_rejects_invalid_radius() {
         let h = acacia_nav_builder_create();
-        let start = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-        let end = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
-        assert!(!acacia_nav_builder_add_off_mesh_link(h, start, end, 0.0, false, 2));
-        assert!(!acacia_nav_builder_add_off_mesh_link(h, start, end, f32::NAN, false, 2));
-        assert!(acacia_nav_builder_add_off_mesh_link(h, start, end, 0.5, true, 2));
+        let start = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let end = FfiVec3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        assert!(!acacia_nav_builder_add_off_mesh_link(
+            h, start, end, 0.0, false, 2
+        ));
+        assert!(!acacia_nav_builder_add_off_mesh_link(
+            h,
+            start,
+            end,
+            f32::NAN,
+            false,
+            2
+        ));
+        assert!(acacia_nav_builder_add_off_mesh_link(
+            h, start, end, 0.5, true, 2
+        ));
         assert!(acacia_nav_builder_destroy(h));
     }
 
@@ -484,10 +529,26 @@ mod tests {
         use crate::ffi::navigation::{acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy};
         let h = acacia_nav_builder_create();
         let verts = [
-            FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
-            FfiVec3 { x: 32.0, y: 0.0, z: 0.0 },
-            FfiVec3 { x: 32.0, y: 0.0, z: 32.0 },
-            FfiVec3 { x: 0.0, y: 0.0, z: 32.0 },
+            FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            FfiVec3 {
+                x: 32.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            FfiVec3 {
+                x: 32.0,
+                y: 0.0,
+                z: 32.0,
+            },
+            FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 32.0,
+            },
         ];
         let indices: [u32; 6] = [0, 2, 1, 0, 3, 2];
         unsafe {

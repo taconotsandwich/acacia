@@ -357,8 +357,14 @@ mod tests {
             Vec3::new(1.0, 0.0, 1.0),
         ];
         mesh.polygons = vec![
-            make_triangle([0, 1, 2], [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL]),
-            make_triangle([1, 3, 2], [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0]),
+            make_triangle(
+                [0, 1, 2],
+                [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            ),
+            make_triangle(
+                [1, 3, 2],
+                [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0],
+            ),
         ];
         mesh.area_ids = vec![AREA_WALKABLE, AREA_WALKABLE];
         rebuild_clusters_and_portals(&mut mesh);
@@ -423,8 +429,14 @@ mod tests {
             Vec3::new(1.0, 0.0, 1.0),
         ];
         mesh.polygons = vec![
-            make_triangle([0, 1, 2], [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL]),
-            make_triangle([1, 3, 2], [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0]),
+            make_triangle(
+                [0, 1, 2],
+                [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
+            ),
+            make_triangle(
+                [1, 3, 2],
+                [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0],
+            ),
         ];
         mesh.area_ids = vec![AREA_WALKABLE; 2];
         // Force two clusters manually instead of going through the BFS.

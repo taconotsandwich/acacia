@@ -66,9 +66,13 @@ pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
 
 #[no_mangle]
 pub extern "C" fn acacia_nav_debug_get_flags() -> u32 {
-    with_world(|world| world.get_resource::<NavDebugConfig>().map(|c| c.flags.bits()))
-        .flatten()
-        .unwrap_or(0)
+    with_world(|world| {
+        world
+            .get_resource::<NavDebugConfig>()
+            .map(|c| c.flags.bits())
+    })
+    .flatten()
+    .unwrap_or(0)
 }
 
 #[no_mangle]
@@ -97,9 +101,13 @@ pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
 
 #[no_mangle]
 pub extern "C" fn acacia_nav_debug_get_overlay_alpha() -> f32 {
-    with_world(|world| world.get_resource::<NavDebugConfig>().map(|c| c.overlay_alpha))
-        .flatten()
-        .unwrap_or(0.0)
+    with_world(|world| {
+        world
+            .get_resource::<NavDebugConfig>()
+            .map(|c| c.overlay_alpha)
+    })
+    .flatten()
+    .unwrap_or(0.0)
 }
 
 /// Copy the loaded navmesh agent type ids into the caller's buffer.
@@ -259,8 +267,7 @@ mod tests {
         let mut world = world_with_nav(0);
         set_world_ptr(&mut world as *mut World);
 
-        let bits =
-            (NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::AGENT_PATHS).bits();
+        let bits = (NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::AGENT_PATHS).bits();
         let status = acacia_nav_debug_set_flags(bits);
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_nav_debug_get_flags(), bits);

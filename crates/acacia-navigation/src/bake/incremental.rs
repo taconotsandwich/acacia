@@ -261,8 +261,7 @@ pub fn rebake_region(
     let partial_poly_mesh = build_polygon_mesh(&contours, &partial_chf, settings);
 
     report_progress(builder, BakeStage::DetailMesh);
-    let partial_detail_mesh =
-        detail::build_detail_mesh(&partial_poly_mesh, &partial_hf, settings);
+    let partial_detail_mesh = detail::build_detail_mesh(&partial_poly_mesh, &partial_hf, settings);
 
     // Stitch. Build the result navmesh from `existing`'s preserved polygons
     // plus the new partial mesh.
@@ -338,8 +337,8 @@ fn stitch(
 
     #[derive(Clone, Copy)]
     enum Kind {
-        Outside, // fully outside: keep verbatim
-        Inside,  // fully inside: drop
+        Outside,  // fully outside: keep verbatim
+        Inside,   // fully inside: drop
         Straddle, // intersects boundary: clip against dirty rect
     }
     let mut kinds: Vec<Kind> = Vec::with_capacity(existing_polys.len());
@@ -349,10 +348,8 @@ fn stitch(
             continue;
         }
         let (pmin, pmax) = polygon_xz_aabb(poly, existing_verts);
-        let fully_outside = pmax.x < dx0 - eps
-            || pmin.x > dx1 + eps
-            || pmax.y < dz0 - eps
-            || pmin.y > dz1 + eps;
+        let fully_outside =
+            pmax.x < dx0 - eps || pmin.x > dx1 + eps || pmax.y < dz0 - eps || pmin.y > dz1 + eps;
         let fully_inside = pmin.x >= dx0 - eps
             && pmin.y >= dz0 - eps
             && pmax.x <= dx1 + eps
