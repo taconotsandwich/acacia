@@ -20,7 +20,7 @@ use acacia_core::{AssetId, ComponentTypeId, Resource};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureHandle;
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle};
 use acacia_sprite::{
     camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize},
     Rect2, SpriteAtlasTextures, TextureAtlas,
@@ -306,7 +306,6 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             candidates.push((*entity, transform.position));
         }
     }
-
     // Tileset asset references the atlas through `Handle<TextureAtlas>` fields
     // populated by `TilesetLoader` using `Handle::<TextureAtlas>::new(id)` —
     // these are *independent* HandleInner objects, not the server's tracked
@@ -324,7 +323,9 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         .iter()
         .filter_map(|(entity, _)| {
             let tilemap = world.get_component::<Tilemap>(*entity)?;
-            let tileset = tilemap.tileset.get()?;
+            let server = world.get_resource::<AssetServer>();
+            let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
+            let tileset = tileset_handle.get()?;
             let atlas_id = tileset.atlas.id();
             if atlas_id == AssetId::NIL {
                 return None;
@@ -332,7 +333,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             if tileset.atlas.get().is_some() {
                 return Some(atlas_id);
             }
-            let server = world.get_resource::<acacia_loader::AssetServer>()?;
+            let server = world.get_resource::<AssetServer>()?;
             let canonical = server
                 .get_handle::<TextureAtlas>(atlas_id)
                 .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id));
@@ -348,7 +349,9 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             continue;
         };
         let tilemap = tilemap_ref.clone();
-        let Some(tileset) = tilemap.tileset.get() else {
+        let server = world.get_resource::<AssetServer>();
+        let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
+        let Some(tileset) = tileset_handle.get() else {
             continue;
         };
         let atlas_id = tileset.atlas.id();
@@ -360,7 +363,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         let atlas_handle = if tileset.atlas.get().is_some() {
             tileset.atlas.clone()
         } else {
-            match world.get_resource::<acacia_loader::AssetServer>() {
+            match world.get_resource::<AssetServer>() {
                 Some(server) if atlas_id != AssetId::NIL => server
                     .get_handle::<TextureAtlas>(atlas_id)
                     .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id)),
@@ -460,6 +463,18 @@ fn active_viewport(
     Some(viewport_rect(&cam, pos, &screen, &ppu))
 }
 
+fn canonical_tileset_handle(
+    server: Option<&AssetServer>,
+    handle: &Handle<Tileset>,
+) -> Handle<Tileset> {
+    match server {
+        Some(server) => server
+            .get_handle::<Tileset>(handle.id())
+            .unwrap_or_else(|| server.load::<Tileset>(handle.id())),
+        None => handle.clone(),
+    }
+}
+
 /// Slice the tilemap's row-major `tiles` array along the half-open `range`,
 /// producing a flat `Vec<u32>` ordered row-major over the range itself.
 /// `None` cells encode to [`EMPTY_TILE_GPU`].
@@ -528,6 +543,7 @@ fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<u32>, Vec
 mod tests {
     use super::*;
     use acacia_core::AssetId;
+    use acacia_loader::loader::{AssetLoader, LoadContext};
     use glam::UVec2;
 
     fn make_tileset(tile_size: UVec2) -> Tileset {
@@ -536,6 +552,40 @@ mod tests {
             tile_size,
             tiles: Vec::new(),
         }
+    }
+
+    struct TestTilesetLoader;
+
+    impl AssetLoader for TestTilesetLoader {
+        type Asset = Tileset;
+
+        fn load(
+            &self,
+            _bytes: &[u8],
+            _ctx: &mut LoadContext,
+        ) -> Result<Tileset, acacia_loader::AssetError> {
+            Ok(make_tileset(UVec2::new(16, 16)))
+        }
+
+        fn extensions(&self) -> &[&str] {
+            &["test-tileset"]
+        }
+    }
+
+    #[test]
+    fn canonical_tileset_handle_resolves_bare_handle_from_asset_server() {
+        let id = AssetId::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TestTilesetLoader);
+        let loaded = server.load_from_bytes::<Tileset>(id, b"tileset");
+        assert!(loaded.get().is_some());
+
+        let bare = Handle::<Tileset>::new(id);
+        assert!(bare.get().is_none());
+
+        let resolved = canonical_tileset_handle(Some(&server), &bare);
+        assert_eq!(resolved.id(), id);
+        assert!(resolved.get().is_some());
     }
 
     fn make_atlas(width: u32, height: u32) -> TextureAtlas {

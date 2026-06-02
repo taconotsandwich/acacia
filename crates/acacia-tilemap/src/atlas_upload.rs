@@ -17,10 +17,11 @@ use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::Image;
-use acacia_loader::AssetServer;
+use acacia_loader::{AssetServer, Handle};
 use acacia_sprite::{atlas_upload::upload_image, SpriteAtlasTextures, TextureAtlas};
 
 use crate::tilemap::Tilemap;
+use crate::tileset::Tileset;
 
 /// `PreRender` system: walks every entity with a `Tilemap`, resolves the
 /// referenced `Tileset.atlas` through the server's canonical handle table
@@ -45,7 +46,9 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
             let Some(tilemap) = world.get_component::<Tilemap>(entity) else {
                 continue;
             };
-            let Some(tileset) = tilemap.tileset.get() else {
+            let server = world.get_resource::<AssetServer>();
+            let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
+            let Some(tileset) = tileset_handle.get() else {
                 continue;
             };
             let atlas_id = tileset.atlas.id();
@@ -63,7 +66,6 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
                 continue;
             }
 
-            let server = world.get_resource::<AssetServer>();
             let atlas_handle = match server {
                 Some(server) => server
                     .get_handle::<TextureAtlas>(atlas_id)
@@ -128,6 +130,18 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
     world.insert_resource(cache);
 }
 
+fn canonical_tileset_handle(
+    server: Option<&AssetServer>,
+    handle: &Handle<Tileset>,
+) -> Handle<Tileset> {
+    match server {
+        Some(server) => server
+            .get_handle::<Tileset>(handle.id())
+            .unwrap_or_else(|| server.load::<Tileset>(handle.id())),
+        None => handle.clone(),
+    }
+}
+
 /// Plugin registration helper used by [`crate::TilemapRenderPlugin`].
 pub(crate) fn register_tilemap_atlas_upload_system(app: &mut App) {
     if app.world.get_resource::<SpriteAtlasTextures>().is_none() {
@@ -144,5 +158,51 @@ pub struct TilemapAtlasUploadPlugin;
 impl Plugin for TilemapAtlasUploadPlugin {
     fn build(&self, app: &mut App) {
         register_tilemap_atlas_upload_system(app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_core::AssetId;
+    use acacia_loader::loader::{AssetLoader, LoadContext};
+    use glam::UVec2;
+
+    struct TestTilesetLoader;
+
+    impl AssetLoader for TestTilesetLoader {
+        type Asset = Tileset;
+
+        fn load(
+            &self,
+            _bytes: &[u8],
+            _ctx: &mut LoadContext,
+        ) -> Result<Tileset, acacia_loader::AssetError> {
+            Ok(Tileset {
+                atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+                tile_size: UVec2::new(16, 16),
+                tiles: Vec::new(),
+            })
+        }
+
+        fn extensions(&self) -> &[&str] {
+            &["test-tileset"]
+        }
+    }
+
+    #[test]
+    fn canonical_tileset_handle_resolves_bare_handle_from_asset_server() {
+        let id = AssetId::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TestTilesetLoader);
+        let loaded = server.load_from_bytes::<Tileset>(id, b"tileset");
+        assert!(loaded.get().is_some());
+
+        let bare = Handle::<Tileset>::new(id);
+        assert!(bare.get().is_none());
+
+        let resolved = canonical_tileset_handle(Some(&server), &bare);
+        assert_eq!(resolved.id(), id);
+        assert!(resolved.get().is_some());
     }
 }

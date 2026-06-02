@@ -20,10 +20,12 @@ use acacia_core::{AssetId, ComponentTypeId, Resource};
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{Image, ImageFormat};
+use acacia_loader::{AssetServer, Handle};
 use std::collections::HashMap;
 
+use crate::animation::Animator2D;
 use crate::renderer::SpriteRenderer2D;
-use crate::sprite_asset::TextureAtlas;
+use crate::sprite_asset::{Sprite, TextureAtlas};
 
 /// Side-table cache mapping `AssetId(TextureAtlas)` to the GPU texture handle
 /// produced by the upload bridge. Populated by
@@ -186,17 +188,30 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // the server's canonical handle table (mirrors `canonical_image_handle`
     // in `acacia-material`).
     let renderer_tid = ComponentTypeId::of::<SpriteRenderer2D>();
+    let animator_tid = ComponentTypeId::of::<Animator2D>();
     let mut pending: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
     let cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(renderer_tid) {
             continue;
         }
+        let has_animator = table.has_component(animator_tid);
         for &entity in table.entities() {
             let Some(renderer) = world.get_component::<SpriteRenderer2D>(entity) else {
                 continue;
             };
-            let Some(sprite) = renderer.sprite.get() else {
+            let authored_sprite = renderer.sprite.clone();
+            let sprite_handle = if has_animator {
+                world
+                    .get_component::<Animator2D>(entity)
+                    .and_then(|animator| animator.current_sprite())
+                    .unwrap_or(authored_sprite)
+            } else {
+                authored_sprite
+            };
+            let server = world.get_resource::<AssetServer>();
+            let sprite_handle = canonical_sprite_handle(server, &sprite_handle);
+            let Some(sprite) = sprite_handle.get() else {
                 continue;
             };
             let atlas_id = sprite.atlas.id();
@@ -213,7 +228,6 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
             if pending.iter().any(|(id, _)| *id == atlas_id) {
                 continue;
             }
-            let server = world.get_resource::<acacia_loader::AssetServer>();
             let atlas_handle = match server {
                 Some(server) => server
                     .get_handle::<TextureAtlas>(atlas_id)
@@ -277,6 +291,18 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     world.insert_resource(cache);
 }
 
+fn canonical_sprite_handle(
+    server: Option<&AssetServer>,
+    handle: &Handle<Sprite>,
+) -> Handle<Sprite> {
+    match server {
+        Some(server) => server
+            .get_handle::<Sprite>(handle.id())
+            .unwrap_or_else(|| server.load::<Sprite>(handle.id())),
+        None => handle.clone(),
+    }
+}
+
 /// Plugin registration helper used by `SpriteRenderPlugin`.
 pub(crate) fn register_atlas_upload_system(app: &mut App) {
     if app.world.get_resource::<SpriteAtlasTextures>().is_none() {
@@ -299,6 +325,48 @@ impl Plugin for SpriteAtlasUploadPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_core::AssetId;
+    use acacia_loader::loader::{AssetLoader, LoadContext};
+    use glam::Vec2;
+
+    struct TestSpriteLoader;
+
+    impl AssetLoader for TestSpriteLoader {
+        type Asset = Sprite;
+
+        fn load(
+            &self,
+            _bytes: &[u8],
+            _ctx: &mut LoadContext,
+        ) -> Result<Sprite, acacia_loader::AssetError> {
+            Ok(Sprite::from_atlas(
+                Handle::<TextureAtlas>::new(AssetId::new()),
+                crate::Rect2::new(Vec2::ZERO, Vec2::ONE),
+                Vec2::splat(0.5),
+                100.0,
+            ))
+        }
+
+        fn extensions(&self) -> &[&str] {
+            &["test-sprite"]
+        }
+    }
+
+    #[test]
+    fn canonical_sprite_handle_resolves_bare_handle_from_asset_server() {
+        let id = AssetId::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TestSpriteLoader);
+        let loaded = server.load_from_bytes::<Sprite>(id, b"sprite");
+        assert!(loaded.get().is_some());
+
+        let bare = Handle::<Sprite>::new(id);
+        assert!(bare.get().is_none());
+
+        let resolved = canonical_sprite_handle(Some(&server), &bare);
+        assert_eq!(resolved.id(), id);
+        assert!(resolved.get().is_some());
+    }
 
     #[test]
     fn rgba8_copy_extent_passes_through_unchanged() {

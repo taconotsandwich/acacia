@@ -13,7 +13,7 @@
 //! asset is reloaded.
 
 use acacia_ecs::world::World;
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle};
 
 use crate::tile_data::TileData;
 use crate::tilemap::Tilemap;
@@ -42,6 +42,8 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
     }
 
     for (entity, tile_data_handle) in candidates {
+        let tile_data_handle =
+            canonical_tile_data_handle(world.get_resource::<AssetServer>(), &tile_data_handle);
         let Some(loaded) = tile_data_handle.get() else {
             continue;
         };
@@ -65,6 +67,18 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
     }
 }
 
+fn canonical_tile_data_handle(
+    server: Option<&AssetServer>,
+    handle: &Handle<TileData>,
+) -> Handle<TileData> {
+    match server {
+        Some(server) => server
+            .get_handle::<TileData>(handle.id())
+            .unwrap_or_else(|| server.load::<TileData>(handle.id())),
+        None => handle.clone(),
+    }
+}
+
 fn tiles_already_match(tilemap: &Tilemap, loaded: &TileData) -> bool {
     tilemap.tiles.len() == loaded.tiles.len() && tilemap.tiles == loaded.tiles
 }
@@ -74,6 +88,7 @@ mod tests {
     use super::*;
     use acacia_core::AssetId;
     use acacia_ecs::World;
+    use acacia_loader::loader::{AssetLoader, LoadContext};
     use acacia_loader::Handle;
     use glam::UVec2;
 
@@ -94,6 +109,42 @@ mod tests {
             0,
             0,
         )
+    }
+
+    struct TestTileDataLoader;
+
+    impl AssetLoader for TestTileDataLoader {
+        type Asset = TileData;
+
+        fn load(
+            &self,
+            _bytes: &[u8],
+            _ctx: &mut LoadContext,
+        ) -> Result<TileData, acacia_loader::AssetError> {
+            Ok(TileData {
+                tiles: vec![Some(0), Some(1), Some(2), Some(3)],
+            })
+        }
+
+        fn extensions(&self) -> &[&str] {
+            &["test-tiledata"]
+        }
+    }
+
+    #[test]
+    fn canonical_tile_data_handle_resolves_bare_handle_from_asset_server() {
+        let id = AssetId::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TestTileDataLoader);
+        let loaded = server.load_from_bytes::<TileData>(id, b"tiles");
+        assert!(loaded.get().is_some());
+
+        let bare = Handle::<TileData>::new(id);
+        assert!(bare.get().is_none());
+
+        let resolved = canonical_tile_data_handle(Some(&server), &bare);
+        assert_eq!(resolved.id(), id);
+        assert!(resolved.get().is_some());
     }
 
     #[test]
