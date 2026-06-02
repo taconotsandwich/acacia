@@ -268,6 +268,10 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::GridRow(v) => style.grid_row = *v,
 
         CssProperty::Position(v) => style.position = *v,
+        CssProperty::Top(v) => style.inset.top = *v,
+        CssProperty::Right(v) => style.inset.right = *v,
+        CssProperty::Bottom(v) => style.inset.bottom = *v,
+        CssProperty::Left(v) => style.inset.left = *v,
 
         CssProperty::Transition(v) => style.transition = v.clone(),
         CssProperty::BackgroundImage(v) => style.background_image = v.clone(),

@@ -200,7 +200,9 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         position: match style.position {
             Position::Static => taffy::Position::Relative,
             Position::Relative => taffy::Position::Relative,
+            Position::Absolute => taffy::Position::Absolute,
         },
+        inset: convert_sides_lpa(&style.inset),
 
         ..Default::default()
     }

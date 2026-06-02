@@ -147,6 +147,7 @@ impl<T: Clone> Sides<T> {
 pub enum Position {
     Static,
     Relative,
+    Absolute,
 }
 
 /// Easing function for CSS transitions.
@@ -292,6 +293,10 @@ pub enum CssProperty {
     GridRow(GridLine),
 
     Position(Position),
+    Top(LengthPercentageAuto),
+    Right(LengthPercentageAuto),
+    Bottom(LengthPercentageAuto),
+    Left(LengthPercentageAuto),
 
     Transition(Vec<Transition>),
     BackgroundImage(String),

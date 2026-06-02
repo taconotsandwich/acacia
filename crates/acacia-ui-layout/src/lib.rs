@@ -10,7 +10,7 @@ pub use tree::{LayoutError, LayoutResult, LayoutTree, UiNodeData};
 mod tests {
     use super::*;
     use acacia_ui_style::{
-        ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentageAuto, TrackSize,
+        ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentageAuto, Position, TrackSize,
     };
 
     #[test]
@@ -84,6 +84,47 @@ mod tests {
         let layout = tree.layout(child);
         assert!((layout.width - 200.0).abs() < 0.01);
         assert!((layout.height - 400.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn absolute_child_uses_insets_without_consuming_flex_space() {
+        let mut tree = LayoutTree::new();
+
+        let container_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        };
+        let container = tree.add_node(computed_to_taffy(&container_style), 0);
+
+        let mut absolute_style = ComputedStyle {
+            position: Position::Absolute,
+            width: LengthPercentageAuto::Px(50.0),
+            height: LengthPercentageAuto::Px(40.0),
+            ..Default::default()
+        };
+        absolute_style.inset.left = LengthPercentageAuto::Px(25.0);
+        absolute_style.inset.top = LengthPercentageAuto::Px(30.0);
+        let absolute = tree.add_node(computed_to_taffy(&absolute_style), 1);
+
+        let flow_style = ComputedStyle {
+            height: LengthPercentageAuto::Px(20.0),
+            ..Default::default()
+        };
+        let flow = tree.add_node(computed_to_taffy(&flow_style), 2);
+
+        tree.add_child(container, absolute);
+        tree.add_child(container, flow);
+        tree.compute(800.0, 600.0);
+
+        let absolute_layout = tree.layout(absolute);
+        let flow_layout = tree.layout(flow);
+
+        assert!((absolute_layout.x - 25.0).abs() < 0.01);
+        assert!((absolute_layout.y - 30.0).abs() < 0.01);
+        assert!((flow_layout.y - 0.0).abs() < 0.01);
     }
 
     #[test]

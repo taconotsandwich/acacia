@@ -618,6 +618,19 @@ mod tests {
         assert_eq!(style.padding.left, LengthPercentage::Px(40.0));
     }
 
+    #[test]
+    fn absolute_position_and_insets_resolve() {
+        let css = ".x { position: absolute; left: 10px; top: 20%; right: auto; bottom: 0; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        let dom = TestDom::single("div").with_class("x");
+        let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+        assert_eq!(style.position, Position::Absolute);
+        assert_eq!(style.inset.left, LengthPercentageAuto::Px(10.0));
+        assert_eq!(style.inset.top, LengthPercentageAuto::Percent(20.0));
+        assert_eq!(style.inset.right, LengthPercentageAuto::Auto);
+        assert_eq!(style.inset.bottom, LengthPercentageAuto::Px(0.0));
+    }
+
     // -----------------------------------------------------------------------
     // Invalid CSS fallback tests (additional cases)
     // -----------------------------------------------------------------------

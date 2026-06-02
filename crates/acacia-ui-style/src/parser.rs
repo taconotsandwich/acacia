@@ -254,6 +254,10 @@ fn parse_property<'i, 't>(name: &str, input: &mut Parser<'i, 't>) -> Result<CssP
         "grid-row" => parse_grid_line(input).map(CssProperty::GridRow),
 
         "position" => parse_position(input).map(CssProperty::Position),
+        "top" => parse_length_percentage_auto(input).map(CssProperty::Top),
+        "right" => parse_length_percentage_auto(input).map(CssProperty::Right),
+        "bottom" => parse_length_percentage_auto(input).map(CssProperty::Bottom),
+        "left" => parse_length_percentage_auto(input).map(CssProperty::Left),
 
         "transition" => parse_transition(input).map(CssProperty::Transition),
         "background-image" => parse_background_image(input).map(CssProperty::BackgroundImage),
@@ -402,6 +406,7 @@ fn parse_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Position, ()> {
     match ident.as_ref() {
         "static" => Ok(Position::Static),
         "relative" => Ok(Position::Relative),
+        "absolute" => Ok(Position::Absolute),
         _ => Err(()),
     }
 }

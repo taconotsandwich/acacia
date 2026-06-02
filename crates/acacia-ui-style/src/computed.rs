@@ -50,6 +50,7 @@ pub struct ComputedStyle {
     pub grid_row: GridLine,
 
     pub position: Position,
+    pub inset: Sides<LengthPercentageAuto>,
 
     pub transition: Vec<Transition>,
     pub background_image: String,
@@ -103,6 +104,7 @@ impl Default for ComputedStyle {
             grid_row: GridLine { start: 1, end: 2 },
 
             position: Position::Static,
+            inset: Sides::all(LengthPercentageAuto::Auto),
 
             transition: Vec::new(),
             background_image: String::new(),
