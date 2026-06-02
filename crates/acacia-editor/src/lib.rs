@@ -1,4 +1,5 @@
 pub mod host;
+pub mod play;
 pub mod project;
 pub mod recent;
 pub mod service;

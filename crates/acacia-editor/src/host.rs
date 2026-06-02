@@ -9,6 +9,7 @@ use acacia_project::manifest::ProjectManifest;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    play::{PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult},
     recent::{
         LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry,
         RecentProjectStatus,
@@ -17,7 +18,9 @@ use crate::{
         EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobId,
         EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorService,
     },
-    state::{AssetEntry, ConsoleEntry, EditorPanelSnapshot, InspectorField, SceneNode},
+    state::{
+        AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, SceneNode,
+    },
 };
 
 const SUPPORTED_ROUTES: &[&str] = &[
@@ -30,6 +33,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.PausePlayMode",
     "Acacia.Editor.EditorApplication.StepFrame",
     "Acacia.Editor.EditorApplication.ExitPlayMode",
+    "Acacia.Editor.EditorApplication.PlayStateSnapshot",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
@@ -286,6 +290,10 @@ pub struct EditorHost {
     /// be re-applied to the freshly built service after a project open/create,
     /// which replaces `service` wholesale.
     component_manifest: Option<DescriptorManifest>,
+    /// Optional live-engine backend that powers real play mode. When absent the
+    /// play-mode routes keep their lightweight authoring-only behavior (state
+    /// string transitions); when present they drive a headless runtime.
+    play_backend: Option<Box<dyn PlayModeBackend>>,
 }
 
 impl Default for EditorHost {
@@ -305,6 +313,7 @@ impl EditorHost {
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
+            play_backend: None,
         }
     }
 
@@ -318,6 +327,7 @@ impl EditorHost {
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
+            play_backend: None,
         }
     }
 
@@ -331,6 +341,111 @@ impl EditorHost {
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
+            play_backend: None,
+        }
+    }
+
+    /// Install a live-engine play backend (see [`PlayModeBackend`]). With a
+    /// backend installed, the play-mode routes drive a real headless runtime.
+    pub fn set_play_backend(&mut self, backend: Box<dyn PlayModeBackend>) {
+        self.play_backend = Some(backend);
+    }
+
+    /// Forward play-session logs to the editor console so they appear in
+    /// `consoleEntries` snapshots alongside editor messages.
+    fn forward_play_logs(&mut self, logs: Vec<PlayLog>) {
+        for log in logs {
+            let level = match log.level {
+                PlayLogLevel::Info => ConsoleLevel::Info,
+                PlayLogLevel::Warn => ConsoleLevel::Warn,
+                PlayLogLevel::Error => ConsoleLevel::Error,
+            };
+            self.service.push_console_entry(ConsoleEntry {
+                level,
+                message: log.message,
+                source: log.source,
+            });
+        }
+    }
+
+    fn enter_play_with_backend(&mut self) -> EditorHostResponse {
+        if !self.service.has_scene() {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No scene is loaded to play.",
+            );
+        }
+        let node_file = match self.service.to_node_file() {
+            Ok(node_file) => node_file,
+            Err(err) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Failed to serialize scene for play: {err}"),
+                )
+            }
+        };
+        let project_root = PathBuf::from(self.service.project_path());
+        let outcome = {
+            let backend = self.play_backend.as_mut().expect("backend present");
+            backend.enter(&node_file, &project_root)
+        };
+        self.finish_play_step(outcome, "Entered play mode.")
+    }
+
+    fn step_play_with_backend(&mut self, frames: u32) -> EditorHostResponse {
+        let outcome = {
+            let backend = self.play_backend.as_mut().expect("backend present");
+            backend.step(frames)
+        };
+        self.finish_play_step(outcome, &format!("Stepped {frames} frame(s)."))
+    }
+
+    fn finish_play_step(
+        &mut self,
+        outcome: Result<PlayStepResult, crate::play::PlayError>,
+        message: &str,
+    ) -> EditorHostResponse {
+        match outcome {
+            Ok(result) => {
+                self.play_mode_state = "Playing".to_string();
+                self.forward_play_logs(result.logs);
+                command_response(
+                    EditorCommandResult::succeeded(
+                        message.to_string(),
+                        "editor",
+                        vec![
+                            crate::service::EditorRefreshHint::Project,
+                            crate::service::EditorRefreshHint::Console,
+                        ],
+                    ),
+                    None,
+                )
+            }
+            Err(err) => {
+                EditorHostResponse::error(EditorHostErrorKind::State, format!("Play failed: {err}"))
+            }
+        }
+    }
+
+    fn play_state_snapshot(&self) -> EditorHostResponse {
+        let Some(backend) = self.play_backend.as_ref() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No play backend is installed.",
+            );
+        };
+        if !backend.is_active() {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No active play session.",
+            );
+        }
+        match backend.snapshot() {
+            Ok(node_file) => EditorHostResponse::success(Some(node_file_to_host_value(&node_file))),
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Play snapshot failed: {err}"),
+            ),
         }
     }
 
@@ -387,15 +502,19 @@ impl EditorHost {
                 if self.console_clear_on_play {
                     let _ = self.service.clear_console();
                 }
-                self.play_mode_state = "Playing".to_string();
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Entered play mode.",
-                        "editor",
-                        vec![crate::service::EditorRefreshHint::Project],
-                    ),
-                    None,
-                )
+                if self.play_backend.is_some() {
+                    self.enter_play_with_backend()
+                } else {
+                    self.play_mode_state = "Playing".to_string();
+                    command_response(
+                        EditorCommandResult::succeeded(
+                            "Entered play mode.",
+                            "editor",
+                            vec![crate::service::EditorRefreshHint::Project],
+                        ),
+                        None,
+                    )
+                }
             }
             "Acacia.Editor.EditorApplication.PausePlayMode" => {
                 self.play_mode_state = "Paused".to_string();
@@ -409,29 +528,51 @@ impl EditorHost {
                 )
             }
             "Acacia.Editor.EditorApplication.StepFrame" => {
-                if self.play_mode_state == "Edit" {
-                    self.play_mode_state = "Paused".to_string();
+                if self.play_backend.is_some() {
+                    let frames = request
+                        .arguments
+                        .get("frames")
+                        .and_then(EditorHostValue::as_u64)
+                        .unwrap_or(1)
+                        .max(1) as u32;
+                    self.step_play_with_backend(frames)
+                } else {
+                    if self.play_mode_state == "Edit" {
+                        self.play_mode_state = "Paused".to_string();
+                    }
+                    command_response(
+                        EditorCommandResult::succeeded(
+                            "Stepped one editor frame.",
+                            "editor",
+                            vec![crate::service::EditorRefreshHint::Project],
+                        ),
+                        None,
+                    )
                 }
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Stepped one editor frame.",
-                        "editor",
-                        vec![crate::service::EditorRefreshHint::Project],
-                    ),
-                    None,
-                )
             }
             "Acacia.Editor.EditorApplication.ExitPlayMode" => {
-                self.play_mode_state = "Edit".to_string();
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Exited play mode.",
-                        "editor",
-                        vec![crate::service::EditorRefreshHint::Project],
-                    ),
-                    None,
-                )
+                let exit_err = self
+                    .play_backend
+                    .as_mut()
+                    .and_then(|backend| backend.exit().err());
+                if let Some(err) = exit_err {
+                    EditorHostResponse::error(
+                        EditorHostErrorKind::State,
+                        format!("Exit play failed: {err}"),
+                    )
+                } else {
+                    self.play_mode_state = "Edit".to_string();
+                    command_response(
+                        EditorCommandResult::succeeded(
+                            "Exited play mode.",
+                            "editor",
+                            vec![crate::service::EditorRefreshHint::Project],
+                        ),
+                        None,
+                    )
+                }
             }
+            "Acacia.Editor.EditorApplication.PlayStateSnapshot" => self.play_state_snapshot(),
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
             | "Acacia.Editor.Scene.SceneDocument.Save" => {
@@ -3052,6 +3193,43 @@ fn fixed_f32_arg(
     }
 }
 
+/// Serialize a runtime-readback [`NodeFile`] into an [`EditorHostValue`] tree so
+/// it can be returned as the value of the `PlayStateSnapshot` route.
+fn node_file_to_host_value(node_file: &acacia_node::NodeFile) -> EditorHostValue {
+    match serde_json::to_value(node_file) {
+        Ok(value) => json_to_host_value(value),
+        Err(_) => EditorHostValue::Null,
+    }
+}
+
+/// Convert ordinary JSON into the host value tree (numbers narrow to the
+/// tightest of `U64`/`I64`/`F64`).
+fn json_to_host_value(value: serde_json::Value) -> EditorHostValue {
+    match value {
+        serde_json::Value::Null => EditorHostValue::Null,
+        serde_json::Value::Bool(value) => EditorHostValue::Bool(value),
+        serde_json::Value::Number(number) => {
+            if let Some(value) = number.as_u64() {
+                EditorHostValue::U64(value)
+            } else if let Some(value) = number.as_i64() {
+                EditorHostValue::I64(value)
+            } else {
+                EditorHostValue::F64(number.as_f64().unwrap_or_default())
+            }
+        }
+        serde_json::Value::String(value) => EditorHostValue::String(value),
+        serde_json::Value::Array(values) => {
+            EditorHostValue::List(values.into_iter().map(json_to_host_value).collect())
+        }
+        serde_json::Value::Object(fields) => EditorHostValue::Object(
+            fields
+                .into_iter()
+                .map(|(key, value)| (key, json_to_host_value(value)))
+                .collect(),
+        ),
+    }
+}
+
 fn command_response(
     result: EditorCommandResult,
     value: Option<EditorHostValue>,
@@ -3630,7 +3808,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Enter play mode for the editor session.",
             Vec::new(),
             "command result",
-            vec!["Current backend implementation tracks state only; it does not launch a full runtime event loop."],
+            vec!["With a runtime backend installed this loads the current scene into a live headless world and runs entry lifecycle; otherwise it only records the play-mode state transition."],
         ),
         "Acacia.Editor.EditorApplication.PausePlayMode" => route_descriptor(
             route,
@@ -3643,10 +3821,15 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.EditorApplication.StepFrame" => route_descriptor(
             route,
             "command",
-            "Step one editor frame, entering paused state from edit mode if needed.",
-            Vec::new(),
+            "Advance play mode by one or more deterministic frames.",
+            vec![route_arg(
+                "frames",
+                "u64",
+                false,
+                "Number of fixed-step frames to advance (default 1). Only used when a runtime backend is installed.",
+            )],
             "command result",
-            Vec::new(),
+            vec!["With a runtime backend installed this ticks the live world; otherwise it only records a state transition."],
         ),
         "Acacia.Editor.EditorApplication.ExitPlayMode" => route_descriptor(
             route,
@@ -3655,6 +3838,14 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             Vec::new(),
             "command result",
             Vec::new(),
+        ),
+        "Acacia.Editor.EditorApplication.PlayStateSnapshot" => route_descriptor(
+            route,
+            "query",
+            "Serialize the live play-mode world back to a node-file tree so an agent can read component values the simulation produced. Requires a runtime backend and an active play session.",
+            Vec::new(),
+            "object: serialized NodeFile { node_file, node: [..] }",
+            vec!["Errors when no runtime backend is installed or no play session is active."],
         ),
         "Acacia.Editor.EditorApplication.SaveCurrentScene"
         | "Acacia.Editor.EditorApplication.SaveAll"

@@ -1,0 +1,102 @@
+//! Play-mode backend abstraction.
+//!
+//! The editor host is intentionally dependency-light: it knows how to author
+//! scenes but not how to *run* the engine. A [`PlayModeBackend`] lets a heavier
+//! crate (`acacia-editor-runtime`) own a live `acacia::App` and drive a headless
+//! play session, while the host stays free of engine/runtime/CoreCLR deps. The
+//! CLI installs a concrete backend via
+//! [`crate::host::EditorHost::set_play_backend`].
+//!
+//! The trait deals only in types the authoring host already understands
+//! ([`NodeFile`], paths, plain strings), so it is object-safe and adds no engine
+//! dependency to `acacia-editor`.
+
+use std::path::Path;
+
+use acacia_node::NodeFile;
+
+/// Severity of a [`PlayLog`] line surfaced to the editor console.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayLogLevel {
+    Info,
+    Warn,
+    Error,
+}
+
+/// A log line emitted by the running play session.
+#[derive(Clone, Debug)]
+pub struct PlayLog {
+    pub level: PlayLogLevel,
+    pub message: String,
+    pub source: String,
+}
+
+impl PlayLog {
+    pub fn new(level: PlayLogLevel, message: impl Into<String>, source: impl Into<String>) -> Self {
+        Self {
+            level,
+            message: message.into(),
+            source: source.into(),
+        }
+    }
+
+    pub fn info(message: impl Into<String>) -> Self {
+        Self::new(PlayLogLevel::Info, message, "play")
+    }
+
+    pub fn error(message: impl Into<String>) -> Self {
+        Self::new(PlayLogLevel::Error, message, "play")
+    }
+}
+
+/// Result of entering play or advancing frames.
+#[derive(Clone, Debug, Default)]
+pub struct PlayStepResult {
+    /// Total frames advanced since `enter` (monotonic across `step` calls).
+    pub frame: u64,
+    /// Logs produced during this call, in order.
+    pub logs: Vec<PlayLog>,
+}
+
+/// Failure modes a [`PlayModeBackend`] can report to the host.
+#[derive(Debug, thiserror::Error)]
+pub enum PlayError {
+    #[error("no play session is active")]
+    NotActive,
+    #[error("a play session is already active")]
+    AlreadyActive,
+    #[error("{0}")]
+    Backend(String),
+}
+
+impl PlayError {
+    pub fn backend(message: impl Into<String>) -> Self {
+        PlayError::Backend(message.into())
+    }
+}
+
+/// A runtime that powers headless editor play mode.
+///
+/// Implementations own a live engine world. The host drives the session through
+/// these calls and forwards the resulting logs to the editor console and the
+/// readback [`NodeFile`] to agents. Object-safe by construction.
+pub trait PlayModeBackend: std::fmt::Debug {
+    /// Begin play on `scene`, loading it into a fresh live world rooted at
+    /// `project_root` (used to resolve assets/scripts) and running entry
+    /// lifecycle. Returns initial logs. Errors if a session is already active.
+    fn enter(&mut self, scene: &NodeFile, project_root: &Path)
+        -> Result<PlayStepResult, PlayError>;
+
+    /// Advance `frames` deterministic fixed-step frames. Errors if not active.
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError>;
+
+    /// Stop the session and tear down the live world. No-op if not active.
+    fn exit(&mut self) -> Result<(), PlayError>;
+
+    /// Serialize the current live world back to a [`NodeFile`] so an agent can
+    /// read component values the simulation produced. Errors if not active.
+    fn snapshot(&self) -> Result<NodeFile, PlayError>;
+
+    /// Whether a play session is currently active.
+    fn is_active(&self) -> bool;
+}

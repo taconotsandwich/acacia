@@ -36,6 +36,7 @@ members = [
     "crates/acacia-winit",
     "crates/acacia-runtime",
     "crates/acacia-editor",
+    "crates/acacia-editor-runtime",
     "crates/acacia-ui-style",
     "crates/acacia-ui-layout",
     "crates/acacia-ui-text",

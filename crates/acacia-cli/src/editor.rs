@@ -46,6 +46,9 @@ pub enum EditorAction {
 
 pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
     let mut host = EditorHost::new();
+    // Drive real headless play mode (load scene into a live world, step frames,
+    // read state back) rather than the authoring-only state-string fallback.
+    host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
     if let Some(project) = project {
         let response = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.OpenProject")

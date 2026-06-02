@@ -809,6 +809,12 @@ impl EditorState {
         self.console_entries.clear();
     }
 
+    /// Append a console entry. Used to surface play-session logs to the editor
+    /// console so an agent observes runtime output alongside editor messages.
+    pub fn push_console_entry(&mut self, entry: ConsoleEntry) {
+        self.console_entries.push(entry);
+    }
+
     pub fn create_scene_node(&mut self) {
         let _ = self.create_scene_node_with_options(None, None, None);
     }

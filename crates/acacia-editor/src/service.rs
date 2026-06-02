@@ -278,6 +278,28 @@ impl EditorService {
         self.state.component_manifest()
     }
 
+    /// Absolute path of the open project, or `""` when none is open.
+    pub fn project_path(&self) -> &str {
+        self.state.project_path()
+    }
+
+    /// Whether a scene document is currently loaded (and therefore playable).
+    pub fn has_scene(&self) -> bool {
+        self.state.scene_document_path().is_some()
+    }
+
+    /// Serialize the current authoring scene (including unsaved edits) to a
+    /// [`NodeFile`] so a play backend can load the live state, not just what is
+    /// on disk.
+    pub fn to_node_file(&self) -> Result<acacia_node::NodeFile, crate::state::EditorStateError> {
+        self.state.to_node_file()
+    }
+
+    /// Append a console entry (e.g. a forwarded play-session log line).
+    pub fn push_console_entry(&mut self, entry: crate::state::ConsoleEntry) {
+        self.state.push_console_entry(entry);
+    }
+
     pub fn jobs(&self) -> Vec<EditorJobSnapshot> {
         self.jobs.clone()
     }

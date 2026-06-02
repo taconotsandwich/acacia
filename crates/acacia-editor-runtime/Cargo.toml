@@ -1,0 +1,19 @@
+[package]
+name = "acacia-editor-runtime"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "acacia_editor_runtime"
+path = "src/lib.rs"
+
+[dependencies]
+acacia-editor = { path = "../acacia-editor" }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-node = { path = "../acacia-node" }
+acacia-physics = { path = "../acacia-physics" }
+toml.workspace = true
+uuid = { workspace = true }
