@@ -15,6 +15,7 @@ acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }

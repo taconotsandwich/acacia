@@ -8,7 +8,7 @@ use acacia_ecs::{Event, Phase, Resource};
 use crate::accessibility::{AccessibilityConfig, AccessibilityState};
 use crate::config::InputConfig;
 use crate::context::ContextStack;
-use crate::control_path::{ActionId, ControlPathInterner, DeviceId};
+use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
 use crate::intent_log::IntentLog;
 use crate::interaction::{Interaction, InteractionDescriptor};
 use crate::mapping::{resolve_bindings, ActionMapSet};
@@ -203,6 +203,47 @@ impl InputResource {
 
     pub fn inject_frame_input(&mut self, frame_input: FrameInput) {
         self.injected_frame = Some(frame_input);
+    }
+
+    /// Drive the raw keyboard directly so that, for one frame, exactly `keys`
+    /// are held — as if an external device reported them. This lets a headless
+    /// host (e.g. the editor's play backend) act as a *virtual keyboard*: a
+    /// script reading the normal `Keyboard.Current.IsPressed(..)` API receives
+    /// input with no physical device or window, exercising the same code path a
+    /// shipping build does (where winit feeds this same `raw_state`).
+    ///
+    /// `keys` are bare control names — `"Space"`, `"ArrowLeft"`, `"A"` — the same
+    /// suffixes the real keyboard provider emits under `"Keyboard/<name>"`, so a
+    /// script driven this way behaves identically to one driven by a real device.
+    ///
+    /// Each call clears the previous frame's press/release edges, then diffs
+    /// `keys` against the currently-held set: newly listed keys register a press
+    /// (down + held), keys no longer listed register a release (up), and keys
+    /// held across both frames stay held with no spurious edge. Unlike
+    /// [`inject_frame_input`](Self::inject_frame_input), this writes raw device
+    /// state rather than the action intent log, so it needs no action map.
+    pub fn drive_keyboard_held<S: AsRef<str>>(&mut self, keys: &[S]) {
+        self.raw_state.keyboard.begin_frame();
+        let desired: Vec<ControlId> = keys
+            .iter()
+            .map(|key| ControlId(self.interner.intern(&format!("Keyboard/{}", key.as_ref()))))
+            .collect();
+        let to_release: Vec<ControlId> = self
+            .raw_state
+            .keyboard
+            .held
+            .iter()
+            .copied()
+            .filter(|id| !desired.contains(id))
+            .collect();
+        for id in to_release {
+            self.raw_state.keyboard.release(id);
+        }
+        for id in desired {
+            if !self.raw_state.keyboard.held.contains(&id) {
+                self.raw_state.keyboard.press(id);
+            }
+        }
     }
 
     /// Returns the most recent frame snapshot, if any.
@@ -751,6 +792,57 @@ mod tests {
             control_path: path.to_string(),
             value,
         }
+    }
+
+    #[test]
+    fn drive_keyboard_held_tracks_press_hold_release_edges() {
+        let mut input = InputResource::new();
+        let id = |input: &mut InputResource, key: &str| {
+            ControlId(input.interner.intern(&format!("Keyboard/{key}")))
+        };
+
+        // Frame 1: Right newly held -> press edge + held.
+        input.drive_keyboard_held(&["ArrowRight"]);
+        let right = id(&mut input, "ArrowRight");
+        assert!(
+            input.raw_state.keyboard.is_down(right),
+            "newly held -> down"
+        );
+        assert!(
+            input.raw_state.keyboard.is_held(right),
+            "newly held -> held"
+        );
+
+        // Frame 2: still holding Right + newly press Space.
+        input.drive_keyboard_held(&["ArrowRight", "Space"]);
+        let space = id(&mut input, "Space");
+        assert!(
+            !input.raw_state.keyboard.is_down(right),
+            "still-held key has no repeat down edge"
+        );
+        assert!(input.raw_state.keyboard.is_held(right), "still held");
+        assert!(input.raw_state.keyboard.is_down(space), "space pressed");
+        assert!(input.raw_state.keyboard.is_held(space), "space held");
+
+        // Frame 3: release Space (drop it from the held set), keep Right.
+        input.drive_keyboard_held(&["ArrowRight"]);
+        assert!(
+            input.raw_state.keyboard.is_up(space),
+            "space released -> up"
+        );
+        assert!(
+            !input.raw_state.keyboard.is_held(space),
+            "space no longer held"
+        );
+        assert!(input.raw_state.keyboard.is_held(right), "right still held");
+
+        // Frame 4: release everything.
+        input.drive_keyboard_held::<&str>(&[]);
+        assert!(
+            input.raw_state.keyboard.is_up(right),
+            "right released -> up"
+        );
+        assert!(!input.raw_state.keyboard.is_held(right), "nothing held");
     }
 
     fn register_four_byte_schema(input: &mut InputResource, name: &str) {

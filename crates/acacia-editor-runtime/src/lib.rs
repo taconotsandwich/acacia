@@ -42,6 +42,7 @@ use acacia_editor::play::{
     PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult, RenderedFrame,
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
+use acacia_input::InputResource;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::{cube_mesh, Mesh};
@@ -157,6 +158,13 @@ impl RuntimePlayBackend {
         app.add_plugin(PhysicsPlugin);
         app.add_plugin(ScriptingPlugin);
         app.add_plugin(ConsolePlugin);
+        // The scripting input FFI (`Keyboard.Current.IsPressed`, etc.) reads raw
+        // device state from an `InputResource`, and panics if the resource is
+        // absent. We do not add the full `InputPlugin` (its poll system would
+        // clear our injected edges); instead the backend drives `raw_state`
+        // directly via `send_input`, acting as a virtual keyboard. Insert the
+        // resource so input-reading scripts work headlessly.
+        app.world.insert_resource(InputResource::new());
         app
     }
 
@@ -374,6 +382,23 @@ impl PlayModeBackend for RuntimePlayBackend {
             .expect("DynamicScriptFields present after ensure")
             .set(type_id, field.to_owned(), DynamicFieldValue::binary(bytes));
 
+        Ok(())
+    }
+
+    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        // Raw keyboard state lives in the InputResource that `build_scripting_app`
+        // inserts; the physics-only tier has none (and runs no scripts to read it).
+        let input = session
+            .app
+            .world
+            .get_resource_mut::<InputResource>()
+            .ok_or_else(|| {
+                PlayError::backend(
+                    "this play session has no input state (only scripted sessions accept input)",
+                )
+            })?;
+        input.drive_keyboard_held(keys);
         Ok(())
     }
 
@@ -727,6 +752,13 @@ mod tests {
         let err = backend
             .send_command("ChessGame", "Command", "e2e4")
             .unwrap_err();
+        assert!(matches!(err, PlayError::NotActive));
+    }
+
+    #[test]
+    fn send_input_without_session_errors() {
+        let mut backend = RuntimePlayBackend::new();
+        let err = backend.send_input(&["ArrowRight".to_string()]).unwrap_err();
         assert!(matches!(err, PlayError::NotActive));
     }
 

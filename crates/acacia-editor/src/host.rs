@@ -35,6 +35,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.ExitPlayMode",
     "Acacia.Editor.EditorApplication.PlayStateSnapshot",
     "Acacia.Editor.EditorApplication.SendCommand",
+    "Acacia.Editor.EditorApplication.SendInput",
     "Acacia.Editor.EditorApplication.RenderFrame",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
@@ -504,6 +505,65 @@ impl EditorHost {
         }
     }
 
+    /// Drive the live play session's keyboard — the headless "input" path for
+    /// real-time games. `keys` is the set of control names held this frame (e.g.
+    /// `["ArrowRight", "Space"]`); an absent or empty list releases all keys. The
+    /// backend feeds raw device state so a running script reads it through the
+    /// normal `Keyboard` API on the next `StepFrame`. The agent is the player.
+    fn send_input_to_backend(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let Some(backend) = self.play_backend.as_mut() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No play backend is installed.",
+            );
+        };
+        // Accept a list of control names, a single name string, or nothing
+        // (release all). Reject any non-string entry rather than silently
+        // dropping it, so a malformed request is visible to the agent.
+        let keys: Vec<String> = match request.arguments.get("keys") {
+            None => Vec::new(),
+            Some(EditorHostValue::List(_)) => {
+                match object_list_string_field(&request.arguments, "keys") {
+                    Some(keys) => keys,
+                    None => {
+                        return EditorHostResponse::error(
+                            EditorHostErrorKind::InvalidArguments,
+                            "SendInput 'keys' must be a list of control-name strings (e.g. \"ArrowLeft\").",
+                        )
+                    }
+                }
+            }
+            Some(value) => match value.as_str() {
+                Some(key) if !key.is_empty() => vec![key.to_string()],
+                Some(_) => Vec::new(),
+                None => {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        "SendInput 'keys' must be a string or a list of strings.",
+                    )
+                }
+            },
+        };
+
+        match backend.send_input(&keys) {
+            Ok(()) => {
+                let message = if keys.is_empty() {
+                    "Released all keys.".to_string()
+                } else {
+                    format!("Holding keys: {}.", keys.join(", "))
+                };
+                command_response(
+                    EditorCommandResult::succeeded(message, "editor", Vec::new()),
+                    None,
+                )
+            }
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Send input failed: {err}"),
+            ),
+        }
+    }
+
     /// Render the current scene to an image file (a headless "screenshot") so an
     /// agent can see what it is building. Forwards the current scene + an output
     /// path and size to the runtime backend, which renders offscreen and writes
@@ -539,7 +599,7 @@ impl EditorHost {
             .unwrap_or(360)
             .clamp(1, 8192) as u32;
 
-        let node_file = match self.service.to_node_file() {
+        let mut node_file = match self.service.to_node_file() {
             Ok(node_file) => node_file,
             Err(err) => {
                 return EditorHostResponse::error(
@@ -548,6 +608,18 @@ impl EditorHost {
                 )
             }
         };
+        // If a play session is live, overlay its current transforms onto the
+        // authored scene so the screenshot shows the *running* game (e.g. a
+        // moving player) rather than the static start pose. The authored scene
+        // supplies the render components (camera, meshes) the play tier may not
+        // carry; the live world supplies updated positions, matched by node id.
+        if let Some(backend) = self.play_backend.as_ref() {
+            if backend.is_active() {
+                if let Ok(live) = backend.snapshot() {
+                    overlay_live_transforms(&mut node_file, &live);
+                }
+            }
+        }
         let project_root = PathBuf::from(self.service.project_path());
         let output = PathBuf::from(path);
         let backend = self.play_backend.as_mut().expect("backend present");
@@ -685,6 +757,7 @@ impl EditorHost {
             }
             "Acacia.Editor.EditorApplication.PlayStateSnapshot" => self.play_state_snapshot(),
             "Acacia.Editor.EditorApplication.SendCommand" => self.send_command_to_backend(&request),
+            "Acacia.Editor.EditorApplication.SendInput" => self.send_input_to_backend(&request),
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
@@ -3990,6 +4063,19 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when no backend/active session, or the script/field is unknown."],
         ),
+        "Acacia.Editor.EditorApplication.SendInput" => route_descriptor(
+            route,
+            "command",
+            "Drive the live play session's keyboard for the next frame — the headless 'input' channel for real-time, input-driven games. The backend feeds raw device state so a running script reads it through the normal Keyboard API (Keyboard.Current.IsPressed) on the next StepFrame; the agent is the player. State persists until the next call: hold a key by repeating it each step, release it by omitting it. Requires a runtime backend and an active scripted play session.",
+            vec![route_arg(
+                "keys",
+                "list<string>",
+                false,
+                "Control names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
+            )],
+            "command result",
+            vec!["Errors when no backend or no active session accepts input."],
+        ),
         "Acacia.Editor.EditorApplication.RenderFrame" => route_descriptor(
             route,
             "command",
@@ -4982,6 +5068,33 @@ fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) ->
             .map(|(key, value)| (key.to_string(), value))
             .collect(),
     )
+}
+
+/// Overlay the transforms from a live play snapshot onto an authoring scene so a
+/// headless screenshot of a running game shows its current state (entities the
+/// simulation moved) while keeping the authored render components (cameras,
+/// meshes) the play tier may not serialize back.
+///
+/// Matched by node **name**, not id: the runtime reassigns node ids when it
+/// loads a scene, so ids do not survive the round-trip, but names do. Names that
+/// are ambiguous (appear more than once in the live snapshot) are skipped rather
+/// than risk a wrong match.
+fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for node in &live.nodes {
+        *counts.entry(node.name.as_str()).or_insert(0) += 1;
+    }
+    let by_name: BTreeMap<&str, _> = live
+        .nodes
+        .iter()
+        .filter(|node| counts.get(node.name.as_str()) == Some(&1))
+        .map(|node| (node.name.as_str(), &node.transform_3d))
+        .collect();
+    for node in &mut authored.nodes {
+        if let Some(transform) = by_name.get(node.name.as_str()) {
+            node.transform_3d = (*transform).clone();
+        }
+    }
 }
 
 fn render_frame_value(frame: &crate::play::RenderedFrame) -> EditorHostValue {

@@ -130,6 +130,29 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
+    /// Drive the live session's keyboard so that, for the next
+    /// [`step`](Self::step), exactly `keys` are held — the headless "input" path
+    /// for real-time, input-driven games. The backend acts as a virtual keyboard
+    /// feeding raw device state, so a script reading the normal
+    /// `Keyboard.Current.IsPressed(..)` API receives input with no window: the
+    /// agent *is* the player. This is the action-game counterpart to
+    /// [`send_command`](Self::send_command)'s command-driven channel.
+    ///
+    /// `keys` are bare control names (e.g. `"Space"`, `"ArrowLeft"`, `"A"`),
+    /// matching the `Key` enum the engine's keyboard API uses; passing an empty
+    /// slice releases all keys. State persists until the next call, so an agent
+    /// holds a key by repeating it each step and releases it by omitting it.
+    /// Errors if not active.
+    ///
+    /// The default implementation reports that input injection is unsupported,
+    /// so observe-only backends and test doubles need not implement it.
+    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
+        let _ = keys;
+        Err(PlayError::backend(
+            "this play backend does not support input injection",
+        ))
+    }
+
     /// Render `scene` to an image file at `output` (a headless "screenshot") so
     /// an agent can *see* what it is building, not just read state back. Renders
     /// offscreen — no window required. `project_root` resolves any scene assets.
