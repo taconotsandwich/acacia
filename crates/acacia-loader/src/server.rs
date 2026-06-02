@@ -185,6 +185,15 @@ impl AssetServer {
             .iter()
             .map(|ext| (*ext).to_string())
             .collect();
+
+        if self.loaders.get(&type_id).is_some_and(|registrations| {
+            registrations.iter().any(|registration| {
+                registration.type_names == type_names && registration.extensions == extensions
+            })
+        }) {
+            return;
+        }
+
         fn start_dep<T: Asset>(server: &AssetServer, id: AssetId) -> Result<(), AssetError> {
             let handle = server.load::<T>(id);
             if handle.state() == crate::handle::HandleState::Failed {
@@ -1914,6 +1923,39 @@ keys = ["unknown.c"]
             handle.error().as_deref(),
             Some(AssetError::NoLoader(_))
         ));
+    }
+
+    #[test]
+    fn duplicate_loader_registration_keeps_single_loader_extension_fallback() {
+        let id = AssetId::new();
+        let toml_str = format!(
+            r#"
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["source.png#sprite/idle_down"]
+"#,
+        );
+
+        let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+        let mut server = AssetServer::new();
+        server.register_loader(TextLoader);
+        server.register_loader(TextLoader);
+        server.add_catalog(catalog);
+
+        let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
+
+        assert_eq!(handle.state(), HandleState::Loaded);
+        assert_eq!(handle.get().unwrap().content, "hello");
     }
 
     #[test]
