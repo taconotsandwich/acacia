@@ -21,6 +21,7 @@ use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 
 pub mod loopback;
+#[cfg(feature = "quic")]
 pub mod quic;
 
 /// Errors a `Transport` can emit on a send call.
