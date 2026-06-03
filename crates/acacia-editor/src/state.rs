@@ -249,6 +249,41 @@ pub enum DropPosition {
     After,
 }
 
+/// What kind of inspector section a group of rows belongs to. Drives whether
+/// the section header offers remove/reset actions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SectionKind {
+    /// The read-only Node block (Id/Parent/Order).
+    #[default]
+    Intrinsic,
+    /// The Transform block.
+    Transform,
+    /// An engine component.
+    Component,
+    /// An attached C# script.
+    Script,
+}
+
+/// A collapsible group of inspector rows (one component, the Transform block,
+/// etc.). Computed per selected node and flattened to rows for the UI.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InspectorSection {
+    /// Header label (component display name, "Transform", script key, ...).
+    pub title: String,
+    /// Routing key (component/script name); empty for intrinsic/Transform.
+    pub component: String,
+    /// Stable per-section fold key (selection-independent, per component-type).
+    pub fold_key: String,
+    pub kind: SectionKind,
+    pub fields: Vec<InspectorField>,
+    /// Any field in this section is overridden (prefab-instance rollup).
+    pub is_modified: bool,
+    /// The section can be removed (components) or detached (scripts).
+    pub is_removable: bool,
+    /// Whether the section is currently collapsed in the UI.
+    pub collapsed: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneNode {
     pub id: String,
@@ -533,6 +568,12 @@ pub struct EditorPanelSnapshot {
     /// id. Lets consumers (e.g. the headless inspector route) compute per-property
     /// override status. Empty for nodes that are not prefab-instance members.
     pub instance_baselines: HashMap<String, toml::Table>,
+    /// The selected node's inspector rows grouped into collapsible sections.
+    pub inspector_sections: Vec<InspectorSection>,
+    /// Whether the selected node is part of a prefab instance.
+    pub selected_is_prefab_instance: bool,
+    /// The prefab source path when the selected node is a prefab-instance member.
+    pub selected_prefab_path: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -594,6 +635,10 @@ pub struct EditorState {
     viewport_status: String,
     history: CommandHistory,
     component_manifest: Option<DescriptorManifest>,
+    /// Collapsed inspector sections, keyed by section fold key (per
+    /// component-type, so the fold state is sticky across node selection). Pure
+    /// UI state: never part of the undo history or the saved scene.
+    collapsed_sections: HashSet<String>,
 }
 
 impl Default for EditorState {
@@ -618,6 +663,7 @@ impl Default for EditorState {
             viewport_status: "No scene loaded.".to_string(),
             history: CommandHistory::default(),
             component_manifest: None,
+            collapsed_sections: HashSet::new(),
         }
     }
 }
@@ -645,6 +691,7 @@ impl EditorState {
         self.project_settings_dirty = false;
         self.scripts_dirty = false;
         self.history.clear();
+        self.collapsed_sections.clear();
         self.console_entries
             .push(ConsoleEntry::info("Project state refreshed.", "editor"));
     }
@@ -2192,10 +2239,23 @@ impl EditorState {
                 .iter()
                 .map(|(id, meta)| (id.clone(), meta.prefab_baseline_components.clone()))
                 .collect(),
+            inspector_sections: self.current_inspector_sections(),
+            selected_is_prefab_instance: self.expansion.contains_key(&self.selected_node_id),
+            selected_prefab_path: self
+                .expansion
+                .get(&self.selected_node_id)
+                .map(|meta| meta.prefab_path.clone()),
             can_redo: self.history.can_redo(),
             undo_label: self.history.undo_label().unwrap_or_default().to_string(),
             redo_label: self.history.redo_label().unwrap_or_default().to_string(),
         }
+    }
+
+    fn node_inspector_fields(&self, node: &SceneNode) -> Vec<InspectorField> {
+        let mut fields = node.inspector_fields.clone();
+        fields.extend(self.component_inspector_fields(node));
+        fields.extend(self.script_inspector_fields(node));
+        fields
     }
 
     fn current_inspector_fields(&self) -> Vec<InspectorField> {
@@ -2204,10 +2264,7 @@ impl EditorState {
             .iter()
             .find(|node| node.id == self.selected_node_id)
         {
-            let mut fields = node.inspector_fields.clone();
-            fields.extend(self.component_inspector_fields(node));
-            fields.extend(self.script_inspector_fields(node));
-            return fields;
+            return self.node_inspector_fields(node);
         }
 
         if let Some(asset) = self
@@ -2219,6 +2276,38 @@ impl EditorState {
         }
 
         Vec::new()
+    }
+
+    /// The selected node's inspector rows grouped into collapsible sections
+    /// (one per component / the Transform block / each attached script). Empty
+    /// when an asset (not a node) is selected.
+    fn current_inspector_sections(&self) -> Vec<InspectorSection> {
+        let Some(node) = self
+            .expanded_nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+        else {
+            return Vec::new();
+        };
+        group_fields_into_sections(self.node_inspector_fields(node), &self.collapsed_sections)
+    }
+
+    /// Toggle a section's collapsed state (pure UI state, not undoable).
+    pub fn toggle_section_fold(&mut self, fold_key: &str) {
+        if !self.collapsed_sections.remove(fold_key) {
+            self.collapsed_sections.insert(fold_key.to_string());
+        }
+    }
+
+    /// Collapse or expand every section of the selected node.
+    pub fn set_all_sections_folded(&mut self, collapsed: bool) {
+        if !collapsed {
+            self.collapsed_sections.clear();
+            return;
+        }
+        for section in self.current_inspector_sections() {
+            self.collapsed_sections.insert(section.fold_key);
+        }
     }
 
     fn find_component_descriptor(&self, name: &str) -> Option<&ComponentDescriptor> {
@@ -2802,6 +2891,74 @@ fn parse_f32_list(value: &str, expected_len: usize) -> Result<Vec<f32>, EditorSt
                 })
         })
         .collect()
+}
+
+/// Per-field section routing: `(fold_key, title, component, kind, removable)`.
+fn section_descriptor(field: &InspectorField) -> (String, String, String, SectionKind, bool) {
+    if field.is_script {
+        (
+            format!("script:{}", field.component),
+            field.group.clone(),
+            field.component.clone(),
+            SectionKind::Script,
+            true,
+        )
+    } else if field.component.is_empty() {
+        if field.group == "Transform" {
+            (
+                "Transform".to_string(),
+                "Transform".to_string(),
+                String::new(),
+                SectionKind::Transform,
+                false,
+            )
+        } else {
+            (
+                "Node".to_string(),
+                "Node".to_string(),
+                String::new(),
+                SectionKind::Intrinsic,
+                false,
+            )
+        }
+    } else {
+        (
+            field.component.clone(),
+            field.group.clone(),
+            field.component.clone(),
+            SectionKind::Component,
+            true,
+        )
+    }
+}
+
+/// Group an ordered flat row list into contiguous collapsible sections.
+fn group_fields_into_sections(
+    fields: Vec<InspectorField>,
+    collapsed: &HashSet<String>,
+) -> Vec<InspectorSection> {
+    let mut sections: Vec<InspectorSection> = Vec::new();
+    for field in fields {
+        let (fold_key, title, component, kind, is_removable) = section_descriptor(&field);
+        let overridden = field.is_overridden;
+        match sections.last_mut() {
+            Some(section) if section.fold_key == fold_key => {
+                section.is_modified |= overridden;
+                section.fields.push(field);
+            }
+            _ => sections.push(InspectorSection {
+                title,
+                component,
+                collapsed: collapsed.contains(&fold_key),
+                fold_key,
+                kind,
+                fields: vec![field],
+                is_modified: overridden,
+                is_removable,
+            }),
+        }
+    }
+    sections
 }
 
 /// Derive a display name for a new prefab instance from its source path
@@ -4113,6 +4270,52 @@ mod tests {
             .unwrap()
             .overrides
             .is_none());
+    }
+
+    #[test]
+    fn inspector_sections_group_by_component_and_track_fold() {
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        attach_scene_document(&mut state);
+        let node = typed_component_node(&Uuid::from_u128(0x1).to_string());
+        let node_id = node.id.clone();
+        state.set_scene_nodes(vec![node]);
+        state.select_node(&node_id);
+
+        let sections = state.snapshot().inspector_sections;
+        // Node + Transform + the TypedSample component.
+        assert!(sections.iter().any(|s| s.kind == SectionKind::Intrinsic));
+        assert!(sections.iter().any(|s| s.kind == SectionKind::Transform));
+        let component = sections
+            .iter()
+            .find(|s| s.kind == SectionKind::Component)
+            .expect("component section");
+        assert!(component.is_removable);
+        assert!(!component.collapsed);
+        let fold_key = component.fold_key.clone();
+
+        // Folding is sticky and survives a re-snapshot.
+        state.toggle_section_fold(&fold_key);
+        let folded = state.snapshot().inspector_sections;
+        assert!(folded
+            .iter()
+            .find(|s| s.fold_key == fold_key)
+            .unwrap()
+            .collapsed);
+
+        // Transform / Node sections are never removable.
+        assert!(folded
+            .iter()
+            .filter(|s| matches!(s.kind, SectionKind::Intrinsic | SectionKind::Transform))
+            .all(|s| !s.is_removable));
+
+        // Expand-all clears the fold state.
+        state.set_all_sections_folded(false);
+        assert!(state
+            .snapshot()
+            .inspector_sections
+            .iter()
+            .all(|s| !s.collapsed));
     }
 
     #[test]
