@@ -377,6 +377,32 @@ namespace Acacia.SourceGenerator
                         continue;
                     }
 
+                    // World reference: a live Node. Stored as the target node's
+                    // NodeId Guid in a 16-byte fixed slot (tag 18), so the native
+                    // side can remap it when a node asset is instantiated.
+                    if (IsNodeType(field.Type))
+                    {
+                        syncFields.Add(new SyncFieldInfo(
+                            field.Name,
+                            "nodeRef",
+                            useAccessor: useAccessor));
+                        continue;
+                    }
+
+                    // World reference: a component on a node. Stored as the OWNING
+                    // node's NodeId Guid (same 16-byte tag-18 slot); resolved via
+                    // World.TryGetNode + node.TryGet<T> on read.
+                    if (field.Type is INamedTypeSymbol componentType &&
+                        InheritsFrom(componentType, "Component"))
+                    {
+                        syncFields.Add(new SyncFieldInfo(
+                            field.Name,
+                            "componentRef",
+                            refComponentTypeName: codeTypeName,
+                            useAccessor: useAccessor));
+                        continue;
+                    }
+
                     // Enum: resolve underlying type
                     if (field.Type.TypeKind == TypeKind.Enum)
                     {
@@ -998,6 +1024,13 @@ namespace Acacia.SourceGenerator
             if (TryGetAssetRefType(field.Type, out _, out _))
                 return true;
 
+            // Node/component world references occupy a fixed 16-byte UUID slot.
+            if (IsNodeType(field.Type))
+                return true;
+            if (field.Type is INamedTypeSymbol componentType &&
+                InheritsFrom(componentType, "Component"))
+                return true;
+
             if (field.Type.TypeKind == TypeKind.Enum)
                 return true;
 
@@ -1163,6 +1196,10 @@ namespace Acacia.SourceGenerator
                 case "System.Numerics.Vector4": return new EcsFixedFieldManifest("[f32; 4]", 16, 4, 10);
                 case "System.Numerics.Quaternion": return new EcsFixedFieldManifest("[f32; 4]", 16, 4, 11);
                 case "assetRef": return new EcsFixedFieldManifest("[u8; 16]", 16, 1, 17);
+                // Node/component world references: a 16-byte NodeId UUID (tag 18).
+                // The native side remaps this UUID when instantiating a node asset.
+                case "nodeRef": return new EcsFixedFieldManifest("[u8; 16]", 16, 1, 18);
+                case "componentRef": return new EcsFixedFieldManifest("[u8; 16]", 16, 1, 18);
                 default:
                     throw new InvalidOperationException("Unsupported ECS fixed field type: " + typeName);
             }
@@ -1792,8 +1829,9 @@ namespace Acacia.SourceGenerator
             {
                 return "byte";
             }
-            if (typeName == "assetRef")
+            if (typeName == "assetRef" || typeName == "nodeRef" || typeName == "componentRef")
             {
+                // All three are a 16-byte Guid blob in the fixed field struct.
                 return "ScriptAssetRefBlob";
             }
             return typeName;
@@ -1856,6 +1894,8 @@ namespace Acacia.SourceGenerator
                 case "System.Numerics.Vector4": return 16;
                 case "System.Numerics.Quaternion": return 16;
                 case "assetRef": return 16;
+                case "nodeRef": return 16;
+                case "componentRef": return 16;
                 default: return 0;
             }
         }
@@ -1884,8 +1924,11 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");
 
-            bool usesAssetRef = syncBehaviours.Any(static b => b.SyncFields.Any(static f => f.TypeName == "assetRef"));
-            if (usesAssetRef)
+            // The 16-byte Guid blob backs asset refs (tag 17) AND node/component
+            // world refs (tag 18), so emit it when any of those fixed fields exist.
+            bool usesGuidBlob = syncBehaviours.Any(static b => b.SyncFields.Any(
+                static f => f.TypeName == "assetRef" || f.TypeName == "nodeRef" || f.TypeName == "componentRef"));
+            if (usesGuidBlob)
             {
                 sb.AppendLine("    [StructLayout(LayoutKind.Sequential)]");
                 sb.AppendLine("    internal unsafe struct ScriptAssetRefBlob");
@@ -1981,6 +2024,16 @@ namespace Acacia.SourceGenerator
                         {
                             sb.AppendLine($"                    blob.{field.Name} = ScriptAssetRefBlob.FromGuid({valueExpr}.Id.Value);");
                         }
+                        else if (field.TypeName == "nodeRef")
+                        {
+                            // Store the target node's NodeId Guid (Guid.Empty when null/dead).
+                            sb.AppendLine($"                    {{ var __n = {valueExpr}; blob.{field.Name} = ScriptAssetRefBlob.FromGuid((__n != null && __n.IsAlive) ? __n.Id.Value : System.Guid.Empty); }}");
+                        }
+                        else if (field.TypeName == "componentRef")
+                        {
+                            // Store the OWNING node's NodeId Guid (Guid.Empty when null/dead).
+                            sb.AppendLine($"                    {{ var __c = {valueExpr}; blob.{field.Name} = ScriptAssetRefBlob.FromGuid((__c != null && __c.IsAlive) ? __c.Node.Id.Value : System.Guid.Empty); }}");
+                        }
                         else if (field.IsEnum)
                         {
                             sb.AppendLine($"                    blob.{field.Name} = ({field.TypeName}){valueExpr};");
@@ -2010,6 +2063,18 @@ namespace Acacia.SourceGenerator
                         else if (field.TypeName == "assetRef")
                         {
                             sb.AppendLine(GetSetFieldStatement("                    ", "b", field, $"{field.AssetRefTypeName}.From(blob.{field.Name}.ToGuid())"));
+                        }
+                        else if (field.TypeName == "nodeRef")
+                        {
+                            // Resolve the stored NodeId via World.TryGetNode (null when empty/dangling).
+                            sb.AppendLine($"                    {{ var __g = blob.{field.Name}.ToGuid(); global::Acacia.Engine.Node? __node = null; if (__g != System.Guid.Empty) global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g), out __node);");
+                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, "__node") + " }");
+                        }
+                        else if (field.TypeName == "componentRef")
+                        {
+                            // Resolve the owning node, then node.TryGet<T> for the component.
+                            sb.AppendLine($"                    {{ var __g = blob.{field.Name}.ToGuid(); {field.RefComponentTypeName}? __comp = null; if (__g != System.Guid.Empty && global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g), out var __node) && __node != null) __node.TryGet<{field.RefComponentTypeName}>(out __comp);");
+                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, "__comp") + " }");
                         }
                         else if (field.IsEnum)
                         {
@@ -4089,6 +4154,11 @@ namespace Acacia.SourceGenerator
         /// </summary>
         public string? EnumTypeName { get; }
         public string? AssetRefTypeName { get; }
+        /// <summary>
+        /// For a <c>componentRef</c> fixed field, the code-qualified component type
+        /// used in the <c>node.TryGet&lt;T&gt;</c> resolve on read. Null otherwise.
+        /// </summary>
+        public string? RefComponentTypeName { get; }
         /// <summary>Whether this field is an enum type.</summary>
         public bool IsEnum { get; }
         public bool UseAccessor { get; }
@@ -4098,6 +4168,7 @@ namespace Acacia.SourceGenerator
             string typeName,
             string? enumTypeName = null,
             string? assetRefTypeName = null,
+            string? refComponentTypeName = null,
             bool isEnum = false,
             bool useAccessor = false)
         {
@@ -4105,6 +4176,7 @@ namespace Acacia.SourceGenerator
             TypeName = typeName;
             EnumTypeName = enumTypeName;
             AssetRefTypeName = assetRefTypeName;
+            RefComponentTypeName = refComponentTypeName;
             IsEnum = isEnum;
             UseAccessor = useAccessor;
         }

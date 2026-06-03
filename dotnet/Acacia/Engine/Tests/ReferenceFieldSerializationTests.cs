@@ -14,9 +14,16 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Covers type-driven REFERENCE serialization for script fields: a <c>Node</c> world
 /// reference, a component-typed (<c>Camera3D</c>) world reference, and a bare
-/// <c>NodeAsset</c> library reference. These route through the opaque AOT serializer
-/// (a Guid serialized as a UTF8 string, eager-resolved on read) and therefore must NOT
-/// raise ACACIA002 and must NOT emit a native ECS field manifest entry.
+/// <c>NodeAsset</c> library reference.
+///
+/// Node and component world references are RUST-VISIBLE fixed fields: they occupy a
+/// 16-byte NodeId-UUID slot in the field blob (tag 18) so the native instantiate pass
+/// can remap the stored authoring NodeId to a freshly-spawned node's id. They still
+/// resolve through <c>World.TryGetNode</c> (and, for component refs, <c>node.TryGet&lt;T&gt;</c>)
+/// on read, and the AOT serializer keeps a parallel UTF8-Guid representation for
+/// hot-reload state transfer. A bare <c>NodeAsset</c> reference stays on the opaque AOT
+/// path (its AssetId is stable, so no remap is needed and no native field tag is emitted).
+/// None of the three raise ACACIA002.
 /// </summary>
 public class ReferenceFieldSerializationTests
 {
@@ -320,14 +327,20 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
     }
 
     [Fact]
-    public void EcsFieldManifest_ReferenceFields_AreAbsent()
+    public void EcsFieldManifest_NodeAndComponentRefs_AreFixedFieldsWithNodeRefTag()
     {
-        // The opaque reference categories must NOT appear in the native ECS field
-        // manifest (no fixed/dynamic type tag) — that is what keeps the change NO-RUST.
+        // Node/component world references are now Rust-visible fixed fields: they
+        // appear in the native ECS field manifest as a 16-byte UUID with the
+        // node-ref tag (18) so the instantiate pass can remap their stored NodeId.
         string? generated = RunAndGetSource(DiagnosticStubs + RefScript, "GeneratedEcsFieldManifest.g.cs");
         Assert.NotNull(generated);
-        Assert.DoesNotContain("TargetNode", generated);
-        Assert.DoesNotContain("TargetCamera", generated);
+        Assert.Contains("TargetNode", generated);
+        Assert.Contains("TargetCamera", generated);
+        // Both ref fields carry rustType [u8; 16] and typeTag 18. The manifest JSON
+        // is embedded as a C# verbatim string, so quotes appear doubled.
+        Assert.Contains("[u8; 16]", generated);
+        Assert.Contains("\"\"typeTag\"\":18", generated);
+        // The bare-asset reference stays on the opaque path (no native field entry).
         Assert.DoesNotContain("Prefab", generated);
     }
 
