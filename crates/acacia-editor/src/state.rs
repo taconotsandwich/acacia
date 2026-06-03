@@ -1,7 +1,11 @@
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldType};
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
+use acacia_node::{
+    expand_instance, NodeData, NodeError, NodeFile, NodeHeader, NodeSettings, PrefabResolver,
+    Transform2DData, Transform3DData,
+};
 use uuid::Uuid;
 
 const MAX_NODE_NAME_LEN: usize = 256;
@@ -163,6 +167,12 @@ pub struct InspectorField {
     /// instead of `edit-component-field`; the `component` slot carries the
     /// script key. False for all intrinsic/Transform/component rows.
     pub is_script: bool,
+    /// Whether this field's effective value differs from the prefab baseline.
+    /// Always false for nodes that are not part of a prefab instance.
+    pub is_overridden: bool,
+    /// The prefab baseline value (formatted) shown when reverting an override;
+    /// `None` unless `is_overridden` is true.
+    pub revert_value: Option<String>,
 }
 
 impl InspectorField {
@@ -181,6 +191,8 @@ impl InspectorField {
             editor_kind: "none".to_string(),
             enum_variants: Vec::new(),
             is_script: false,
+            is_overridden: false,
+            revert_value: None,
         }
     }
 
@@ -533,12 +545,39 @@ impl EditorDirtyState {
     }
 }
 
+/// Provenance for one expanded prefab-instance node, keyed by the expanded
+/// node id. Used by the inspector to compute per-field override status and by
+/// the override-edit path to route deltas back onto the authored instance root.
+#[derive(Clone, Debug, PartialEq)]
+struct ExpansionMeta {
+    /// Authored instance-root node id that owns this expanded node.
+    instance_root_id: String,
+    /// `"self"` for the instance root, else the prefab-internal node UUID string.
+    prefab_node_key: String,
+    /// The prefab's authored component table for this node (pre-merge baseline).
+    prefab_baseline_components: toml::Table,
+    /// The prefab source path the instance references.
+    prefab_path: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorState {
     project_name: String,
     project_path: String,
     scene_document: Option<SceneDocumentMetadata>,
+    /// Authored scene nodes. Prefab instances are stored as a single node
+    /// carrying `instance` + `overrides`; their descendants live in the prefab.
+    /// This is the list that is saved and snapshotted for undo.
     scene_nodes: Vec<SceneNode>,
+    /// Derived view with prefab instances expanded (root + descendants merged
+    /// with overrides). Rebuilt from `scene_nodes` on every mutation. The
+    /// inspector and hierarchy read this; identical to `scene_nodes` when no
+    /// instances are present.
+    expanded_nodes: Vec<SceneNode>,
+    /// Per-expanded-node override provenance, keyed by expanded node id.
+    expansion: HashMap<String, ExpansionMeta>,
+    /// Cache of resolved prefab `NodeFile`s, keyed by their `instance` path.
+    prefab_sources: HashMap<String, NodeFile>,
     saved_scene_nodes: Vec<SceneNode>,
     assets: Vec<AssetEntry>,
     saved_assets: Vec<AssetEntry>,
@@ -560,6 +599,9 @@ impl Default for EditorState {
             project_path: String::new(),
             scene_document: None,
             scene_nodes: Vec::new(),
+            expanded_nodes: Vec::new(),
+            expansion: HashMap::new(),
+            prefab_sources: HashMap::new(),
             saved_scene_nodes: Vec::new(),
             assets: Vec::new(),
             saved_assets: Vec::new(),
@@ -590,6 +632,9 @@ impl EditorState {
         self.selected_asset_id.clear();
         self.scene_document = None;
         self.scene_nodes.clear();
+        self.expanded_nodes.clear();
+        self.expansion.clear();
+        self.prefab_sources.clear();
         self.saved_scene_nodes.clear();
         self.assets.clear();
         self.saved_assets.clear();
@@ -615,9 +660,10 @@ impl EditorState {
         self.scene_nodes = nodes;
         self.saved_scene_nodes = self.scene_nodes.clone();
         self.history.clear();
+        self.rebuild_expanded();
         if !self.selected_node_id.is_empty()
             && !self
-                .scene_nodes
+                .expanded_nodes
                 .iter()
                 .any(|node| node.id == self.selected_node_id)
         {
@@ -736,7 +782,7 @@ impl EditorState {
     }
 
     pub fn select_node(&mut self, id: &str) {
-        let Some(node) = self.scene_nodes.iter().find(|node| node.id == id) else {
+        let Some(node) = self.expanded_nodes.iter().find(|node| node.id == id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 "Node selection no longer exists.",
                 "editor",
@@ -1896,31 +1942,31 @@ impl EditorState {
         EditorPanelSnapshot {
             project_name: self.project_name.clone(),
             project_path: self.project_path.clone(),
-            scene_nodes: self.scene_nodes.clone(),
+            scene_nodes: self.expanded_nodes.clone(),
             inspector_fields: self.current_inspector_fields(),
             assets: self.assets.clone(),
             console_entries: self.console_entries.clone(),
             selected_node_id: self.selected_node_id.clone(),
             selected_node_name: self
-                .scene_nodes
+                .expanded_nodes
                 .iter()
                 .find(|node| node.id == self.selected_node_id)
                 .map(|node| node.name.clone())
                 .unwrap_or_default(),
             selected_node_position: self
-                .scene_nodes
+                .expanded_nodes
                 .iter()
                 .find(|node| node.id == self.selected_node_id)
                 .map(|node| format_vec3_lossless(node.position))
                 .unwrap_or_default(),
             selected_node_rotation: self
-                .scene_nodes
+                .expanded_nodes
                 .iter()
                 .find(|node| node.id == self.selected_node_id)
                 .map(|node| format_quat_lossless(node.rotation))
                 .unwrap_or_default(),
             selected_node_scale: self
-                .scene_nodes
+                .expanded_nodes
                 .iter()
                 .find(|node| node.id == self.selected_node_id)
                 .map(|node| format_vec3_lossless(node.scale))
@@ -1944,7 +1990,7 @@ impl EditorState {
 
     fn current_inspector_fields(&self) -> Vec<InspectorField> {
         if let Some(node) = self
-            .scene_nodes
+            .expanded_nodes
             .iter()
             .find(|node| node.id == self.selected_node_id)
         {
@@ -2007,6 +2053,29 @@ impl EditorState {
                     field.display_name.as_str()
                 };
                 let (editor_kind, enum_variants, editable) = editor_kind_for_field(&field.ty);
+                // Override status: compare the effective value against the prefab
+                // baseline for this expanded node (only set for instance members).
+                let (is_overridden, revert_value) = self
+                    .expansion
+                    .get(&node.id)
+                    .map(|meta| {
+                        let baseline_stored = meta
+                            .prefab_baseline_components
+                            .get(component_name)
+                            .and_then(toml::Value::as_table)
+                            .and_then(|table| table.get(&field.name));
+                        let baseline = format_component_field(
+                            &field.ty,
+                            baseline_stored,
+                            field.default_value.as_ref(),
+                        );
+                        if baseline == value {
+                            (false, None)
+                        } else {
+                            (true, Some(baseline))
+                        }
+                    })
+                    .unwrap_or((false, None));
                 fields.push(InspectorField {
                     group: group.to_string(),
                     name: name.to_string(),
@@ -2019,6 +2088,8 @@ impl EditorState {
                     editor_kind: editor_kind.to_string(),
                     enum_variants,
                     is_script: false,
+                    is_overridden,
+                    revert_value,
                 });
             }
         }
@@ -2047,6 +2118,8 @@ impl EditorState {
                     editor_kind: "none".to_string(),
                     enum_variants: Vec::new(),
                     is_script: true,
+                    is_overridden: false,
+                    revert_value: None,
                 });
                 continue;
             };
@@ -2062,6 +2135,8 @@ impl EditorState {
                     editor_kind: "none".to_string(),
                     enum_variants: Vec::new(),
                     is_script: true,
+                    is_overridden: false,
+                    revert_value: None,
                 });
                 continue;
             }
@@ -2078,6 +2153,8 @@ impl EditorState {
                     editor_kind: editor_kind.to_string(),
                     enum_variants: Vec::new(),
                     is_script: true,
+                    is_overridden: false,
+                    revert_value: None,
                 });
             }
         }
@@ -2107,7 +2184,7 @@ impl EditorState {
     fn apply_selection_state(&mut self, selection: &SelectionState, viewport_status: &str) {
         if !selection.node_id.is_empty()
             && !self
-                .scene_nodes
+                .expanded_nodes
                 .iter()
                 .any(|node| node.id == selection.node_id)
         {
@@ -2160,7 +2237,27 @@ impl EditorState {
 
     fn apply_scene_state(&mut self, scene_state: &SceneState) {
         self.scene_nodes = scene_state.nodes.clone();
+        self.rebuild_expanded();
         self.apply_selection_state(&scene_state.selection, &scene_state.viewport_status);
+    }
+
+    /// Rebuild [`Self::expanded_nodes`] and [`Self::expansion`] from the authored
+    /// [`Self::scene_nodes`], materializing any prefab instances. Cheap identity
+    /// rebuild when no instances are present.
+    fn rebuild_expanded(&mut self) {
+        let authored = self.scene_nodes.clone();
+        let project_path = self.project_path.clone();
+        let mut sources = std::mem::take(&mut self.prefab_sources);
+        let (expanded, expansion) = build_expansion(&authored, &project_path, &mut sources);
+        self.prefab_sources = sources;
+        self.expanded_nodes = expanded;
+        self.expansion = expansion;
+    }
+
+    /// The expanded scene view (prefab instances materialized). Equals the
+    /// authored nodes when no instances are present.
+    pub fn expanded_scene_nodes(&self) -> &[SceneNode] {
+        &self.expanded_nodes
     }
 
     fn apply_asset_state(&mut self, asset_state: &AssetState) {
@@ -2966,6 +3063,124 @@ fn scalar_json_string(value: &serde_json::Value) -> String {
     }
 }
 
+/// Resolves prefab `instance` paths to `NodeFile`s for the editor. Consults an
+/// in-memory cache first (also used by tests to inject prefabs), then reads from
+/// the project directory. Strips any `scheme://` prefix and treats the rest as
+/// project-relative.
+struct EditorResolver<'a> {
+    project_path: &'a str,
+    cache: &'a mut HashMap<String, NodeFile>,
+}
+
+impl PrefabResolver for EditorResolver<'_> {
+    fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
+        if let Some(existing) = self.cache.get(source_path) {
+            return Ok(existing.clone());
+        }
+        if self.project_path.is_empty() {
+            return Err(NodeError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("no open project to resolve prefab '{source_path}'"),
+            )));
+        }
+        let relative = strip_instance_scheme(source_path);
+        let path = Path::new(self.project_path).join(relative);
+        let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
+        let node_file: NodeFile = toml::from_str(&content)?;
+        self.cache.insert(source_path.to_string(), node_file.clone());
+        Ok(node_file)
+    }
+}
+
+fn strip_instance_scheme(path: &str) -> String {
+    path.split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(path)
+        .trim_start_matches('/')
+        .to_string()
+}
+
+/// Expand any prefab-instance nodes in `authored` into a flat node view and the
+/// per-expanded-node override provenance. Plain nodes pass through unchanged.
+/// A node whose prefab cannot be resolved or expanded is left as an unexpanded
+/// instance node (no override tracking) so the editor never fails to display it.
+fn build_expansion(
+    authored: &[SceneNode],
+    project_path: &str,
+    cache: &mut HashMap<String, NodeFile>,
+) -> (Vec<SceneNode>, HashMap<String, ExpansionMeta>) {
+    if authored.iter().all(|node| node.instance.is_none()) {
+        return (authored.to_vec(), HashMap::new());
+    }
+
+    let mut expanded = Vec::with_capacity(authored.len());
+    let mut expansion = HashMap::new();
+
+    for node in authored {
+        let Some(path) = node.instance.clone() else {
+            expanded.push(node.clone());
+            continue;
+        };
+        let Ok(node_data) = node.to_node_data() else {
+            expanded.push(node.clone());
+            continue;
+        };
+        let prefab = {
+            let mut resolver = EditorResolver {
+                project_path,
+                cache: &mut *cache,
+            };
+            match resolver.resolve(&path) {
+                Ok(prefab) => prefab,
+                Err(_) => {
+                    expanded.push(node.clone());
+                    continue;
+                }
+            }
+        };
+        let subtree = {
+            let mut resolver = EditorResolver {
+                project_path,
+                cache: &mut *cache,
+            };
+            let mut guard = HashSet::new();
+            match expand_instance(&node_data, &prefab, &mut resolver, &mut guard) {
+                Ok(subtree) => subtree,
+                Err(_) => {
+                    expanded.push(node.clone());
+                    continue;
+                }
+            }
+        };
+        for member in &subtree.meta {
+            let baseline = cache
+                .get(&member.source_path)
+                .and_then(|file| file.nodes.iter().find(|n| n.id == member.prefab_node_id))
+                .map(|n| n.components.clone())
+                .unwrap_or_default();
+            let is_root = member.expanded_id == node_data.id;
+            expansion.insert(
+                member.expanded_id.to_string(),
+                ExpansionMeta {
+                    instance_root_id: node.id.clone(),
+                    prefab_node_key: if is_root {
+                        "self".to_string()
+                    } else {
+                        member.prefab_node_id.to_string()
+                    },
+                    prefab_baseline_components: baseline,
+                    prefab_path: path.clone(),
+                },
+            );
+        }
+        for expanded_node in subtree.nodes {
+            expanded.push(SceneNode::from_node_data(expanded_node));
+        }
+    }
+
+    (expanded, expansion)
+}
+
 fn raw_component_rows(component_name: &str, value: &toml::Value) -> Vec<InspectorField> {
     match value.as_table() {
         Some(table) if !table.is_empty() => table
@@ -3327,6 +3542,157 @@ mod tests {
         node.components
             .insert("TypedSample".to_string(), toml::Value::Table(table));
         node
+    }
+
+    fn typed_prefab_file(gain: f64) -> NodeFile {
+        let mut comp = toml::Table::new();
+        comp.insert("gain".to_string(), toml::Value::Float(gain));
+        comp.insert("enabled".to_string(), toml::Value::Boolean(true));
+        let mut components = toml::Table::new();
+        components.insert("TypedSample".to_string(), toml::Value::Table(comp));
+        NodeFile {
+            header: NodeHeader {
+                id: Uuid::from_u128(0x700),
+                name: "typed_prefab".to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::from_u128(0x701),
+                name: "PrefabRoot".to_string(),
+                order: 0,
+                parent: None,
+                transform_3d: Transform3DData::default(),
+                transform_2d: None,
+                components,
+                scripts: toml::Table::new(),
+                instance: None,
+                overrides: None,
+            }],
+        }
+    }
+
+    fn instance_scene_node(id: &str, prefab_path: &str, gain_override: Option<f64>) -> SceneNode {
+        let mut node = SceneNode::new(id, "EnemyInstance", "Node");
+        node.instance = Some(prefab_path.to_string());
+        if let Some(gain) = gain_override {
+            let mut field = toml::Table::new();
+            field.insert("gain".to_string(), toml::Value::Float(gain));
+            let mut comps = toml::Table::new();
+            comps.insert("TypedSample".to_string(), toml::Value::Table(field));
+            let mut overrides = toml::Table::new();
+            overrides.insert("components".to_string(), toml::Value::Table(comps));
+            node.overrides = Some(overrides);
+        }
+        node
+    }
+
+    struct CloneResolver(NodeFile);
+    impl PrefabResolver for CloneResolver {
+        fn resolve(&mut self, _source_path: &str) -> Result<NodeFile, NodeError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    #[test]
+    fn editor_prefab_expansion_matches_engine() {
+        let prefab = typed_prefab_file(100.0);
+        let path = "prefab://typed";
+        let instance_id = Uuid::from_u128(0xF00).to_string();
+        let instance = instance_scene_node(&instance_id, path, Some(50.0));
+
+        // Editor expansion (in-memory prefab source, no filesystem).
+        let mut state = EditorState::default();
+        state
+            .prefab_sources
+            .insert(path.to_string(), prefab.clone());
+        state.set_scene_nodes(vec![instance.clone()]);
+        let editor_nodes = state.expanded_scene_nodes().to_vec();
+
+        // Engine expansion over the same authored node.
+        let file = NodeFile {
+            header: NodeHeader {
+                id: Uuid::from_u128(0xAAA),
+                name: "scene".to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![instance.to_node_data().unwrap()],
+        };
+        let (engine_file, _metas) =
+            acacia_node::expand_all_instances(file, &mut CloneResolver(prefab)).unwrap();
+
+        assert_eq!(editor_nodes.len(), engine_file.nodes.len());
+        for engine_node in &engine_file.nodes {
+            let editor_node = editor_nodes
+                .iter()
+                .find(|node| node.id == engine_node.id.to_string())
+                .expect("editor produced the same expanded node id as the engine");
+            assert_eq!(
+                editor_node.components, engine_node.components,
+                "component merge parity between editor and engine"
+            );
+        }
+    }
+
+    #[test]
+    fn instance_override_marks_field_overridden_with_revert_value() {
+        let prefab = typed_prefab_file(100.0); // baseline gain = 100
+        let path = "prefab://typed";
+        let instance_id = Uuid::from_u128(0xF00).to_string();
+        let instance = instance_scene_node(&instance_id, path, Some(50.0)); // override gain = 50
+
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state.prefab_sources.insert(path.to_string(), prefab);
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![instance]);
+        state.select_node(&instance_id);
+
+        let snapshot = state.snapshot();
+        let gain_row = snapshot
+            .inspector_fields
+            .iter()
+            .find(|field| field.field_key == "gain")
+            .expect("gain row present");
+        assert!(gain_row.is_overridden, "gain differs from the prefab baseline");
+        assert!(gain_row.revert_value.is_some());
+        assert_ne!(
+            gain_row.revert_value.as_deref(),
+            Some(gain_row.value.as_str()),
+            "revert value is the baseline, not the current value"
+        );
+
+        let enabled_row = snapshot
+            .inspector_fields
+            .iter()
+            .find(|field| field.field_key == "enabled")
+            .expect("enabled row present");
+        assert!(
+            !enabled_row.is_overridden,
+            "enabled matches the prefab baseline"
+        );
+        assert!(enabled_row.revert_value.is_none());
+    }
+
+    #[test]
+    fn non_instance_nodes_never_report_overrides() {
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        attach_scene_document(&mut state);
+        let node = typed_component_node(&Uuid::from_u128(0x1).to_string());
+        let node_id = node.id.clone();
+        state.set_scene_nodes(vec![node]);
+        state.select_node(&node_id);
+
+        let snapshot = state.snapshot();
+        assert!(
+            snapshot
+                .inspector_fields
+                .iter()
+                .all(|field| !field.is_overridden && field.revert_value.is_none()),
+            "a plain (non-instance) node has no overrides"
+        );
     }
 
     #[test]
