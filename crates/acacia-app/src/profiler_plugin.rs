@@ -66,6 +66,10 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
         return;
     }
 
+    // Anchor custom-span start times to this frame's collection point so
+    // SpanRecord.start_us is frame-relative (used by the Chrome/Perfetto export).
+    acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
+
     if let Some(timing_data) = take_frame_timings() {
         let frame_number = {
             let counter = world.resource_mut::<ProfilerFrameCounter>();
@@ -106,12 +110,16 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
         #[cfg(not(feature = "profiler-gpu"))]
         let gpu_passes = vec![];
 
+        // Drain the custom spans (`scope!()` / ScopeGuard) recorded on this
+        // thread since the last frame. Empty when nothing is instrumented.
+        let spans = acacia_profiler::scope::take_spans();
+
         let record = FrameRecord {
             frame_number,
             total_us: timing_data.total_us,
             phases,
             systems,
-            spans: vec![],
+            spans,
             gpu_passes,
         };
 
