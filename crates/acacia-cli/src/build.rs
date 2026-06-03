@@ -1355,7 +1355,7 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     <TrimmerRootAssembly Include="$(AssemblyName)" />
     <TrimmerRootAssembly Include="Acacia.Engine" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaBrowserWasm)' != 'true' and '$(AcaciaNativeAot)' != 'true'">
+  <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true'">
     <!-- Directory.Build.props registers the prebuilt generator for IDE use.
          Remove it from CoreCLR builds so the ProjectReference analyzer is not
          loaded alongside the prebuilt DLL. -->
