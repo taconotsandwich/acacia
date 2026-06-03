@@ -376,7 +376,31 @@ pub fn load_node(
     toml_str: &str,
 ) -> Result<NodeLoadResult, NodeError> {
     let node_file = parse_node_file(toml_str)?;
+    load_parsed(world, registry, node_file, None)
+}
 
+/// Like [`load_node`], but first expands any prefab instance nodes via
+/// `resolver` (delta-merging their `overrides`) so instances materialize into
+/// the world. Instance roots receive [`crate::NodeInstance`]; every expanded
+/// member receives [`crate::NodeInstanceSource`].
+pub fn load_node_with_resolver(
+    world: &mut World,
+    registry: &NodeComponentRegistry,
+    toml_str: &str,
+    resolver: &mut dyn crate::prefab::PrefabResolver,
+) -> Result<NodeLoadResult, NodeError> {
+    detect_transform_conflicts(toml_str)?;
+    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let (expanded, metas) = crate::prefab::expand_all_instances(node_file, resolver)?;
+    load_parsed(world, registry, expanded, Some(metas))
+}
+
+fn load_parsed(
+    world: &mut World,
+    registry: &NodeComponentRegistry,
+    node_file: NodeFile,
+    instance_meta: Option<Vec<crate::prefab::InstanceRootMeta>>,
+) -> Result<NodeLoadResult, NodeError> {
     // Validate UUID uniqueness within the file before spawning anything.
     validate_unique_node_ids(&node_file.nodes)?;
 
@@ -521,23 +545,69 @@ pub fn load_node(
         }
     }
 
-    // Fifth pass: restore node instance metadata for instance nodes.
-    for node in &sorted_nodes {
-        if let Some(ref instance_path) = node.instance {
-            let entity = match spawned_entity(&uuid_to_entity, node.id) {
-                Ok(entity) => entity,
-                Err(err) => {
-                    despawn_entities(world, &all_entities);
-                    return Err(err);
+    // Fifth pass: restore node instance metadata.
+    match &instance_meta {
+        // Expanded path: attach NodeInstance on each instance root and
+        // NodeInstanceSource on every expanded member.
+        Some(metas) => {
+            if !metas.is_empty() {
+                world.register_component::<NodeInstance>("NodeInstance");
+                world.register_component::<NodeInstanceSource>("NodeInstanceSource");
+            }
+            for meta in metas {
+                let root_entity = match spawned_entity(&uuid_to_entity, meta.instance_root_id) {
+                    Ok(entity) => entity,
+                    Err(err) => {
+                        despawn_entities(world, &all_entities);
+                        return Err(err);
+                    }
+                };
+                world.add_component(
+                    root_entity,
+                    NodeInstance {
+                        source_path: meta.source_path.clone(),
+                    },
+                );
+                for member in &meta.members {
+                    let entity = match spawned_entity(&uuid_to_entity, member.expanded_id) {
+                        Ok(entity) => entity,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    };
+                    world.add_component(
+                        entity,
+                        NodeInstanceSource {
+                            source_path: member.source_path.clone(),
+                            source_node: member.prefab_node_id,
+                            instance_root: root_entity,
+                        },
+                    );
                 }
-            };
-            world.register_component::<NodeInstance>("NodeInstance");
-            world.add_component(
-                entity,
-                NodeInstance {
-                    source_path: instance_path.clone(),
-                },
-            );
+                warnings.extend(meta.warnings.iter().cloned());
+            }
+        }
+        // Legacy path (no resolver): tag instance nodes without expanding.
+        None => {
+            for node in &sorted_nodes {
+                if let Some(ref instance_path) = node.instance {
+                    let entity = match spawned_entity(&uuid_to_entity, node.id) {
+                        Ok(entity) => entity,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    };
+                    world.register_component::<NodeInstance>("NodeInstance");
+                    world.add_component(
+                        entity,
+                        NodeInstance {
+                            source_path: instance_path.clone(),
+                        },
+                    );
+                }
+            }
         }
     }
 
@@ -896,7 +966,7 @@ pub fn read_node_file(path: &Path) -> Result<String, NodeError> {
 }
 
 /// Sort nodes topologically: parents before children, siblings by order.
-fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
+pub(crate) fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
     let uuid_set: HashMap<Uuid, &NodeData> = nodes.iter().map(|n| (n.id, n)).collect();
 
     let mut roots: Vec<&NodeData> = Vec::new();
@@ -989,6 +1059,101 @@ mod tests {
             vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
         );
         registry
+    }
+
+    struct StaticResolver(NodeFile);
+    impl crate::prefab::PrefabResolver for StaticResolver {
+        fn resolve(&mut self, _source_path: &str) -> Result<NodeFile, NodeError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    fn health_component(hp: i64, max_hp: i64) -> toml::Value {
+        let mut health = toml::Table::new();
+        health.insert("hp".to_string(), toml::Value::Integer(hp));
+        health.insert("max_hp".to_string(), toml::Value::Integer(max_hp));
+        let mut comps = toml::Table::new();
+        comps.insert("Health".to_string(), toml::Value::Table(health));
+        toml::Value::Table(comps)
+    }
+
+    #[test]
+    fn load_node_with_resolver_expands_instance_and_applies_override() {
+        let mut world = setup_world();
+        world.register_component::<NodeInstance>("NodeInstance");
+        world.register_component::<NodeInstanceSource>("NodeInstanceSource");
+        let registry = setup_registry();
+
+        // Prefab: one root "Grunt" with Health { hp = 10, max_hp = 100 }.
+        let prefab = NodeFile {
+            header: crate::file::NodeHeader {
+                id: Uuid::from_u128(0x500),
+                name: "enemy".to_string(),
+                format_version: 1,
+                settings: Default::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::from_u128(0x501),
+                name: "Grunt".to_string(),
+                order: 0,
+                parent: None,
+                transform_3d: Transform3DData::default(),
+                transform_2d: None,
+                components: health_component(10, 100)
+                    .as_table()
+                    .cloned()
+                    .unwrap(),
+                scripts: toml::Table::new(),
+                instance: None,
+                overrides: None,
+            }],
+        };
+
+        let instance_id = Uuid::from_u128(0xF00);
+        let scene = format!(
+            r#"
+[node_file]
+id = "00000000-0000-0000-0000-0000000000aa"
+name = "scene"
+format_version = 1
+
+[[node]]
+id = "{instance_id}"
+name = "EnemyInstance"
+instance = "prefab://enemy"
+
+[node.transform_3d]
+position = [10.0, 0.0, -5.0]
+
+[node.overrides.components.Health]
+max_hp = 50
+"#
+        );
+
+        let mut resolver = StaticResolver(prefab);
+        let result =
+            load_node_with_resolver(&mut world, &registry, &scene, &mut resolver).unwrap();
+        assert_eq!(result.all_entities.len(), 1);
+
+        let entity = world.lookup_by_id(instance_id).expect("instance root spawned");
+        let health = world.get_component::<Health>(entity).expect("Health merged");
+        assert_eq!(health.max_hp, 50, "override applied");
+        assert_eq!(health.hp, 10, "prefab baseline preserved");
+
+        let instance = world
+            .get_component::<NodeInstance>(entity)
+            .expect("NodeInstance on root");
+        assert_eq!(instance.source_path, "prefab://enemy");
+
+        let source = world
+            .get_component::<NodeInstanceSource>(entity)
+            .expect("NodeInstanceSource on member");
+        assert_eq!(source.source_node, Uuid::from_u128(0x501));
+        assert_eq!(source.instance_root, entity);
+
+        // Placement transform comes from the instance node, not the prefab.
+        let local = world.get_component::<LocalTransform3D>(entity).unwrap();
+        assert_eq!(local.position, Vec3::new(10.0, 0.0, -5.0));
     }
 
     #[test]

@@ -7,6 +7,7 @@ pub mod load;
 pub mod merge;
 pub mod operation;
 pub mod plugin;
+pub mod prefab;
 pub mod registry;
 pub mod save;
 pub mod schema;
@@ -22,6 +23,10 @@ pub use load::{
 };
 pub use merge::{three_way_merge, MergeResult};
 pub use operation::{NodeLoadOpState, NodeLoadOperation};
+pub use prefab::{
+    expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,
+    InstanceRootMeta, OverrideDelta, PrefabResolver,
+};
 pub use plugin::{
     create_node, ensure_node_runtime, is_node_entity, load_node_async, load_node_file_into_world,
     load_node_into_world, loaded_node_id_for_root, mark_node_entities, mark_node_entity,
