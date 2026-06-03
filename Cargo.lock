@@ -368,6 +368,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics",
  "acacia-render",
+ "image 0.25.10",
  "rfd",
  "serde",
  "slint",

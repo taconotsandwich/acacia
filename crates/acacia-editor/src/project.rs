@@ -868,6 +868,10 @@ fn asset_entry_from_registry_entry(
         .map(ToString::to_string)
         .unwrap_or_default();
     let lifecycle_state = asset_lifecycle_state(project_dir, entry, import_manifest)?;
+    let import_fingerprint = import_manifest
+        .get_for_profile(entry.id, &PlatformProfile::default().name)
+        .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
+        .unwrap_or_default();
     Ok(AssetEntry::new(
         entry.id.to_string(),
         asset_name(&path),
@@ -876,6 +880,7 @@ fn asset_entry_from_registry_entry(
     )
     .with_labels(entry.labels.clone())
     .with_lifecycle_state(lifecycle_state.clone())
+    .with_import_fingerprint(import_fingerprint)
     .with_inspector_fields(vec![
         InspectorField::new("Asset", "Id", entry.id.to_string()),
         InspectorField::new("Asset", "Kind", kind),

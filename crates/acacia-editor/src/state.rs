@@ -468,6 +468,10 @@ pub struct AssetEntry {
     pub labels: Vec<String>,
     pub lifecycle_state: AssetLifecycleState,
     pub inspector_fields: Vec<InspectorField>,
+    /// Stored import fingerprint for the active profile (`""` when the asset is
+    /// unmanaged). Used by the shell as half of the thumbnail cache key so a
+    /// reimport invalidates the cached preview.
+    pub import_fingerprint: String,
 }
 
 impl AssetEntry {
@@ -485,7 +489,13 @@ impl AssetEntry {
             labels: Vec::new(),
             lifecycle_state: AssetLifecycleState::Registered,
             inspector_fields: Vec::new(),
+            import_fingerprint: String::new(),
         }
+    }
+
+    pub fn with_import_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
+        self.import_fingerprint = fingerprint.into();
+        self
     }
 
     pub fn with_labels(mut self, labels: Vec<String>) -> Self {
@@ -551,6 +561,8 @@ pub struct EditorPanelSnapshot {
     pub selected_node_rotation: String,
     pub selected_node_scale: String,
     pub selected_asset_id: String,
+    /// Folder the asset browser is currently scoped to (`""` = assets root).
+    pub asset_browser_folder: String,
     pub active_tool: EditorTool,
     pub viewport_status: String,
     pub dirty_state: EditorDirtyState,
@@ -631,6 +643,7 @@ pub struct EditorState {
     console_entries: Vec<ConsoleEntry>,
     selected_node_id: String,
     selected_asset_id: String,
+    asset_browser_folder: String,
     active_tool: EditorTool,
     viewport_status: String,
     history: CommandHistory,
@@ -659,6 +672,7 @@ impl Default for EditorState {
             console_entries: Vec::new(),
             selected_node_id: String::new(),
             selected_asset_id: String::new(),
+            asset_browser_folder: String::new(),
             active_tool: EditorTool::Select,
             viewport_status: "No scene loaded.".to_string(),
             history: CommandHistory::default(),
@@ -680,6 +694,7 @@ impl EditorState {
         self.viewport_status = viewport_status.into();
         self.selected_node_id.clear();
         self.selected_asset_id.clear();
+        self.asset_browser_folder.clear();
         self.scene_document = None;
         self.scene_nodes.clear();
         self.expanded_nodes.clear();
@@ -766,6 +781,7 @@ impl EditorState {
         self.saved_assets = self.assets.clone();
         self.history.clear();
         self.clear_stale_asset_selection();
+        self.clear_stale_asset_browser_folder();
     }
 
     pub fn set_assets_dirty(&mut self, assets: Vec<AssetEntry>) {
@@ -829,6 +845,23 @@ impl EditorState {
             } else {
                 self.viewport_status.clone()
             };
+        }
+    }
+
+    /// Scope the asset browser to `folder`. This is plain view-navigation state
+    /// (not undoable): it only changes which folder/assets the panel displays.
+    pub fn set_asset_browser_folder(&mut self, folder: &str) {
+        self.asset_browser_folder = crate::asset_tree::normalize_folder_arg(folder);
+    }
+
+    /// Drop the current browser folder if it no longer exists after an asset
+    /// set change, falling back to the root.
+    fn clear_stale_asset_browser_folder(&mut self) {
+        if self.asset_browser_folder.is_empty() {
+            return;
+        }
+        if !crate::asset_tree::folder_exists(&self.assets, &self.asset_browser_folder) {
+            self.asset_browser_folder.clear();
         }
     }
 
@@ -2224,6 +2257,7 @@ impl EditorState {
                 .map(|node| format_vec3_lossless(node.scale))
                 .unwrap_or_default(),
             selected_asset_id: self.selected_asset_id.clone(),
+            asset_browser_folder: self.asset_browser_folder.clone(),
             active_tool: self.active_tool.clone(),
             viewport_status: self.viewport_status.clone(),
             is_scene_dirty: dirty_state.scene,
@@ -2561,6 +2595,10 @@ impl EditorState {
 
     fn apply_asset_state(&mut self, asset_state: &AssetState) {
         self.assets = asset_state.assets.clone();
+        // Undoable asset changes (move/delete) and undo/redo replay all funnel
+        // through here, so keep the browser folder valid on every path, matching
+        // the non-undoable `set_assets` load path.
+        self.clear_stale_asset_browser_folder();
         self.apply_selection_state(&asset_state.selection, &asset_state.viewport_status);
     }
 

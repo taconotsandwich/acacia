@@ -1,3 +1,4 @@
+pub mod asset_tree;
 pub mod host;
 pub mod play;
 pub mod project;

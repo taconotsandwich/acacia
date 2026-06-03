@@ -615,6 +615,15 @@ impl EditorService {
         )
     }
 
+    pub fn set_asset_browser_folder(&mut self, folder: &str) -> EditorCommandResult {
+        self.state.set_asset_browser_folder(folder);
+        EditorCommandResult::succeeded(
+            "Asset browser folder updated.",
+            "editor",
+            vec![EditorRefreshHint::Assets],
+        )
+    }
+
     pub fn clear_selection(&mut self) -> EditorCommandResult {
         self.state.clear_selection();
         EditorCommandResult::succeeded(

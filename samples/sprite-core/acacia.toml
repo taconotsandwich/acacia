@@ -1,0 +1,10 @@
+[project]
+name = "sprite-core"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+# 2D sample: opt the runtime into the 2D plugin group.
+[plugins]
+groups = ["2D"]

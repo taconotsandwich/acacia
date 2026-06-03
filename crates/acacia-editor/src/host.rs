@@ -9,6 +9,9 @@ use acacia_project::manifest::ProjectManifest;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    asset_tree::{
+        asset_parent_folder, immediate_child_folder, join_asset_folder, normalize_folder_arg,
+    },
     play::{PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult},
     recent::{
         LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry,
@@ -3999,49 +4002,6 @@ fn read_editor_import_manifest(
         return Ok(ImportManifest::from_toml(&contents)?);
     }
     Ok(ImportManifest::new())
-}
-
-fn normalize_folder_arg(folder: &str) -> String {
-    folder
-        .trim_matches('/')
-        .trim_start_matches("assets/")
-        .trim_end_matches('/')
-        .to_string()
-}
-
-fn asset_parent_folder(path: &str) -> String {
-    path.rsplit_once('/')
-        .map(|(parent, _)| parent.to_string())
-        .unwrap_or_default()
-}
-
-fn immediate_child_folder(parent: &str, candidate: &str) -> Option<String> {
-    let remainder = if parent.is_empty() {
-        candidate
-    } else {
-        candidate.strip_prefix(&format!("{parent}/"))?
-    };
-    let child = remainder.split('/').next().unwrap_or_default();
-    if child.is_empty() {
-        return None;
-    }
-    Some(if parent.is_empty() {
-        child.to_string()
-    } else {
-        format!("{parent}/{child}")
-    })
-}
-
-fn join_asset_folder(parent: &str, name: &str) -> String {
-    let parent = normalize_folder_arg(parent);
-    let name = normalize_folder_arg(name);
-    if parent.is_empty() {
-        name
-    } else if name.is_empty() {
-        parent
-    } else {
-        format!("{parent}/{name}")
-    }
 }
 
 fn asset_folder_path(
