@@ -17,6 +17,7 @@ members = [
     "crates/acacia-fbx",
     "crates/acacia-gpu",
     "crates/acacia-render",
+    "crates/acacia-scene-preview",
     "crates/acacia-material",
     "crates/acacia-physics",
     "crates/acacia-input",

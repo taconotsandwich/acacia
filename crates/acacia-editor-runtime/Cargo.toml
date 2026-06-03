@@ -24,6 +24,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-render = { path = "../acacia-render" }
 acacia-runtime = { path = "../acacia-runtime" }
+acacia-scene-preview = { path = "../acacia-scene-preview" }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 glam = { workspace = true }

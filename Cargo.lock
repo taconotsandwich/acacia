@@ -343,6 +343,7 @@ dependencies = [
  "acacia-physics",
  "acacia-render",
  "acacia-runtime",
+ "acacia-scene-preview",
  "acacia-scripting",
  "acacia-scripting-ffi",
  "glam 0.30.10",
@@ -368,6 +369,8 @@ dependencies = [
  "acacia-node",
  "acacia-physics",
  "acacia-render",
+ "acacia-scene-preview",
+ "glam 0.30.10",
  "image 0.25.10",
  "rfd",
  "serde",
@@ -880,6 +883,23 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "acacia-scene-preview"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-render",
+ "toml 0.8.23",
 ]
 
 [[package]]

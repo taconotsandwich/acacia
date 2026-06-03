@@ -30,11 +30,10 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acacia_api_desc::DescriptorId;
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
 use acacia_app::{App, ConsolePlugin, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
-use acacia_core::{AssetId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::{
     DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, ScriptTypeId, ScriptTypeMap,
 };
@@ -44,15 +43,11 @@ use acacia_editor::play::{
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
 use acacia_input::InputResource;
-use acacia_loader::Handle;
-use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
-use acacia_mesh::{cube_mesh, Mesh};
-use acacia_node::file::{component_storage_key, encode_component_payload};
+use acacia_material::UnlitPlugin;
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeFile, NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::frame_target::FrameTargetDescriptor;
 use acacia_render::RenderGraphPlugin;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
@@ -433,8 +428,8 @@ impl PlayModeBackend for RuntimePlayBackend {
 
         // Editor preview: stand in a placeholder cube for any mesh that has not
         // been imported yet, so a screenshot shows scene structure rather than an
-        // empty frame.
-        inject_placeholder_geometry(&mut app.world);
+        // empty frame. Shared with the live editor viewport via acacia-scene-preview.
+        acacia_scene_preview::inject_placeholder_geometry(&mut app.world);
 
         // No GPU adapter (e.g. headless CI without a device) -> cannot render.
         if app.world.get_resource::<GpuDevice>().is_none() {
@@ -580,55 +575,6 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 }
 
-/// Give every [`MeshRenderer`] whose mesh asset is not loaded a placeholder unit
-/// cube and a default material, so a headless screenshot of a scene shows box
-/// stand-ins for geometry that has not been imported yet rather than nothing.
-/// Renderers whose mesh and material already resolve are left untouched, so real
-/// game scenes render their actual assets.
-fn inject_placeholder_geometry(world: &mut acacia_ecs::World) {
-    // One shared, pre-loaded cube for every placeholder.
-    let placeholder = Handle::<Mesh>::new(AssetId::new());
-    placeholder.set_loading();
-    placeholder.set_loaded(cube_mesh());
-
-    let renderers: Vec<(Entity, MaterialId)> = world
-        .iter_all_instances::<MeshRenderer>()
-        .iter()
-        .map(|(entity, renderer)| (*entity, renderer.material))
-        .collect();
-
-    for (entity, material) in renderers {
-        let needs_mesh = world
-            .get_component::<MeshFilter>(entity)
-            .map(|filter| filter.mesh.get().is_none())
-            .unwrap_or(true);
-        if needs_mesh {
-            world.add_component(
-                entity,
-                MeshFilter {
-                    mesh: placeholder.clone(),
-                    lod_meshes: Vec::new(),
-                },
-            );
-        }
-
-        let has_material = world
-            .get_resource::<MaterialStore>()
-            .is_some_and(|store| store.contains(material));
-        if !has_material {
-            if let Some(store) = world.get_resource_mut::<MaterialStore>() {
-                store.insert(
-                    material,
-                    UnlitMaterial {
-                        base_color: [0.85, 0.45, 0.25, 1.0],
-                        ..Default::default()
-                    },
-                );
-            }
-        }
-    }
-}
-
 /// Cheap content summary of a tightly packed RGBA8 buffer: whether any pixel
 /// differs from the first (so the frame is more than a flat clear color) and the
 /// mean luminance in `0.0..=1.0`.
@@ -675,55 +621,15 @@ fn canonicalize_scene(
     registry: &NodeComponentRegistry,
     keep_scripts: bool,
 ) -> (NodeFile, Vec<PlayLog>) {
-    let mut logs = Vec::new();
-    let mut out = scene.clone();
-    for node in &mut out.nodes {
-        let mut canonical = toml::Table::new();
-        for (name, value) in node.components.iter() {
-            if name.parse::<DescriptorId>().is_ok() {
-                canonical.insert(name.clone(), value.clone());
-                continue;
-            }
-            match registry.get_by_name(name) {
-                Some(descriptor) => {
-                    match encode_component_payload(&descriptor.component_descriptor, value.clone())
-                    {
-                        Ok(payload) => {
-                            canonical
-                                .insert(component_storage_key(descriptor.descriptor.id), payload);
-                        }
-                        Err(err) => logs.push(PlayLog::new(
-                            PlayLogLevel::Warn,
-                            format!("Skipped component '{name}' on '{}': {err}", node.name),
-                            "play",
-                        )),
-                    }
-                }
-                None => logs.push(PlayLog::new(
-                    PlayLogLevel::Warn,
-                    format!(
-                        "Skipped component '{name}' on '{}': no runtime descriptor registered.",
-                        node.name
-                    ),
-                    "play",
-                )),
-            }
-        }
-        node.components = canonical;
-
-        if !keep_scripts && !node.scripts.is_empty() {
-            logs.push(PlayLog::new(
-                PlayLogLevel::Warn,
-                format!(
-                    "Scripts on '{}' are not executed in this play tier.",
-                    node.name
-                ),
-                "play",
-            ));
-            node.scripts = toml::Table::new();
-        }
-    }
-    (out, logs)
+    // The transform is shared with the live editor viewport (acacia-scene-preview);
+    // here we wrap its plain-string warnings as play-console `PlayLog`s.
+    let (canonical, warnings) =
+        acacia_scene_preview::canonicalize_scene(scene, registry, keep_scripts);
+    let logs = warnings
+        .into_iter()
+        .map(|message| PlayLog::new(PlayLogLevel::Warn, message, "play"))
+        .collect();
+    (canonical, logs)
 }
 
 /// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
