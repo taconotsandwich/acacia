@@ -260,15 +260,14 @@ mod tests {
         if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
             return None;
         }
-        let (device, _queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
+        let (device, _queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("acacia.terrain.grid_mesh.test.device"),
                 required_features: wgpu::Features::empty(),
                 required_limits: wgpu::Limits::default(),
                 ..Default::default()
-            },
-        ))
-        .ok()?;
+            }))
+            .ok()?;
         Some(device)
     }
 

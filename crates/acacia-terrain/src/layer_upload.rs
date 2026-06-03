@@ -368,14 +368,12 @@ mod tests {
         if adapter_features.contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM) {
             required |= wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
         }
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("acacia.terrain.layer_upload.test.device"),
-                required_features: required,
-                required_limits: wgpu::Limits::default(),
-                ..Default::default()
-            },
-        ))
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("acacia.terrain.layer_upload.test.device"),
+            required_features: required,
+            required_limits: wgpu::Limits::default(),
+            ..Default::default()
+        }))
         .ok()?;
         Some((device, queue))
     }

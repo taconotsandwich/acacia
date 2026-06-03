@@ -1266,7 +1266,9 @@ mod tests {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).unwrap();
         });
-        gpu.device().poll(wgpu::PollType::wait_indefinitely()).expect("device poll");
+        gpu.device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("device poll");
         rx.recv().unwrap().unwrap();
         let data = slice.get_mapped_range().to_vec();
         staging.unmap();

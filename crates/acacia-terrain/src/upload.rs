@@ -810,14 +810,12 @@ mod tests {
         if adapter_features.contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM) {
             required |= wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
         }
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("acacia.terrain.upload.test.device"),
-                required_features: required,
-                required_limits: wgpu::Limits::default(),
-                ..Default::default()
-            },
-        ))
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("acacia.terrain.upload.test.device"),
+            required_features: required,
+            required_limits: wgpu::Limits::default(),
+            ..Default::default()
+        }))
         .ok()?;
         Some((device, queue))
     }
@@ -1329,7 +1327,9 @@ mod tests {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).unwrap();
         });
-        device.poll(wgpu::PollType::wait_indefinitely()).expect("device poll");
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("device poll");
         rx.recv().unwrap().unwrap();
 
         let mapped = slice.get_mapped_range();

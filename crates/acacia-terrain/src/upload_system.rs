@@ -1102,14 +1102,12 @@ mod tests {
         if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
             return None;
         }
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("acacia.terrain.upload_system.test.device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                ..Default::default()
-            },
-        ))
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("acacia.terrain.upload_system.test.device"),
+            required_features: wgpu::Features::empty(),
+            required_limits: wgpu::Limits::default(),
+            ..Default::default()
+        }))
         .ok()?;
         Some((device, queue))
     }
