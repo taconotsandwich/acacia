@@ -86,13 +86,44 @@ where
         return false;
     }
     let (local_pos, dir) = (params.sample)(rng);
-    let speed = rng.range(params.speed_range.0, params.speed_range.1);
+    // `speed_range`/`lifetime_range` are untrusted asset fields. A non-finite
+    // sample would otherwise put NaN velocity (and thus NaN position) into the
+    // render buffer, and a NaN lifetime can never be collected by `kill_expired`
+    // (`age >= NaN` is always false), stranding a corrupt particle forever.
+    // Coerce to sane finite values: speed falls back to 0 (emitter-inherited
+    // velocity only); a non-finite or negative lifetime becomes 0, so the
+    // particle is collected on the next kill pass.
+    let speed = sanitize_speed(rng.range(params.speed_range.0, params.speed_range.1));
     let world_pos = (transform.rotate)(local_pos) + transform.world_pos;
     // Initial velocity = oriented direction * speed, plus any inherited
     // emitter velocity (InheritVelocity::Initial, pre-summed by the caller).
     let velocity = (transform.rotate)(dir) * speed + inherit_initial;
-    let lifetime = rng.range(params.lifetime_range.0, params.lifetime_range.1);
+    let lifetime = sanitize_lifetime(rng.range(params.lifetime_range.0, params.lifetime_range.1));
     particles.push(world_pos, velocity, lifetime).is_some()
+}
+
+/// Coerce a sampled particle speed to a finite value (non-finite -> 0), so an
+/// untrusted `speed_range` can't inject NaN/inf velocity into the simulation.
+#[inline]
+fn sanitize_speed(speed: f32) -> f32 {
+    if speed.is_finite() {
+        speed
+    } else {
+        0.0
+    }
+}
+
+/// Coerce a sampled particle lifetime to a finite, non-negative value
+/// (non-finite or negative -> 0). A 0 lifetime is collected on the next
+/// `kill_expired` pass (`age >= 0.0`), so garbage asset data dies promptly
+/// instead of stranding an un-killable particle.
+#[inline]
+fn sanitize_lifetime(lifetime: f32) -> f32 {
+    if lifetime.is_finite() {
+        lifetime.max(0.0)
+    } else {
+        0.0
+    }
 }
 
 /// Sum the `InheritVelocity::Initial` contribution from the modifier list.
@@ -126,7 +157,17 @@ fn initial_inherited_velocity<V: ParticleVec + Lerp>(
 /// (`crate::gpu`), so the two backends release identical counts for the same
 /// timeline.
 pub fn rate_spawn_count(accumulator: &mut f32, spawn_rate: f32, dt: f32) -> u32 {
-    *accumulator += spawn_rate * dt;
+    // Fold only a finite, positive increment into the accumulator. `spawn_rate`
+    // is untrusted `ParticleEffect` asset data: a NaN/inf rate would otherwise
+    // poison the accumulator permanently (`NaN < 1.0` is false, so the floor/sub
+    // path leaves it NaN), silently killing continuous emission for the rest of
+    // the emitter's life. A negative rate contributes nothing rather than
+    // draining the fractional carry. Mirrors the dt finiteness guard in
+    // `simulate`. (Shared by the CPU and GPU spawn-count paths.)
+    let increment = spawn_rate * dt;
+    if increment.is_finite() && increment > 0.0 {
+        *accumulator += increment;
+    }
     if *accumulator < 1.0 {
         return 0;
     }
@@ -576,6 +617,63 @@ mod tests {
         assert!((acc - 0.5).abs() < 1e-6);
         assert_eq!(rate_spawn_count(&mut acc, 0.5, 1.0), 1);
         assert!(acc.abs() < 1e-6);
+    }
+
+    #[test]
+    fn rate_spawn_count_ignores_non_finite_rate() {
+        // A NaN or inf rate (malformed asset) must not poison the accumulator or
+        // spawn anything; a valid call afterwards resumes from the clean carry.
+        let mut acc = 0.0;
+        assert_eq!(rate_spawn_count(&mut acc, f32::NAN, 0.016), 0);
+        assert!(
+            acc.is_finite() && acc == 0.0,
+            "NaN rate poisoned accumulator"
+        );
+        assert_eq!(rate_spawn_count(&mut acc, f32::INFINITY, 0.016), 0);
+        assert!(
+            acc.is_finite() && acc == 0.0,
+            "inf rate poisoned accumulator"
+        );
+
+        // Pre-existing carry survives a poisoned call and continuous emission
+        // recovers on the next valid frame.
+        let mut acc = 0.75;
+        assert_eq!(rate_spawn_count(&mut acc, f32::NAN, 0.016), 0);
+        assert!((acc - 0.75).abs() < 1e-6);
+        assert_eq!(rate_spawn_count(&mut acc, 100.0, 0.01), 1);
+    }
+
+    #[test]
+    fn rate_spawn_count_ignores_negative_rate() {
+        // A negative rate contributes nothing and never drains the carry.
+        let mut acc = 0.5;
+        assert_eq!(rate_spawn_count(&mut acc, -100.0, 0.5), 0);
+        assert!((acc - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn spawn_one_sanitizes_non_finite_speed_and_lifetime() {
+        // Malformed speed/lifetime ranges must not put NaN into the buffer.
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(4);
+        let mut acc = 0.0;
+        let mods: Vec<Modifier<Vec3>> = Vec::new();
+        let xform = identity_transform::<Vec3>();
+        let mut rng = Rng::new(7);
+        let mut p = SpawnParams {
+            speed_range: (f32::NAN, f32::NAN),
+            lifetime_range: (f32::INFINITY, f32::INFINITY),
+            sample: point_sampler::<Vec3>(),
+            modifiers: &mods,
+        };
+        let n = spawn_rate(&mut buf, &mut acc, 1.0, 4, 1.0, &mut p, &xform, &mut rng);
+        assert_eq!(n, 1);
+        assert!(buf.velocities()[0].is_finite(), "NaN speed leaked velocity");
+        assert!(buf.positions()[0].is_finite(), "NaN speed leaked position");
+        let lifetime = buf.lifetimes()[0];
+        assert!(
+            lifetime.is_finite() && lifetime >= 0.0,
+            "lifetime not sanitized"
+        );
     }
 
     #[test]
