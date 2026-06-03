@@ -117,11 +117,11 @@ pub fn cmd_build(
 fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
     let config_path = ctx.project_dir.join("ProjectSettings/audio_mixer.toml");
     if !config_path.exists() {
-        eprintln!("step 2b: generating project audio buses... no audio_mixer.toml, skipping");
+        eprintln!("step 10/14: generating project audio buses... no audio_mixer.toml, skipping");
         return Ok(());
     }
 
-    eprintln!("step 2b: generating project audio buses...");
+    eprintln!("step 10/14: generating project audio buses...");
     let namespace = csharp_namespace_from_project_name(&ctx.manifest.project.name);
     let output_path =
         acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
@@ -147,7 +147,7 @@ fn csharp_namespace_from_project_name(name: &str) -> String {
 }
 
 fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
-    eprintln!("step 0: resolving packages...");
+    eprintln!("step 1/14: resolving packages...");
 
     if ctx.manifest.packages.is_empty() {
         eprintln!("  no packages declared, skipping");
@@ -204,7 +204,7 @@ fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
 }
 
 fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 1: importing assets...");
+    eprintln!("step 2/14: importing assets...");
 
     if !ctx.asset_dir.exists() {
         eprintln!("  no assets/ directory, skipping import");
@@ -222,7 +222,7 @@ fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 1.5: merging package assets...");
+    eprintln!("step 3/14: merging package assets...");
 
     if ctx.package_dirs.is_empty() {
         eprintln!("  no packages, skipping");
@@ -308,7 +308,7 @@ fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2: packing nodes...");
+    eprintln!("step 4/14: packing nodes...");
 
     let trees_dir = ctx.asset_dir.join("scenes");
     if !trees_dir.exists() {
@@ -380,7 +380,7 @@ struct RuntimeManifest {
 }
 
 fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.6: building native plugins...");
+    eprintln!("step 7/14: building native plugins...");
     if ctx.manifest.native_plugins.is_empty() {
         eprintln!("  no native plugins declared, skipping");
         return Ok(());
@@ -568,7 +568,7 @@ fn staticlib_filename_for_target(crate_name: &str, target: TargetPlatform) -> St
 }
 
 fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.7: writing runtime metadata...");
+    eprintln!("step 8/14: writing runtime metadata...");
 
     let data_dir = ctx.build_dir.join("data");
     std::fs::create_dir_all(&data_dir)?;
@@ -632,7 +632,7 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
 /// `.acaciadata` files are copied; other ProjectSettings artifacts (e.g.
 /// `audio_mixer.toml`) are consumed by their own build steps.
 fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.8: staging project settings...");
+    eprintln!("step 9/14: staging project settings...");
 
     let src_dir = ctx.project_dir.join("ProjectSettings");
     if !src_dir.is_dir() {
@@ -872,7 +872,7 @@ fn write_group_file(
 }
 
 fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.5: packing content groups...");
+    eprintln!("step 5/14: packing content groups...");
 
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
@@ -1040,7 +1040,7 @@ struct CatalogStaging {
 }
 
 fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.6: generating catalog...");
+    eprintln!("step 6/14: generating catalog...");
 
     let data_dir = ctx.build_dir.join("data");
     let staging_path = data_dir.join(".catalog_staging/staging.toml");
@@ -1078,7 +1078,7 @@ fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
-    eprintln!("step 3: compiling C#...");
+    eprintln!("step 11/14: compiling C#...");
 
     let output_dir = ctx.build_dir.join("scripts-native");
 
@@ -1532,7 +1532,7 @@ fn workspace_root() -> PathBuf {
 fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let target_triple = ctx.target.rust_target();
     eprintln!(
-        "step 4: compiling Rust runtime for {}{}...",
+        "step 12/14: compiling Rust runtime for {}{}...",
         target_triple,
         if ctx.headless { " (headless)" } else { "" }
     );
@@ -1601,13 +1601,16 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     Ok(artifact_dir)
 }
 
+// Stages (copies) the runtime binary, scripts, and data into
+// build/<target>/<profile>/linked/. Despite the name this performs no linking:
+// the runtime was already linked by the cargo build in step_compile_runtime.
 fn step_link(
     ctx: &BuildContext,
     runtime_dir: &Path,
     scripts_dir: &Path,
 ) -> Result<PathBuf, CliError> {
     eprintln!(
-        "step 5: staging runtime + scripts for {}...",
+        "step 13/14: staging runtime + scripts for {}...",
         ctx.target.as_str()
     );
 
@@ -1662,7 +1665,7 @@ fn step_link(
 }
 
 fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
-    eprintln!("step 6: bundling for {}...", ctx.target.as_str());
+    eprintln!("step 14/14: bundling for {}...", ctx.target.as_str());
 
     let output_dir = ctx.build_dir.join("bundle");
     std::fs::create_dir_all(&output_dir)?;
