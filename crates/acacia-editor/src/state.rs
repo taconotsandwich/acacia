@@ -1635,6 +1635,12 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
+        // Editing a field on an expanded prefab-instance member records a
+        // delta on the owning instance root rather than mutating the node.
+        if let Some(meta) = self.expansion.get(&self.selected_node_id).cloned() {
+            return self.set_instance_override_field(&meta, component, field, value);
+        }
+
         let Some(index) = self
             .scene_nodes
             .iter()
@@ -1685,6 +1691,201 @@ impl EditorState {
             after,
         });
         Ok(())
+    }
+
+    /// Resolve a component field's [`FieldType`] from the manifest.
+    fn component_field_type(
+        &self,
+        component: &str,
+        field: &str,
+    ) -> Result<FieldType, EditorStateError> {
+        let descriptor = self
+            .find_component_descriptor(component)
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        descriptor
+            .fields
+            .iter()
+            .find(|candidate| candidate.name == field)
+            .map(|candidate| candidate.ty.clone())
+            .ok_or_else(|| EditorStateError::UnknownComponentField {
+                component: component.to_string(),
+                field: field.to_string(),
+            })
+    }
+
+    /// Record (or clear) a component-field override on the prefab instance that
+    /// owns the expanded node described by `meta`. Writing a value equal to the
+    /// prefab baseline removes the delta (auto-revert), keeping the stored
+    /// `overrides` table minimal.
+    fn set_instance_override_field(
+        &mut self,
+        meta: &ExpansionMeta,
+        component: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let field_ty = self.component_field_type(component, field)?;
+        let parsed = parse_component_field_value(&field_ty, value, component, field)?;
+        let baseline = meta
+            .prefab_baseline_components
+            .get(component)
+            .and_then(toml::Value::as_table)
+            .and_then(|table| table.get(field))
+            .cloned();
+        let delta = if baseline.as_ref() == Some(&parsed) {
+            None
+        } else {
+            Some(parsed)
+        };
+        self.apply_override_delta(
+            &meta.instance_root_id,
+            &meta.prefab_node_key,
+            component,
+            field,
+            delta,
+            "Override",
+        )
+    }
+
+    /// Revert a single overridden property on a prefab instance back to its
+    /// prefab baseline by removing the delta. `entity` may be the instance root
+    /// or any expanded descendant.
+    pub fn revert_instance_property(
+        &mut self,
+        entity: &str,
+        component: &str,
+        field: &str,
+    ) -> Result<(), EditorStateError> {
+        let meta = self
+            .expansion
+            .get(entity)
+            .cloned()
+            .ok_or_else(|| EditorStateError::NoSelectedNode)?;
+        self.apply_override_delta(
+            &meta.instance_root_id,
+            &meta.prefab_node_key,
+            component,
+            field,
+            None,
+            "Revert",
+        )
+    }
+
+    /// Drop every override on the prefab instance owning `entity`, restoring the
+    /// instance entirely to the prefab.
+    pub fn revert_all_instance_overrides(&mut self, entity: &str) -> Result<(), EditorStateError> {
+        let root_id = self
+            .expansion
+            .get(entity)
+            .map(|meta| meta.instance_root_id.clone())
+            .ok_or_else(|| EditorStateError::NoSelectedNode)?;
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == root_id) else {
+            return Err(EditorStateError::NoSelectedNode);
+        };
+        if self.scene_nodes[index].overrides.is_none() {
+            return Ok(());
+        }
+        let mut next_root = self.scene_nodes[index].clone();
+        next_root.overrides = None;
+        next_root.refresh_inspector_fields();
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_root;
+        after.viewport_status = format!("Reverted all overrides on {label_name}.");
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Revert all overrides on {label_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// Shared writer for override deltas: `value = Some(..)` records an override,
+    /// `None` removes it (and prunes now-empty delta tables).
+    fn apply_override_delta(
+        &mut self,
+        root_id: &str,
+        node_key: &str,
+        component: &str,
+        field: &str,
+        value: Option<toml::Value>,
+        verb: &str,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == root_id) else {
+            return Err(EditorStateError::NoSelectedNode);
+        };
+        let mut overrides = self.scene_nodes[index].overrides.clone().unwrap_or_default();
+        match value {
+            Some(value) => set_override_field(&mut overrides, node_key, component, field, value),
+            None => remove_override_field(&mut overrides, node_key, component, field),
+        }
+        prune_overrides(&mut overrides);
+        let next_overrides = if overrides.is_empty() {
+            None
+        } else {
+            Some(overrides)
+        };
+        if next_overrides == self.scene_nodes[index].overrides {
+            return Ok(());
+        }
+        let mut next_root = self.scene_nodes[index].clone();
+        next_root.overrides = next_overrides;
+        next_root.refresh_inspector_fields();
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_root;
+        after.viewport_status = format!("{verb} {label_name} {component}.{field}.");
+        self.execute_command(EditorCommand::Scene {
+            label: format!("{verb} {label_name} {component}.{field}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// Insert a new prefab instance node referencing `prefab_path`, optionally
+    /// parented to `parent_id`, select it, and record an undoable command.
+    /// Returns the new node id.
+    pub fn instantiate_prefab(
+        &mut self,
+        prefab_path: &str,
+        parent_id: Option<String>,
+    ) -> Result<String, EditorStateError> {
+        if self.scene_document.is_none() {
+            return Err(EditorStateError::NoSceneDocument);
+        }
+        if let Some(parent) = &parent_id {
+            if !self.expanded_nodes.iter().any(|node| &node.id == parent) {
+                return Err(EditorStateError::MissingParent {
+                    node_id: "<new prefab instance>".to_string(),
+                    parent_id: parent.clone(),
+                });
+            }
+        }
+        let new_id = Uuid::new_v4().to_string();
+        let name = prefab_instance_name(prefab_path);
+        let mut node = SceneNode::new(&new_id, name, "Node");
+        node.parent_id = parent_id;
+        node.instance = Some(prefab_path.to_string());
+        node.refresh_inspector_fields();
+
+        let mut after = self.current_scene_state();
+        after.nodes.push(node);
+        after.selection = SelectionState::node(new_id.clone());
+        after.viewport_status = format!("Instantiated prefab {prefab_path}.");
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Instantiate prefab {prefab_path}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(new_id)
+    }
+
+    /// Whether `entity` is part of a prefab instance, and the prefab path if so.
+    pub fn instance_info(&self, entity: &str) -> Option<&str> {
+        self.expansion
+            .get(entity)
+            .map(|meta| meta.prefab_path.as_str())
     }
 
     /// Commit an inline edit to a serialized C# script field. Mirrors
@@ -2592,6 +2793,114 @@ fn parse_f32_list(value: &str, expected_len: usize) -> Result<Vec<f32>, EditorSt
                 })
         })
         .collect()
+}
+
+/// Derive a display name for a new prefab instance from its source path
+/// (file stem), falling back to "Prefab".
+fn prefab_instance_name(prefab_path: &str) -> String {
+    let trimmed = strip_instance_scheme(prefab_path);
+    Path::new(&trimmed)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .filter(|stem| !stem.is_empty())
+        .unwrap_or("Prefab")
+        .to_string()
+}
+
+/// Get or replace `parent[key]` with a table, returning a mutable reference.
+fn ensure_table<'a>(parent: &'a mut toml::Table, key: &str) -> &'a mut toml::Table {
+    let entry = parent
+        .entry(key.to_string())
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    if !entry.is_table() {
+        *entry = toml::Value::Table(toml::Table::new());
+    }
+    entry.as_table_mut().expect("entry coerced to table")
+}
+
+/// Navigate to (creating) the `components` table for `node_key` inside an
+/// instance `overrides` delta (`"self"` => root level, else `nodes.<uuid>`).
+fn override_components_table<'a>(
+    overrides: &'a mut toml::Table,
+    node_key: &str,
+) -> &'a mut toml::Table {
+    if node_key == "self" {
+        ensure_table(overrides, "components")
+    } else {
+        let nodes = ensure_table(overrides, "nodes");
+        let node = ensure_table(nodes, node_key);
+        ensure_table(node, "components")
+    }
+}
+
+fn set_override_field(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    component: &str,
+    field: &str,
+    value: toml::Value,
+) {
+    let components = override_components_table(overrides, node_key);
+    let component_table = ensure_table(components, component);
+    component_table.insert(field.to_string(), value);
+}
+
+fn remove_override_field(overrides: &mut toml::Table, node_key: &str, component: &str, field: &str) {
+    let components = if node_key == "self" {
+        overrides
+            .get_mut("components")
+            .and_then(toml::Value::as_table_mut)
+    } else {
+        overrides
+            .get_mut("nodes")
+            .and_then(toml::Value::as_table_mut)
+            .and_then(|nodes| nodes.get_mut(node_key))
+            .and_then(toml::Value::as_table_mut)
+            .and_then(|node| node.get_mut("components"))
+            .and_then(toml::Value::as_table_mut)
+    };
+    if let Some(components) = components {
+        if let Some(component_table) = components.get_mut(component).and_then(toml::Value::as_table_mut)
+        {
+            component_table.remove(field);
+            if component_table.is_empty() {
+                components.remove(component);
+            }
+        }
+    }
+}
+
+/// Drop empty `components` / `nodes.<uuid>` / `nodes` containers so the saved
+/// delta stays minimal.
+fn prune_overrides(overrides: &mut toml::Table) {
+    if overrides
+        .get("components")
+        .and_then(toml::Value::as_table)
+        .is_some_and(toml::Table::is_empty)
+    {
+        overrides.remove("components");
+    }
+    if let Some(nodes) = overrides
+        .get_mut("nodes")
+        .and_then(toml::Value::as_table_mut)
+    {
+        nodes.retain(|_, value| {
+            let Some(node) = value.as_table_mut() else {
+                return true;
+            };
+            if node
+                .get("components")
+                .and_then(toml::Value::as_table)
+                .is_some_and(toml::Table::is_empty)
+            {
+                node.remove("components");
+            }
+            !node.is_empty()
+        });
+        if nodes.is_empty() {
+            overrides.remove("nodes");
+        }
+    }
 }
 
 fn ensure_component_table<'a>(components: &'a mut toml::Table, name: &str) -> &'a mut toml::Table {
@@ -3673,6 +3982,128 @@ mod tests {
             "enabled matches the prefab baseline"
         );
         assert!(enabled_row.revert_value.is_none());
+    }
+
+    #[test]
+    fn instance_override_edit_revert_and_undo() {
+        let path = "prefab://typed";
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state
+            .prefab_sources
+            .insert(path.to_string(), typed_prefab_file(100.0));
+        attach_scene_document(&mut state);
+
+        let id = state.instantiate_prefab(path, None).unwrap();
+        // instantiate selects the new instance; it shows the prefab baseline.
+        let baseline_snapshot = state.snapshot();
+        let gain = baseline_snapshot
+            .inspector_fields
+            .iter()
+            .find(|field| field.field_key == "gain")
+            .expect("gain row");
+        assert_eq!(gain.value, "100");
+        assert!(!gain.is_overridden);
+
+        // Editing the instance records a delta on the authored root.
+        state
+            .set_selected_node_component_field("TypedSample", "gain", "50")
+            .unwrap();
+        let authored = state.scene_nodes.iter().find(|n| n.id == id).unwrap();
+        assert!(authored.overrides.is_some(), "override delta recorded");
+        let overridden = state.snapshot();
+        let gain = overridden
+            .inspector_fields
+            .iter()
+            .find(|field| field.field_key == "gain")
+            .unwrap();
+        assert!(gain.is_overridden);
+        assert_eq!(gain.value, "50");
+
+        // Reverting removes the delta and prunes the now-empty overrides table.
+        state
+            .revert_instance_property(&id, "TypedSample", "gain")
+            .unwrap();
+        let authored = state.scene_nodes.iter().find(|n| n.id == id).unwrap();
+        assert!(authored.overrides.is_none(), "delta pruned on revert");
+        let reverted = state.snapshot();
+        let gain = reverted
+            .inspector_fields
+            .iter()
+            .find(|field| field.field_key == "gain")
+            .unwrap();
+        assert!(!gain.is_overridden);
+        assert_eq!(gain.value, "100");
+
+        // Undo restores the override.
+        state.undo();
+        let restored = state.snapshot();
+        let gain = restored
+            .inspector_fields
+            .iter()
+            .find(|field| field.field_key == "gain")
+            .unwrap();
+        assert!(gain.is_overridden);
+        assert_eq!(gain.value, "50");
+    }
+
+    #[test]
+    fn editing_instance_field_to_baseline_clears_the_override() {
+        let path = "prefab://typed";
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state
+            .prefab_sources
+            .insert(path.to_string(), typed_prefab_file(100.0));
+        attach_scene_document(&mut state);
+        let id = state.instantiate_prefab(path, None).unwrap();
+
+        state
+            .set_selected_node_component_field("TypedSample", "gain", "50")
+            .unwrap();
+        assert!(state
+            .scene_nodes
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .overrides
+            .is_some());
+
+        // Setting it back to the prefab value auto-clears the delta.
+        state
+            .set_selected_node_component_field("TypedSample", "gain", "100")
+            .unwrap();
+        assert!(state
+            .scene_nodes
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .overrides
+            .is_none());
+    }
+
+    #[test]
+    fn revert_all_drops_every_override() {
+        let path = "prefab://typed";
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state
+            .prefab_sources
+            .insert(path.to_string(), typed_prefab_file(100.0));
+        attach_scene_document(&mut state);
+        let id = state.instantiate_prefab(path, None).unwrap();
+
+        state
+            .set_selected_node_component_field("TypedSample", "gain", "50")
+            .unwrap();
+        state.revert_all_instance_overrides(&id).unwrap();
+        assert!(state
+            .scene_nodes
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .overrides
+            .is_none());
     }
 
     #[test]
