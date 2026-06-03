@@ -46,6 +46,7 @@ impl RenderGraph {
             samplers,
             &world,
             None,
+            None,
         )
     }
 
@@ -79,14 +80,18 @@ impl RenderGraph {
             samplers,
             world,
             None,
+            None,
         )
     }
 
     /// Like `execute_with_world`, but additionally records GPU timestamps
     /// around each pass using the provided `TimestampQueryPool`.
     ///
-    /// Pass `None` to skip profiling. The number of passes that can be timed
-    /// is limited by the pool's capacity; excess passes are silently skipped.
+    /// Pass `None` for `timestamp_pool` to skip profiling. The number of passes
+    /// that can be timed is limited by the pool's capacity; excess passes are
+    /// silently skipped. When `timed_pass_names` is `Some`, the name of each
+    /// timed pass is pushed (in slot order) so the caller can map the resolved
+    /// timestamps back to pass labels.
     #[allow(clippy::too_many_arguments)]
     pub fn execute_with_world_profiled(
         &mut self,
@@ -99,6 +104,7 @@ impl RenderGraph {
         samplers: &SamplerCache,
         world: &World,
         timestamp_pool: Option<&TimestampQueryPool>,
+        timed_pass_names: Option<&mut Vec<String>>,
     ) -> Result<(), RenderGraphError> {
         self.execute_inner(
             gpu,
@@ -110,6 +116,7 @@ impl RenderGraph {
             samplers,
             world,
             timestamp_pool,
+            timed_pass_names,
         )
     }
 
@@ -125,6 +132,7 @@ impl RenderGraph {
         samplers: &SamplerCache,
         world: &World,
         timestamp_pool: Option<&TimestampQueryPool>,
+        mut timed_pass_names: Option<&mut Vec<String>>,
     ) -> Result<(), RenderGraphError> {
         // Skip rendering entirely if the GPU device has been lost. Attempting to
         // record or submit commands on a lost device produces undefined results.
@@ -164,6 +172,14 @@ impl RenderGraph {
                     None
                 }
             });
+
+            // Record the pass name in slot order so the caller can pair the
+            // resolved (begin, end) timestamp pairs with their pass labels.
+            if ts_slot.is_some() {
+                if let Some(names) = timed_pass_names.as_mut() {
+                    names.push(pass_desc.name.clone());
+                }
+            }
 
             match pass_desc.kind {
                 PassKind::Render => {

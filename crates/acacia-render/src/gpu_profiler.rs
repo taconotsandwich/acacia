@@ -57,6 +57,20 @@ impl GpuProfiler {
         self.state.begin_pass(label)
     }
 
+    /// Record the labels of the passes timed this frame, in slot order.
+    ///
+    /// Use this when the timestamps were written by the render graph itself
+    /// (via `execute_with_world_profiled`) rather than by per-pass `begin_pass`
+    /// calls: the graph fills a `Vec<String>` of pass names in the same order it
+    /// wrote the timestamp pairs, and this attaches them to the current frame so
+    /// `resolve()` can map each (begin, end) pair to its label.
+    pub fn record_passes(&mut self, names: Vec<String>) {
+        if let Some(pending) = self.state.pending_frames.back_mut() {
+            pending.query_count = names.len() as u32;
+            pending.labels = names;
+        }
+    }
+
     /// After the GPU has finished executing, read back the timestamps and
     /// resolve them into `GpuPassTiming` records.
     pub fn resolve(&mut self, gpu: &GpuDevice) -> Vec<acacia_profiler::GpuPassTiming> {

@@ -3,6 +3,13 @@ name = "acacia-material"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+# Emit per-pass GPU timestamps from the render graph into the profiler's
+# PendingGpuPassTimings (drained by acacia-app's profiler_finalize). Cascades the
+# timestamp wiring through acacia-render/acacia-app/acacia-profiler.
+profiler-gpu = ["acacia-render/profiler-gpu"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }

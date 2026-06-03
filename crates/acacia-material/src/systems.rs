@@ -1581,6 +1581,55 @@ fn render_one_camera_output(
             .unwrap_or_default();
         let samplers = world.remove_resource::<SamplerCache>().unwrap_or_default();
 
+        // With `profiler-gpu`, route through the profiled execute so the render
+        // graph stamps each pass with GPU timestamps. The previous frame's
+        // timestamps are read back first (1-frame latency) and deposited into
+        // PendingGpuPassTimings, which acacia-app's profiler_finalize drains into
+        // the next FrameRecord. Assumes a single profiled execute per frame (the
+        // editor viewport, the only build that enables this feature, is
+        // single-camera); a no-op when no GpuProfiler resource is present.
+        #[cfg(feature = "profiler-gpu")]
+        let result = {
+            if let Some(mut profiler) = world.remove_resource::<acacia_render::GpuProfiler>() {
+                let previous = profiler.resolve(&gpu);
+                if !previous.is_empty() {
+                    if let Some(pending) =
+                        world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
+                    {
+                        pending.0 = previous;
+                    }
+                }
+                profiler.begin_frame(0);
+                let mut pass_names = Vec::new();
+                let r = graph.execute_with_world_profiled(
+                    &gpu,
+                    &mut pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipelines,
+                    &bind_groups,
+                    &samplers,
+                    world,
+                    Some(profiler.pool()),
+                    Some(&mut pass_names),
+                );
+                profiler.record_passes(pass_names);
+                world.insert_resource(profiler);
+                r
+            } else {
+                graph.execute_with_world(
+                    &gpu,
+                    &mut pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipelines,
+                    &bind_groups,
+                    &samplers,
+                    world,
+                )
+            }
+        };
+        #[cfg(not(feature = "profiler-gpu"))]
         let result = graph.execute_with_world(
             &gpu,
             &mut pool,

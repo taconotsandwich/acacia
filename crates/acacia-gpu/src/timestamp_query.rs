@@ -23,9 +23,13 @@ impl TimestampQueryPool {
     /// `capacity` is the number of timestamp *pairs*. The underlying
     /// `QuerySet` will have `2 * capacity` entries.
     ///
-    /// Returns `None` if the adapter does not support `TIMESTAMP_QUERY`.
+    /// Returns `None` unless the device has both `TIMESTAMP_QUERY` (for the query
+    /// set and `resolve_query_set`) and `TIMESTAMP_QUERY_INSIDE_ENCODERS` (since
+    /// this pool writes timestamps directly on the command encoder between passes).
     pub fn new(gpu: &GpuDevice, capacity: u32) -> Option<Self> {
-        if !gpu.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
+        if !gpu.features().contains(
+            wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS,
+        ) {
             return None;
         }
 

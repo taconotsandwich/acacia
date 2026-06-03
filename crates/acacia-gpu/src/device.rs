@@ -258,6 +258,9 @@ impl GpuDevice {
         let supported = adapter.features();
         for feature in [
             wgpu::Features::TIMESTAMP_QUERY,
+            // Allows writing timestamps directly on the command encoder (between
+            // render passes), which the profiler's per-pass GPU timing uses.
+            wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS,
             wgpu::Features::FLOAT32_FILTERABLE,
             wgpu::Features::TEXTURE_FORMAT_16BIT_NORM,
             wgpu::Features::TEXTURE_COMPRESSION_BC,
