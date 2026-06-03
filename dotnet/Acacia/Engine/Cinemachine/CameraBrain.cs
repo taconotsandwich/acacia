@@ -8,8 +8,8 @@ namespace Acacia.Engine.Cinemachine;
 /// The single resolver that lives on the real camera entity. Each
 /// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
 /// highest-priority one (tie broken by lowest entity index), drives a
-/// <see cref="CameraBlend"/> toward that VCam's state, and writes the result to
-/// <see cref="Camera3D.Main"/>.
+/// <see cref="CameraBlend"/> toward that VCam's state, and writes the result to its
+/// <see cref="TargetCamera"/> (the engine main camera by default).
 /// <para>
 /// The resolve-and-blend logic is factored into the pure, App-free
 /// <see cref="Resolve(IReadOnlyList{Candidate}, float)"/> so it can be unit tested
@@ -49,6 +49,17 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
 
     /// <summary>Default easing curve applied to blends.</summary>
     public Ease DefaultBlendEase = Ease.InOutQuad;
+
+    /// <summary>
+    /// The camera this brain drives. When null (the default) the brain drives the
+    /// engine's main camera (<see cref="Camera3D.Main"/> -- the highest-priority enabled
+    /// base camera). Set this to drive a specific camera instead, e.g. a split-screen
+    /// viewport camera or a render-to-texture camera, so a scene can run more than one
+    /// brain at once. Assigned at runtime: a cross-entity managed reference is not ECS
+    /// serialized.
+    /// </summary>
+    [System.NonSerialized]
+    public Camera3D? TargetCamera;
 
     private readonly CameraBlend _blend = new();
     private ulong _activeEntityIndex;
@@ -115,8 +126,9 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     }
 
     /// <summary>
-    /// Engine glue: gather enabled VCams, resolve, and write the result to the main
-    /// camera. Safely no-ops when there is no main camera or no virtual cameras.
+    /// Engine glue: gather enabled VCams, resolve, and write the result to
+    /// <see cref="TargetCamera"/> (the main camera by default). Safely no-ops when the
+    /// target camera is absent or there are no virtual cameras.
     /// </summary>
     public void LateUpdate()
     {
@@ -140,11 +152,12 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
 
         CameraState output = Resolve(candidates, dt);
 
-        EntityRef mainEntity = Camera3D.Main;
-        if (!mainEntity.IsAlive)
+        // Drive the explicit target camera when set, otherwise the engine main camera.
+        EntityRef cameraEntity = TargetCamera?.Entity ?? Camera3D.Main;
+        if (!cameraEntity.IsAlive)
             return;
 
-        WriteToCamera(mainEntity, output);
+        WriteToCamera(cameraEntity, output);
     }
 
     private static void WriteToCamera(EntityRef cameraEntity, in CameraState state)
