@@ -16,6 +16,7 @@ acacia-project = { path = "../acacia-project" }
 acacia-import = { path = "../acacia-import" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-editor = { path = "../acacia-editor" }
+acacia-editor-manifest = { path = "../acacia-editor-manifest" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-node = { path = "../acacia-node" }
 acacia-pkg = { path = "../acacia-pkg" }

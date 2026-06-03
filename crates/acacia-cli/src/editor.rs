@@ -44,8 +44,21 @@ pub enum EditorAction {
     Session,
 }
 
-pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
+/// Build an [`EditorHost`] with the built-in component manifest injected.
+///
+/// The Slint shell injects the manifest in its host construction; the headless
+/// CLI must do the same or the inspector routes (`Inspection.Inspector.*`)
+/// return empty schemas and the post-rebase subsystem components (terrain,
+/// navigation, particles) are neither inspectable nor attachable over the agent
+/// JSON-RPC session. The play backend is added by the caller.
+fn editor_host_with_manifest() -> EditorHost {
     let mut host = EditorHost::new();
+    host.set_component_manifest(acacia_editor_manifest::build_builtin_manifest());
+    host
+}
+
+pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
+    let mut host = editor_host_with_manifest();
     // Drive real headless play mode (load scene into a live world, step frames,
     // read state back) rather than the authoring-only state-string fallback.
     host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
@@ -404,5 +417,56 @@ mod tests {
             request.arguments.get("name"),
             Some(&EditorHostValue::String("n".to_string()))
         );
+    }
+
+    /// End-to-end proof that the CLI host injection (Workstream D) surfaces the
+    /// post-rebase subsystem components over the agent JSON-RPC session: build
+    /// the host exactly as `cmd_editor` does, open a real project, create an
+    /// entity, and confirm terrain / navigation / particle components are
+    /// attachable. Without `editor_host_with_manifest`, this list is empty.
+    #[test]
+    fn agent_session_lists_new_subsystem_components_as_attachable() {
+        let (_temp, project) = sample_project_copy();
+        let mut host = editor_host_with_manifest();
+
+        let responses = run_lines(
+            &mut host,
+            &[
+                &format!(
+                    r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
+                    project.display()
+                ),
+                r#"{"api":"Acacia.Editor.Scene.SceneHierarchy.CreateEntity","arguments":{"name":"AttachProbe"}}"#,
+            ],
+        );
+        assert!(responses[0]["error"].is_null(), "open project: {}", responses[0]);
+        assert!(responses[1]["error"].is_null(), "create entity: {}", responses[1]);
+        let entity_id = responses[1]["value"]
+            .as_str()
+            .expect("CreateEntity returns the new node id");
+
+        let attach = run_lines(
+            &mut host,
+            &[&format!(
+                r#"{{"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"entity":"{entity_id}"}}}}"#
+            )],
+        );
+        assert!(attach[0]["error"].is_null(), "attachable: {}", attach[0]);
+        let keys: Vec<String> = attach[0]["value"]
+            .as_array()
+            .expect("GetAttachableComponents returns a list")
+            .iter()
+            .filter_map(|schema| schema["componentType"]["stableId"].as_str().map(str::to_string))
+            .collect();
+        for expected in [
+            "acacia.terrain.Terrain",
+            "acacia.navigation.NavMeshAgent",
+            "acacia.vfx.ParticleEmitter",
+        ] {
+            assert!(
+                keys.iter().any(|key| key == expected),
+                "agent session: `{expected}` is not attachable; got {keys:?}"
+            );
+        }
     }
 }
