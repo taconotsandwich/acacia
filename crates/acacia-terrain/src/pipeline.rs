@@ -444,7 +444,7 @@ pub fn create_gbuffer_pipeline(
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.gbuffer.pipeline_layout"),
         bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     device.create_render_pipeline(&RenderPipelineDescriptor {
@@ -490,7 +490,7 @@ pub fn create_gbuffer_pipeline(
             bias: DepthBiasState::default(),
         }),
         multisample: MultisampleState::default(),
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }
@@ -506,7 +506,7 @@ pub fn create_shadow_pipeline(
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.shadow.pipeline_layout"),
         bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     device.create_render_pipeline(&RenderPipelineDescriptor {
@@ -536,7 +536,7 @@ pub fn create_shadow_pipeline(
             bias: DepthBiasState::default(),
         }),
         multisample: MultisampleState::default(),
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }
@@ -552,7 +552,7 @@ pub fn create_debug_pipeline(
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.debug.pipeline_layout"),
         bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
-        push_constant_ranges: &[],
+        immediate_size: 0,
     });
 
     device.create_render_pipeline(&RenderPipelineDescriptor {
@@ -580,7 +580,7 @@ pub fn create_debug_pipeline(
         },
         depth_stencil: None,
         multisample: MultisampleState::default(),
-        multiview: None,
+        multiview_mask: None,
         cache: None,
     })
 }

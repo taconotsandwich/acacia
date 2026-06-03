@@ -137,7 +137,7 @@ impl TerrainRenderResources {
             label: Some("acacia.terrain.linear_sampler"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
         let view_buffer = device.create_buffer(&wgpu::BufferDescriptor {
