@@ -50,6 +50,9 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// <summary>Default easing curve applied to blends.</summary>
     public Ease DefaultBlendEase = Ease.InOutQuad;
 
+    /// <summary>Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves single-brain behavior.</summary>
+    public CameraChannel ChannelMask = CameraChannel.Default;
+
     /// <summary>
     /// The camera this brain drives. When null (the default) the brain drives the
     /// engine's main camera (<see cref="Camera3D.Main"/> -- the highest-priority enabled
@@ -142,6 +145,8 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             VirtualCamera vcam = vcams[i];
             if (!vcam.Enabled)
                 continue;
+            if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
+                continue;
             candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
         }
 
@@ -190,4 +195,12 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             Vector3.UnitZ,
             -dutchDegrees * (MathF.PI / 180f));
     }
+
+    /// <summary>
+    /// Returns true when <paramref name="output"/> and <paramref name="mask"/> share at
+    /// least one bit — i.e. the vcam's channel is listened to by this brain. Pure and
+    /// allocation-free so it is unit-testable without a running world.
+    /// </summary>
+    internal static bool ChannelMatches(CameraChannel output, CameraChannel mask)
+        => (output & mask) != 0;
 }

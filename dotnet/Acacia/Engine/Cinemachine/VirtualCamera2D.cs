@@ -15,6 +15,9 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     /// <summary>Higher priority wins. Ties break by lowest entity index.</summary>
     public int Priority;
 
+    /// <summary>Channel(s) this vcam broadcasts on. A brain considers it when its ChannelMask overlaps.</summary>
+    public CameraChannel OutputChannel = CameraChannel.Default;
+
     /// <summary>Orthographic zoom factor. Larger values zoom in.</summary>
     public float Zoom = 1f;
 

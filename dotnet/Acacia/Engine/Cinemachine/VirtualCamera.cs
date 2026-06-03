@@ -31,6 +31,9 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
     /// <summary>Higher priority wins. Ties broken by lowest entity index.</summary>
     public int Priority;
 
+    /// <summary>Channel(s) this vcam broadcasts on. A brain considers it when its ChannelMask overlaps.</summary>
+    public CameraChannel OutputChannel = CameraChannel.Default;
+
     // -- Lens --
 
     /// <summary>Vertical field of view, in degrees.</summary>
