@@ -1755,6 +1755,7 @@ fn single_triangle_mesh() -> acacia_mesh::Mesh {
             max: [2.0, 0.0, 2.0],
         },
         vertex_format: acacia_mesh::VertexFormat::PositionNormal,
+        lods: Vec::new(),
     }
 }
 
@@ -1780,6 +1781,7 @@ fn unit_quad_mesh() -> acacia_mesh::Mesh {
             max: [1.0, 0.0, 1.0],
         },
         vertex_format: acacia_mesh::VertexFormat::PositionNormal,
+        lods: Vec::new(),
     }
 }
 

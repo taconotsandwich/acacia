@@ -1374,6 +1374,7 @@ mod tests {
                 max: [1.0, 0.0, 1.0],
             },
             vertex_format: VertexFormat::PositionNormal,
+            lods: Vec::new(),
         }
     }
 

@@ -582,6 +582,7 @@ mod tests {
                 max: [1.0, 0.0, 1.0],
             },
             vertex_format: VertexFormat::PositionNormal,
+            lods: Vec::new(),
         }
     }
 
@@ -624,6 +625,7 @@ mod tests {
                 max: [0.0; 3],
             },
             vertex_format: VertexFormat::Position,
+            lods: Vec::new(),
         };
         assert!(MeshSampleData::from_mesh(&mesh).is_none());
     }
@@ -706,6 +708,7 @@ mod tests {
                 max: [2.0, 0.0, 2.0],
             },
             vertex_format: VertexFormat::Position,
+            lods: Vec::new(),
         };
         let data = MeshSampleData::from_mesh(&mesh).expect("one triangle");
         let tris = data.gpu_triangles();
