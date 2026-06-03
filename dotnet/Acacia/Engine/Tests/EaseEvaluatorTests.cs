@@ -63,4 +63,56 @@ public class EaseEvaluatorTests
     {
         Assert.Equal(0.5f, EaseEvaluator.Evaluate(Ease.InOutSine, 0.5f), Tol);
     }
+
+    [Theory]
+    [MemberData(nameof(AllEases))]
+    public void Evaluate_NeverProducesNaNOnInteriorGrid(Ease ease)
+    {
+        for (int i = 0; i <= 100; i++)
+        {
+            float t = i / 100f;
+            float v = EaseEvaluator.Evaluate(ease, t);
+            Assert.False(float.IsNaN(v) || float.IsInfinity(v), $"{ease} at t={t} -> {v}");
+        }
+    }
+
+    [Fact]
+    public void InOutQuad_IsMonotonicNonDecreasing()
+    {
+        float prev = float.NegativeInfinity;
+        for (int i = 0; i <= 200; i++)
+        {
+            float t = i / 200f;
+            float v = EaseEvaluator.Evaluate(Ease.InOutQuad, t);
+            Assert.True(v >= prev - 1e-5f, $"not monotonic at t={t}: {v} < {prev}");
+            prev = v;
+        }
+    }
+
+    [Fact]
+    public void OutBack_OvershootsAboveOneSomewhere()
+    {
+        bool overshot = false;
+        for (int i = 0; i < 100; i++)
+        {
+            float t = i / 100f;
+            if (EaseEvaluator.Evaluate(Ease.OutBack, t) > 1.0001f)
+            {
+                overshot = true;
+                break;
+            }
+        }
+        Assert.True(overshot, "OutBack should exceed 1 in (0,1)");
+    }
+
+    [Fact]
+    public void OutBounce_StaysWithinUnitRange()
+    {
+        for (int i = 0; i <= 100; i++)
+        {
+            float t = i / 100f;
+            float v = EaseEvaluator.Evaluate(Ease.OutBounce, t);
+            Assert.InRange(v, -0.0001f, 1.0001f);
+        }
+    }
 }
