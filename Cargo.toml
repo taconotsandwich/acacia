@@ -168,3 +168,12 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.acacia-animation]
 opt-level = 3
+
+# Release: tuned for shipped binaries. ThinLTO + a single codegen unit trade
+# compile time for runtime speed and smaller code; symbols are stripped. We
+# intentionally do NOT set `panic = "abort"` so unwinding-dependent tests and
+# the scripting FFI keep working.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
