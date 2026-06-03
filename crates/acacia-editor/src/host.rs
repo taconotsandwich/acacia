@@ -37,6 +37,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SendCommand",
     "Acacia.Editor.EditorApplication.SendInput",
     "Acacia.Editor.EditorApplication.RenderFrame",
+    "Acacia.Editor.Authoring.Navigation.Bake",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
@@ -632,6 +633,52 @@ impl EditorHost {
         }
     }
 
+    /// Bake a navmesh from triangle geometry supplied by the agent — the
+    /// headless authoring entry point for navigation. Expects flat `vertices`
+    /// (x,y,z triples) and triangle `indices` number lists, plus optional agent
+    /// and voxel parameters; returns the baked mesh's polygon / vertex counts
+    /// and bounds. Requires a runtime backend with navigation support; unlike
+    /// the play routes it needs no active play session.
+    fn bake_navmesh_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let Some(vertices) = f32_list_arg(request, "vertices") else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "Bake requires a 'vertices' list of numbers (flat x, y, z triples).",
+            );
+        };
+        let Some(indices) = u32_list_arg(request, "indices") else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "Bake requires an 'indices' list of non-negative integers (3 per triangle).",
+            );
+        };
+        let params = crate::play::NavBakeParams {
+            cell_size: optional_f32_arg(request, "cellSize"),
+            cell_height: optional_f32_arg(request, "cellHeight"),
+            agent_radius: optional_f32_arg(request, "agentRadius"),
+            agent_height: optional_f32_arg(request, "agentHeight"),
+            agent_step_height: optional_f32_arg(request, "agentStepHeight"),
+            agent_max_slope_degrees: optional_f32_arg(request, "agentMaxSlopeDegrees"),
+            two_sided_surfaces: request
+                .arguments
+                .get("twoSided")
+                .and_then(EditorHostValue::as_bool),
+        };
+        let Some(backend) = self.play_backend.as_mut() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No play backend is installed.",
+            );
+        };
+        match backend.bake_navmesh(&vertices, &indices, &params) {
+            Ok(report) => EditorHostResponse::success(Some(nav_bake_report_value(&report))),
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Navmesh bake failed: {err}"),
+            ),
+        }
+    }
+
     /// Install the built-in component manifest. Applies it to the current
     /// service immediately and retains it so it survives a project open/create
     /// (both of which replace the service with a freshly opened one).
@@ -759,6 +806,7 @@ impl EditorHost {
             "Acacia.Editor.EditorApplication.SendCommand" => self.send_command_to_backend(&request),
             "Acacia.Editor.EditorApplication.SendInput" => self.send_input_to_backend(&request),
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
+            "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
             | "Acacia.Editor.Scene.SceneDocument.Save" => {
@@ -4103,6 +4151,44 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "object: { path, width, height, nonBlank, meanLuma }",
             vec!["Errors when no runtime backend is installed or no GPU adapter is available."],
         ),
+        "Acacia.Editor.Authoring.Navigation.Bake" => route_descriptor(
+            route,
+            "query",
+            "Bake a navmesh from triangle geometry and return the resulting mesh's polygon/vertex counts and bounds. A CPU bake that needs no active play session; requires a runtime backend with navigation support.",
+            vec![
+                route_arg(
+                    "vertices",
+                    "list<f64>",
+                    true,
+                    "Flat vertex positions as x, y, z triples (length divisible by 3).",
+                ),
+                route_arg(
+                    "indices",
+                    "list<u64>",
+                    true,
+                    "Triangle indices into vertices (3 per triangle).",
+                ),
+                route_arg("cellSize", "f64", false, "Horizontal voxel size (default 0.3)."),
+                route_arg("cellHeight", "f64", false, "Vertical voxel size (default 0.2)."),
+                route_arg("agentRadius", "f64", false, "Agent radius (default 0.5)."),
+                route_arg("agentHeight", "f64", false, "Agent height (default 2.0)."),
+                route_arg("agentStepHeight", "f64", false, "Max step height (default 0.4)."),
+                route_arg(
+                    "agentMaxSlopeDegrees",
+                    "f64",
+                    false,
+                    "Max walkable slope in degrees (default 45).",
+                ),
+                route_arg(
+                    "twoSided",
+                    "bool",
+                    false,
+                    "Treat both face windings as walkable (default false; set when input winding is inconsistent).",
+                ),
+            ],
+            "object: { polygonCount, vertexCount, boundsMin, boundsMax }",
+            vec!["Errors on malformed geometry (lengths not multiples of 3, out-of-range index) or when no navigation-capable runtime backend is installed."],
+        ),
         "Acacia.Editor.EditorApplication.SaveCurrentScene"
         | "Acacia.Editor.EditorApplication.SaveAll"
         | "Acacia.Editor.Scene.SceneDocument.Save" => route_descriptor(
@@ -5105,6 +5191,56 @@ fn render_frame_value(frame: &crate::play::RenderedFrame) -> EditorHostValue {
         ("nonBlank", frame.non_blank.into()),
         ("meanLuma", EditorHostValue::F64(frame.mean_luma as f64)),
     ])
+}
+
+/// Parse a flat list of numbers (ints or floats) into `f32`s. Returns `None`
+/// if the argument is absent, not a list, or contains a non-numeric element.
+fn f32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<f32>> {
+    match request.arguments.get(name) {
+        Some(EditorHostValue::List(items)) => {
+            items.iter().map(|v| v.as_f64().map(|n| n as f32)).collect()
+        }
+        _ => None,
+    }
+}
+
+/// Parse a flat list of non-negative integers into `u32`s. Returns `None` if
+/// the argument is absent, not a list, or contains a non-`u32` element.
+fn u32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<u32>> {
+    match request.arguments.get(name) {
+        Some(EditorHostValue::List(items)) => items
+            .iter()
+            .map(|v| v.as_u64().and_then(|n| u32::try_from(n).ok()))
+            .collect(),
+        _ => None,
+    }
+}
+
+/// Read an optional numeric argument as `f32`.
+fn optional_f32_arg(request: &EditorHostRequest, name: &str) -> Option<f32> {
+    request
+        .arguments
+        .get(name)
+        .and_then(EditorHostValue::as_f64)
+        .map(|n| n as f32)
+}
+
+fn nav_bake_report_value(report: &crate::play::NavBakeReport) -> EditorHostValue {
+    object([
+        ("polygonCount", (report.polygon_count as u64).into()),
+        ("vertexCount", (report.vertex_count as u64).into()),
+        ("boundsMin", float3_value(report.bounds_min)),
+        ("boundsMax", float3_value(report.bounds_max)),
+    ])
+}
+
+fn float3_value(values: [f32; 3]) -> EditorHostValue {
+    EditorHostValue::List(
+        values
+            .iter()
+            .map(|&v| EditorHostValue::F64(v as f64))
+            .collect(),
+    )
 }
 
 fn response_json(response: EditorHostResponse) -> String {

@@ -39,7 +39,8 @@ use acacia_ecs::{
     DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, ScriptTypeId, ScriptTypeMap,
 };
 use acacia_editor::play::{
-    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult, RenderedFrame,
+    NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
+    PlayStepResult, RenderedFrame,
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
 use acacia_input::InputResource;
@@ -493,6 +494,84 @@ impl PlayModeBackend for RuntimePlayBackend {
             height,
             non_blank,
             mean_luma,
+        })
+    }
+
+    fn bake_navmesh(
+        &mut self,
+        vertices: &[f32],
+        indices: &[u32],
+        params: &NavBakeParams,
+    ) -> Result<NavBakeReport, PlayError> {
+        use acacia_navigation::agent_type::AgentType;
+        use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
+        use glam::Vec3;
+
+        if vertices.is_empty() || indices.is_empty() {
+            return Err(PlayError::backend(
+                "navmesh bake requires non-empty vertices and indices",
+            ));
+        }
+        if vertices.len() % 3 != 0 {
+            return Err(PlayError::backend(
+                "navmesh bake 'vertices' length must be a multiple of 3 (flat x,y,z triples)",
+            ));
+        }
+        if indices.len() % 3 != 0 {
+            return Err(PlayError::backend(
+                "navmesh bake 'indices' length must be a multiple of 3 (triangles)",
+            ));
+        }
+        let positions: Vec<Vec3> = vertices
+            .chunks_exact(3)
+            .map(|c| Vec3::new(c[0], c[1], c[2]))
+            .collect();
+        let vertex_count = positions.len() as u32;
+        if let Some(bad) = indices.iter().copied().find(|&i| i >= vertex_count) {
+            return Err(PlayError::backend(format!(
+                "navmesh bake index {bad} is out of range for {vertex_count} vertices"
+            )));
+        }
+
+        let agent = AgentType {
+            radius: params.agent_radius.unwrap_or(AgentType::default().radius),
+            height: params.agent_height.unwrap_or(AgentType::default().height),
+            step_height: params
+                .agent_step_height
+                .unwrap_or(AgentType::default().step_height),
+            max_slope: params
+                .agent_max_slope_degrees
+                .map(f32::to_radians)
+                .unwrap_or(AgentType::default().max_slope),
+            ..AgentType::default()
+        };
+        let mut settings = NavMeshBakeSettings::default();
+        if let Some(cell_size) = params.cell_size {
+            settings.cell_size = cell_size;
+        }
+        if let Some(cell_height) = params.cell_height {
+            settings.cell_height = cell_height;
+        }
+        if let Some(two_sided) = params.two_sided_surfaces {
+            settings.two_sided_surfaces = two_sided;
+        }
+
+        let mut builder = NavMeshBuilder::new();
+        builder.add_surface(BakeSurface {
+            vertices: positions,
+            indices: indices.to_vec(),
+            area_override: None,
+        });
+        let navmesh = builder
+            .bake(&agent, &settings)
+            .map_err(|err| PlayError::backend(format!("navmesh bake failed: {err}")))?;
+
+        let (min, max) = navmesh.bounds();
+        Ok(NavBakeReport {
+            polygon_count: navmesh.polygons().len(),
+            vertex_count: navmesh.vertices().len(),
+            bounds_min: [min.x, min.y, min.z],
+            bounds_max: [max.x, max.y, max.z],
         })
     }
 

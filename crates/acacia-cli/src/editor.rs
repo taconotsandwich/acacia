@@ -469,4 +469,49 @@ mod tests {
             );
         }
     }
+
+    /// End-to-end proof of the navigation authoring route (Workstream E): the
+    /// CLI's runtime backend bakes a navmesh from agent-supplied geometry and
+    /// returns usable mesh stats over the JSON-RPC wire, with no GPU, no play
+    /// session, and no CoreCLR.
+    #[test]
+    fn agent_session_bakes_navmesh_from_geometry() {
+        let mut host = EditorHost::new();
+        host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
+
+        // A 20x20 ground quad on the Y=0 plane (two triangles), wound so the
+        // face normals point up (+Y) and the surface is walkable.
+        let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[-10.0,0.0,-10.0,10.0,0.0,-10.0,10.0,0.0,10.0,-10.0,0.0,10.0],"indices":[0,2,1,0,3,2]}}"#;
+        let responses = run_lines(&mut host, &[request]);
+
+        assert!(responses[0]["error"].is_null(), "bake error: {}", responses[0]);
+        let value = &responses[0]["value"];
+        let polygons = value["polygonCount"].as_u64().expect("polygonCount present");
+        assert!(polygons >= 1, "expected at least one navmesh polygon; got {value}");
+        assert!(
+            value["vertexCount"].as_u64().expect("vertexCount present") >= 3,
+            "expected baked vertices; got {value}"
+        );
+        assert_eq!(
+            value["boundsMin"].as_array().expect("boundsMin").len(),
+            3,
+            "boundsMin should be a 3-vector"
+        );
+    }
+
+    /// Malformed geometry is rejected with a clear error rather than panicking.
+    #[test]
+    fn navmesh_bake_rejects_malformed_geometry() {
+        let mut host = EditorHost::new();
+        host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
+
+        // 'vertices' length not a multiple of 3.
+        let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[0.0,0.0],"indices":[0,1,2]}}"#;
+        let responses = run_lines(&mut host, &[request]);
+        assert!(
+            !responses[0]["error"].is_null(),
+            "expected an error for malformed vertices; got {}",
+            responses[0]
+        );
+    }
 }

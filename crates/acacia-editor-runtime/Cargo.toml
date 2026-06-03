@@ -19,6 +19,7 @@ acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-navigation = { path = "../acacia-navigation" }
 acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-render = { path = "../acacia-render" }
