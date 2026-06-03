@@ -1537,8 +1537,30 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         if ctx.headless { " (headless)" } else { "" }
     );
 
-    let output_dir = ctx.build_dir.join("runtime");
-    std::fs::create_dir_all(&output_dir)?;
+    let is_host = ctx.target == TargetPlatform::detect_host();
+    let profile_dir = if ctx.profile.cargo_profile() == "dev" {
+        "debug"
+    } else {
+        ctx.profile.cargo_profile()
+    };
+
+    // For a host-platform build, reuse the engine workspace's own target
+    // directory and omit `--target`: the ~400-crate runtime dependency closure
+    // is then shared with ordinary `cargo build` artifacts instead of being
+    // cold-compiled into a private per-project directory (and forked from the
+    // host-default layout by an explicit `--target <host triple>`). Cross
+    // compiles keep an explicit `--target` and an isolated per-project target
+    // dir.
+    let (target_dir, artifact_dir) = if is_host {
+        let ws_target = workspace_root().join("target");
+        let artifact = ws_target.join(profile_dir);
+        (ws_target, artifact)
+    } else {
+        let out = ctx.build_dir.join("runtime");
+        let artifact = out.join(target_triple).join(profile_dir);
+        (out, artifact)
+    };
+    std::fs::create_dir_all(&target_dir)?;
 
     let mut command = std::process::Command::new("cargo");
     command
@@ -1547,13 +1569,15 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         .arg(workspace_root().join("Cargo.toml"))
         .arg("-p")
         .arg("acacia-runtime")
-        .args(runtime_cargo_target_args(ctx.target))
-        .arg("--target")
-        .arg(target_triple)
+        .args(runtime_cargo_target_args(ctx.target));
+    if !is_host {
+        command.arg("--target").arg(target_triple);
+    }
+    command
         .arg("--profile")
         .arg(ctx.profile.cargo_profile())
         .arg("--target-dir")
-        .arg(&output_dir);
+        .arg(&target_dir);
     // W7: propagate the workspace-level `server` feature through to the
     // cargo invocation when `--headless` was passed on the CLI. The
     // feature gate cascades from `acacia-runtime/server` to
@@ -1589,13 +1613,6 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
             stderr.trim()
         )));
     }
-
-    let profile_dir = if ctx.profile.cargo_profile() == "dev" {
-        "debug"
-    } else {
-        ctx.profile.cargo_profile()
-    };
-    let artifact_dir = output_dir.join(target_triple).join(profile_dir);
 
     eprintln!("  runtime compiled to {}", artifact_dir.display());
     Ok(artifact_dir)
@@ -1813,22 +1830,33 @@ fn android_prebuilt_bin_dir(ndk: &Path) -> Option<PathBuf> {
 }
 
 fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, CliError> {
+    let binary_name = match target {
+        TargetPlatform::Windows => "acacia-runtime.exe",
+        TargetPlatform::Linux | TargetPlatform::MacOS => "acacia-runtime",
+        TargetPlatform::Android => "libacacia_runtime.so",
+        TargetPlatform::Ios => "libacacia_runtime.a",
+    };
+
+    // Fast path: cargo places the top-level binary directly in the artifact
+    // directory. Checking it avoids walking the whole target tree, which for a
+    // host build is now the shared workspace `target/` (tens of thousands of
+    // files under deps/ and incremental/).
+    let direct = runtime_dir.join(binary_name);
+    if direct.is_file() {
+        return Ok(direct);
+    }
+
     let files = walk_files(runtime_dir)?;
     let mut candidates: Vec<PathBuf> = files
         .into_iter()
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .map(|name| match target {
-                    TargetPlatform::Windows => name == "acacia-runtime.exe",
-                    TargetPlatform::Linux | TargetPlatform::MacOS => name == "acacia-runtime",
-                    TargetPlatform::Android => name == "libacacia_runtime.so",
-                    TargetPlatform::Ios => name == "libacacia_runtime.a",
-                })
+                .map(|name| name == binary_name)
                 .unwrap_or(false)
         })
         .collect();
-    // Prefer top-level cargo target outputs over `deps/<hash>.wasm` copies.
+    // Prefer top-level cargo target outputs over `deps/<hash>` copies.
     candidates.sort_by_key(|p| {
         let depth = p.components().count();
         (depth, p.clone())
