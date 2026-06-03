@@ -832,10 +832,32 @@ namespace Acacia.SourceGenerator
                 }
             }
 
-            // AcaciaData subclass
+            // World reference: a live Node. Serialized as the node's NodeId Guid and
+            // eager-resolved through World.TryGetNode on read.
+            if (IsNodeType(typeSymbol))
+            {
+                return new SerializableFieldInfo(fieldName, codeTypeName, "nodeRef", useAccessor: useAccessor);
+            }
+
+            // World reference: a component on a node. Serialized as the OWNING node's
+            // NodeId Guid and resolved via World.TryGetNode + node.TryGet<T> on read.
+            if (typeSymbol is INamedTypeSymbol componentType && InheritsFrom(componentType, "Component"))
+            {
+                return new SerializableFieldInfo(fieldName, codeTypeName, "componentRef", useAccessor: useAccessor);
+            }
+
+            // AcaciaData subclass. Kept as a distinct category so the existing data-asset
+            // handling (and its tests) is unchanged; serialized as the AssetId Guid.
             if (typeSymbol is INamedTypeSymbol namedType3 && InheritsFrom(namedType3, "AcaciaData"))
             {
                 return new SerializableFieldInfo(fieldName, codeTypeName, "data", useAccessor: useAccessor);
+            }
+
+            // Library reference: any other bare Asset subclass (NodeAsset, etc.).
+            // Serialized as the AssetId Guid and resolved via Assets.TryGetLoaded on read.
+            if (typeSymbol is INamedTypeSymbol assetType && InheritsFrom(assetType, "Asset"))
+            {
+                return new SerializableFieldInfo(fieldName, codeTypeName, "assetRefBare", useAccessor: useAccessor);
             }
 
             // [Serializable] class/struct
@@ -961,6 +983,16 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
+        /// <summary>
+        /// True when the type is the engine's <c>Acacia.Engine.Node</c> world-reference type.
+        /// </summary>
+        private static bool IsNodeType(ITypeSymbol typeSymbol)
+        {
+            return typeSymbol is INamedTypeSymbol named &&
+                named.Name == "Node" &&
+                named.ContainingNamespace?.ToDisplayString() == "Acacia.Engine";
+        }
+
         private static bool IsFixedSyncField(IFieldSymbol field)
         {
             if (TryGetAssetRefType(field.Type, out _, out _))
@@ -1021,6 +1053,40 @@ namespace Acacia.SourceGenerator
                 return true;
 
             return false;
+        }
+
+        /// <summary>
+        /// True when a top-level script field type is representable by the generated
+        /// opaque AOT serializer and therefore must NOT raise ACACIA002. This is broader
+        /// than <see cref="IsSupportedDynamicField"/> (which gates the native ECS dynamic
+        /// manifest): it also accepts the reference categories that serialize a Guid as an
+        /// opaque UTF8 string and eager-resolve on read — Node/component world references
+        /// and bare Asset library references — none of which emit a native field manifest.
+        /// </summary>
+        private static bool IsSerializerSupportedField(SerializableFieldInfo field)
+        {
+            if (IsReferenceCategory(field.Category))
+                return true;
+
+            return IsSupportedDynamicField(field);
+        }
+
+        /// <summary>
+        /// The opaque reference categories: a Guid serialized as a UTF8 string that is
+        /// eager-resolved to a live object on read. These persist via the saved-node TOML
+        /// and survive hot-reload without any native type tag.
+        /// </summary>
+        private static bool IsReferenceCategory(string? category)
+        {
+            switch (category)
+            {
+                case "nodeRef":
+                case "componentRef":
+                case "assetRefBare":
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static bool IsSupportedDynamicScalarCategory(string? category)
@@ -1222,7 +1288,7 @@ namespace Acacia.SourceGenerator
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 SerializableFieldInfo? info = ClassifySerializableField(field.Name, codeTypeName, fullTypeName, field.Type);
 
-                if (info == null || !IsSupportedDynamicField(info))
+                if (info == null || !IsSerializerSupportedField(info))
                 {
                     violations.Add(new SyncFieldViolationEntry(field.Name, fullTypeName));
                 }
@@ -2723,6 +2789,12 @@ namespace Acacia.SourceGenerator
                     return "{\"AssetRef\":\"AcaciaData\"}";
                 case "assetRef":
                     return "{\"AssetRef\":" + JsonString(field.AssetTypeDisplayName ?? field.AssetTypeName ?? "Asset") + "}";
+                case "assetRefBare":
+                    return "{\"AssetRef\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
+                case "nodeRef":
+                    return "\"NodeRef\"";
+                case "componentRef":
+                    return "{\"ComponentRef\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
                 default:
                     return "\"String\"";
             }
@@ -2774,6 +2846,12 @@ namespace Acacia.SourceGenerator
                     return "{\"kind\":\"assetRef\",\"assetType\":null}";
                 case "assetRef":
                     return "{\"kind\":\"assetRef\",\"assetType\":null}";
+                case "assetRefBare":
+                    return "{\"kind\":\"assetRef\",\"assetType\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
+                case "nodeRef":
+                    return "{\"kind\":\"nodeRef\"}";
+                case "componentRef":
+                    return "{\"kind\":\"componentRef\",\"componentType\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
                 default:
                     return "{\"kind\":\"string\"}";
             }
@@ -3455,7 +3533,8 @@ namespace Acacia.SourceGenerator
 
         private static bool IsComplexCategory(string category)
         {
-            return category == "array" || category == "list" || category == "dictionary" || category == "data" || category == "serializable";
+            return category == "array" || category == "list" || category == "dictionary" || category == "data" || category == "serializable"
+                || category == "nodeRef" || category == "componentRef" || category == "assetRefBare";
         }
 
         private static string GetWriteExpression(string varName, SerializableFieldInfo f)
@@ -3729,6 +3808,15 @@ namespace Acacia.SourceGenerator
                 case "serializable":
                     EmitSerializableFieldWriteCode(sb, indent, varName, f);
                     break;
+                case "assetRefBare":
+                    EmitAssetRefBareWriteCode(sb, indent, varName, f);
+                    break;
+                case "nodeRef":
+                    EmitNodeRefWriteCode(sb, indent, varName, f);
+                    break;
+                case "componentRef":
+                    EmitComponentRefWriteCode(sb, indent, varName, f);
+                    break;
             }
         }
 
@@ -3813,6 +3901,15 @@ namespace Acacia.SourceGenerator
                 case "serializable":
                     EmitSerializableFieldReadCode(sb, indent, f);
                     break;
+                case "assetRefBare":
+                    EmitAssetRefBareReadCode(sb, indent, f);
+                    break;
+                case "nodeRef":
+                    EmitNodeRefReadCode(sb, indent, f);
+                    break;
+                case "componentRef":
+                    EmitComponentRefReadCode(sb, indent, f);
+                    break;
             }
         }
 
@@ -3882,6 +3979,101 @@ namespace Acacia.SourceGenerator
             sb.AppendLine($"{indent}    var __assetRef = Acacia.Engine.AssetRef<{f.TypeName}>.From(Acacia.Engine.AssetId.Parse(__aid));");
             sb.AppendLine($"{indent}    Acacia.Engine.Assets.TryGetLoaded(__assetRef, out {f.TypeName}? __asset);");
             sb.AppendLine(GetSetFieldStatement(indent + "    ", "obj", f, "__asset"));
+            sb.AppendLine($"{indent}}}");
+        }
+
+        // ---- Reference field emitters (opaque Guid-as-string, eager-resolved on read) ----
+
+        /// <summary>
+        /// Library reference: a bare Asset subclass. Writes the AssetId Guid as a
+        /// length-prefixed UTF8 string (empty when unassigned). Mirrors the AcaciaData
+        /// "data" path but for any Asset subtype.
+        /// </summary>
+        private static void EmitAssetRefBareWriteCode(StringBuilder sb, string indent, string varName, SerializableFieldInfo f)
+        {
+            sb.AppendLine($"{indent}WriteField(writer, \"{f.Name}\", tw => {{");
+            sb.AppendLine($"{indent}    var __a = {GetFieldValueExpression(varName, f)} as global::Acacia.Engine.Asset;");
+            sb.AppendLine($"{indent}    var __id = __a?.Id.ToString() ?? \"\";");
+            sb.AppendLine($"{indent}    var __bytes = Encoding.UTF8.GetBytes(__id);");
+            sb.AppendLine($"{indent}    tw.Write(__bytes.Length);");
+            sb.AppendLine($"{indent}    tw.Write(__bytes);");
+            sb.AppendLine($"{indent}}});");
+        }
+
+        private static void EmitAssetRefBareReadCode(StringBuilder sb, string indent, SerializableFieldInfo f)
+        {
+            sb.AppendLine($"{indent}int __blen = r.ReadInt32();");
+            sb.AppendLine($"{indent}if (__blen <= 0) {{");
+            sb.AppendLine(GetSetFieldStatement(indent + "    ", "obj", f, "null"));
+            sb.AppendLine($"{indent}}}");
+            sb.AppendLine($"{indent}else {{");
+            sb.AppendLine($"{indent}    string __aid = Encoding.UTF8.GetString(r.ReadBytes(__blen));");
+            sb.AppendLine($"{indent}    var __assetRef = global::Acacia.Engine.AssetRef<{f.TypeName}>.From(global::Acacia.Engine.AssetId.Parse(__aid));");
+            sb.AppendLine($"{indent}    global::Acacia.Engine.Assets.TryGetLoaded(__assetRef, out {f.TypeName}? __asset);");
+            sb.AppendLine(GetSetFieldStatement(indent + "    ", "obj", f, "__asset"));
+            sb.AppendLine($"{indent}}}");
+        }
+
+        /// <summary>
+        /// World reference: a live Node. Writes the node's NodeId Guid as a length-prefixed
+        /// UTF8 string (empty when null or not alive). On read, eager-resolves via
+        /// World.TryGetNode (or default(Node) when missing/dangling).
+        /// </summary>
+        private static void EmitNodeRefWriteCode(StringBuilder sb, string indent, string varName, SerializableFieldInfo f)
+        {
+            sb.AppendLine($"{indent}WriteField(writer, \"{f.Name}\", tw => {{");
+            sb.AppendLine($"{indent}    var __n = {GetFieldValueExpression(varName, f)};");
+            sb.AppendLine($"{indent}    var __id = (__n != null && __n.IsAlive) ? __n.Id.Value.ToString() : \"\";");
+            sb.AppendLine($"{indent}    var __bytes = Encoding.UTF8.GetBytes(__id);");
+            sb.AppendLine($"{indent}    tw.Write(__bytes.Length);");
+            sb.AppendLine($"{indent}    tw.Write(__bytes);");
+            sb.AppendLine($"{indent}}});");
+        }
+
+        private static void EmitNodeRefReadCode(StringBuilder sb, string indent, SerializableFieldInfo f)
+        {
+            sb.AppendLine($"{indent}int __blen = r.ReadInt32();");
+            sb.AppendLine($"{indent}if (__blen <= 0) {{");
+            sb.AppendLine(GetSetFieldStatement(indent + "    ", "obj", f, "default"));
+            sb.AppendLine($"{indent}}}");
+            sb.AppendLine($"{indent}else {{");
+            sb.AppendLine($"{indent}    string __nid = Encoding.UTF8.GetString(r.ReadBytes(__blen));");
+            sb.AppendLine($"{indent}    global::Acacia.Engine.Node? __node = null;");
+            sb.AppendLine($"{indent}    if (System.Guid.TryParse(__nid, out var __g))");
+            sb.AppendLine($"{indent}        global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g), out __node);");
+            sb.AppendLine(GetSetFieldStatement(indent + "    ", "obj", f, "__node"));
+            sb.AppendLine($"{indent}}}");
+        }
+
+        /// <summary>
+        /// World reference: a component on a node. Writes the OWNING node's NodeId Guid as a
+        /// length-prefixed UTF8 string (empty when null or not alive). On read, resolves the
+        /// node via World.TryGetNode then node.TryGet&lt;T&gt; (or null when missing/dangling).
+        /// </summary>
+        private static void EmitComponentRefWriteCode(StringBuilder sb, string indent, string varName, SerializableFieldInfo f)
+        {
+            sb.AppendLine($"{indent}WriteField(writer, \"{f.Name}\", tw => {{");
+            sb.AppendLine($"{indent}    var __c = {GetFieldValueExpression(varName, f)};");
+            sb.AppendLine($"{indent}    var __id = (__c != null && __c.IsAlive) ? __c.Node.Id.Value.ToString() : \"\";");
+            sb.AppendLine($"{indent}    var __bytes = Encoding.UTF8.GetBytes(__id);");
+            sb.AppendLine($"{indent}    tw.Write(__bytes.Length);");
+            sb.AppendLine($"{indent}    tw.Write(__bytes);");
+            sb.AppendLine($"{indent}}});");
+        }
+
+        private static void EmitComponentRefReadCode(StringBuilder sb, string indent, SerializableFieldInfo f)
+        {
+            sb.AppendLine($"{indent}int __blen = r.ReadInt32();");
+            sb.AppendLine($"{indent}if (__blen <= 0) {{");
+            sb.AppendLine(GetSetFieldStatement(indent + "    ", "obj", f, "null"));
+            sb.AppendLine($"{indent}}}");
+            sb.AppendLine($"{indent}else {{");
+            sb.AppendLine($"{indent}    string __nid = Encoding.UTF8.GetString(r.ReadBytes(__blen));");
+            sb.AppendLine($"{indent}    {f.TypeName}? __comp = null;");
+            sb.AppendLine($"{indent}    if (System.Guid.TryParse(__nid, out var __g) &&");
+            sb.AppendLine($"{indent}        global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g), out var __node) && __node != null)");
+            sb.AppendLine($"{indent}        __node.TryGet<{f.TypeName}>(out __comp);");
+            sb.AppendLine(GetSetFieldStatement(indent + "    ", "obj", f, "__comp"));
             sb.AppendLine($"{indent}}}");
         }
     }

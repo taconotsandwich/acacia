@@ -55,10 +55,8 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// engine's main camera (<see cref="Camera3D.Main"/> -- the highest-priority enabled
     /// base camera). Set this to drive a specific camera instead, e.g. a split-screen
     /// viewport camera or a render-to-texture camera, so a scene can run more than one
-    /// brain at once. Assigned at runtime: a cross-entity managed reference is not ECS
-    /// serialized.
+    /// brain at once.
     /// </summary>
-    [System.NonSerialized]
     public Camera3D? TargetCamera;
 
     private readonly CameraBlend _blend = new();
