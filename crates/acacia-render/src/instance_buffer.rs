@@ -185,6 +185,29 @@ impl InstanceBuffer {
         }
         Some(handle)
     }
+
+    /// Rewrite the `material_id` of any instance whose `entity_index` is present
+    /// in `slots`, replacing it with the GPU-driven bindless material slot.
+    ///
+    /// The generic packing path stores a content-hash discriminator in
+    /// `material_id` (see `instance_data_for_command` / `hash_material_id`), but
+    /// the GPU-driven *bindless* unlit fragment indexes the dense
+    /// `material_params` / bindless-texture arrays by this field. Those two
+    /// meanings only need to agree for draws routed through the GPU-driven path,
+    /// so the camera collect calls this after rebuilding the buffer to reconcile
+    /// the eligible entities (everything else keeps its hash and stays on the
+    /// legacy pipeline). A no-op when `slots` is empty.
+    pub fn remap_material_ids(&mut self, slots: &std::collections::HashMap<u32, u32>) {
+        if slots.is_empty() {
+            return;
+        }
+        for instance in &mut self.data {
+            if let Some(&slot) = slots.get(&instance.entity_index) {
+                instance.material_id = slot;
+            }
+        }
+        self.dirty = true;
+    }
 }
 
 impl Default for InstanceBuffer {

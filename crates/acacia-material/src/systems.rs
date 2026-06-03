@@ -1445,6 +1445,13 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     draw_lists.sort();
     if let Some(instances) = instance_buffer.as_mut() {
         draw_lists.rebuild_instance_buffer(instances);
+        // Reconcile the hash `material_id` packed by `rebuild_instance_buffer`
+        // with the dense bindless slots the GPU-driven unlit fragment indexes,
+        // for the draws routed through that path this frame (no-op otherwise).
+        if let Some(slots) = world.get_resource::<crate::gpu_driven_unlit::BindlessInstanceSlots>()
+        {
+            instances.remap_material_ids(&slots.0);
+        }
         let _ = instances.upload(&gpu, &mut buffers);
     }
     if let Some(indirect) = indirect_draws.as_mut() {
