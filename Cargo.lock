@@ -369,8 +369,10 @@ dependencies = [
  "acacia-physics",
  "acacia-render",
  "rfd",
+ "serde",
  "slint",
  "slint-build",
+ "toml 0.8.23",
 ]
 
 [[package]]
