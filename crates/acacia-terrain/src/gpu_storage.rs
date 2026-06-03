@@ -813,7 +813,8 @@ mod tests {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: None,
             force_fallback_adapter: false,
-        }))?;
+        }))
+        .ok()?;
         if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
             return None;
         }
@@ -824,7 +825,6 @@ mod tests {
                 required_limits: wgpu::Limits::default(),
                 ..Default::default()
             },
-            None,
         ))
         .ok()?;
         Some((device, queue))
@@ -1056,7 +1056,8 @@ mod tests {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: None,
             force_fallback_adapter: false,
-        }))?;
+        }))
+        .ok()?;
         if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
             return None;
         }
@@ -1067,7 +1068,6 @@ mod tests {
                 required_limits: wgpu::Limits::default(),
                 ..Default::default()
             },
-            None,
         ))
         .ok()?;
         Some(device)
