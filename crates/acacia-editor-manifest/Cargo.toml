@@ -1,0 +1,16 @@
+[package]
+name = "acacia-editor-manifest"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-animation = { path = "../acacia-animation" }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app" }
+acacia-audio = { path = "../acacia-audio" }
+acacia-navigation = { path = "../acacia-navigation" }
+acacia-node = { path = "../acacia-node" }
+acacia-physics = { path = "../acacia-physics" }
+acacia-render = { path = "../acacia-render" }
+acacia-terrain = { path = "../acacia-terrain" }
+acacia-vfx = { path = "../acacia-vfx" }
