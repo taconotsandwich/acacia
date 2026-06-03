@@ -37,7 +37,7 @@ public sealed class AnimationOverrideBinder : ITrackBinder<float>
     private static void Apply(EntityRef entity, float value, string parameterName)
     {
         if (entity.Inner.Bits == 0) return;
-        var animator = new Node(entity.Inner).Get<Animator>();
+        var animator = new Node(entity.Inner).Get<Animator3D>();
         if (animator is null) return;
         animator.SetFloatByName(parameterName, value);
     }
@@ -54,7 +54,7 @@ public sealed class AnimationOverrideBinder : ITrackBinder<float>
             return;
         }
 
-        var animator = new Node(entity.Inner).Get<Animator>();
+        var animator = new Node(entity.Inner).Get<Animator3D>();
         if (animator is null)
         {
             overrideClip.Snapshot = null;
@@ -85,7 +85,7 @@ public sealed class AnimationOverrideBinder : ITrackBinder<float>
             return;
         }
 
-        var animator = new Node(entity.Inner).Get<Animator>();
+        var animator = new Node(entity.Inner).Get<Animator3D>();
         if (animator is null)
         {
             overrideClip.Snapshot = null;

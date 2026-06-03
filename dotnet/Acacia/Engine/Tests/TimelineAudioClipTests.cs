@@ -6,7 +6,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// Tests for <see cref="TimelineAudioClip"/> and its companion binder. The binder itself
-/// calls into <see cref="AudioComponent"/> which requires live FFI, so this suite focuses on
+/// calls into <see cref="AudioSource3D"/> which requires live FFI, so this suite focuses on
 /// the clip's construction shape and the early-out branches in the binder that can be
 /// exercised with default <see cref="EntityRef"/>s.
 /// </summary>

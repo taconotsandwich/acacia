@@ -2,7 +2,7 @@ namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// Built-in binder for <see cref="TimelineAudioClip"/>. On clip enter, resolves the audio asset
-/// through <see cref="Assets.TryGetLoaded{T}"/>, calls <see cref="AudioComponent.SetSound"/>,
+/// through <see cref="Assets.TryGetLoaded{T}"/>, calls <see cref="AudioSource3D.SetSound"/>,
 /// and starts playback. On clip exit, stops all voices on the component, optionally with the
 /// clip's configured fade-out.
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class AudioTrackBinder : ITrackBinder
 
         if (!Assets.TryGetLoaded(audioClip.Sound, out var asset) || asset is null) return;
 
-        var component = new Node(entity.Inner).Get<AudioComponent>();
+        var component = new Node(entity.Inner).Get<AudioSource3D>();
         if (component is null) return;
 
         component.SetSound(asset);
@@ -49,7 +49,7 @@ public sealed class AudioTrackBinder : ITrackBinder
         if (entity.Inner.Bits == 0) return;
         if (clip is not TimelineAudioClip audioClip) return;
 
-        var component = new Node(entity.Inner).Get<AudioComponent>();
+        var component = new Node(entity.Inner).Get<AudioSource3D>();
         if (component is null) return;
 
         component.StopAll(audioClip.FadeOutSeconds);

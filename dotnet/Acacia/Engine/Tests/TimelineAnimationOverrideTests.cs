@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// Tests for <see cref="TimelineAnimationOverrideClip"/> and the snapshot/restore lifecycle of
-/// <see cref="AnimationOverrideBinder"/>. Live <see cref="Animator"/> dispatch requires FFI
+/// <see cref="AnimationOverrideBinder"/>. Live <see cref="Animator3D"/> dispatch requires FFI
 /// and lives in the engine integration suite; these tests focus on the binder's bookkeeping
 /// (snapshot field is filled on enter, cleared on exit, survives back-to-back clips) which is
 /// observable without an entity.
