@@ -1447,6 +1447,81 @@ impl EditorService {
         }
     }
 
+    pub fn revert_instance_property(
+        &mut self,
+        entity: &str,
+        component: &str,
+        field: &str,
+    ) -> EditorCommandResult {
+        match self.state.revert_instance_property(entity, component, field) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Reverted {component}.{field}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Revert blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
+    pub fn revert_all_instance_overrides(&mut self, entity: &str) -> EditorCommandResult {
+        match self.state.revert_all_instance_overrides(entity) {
+            Ok(()) => EditorCommandResult::succeeded(
+                "Reverted all overrides.",
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Revert all blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
+    pub fn instantiate_prefab(
+        &mut self,
+        prefab_path: &str,
+        parent_id: Option<String>,
+    ) -> Result<String, EditorCommandResult> {
+        match self.state.instantiate_prefab(prefab_path, parent_id) {
+            Ok(id) => Ok(id),
+            Err(err) => {
+                let message = format!("Instantiate prefab blocked: {err}");
+                self.state.report_error(&message, "scene");
+                Err(EditorCommandResult::failed(
+                    message,
+                    "scene",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console],
+                ))
+            }
+        }
+    }
+
     pub fn set_selected_node_script_field(
         &mut self,
         script: &str,

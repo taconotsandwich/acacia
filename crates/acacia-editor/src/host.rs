@@ -104,6 +104,9 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Inspection.Inspector.GetValue",
     "Acacia.Editor.Inspection.Inspector.SetValue",
     "Acacia.Editor.Inspection.Inspector.ResetComponent",
+    "Acacia.Editor.Inspection.Inspector.RevertProperty",
+    "Acacia.Editor.Inspection.Inspector.RevertAll",
+    "Acacia.Editor.Scene.Prefab.Instantiate",
     "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
     "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
     "Acacia.Editor.Scene.SceneInspector.SetComponentField",
@@ -997,6 +1000,13 @@ impl EditorHost {
             "Acacia.Editor.Inspection.Inspector.ResetComponent" => {
                 self.inspector_reset_component_route(&request)
             }
+            "Acacia.Editor.Inspection.Inspector.RevertProperty" => {
+                self.inspector_revert_property_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.RevertAll" => {
+                self.inspector_revert_all_route(&request)
+            }
+            "Acacia.Editor.Scene.Prefab.Instantiate" => self.prefab_instantiate_route(&request),
             "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => {
                 self.register_inspector_editor_route(&request)
             }
@@ -2236,6 +2246,49 @@ impl EditorHost {
         )
     }
 
+    fn inspector_revert_property_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match self.inspector_component_name_arg(request) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        let path = match property_path_arg(request) {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .revert_instance_property(&entity, &component, &path),
+            None,
+        )
+    }
+
+    fn inspector_revert_all_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        command_response(self.service.revert_all_instance_overrides(&entity), None)
+    }
+
+    fn prefab_instantiate_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let prefab_path = match string_arg(request, "prefabPath") {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        let parent = optional_string_arg(request, "parent");
+        match self.service.instantiate_prefab(&prefab_path, parent) {
+            Ok(id) => EditorHostResponse::success(Some(EditorHostValue::String(id))),
+            Err(result) => command_response(result, None),
+        }
+    }
+
     fn inspector_component_name_arg(
         &self,
         request: &EditorHostRequest,
@@ -2689,11 +2742,42 @@ fn inspector_component_state_value(
                 property_value_for_field(&field.ty, None, field.default_value.as_ref())
             });
             let has_multiple_values = values.iter().any(|value| value != &first);
+            // A property is overridden if any target's effective value differs
+            // from its prefab baseline (only set for prefab-instance members).
+            let is_overridden = targets.iter().any(|target| {
+                let Some(baseline_components) = snapshot.instance_baselines.get(target) else {
+                    return false;
+                };
+                let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == *target) else {
+                    return false;
+                };
+                let Some(table) = node
+                    .components
+                    .get(&descriptor.name)
+                    .and_then(toml::Value::as_table)
+                else {
+                    return false;
+                };
+                let value = property_value_for_field(
+                    &field.ty,
+                    table.get(&field.name),
+                    field.default_value.as_ref(),
+                );
+                let baseline = property_value_for_field(
+                    &field.ty,
+                    baseline_components
+                        .get(&descriptor.name)
+                        .and_then(toml::Value::as_table)
+                        .and_then(|baseline| baseline.get(&field.name)),
+                    field.default_value.as_ref(),
+                );
+                value != baseline
+            });
             object([
                 ("schema", property_schema_value(field)),
                 ("value", first),
                 ("hasMultipleValues", has_multiple_values.into()),
-                ("isOverridden", false.into()),
+                ("isOverridden", is_overridden.into()),
             ])
         })
         .collect();
@@ -4912,6 +4996,48 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 ),
             ],
             "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.RevertProperty" => route_descriptor(
+            route,
+            "command",
+            "Revert one overridden prefab-instance property to the prefab baseline.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id (instance root or descendant)."),
+                route_arg_with_aliases(
+                    "componentType",
+                    &["component"],
+                    "string | object { stableId?: string, displayName?: string }",
+                    true,
+                    "Component descriptor key/name/id/display name.",
+                ),
+                route_arg_with_aliases("path", &["field"], "string", true, "Field name."),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.RevertAll" => route_descriptor(
+            route,
+            "command",
+            "Revert all overrides on the prefab instance owning the entity.",
+            vec![route_arg(
+                "entity",
+                "string EntityId",
+                true,
+                "Entity id (instance root or descendant).",
+            )],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.Prefab.Instantiate" => route_descriptor(
+            route,
+            "command",
+            "Instantiate a prefab as a new scene-node instance.",
+            vec![
+                route_arg("prefabPath", "string", true, "Prefab source path."),
+                route_arg("parent", "string EntityId", false, "Optional parent entity id."),
+            ],
+            "string EntityId",
             Vec::new(),
         ),
         "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => route_descriptor(

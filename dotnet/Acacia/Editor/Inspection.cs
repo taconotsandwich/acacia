@@ -188,6 +188,22 @@ public static class Inspector
             EditorApi.Arg("entity", entity),
             EditorApi.Arg("componentType", componentType));
 
+    /// <summary>Revert a single overridden property on a prefab instance back to
+    /// the prefab baseline. <paramref name="entity"/> may be the instance root or
+    /// any expanded descendant.</summary>
+    public static void RevertProperty(
+        EntityRef entity,
+        ComponentTypeRef componentType,
+        PropertyPath path) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("entity", entity),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path));
+
+    /// <summary>Revert every override on the prefab instance owning the entity.</summary>
+    public static void RevertAll(EntityRef entity) =>
+        EditorApi.NotReady(EditorApi.Arg("entity", entity));
+
     public static void RegisterCustomEditor<TEditor>(
         InspectorEditorDescriptor descriptor,
         Func<TEditor> factory)

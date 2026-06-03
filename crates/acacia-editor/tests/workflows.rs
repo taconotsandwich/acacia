@@ -445,6 +445,118 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     assert_eq!(gain, 0.5);
 }
 
+const EMITTER_PREFAB_TOML: &str = r#"
+[node_file]
+id = "11111111-1111-1111-1111-111111111111"
+name = "emitter"
+format_version = 1
+
+[[node]]
+id = "22222222-2222-2222-2222-222222222222"
+name = "EmitterRoot"
+
+[node.components.HeadlessEmitter]
+gain = 1.5
+"#;
+
+/// Recursively search an Inspect response for any property flagged overridden.
+fn any_overridden(value: &EditorHostValue) -> bool {
+    match value {
+        EditorHostValue::Object(map) => {
+            matches!(map.get("isOverridden"), Some(EditorHostValue::Bool(true)))
+                || map.values().any(any_overridden)
+        }
+        EditorHostValue::List(items) => items.iter().any(any_overridden),
+        _ => false,
+    }
+}
+
+#[test]
+fn headless_prefab_instance_override_workflow() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("prefab-project");
+    let mut host = EditorHost::new();
+    assert!(host
+        .dispatch(
+            EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.CreateProject")
+                .with_argument("path", project_dir.display().to_string().into()),
+        )
+        .is_success());
+    host.set_component_manifest(headless_component_manifest());
+
+    // Author a prefab with a HeadlessEmitter (gain = 1.5) on its root.
+    let prefab_rel = "assets/prefabs/emitter.acacia";
+    let prefab_path = project_dir.join(prefab_rel);
+    std::fs::create_dir_all(prefab_path.parent().unwrap()).unwrap();
+    std::fs::write(&prefab_path, EMITTER_PREFAB_TOML).unwrap();
+
+    let root_id = host.service().snapshot().scene_nodes[0].id.clone();
+    let instantiated = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Scene.Prefab.Instantiate")
+            .with_argument("prefabPath", prefab_rel.into())
+            .with_argument("parent", root_id.into()),
+    );
+    assert!(instantiated.is_success(), "instantiate failed: {instantiated:?}");
+    let instance_id = instantiated
+        .value
+        .as_ref()
+        .and_then(EditorHostValue::as_str)
+        .unwrap()
+        .to_string();
+
+    let component_type = object_value([
+        ("stableId", "acacia.test.HeadlessEmitter".into()),
+        ("displayName", "Headless Emitter".into()),
+    ]);
+    let inspect = |host: &mut EditorHost| {
+        host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.Inspect")
+                .with_argument("entity", instance_id.clone().into()),
+        )
+    };
+
+    // Fresh instance matches the prefab: no overrides.
+    let baseline = inspect(&mut host);
+    assert!(baseline.is_success(), "inspect failed: {baseline:?}");
+    assert!(
+        !any_overridden(baseline.value.as_ref().unwrap()),
+        "no overrides on a fresh instance"
+    );
+
+    // Overriding gain records a delta and flips isOverridden.
+    let edit = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+            .with_argument("entity", instance_id.clone().into())
+            .with_argument("componentType", component_type.clone())
+            .with_argument("path", "gain".into())
+            .with_argument(
+                "value",
+                object_value([
+                    ("kind", "Double".into()),
+                    ("doubleValue", EditorHostValue::F64(0.5)),
+                ]),
+            ),
+    );
+    assert!(edit.is_success(), "set value failed: {edit:?}");
+    assert!(
+        any_overridden(inspect(&mut host).value.as_ref().unwrap()),
+        "gain is overridden after editing the instance"
+    );
+
+    // Reverting clears the override.
+    let reverted = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.RevertProperty")
+            .with_argument("entity", instance_id.clone().into())
+            .with_argument("componentType", component_type)
+            .with_argument("path", "gain".into()),
+    );
+    assert!(reverted.is_success(), "revert failed: {reverted:?}");
+    assert!(
+        !any_overridden(inspect(&mut host).value.as_ref().unwrap()),
+        "override cleared after revert"
+    );
+}
+
 fn headless_component_manifest() -> DescriptorManifest {
     let mut descriptor = ComponentDescriptor::new(
         DescriptorKey::new("acacia.test.HeadlessEmitter").unwrap(),

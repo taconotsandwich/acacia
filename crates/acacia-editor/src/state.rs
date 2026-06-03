@@ -529,6 +529,10 @@ pub struct EditorPanelSnapshot {
     pub can_redo: bool,
     pub undo_label: String,
     pub redo_label: String,
+    /// Per-expanded-node prefab baseline component tables, keyed by expanded node
+    /// id. Lets consumers (e.g. the headless inspector route) compute per-property
+    /// override status. Empty for nodes that are not prefab-instance members.
+    pub instance_baselines: HashMap<String, toml::Table>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -2183,6 +2187,11 @@ impl EditorState {
             dirty_state,
             can_save_scene: self.scene_document.is_some(),
             can_undo: self.history.can_undo(),
+            instance_baselines: self
+                .expansion
+                .iter()
+                .map(|(id, meta)| (id.clone(), meta.prefab_baseline_components.clone()))
+                .collect(),
             can_redo: self.history.can_redo(),
             undo_label: self.history.undo_label().unwrap_or_default().to_string(),
             redo_label: self.history.redo_label().unwrap_or_default().to_string(),

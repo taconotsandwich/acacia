@@ -152,3 +152,18 @@ public static class SceneHierarchy
     public static IReadOnlyList<EntityRef> FindByTag(string tag) =>
         EditorApi.NotReady<IReadOnlyList<EntityRef>>(EditorApi.Arg("tag", tag));
 }
+
+/// <summary>Prefab instancing. A prefab is a reusable node file; an instance
+/// stores only its source path plus a delta of overridden properties, expanded
+/// at load time.</summary>
+public static class Prefab
+{
+    /// <summary>Instantiate <paramref name="prefabPath"/> as a new scene-node
+    /// instance, optionally under <paramref name="parent"/>. Returns the new
+    /// instance root entity; subsequent edits to the instance are recorded as
+    /// per-property overrides.</summary>
+    public static EntityRef Instantiate(string prefabPath, EntityRef? parent = null) =>
+        EditorApi.NotReady<EntityRef>(
+            EditorApi.Arg("prefabPath", prefabPath),
+            EditorApi.Arg("parent", parent));
+}
