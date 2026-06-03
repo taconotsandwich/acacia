@@ -224,6 +224,19 @@ fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
     }
 }
 
+/// Where a dragged node lands relative to a drop target in the hierarchy. The
+/// editor shell maps a drag-drop gesture's zone onto one of these; `move_node`
+/// turns it into a parent change plus a sibling re-ordering in a single command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropPosition {
+    /// Insert as the target's previous sibling (same parent as the target).
+    Before,
+    /// Insert as the last child of the target.
+    Inside,
+    /// Insert as the target's next sibling (same parent as the target).
+    After,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneNode {
     pub id: String,
@@ -998,6 +1011,179 @@ impl EditorState {
             before: self.current_scene_state(),
             after,
         });
+    }
+
+    /// Delete every node in `ids` (and each of their subtrees) in one undoable
+    /// command. Unknown ids are skipped, duplicates collapse, and overlapping
+    /// selections (a node and one of its ancestors) delete once. The single-root
+    /// invariant is upheld: a request that would remove every root is refused as
+    /// a no-op with a console warning, mirroring [`delete_selected_node`].
+    pub fn delete_nodes(&mut self, ids: &[&str]) -> Result<(), EditorStateError> {
+        let mut targets: Vec<String> = Vec::new();
+        for id in ids {
+            if self.scene_nodes.iter().any(|node| node.id == *id)
+                && !targets.iter().any(|existing| existing == *id)
+            {
+                targets.push((*id).to_string());
+            }
+        }
+        if targets.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before deleting.",
+                "hierarchy",
+            ));
+            return Ok(());
+        }
+
+        let mut deleted_ids: HashSet<String> = HashSet::new();
+        for id in &targets {
+            for descendant in self.descendant_ids(id) {
+                deleted_ids.insert(descendant);
+            }
+        }
+
+        let after_nodes = self
+            .scene_nodes
+            .iter()
+            .filter(|node| !deleted_ids.contains(&node.id))
+            .cloned()
+            .collect::<Vec<_>>();
+
+        let had_root = self.scene_nodes.iter().any(|node| node.parent_id.is_none());
+        let keeps_root = after_nodes.iter().any(|node| node.parent_id.is_none());
+        if had_root && !keeps_root {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Cannot delete every root node.",
+                "hierarchy",
+            ));
+            return Ok(());
+        }
+
+        let (label, status) = if targets.len() == 1 {
+            let name = self
+                .scene_nodes
+                .iter()
+                .find(|node| node.id == targets[0])
+                .map(|node| node.name.clone())
+                .unwrap_or_default();
+            (
+                format!("Delete node {name}"),
+                format!("Deleted node: {name}"),
+            )
+        } else {
+            let count = targets.len();
+            (
+                format!("Delete {count} nodes"),
+                format!("Deleted {count} nodes"),
+            )
+        };
+
+        let mut after = self.current_scene_state();
+        after.nodes = after_nodes;
+        after.selection = SelectionState::empty();
+        after.viewport_status = status;
+
+        self.execute_command(EditorCommand::Scene {
+            label,
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// Move `source_id` to sit before, inside, or after `target_id` in one
+    /// undoable command. `Before`/`After` reparent the source to the target's
+    /// parent and slot it next to the target; `Inside` makes it the target's
+    /// last child. The destination parent's children `order` values are re-packed
+    /// contiguously so the slot is exact; the source's former siblings keep their
+    /// orders (which may leave a gap, harmless since order is only a sort key).
+    /// Structural illegalities (cycles, or a move that would create a second root)
+    /// are caught by [`validate_scene_node_graph`] and returned as errors without
+    /// mutating, matching [`reparent_node`].
+    pub fn move_node(
+        &mut self,
+        source_id: &str,
+        target_id: &str,
+        position: DropPosition,
+    ) -> Result<(), EditorStateError> {
+        let Some(source_index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == source_id)
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{source_id}' no longer exists."),
+                "hierarchy",
+            ));
+            return Err(EditorStateError::InvalidNodeId(source_id.to_string()));
+        };
+        let Some(target) = self.scene_nodes.iter().find(|node| node.id == target_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{target_id}' no longer exists."),
+                "hierarchy",
+            ));
+            return Err(EditorStateError::InvalidNodeId(target_id.to_string()));
+        };
+        if source_id == target_id {
+            return Ok(());
+        }
+
+        let new_parent: Option<String> = match position {
+            DropPosition::Inside => Some(target_id.to_string()),
+            DropPosition::Before | DropPosition::After => target.parent_id.clone(),
+        };
+
+        // The new parent's children, excluding the source, in their current order.
+        let mut siblings = self
+            .scene_nodes
+            .iter()
+            .filter(|node| {
+                node.parent_id.as_deref() == new_parent.as_deref() && node.id != source_id
+            })
+            .map(|node| (node.order, node.id.clone()))
+            .collect::<Vec<_>>();
+        siblings.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
+        let mut ordered_ids = siblings.into_iter().map(|(_, id)| id).collect::<Vec<_>>();
+
+        let insert_at = match position {
+            DropPosition::Inside => ordered_ids.len(),
+            DropPosition::Before => ordered_ids
+                .iter()
+                .position(|id| id == target_id)
+                .unwrap_or(ordered_ids.len()),
+            DropPosition::After => ordered_ids
+                .iter()
+                .position(|id| id == target_id)
+                .map(|index| index + 1)
+                .unwrap_or(ordered_ids.len()),
+        }
+        .min(ordered_ids.len());
+        ordered_ids.insert(insert_at, source_id.to_string());
+
+        let source_name = self.scene_nodes[source_index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        if let Some(node) = after.nodes.iter_mut().find(|node| node.id == source_id) {
+            node.parent_id = new_parent.clone();
+        }
+        for (order, ordered_id) in ordered_ids.iter().enumerate() {
+            if let Some(node) = after.nodes.iter_mut().find(|node| node.id == *ordered_id) {
+                node.order = i32::try_from(order).unwrap_or(i32::MAX);
+                node.refresh_inspector_fields();
+            }
+        }
+        validate_scene_node_graph(&after.nodes)?;
+        if after.nodes == self.scene_nodes {
+            return Ok(());
+        }
+        after.selection = SelectionState::node(source_id.to_string());
+        after.viewport_status = format!("Moved node: {source_name}");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Move {source_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
     }
 
     pub fn rename_selected_node(&mut self, name: &str) -> Result<(), EditorStateError> {
@@ -3621,6 +3807,298 @@ mod tests {
             result,
             Err(EditorStateError::InvalidParentNodeId(id)) if id == "missing-parent"
         ));
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn delete_nodes_removes_multiple_subtrees_in_one_command() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let a = Uuid::new_v4().to_string();
+        let a_child = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(a.clone(), "A", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+            SceneNode::new(a_child.clone(), "AChild", "Node")
+                .with_parent_id(Some(a.clone()))
+                .with_order(0),
+            SceneNode::new(b.clone(), "B", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(1),
+        ]);
+
+        let result = state.delete_nodes(&[a.as_str(), b.as_str()]);
+        assert!(result.is_ok());
+
+        let snapshot = state.snapshot();
+        let ids = snapshot
+            .scene_nodes
+            .iter()
+            .map(|node| node.id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, vec![root], "only the root should remain");
+        // The whole batch collapses into a single undoable command.
+        assert!(snapshot.can_undo);
+        state.undo();
+        assert_eq!(state.snapshot().scene_nodes.len(), 4);
+    }
+
+    #[test]
+    fn delete_nodes_collapses_overlapping_descendant_selection() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let parent = Uuid::new_v4().to_string();
+        let child = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(parent.clone(), "Parent", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+            SceneNode::new(child.clone(), "Child", "Node")
+                .with_parent_id(Some(parent.clone()))
+                .with_order(0),
+        ]);
+
+        // Selecting both a node and one of its descendants deletes the subtree once.
+        let result = state.delete_nodes(&[parent.as_str(), child.as_str()]);
+        assert!(result.is_ok());
+        let ids = state
+            .snapshot()
+            .scene_nodes
+            .iter()
+            .map(|node| node.id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, vec![root]);
+    }
+
+    #[test]
+    fn delete_nodes_refuses_to_remove_every_root() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let child = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(child.clone(), "Child", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+        ]);
+        let before = state.snapshot().scene_nodes;
+
+        let result = state.delete_nodes(&[root.as_str()]);
+        assert!(result.is_ok());
+        assert_eq!(state.snapshot().scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn move_node_before_reorders_within_parent() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        let c = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(a.clone(), "A", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+            SceneNode::new(b.clone(), "B", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(1),
+            SceneNode::new(c.clone(), "C", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(2),
+        ]);
+
+        // Move C before A -> the sibling order becomes C, A, B.
+        let result = state.move_node(&c, &a, DropPosition::Before);
+        assert!(result.is_ok());
+
+        let snapshot = state.snapshot();
+        let mut children = snapshot
+            .scene_nodes
+            .iter()
+            .filter(|node| node.parent_id.as_deref() == Some(root.as_str()))
+            .collect::<Vec<_>>();
+        children.sort_by_key(|node| node.order);
+        let order = children
+            .iter()
+            .map(|node| node.id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(order, vec![c, a, b]);
+    }
+
+    #[test]
+    fn move_node_inside_reparents_as_last_child() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(a.clone(), "A", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+            SceneNode::new(b.clone(), "B", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(1),
+        ]);
+
+        let result = state.move_node(&b, &a, DropPosition::Inside);
+        assert!(result.is_ok());
+
+        let snapshot = state.snapshot();
+        let b_node = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == b)
+            .unwrap();
+        assert_eq!(b_node.parent_id.as_deref(), Some(a.as_str()));
+    }
+
+    #[test]
+    fn move_node_into_own_descendant_is_rejected_as_cycle() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let parent = Uuid::new_v4().to_string();
+        let child = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(parent.clone(), "Parent", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+            SceneNode::new(child.clone(), "Child", "Node")
+                .with_parent_id(Some(parent.clone()))
+                .with_order(0),
+        ]);
+        let before = state.snapshot().scene_nodes;
+
+        // Dropping a node inside its own descendant would create a cycle.
+        let result = state.move_node(&parent, &child, DropPosition::Inside);
+        assert!(matches!(result, Err(EditorStateError::CyclicHierarchy(_))));
+        assert_eq!(state.snapshot().scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+    }
+
+    #[test]
+    fn move_node_after_reorders_within_parent() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        let c = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(a.clone(), "A", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+            SceneNode::new(b.clone(), "B", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(1),
+            SceneNode::new(c.clone(), "C", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(2),
+        ]);
+
+        // Move A after C -> the sibling order becomes B, C, A.
+        let result = state.move_node(&a, &c, DropPosition::After);
+        assert!(result.is_ok());
+
+        let snapshot = state.snapshot();
+        let mut children = snapshot
+            .scene_nodes
+            .iter()
+            .filter(|node| node.parent_id.as_deref() == Some(root.as_str()))
+            .collect::<Vec<_>>();
+        children.sort_by_key(|node| node.order);
+        let order = children
+            .iter()
+            .map(|node| node.id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(order, vec![b, c, a]);
+    }
+
+    #[test]
+    fn move_node_across_parents_before_reparents_and_repacks() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let p = Uuid::new_v4().to_string();
+        let q = Uuid::new_v4().to_string();
+        let x = Uuid::new_v4().to_string();
+        let y = Uuid::new_v4().to_string();
+        let z = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(p.clone(), "P", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+            SceneNode::new(q.clone(), "Q", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(1),
+            SceneNode::new(x.clone(), "X", "Node")
+                .with_parent_id(Some(p.clone()))
+                .with_order(0),
+            SceneNode::new(y.clone(), "Y", "Node")
+                .with_parent_id(Some(p.clone()))
+                .with_order(1),
+            SceneNode::new(z.clone(), "Z", "Node")
+                .with_parent_id(Some(q.clone()))
+                .with_order(0),
+        ]);
+
+        // Move Z (child of Q) before Y (child of P): Z reparents into P at Y's slot.
+        let result = state.move_node(&z, &y, DropPosition::Before);
+        assert!(result.is_ok());
+
+        let snapshot = state.snapshot();
+        let z_node = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == z)
+            .unwrap();
+        assert_eq!(z_node.parent_id.as_deref(), Some(p.as_str()));
+        let mut p_children = snapshot
+            .scene_nodes
+            .iter()
+            .filter(|node| node.parent_id.as_deref() == Some(p.as_str()))
+            .collect::<Vec<_>>();
+        p_children.sort_by_key(|node| node.order);
+        let order = p_children
+            .iter()
+            .map(|node| node.id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(order, vec![x, z, y]);
+    }
+
+    #[test]
+    fn move_node_before_root_is_rejected_as_second_root() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let root = Uuid::new_v4().to_string();
+        let child = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![
+            SceneNode::new(root.clone(), "Root", "Node"),
+            SceneNode::new(child.clone(), "Child", "Node")
+                .with_parent_id(Some(root.clone()))
+                .with_order(0),
+        ]);
+        let before = state.snapshot().scene_nodes;
+
+        // Dropping before the single root would make the child a second root.
+        let result = state.move_node(&child, &root, DropPosition::Before);
+        assert!(matches!(result, Err(EditorStateError::InvalidRootCount(2))));
+        assert_eq!(state.snapshot().scene_nodes, before);
         assert!(!state.snapshot().can_undo);
     }
 

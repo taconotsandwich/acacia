@@ -4,7 +4,7 @@ use acacia_api_desc::DescriptorManifest;
 
 use crate::{
     project::{self, EditorProjectError, LoadedProjectInfo},
-    state::{EditorPanelSnapshot, EditorState},
+    state::{DropPosition, EditorPanelSnapshot, EditorState},
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1024,6 +1024,99 @@ impl EditorService {
         )
     }
 
+    /// Delete a set of nodes (and their subtrees) in one undoable command. Used
+    /// by the hierarchy panel's multi-selection delete. Reports a no-op when the
+    /// request changed nothing (e.g. only-root protection refused it).
+    pub fn delete_nodes(&mut self, ids: &[&str]) -> EditorCommandResult {
+        let before_nodes = self.snapshot().scene_nodes;
+        match self.state.delete_nodes(ids) {
+            Ok(()) => {
+                if self.snapshot().scene_nodes == before_nodes {
+                    return EditorCommandResult::no_op(
+                        "No nodes deleted.",
+                        "hierarchy",
+                        vec![EditorRefreshHint::Console],
+                    );
+                }
+                EditorCommandResult::succeeded(
+                    "Deleted selected nodes.",
+                    "hierarchy",
+                    vec![
+                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                )
+            }
+            Err(err) => {
+                let message = format!("Delete failed: {err}");
+                self.state.report_error(&message, "hierarchy");
+                EditorCommandResult::failed(
+                    message,
+                    "hierarchy",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console],
+                )
+            }
+        }
+    }
+
+    /// Move a node before/inside/after a target in one undoable command. Used by
+    /// the hierarchy panel's drag-and-drop reorder. Rejected moves (cycles, or a
+    /// move that would create a second root) come back as a `Failed` result whose
+    /// hints still refresh the console.
+    pub fn move_node(
+        &mut self,
+        source_id: &str,
+        target_id: &str,
+        position: DropPosition,
+    ) -> EditorCommandResult {
+        let before_nodes = self.snapshot().scene_nodes;
+        match self.state.move_node(source_id, target_id, position) {
+            Ok(()) => {
+                if self.snapshot().scene_nodes == before_nodes {
+                    return EditorCommandResult::no_op(
+                        format!("Node {source_id} already in that position."),
+                        "hierarchy",
+                        vec![EditorRefreshHint::Console],
+                    );
+                }
+                EditorCommandResult::succeeded(
+                    format!("Moved node {source_id}."),
+                    "hierarchy",
+                    vec![
+                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                )
+            }
+            Err(err) => {
+                // Map the structural rejections to gesture-relative wording; the
+                // raw EditorStateError Display ("found 2 roots", "cycle involving
+                // <uuid>") is opaque from a drag-and-drop.
+                let message = match err {
+                    crate::state::EditorStateError::InvalidRootCount(_) => {
+                        "Move blocked: a node cannot be placed above the scene root.".to_string()
+                    }
+                    crate::state::EditorStateError::CyclicHierarchy(_) => {
+                        "Move blocked: a node cannot be moved into its own descendant.".to_string()
+                    }
+                    other => format!("Move failed: {other}"),
+                };
+                self.state.report_error(&message, "hierarchy");
+                EditorCommandResult::failed(
+                    message,
+                    "hierarchy",
+                    EditorCommandErrorKind::Validation,
+                    vec![EditorRefreshHint::Console],
+                )
+            }
+        }
+    }
+
     pub fn rename_selected_node(&mut self, name: &str) -> EditorCommandResult {
         match self.state.rename_selected_node(name) {
             Ok(()) => EditorCommandResult::succeeded(
@@ -1176,7 +1269,13 @@ impl EditorService {
                     message,
                     "hierarchy",
                     EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                    // Scene rebuilds the hierarchy rows so the row CheckBox snaps
+                    // back to the real (unchanged) active state on a rejected toggle.
+                    vec![
+                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::Inspector,
+                    ],
                 )
             }
         }
