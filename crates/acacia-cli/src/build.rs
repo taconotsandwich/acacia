@@ -1459,11 +1459,19 @@ fn generate_field_map_for_nativeaot(
     // scanner reads is present, matching `build_coreclr_project`.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
+    // Build Debug, not Release. This IL build exists only so FieldScanner can
+    // reflect serialized-field layout (struct shapes + the generated
+    // EcsFieldManifest), which is fixed by type/attribute declarations, not by
+    // optimization level -- a Debug build is faster and yields a byte-identical
+    // field_map.bin (verified by diffing Debug vs Release output). The native
+    // runtime is still built Release/AOT separately. This holds as long as
+    // serialized ECS fields are not gated behind `#if DEBUG`/`#if RELEASE`,
+    // which would make the data model config-dependent (an anti-pattern).
     let build_status = std::process::Command::new("dotnet")
         .arg("build")
         .arg(csproj)
         .arg("-c")
-        .arg("Release")
+        .arg("Debug")
         .arg("-o")
         .arg(il_build_dir)
         .output();
