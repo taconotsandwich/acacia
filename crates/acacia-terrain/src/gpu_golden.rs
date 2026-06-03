@@ -322,7 +322,7 @@ fn read_rgba8(
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device().poll(wgpu::PollType::wait_indefinitely()).expect("device poll");
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
     let mut out = vec![0u8; (unpadded * height) as usize];
@@ -618,7 +618,7 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
                 depth_or_array_layers: 1,
             },
         );
-        gpu_ref.device().poll(wgpu::Maintain::Wait);
+        gpu_ref.device().poll(wgpu::PollType::wait_indefinitely()).expect("device poll");
     }
 
     prepare_terrain_view_uniform_system(&mut world);
@@ -708,7 +708,7 @@ fn read_rgba16f(
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device().poll(wgpu::PollType::wait_indefinitely()).expect("device poll");
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
     let mut out = vec![0f32; (width * height * 4) as usize];
@@ -775,7 +775,7 @@ fn read_depth32(
     let slice = staging.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| tx.send(r).unwrap());
-    gpu.device().poll(wgpu::Maintain::Wait);
+    gpu.device().poll(wgpu::PollType::wait_indefinitely()).expect("device poll");
     rx.recv().unwrap().unwrap();
     let mapped = slice.get_mapped_range();
     let mut out = vec![0f32; (width * height) as usize];
