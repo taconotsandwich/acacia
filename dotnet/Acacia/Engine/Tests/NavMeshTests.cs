@@ -71,7 +71,7 @@ public class NavMeshTests
     {
         // We can't instantiate Component subclasses directly (the engine owns the
         // entity-ref), but we can sanity-check the inspector defaults exposed.
-        var surface = new NavMeshSurface(new EntityRef());
+        var surface = new NavMeshSurface3D(new EntityRef());
         Assert.Empty(surface.AgentTypeIds);
         Assert.Equal(-1, surface.AreaOverride);
         Assert.True(surface.CollectChildren);
@@ -80,7 +80,7 @@ public class NavMeshTests
     [Fact]
     public void NavMeshObstacle_Defaults()
     {
-        var obstacle = new NavMeshObstacle(new EntityRef());
+        var obstacle = new NavMeshObstacle3D(new EntityRef());
         Assert.Equal(ObstacleShape.Box, obstacle.Shape);
         Assert.Equal(Vector3.One, obstacle.Size);
         Assert.True(obstacle.Carve);
@@ -90,7 +90,7 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent_Config_Defaults()
     {
-        var agent = new NavMeshAgent(new EntityRef());
+        var agent = new NavMeshAgent3D(new EntityRef());
         Assert.Equal(0, agent.AgentTypeId);
         Assert.Equal(3.5f, agent.Speed);
         Assert.Equal(120.0f, agent.AngularSpeed);
@@ -134,7 +134,7 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent_Exposes_Public_API()
     {
-        var t = typeof(NavMeshAgent);
+        var t = typeof(NavMeshAgent3D);
         Assert.NotNull(t.GetMethod("SetDestination"));
         Assert.NotNull(t.GetMethod("ResetPath"));
         Assert.NotNull(t.GetMethod("Warp"));
@@ -156,14 +156,14 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent_Radius_Default_Is_HalfMeter()
     {
-        var agent = new NavMeshAgent(new EntityRef());
+        var agent = new NavMeshAgent3D(new EntityRef());
         Assert.Equal(0.5f, agent.Radius);
     }
 
     [Fact]
     public void NavMeshAgent_Radius_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             Radius = 1.25f,
         };
@@ -182,7 +182,7 @@ public class NavMeshTests
     {
         // Reflect that Move and Warp are independent methods so a behavioural
         // refactor cannot silently re-alias them.
-        var t = typeof(NavMeshAgent);
+        var t = typeof(NavMeshAgent3D);
         var move = t.GetMethod("Move");
         var warp = t.GetMethod("Warp");
         Assert.NotNull(move);

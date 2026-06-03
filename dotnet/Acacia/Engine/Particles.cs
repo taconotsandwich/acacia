@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-/// <summary>Which simulation backend a <see cref="ParticleSystem"/> uses.</summary>
+/// <summary>Which simulation backend a <see cref="ParticleSystem3D"/> uses.</summary>
 public enum ParticleBackend : byte
 {
     /// <summary>Modifiers run in Rust on the CPU; the instance buffer is uploaded each frame.</summary>
@@ -43,13 +43,13 @@ public enum ParticleSortMode
 
 /// <summary>
 /// The backend-agnostic particle effect asset (<c>.acaciavfx</c>) referenced by
-/// a <see cref="ParticleSystem"/>.
+/// a <see cref="ParticleSystem3D"/>.
 /// </summary>
 /// <remarks>
 /// Authored emitter behavior (spawn rate, speed/lifetime ranges, shape,
 /// modifiers, render/sort mode, bursts) lives on this asset. Typed accessors for
 /// the loaded effect data are not yet exposed over the FFI; this type currently
-/// serves as the <see cref="AssetRef{T}"/> target for <see cref="ParticleSystem.Effect"/>.
+/// serves as the <see cref="AssetRef{T}"/> target for <see cref="ParticleSystem3D.Effect"/>.
 /// </remarks>
 public sealed class ParticleEffect : Asset
 {

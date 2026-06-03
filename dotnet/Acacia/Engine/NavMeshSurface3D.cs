@@ -7,9 +7,9 @@ namespace Acacia.Engine;
 /// collected at bake time and rasterized into the heightfield. Runtime
 /// modification is intentionally limited because navmesh data is precomputed.
 /// </summary>
-public sealed class NavMeshSurface : Component3D
+public sealed class NavMeshSurface3D : Component3D
 {
-    internal NavMeshSurface(EntityRef entity)
+    internal NavMeshSurface3D(EntityRef entity)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);

@@ -4,7 +4,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>
-/// Shape options for a <see cref="NavMeshObstacle"/>.
+/// Shape options for a <see cref="NavMeshObstacle3D"/>.
 /// </summary>
 public enum ObstacleShape
 {
@@ -18,9 +18,9 @@ public enum ObstacleShape
 /// Dynamic obstacle that carves into the runtime navmesh. Carving is debounced
 /// by <see cref="CarveMoveThreshold"/> to avoid per-frame re-triangulation.
 /// </summary>
-public sealed class NavMeshObstacle : Component3D
+public sealed class NavMeshObstacle3D : Component3D
 {
-    internal NavMeshObstacle(EntityRef entity)
+    internal NavMeshObstacle3D(EntityRef entity)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);

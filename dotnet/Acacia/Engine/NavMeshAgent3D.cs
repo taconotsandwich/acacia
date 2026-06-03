@@ -9,9 +9,9 @@ namespace Acacia.Engine;
 /// <see cref="Velocity"/>, <see cref="HasPath"/>, and
 /// <see cref="HasReachedDestination"/> to drive animation and gameplay.
 /// </summary>
-public sealed class NavMeshAgent : Component3D
+public sealed class NavMeshAgent3D : Component3D
 {
-    internal NavMeshAgent(EntityRef entity)
+    internal NavMeshAgent3D(EntityRef entity)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);

@@ -12,9 +12,9 @@ namespace Acacia.Engine;
 /// plus the playback state machine. See the particle spec section 13.
 /// </para>
 /// </remarks>
-public sealed partial class ParticleSystem : Component3D
+public sealed partial class ParticleSystem3D : Component3D
 {
-    internal ParticleSystem(EntityRef entity)
+    internal ParticleSystem3D(EntityRef entity)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);
@@ -86,7 +86,7 @@ public sealed partial class ParticleSystem : Component3D
     }
 
     /// <summary>
-    /// Whether the emitter is currently emitting. For a <see cref="ParticleSystem"/>
+    /// Whether the emitter is currently emitting. For a <see cref="ParticleSystem3D"/>
     /// this gates emission through the playback state machine rather than a native
     /// per-component flag (the emitter has none): setting it to <c>false</c> calls
     /// <see cref="Stop"/> (clearing live particles) and <c>true</c> calls

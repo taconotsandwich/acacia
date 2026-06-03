@@ -176,7 +176,7 @@ public sealed class TiledNavMesh : IDisposable
 
     /// <summary>
     /// Register this tiled navmesh with the world's NavigationWorld so spawned
-    /// <see cref="NavMeshAgent"/>s of <paramref name="agentTypeId"/> pathfind
+    /// <see cref="NavMeshAgent3D"/>s of <paramref name="agentTypeId"/> pathfind
     /// against it. Tile loads and unloads on this instance are visible to ECS
     /// agents on the next system tick. Returns <c>true</c> on success.
     /// </summary>

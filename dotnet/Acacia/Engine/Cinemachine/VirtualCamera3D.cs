@@ -6,7 +6,7 @@ namespace Acacia.Engine.Cinemachine;
 /// <summary>
 /// A lightweight camera that declares intent ("be here, look this way, with this
 /// lens") without owning any camera hardware. A single <see cref="CameraBrain"/>
-/// on the real camera entity resolves which <see cref="VirtualCamera"/> is live and
+/// on the real camera entity resolves which <see cref="VirtualCamera3D"/> is live and
 /// blends between them.
 /// <para>
 /// For Commit 2 the evaluation is a straight passthrough: the world pose comes from
@@ -21,9 +21,9 @@ namespace Acacia.Engine.Cinemachine;
 /// <see cref="All"/>.
 /// </para>
 /// </summary>
-public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisable, IOnDestroy
+public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisable, IOnDestroy
 {
-    private static readonly List<VirtualCamera> s_all = new();
+    private static readonly List<VirtualCamera3D> s_all = new();
     private static readonly object s_lock = new();
 
     // -- Identity --
@@ -53,7 +53,7 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
     /// this each frame to gather blend candidates. Exposed read-only; membership is
     /// managed by the lifecycle callbacks.
     /// </summary>
-    public static IReadOnlyList<VirtualCamera> All => s_all;
+    public static IReadOnlyList<VirtualCamera3D> All => s_all;
 
     /// <summary>
     /// A stable per-entity sort key used to break priority ties (lower wins,

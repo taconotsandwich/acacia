@@ -200,13 +200,13 @@ public class NavMeshStressTests
     }
 
     // ---------------------------------------------------------------------
-    // NavMeshAgent property surface (managed-only)
+    // NavMeshAgent3D property surface (managed-only)
     // ---------------------------------------------------------------------
 
     [Fact]
     public void NavMeshAgent_Speed_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             Speed = 7.25f,
         };
@@ -216,7 +216,7 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent_AvoidancePriority_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             AvoidancePriority = 5,
         };
@@ -226,7 +226,7 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent_AgentTypeId_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             AgentTypeId = 42,
         };

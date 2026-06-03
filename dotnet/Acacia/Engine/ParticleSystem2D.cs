@@ -8,9 +8,9 @@ namespace Acacia.Engine;
 /// surface (<c>acacia_particle_emitter_2d_*</c>) and a managed-component kind
 /// entry before it can be queried via <c>Entity.Get&lt;ParticleSystem2D&gt;()</c>
 /// or carry data. The full 2D API (spec section 13) mirrors
-/// <see cref="ParticleSystem"/> with <c>Vector2</c> positions/velocities plus
+/// <see cref="ParticleSystem3D"/> with <c>Vector2</c> positions/velocities plus
 /// <c>SortLayer</c>/<c>SortOrder</c>. It is intentionally not wired in this
-/// commit, which exposes only the 3D <see cref="ParticleSystem"/>.
+/// commit, which exposes only the 3D <see cref="ParticleSystem3D"/>.
 /// </remarks>
 public sealed partial class ParticleSystem2D : Component2D
 {

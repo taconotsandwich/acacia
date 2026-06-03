@@ -135,14 +135,14 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     {
         float dt = Time.DeltaTime;
 
-        IReadOnlyList<VirtualCamera> vcams = VirtualCamera.All;
+        IReadOnlyList<VirtualCamera3D> vcams = VirtualCamera3D.All;
         if (vcams.Count == 0)
             return;
 
         var candidates = new List<Candidate>(vcams.Count);
         for (int i = 0; i < vcams.Count; i++)
         {
-            VirtualCamera vcam = vcams[i];
+            VirtualCamera3D vcam = vcams[i];
             if (!vcam.Enabled)
                 continue;
             if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
