@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use crate::data::{FrameRecord, GpuPassTiming, PhaseTimings, SpanRecord, SystemTiming};
+use crate::snapshot::{FrameDetail, FrameSummary, ProfilerSnapshot};
 
 /// Collects timing data for the current frame being built.
 #[derive(Debug, Default)]
@@ -108,6 +109,44 @@ impl ProfilerState {
     pub fn clear(&mut self) {
         self.frames.clear();
     }
+
+    /// Build a UI snapshot from the ring buffer.
+    ///
+    /// `summaries` holds the most recent `max_summaries` frames as timeline bars
+    /// (oldest-first). `selected_detail` is the full breakdown for the frame whose
+    /// number is `selected`; when `selected` is `None` — or names a frame that has
+    /// already been evicted from the ring — it falls back to the latest frame. The
+    /// result is `Serialize`/`Deserialize`, so the same builder backs both the
+    /// in-process editor panel and any future cross-process transport.
+    pub fn snapshot(&self, selected: Option<u64>, max_summaries: usize) -> ProfilerSnapshot {
+        let skip = self.frames.len().saturating_sub(max_summaries);
+        let summaries = self
+            .frames
+            .iter()
+            .skip(skip)
+            .map(|f| FrameSummary {
+                frame_number: f.frame_number,
+                total_us: f.total_us,
+            })
+            .collect();
+
+        let selected_detail = selected
+            .and_then(|n| self.get(n))
+            .or_else(|| self.latest())
+            .map(|f| FrameDetail {
+                frame_number: f.frame_number,
+                total_us: f.total_us,
+                phases: f.phases.clone(),
+                systems: f.systems.clone(),
+                spans: f.spans.clone(),
+                gpu_passes: f.gpu_passes.clone(),
+            });
+
+        ProfilerSnapshot {
+            summaries,
+            selected_detail,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -177,5 +216,70 @@ mod tests {
         state.push(make_frame(1, 200.0));
         state.clear();
         assert!(state.is_empty());
+    }
+
+    #[test]
+    fn snapshot_caps_summaries_and_keeps_most_recent() {
+        let mut state = ProfilerState::new(100);
+        for i in 0..10 {
+            state.push(make_frame(i, i as f64 * 100.0));
+        }
+        let snap = state.snapshot(None, 4);
+        assert_eq!(snap.summaries.len(), 4);
+        // Oldest-first window of the last 4 frames: 6, 7, 8, 9.
+        assert_eq!(snap.summaries.first().unwrap().frame_number, 6);
+        assert_eq!(snap.summaries.last().unwrap().frame_number, 9);
+    }
+
+    #[test]
+    fn snapshot_pins_selected_then_falls_back_to_latest() {
+        let mut state = ProfilerState::new(100);
+        for i in 0..5 {
+            state.push(make_frame(i, i as f64 * 100.0));
+        }
+        // Pinned to an existing frame.
+        let pinned = state.snapshot(Some(2), 100);
+        assert_eq!(pinned.selected_detail.unwrap().frame_number, 2);
+        // Evicted / unknown frame number falls back to the latest.
+        let fallback = state.snapshot(Some(999), 100);
+        assert_eq!(fallback.selected_detail.unwrap().frame_number, 4);
+        // None also follows the latest frame.
+        let latest = state.snapshot(None, 100);
+        assert_eq!(latest.selected_detail.unwrap().frame_number, 4);
+    }
+
+    #[test]
+    fn snapshot_empty_state_has_no_detail() {
+        let state = ProfilerState::new(100);
+        let snap = state.snapshot(None, 100);
+        assert!(snap.summaries.is_empty());
+        assert!(snap.selected_detail.is_none());
+    }
+
+    #[test]
+    fn snapshot_carries_spans_into_detail() {
+        let mut state = ProfilerState::new(100);
+        let mut frame = make_frame(7, 5000.0);
+        frame.spans = vec![
+            SpanRecord {
+                name: "ai_tick".to_string(),
+                start_us: 0.0,
+                duration_us: 900.0,
+                depth: 0,
+                thread_id: 0,
+            },
+            SpanRecord {
+                name: "pathfind".to_string(),
+                start_us: 50.0,
+                duration_us: 400.0,
+                depth: 1,
+                thread_id: 0,
+            },
+        ];
+        state.push(frame);
+        let detail = state.snapshot(Some(7), 100).selected_detail.unwrap();
+        assert_eq!(detail.spans.len(), 2);
+        assert_eq!(detail.spans[1].name, "pathfind");
+        assert_eq!(detail.spans[1].depth, 1);
     }
 }

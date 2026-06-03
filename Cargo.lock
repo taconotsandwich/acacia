@@ -368,6 +368,7 @@ dependencies = [
  "acacia-material",
  "acacia-node",
  "acacia-physics",
+ "acacia-profiler",
  "acacia-render",
  "acacia-scene-preview",
  "glam 0.30.10",

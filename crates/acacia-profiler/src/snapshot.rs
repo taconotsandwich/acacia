@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::data::{GpuPassTiming, PhaseTimings, SystemTiming};
+use crate::data::{GpuPassTiming, PhaseTimings, SpanRecord, SystemTiming};
 
 #[cfg(test)]
 fn dur_us(us: f64) -> std::time::Duration {
@@ -23,6 +23,8 @@ pub struct FrameDetail {
     pub total_us: f64,
     pub phases: PhaseTimings,
     pub systems: Vec<SystemTiming>,
+    /// Custom profiling spans recorded this frame (from `scope!()` / `begin`/`end`).
+    pub spans: Vec<SpanRecord>,
     pub gpu_passes: Vec<GpuPassTiming>,
 }
 
@@ -71,6 +73,7 @@ mod tests {
                     duration_us: 150.0,
                     thread_index: 0,
                 }],
+                spans: vec![],
                 gpu_passes: vec![],
             }),
         };
@@ -132,6 +135,22 @@ mod tests {
                         phase: "Update".to_string(),
                         duration_us: 2000.0,
                         thread_index: 0,
+                    },
+                ],
+                spans: vec![
+                    SpanRecord {
+                        name: "ai_tick".to_string(),
+                        start_us: 100.0,
+                        duration_us: 900.0,
+                        depth: 0,
+                        thread_id: 0,
+                    },
+                    SpanRecord {
+                        name: "pathfind".to_string(),
+                        start_us: 150.0,
+                        duration_us: 400.0,
+                        depth: 1,
+                        thread_id: 0,
                     },
                 ],
                 gpu_passes: vec![

@@ -20,7 +20,7 @@ pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]
 pub use profiler_plugin::PendingGpuPassTimings;
 #[cfg(feature = "profiler")]
-pub use profiler_plugin::ProfilerPlugin;
+pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 pub use settings::{
     load_all_settings, scan_settings_dir, settings_asset_id, CategorySchemaDto, SettingsError,
     SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange, SettingsRegistry,

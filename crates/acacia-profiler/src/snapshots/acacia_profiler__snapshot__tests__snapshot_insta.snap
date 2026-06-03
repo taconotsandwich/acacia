@@ -50,6 +50,22 @@ expression: snapshot
         "threadIndex": 0
       }
     ],
+    "spans": [
+      {
+        "name": "ai_tick",
+        "startUs": 100.0,
+        "durationUs": 900.0,
+        "depth": 0,
+        "threadId": 0
+      },
+      {
+        "name": "pathfind",
+        "startUs": 150.0,
+        "durationUs": 400.0,
+        "depth": 1,
+        "threadId": 0
+      }
+    ],
     "gpuPasses": [
       {
         "name": "shadow_pass",
