@@ -15,7 +15,7 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 # Game-layer modules.
-default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc"]
+default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
 replication = []
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
@@ -25,6 +25,12 @@ interest = []
 authority = []
 rpc = []
 
+# QUIC/TLS transport (quinn + rustls + rcgen + webpki-roots + tokio), on by
+# default. Disabling it drops the entire QUIC networking + crypto dependency
+# stack from the build; the in-memory loopback transport stays available and
+# NetPlugin then requires an explicit transport. Networked games keep this on.
+quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio"]
+
 # Core-level optional features.
 tap = []
 compress = ["dep:lz4_flex"]
@@ -33,7 +39,9 @@ compress = ["dep:lz4_flex"]
 # shared `StatusCode` + thread-local error buffer + world-pointer
 # discipline so the network FFI plays the same way as every other engine
 # FFI. Off by default; C# host builds turn it on.
-ffi = ["dep:acacia-scripting-core"]
+# Pulls in the QUIC transport too: the FFI surface (acacia_net_listen /
+# acacia_net_connect) builds real QuicTransport instances.
+ffi = ["dep:acacia-scripting-core", "quic"]
 
 # W7: workspace-wide `server` feature gate. See the design notes
 # Build and Deployment section. Server builds elide client-only paths
@@ -47,7 +55,7 @@ server = []
 # `rustls-platform-verifier`); only tests and harnesses that explicitly
 # need to dial a self-signed peer should enable this. Production builds
 # must never set it. See `FFI_CONTRACT.md` for the contract.
-insecure-skip-verify = []
+insecure-skip-verify = ["quic"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -62,17 +70,17 @@ bytes = { workspace = true }
 flume = { workspace = true }
 glam = { workspace = true }
 lz4_flex = { workspace = true, optional = true }
-quinn = { workspace = true }
-rcgen = { workspace = true }
-rustls = { workspace = true }
+quinn = { workspace = true, optional = true }
+rcgen = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 # W9 S-C1: default TLS verifier uses Mozilla's WebPKI root store. This is
 # the no-config production fallback; users can override with their own
 # `rustls::ClientConfig` via `QuicConfig::with_custom_client_config` (or,
 # in tests, opt in to the `insecure-skip-verify` feature).
-webpki-roots = "1"
+webpki-roots = { version = "1", optional = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true }
+tokio = { workspace = true, optional = true }
 tracing = { workspace = true }
 xxhash-rust = { workspace = true }
 

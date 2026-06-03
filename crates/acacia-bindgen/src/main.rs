@@ -49,10 +49,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let managed_components =
             acacia_bindgen::emit_rust::emit_rust_managed_component_kinds(model);
         std::fs::write(dir.join("managed_component_kinds.rs"), managed_components)?;
+        let ffi_retain = acacia_bindgen::emit_rust::emit_rust_ffi_retain(model);
+        std::fs::write(dir.join("ffi_retain.rs"), ffi_retain)?;
         eprintln!("Wrote {}", dir.join("layout_assertions.rs").display());
         eprintln!("Wrote {}", dir.join("ffi_types.rs").display());
         eprintln!("Wrote {}", dir.join("layout_hashes.rs").display());
         eprintln!("Wrote {}", dir.join("managed_component_kinds.rs").display());
+        eprintln!("Wrote {}", dir.join("ffi_retain.rs").display());
     }
 
     if let Some(dir) = &csharp_out {

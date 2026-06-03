@@ -117,11 +117,11 @@ pub fn cmd_build(
 fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
     let config_path = ctx.project_dir.join("ProjectSettings/audio_mixer.toml");
     if !config_path.exists() {
-        eprintln!("step 2b: generating project audio buses... no audio_mixer.toml, skipping");
+        eprintln!("step 10/14: generating project audio buses... no audio_mixer.toml, skipping");
         return Ok(());
     }
 
-    eprintln!("step 2b: generating project audio buses...");
+    eprintln!("step 10/14: generating project audio buses...");
     let namespace = csharp_namespace_from_project_name(&ctx.manifest.project.name);
     let output_path =
         acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
@@ -147,7 +147,7 @@ fn csharp_namespace_from_project_name(name: &str) -> String {
 }
 
 fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
-    eprintln!("step 0: resolving packages...");
+    eprintln!("step 1/14: resolving packages...");
 
     if ctx.manifest.packages.is_empty() {
         eprintln!("  no packages declared, skipping");
@@ -204,7 +204,7 @@ fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
 }
 
 fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 1: importing assets...");
+    eprintln!("step 2/14: importing assets...");
 
     if !ctx.asset_dir.exists() {
         eprintln!("  no assets/ directory, skipping import");
@@ -222,7 +222,7 @@ fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 1.5: merging package assets...");
+    eprintln!("step 3/14: merging package assets...");
 
     if ctx.package_dirs.is_empty() {
         eprintln!("  no packages, skipping");
@@ -308,7 +308,7 @@ fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2: packing nodes...");
+    eprintln!("step 4/14: packing nodes...");
 
     let trees_dir = ctx.asset_dir.join("scenes");
     if !trees_dir.exists() {
@@ -380,7 +380,7 @@ struct RuntimeManifest {
 }
 
 fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.6: building native plugins...");
+    eprintln!("step 7/14: building native plugins...");
     if ctx.manifest.native_plugins.is_empty() {
         eprintln!("  no native plugins declared, skipping");
         return Ok(());
@@ -568,7 +568,7 @@ fn staticlib_filename_for_target(crate_name: &str, target: TargetPlatform) -> St
 }
 
 fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.7: writing runtime metadata...");
+    eprintln!("step 8/14: writing runtime metadata...");
 
     let data_dir = ctx.build_dir.join("data");
     std::fs::create_dir_all(&data_dir)?;
@@ -632,7 +632,7 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
 /// `.acaciadata` files are copied; other ProjectSettings artifacts (e.g.
 /// `audio_mixer.toml`) are consumed by their own build steps.
 fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.8: staging project settings...");
+    eprintln!("step 9/14: staging project settings...");
 
     let src_dir = ctx.project_dir.join("ProjectSettings");
     if !src_dir.is_dir() {
@@ -872,7 +872,7 @@ fn write_group_file(
 }
 
 fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.5: packing content groups...");
+    eprintln!("step 5/14: packing content groups...");
 
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
@@ -1040,7 +1040,7 @@ struct CatalogStaging {
 }
 
 fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 2.6: generating catalog...");
+    eprintln!("step 6/14: generating catalog...");
 
     let data_dir = ctx.build_dir.join("data");
     let staging_path = data_dir.join(".catalog_staging/staging.toml");
@@ -1078,7 +1078,7 @@ fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
-    eprintln!("step 3: compiling C#...");
+    eprintln!("step 11/14: compiling C#...");
 
     let output_dir = ctx.build_dir.join("scripts-native");
 
@@ -1355,7 +1355,7 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     <TrimmerRootAssembly Include="$(AssemblyName)" />
     <TrimmerRootAssembly Include="Acacia.Engine" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaBrowserWasm)' != 'true' and '$(AcaciaNativeAot)' != 'true'">
+  <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true'">
     <!-- Directory.Build.props registers the prebuilt generator for IDE use.
          Remove it from CoreCLR builds so the ProjectReference analyzer is not
          loaded alongside the prebuilt DLL. -->
@@ -1459,11 +1459,19 @@ fn generate_field_map_for_nativeaot(
     // scanner reads is present, matching `build_coreclr_project`.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
+    // Build Debug, not Release. This IL build exists only so FieldScanner can
+    // reflect serialized-field layout (struct shapes + the generated
+    // EcsFieldManifest), which is fixed by type/attribute declarations, not by
+    // optimization level -- a Debug build is faster and yields a byte-identical
+    // field_map.bin (verified by diffing Debug vs Release output). The native
+    // runtime is still built Release/AOT separately. This holds as long as
+    // serialized ECS fields are not gated behind `#if DEBUG`/`#if RELEASE`,
+    // which would make the data model config-dependent (an anti-pattern).
     let build_status = std::process::Command::new("dotnet")
         .arg("build")
         .arg(csproj)
         .arg("-c")
-        .arg("Release")
+        .arg("Debug")
         .arg("-o")
         .arg(il_build_dir)
         .output();
@@ -1532,13 +1540,35 @@ fn workspace_root() -> PathBuf {
 fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let target_triple = ctx.target.rust_target();
     eprintln!(
-        "step 4: compiling Rust runtime for {}{}...",
+        "step 12/14: compiling Rust runtime for {}{}...",
         target_triple,
         if ctx.headless { " (headless)" } else { "" }
     );
 
-    let output_dir = ctx.build_dir.join("runtime");
-    std::fs::create_dir_all(&output_dir)?;
+    let is_host = ctx.target == TargetPlatform::detect_host();
+    let profile_dir = if ctx.profile.cargo_profile() == "dev" {
+        "debug"
+    } else {
+        ctx.profile.cargo_profile()
+    };
+
+    // For a host-platform build, reuse the engine workspace's own target
+    // directory and omit `--target`: the ~400-crate runtime dependency closure
+    // is then shared with ordinary `cargo build` artifacts instead of being
+    // cold-compiled into a private per-project directory (and forked from the
+    // host-default layout by an explicit `--target <host triple>`). Cross
+    // compiles keep an explicit `--target` and an isolated per-project target
+    // dir.
+    let (target_dir, artifact_dir) = if is_host {
+        let ws_target = workspace_root().join("target");
+        let artifact = ws_target.join(profile_dir);
+        (ws_target, artifact)
+    } else {
+        let out = ctx.build_dir.join("runtime");
+        let artifact = out.join(target_triple).join(profile_dir);
+        (out, artifact)
+    };
+    std::fs::create_dir_all(&target_dir)?;
 
     let mut command = std::process::Command::new("cargo");
     command
@@ -1547,13 +1577,15 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         .arg(workspace_root().join("Cargo.toml"))
         .arg("-p")
         .arg("acacia-runtime")
-        .args(runtime_cargo_target_args(ctx.target))
-        .arg("--target")
-        .arg(target_triple)
+        .args(runtime_cargo_target_args(ctx.target));
+    if !is_host {
+        command.arg("--target").arg(target_triple);
+    }
+    command
         .arg("--profile")
         .arg(ctx.profile.cargo_profile())
         .arg("--target-dir")
-        .arg(&output_dir);
+        .arg(&target_dir);
     // W7: propagate the workspace-level `server` feature through to the
     // cargo invocation when `--headless` was passed on the CLI. The
     // feature gate cascades from `acacia-runtime/server` to
@@ -1590,24 +1622,20 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         )));
     }
 
-    let profile_dir = if ctx.profile.cargo_profile() == "dev" {
-        "debug"
-    } else {
-        ctx.profile.cargo_profile()
-    };
-    let artifact_dir = output_dir.join(target_triple).join(profile_dir);
-
     eprintln!("  runtime compiled to {}", artifact_dir.display());
     Ok(artifact_dir)
 }
 
+// Stages (copies) the runtime binary, scripts, and data into
+// build/<target>/<profile>/linked/. Despite the name this performs no linking:
+// the runtime was already linked by the cargo build in step_compile_runtime.
 fn step_link(
     ctx: &BuildContext,
     runtime_dir: &Path,
     scripts_dir: &Path,
 ) -> Result<PathBuf, CliError> {
     eprintln!(
-        "step 5: staging runtime + scripts for {}...",
+        "step 13/14: staging runtime + scripts for {}...",
         ctx.target.as_str()
     );
 
@@ -1662,7 +1690,7 @@ fn step_link(
 }
 
 fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
-    eprintln!("step 6: bundling for {}...", ctx.target.as_str());
+    eprintln!("step 14/14: bundling for {}...", ctx.target.as_str());
 
     let output_dir = ctx.build_dir.join("bundle");
     std::fs::create_dir_all(&output_dir)?;
@@ -1810,22 +1838,33 @@ fn android_prebuilt_bin_dir(ndk: &Path) -> Option<PathBuf> {
 }
 
 fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, CliError> {
+    let binary_name = match target {
+        TargetPlatform::Windows => "acacia-runtime.exe",
+        TargetPlatform::Linux | TargetPlatform::MacOS => "acacia-runtime",
+        TargetPlatform::Android => "libacacia_runtime.so",
+        TargetPlatform::Ios => "libacacia_runtime.a",
+    };
+
+    // Fast path: cargo places the top-level binary directly in the artifact
+    // directory. Checking it avoids walking the whole target tree, which for a
+    // host build is now the shared workspace `target/` (tens of thousands of
+    // files under deps/ and incremental/).
+    let direct = runtime_dir.join(binary_name);
+    if direct.is_file() {
+        return Ok(direct);
+    }
+
     let files = walk_files(runtime_dir)?;
     let mut candidates: Vec<PathBuf> = files
         .into_iter()
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .map(|name| match target {
-                    TargetPlatform::Windows => name == "acacia-runtime.exe",
-                    TargetPlatform::Linux | TargetPlatform::MacOS => name == "acacia-runtime",
-                    TargetPlatform::Android => name == "libacacia_runtime.so",
-                    TargetPlatform::Ios => name == "libacacia_runtime.a",
-                })
+                .map(|name| name == binary_name)
                 .unwrap_or(false)
         })
         .collect();
-    // Prefer top-level cargo target outputs over `deps/<hash>.wasm` copies.
+    // Prefer top-level cargo target outputs over `deps/<hash>` copies.
     candidates.sort_by_key(|p| {
         let depth = p.components().count();
         (depth, p.clone())

@@ -1,5 +1,11 @@
 use acacia_app::{App, MinimalPlugins};
 
+// Generated FFI-export retention: defines `retain_generated_ffi_exports()`,
+// which references every API-described `#[no_mangle]` export so the linker
+// keeps it for `[DllImport("acacia_ffi")]` resolution against the host program
+// image. Regenerate with acacia-bindgen (see emit_rust_ffi_retain).
+include!("../../../bindings/output/ffi_retain.rs");
+
 pub fn init_logging() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
@@ -32,237 +38,22 @@ fn retain_managed_pinvoke_exports() {
     // current process image carries the live FFI surface. Must stay in the
     // dynamic symbol table; see crates/acacia-scripting-core/src/host_marker.rs.
     retain!(acacia_scripting::acacia_ffi_main_program_marker);
-    retain!(acacia_scripting::acacia_clear_error);
-    retain!(acacia_scripting::acacia_get_last_error);
-    retain!(acacia_scripting::ffi::script::acacia_field_map_load);
-    retain!(acacia_scripting::ffi::script::acacia_script_register_type);
-    retain!(acacia_scripting::ffi::script::acacia_script_register_field_blob);
-    retain!(acacia_scripting::ffi::script::acacia_script_get_dynamic_field);
-    retain!(acacia_scripting::ffi::script::acacia_script_set_dynamic_field);
-    retain!(acacia_scripting::ffi::script::acacia_script_set_execution_order);
-    retain!(acacia_scripting::ffi::script::acacia_script_set_required_components);
-    retain!(acacia_scripting::ffi::script::acacia_script_set_disallow_multiple);
-    retain!(acacia_scripting::ffi::data_asset::acacia_data_register_type);
-    retain!(acacia_scripting::ffi::persistence::acacia_options_load);
-    retain!(acacia_scripting::ffi::persistence::acacia_options_save);
-    retain!(acacia_scripting::ffi::persistence::acacia_options_reset);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_write);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_read);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_list_slots);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_delete);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_exists);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_write_async);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_read_async);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_list_slots_async);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_delete_async);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_exists_async);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_async_is_complete);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_async_dispose);
-    retain!(acacia_scripting::ffi::persistence::acacia_save_async_take);
 
-    retain!(acacia_scripting::ffi::debug::acacia_debug_log);
-    retain!(acacia_scripting::ffi::time::acacia_time_get_elapsed);
+    // The bulk of the FFI surface is described by the acacia-bindgen API
+    // descriptors; retention for it is generated into
+    // bindings/output/ffi_retain.rs. Symbol-name based, so it can never drift
+    // from the engine's Rust module tree the way this hand-list used to.
+    retain_generated_ffi_exports();
 
-    retain!(acacia_scripting::ffi::entity::acacia_entity_is_alive);
-    retain!(acacia_scripting::ffi::name::acacia_entity_get_name);
-    retain!(acacia_scripting::ffi::name::acacia_entity_set_name);
-    retain!(acacia_scripting::ffi::active::acacia_entity_get_active);
-    retain!(acacia_scripting::ffi::active::acacia_entity_set_active);
-    retain!(acacia_scripting::ffi::active::acacia_entity_get_active_in_hierarchy);
-    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_parent);
-    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_set_parent);
-    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_remove_parent);
-    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_child_count);
-    retain!(acacia_scripting::ffi::hierarchy::acacia_entity_get_child);
-    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_transform_3d);
-    retain!(acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d);
-    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d);
-    retain!(acacia_scripting::ffi::transform3d::acacia_entity_set_position_3d);
-    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_global_transform_3d);
-    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_global_position_3d);
-    retain!(acacia_scripting::ffi::transform3d::acacia_entity_get_global_rotation_3d);
-    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_transform_2d);
-    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_set_transform_2d);
-    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_position_2d);
-    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_set_position_2d);
-    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_transform_2d);
-    retain!(acacia_scripting::ffi::transform_2d::acacia_entity_get_global_position_2d);
-    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_get);
-    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_set);
-    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_screen_to_world);
-    retain!(acacia_scripting::ffi::camera_2d::acacia_camera2d_world_to_screen);
-
-    retain!(acacia_scripting::ffi::window::acacia_window_get_width);
-    retain!(acacia_scripting::ffi::window::acacia_window_get_height);
-    retain!(acacia_scripting::ffi::window::acacia_window_set_size);
-    retain!(acacia_scripting::ffi::window::acacia_window_get_title);
-    retain!(acacia_scripting::ffi::window::acacia_window_set_title);
-    retain!(acacia_scripting::ffi::window::acacia_window_get_scale_factor);
-    retain!(acacia_scripting::ffi::window::acacia_window_is_focused);
-    retain!(acacia_scripting::ffi::window::acacia_window_is_minimized);
-    retain!(acacia_scripting::ffi::window::acacia_window_is_close_requested);
-    retain!(acacia_scripting::ffi::window::acacia_window_is_resized_this_frame);
-    retain!(acacia_scripting::ffi::window::acacia_window_get_mode);
-    retain!(acacia_scripting::ffi::window::acacia_window_set_mode);
-    retain!(acacia_scripting::ffi::window::acacia_window_is_resizable);
-    retain!(acacia_scripting::ffi::window::acacia_window_set_resizable);
-    retain!(acacia_scripting::ffi::window::acacia_window_is_vsync_enabled);
-    retain!(acacia_scripting::ffi::window::acacia_window_set_vsync);
-    retain!(acacia_scripting::ffi::window::acacia_window_is_cursor_visible);
-    retain!(acacia_scripting::ffi::window::acacia_window_set_cursor_visible);
-    retain!(acacia_scripting::ffi::window::acacia_window_get_cursor_lock_mode);
-    retain!(acacia_scripting::ffi::window::acacia_window_set_cursor_lock_mode);
-    retain!(acacia_scripting::ffi::window::acacia_window_request_close);
-
-    retain!(acacia_scripting::ffi::node::acacia_node_create);
-    retain!(acacia_scripting::ffi::node::acacia_node_is_node);
-    retain!(acacia_scripting::ffi::node::acacia_node_get_id);
-    retain!(acacia_scripting::ffi::node::acacia_node_clone);
-    retain!(acacia_scripting::ffi::node::acacia_node_destroy);
-    retain!(acacia_scripting::ffi::node::acacia_node_destroy_deferred);
-    retain!(acacia_scripting::ffi::node::acacia_node_find_by_id);
-    retain!(acacia_scripting::ffi::node::acacia_node_get_root_count);
-    retain!(acacia_scripting::ffi::node::acacia_node_get_roots);
-    retain!(acacia_scripting::ffi::node::acacia_node_find_by_group);
-    // Group membership: `Node.AddToGroup` / `RemoveFromGroup` / `IsInGroup`
-    // wrap these. Without retention the C# Node API throws at the first
-    // group-tagging call from gameplay scripts.
-    retain!(acacia_scripting::ffi::node::acacia_node_group_add);
-    retain!(acacia_scripting::ffi::node::acacia_node_group_remove);
-    retain!(acacia_scripting::ffi::node::acacia_node_group_contains);
-
-    retain!(acacia_scripting::ffi::asset::acacia_asset_load);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_load_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_type_name_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_type_compatible_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_path_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_dependency_count_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_dependency_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_dependent_count_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_dependent_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_reload_ref);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_load_label);
-    retain!(acacia_scripting::ffi::asset::acacia_handle_state);
-    retain!(acacia_scripting::ffi::asset::acacia_handle_progress);
-    retain!(acacia_scripting::ffi::asset::acacia_handle_error);
-    retain!(acacia_scripting::ffi::asset::acacia_handle_release);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_preload);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_load_group);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_add_catalog);
-    retain!(acacia_scripting::ffi::asset::acacia_asset_unload_label);
-    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_duration);
-    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_channels);
-    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_sample_rate);
-    retain!(acacia_scripting::ffi::asset::acacia_audio_clip_load_type);
-
-    retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_down);
-    retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_held);
-    retain!(acacia_scripting::ffi::input::acacia_input_keyboard_is_up);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_delta);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_is_down);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_is_held);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_is_up);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_position);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_scroll_delta);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_locked);
-    retain!(acacia_scripting::ffi::input::acacia_input_mouse_visible);
-    retain!(acacia_scripting::ffi::input::acacia_input_has_mouse);
-    // Action-map lookup: `Input.ResolveAction(...).IsValid` calls
-    // `acacia_input_find_action` and the three value-metadata helpers it
-    // forwards to from `Input.FindActionCached`. Without these retained the
-    // managed `[DllImport]` declarations resolve at runtime to nothing and
-    // every action-based input script crashes with `EntryPointNotFoundException`.
-    retain!(acacia_scripting::ffi::input::acacia_input_find_action);
-    retain!(acacia_scripting::ffi::input::acacia_input_action_value_kind);
-    retain!(acacia_scripting::ffi::input::acacia_input_action_value_type_id);
-    retain!(acacia_scripting::ffi::input::acacia_input_action_value_schema_hash);
-    // Action value reads + phase/edge queries: once an action resolves, the
-    // managed `InputAction` API reads its value (`Value`, `TryReadVector2`,
-    // ...) and lifecycle (`StartedThisFrame`, `IsActuated`, `Phase`, ...)
-    // through these. Same retention requirement as `acacia_input_find_action`
-    // above -- without them the first `InputAction.StartedThisFrame` etc. from
-    // a gameplay script crashes with `EntryPointNotFoundException` because the
-    // linker strips the otherwise-unreferenced symbols from the binary.
-    retain!(acacia_scripting::ffi::input::acacia_input_is_pressed);
-    retain!(acacia_scripting::ffi::input::acacia_input_was_pressed);
-    retain!(acacia_scripting::ffi::input::acacia_input_was_released);
-    retain!(acacia_scripting::ffi::input::acacia_input_was_performed);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_value);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_value_bool);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_value_vec2);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_value_tagged);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_value_custom);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_phase);
-    retain!(acacia_scripting::ffi::input::acacia_input_was_performed_within);
-    retain!(acacia_scripting::ffi::input::acacia_input_was_released_within);
-    retain!(acacia_scripting::ffi::input::acacia_input_phase_duration);
-    retain!(acacia_scripting::ffi::input::acacia_input_press_count);
-    retain!(acacia_scripting::ffi::input::acacia_input_read_history);
-    retain!(acacia_scripting::ffi::input::acacia_input_read_history_with_payloads);
-    retain!(acacia_scripting::ffi::input::acacia_input_consume);
-    retain!(acacia_scripting::ffi::input::acacia_input_read_control);
-    retain!(acacia_scripting::ffi::input::acacia_input_read_control_custom);
-    // Scheme / context / frame helpers on the `Input` static surface.
-    retain!(acacia_scripting::ffi::input::acacia_input_active_scheme);
-    retain!(acacia_scripting::ffi::input::acacia_input_set_scheme);
-    retain!(acacia_scripting::ffi::input::acacia_input_push_context);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_frame_number);
-    retain!(acacia_scripting::ffi::input::acacia_input_get_frame_timestamp);
-
-    retain!(acacia_scripting::ffi::tween::acacia_tween_init);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_create_position);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_create_rotation);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_create_scale);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_create_uniform_scale);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_create_float);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_create_color);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_set_ease);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_set_delay);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_set_loops);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_set_from);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_pause);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_resume);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_kill);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_complete);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_is_active);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_set_on_complete);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_kill_all_for_entity);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_active_count);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_drain_completions);
-    retain!(acacia_scripting::ffi::tween::acacia_tween_debug_list);
-
-    retain!(acacia_scripting::ffi::physics_query::acacia_physics_get_gravity);
-    retain!(acacia_scripting::ffi::physics_query::acacia_physics_set_gravity);
-
+    // Supplement: FFI exports not (yet) in the API model -- audio, 2D sprite,
+    // and networking surfaces. Retain these the legacy way until they are
+    // migrated into the descriptors.
     retain!(acacia_scripting::ffi::audio::acacia_audio_play);
     retain!(acacia_scripting::ffi::audio::acacia_audio_play_at);
     retain!(acacia_scripting::ffi::audio::acacia_audio_play_at_2d);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_get_paused);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_set_paused);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_get_master_volume);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_set_master_volume);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_get_speed_of_sound);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_set_speed_of_sound);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_get_dsp_time);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_listener3d_get_volume);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_listener3d_set_volume);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_listener2d_get_volume);
-    retain!(acacia_scripting::ffi::audio::acacia_audio_listener2d_set_volume);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_stop);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_pause);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_resume);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_set_volume);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_set_pitch);
     retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_set_pan);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_is_finished);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_volume);
-    retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_pitch);
     retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_pan);
     retain!(acacia_scripting::ffi::audio_voice::acacia_audio_voice_get_state);
-    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_set_bus_volume);
-    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_volume);
-    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_set_bus_muted);
-    retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_muted);
     retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_set_bus_paused);
     retain!(acacia_scripting::ffi::audio_mixer::acacia_audio_mixer_get_bus_paused);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_add);
@@ -272,9 +63,6 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_has_sound);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_pause_all);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_resume_all);
-    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_stop_all);
-    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_get);
-    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source3d_set);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_add);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_play);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_set_sound);
@@ -282,34 +70,6 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_has_sound);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_pause_all);
     retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_resume_all);
-    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_stop_all);
-    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_get);
-    retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_set);
-
-    retain!(
-        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_set_blend_shape_weight
-    );
-    retain!(
-        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_weight
-    );
-    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_clear_blend_shape_weights);
-    retain!(
-        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_count
-    );
-    retain!(
-        acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_name
-    );
-    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_find_blend_shape);
-    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_set_blend_shape_weight_index);
-    retain!(acacia_scripting::ffi::mesh_renderer::acacia_skinned_mesh_renderer_get_blend_shape_weight_index);
-
-    // 2D sprite renderer + component probe FFI: without these, C#
-    // `SpriteRenderer2D.Sprite = ...`, `SpriteRenderer2D.FlipX/FlipY = ...`,
-    // and `Component.Get<T>()` throw `EntryPointNotFoundException` because
-    // the linker strips the unreferenced symbols out of the shipped binary.
-    // Same class of fix as the UI/node-group/input retentions above.
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sprite);
-    retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sprite);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_flip_x);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_flip_y);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_x);
@@ -318,71 +78,6 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_visible);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sorting_order);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
-    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_play);
-    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_pause);
-    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_resume);
-    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_set_speed);
-    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_just_finished);
-    retain!(acacia_scripting::ffi::animator2d::acacia_animator2d_current_frame);
-    retain!(acacia_scripting::ffi::component_probe::acacia_component_exists);
-    retain!(acacia_scripting::ffi::component_probe::acacia_component_first);
-    retain!(acacia_scripting::ffi::component_probe::acacia_component_count);
-    retain!(acacia_scripting::ffi::component_probe::acacia_component_at);
-
-    // 2D physics FFI — required for C# Rigidbody2D / Collider2D / queries to
-    // resolve their P/Invoke entry points on macOS/Windows where the linker
-    // strips unreferenced symbols from the executable.
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_get);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_set);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_force);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_impulse);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_torque);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_apply_torque_impulse);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_get_linear_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_set_linear_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_get_angular_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_set_angular_velocity);
-    retain!(acacia_scripting::ffi::rigidbody_2d::acacia_rigidbody2d_wake_up);
-    retain!(acacia_physics2d::ffi::acacia_collider_2d_get_type);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_get_gravity);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_set_gravity);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_raycast);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_raycast_all);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_shapecast_circle);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_shapecast_box);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_overlap_circle);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_overlap_box);
-    retain!(acacia_physics2d::ffi::acacia_physics_2d_point_inside);
-
-    // UI FFI — backs `UI.Query`, `Element.*`, and `ElementStyle.*` on the
-    // C# side. Without these, the first `UI.Query("#hp-fill")` from a HUD
-    // script throws `EntryPointNotFoundException` because the linker
-    // strips the unreferenced symbols out of the shipped binary.
-    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_get);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_set);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_add);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_canvas_remove);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_query);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_query_on);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_text);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_set_text);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_set_attribute);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_attribute);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_set_style);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_style);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_add_class);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_remove_class);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_has_class);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_element_get_pseudo_state);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_events_read);
-    retain!(acacia_scripting::ffi::ui::acacia_ui_free_string);
-
-    // W7: retain `acacia-net` FFI symbols so production runtimes carry them
-    // in `libacacia_runtime.so` alongside the dedicated `libacacia_net.so`
-    // cdylib. The C# resolver in NativeLibraryResolver.cs tries the
-    // standalone cdylib first; if it cannot be located, it falls back to
-    // the main-program handle (the runtime binary), so retention here is
-    // the production fallback path. See `crates/acacia-net/FFI_CONTRACT.md`.
     retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
     retain!(acacia_net::ffi::acacia_net_listen);
     retain!(acacia_net::ffi::acacia_net_connect);

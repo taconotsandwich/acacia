@@ -36,6 +36,7 @@ use crate::core::sender::Sender;
 use crate::core::transport::loopback::{
     FaultyLoopbackTransport, LoopbackFabric, LoopbackTransport,
 };
+#[cfg(feature = "quic")]
 use crate::core::transport::quic::QuicTransport;
 
 #[cfg(feature = "tap")]
@@ -44,16 +45,18 @@ use crate::core::tap::RawTap;
 /// Transport selector for `NetPlugin`.
 pub enum TransportChoice {
     /// Real QUIC, listening on the given address.
+    #[cfg(feature = "quic")]
     QuicListen(std::net::SocketAddr),
     /// Real QUIC client (no listen address). Use `Net::connect` to dial.
     /// Verifies server certs against Mozilla's WebPKI root store.
+    #[cfg(feature = "quic")]
     QuicClient,
     /// **Insecure** QUIC client that trusts any server cert. Tests,
     /// harnesses, and dev tools only. Gated behind the
     /// `insecure-skip-verify` feature so production cdylibs cannot link
     /// it. See `QuicTransport::client_with_insecure_verifier` for the
     /// full discussion (W9 S-C1).
-    #[cfg(any(test, feature = "insecure-skip-verify"))]
+    #[cfg(all(feature = "quic", any(test, feature = "insecure-skip-verify")))]
     QuicClientInsecure,
     /// Loopback transport on a shared fabric. Tests / dogfood only.
     Loopback {
@@ -61,6 +64,7 @@ pub enum TransportChoice {
         local: std::net::SocketAddr,
     },
     /// Pre-built QUIC transport. Caller is responsible for setup.
+    #[cfg(feature = "quic")]
     BuiltQuic(Box<QuicTransport>),
     /// Pre-built loopback transport.
     BuiltLoopback(Box<LoopbackTransport>),
@@ -298,9 +302,18 @@ fn make_runtime(
     same_thread: bool,
     auth: Arc<dyn AuthHandler>,
 ) -> (NetRuntimeHandle, Pumper) {
+    #[cfg(feature = "quic")]
     let choice = transport.unwrap_or(TransportChoice::QuicClient);
+    #[cfg(not(feature = "quic"))]
+    let choice = transport
+        .expect("NetPlugin requires an explicit transport when the 'quic' feature is disabled");
+    // `auth` is only consumed by the QUIC listen path; without `quic` the
+    // loopback transports ignore it.
+    #[cfg(not(feature = "quic"))]
+    let _ = &auth;
 
     match choice {
+        #[cfg(feature = "quic")]
         TransportChoice::QuicListen(addr) => {
             let t = QuicTransport::listen_with_auth(addr, auth)
                 .expect("QuicTransport::listen_with_auth failed");
@@ -312,6 +325,7 @@ fn make_runtime(
                 (h, Pumper::Background(join))
             }
         }
+        #[cfg(feature = "quic")]
         TransportChoice::QuicClient => {
             let t = QuicTransport::client().expect("QuicTransport::client failed");
             if same_thread {
@@ -322,7 +336,7 @@ fn make_runtime(
                 (h, Pumper::Background(join))
             }
         }
-        #[cfg(any(test, feature = "insecure-skip-verify"))]
+        #[cfg(all(feature = "quic", any(test, feature = "insecure-skip-verify")))]
         TransportChoice::QuicClientInsecure => {
             let t = QuicTransport::client_with_insecure_verifier()
                 .expect("QuicTransport::client_with_insecure_verifier failed");
@@ -344,6 +358,7 @@ fn make_runtime(
                 (h, Pumper::Background(join))
             }
         }
+        #[cfg(feature = "quic")]
         TransportChoice::BuiltQuic(t) => {
             let t = *t;
             if same_thread {
