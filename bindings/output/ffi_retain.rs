@@ -724,6 +724,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_canvas_get();
         fn acacia_ui_canvas_remove();
         fn acacia_ui_canvas_set();
+        fn acacia_ui_canvas_set_markup();
         fn acacia_ui_element_add_class();
         fn acacia_ui_element_get_attribute();
         fn acacia_ui_element_get_pseudo_state();
@@ -1477,6 +1478,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_canvas_get as *const () as usize);
     black_box(acacia_ui_canvas_remove as *const () as usize);
     black_box(acacia_ui_canvas_set as *const () as usize);
+    black_box(acacia_ui_canvas_set_markup as *const () as usize);
     black_box(acacia_ui_element_add_class as *const () as usize);
     black_box(acacia_ui_element_get_attribute as *const () as usize);
     black_box(acacia_ui_element_get_pseudo_state as *const () as usize);
