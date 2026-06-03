@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
 
-public class BlendStateMachine2DTests
+public class CameraBlend2DTests
 {
     private static CameraState2D At(float x) => new()
     {
@@ -13,14 +13,12 @@ public class BlendStateMachine2DTests
         Rotation = 0f,
         Zoom = 1f + x,
         Background = new Vector4(0f, 0f, 0f, 1f),
-        RawPosition = new Vector2(x, 0f),
-        RawRotation = 0f,
     };
 
     [Fact]
     public void FirstTarget_SnapsImmediately_NoBlend()
     {
-        var sm = new BlendStateMachine2D();
+        var sm = new CameraBlend2D();
         sm.SetTarget(At(5f), 1.0f, Ease.Linear);
 
         Assert.False(sm.IsBlending);
@@ -31,7 +29,7 @@ public class BlendStateMachine2DTests
     [Fact]
     public void Blend_LinearReachesTargetAtDuration()
     {
-        var sm = new BlendStateMachine2D();
+        var sm = new CameraBlend2D();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
 
@@ -47,7 +45,7 @@ public class BlendStateMachine2DTests
     [Fact]
     public void ZeroDuration_IsInstantCut()
     {
-        var sm = new BlendStateMachine2D();
+        var sm = new CameraBlend2D();
         sm.Snap(At(0f));
         sm.SetTarget(At(7f), 0f, Ease.Linear);
 
@@ -58,7 +56,7 @@ public class BlendStateMachine2DTests
     [Fact]
     public void InterruptMidBlend_SnapshotsCurrentAsFrom()
     {
-        var sm = new BlendStateMachine2D();
+        var sm = new CameraBlend2D();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
         sm.Advance(0.5f);
@@ -75,7 +73,7 @@ public class BlendStateMachine2DTests
     [Fact]
     public void Retarget_BeforeInit_SnapsImmediately_NoBlend()
     {
-        var sm = new BlendStateMachine2D();
+        var sm = new CameraBlend2D();
         sm.Retarget(At(3f));
 
         Assert.False(sm.IsBlending);
@@ -86,7 +84,7 @@ public class BlendStateMachine2DTests
     [Fact]
     public void Retarget_WhileSettled_TracksPoseDirectly_NoBlend()
     {
-        var sm = new BlendStateMachine2D();
+        var sm = new CameraBlend2D();
         sm.Snap(At(0f));
 
         sm.Retarget(At(5f));
@@ -101,7 +99,7 @@ public class BlendStateMachine2DTests
     [Fact]
     public void Retarget_EveryFrameWhileBlending_PreservesTimerAndSettles()
     {
-        var sm = new BlendStateMachine2D();
+        var sm = new CameraBlend2D();
         sm.Snap(At(0f));
 
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);

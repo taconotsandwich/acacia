@@ -12,7 +12,7 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// are hardcoded literals captured from the implementation, locking the easing curve
 /// shape (including the OutBack overshoot past the target and settle-back) against
 /// future code changes. The trace is produced via the pure
-/// <see cref="BlendStateMachine"/> so it needs no running App.
+/// <see cref="CameraBlend"/> so it needs no running App.
 /// </summary>
 public class BlendTraceSnapshotTests
 {
@@ -23,8 +23,6 @@ public class BlendTraceSnapshotTests
         FieldOfView = 60f,
         NearClip = 0.1f,
         FarClip = 1000f,
-        RawPosition = p,
-        RawRotation = Quaternion.Identity,
     };
 
     [Fact]
@@ -36,7 +34,7 @@ public class BlendTraceSnapshotTests
         const float dt = 1f / 60f;
         const Ease ease = Ease.OutBack;
 
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         // Frame 0: first activation snaps to A with no blend.
         sm.SetTarget(State(a), duration, ease);
 

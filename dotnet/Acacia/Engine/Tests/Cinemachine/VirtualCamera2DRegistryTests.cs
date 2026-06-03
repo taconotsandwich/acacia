@@ -52,6 +52,34 @@ public class VirtualCamera2DRegistryTests
         }
     }
 
+    // Destroy-time registry leak (Fix 5): a VCam destroyed while still enabled must
+    // deregister via OnDestroy, not leak a stale entry in All. OnDestroy is also
+    // idempotent — calling it when already absent is a safe no-op.
+    [Fact]
+    public void OnDestroy_WhileEnabled_RemovesFromRegistry()
+    {
+        VirtualCamera2D.ClearRegistryForTests();
+        try
+        {
+            var v = MakeVCam(0x0000000100000001UL, 10);
+
+            v.OnEnable();
+            Assert.Contains(v, VirtualCamera2D.All);
+
+            v.OnDestroy();
+            Assert.DoesNotContain(v, VirtualCamera2D.All);
+            Assert.Empty(VirtualCamera2D.All);
+
+            var ex = Record.Exception(() => v.OnDestroy());
+            Assert.Null(ex);
+            Assert.Empty(VirtualCamera2D.All);
+        }
+        finally
+        {
+            VirtualCamera2D.ClearRegistryForTests();
+        }
+    }
+
     [Fact]
     public void EntityIndex_DerivesFromEntityBits_AndBreaksPriorityTie()
     {

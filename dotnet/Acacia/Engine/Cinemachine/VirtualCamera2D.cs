@@ -7,13 +7,10 @@ namespace Acacia.Engine.Cinemachine;
 /// A lightweight 2D virtual camera that declares a target pose and lens without
 /// owning the actual Camera2D component.
 /// </summary>
-public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisable
+public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisable, IOnDestroy
 {
     private static readonly List<VirtualCamera2D> s_all = new();
     private static readonly object s_lock = new();
-
-    /// <summary>Tag used by blend-table matching in later slices.</summary>
-    public string Tag = string.Empty;
 
     /// <summary>Higher priority wins. Ties break by lowest entity index.</summary>
     public int Priority;
@@ -43,6 +40,23 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     /// <inheritdoc/>
     public void OnDisable()
     {
+        Deregister();
+    }
+
+    /// <inheritdoc/>
+    public void OnDestroy()
+    {
+        // A VCam can be destroyed while still enabled (OnDisable is not guaranteed to
+        // run first), so deregister here too to avoid leaking a stale entry in All.
+        Deregister();
+    }
+
+    /// <summary>
+    /// Remove this VCam from the process-wide registry. Idempotent: removing when
+    /// already absent is safe and a no-op.
+    /// </summary>
+    private void Deregister()
+    {
         lock (s_lock)
         {
             s_all.Remove(this);
@@ -50,7 +64,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     }
 
     /// <summary>Compute this VCam's current 2D camera state.</summary>
-    public CameraState2D Evaluate(float dt)
+    public CameraState2D Evaluate()
     {
         Vector2 position = Vector2.Zero;
         float rotation = 0f;
@@ -67,10 +81,6 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
             Rotation = rotation,
             Zoom = Zoom,
             Background = Background,
-            PositionDamping = Vector2.Zero,
-            RotationDamping = 0f,
-            RawPosition = position,
-            RawRotation = rotation,
         };
     }
 

@@ -3,7 +3,7 @@ using Acacia.Engine.Tweening;
 namespace Acacia.Engine.Cinemachine;
 
 /// <summary>
-/// A pure, engine-free two-slot blend state machine driving a single
+/// A pure, engine-free two-slot blend interpolator driving a single
 /// <see cref="CameraState"/> output. It is in one of two phases:
 /// <list type="bullet">
 ///   <item><b>Idle</b> — a single target state is passed through unchanged.</item>
@@ -17,7 +17,7 @@ namespace Acacia.Engine.Cinemachine;
 /// pops. This type has no dependency on the ECS, the App, or any FFI and is
 /// validated directly by unit tests.
 /// </summary>
-public sealed class BlendStateMachine
+public sealed class CameraBlend
 {
     private CameraState _from = CameraState.Default;
     private CameraState _target = CameraState.Default;

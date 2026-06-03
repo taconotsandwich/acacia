@@ -8,7 +8,7 @@ namespace Acacia.Engine.Cinemachine;
 /// The single resolver that lives on the real camera entity. Each
 /// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
 /// highest-priority one (tie broken by lowest entity index), drives a
-/// <see cref="BlendStateMachine"/> toward that VCam's state, and writes the result to
+/// <see cref="CameraBlend"/> toward that VCam's state, and writes the result to
 /// <see cref="Camera3D.Main"/>.
 /// <para>
 /// The resolve-and-blend logic is factored into the pure, App-free
@@ -50,7 +50,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// <summary>Default easing curve applied to blends.</summary>
     public Ease DefaultBlendEase = Ease.InOutQuad;
 
-    private readonly BlendStateMachine _blend = new();
+    private readonly CameraBlend _blend = new();
     private ulong _activeEntityIndex;
     private bool _hasActive;
 
@@ -132,7 +132,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             VirtualCamera vcam = vcams[i];
             if (!vcam.Enabled)
                 continue;
-            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate(dt)));
+            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)
@@ -151,7 +151,11 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     {
         if (cameraEntity.Node?.TryGet<Camera3D>(out var camera) == true && camera is not null)
         {
-            camera.Transform3D.SetWorldPose(new NodePose(state.Position, state.Rotation, Vector3.One));
+            // Fold the Dutch (roll) into the orientation about the camera's local
+            // forward axis before writing the pose; the resolved rotation alone does
+            // not carry it.
+            var rot = ApplyDutch(state.Rotation, state.Dutch);
+            camera.Transform3D.SetWorldPose(new NodePose(state.Position, rot, Vector3.One));
 
             // CameraState.FieldOfView is in degrees; the Camera3D component's Fov is in
             // radians.
@@ -159,5 +163,20 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             camera.Near = state.NearClip;
             camera.Far = state.FarClip;
         }
+    }
+
+    /// <summary>
+    /// Apply a Dutch (roll) tilt to a camera orientation. <paramref name="dutchDegrees"/>
+    /// is a roll about the camera's local forward (+Z) axis; the negative sign makes a
+    /// positive Dutch angle read as a clockwise tilt from the viewer's perspective
+    /// (convention: forward = local -Z view direction, up = +Y, right = +X, right-handed).
+    /// A roll about the view axis never changes where the camera looks. Pure and
+    /// allocation-free so it is unit-testable without a native camera.
+    /// </summary>
+    internal static Quaternion ApplyDutch(Quaternion rotation, float dutchDegrees)
+    {
+        return rotation * Quaternion.CreateFromAxisAngle(
+            Vector3.UnitZ,
+            -dutchDegrees * (MathF.PI / 180f));
     }
 }

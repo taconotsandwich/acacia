@@ -16,18 +16,17 @@ namespace Acacia.Engine.Cinemachine;
 /// <para>
 /// Enabled instances register themselves in a process-wide list via
 /// <see cref="IOnEnable"/>/<see cref="IOnDisable"/> so the brain can enumerate
-/// candidates without scanning the world.
+/// candidates without scanning the world. <see cref="IOnDestroy"/> also deregisters,
+/// so a VCam destroyed while still enabled does not leak a stale entry in
+/// <see cref="All"/>.
 /// </para>
 /// </summary>
-public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisable
+public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisable, IOnDestroy
 {
     private static readonly List<VirtualCamera> s_all = new();
     private static readonly object s_lock = new();
 
     // -- Identity --
-
-    /// <summary>Tag used by blend-table matching (later commit). Free-form string.</summary>
-    public string Tag = string.Empty;
 
     /// <summary>Higher priority wins. Ties broken by lowest entity index.</summary>
     public int Priority;
@@ -73,6 +72,23 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
     /// <inheritdoc/>
     public void OnDisable()
     {
+        Deregister();
+    }
+
+    /// <inheritdoc/>
+    public void OnDestroy()
+    {
+        // A VCam can be destroyed while still enabled (OnDisable is not guaranteed to
+        // run first), so deregister here too to avoid leaking a stale entry in All.
+        Deregister();
+    }
+
+    /// <summary>
+    /// Remove this VCam from the process-wide registry. Idempotent: removing when
+    /// already absent is safe and a no-op.
+    /// </summary>
+    private void Deregister()
+    {
         lock (s_lock)
         {
             s_all.Remove(this);
@@ -81,12 +97,10 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
 
     /// <summary>
     /// Compute this VCam's camera state. For Commit 2 this is a passthrough of the
-    /// entity's world pose and the configured lens; <see cref="CameraState.RawPosition"/>
-    /// and <see cref="CameraState.RawRotation"/> mirror the damped values because no
-    /// damping is applied yet. <paramref name="dt"/> is accepted for forward
-    /// compatibility with damped modes and is unused here.
+    /// entity's world pose and the configured lens. The Body/Aim/Noise pipeline
+    /// arrives in later commits.
     /// </summary>
-    public CameraState Evaluate(float dt)
+    public CameraState Evaluate()
     {
         Vector3 position = Vector3.Zero;
         Quaternion rotation = Quaternion.Identity;
@@ -105,10 +119,6 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
             NearClip = NearClip,
             FarClip = FarClip,
             Dutch = Dutch,
-            PositionDamping = Vector3.Zero,
-            RotationDamping = Vector3.Zero,
-            RawPosition = position,
-            RawRotation = rotation,
         };
     }
 

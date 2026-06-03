@@ -6,9 +6,9 @@ using Xunit;
 namespace Acacia.Engine.Tests.Cinemachine;
 
 /// <summary>
-/// Direct unit tests for the engine-free <see cref="BlendStateMachine"/>.
+/// Direct unit tests for the engine-free <see cref="CameraBlend"/>.
 /// </summary>
-public class BlendStateMachineTests
+public class CameraBlendTests
 {
     private static CameraState At(float x) => new CameraState
     {
@@ -17,14 +17,12 @@ public class BlendStateMachineTests
         FieldOfView = 60f,
         NearClip = 0.1f,
         FarClip = 1000f,
-        RawPosition = new Vector3(x, 0, 0),
-        RawRotation = Quaternion.Identity,
     };
 
     [Fact]
     public void FirstTarget_SnapsImmediately_NoBlend()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.SetTarget(At(5f), 1.0f, Ease.Linear);
 
         Assert.False(sm.IsBlending);
@@ -35,7 +33,7 @@ public class BlendStateMachineTests
     [Fact]
     public void Blend_LinearReachesTargetAtDuration()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
 
@@ -53,7 +51,7 @@ public class BlendStateMachineTests
     [Fact]
     public void ZeroDuration_IsInstantCut()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.Snap(At(0f));
         sm.SetTarget(At(7f), 0f, Ease.Linear);
 
@@ -64,7 +62,7 @@ public class BlendStateMachineTests
     [Fact]
     public void SameTarget_DoesNotRestartBlend()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
         sm.Advance(0.5f);
@@ -81,7 +79,7 @@ public class BlendStateMachineTests
     [Fact]
     public void InterruptMidBlend_SnapshotsCurrentAsFrom()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
         sm.Advance(0.5f); // output at x = 5 (linear)
@@ -102,7 +100,7 @@ public class BlendStateMachineTests
     [Fact]
     public void Retarget_BeforeInit_SnapsImmediately_NoBlend()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.Retarget(At(3f));
 
         Assert.False(sm.IsBlending);
@@ -113,7 +111,7 @@ public class BlendStateMachineTests
     [Fact]
     public void Retarget_WhileSettled_TracksPoseDirectly_NoBlend()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.Snap(At(0f));
 
         // The same live VCam moves: the output follows its pose exactly, no blend.
@@ -129,7 +127,7 @@ public class BlendStateMachineTests
     [Fact]
     public void Retarget_EveryFrameWhileBlending_PreservesTimerAndSettles()
     {
-        var sm = new BlendStateMachine();
+        var sm = new CameraBlend();
         sm.Snap(At(0f));
 
         // A real blend is in flight; then the live VCam nudges every frame. Retarget

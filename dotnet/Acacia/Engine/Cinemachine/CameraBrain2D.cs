@@ -36,7 +36,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     /// <summary>Default easing curve applied to blends.</summary>
     public Ease DefaultBlendEase = Ease.InOutQuad;
 
-    private readonly BlendStateMachine2D _blend = new();
+    private readonly CameraBlend2D _blend = new();
     private ulong _activeEntityIndex;
     private bool _hasActive;
 
@@ -104,7 +104,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
             VirtualCamera2D vcam = vcams[i];
             if (!vcam.Enabled)
                 continue;
-            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate(dt)));
+            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)

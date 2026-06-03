@@ -3,10 +3,10 @@ using Acacia.Engine.Tweening;
 namespace Acacia.Engine.Cinemachine;
 
 /// <summary>
-/// A pure, engine-free two-slot blend state machine driving a single
+/// A pure, engine-free two-slot blend interpolator driving a single
 /// <see cref="CameraState2D"/> output.
 /// </summary>
-public sealed class BlendStateMachine2D
+public sealed class CameraBlend2D
 {
     private CameraState2D _from = CameraState2D.Default;
     private CameraState2D _target = CameraState2D.Default;

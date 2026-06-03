@@ -21,10 +21,6 @@ public class CameraBrainResolveTests
         NearClip = 0.1f,
         FarClip = 1000f,
         Dutch = 0f,
-        PositionDamping = Vector3.Zero,
-        RotationDamping = Vector3.Zero,
-        RawPosition = position,
-        RawRotation = Quaternion.Identity,
     };
 
     private static CameraBrain.Candidate Candidate(int priority, ulong index, Vector3 position) =>

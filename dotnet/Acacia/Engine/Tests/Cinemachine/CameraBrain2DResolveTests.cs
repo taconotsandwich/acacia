@@ -14,8 +14,6 @@ public class CameraBrain2DResolveTests
         Rotation = 0f,
         Zoom = 1f,
         Background = new Vector4(0f, 0f, 0f, 1f),
-        RawPosition = position,
-        RawRotation = 0f,
     };
 
     private static CameraBrain2D.Candidate Candidate(int priority, ulong index, Vector2 position) =>
