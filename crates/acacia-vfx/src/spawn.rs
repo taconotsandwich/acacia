@@ -104,8 +104,11 @@ where
 
 /// Coerce a sampled particle speed to a finite value (non-finite -> 0), so an
 /// untrusted `speed_range` can't inject NaN/inf velocity into the simulation.
+///
+/// Shared with the GPU backend, which sanitizes the `speed_range` endpoints in
+/// `SimParams::from_effect` before uploading them to the spawn shader.
 #[inline]
-fn sanitize_speed(speed: f32) -> f32 {
+pub(crate) fn sanitize_speed(speed: f32) -> f32 {
     if speed.is_finite() {
         speed
     } else {
@@ -114,11 +117,18 @@ fn sanitize_speed(speed: f32) -> f32 {
 }
 
 /// Coerce a sampled particle lifetime to a finite, non-negative value
-/// (non-finite or negative -> 0). A 0 lifetime is collected on the next
-/// `kill_expired` pass (`age >= 0.0`), so garbage asset data dies promptly
+/// (non-finite or negative -> 0). On the CPU a 0 lifetime is collected on the
+/// next `kill_expired` pass (`age >= 0.0`), so garbage asset data dies promptly
 /// instead of stranding an un-killable particle.
+///
+/// Shared with the GPU backend, which sanitizes the `lifetime_range` endpoints
+/// in `SimParams::from_effect`. (On the GPU the kill predicate is
+/// `lifetime > 0.0 && age >= lifetime`, so a sanitized 0 is treated as an
+/// intentionally-immortal particle rather than dying — a pre-existing
+/// CPU/GPU `lifetime == 0` semantic difference. What matters for safety is only
+/// that no NaN/inf reaches the simulation, which this guarantees on both paths.)
 #[inline]
-fn sanitize_lifetime(lifetime: f32) -> f32 {
+pub(crate) fn sanitize_lifetime(lifetime: f32) -> f32 {
     if lifetime.is_finite() {
         lifetime.max(0.0)
     } else {

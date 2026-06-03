@@ -275,11 +275,16 @@ impl SimParams {
             emitter_position: emitter_position.to_array(),
             spawn_base_seed: (stream_seed as u32) ^ ((stream_seed >> 32) as u32),
             emitter_velocity: emitter_velocity.to_array(),
+            // Sanitize the untrusted `speed_range`/`lifetime_range` endpoints
+            // before they reach the spawn shader, so a NaN/inf asset field can't
+            // produce NaN velocity/position or a NaN lifetime on the GPU backend
+            // (the spawn shader's `rand_range` has no finiteness guard). Uses the
+            // same coercion as the CPU spawn path; a no-op for valid effects.
             speed_lifetime_range: [
-                effect.speed_range.0,
-                effect.speed_range.1,
-                effect.lifetime_range.0,
-                effect.lifetime_range.1,
+                crate::spawn::sanitize_speed(effect.speed_range.0),
+                crate::spawn::sanitize_speed(effect.speed_range.1),
+                crate::spawn::sanitize_lifetime(effect.lifetime_range.0),
+                crate::spawn::sanitize_lifetime(effect.lifetime_range.1),
             ],
             shape_kind: shape_kind as u32,
             shape_params,
@@ -829,6 +834,29 @@ mod tests {
         // emitter velocity is inherited).
         assert_eq!(p.inherit_initial_factor, 0.0);
         assert_eq!(p.inherit_current_factor, 0.0);
+    }
+
+    #[test]
+    fn sim_params_from_effect_sanitizes_non_finite_ranges() {
+        // Malformed `speed_range`/`lifetime_range` asset data must never reach
+        // the GPU spawn shader as NaN/inf (the shader's `rand_range` has no
+        // finiteness guard, which would smear NaN velocity/position and produce
+        // a NaN lifetime). Valid ranges are unaffected (see the assertion in
+        // `sim_params_from_effect_pulls_modifier_fields`).
+        let effect = ParticleEffect {
+            speed_range: (f32::NAN, f32::INFINITY),
+            lifetime_range: (f32::NEG_INFINITY, f32::NAN),
+            ..Default::default()
+        };
+        let p = SimParams::from_effect(&effect, 100, 4, 0.016, 0.0, 0.0, Vec3::ZERO, Vec3::ZERO, 0);
+        assert!(
+            p.speed_lifetime_range.iter().all(|v| v.is_finite()),
+            "non-finite range leaked into SimParams: {:?}",
+            p.speed_lifetime_range
+        );
+        // Lifetime endpoints (indices 2, 3) are also coerced non-negative.
+        assert!(p.speed_lifetime_range[2] >= 0.0);
+        assert!(p.speed_lifetime_range[3] >= 0.0);
     }
 
     #[test]
