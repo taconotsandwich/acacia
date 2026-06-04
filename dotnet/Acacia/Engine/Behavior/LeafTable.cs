@@ -37,7 +37,7 @@ public sealed class LeafTable
     /// <exception cref="ArgumentException">A condition with the same name already exists.</exception>
     public void Condition(string name, Func<bool> fn)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        BehaviorGuards.RequireName(name, nameof(name));
         ArgumentNullException.ThrowIfNull(fn);
         if (_conditions.ContainsKey(name))
         {
@@ -54,7 +54,7 @@ public sealed class LeafTable
     /// <exception cref="ArgumentException">A task with the same name already exists.</exception>
     public void Task(string name, Func<LayerStatus> fn)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        BehaviorGuards.RequireName(name, nameof(name));
         ArgumentNullException.ThrowIfNull(fn);
         if (_tasks.ContainsKey(name))
         {
@@ -71,7 +71,7 @@ public sealed class LeafTable
     /// <exception cref="ArgumentException">An action with the same name already exists.</exception>
     public void Action(string name, Action fn)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        BehaviorGuards.RequireName(name, nameof(name));
         ArgumentNullException.ThrowIfNull(fn);
         if (_actions.ContainsKey(name))
         {
@@ -105,13 +105,14 @@ public sealed class LeafTable
     /// <returns><see langword="true"/> if a matching leaf is registered.</returns>
     public bool Contains(string name, LeafKind kind)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        BehaviorGuards.RequireName(name, nameof(name));
+        BehaviorGuards.RequireLeafKind(kind, nameof(kind));
         return kind switch
         {
             LeafKind.Condition => _conditions.ContainsKey(name),
             LeafKind.Task => _tasks.ContainsKey(name),
             LeafKind.Action => _actions.ContainsKey(name),
-            _ => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown leaf kind."),
         };
     }
 
@@ -124,7 +125,7 @@ public sealed class LeafTable
     /// <returns><see langword="true"/> if a condition, task, or action with this name is registered.</returns>
     public bool Contains(string name)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        BehaviorGuards.RequireName(name, nameof(name));
         return _conditions.ContainsKey(name)
             || _tasks.ContainsKey(name)
             || _actions.ContainsKey(name);

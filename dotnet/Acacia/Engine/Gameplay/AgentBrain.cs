@@ -153,36 +153,20 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
     /// <param name="graph">The replacement graph asset reference.</param>
     /// <param name="preserveState">Whether to re-enter a same-named root FSM state in the new graph.</param>
     /// <returns>
-    /// <see langword="true"/> if the candidate is compatible and a swap has been scheduled (or applied,
-    /// when the brain was not yet initialized); <see langword="false"/> if it is incompatible, in which
-    /// case the current graph is kept.
+    /// <see langword="true"/> if the candidate is compatible and a swap has been scheduled or applied.
     /// </returns>
+    /// <exception cref="InvalidOperationException">The graph cannot be loaded or has no descriptor.</exception>
+    /// <exception cref="BehaviorContractException">The graph references leaves this brain does not define.</exception>
     public bool SetGraph(AssetRef<BehaviorGraphAsset> graph, bool preserveState = false)
     {
         // Validate eagerly so we can report success synchronously while deferring the swap itself.
-        BehaviorGraphAsset asset;
-        LeafTable table;
-        try
-        {
-            asset = LoadAsset(graph);
-            table = BuildLeafTable();
-            ValidateContract(asset, table);
-        }
-        catch (BehaviorContractException ex)
-        {
-            Debug.LogError($"AgentBrain.SetGraph rejected graph '{graph}': {ex.Message}");
-            return false;
-        }
-        catch (InvalidOperationException ex)
-        {
-            Debug.LogError($"AgentBrain.SetGraph could not load graph '{graph}': {ex.Message}");
-            return false;
-        }
+        BehaviorGraphAsset asset = LoadAsset(graph);
+        LeafTable table = BuildLeafTable();
+        ValidateContract(asset, table);
 
         if (asset.Descriptor is null)
         {
-            Debug.LogError($"AgentBrain.SetGraph rejected graph '{graph}': the asset has no descriptor.");
-            return false;
+            throw new InvalidOperationException($"AgentBrain.SetGraph rejected graph '{graph}': the asset has no descriptor.");
         }
 
         if (!_initialized || _runner is null)
@@ -253,15 +237,9 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
         var previousAsset = _activeAsset;
 
         // SwapGraph re-binds the descriptor against the existing LeafTable in place. The candidate was
-        // validated against the same table at request time, so this should succeed; guard defensively
-        // and keep the old graph if the kernel rejects it. Because the runner instance is unchanged,
-        // its forwarding handlers stay attached -- we deliberately do NOT rebind them here.
-        if (!_runner.SwapGraph(pending.Asset.Descriptor!, pending.PreserveState))
-        {
-            Debug.LogError(
-                $"AgentBrain '{GetType().Name}' deferred swap to '{pending.Ref}' was rejected by the runner; keeping current graph.");
-            return;
-        }
+        // validated against the same table at request time, so any rejection here is a real invariant
+        // violation and must propagate to the caller instead of being hidden.
+        _runner.SwapGraph(pending.Asset.Descriptor!, pending.PreserveState);
 
         _graph = pending.Ref;
         _activeAsset = pending.Asset;
@@ -332,6 +310,13 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
         {
             throw new BehaviorContractException(GetType(), asset, missing);
         }
+
+        if (asset.TargetBrain is { Length: > 0 } targetBrain &&
+            !string.Equals(targetBrain, GetType().FullName, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Behavior graph authored for '{targetBrain}' cannot be assigned to brain '{GetType().FullName}'.");
+        }
     }
 
     private static BehaviorGraphAsset LoadAsset(AssetRef<BehaviorGraphAsset> graph)
@@ -387,6 +372,7 @@ public sealed class GraphChangedEventArgs : EventArgs
     /// <param name="newAsset">The graph asset now driving the brain.</param>
     public GraphChangedEventArgs(BehaviorGraphAsset? previousAsset, BehaviorGraphAsset newAsset)
     {
+        ArgumentNullException.ThrowIfNull(newAsset);
         PreviousAsset = previousAsset;
         NewAsset = newAsset;
     }
@@ -409,11 +395,14 @@ public sealed class BehaviorContractException : InvalidOperationException
     /// <param name="asset">The offending graph asset.</param>
     /// <param name="missingLeaves">The leaf names referenced by the asset but not bound by the brain.</param>
     public BehaviorContractException(Type brainType, BehaviorGraphAsset asset, IReadOnlyList<LeafRequirement> missingLeaves)
-        : base(BuildMessage(brainType, asset, missingLeaves))
+        : base(BuildMessage(
+            brainType ?? throw new ArgumentNullException(nameof(brainType)),
+            asset ?? throw new ArgumentNullException(nameof(asset)),
+            RequireMissingLeaves(missingLeaves)))
     {
         BrainType = brainType;
         Asset = asset;
-        MissingLeaves = missingLeaves;
+        MissingLeaves = RequireMissingLeaves(missingLeaves);
     }
 
     /// <summary>Gets the brain type that is missing leaves.</summary>
@@ -424,6 +413,14 @@ public sealed class BehaviorContractException : InvalidOperationException
 
     /// <summary>Gets the leaves referenced by the asset but not bound by the brain with the required kind.</summary>
     public IReadOnlyList<LeafRequirement> MissingLeaves { get; }
+
+    private static IReadOnlyList<LeafRequirement> RequireMissingLeaves(IReadOnlyList<LeafRequirement>? missingLeaves)
+    {
+        ArgumentNullException.ThrowIfNull(missingLeaves);
+        if (missingLeaves.Count == 0)
+            throw new ArgumentException("Missing leaves must not be empty.", nameof(missingLeaves));
+        return missingLeaves.ToArray();
+    }
 
     private static string BuildMessage(Type brainType, BehaviorGraphAsset asset, IReadOnlyList<LeafRequirement> missingLeaves)
     {

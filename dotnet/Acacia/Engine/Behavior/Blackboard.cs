@@ -31,7 +31,7 @@ public sealed class Blackboard
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public void Set<T>(string key, T value)
     {
-        ArgumentNullException.ThrowIfNull(key);
+        BehaviorGuards.RequireName(key, nameof(key));
         _values[key] = value;
     }
 
@@ -43,7 +43,7 @@ public sealed class Blackboard
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public bool TryGet<T>(string key, out T value)
     {
-        ArgumentNullException.ThrowIfNull(key);
+        BehaviorGuards.RequireName(key, nameof(key));
         if (_values.TryGetValue(key, out var stored) && stored is T typed)
         {
             value = typed;
@@ -67,7 +67,7 @@ public sealed class Blackboard
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public bool Has(string key)
     {
-        ArgumentNullException.ThrowIfNull(key);
+        BehaviorGuards.RequireName(key, nameof(key));
         return _values.ContainsKey(key);
     }
 
@@ -77,7 +77,7 @@ public sealed class Blackboard
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public bool Remove(string key)
     {
-        ArgumentNullException.ThrowIfNull(key);
+        BehaviorGuards.RequireName(key, nameof(key));
         return _values.Remove(key);
     }
 

@@ -64,13 +64,17 @@ public sealed class BtNode
         int repeatCount = -1,
         float seconds = 0f)
     {
+        BehaviorGuards.RequireBtNodeKind(kind, nameof(kind));
+        BehaviorGuards.RequireParallelPolicy(parallelPolicy, nameof(parallelPolicy));
+        BehaviorGuards.RequireAbortPolicy(abortPolicy, nameof(abortPolicy));
         Kind = kind;
-        Children = children ?? EmptyChildren;
+        Children = BehaviorGuards.CopyList(children, nameof(children));
         LeafName = leafName;
         ParallelPolicy = parallelPolicy;
         AbortPolicy = abortPolicy;
         RepeatCount = repeatCount;
-        Seconds = seconds;
+        Seconds = BehaviorGuards.RequireDuration(seconds, nameof(seconds));
+        ValidateShape();
     }
 
     /// <summary>Gets the node kind.</summary>
@@ -93,4 +97,63 @@ public sealed class BtNode
 
     /// <summary>Gets the duration in seconds for <see cref="BtNodeKind.Wait"/>, <see cref="BtNodeKind.Cooldown"/>, and <see cref="BtNodeKind.Timeout"/>.</summary>
     public float Seconds { get; }
+
+    private void ValidateShape()
+    {
+        switch (Kind)
+        {
+            case BtNodeKind.Sequence:
+            case BtNodeKind.Selector:
+            case BtNodeKind.Parallel:
+                RequireChildCountAtLeast(1);
+                RequireNoLeafName();
+                break;
+            case BtNodeKind.Invert:
+            case BtNodeKind.Cooldown:
+            case BtNodeKind.Timeout:
+                RequireChildCount(1);
+                RequireNoLeafName();
+                break;
+            case BtNodeKind.Repeat:
+                RequireChildCount(1);
+                RequireNoLeafName();
+                if (RepeatCount < -1 || RepeatCount == 0)
+                    throw new ArgumentOutOfRangeException(nameof(RepeatCount), RepeatCount, "Repeat count must be -1 or greater than zero.");
+                break;
+            case BtNodeKind.Guard:
+                RequireChildCount(1);
+                BehaviorGuards.RequireName(LeafName, nameof(LeafName));
+                break;
+            case BtNodeKind.Wait:
+                RequireChildCount(0);
+                RequireNoLeafName();
+                break;
+            case BtNodeKind.Task:
+            case BtNodeKind.Condition:
+            case BtNodeKind.Run:
+                RequireChildCount(0);
+                BehaviorGuards.RequireName(LeafName, nameof(LeafName));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(Kind), Kind, "Unknown BT node kind.");
+        }
+    }
+
+    private void RequireChildCount(int expected)
+    {
+        if (Children.Count != expected)
+            throw new ArgumentException($"{Kind} requires {expected} child node(s).", nameof(Children));
+    }
+
+    private void RequireChildCountAtLeast(int minimum)
+    {
+        if (Children.Count < minimum)
+            throw new ArgumentException($"{Kind} requires at least {minimum} child node(s).", nameof(Children));
+    }
+
+    private void RequireNoLeafName()
+    {
+        if (LeafName is not null)
+            throw new ArgumentException($"{Kind} must not carry a leaf name.", nameof(LeafName));
+    }
 }

@@ -13,6 +13,9 @@ public readonly struct BtNodeStatus
     /// <summary>Initializes a new instance of the <see cref="BtNodeStatus"/> struct.</summary>
     public BtNodeStatus(string path, BtNodeKind kind, LayerStatus status)
     {
+        BehaviorGuards.RequireName(path, nameof(path));
+        BehaviorGuards.RequireBtNodeKind(kind, nameof(kind));
+        BehaviorGuards.RequireLayerStatus(status, nameof(status));
         Path = path;
         Kind = kind;
         Status = status;
@@ -34,6 +37,11 @@ public readonly struct ActiveDelayTimer
     /// <summary>Initializes a new instance of the <see cref="ActiveDelayTimer"/> struct.</summary>
     public ActiveDelayTimer(string region, string fromState, string toState, float elapsed, float delay)
     {
+        BehaviorGuards.RequireName(region, nameof(region));
+        BehaviorGuards.RequireName(fromState, nameof(fromState));
+        BehaviorGuards.RequireName(toState, nameof(toState));
+        BehaviorGuards.RequireDuration(elapsed, nameof(elapsed));
+        BehaviorGuards.RequireDuration(delay, nameof(delay));
         Region = region;
         FromState = fromState;
         ToState = toState;
@@ -69,6 +77,11 @@ public sealed class BehaviorSnapshot
         IReadOnlyList<BtNodeStatus> nodeStatuses,
         IReadOnlyList<ActiveDelayTimer> activeDelays)
     {
+        BehaviorGuards.RequireLayerStatus(status, nameof(status));
+        ArgumentNullException.ThrowIfNull(activePath);
+        activePath = BehaviorGuards.CopyNameList(activePath, nameof(activePath));
+        nodeStatuses = CopyStructList(nodeStatuses, nameof(nodeStatuses));
+        activeDelays = CopyStructList(activeDelays, nameof(activeDelays));
         CurrentState = currentState;
         PreviousState = previousState;
         Status = status;
@@ -94,6 +107,19 @@ public sealed class BehaviorSnapshot
 
     /// <summary>Gets the currently accumulating FSM transition delay timers.</summary>
     public IReadOnlyList<ActiveDelayTimer> ActiveDelays { get; }
+
+    private static IReadOnlyList<T> CopyStructList<T>(IReadOnlyList<T>? values, string name)
+        where T : struct
+    {
+        ArgumentNullException.ThrowIfNull(values, name);
+        if (values.Count == 0)
+            return Array.Empty<T>();
+
+        var copy = new T[values.Count];
+        for (var i = 0; i < values.Count; i++)
+            copy[i] = values[i];
+        return Array.AsReadOnly(copy);
+    }
 }
 
 /// <summary>Represents a single recorded behavior-graph state change.</summary>
@@ -103,6 +129,9 @@ public readonly struct BehaviorStateChangeRecord
     /// <summary>Initializes a new instance of the <see cref="BehaviorStateChangeRecord"/> struct.</summary>
     public BehaviorStateChangeRecord(string region, string? fromState, string toState, int priority, bool wasForced)
     {
+        BehaviorGuards.RequireName(region, nameof(region));
+        BehaviorGuards.RequireOptionalName(fromState, nameof(fromState));
+        BehaviorGuards.RequireName(toState, nameof(toState));
         Region = region;
         FromState = fromState;
         ToState = toState;

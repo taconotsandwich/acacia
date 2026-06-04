@@ -417,7 +417,7 @@ public class AgentBrainSwapTests
     }
 
     [Fact]
-    public void SetGraph_IncompatibleGraph_ReturnsFalse_AndKeepsCurrent()
+    public void SetGraph_IncompatibleGraph_ThrowsAndKeepsCurrent()
     {
         var brain = BrainTestHarness.Create<PatrolBrain>(PatrolBrain.BuildGraph(), out _);
         BrainTestHarness.Tick(brain);
@@ -426,7 +426,7 @@ public class AgentBrainSwapTests
         // EnemyBrain's graph references leaves (SeesTarget, Attack, ...) that
         // PatrolBrain does not define -> contract violation -> rejected.
         var incompatible = BrainTestHarness.CacheAsset(EnemyBrain.BuildGraph());
-        Assert.False(brain.SetGraph(incompatible));
+        Assert.Throws<BehaviorContractException>(() => brain.SetGraph(incompatible));
 
         BrainTestHarness.Tick(brain); // no pending swap; current graph keeps running
         Assert.Equal("Patrol", brain.CurrentState);
@@ -816,20 +816,9 @@ public class BehaviorGraphAssetTests
     }
 
     [Fact]
-    public void ToRuntimeBytes_RejectsMalformedBtNodeShape()
+    public void BtNode_RejectsMalformedShapeAtConstruction()
     {
-        var descriptor = new BehaviorGraphDescriptor(
-            "Root",
-            new[]
-            {
-                new RegionDescriptor(
-                    "Root",
-                    RegionKind.BehaviorTree,
-                    root: new BtNode(BtNodeKind.Invert, children: Array.Empty<BtNode>())),
-            });
-        var asset = new BehaviorGraphAsset(descriptor);
-
-        Assert.Throws<ArgumentException>(() => asset.ToRuntimeBytes());
+        Assert.Throws<ArgumentException>(() => new BtNode(BtNodeKind.Invert, children: Array.Empty<BtNode>()));
     }
 
     private static BehaviorGraphAsset BuildStressGraph(int seed)
