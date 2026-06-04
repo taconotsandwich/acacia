@@ -855,6 +855,9 @@ public class ProjectSettingsTests
 
     private static void LoadDataAsset(string id, string toml)
     {
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        var assetId = id.StartsWith("settings://", StringComparison.Ordinal)
+            ? AssetId.FromStableName(id)
+            : AssetId.Parse(id);
+        Assert.Equal(0, DataBridge.CacheDataAsset(assetId, toml));
     }
 }

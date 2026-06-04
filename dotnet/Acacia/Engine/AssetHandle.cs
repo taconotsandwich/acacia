@@ -10,6 +10,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
     private readonly Func<AssetState>? _state;
     private readonly Func<float>? _progress;
     private readonly Func<string?>? _error;
+    private bool _disposed;
 
     internal AssetHandle(
         AssetRef<T> asset,
@@ -34,13 +35,27 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
 
     internal ulong RawHandle => _handle?.Handle ?? 0;
 
-    internal ulong Handle => _handle is { IsDisposed: false } handle ? handle.Handle : 0;
+    internal ulong Handle => !_disposed && _handle is { IsDisposed: false } handle ? handle.Handle : 0;
 
-    public AssetState State => _state?.Invoke() ?? (Handle == 0
-        ? AssetState.Missing
-        : (AssetState)(byte)NativeMethods.acacia_handle_state(Handle));
+    public AssetState State
+    {
+        get
+        {
+            EnsureNotDisposed();
+            return _state?.Invoke() ?? (Handle == 0
+                ? AssetState.Missing
+                : (AssetState)(byte)NativeMethods.acacia_handle_state(Handle));
+        }
+    }
 
-    public float Progress => _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_handle_progress(Handle));
+    public float Progress
+    {
+        get
+        {
+            EnsureNotDisposed();
+            return _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_handle_progress(Handle));
+        }
+    }
 
     public bool IsLoaded => State == AssetState.Loaded;
 
@@ -48,12 +63,20 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
 
     public bool HasFailed => State is AssetState.Failed or AssetState.Missing;
 
-    public string? Error => _error?.Invoke() ?? GetNativeError();
+    public string? Error
+    {
+        get
+        {
+            EnsureNotDisposed();
+            return _error?.Invoke() ?? GetNativeError();
+        }
+    }
 
     public T Asset
     {
         get
         {
+            EnsureNotDisposed();
             if (_value == null)
                 throw new InvalidOperationException($"Asset '{Ref}' has no managed instance.");
             return _value;
@@ -64,6 +87,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
     {
         get
         {
+            EnsureNotDisposed();
             if (IsDone)
                 return new AcaciaAwaitable<T>(
                     new CompletedFuncValueContinuation<T>(GetReadyResult));
@@ -76,10 +100,14 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
         if (_value is IDisposable disposable)
             disposable.Dispose();
         if (_ownsHandle)
             _handle?.Dispose();
+        _disposed = true;
     }
 
     private T GetReadyResult()
@@ -113,7 +141,13 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
                 return null;
         }
 
-        return System.Text.Encoding.UTF8.GetString(bytes);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
+    }
+
+    private void EnsureNotDisposed()
+    {
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(AssetHandle<T>));
     }
 
     private static bool IsTerminal(AssetState state) => state is

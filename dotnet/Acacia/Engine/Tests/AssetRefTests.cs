@@ -19,9 +19,9 @@ public class AssetRefTests
     }
 
     [Fact]
-    public void AssetId_TryParse_EmptyString_ReturnsEmpty()
+    public void AssetId_TryParse_EmptyString_IsInvalid()
     {
-        Assert.True(AssetId.TryParse("", out var id));
+        Assert.False(AssetId.TryParse("", out var id));
         Assert.True(id.IsEmpty);
     }
 

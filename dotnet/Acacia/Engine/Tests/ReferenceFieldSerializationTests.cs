@@ -48,8 +48,13 @@ namespace Acacia.Engine
         public bool IsEmpty => Value == Guid.Empty;
         public static AssetId Empty => default;
         public static AssetId From(Guid value) => new(value);
-        public static AssetId Parse(string value) =>
-            string.IsNullOrWhiteSpace(value) ? Empty : new AssetId(Guid.Parse(value));
+        public static AssetId Parse(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) throw new FormatException();
+            var guid = Guid.Parse(value);
+            if (guid == Guid.Empty) throw new FormatException();
+            return new AssetId(guid);
+        }
         public override string ToString() => IsEmpty ? string.Empty : Value.ToString();
     }
 

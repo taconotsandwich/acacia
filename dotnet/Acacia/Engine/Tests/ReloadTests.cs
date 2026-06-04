@@ -90,6 +90,40 @@ public class ReloadTests
     }
 
     [Fact]
+    public void Deserialize_RejectsMalformedSnapshotShape()
+    {
+        ScriptSerializer.CompleteReload();
+        RegisterManualSerializer();
+
+        using var negativeCountMs = new MemoryStream();
+        using (var writer = new BinaryWriter(negativeCountMs, Encoding.UTF8, leaveOpen: true))
+            writer.Write(-1);
+        Assert.Throws<InvalidDataException>(() => ScriptSerializer.DeserializeAll(negativeCountMs.ToArray()));
+
+        using var negativeFieldMs = new MemoryStream();
+        using (var writer = new BinaryWriter(negativeFieldMs, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(1);
+            writer.Write("Missing.Script");
+            writer.Write(1);
+            writer.Write("Speed");
+            writer.Write(-1);
+        }
+        Assert.Throws<InvalidDataException>(() => ScriptSerializer.DeserializeAll(negativeFieldMs.ToArray()));
+
+        using var trailingMs = new MemoryStream();
+        using (var writer = new BinaryWriter(trailingMs, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(0);
+            writer.Write((byte)1);
+        }
+        Assert.Throws<InvalidDataException>(() => ScriptSerializer.DeserializeAll(trailingMs.ToArray()));
+
+        ScriptSerializer.CompleteReload();
+        RegisterManualSerializer();
+    }
+
+    [Fact]
     public void PrepareForReload_Cleans_Dead_References()
     {
         ScriptSerializer.CompleteReload();

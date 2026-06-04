@@ -61,6 +61,8 @@ public sealed class NodeAsset : Asset, IDisposable
     public Node Spawn(SpawnOptions options = default)
     {
         EnsureNotDisposed();
+        if (options.WorldPose is { } worldPose)
+            RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
         options.Parent?.EnsureAlive();
 
         var node = _isEmptyAsset ? SpawnEmptyNode() : SpawnLoadedAsset(options.WorldPose);

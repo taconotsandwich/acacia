@@ -61,15 +61,16 @@ public sealed class Node : IEquatable<Node>
                     result = NativeMethods.acacia_entity_get_name(Inner, (IntPtr)ptr, buf.Length);
                 }
                 if (result <= 0) return string.Empty;
-                return Encoding.UTF8.GetString(buf[..result]);
+                return RuntimeReferenceGuards.GetUtf8String(buf[..result]);
             }
         }
         set
         {
+            RuntimeReferenceGuards.RequireName(value, nameof(value));
             EnsureAlive();
             unsafe
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(value);
+                byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
                 fixed (byte* ptr = bytes)
                 {
                     var status = NativeMethods.acacia_entity_set_name(Inner, (IntPtr)ptr, bytes.Length);
@@ -162,6 +163,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Move this node under a new parent.</summary>
     public void Reparent(Node? parent, ReparentMode mode = ReparentMode.KeepWorldPose)
     {
+        EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         EnsureAlive();
         parent?.EnsureAlive();
 
@@ -201,6 +203,8 @@ public sealed class Node : IEquatable<Node>
     {
         EnsureAlive();
         options.Parent?.EnsureAlive();
+        if (options.WorldPose is { } worldPose)
+            RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
 
         NodePose? requestedPose = options.WorldPose;
         if (requestedPose == null && options.Parent != null && options.KeepWorldPose)
@@ -269,10 +273,11 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Destroy this live node and its descendants after a real-time delay.</summary>
     public void DestroyAfter(TimeSpan delay)
     {
+        RuntimeReferenceGuards.RequireNonNegativeDelay(delay, nameof(delay));
         if (!IsAlive)
             return;
 
-        var seconds = Math.Max(0f, (float)delay.TotalSeconds);
+        var seconds = (float)delay.TotalSeconds;
         var status = NativeMethods.acacia_node_destroy_deferred(Inner, seconds);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Node destroy failed", status));
@@ -304,11 +309,12 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Resolve a relative child path from this node.</summary>
     public Node? GetNode(NodePath path)
     {
+        string[] segments = RuntimeReferenceGuards.RequirePathSegments(path, nameof(path), allowSelf: true);
         if (!IsAlive) return null;
-        if (string.IsNullOrWhiteSpace(path.Value)) return this;
+        if (segments.Length == 0) return this;
 
         Node? current = this;
-        foreach (var segment in path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var segment in segments)
         {
             current = current?.FindDirectChild(segment);
             if (current == null)
@@ -327,6 +333,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Add this node to a multi-membership group.</summary>
     public void AddToGroup(string group)
     {
+        RuntimeReferenceGuards.RequireName(group, nameof(group));
         EnsureAlive();
         WithUtf8(group, (ptr, len) =>
         {
@@ -339,6 +346,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Remove this node from a group.</summary>
     public void RemoveFromGroup(string group)
     {
+        RuntimeReferenceGuards.RequireName(group, nameof(group));
         EnsureAlive();
         WithUtf8(group, (ptr, len) =>
         {
@@ -351,6 +359,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Return whether this node belongs to a group.</summary>
     public bool IsInGroup(string group)
     {
+        RuntimeReferenceGuards.RequireName(group, nameof(group));
         if (!IsAlive) return false;
         return WithUtf8(group, (ptr, len) => NativeMethods.acacia_node_group_contains(Inner, ptr, len) != 0);
     }
@@ -386,7 +395,7 @@ public sealed class Node : IEquatable<Node>
 
     private static unsafe void WithUtf8(string value, Action<IntPtr, int> action)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(value);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
         fixed (byte* ptr = bytes)
         {
             action((IntPtr)ptr, bytes.Length);
@@ -395,7 +404,7 @@ public sealed class Node : IEquatable<Node>
 
     private static unsafe T WithUtf8<T>(string value, Func<IntPtr, int, T> action)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(value);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
         fixed (byte* ptr = bytes)
         {
             return action((IntPtr)ptr, bytes.Length);

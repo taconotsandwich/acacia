@@ -9,8 +9,6 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class DataBridge
 {
-    private const string BehaviorGraphAssetTypeName = "Acacia.Engine.Behavior.BehaviorGraphAsset";
-
     private static readonly Dictionary<AssetId, AcaciaData> _cache = new();
     private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
     private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
@@ -21,7 +19,7 @@ public static class DataBridge
         Func<AcaciaData> create,
         Action<AcaciaData, Dictionary<string, object>> populate)
     {
-        ArgumentNullException.ThrowIfNull(typeName);
+        RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(populate);
 
@@ -68,6 +66,9 @@ public static class DataBridge
 
     private static int CacheDataAsset(AssetId assetId, ulong typeId, string toml)
     {
+        RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
+        ArgumentNullException.ThrowIfNull(toml);
+
         var (typeName, fields) = TomlReader.Parse(toml);
         if (TryCreateSpecialDataAsset(typeName, fields, out var special))
         {
@@ -116,6 +117,8 @@ public static class DataBridge
     /// </summary>
     internal static AcaciaData? GetCached(AssetId assetId)
     {
+        if (assetId.IsEmpty)
+            return null;
         return _cache.TryGetValue(assetId, out var data) ? data : null;
     }
 
@@ -130,6 +133,7 @@ public static class DataBridge
     /// </summary>
     internal static void CacheManaged(AssetId assetId, AcaciaData asset)
     {
+        RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
         ArgumentNullException.ThrowIfNull(asset);
         asset.Id = assetId;
         _cache[assetId] = asset;
@@ -170,6 +174,8 @@ public static class DataBridge
 
     internal static int ReloadCachedDataAsset(AssetId assetId, string toml)
     {
+        RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
+        ArgumentNullException.ThrowIfNull(toml);
         if (!_cache.TryGetValue(assetId, out var instance)) return -1;
 
         var (typeName, fields) = TomlReader.Parse(toml);
@@ -186,9 +192,9 @@ public static class DataBridge
     }
 
     private static AssetId ParseAssetId(string value) =>
-        AssetId.TryParse(value, out var id) && !id.IsEmpty
+        AssetId.Parse(value) is { IsEmpty: false } id
             ? id
-            : AssetId.FromStableName(value);
+            : throw new FormatException("Data asset id must not be empty.");
 
     private static DataTypeRegistration? ResolveRegistration(ulong typeId, string typeName)
     {
@@ -235,8 +241,7 @@ public static class DataBridge
     }
 
     private static bool IsBehaviorGraphAssetType(string typeName) =>
-        string.Equals(typeName, Behavior.BehaviorGraphAsset.AcaciaDataTypeName, StringComparison.Ordinal)
-        || string.Equals(typeName, BehaviorGraphAssetTypeName, StringComparison.Ordinal);
+        string.Equals(typeName, Behavior.BehaviorGraphAsset.AcaciaDataTypeName, StringComparison.Ordinal);
 
     private sealed record DataTypeRegistration(
         Func<AcaciaData> Create,

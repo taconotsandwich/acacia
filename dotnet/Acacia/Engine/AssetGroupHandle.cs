@@ -6,7 +6,12 @@ public sealed class AssetGroupHandle : IDisposable
 {
     private ulong _handle;
 
-    internal AssetGroupHandle(ulong handle) => _handle = handle;
+    internal AssetGroupHandle(ulong handle)
+    {
+        if (handle == 0)
+            throw new ArgumentException("Asset group handle must not be zero.", nameof(handle));
+        _handle = handle;
+    }
 
     public bool IsDisposed => _handle == 0;
 
@@ -142,7 +147,7 @@ public sealed class AssetGroupHandle : IDisposable
                 return string.Empty;
         }
 
-        return System.Text.Encoding.UTF8.GetString(bytes);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
     }
 
     private void EnsureNotDisposed()

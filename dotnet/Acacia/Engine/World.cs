@@ -73,6 +73,12 @@ public static class World
     /// <summary>Resolve a live node by stable id.</summary>
     public static unsafe bool TryGetNode(NodeId id, out Node? node)
     {
+        if (id.IsEmpty)
+        {
+            node = null;
+            return false;
+        }
+
         byte* idBuf = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, idBuf);
         Entity entity;
@@ -90,11 +96,10 @@ public static class World
     /// <summary>Resolve an absolute node path.</summary>
     public static Node? GetNode(NodePath path)
     {
-        if (string.IsNullOrWhiteSpace(path.Value))
-            return null;
+        string[] segments = RuntimeReferenceGuards.RequirePathSegments(path, nameof(path), allowSelf: false);
 
         Node? current = null;
-        foreach (var segment in path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var segment in segments)
         {
             if (current == null)
             {
@@ -122,9 +127,10 @@ public static class World
     /// <summary>Return all live nodes in a group.</summary>
     public static IReadOnlyList<Node> GetNodesInGroup(string group)
     {
+        RuntimeReferenceGuards.RequireName(group, nameof(group));
         unsafe
         {
-            byte[] groupBytes = Encoding.UTF8.GetBytes(group);
+            byte[] groupBytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
             int count;
             fixed (byte* groupPtr = groupBytes)
             {

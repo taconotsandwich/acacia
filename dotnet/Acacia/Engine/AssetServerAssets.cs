@@ -64,7 +64,7 @@ internal static class AssetServerAssetInterop
                 throw new InvalidOperationException(message);
         }
 
-        return Encoding.UTF8.GetString(bytes);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
     }
 }
 
