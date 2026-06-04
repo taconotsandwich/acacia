@@ -50,7 +50,6 @@ public class InputValueTests
         Assert.Equal(InputValueKind.Quaternion, InputValue.FromNative(5, 0f, 0f, 0f, 1f, 0f, 0f, 0f).Kind);
         Assert.Equal(InputValueKind.Pose, InputValue.FromNative(6, 1f, 2f, 3f, 0f, 0f, 0f, 1f).Kind);
         Assert.Equal(InputValueKind.None, InputValue.FromNative(0, 0f, 0f).Kind);
-        Assert.Equal(InputValueKind.None, InputValue.FromNative(255, 0f, 0f).Kind);
 
         InputValue custom = InputValue.FromNative(
             255,
@@ -70,6 +69,36 @@ public class InputValueTests
         Assert.True(custom.TryGetCustom(42UL, 99UL, out ReadOnlyMemory<byte> payload));
         Assert.False(custom.TryGetCustom(42UL, 100UL, out _));
         Assert.Equal(new byte[] { 1, 2 }, payload.ToArray());
+    }
+
+    [Fact]
+    public void NativeValueType_RejectsUnknownOrSchemaLessCustomTag()
+    {
+        Assert.Throws<InvalidOperationException>(() => InputValue.FromNative(7, 0f, 0f));
+        Assert.Throws<InvalidOperationException>(() => InputValue.FromNative(255, 0f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromNative(
+            255,
+            0f,
+            0f,
+            0f,
+            0f,
+            0f,
+            0f,
+            0f,
+            0UL,
+            99UL,
+            ReadOnlySpan<byte>.Empty));
+    }
+
+    [Fact]
+    public void InputValue_FiniteShapesAreRequired()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromAxis(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromVector2(new Vector2(float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromVector3(new Vector3(0f, float.NaN, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromQuaternion(new Quaternion(0f, 0f, 0f, float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromPose(
+            new InputPose(Vector3.Zero, new Quaternion(0f, 0f, float.NegativeInfinity, 1f))));
     }
 
     [Fact]
@@ -115,6 +144,25 @@ public class InputValueTests
         Assert.Equal(schemaHash, intType.SchemaHash);
         Assert.True(intType.TryRead(value, out int result));
         Assert.Equal(123, result);
+    }
+
+    [Fact]
+    public void CustomValueType_RequiresCompleteSchema()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputValue.FromCustom(0UL, 99UL, ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputValueType<int>.Custom("Broken", 42UL, 0UL, 4, (InputValue value, out int result) =>
+            {
+                result = 0;
+                return false;
+            }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputValueType<int>.Custom("Broken", 42UL, 99UL, -1, (InputValue value, out int result) =>
+            {
+                result = 0;
+                return false;
+            }));
     }
 
     [Fact]
@@ -199,5 +247,96 @@ public class InputValueTests
         Assert.True(context.Value.IsActuated);
         Assert.True(context.Value.TryGetCustom(42UL, 99UL, out ReadOnlyMemory<byte> payload));
         Assert.Equal(new byte[] { 5, 6, 7 }, payload.ToArray());
+    }
+
+    [Fact]
+    public void InputIntent_RejectsInvalidPayloadRanges()
+    {
+        IntentEntry entry = new()
+        {
+            ActionId = 7UL,
+            Phase = ActionPhase.Performed,
+            ValueType = 0,
+            PayloadOffset = 1,
+            PayloadLen = 0,
+            Timestamp = 0.5,
+            Frame = 9,
+        };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new InputIntent(entry, ReadOnlySpan<byte>.Empty));
+    }
+
+    [Fact]
+    public void ActionContext_RejectsInvalidPayloadRangesAndSchemaLessCustom()
+    {
+        InputAction action = new("XR/HandJoint", InputValueKind.Custom);
+        ActionEvent invalidRange = new()
+        {
+            ActionId = 7UL,
+            Phase = ActionPhase.Performed,
+            ValueType = 0,
+            PayloadOffset = 1,
+            PayloadLen = 0,
+            Timestamp = 0.5,
+            Frame = 9,
+        };
+        ActionEvent missingSchema = new()
+        {
+            ActionId = 7UL,
+            Phase = ActionPhase.Performed,
+            ValueType = 255,
+            PayloadOffset = 0,
+            PayloadLen = 0,
+            Timestamp = 0.5,
+            Frame = 9,
+        };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new InputActionContext(action, invalidRange, ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new InputActionContext(action, missingSchema, ReadOnlySpan<byte>.Empty));
+    }
+
+    [Fact]
+    public void InputAction_RejectsDefaultValueTypeAndNullTypedCallback()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Input.ResolveAction("Gameplay/Jump", default(InputValueType<bool>)));
+
+        InputAction<bool> action = Input.ResolveAction("Gameplay/Jump", InputTypes.Button);
+        Assert.Throws<ArgumentNullException>(() => action.OnStarted(null!));
+        Assert.Throws<ArgumentNullException>(() => action.OnPerformed(null!));
+        Assert.Throws<ArgumentNullException>(() => action.OnCanceled(null!));
+    }
+
+    [Fact]
+    public void InputDevice_ImplicitControlInferenceRejectsUnknownControls()
+    {
+        var keyboard = new InputDevice(0, "Keyboard", "Keyboard");
+        InputControl space = keyboard.GetControl("Space");
+
+        Assert.Equal("Keyboard/Space", space.Path);
+        Assert.Equal(InputValueKind.Button, space.ValueKind);
+        Assert.Throws<InvalidOperationException>(() => keyboard.GetControl("Typo"));
+
+        var custom = new InputDevice(7, "VRController", "Controller");
+        InputControl explicitControl = custom.GetControl("Trigger", InputValueKind.Axis);
+        Assert.Equal(InputValueKind.Axis, explicitControl.ValueKind);
+    }
+
+    [Fact]
+    public void InputControl_ButtonFrameQueriesRejectNonButtonControls()
+    {
+        var mouse = new InputDevice(1, "Mouse", "Mouse");
+        InputControl position = mouse.GetControl("Position");
+
+        Assert.Throws<InvalidOperationException>(() => position.StartedThisFrame);
+        Assert.Throws<InvalidOperationException>(() => position.CanceledThisFrame);
+    }
+
+    [Fact]
+    public void Gamepads_GetRejectsNegativeIndexBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Gamepads.Get(-1));
     }
 }

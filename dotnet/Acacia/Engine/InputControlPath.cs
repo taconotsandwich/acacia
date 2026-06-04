@@ -8,7 +8,7 @@ internal static class InputControlPath
         Key.ArrowDown => "ArrowDown",
         Key.ArrowLeft => "ArrowLeft",
         Key.ArrowRight => "ArrowRight",
-        _ => key.ToString(),
+        _ => DefinedName(key, nameof(key)),
     };
 
     internal static string Mouse(MouseButton button) => button switch
@@ -18,10 +18,17 @@ internal static class InputControlPath
         MouseButton.Middle => "MiddleButton",
         MouseButton.Back => "Button4",
         MouseButton.Forward => "Button5",
-        _ => button.ToString(),
+        _ => DefinedName(button, nameof(button)),
     };
 
-    internal static string Gamepad(GamepadButton button) => button.ToString();
+    internal static string Gamepad(GamepadButton button) => DefinedName(button, nameof(button));
 
-    internal static string Gamepad(GamepadAxis axis) => axis.ToString();
+    internal static string Gamepad(GamepadAxis axis) => DefinedName(axis, nameof(axis));
+
+    private static string DefinedName<TEnum>(TEnum value, string name)
+        where TEnum : struct, Enum
+    {
+        EnumGuards.ThrowIfUndefined(value, name);
+        return value.ToString();
+    }
 }

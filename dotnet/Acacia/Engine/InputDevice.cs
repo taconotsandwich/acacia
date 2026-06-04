@@ -17,9 +17,10 @@ public readonly struct InputDevice
 {
     internal InputDevice(uint id, string type, string name)
     {
+        InputGuards.RequireName(type, nameof(type));
         Id = id;
         Type = type;
-        Name = name;
+        Name = name ?? string.Empty;
     }
 
     /// <summary>The stable provider device ID.</summary>
@@ -37,52 +38,90 @@ public readonly struct InputDevice
     /// <summary>Returns a raw control handle, inferring its value kind for built-in devices.</summary>
     public InputControl GetControl(string name)
     {
+        InputGuards.RequireName(name, nameof(name));
+        if (IsBuiltInDevice(Type))
+        {
+            if (!TryInferValueKind(Type, name, out InputValueKind builtInValueKind))
+                throw new InvalidOperationException($"Input control '{Type}/{name}' is not a known built-in control.");
+
+            return new InputControl(this, name, builtInValueKind, InferBindingKind(Type, name), 0UL, 0UL);
+        }
+
         foreach (InputControl control in Controls)
         {
             if (control.Name == name)
                 return control;
         }
 
-        InputValueKind valueKind = InferValueKind(Type, name);
-        return new InputControl(this, name, valueKind, InferBindingKind(Type, name), 0UL, 0UL);
+        throw new InvalidOperationException($"Input control '{Type}/{name}' is not reported by the provider.");
     }
 
     /// <summary>Returns a raw control handle with an explicit value kind.</summary>
-    public InputControl GetControl(string name, InputValueKind valueKind) =>
-        new(this, name, valueKind, BindingKindFromValueKind(valueKind), 0UL, 0UL);
+    public InputControl GetControl(string name, InputValueKind valueKind)
+    {
+        InputGuards.RequireName(name, nameof(name));
+        InputGuards.RequireValueKind(valueKind, nameof(valueKind));
+        return new(this, name, valueKind, BindingKindFromValueKind(valueKind), 0UL, 0UL);
+    }
 
     /// <summary>Returns a raw control handle with an editor-declared value schema.</summary>
-    public InputControl GetControl<T>(string name, InputValueType<T> valueType) =>
-        new(
+    public InputControl GetControl<T>(string name, InputValueType<T> valueType)
+    {
+        InputGuards.RequireName(name, nameof(name));
+        valueType.Validate(nameof(valueType));
+        return new(
             this,
             name,
             valueType.Kind,
             BindingKindFromValueKind(valueType.Kind),
             valueType.TypeId,
             valueType.SchemaHash);
+    }
 
-    private static InputValueKind InferValueKind(string deviceType, string controlName)
+    private static bool TryInferValueKind(string deviceType, string controlName, out InputValueKind valueKind)
     {
         if (deviceType == "Mouse")
         {
-            return controlName is "Position" or "Delta" or "ScrollDelta"
-                ? InputValueKind.Vector2
-                : InputValueKind.Button;
+            if (controlName is "Position" or "Delta" or "ScrollDelta")
+            {
+                valueKind = InputValueKind.Vector2;
+                return true;
+            }
+            if (IsMouseButton(controlName))
+            {
+                valueKind = InputValueKind.Button;
+                return true;
+            }
         }
 
         if (deviceType == "Gamepad")
         {
             if (controlName is "LeftStick" or "RightStick" or "Dpad")
-                return InputValueKind.Vector2;
+            {
+                valueKind = InputValueKind.Vector2;
+                return true;
+            }
 
-            return controlName.EndsWith("X", StringComparison.Ordinal)
-                || controlName.EndsWith("Y", StringComparison.Ordinal)
-                || controlName.EndsWith("Trigger", StringComparison.Ordinal)
-                    ? InputValueKind.Axis
-                    : InputValueKind.Button;
+            if (IsGamepadAxis(controlName))
+            {
+                valueKind = InputValueKind.Axis;
+                return true;
+            }
+            if (IsDefinedEnumName<GamepadButton>(controlName))
+            {
+                valueKind = InputValueKind.Button;
+                return true;
+            }
         }
 
-        return deviceType == "Keyboard" ? InputValueKind.Button : InputValueKind.None;
+        if (deviceType == "Keyboard" && IsDefinedEnumName<Key>(controlName))
+        {
+            valueKind = InputValueKind.Button;
+            return true;
+        }
+
+        valueKind = InputValueKind.None;
+        return false;
     }
 
     private static InputControlBindingKind InferBindingKind(string deviceType, string controlName)
@@ -90,11 +129,15 @@ public readonly struct InputDevice
         if (deviceType == "Mouse" && controlName is "Position")
             return InputControlBindingKind.None;
 
-        return BindingKindFromValueKind(InferValueKind(deviceType, controlName));
+        if (!TryInferValueKind(deviceType, controlName, out InputValueKind valueKind))
+            return InputControlBindingKind.None;
+
+        return BindingKindFromValueKind(valueKind);
     }
 
     private static InputControlBindingKind BindingKindFromValueKind(InputValueKind valueKind)
     {
+        InputGuards.RequireValueKind(valueKind, nameof(valueKind));
         return valueKind switch
         {
             InputValueKind.Button => InputControlBindingKind.Button,
@@ -103,6 +146,20 @@ public readonly struct InputDevice
             _ => InputControlBindingKind.None,
         };
     }
+
+    private static bool IsBuiltInDevice(string deviceType) =>
+        deviceType is "Keyboard" or "Mouse" or "Gamepad";
+
+    private static bool IsMouseButton(string controlName) =>
+        controlName is "LeftButton" or "RightButton" or "MiddleButton" or "Button4" or "Button5";
+
+    private static bool IsGamepadAxis(string controlName) =>
+        controlName is "LeftStickX" or "LeftStickY" or "RightStickX" or "RightStickY" or
+            "LeftTrigger" or "RightTrigger" or "DpadX" or "DpadY";
+
+    private static bool IsDefinedEnumName<TEnum>(string value)
+        where TEnum : struct, Enum =>
+        Enum.TryParse(value, ignoreCase: false, out TEnum parsed) && Enum.IsDefined(parsed);
 }
 
 /// <summary>A raw input control on an input device.</summary>
@@ -119,6 +176,14 @@ public readonly struct InputControl
         ulong customTypeId,
         ulong customSchemaHash)
     {
+        InputGuards.RequireName(device.Type, nameof(device));
+        InputGuards.RequireName(name, nameof(name));
+        InputGuards.RequireValueKind(valueKind, nameof(valueKind));
+        InputGuards.RequireBindingKind(bindingKind, nameof(bindingKind));
+        if (valueKind != InputValueKind.Custom && (customTypeId != 0UL || customSchemaHash != 0UL))
+            throw new ArgumentException("Built-in input controls must not carry a custom value schema.", nameof(valueKind));
+        if (valueKind == InputValueKind.Custom && (customTypeId == 0UL) != (customSchemaHash == 0UL))
+            InputGuards.RequireCustomSchema(customTypeId, customSchemaHash, nameof(valueKind));
         _device = device;
         _name = name;
         ValueKind = valueKind;
@@ -217,38 +282,62 @@ public readonly struct InputControl
                 NativeButtonQuery.Canceled => ReadGamepadButton(GamepadIndex, _name, NativeMethods.acacia_input_gamepad_is_up),
                 _ => ReadGamepadButton(GamepadIndex, _name, NativeMethods.acacia_input_gamepad_is_held),
             },
-            _ => false,
+            _ => throw new InvalidOperationException($"Input control '{Path}' does not support button-frame queries."),
         };
     }
 
-    private int GamepadIndex => _device.Id >= 100 ? checked((int)(_device.Id - 100)) : 0;
+    private int GamepadIndex
+    {
+        get
+        {
+            if (_device.Id < 100)
+                throw new InvalidOperationException($"Input device '{_device.Name}' does not expose a native gamepad index.");
+            return checked((int)(_device.Id - 100));
+        }
+    }
 
     private static unsafe bool ReadKeyboard(string control, Func<IntPtr, int, byte> query)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(control);
         fixed (byte* ptr = bytes)
-            return query((IntPtr)ptr, bytes.Length) != 0;
+        {
+            byte value = query((IntPtr)ptr, bytes.Length);
+            InputGuards.RequireBoolByte(value, nameof(value));
+            return value != 0;
+        }
     }
 
     private static unsafe bool ReadMouse(string control, Func<IntPtr, int, byte> query)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(control);
         fixed (byte* ptr = bytes)
-            return query((IntPtr)ptr, bytes.Length) != 0;
+        {
+            byte value = query((IntPtr)ptr, bytes.Length);
+            InputGuards.RequireBoolByte(value, nameof(value));
+            return value != 0;
+        }
     }
 
     private static unsafe bool ReadGamepadButton(int index, string control, Func<int, IntPtr, int, byte> query)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(control);
         fixed (byte* ptr = bytes)
-            return query(index, (IntPtr)ptr, bytes.Length) != 0;
+        {
+            byte value = query(index, (IntPtr)ptr, bytes.Length);
+            InputGuards.RequireBoolByte(value, nameof(value));
+            return value != 0;
+        }
     }
 
     private static unsafe float ReadGamepadAxis(int index, string control)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(control);
         fixed (byte* ptr = bytes)
-            return NativeMethods.acacia_input_gamepad_axis(index, (IntPtr)ptr, bytes.Length);
+        {
+            float value = NativeMethods.acacia_input_gamepad_axis(index, (IntPtr)ptr, bytes.Length);
+            InputGuards.RequireFinite(value, nameof(value));
+            return value;
+        }
     }
 
     private static Vector2 ReadGamepadVector(int index, string control)
@@ -265,8 +354,12 @@ public readonly struct InputControl
     private static unsafe Vector2 ReadMouseVector(Func<IntPtr, StatusCode> query)
     {
         Vec2 value;
-        query((IntPtr)(&value));
-        return new Vector2(value.X, value.Y);
+        StatusCode status = query((IntPtr)(&value));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input mouse vector read failed", status));
+        var vector = new Vector2(value.X, value.Y);
+        InputGuards.RequireFinite(vector, nameof(value));
+        return vector;
     }
 
     private enum NativeButtonQuery

@@ -44,16 +44,30 @@ public readonly struct InputValueType<T>
     public static InputValueType<T> BuiltIn(
         InputValueKind kind,
         string name,
-        InputValueReader<T> reader) =>
-        new(kind, name, 0UL, 0UL, 0, reader);
+        InputValueReader<T> reader)
+    {
+        InputGuards.RequireValueKind(kind, nameof(kind));
+        if (kind == InputValueKind.Custom)
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Use Custom for custom input value schemas.");
+        InputGuards.RequireName(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(reader);
+        return new(kind, name, 0UL, 0UL, 0, reader);
+    }
 
     public static InputValueType<T> Custom(
         string name,
         ulong typeId,
         ulong schemaHash,
         int payloadSize,
-        InputValueReader<T> reader) =>
-        new(InputValueKind.Custom, name, typeId, schemaHash, payloadSize, reader);
+        InputValueReader<T> reader)
+    {
+        InputGuards.RequireName(name, nameof(name));
+        InputGuards.RequireCustomSchema(typeId, schemaHash, nameof(InputValueType<T>));
+        if (payloadSize < 0)
+            throw new ArgumentOutOfRangeException(nameof(payloadSize), payloadSize, "Custom input payload size must be non-negative.");
+        ArgumentNullException.ThrowIfNull(reader);
+        return new(InputValueKind.Custom, name, typeId, schemaHash, payloadSize, reader);
+    }
 
     public bool TryRead(InputValue value, out T result)
     {
@@ -62,6 +76,21 @@ public readonly struct InputValueType<T>
 
         result = default!;
         return false;
+    }
+
+    internal void Validate(string name)
+    {
+        InputGuards.RequireValueKind(Kind, $"{name}.{nameof(Kind)}");
+        InputGuards.RequireName(Name, $"{name}.{nameof(Name)}");
+        if (Kind == InputValueKind.Custom)
+            InputGuards.RequireCustomSchema(TypeId, SchemaHash, name);
+        if (PayloadSize < 0)
+            throw new ArgumentOutOfRangeException(
+                $"{name}.{nameof(PayloadSize)}",
+                PayloadSize,
+                "Custom input payload size must be non-negative.");
+        if (_reader == null)
+            throw new ArgumentException("Input value type must have a reader.", name);
     }
 }
 

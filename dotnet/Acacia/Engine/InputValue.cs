@@ -67,36 +67,25 @@ public readonly struct InputValue
         new(InputValueKind.Button, value ? 1f : 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
 
     public static InputValue FromAxis(float value) =>
-        new(InputValueKind.Axis, value, 0f, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
+        CreateAxis(value);
 
     public static InputValue FromVector2(Vector2 value) =>
-        new(InputValueKind.Vector2, value.X, value.Y, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
+        CreateVector2(value);
 
     public static InputValue FromVector3(Vector3 value) =>
-        new(InputValueKind.Vector3, value.X, value.Y, value.Z, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
+        CreateVector3(value);
 
     public static InputValue FromQuaternion(Quaternion value) =>
-        new(InputValueKind.Quaternion, value.X, value.Y, value.Z, value.W, 0f, 0f, 0f, 0UL, 0UL, null);
+        CreateQuaternion(value);
 
     public static InputValue FromPose(InputPose value) =>
-        new(
-            InputValueKind.Pose,
-            value.Position.X,
-            value.Position.Y,
-            value.Position.Z,
-            value.Rotation.X,
-            value.Rotation.Y,
-            value.Rotation.Z,
-            value.Rotation.W,
-            0UL,
-            0UL,
-            null);
+        CreatePose(value);
 
     public static InputValue FromCustom(ulong typeId, ulong schemaHash, ReadOnlySpan<byte> data) =>
         FromCustom(typeId, schemaHash, data.Length > 0, data);
 
     public static InputValue FromCustom(ulong typeId, ulong schemaHash, bool isActuated, ReadOnlySpan<byte> data) =>
-        new(InputValueKind.Custom, 0f, 0f, 0f, 0f, 0f, 0f, 0f, typeId, schemaHash, data.ToArray(), isActuated);
+        CreateCustom(typeId, schemaHash, isActuated, data);
 
     internal static InputValue FromNative(byte valueType, float f0, float f1)
     {
@@ -121,7 +110,9 @@ public readonly struct InputValue
             4 => FromVector3(new Vector3(f0, f1, f2)),
             5 => FromQuaternion(new Quaternion(f0, f1, f2, f3)),
             6 => FromPose(new InputPose(new Vector3(f0, f1, f2), new Quaternion(f3, f4, f5, f6))),
-            _ => None,
+            0 => None,
+            255 => throw new InvalidOperationException("Native custom input value is missing a schema."),
+            _ => throw new InvalidOperationException($"Unknown native input value tag {valueType}."),
         };
     }
 
@@ -139,8 +130,11 @@ public readonly struct InputValue
         ReadOnlySpan<byte> payload,
         bool customActuated = false)
     {
-        if (valueType == 255 && customTypeId != 0UL && customSchemaHash != 0UL)
+        if (valueType == 255)
+        {
+            InputGuards.RequireCustomSchema(customTypeId, customSchemaHash, nameof(InputValue));
             return FromCustom(customTypeId, customSchemaHash, customActuated, payload);
+        }
 
         return FromNative(valueType, f0, f1, f2, f3, f4, f5, f6);
     }
@@ -273,5 +267,52 @@ public readonly struct InputValue
 
         data = ReadOnlyMemory<byte>.Empty;
         return false;
+    }
+
+    private static InputValue CreateAxis(float value)
+    {
+        InputGuards.RequireFinite(value, nameof(value));
+        return new(InputValueKind.Axis, value, 0f, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
+    }
+
+    private static InputValue CreateVector2(Vector2 value)
+    {
+        InputGuards.RequireFinite(value, nameof(value));
+        return new(InputValueKind.Vector2, value.X, value.Y, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
+    }
+
+    private static InputValue CreateVector3(Vector3 value)
+    {
+        InputGuards.RequireFinite(value, nameof(value));
+        return new(InputValueKind.Vector3, value.X, value.Y, value.Z, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
+    }
+
+    private static InputValue CreateQuaternion(Quaternion value)
+    {
+        InputGuards.RequireFinite(value, nameof(value));
+        return new(InputValueKind.Quaternion, value.X, value.Y, value.Z, value.W, 0f, 0f, 0f, 0UL, 0UL, null);
+    }
+
+    private static InputValue CreatePose(InputPose value)
+    {
+        InputGuards.RequireFinite(value, nameof(value));
+        return new(
+            InputValueKind.Pose,
+            value.Position.X,
+            value.Position.Y,
+            value.Position.Z,
+            value.Rotation.X,
+            value.Rotation.Y,
+            value.Rotation.Z,
+            value.Rotation.W,
+            0UL,
+            0UL,
+            null);
+    }
+
+    private static InputValue CreateCustom(ulong typeId, ulong schemaHash, bool isActuated, ReadOnlySpan<byte> data)
+    {
+        InputGuards.RequireCustomSchema(typeId, schemaHash, nameof(InputValue));
+        return new(InputValueKind.Custom, 0f, 0f, 0f, 0f, 0f, 0f, 0f, typeId, schemaHash, data.ToArray(), isActuated);
     }
 }

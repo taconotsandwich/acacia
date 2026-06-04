@@ -28,6 +28,11 @@ public readonly struct InputIntent
 
     internal InputIntent(IntentEntry entry, ReadOnlySpan<byte> payloadBuffer)
     {
+        InputGuards.RequireActionPhase(entry.Phase, nameof(entry));
+        InputGuards.RequireBoolByte(entry.CustomActuated, nameof(entry));
+        InputGuards.RequireFinite(entry.Timestamp, nameof(entry));
+        if (entry.Timestamp < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(entry), entry.Timestamp, "Input intent timestamp must be non-negative.");
         ActionId = entry.ActionId;
         Phase = entry.Phase;
         ReadOnlySpan<byte> payload = SlicePayload(payloadBuffer, entry.PayloadOffset, entry.PayloadLen);
@@ -51,7 +56,9 @@ public readonly struct InputIntent
 
     private static ReadOnlySpan<byte> SlicePayload(ReadOnlySpan<byte> payloadBuffer, int offset, int length)
     {
-        if (offset < 0 || length <= 0 || offset > payloadBuffer.Length - length)
+        if (offset < 0 || length < 0 || offset > payloadBuffer.Length || length > payloadBuffer.Length - offset)
+            throw new ArgumentOutOfRangeException(nameof(length), length, "Input payload range is outside the provided buffer.");
+        if (length == 0)
             return ReadOnlySpan<byte>.Empty;
 
         return payloadBuffer.Slice(offset, length);

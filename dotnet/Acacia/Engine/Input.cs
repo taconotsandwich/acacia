@@ -12,8 +12,17 @@ public static class Input
     public static ulong FrameNumber => NativeMethods.acacia_input_get_frame_number();
 
     /// <summary>The timestamp of the current input frame.</summary>
-    public static TimeSpan FrameTime =>
-        TimeSpan.FromSeconds(NativeMethods.acacia_input_get_frame_timestamp());
+    public static TimeSpan FrameTime
+    {
+        get
+        {
+            double seconds = NativeMethods.acacia_input_get_frame_timestamp();
+            InputGuards.RequireFinite(seconds, nameof(FrameTime));
+            if (seconds < 0.0)
+                throw new InvalidOperationException("Input frame timestamp must be non-negative.");
+            return TimeSpan.FromSeconds(seconds);
+        }
+    }
 
     /// <summary>The currently active control scheme.</summary>
     public static ControlScheme ActiveScheme => new(ReadActiveScheme());
@@ -24,7 +33,9 @@ public static class Input
         get
         {
             int count = NativeMethods.acacia_input_device_count();
-            if (count <= 0)
+            if (count < 0)
+                throw new InvalidOperationException("Input device count read failed.");
+            if (count == 0)
                 return Array.Empty<InputDevice>();
 
             var devices = new List<InputDevice>(count);
@@ -32,7 +43,7 @@ public static class Input
             {
                 uint id = NativeMethods.acacia_input_device_id(i);
                 if (id == uint.MaxValue)
-                    continue;
+                    throw new InvalidOperationException($"Input device id read failed at index {i}.");
 
                 string type = ReadDeviceString(id, NativeMethods.acacia_input_device_type);
                 string name = ReadDeviceString(id, NativeMethods.acacia_input_device_name);
@@ -52,6 +63,7 @@ public static class Input
     /// <summary>Pushes a context onto the priority-ordered input context stack.</summary>
     public static InputContext PushContext(InputContextOptions options)
     {
+        ValidateContextOptions(options);
         byte[] nameBytes = Encoding.UTF8.GetBytes(options.Name);
         string mapsJoined = string.Join(",", options.Maps.Select(map => map.Name));
         byte[] mapsBytes = Encoding.UTF8.GetBytes(mapsJoined);
@@ -67,6 +79,8 @@ public static class Input
                     (IntPtr)mapsPtr, mapsBytes.Length,
                     options.ConsumeAll ? (byte)1 : (byte)0,
                     options.Modal ? (byte)1 : (byte)0);
+                if (id == uint.MaxValue)
+                    throw new InvalidOperationException(NativeErrors.Describe("Input context push failed"));
                 return new InputContext(id);
             }
         }
@@ -75,12 +89,15 @@ public static class Input
     /// <summary>Programmatically sets the active control scheme.</summary>
     public static void SetScheme(ControlScheme scheme)
     {
+        InputGuards.RequireName(scheme.Name, nameof(scheme));
         byte[] bytes = Encoding.UTF8.GetBytes(scheme.Name);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_input_set_scheme((IntPtr)ptr, bytes.Length);
+                StatusCode status = NativeMethods.acacia_input_set_scheme((IntPtr)ptr, bytes.Length);
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(NativeErrors.Describe("Input scheme change failed", status));
             }
         }
     }
@@ -90,8 +107,11 @@ public static class Input
         new(path, valueKind);
 
     /// <summary>Resolves an action path into a typed action handle. Intended for generated action code.</summary>
-    public static InputAction<T> ResolveAction<T>(string path, InputValueType<T> valueType) =>
-        new(new InputAction(path, valueType.Kind, valueType.TypeId, valueType.SchemaHash), valueType);
+    public static InputAction<T> ResolveAction<T>(string path, InputValueType<T> valueType)
+    {
+        valueType.Validate(nameof(valueType));
+        return new(new InputAction(path, valueType.Kind, valueType.TypeId, valueType.SchemaHash), valueType);
+    }
 
     internal static unsafe ulong FindActionCached(
         string path,
@@ -99,6 +119,8 @@ public static class Input
         ulong expectedTypeId,
         ulong expectedSchemaHash)
     {
+        InputGuards.RequireActionPath(path, nameof(path));
+        InputGuards.RequireValueKind(expectedKind, nameof(expectedKind));
         if (_actionCache.TryGetValue(path, out ActionCacheEntry cached))
         {
             ValidateActionType(
@@ -133,6 +155,7 @@ public static class Input
 
     private static unsafe ulong FindAction(string path)
     {
+        InputGuards.RequireActionPath(path, nameof(path));
         byte[] bytes = Encoding.UTF8.GetBytes(path);
         fixed (byte* ptr = bytes)
         {
@@ -142,21 +165,34 @@ public static class Input
 
     private static unsafe string ReadActiveScheme()
     {
-        byte* buf = stackalloc byte[256];
-        int len = NativeMethods.acacia_input_active_scheme((IntPtr)buf, 256);
-        return len <= 0 ? string.Empty : Encoding.UTF8.GetString(buf, len);
+        int len = NativeMethods.acacia_input_active_scheme(IntPtr.Zero, 0);
+        if (len < 0)
+            throw new InvalidOperationException("Input active scheme read failed.");
+        if (len == 0)
+            return string.Empty;
+
+        byte[] bytes = new byte[len];
+        fixed (byte* ptr = bytes)
+        {
+            int required = NativeMethods.acacia_input_active_scheme((IntPtr)ptr, bytes.Length);
+            if (required != bytes.Length)
+                throw new InvalidOperationException("Input active scheme read failed.");
+        }
+        return InputGuards.StrictUtf8.GetString(bytes);
     }
 
     private static InputValueKind ReadActionValueKind(ulong actionId)
     {
         byte value = NativeMethods.acacia_input_action_value_kind(actionId);
-        return ToInputValueKind(value);
+        return ToInputValueKindStrict(value);
     }
 
     internal static IReadOnlyList<InputControl> ReadDeviceControls(InputDevice device)
     {
         int count = NativeMethods.acacia_input_device_control_count(device.Id);
-        if (count <= 0)
+        if (count < 0)
+            throw new InvalidOperationException($"Input device '{device.Name}' control count read failed.");
+        if (count == 0)
             return Array.Empty<InputControl>();
 
         var controls = new List<InputControl>(count);
@@ -164,11 +200,13 @@ public static class Input
         {
             string name = ReadDeviceControlString(device.Id, i);
             InputValueKind valueKind =
-                ToInputValueKind(NativeMethods.acacia_input_device_control_value_kind(device.Id, i));
+                ToInputValueKindStrict(NativeMethods.acacia_input_device_control_value_kind(device.Id, i));
             InputControlBindingKind bindingKind =
-                ToInputControlBindingKind(NativeMethods.acacia_input_device_control_binding_kind(device.Id, i));
+                ToInputControlBindingKindStrict(NativeMethods.acacia_input_device_control_binding_kind(device.Id, i));
             ulong customTypeId = NativeMethods.acacia_input_device_control_value_type_id(device.Id, i);
             ulong customSchemaHash = NativeMethods.acacia_input_device_control_value_schema_hash(device.Id, i);
+            if (valueKind == InputValueKind.Custom)
+                InputGuards.RequireCustomSchema(customTypeId, customSchemaHash, nameof(device));
             controls.Add(new InputControl(device, name, valueKind, bindingKind, customTypeId, customSchemaHash));
         }
         return new ReadOnlyCollection<InputControl>(controls);
@@ -179,23 +217,28 @@ public static class Input
         ulong expectedCustomTypeId = 0UL,
         ulong expectedCustomSchemaHash = 0UL)
     {
+        InputGuards.RequireActionPath(path, nameof(path));
         byte[] bytes = Encoding.UTF8.GetBytes(path);
         ControlValue value;
         fixed (byte* ptr = bytes)
         {
             StatusCode status = NativeMethods.acacia_input_read_control((IntPtr)ptr, bytes.Length, (IntPtr)(&value));
             if (status != StatusCode.Ok)
-                return InputValue.None;
+                throw new InvalidOperationException(NativeErrors.Describe($"Input control '{path}' read failed", status));
         }
 
+        InputGuards.RequireBoolByte(value.CustomActuated, nameof(value));
         ulong customTypeId = value.CustomTypeId != 0UL ? value.CustomTypeId : expectedCustomTypeId;
         ulong customSchemaHash = value.CustomSchemaHash != 0UL
             ? value.CustomSchemaHash
             : expectedCustomSchemaHash;
-        if (value.ValueType == 255 && customTypeId != 0UL && customSchemaHash != 0UL)
+        if (value.ValueType == 255)
         {
+            if (customTypeId == 0UL || customSchemaHash == 0UL)
+                throw new InvalidOperationException($"Input control '{path}' custom schema is missing.");
+
             if (!TryReadControlCustomPayload(path, customTypeId, customSchemaHash, out byte[] payload))
-                return InputValue.None;
+                throw new InvalidOperationException($"Input control '{path}' custom payload read failed.");
 
             return InputValue.FromNative(
                 value.ValueType,
@@ -244,6 +287,8 @@ public static class Input
                 (IntPtr)(&required));
             if (status != StatusCode.Ok)
                 return false;
+            if (required < 0)
+                return false;
             if (required == 0)
                 return true;
 
@@ -259,7 +304,7 @@ public static class Input
                     payload.Length,
                     (IntPtr)(&required));
             }
-            return status == StatusCode.Ok;
+            return status == StatusCode.Ok && required >= 0 && required <= payload.Length;
         }
     }
 
@@ -279,6 +324,14 @@ public static class Input
         };
     }
 
+    private static InputValueKind ToInputValueKindStrict(byte value)
+    {
+        var kind = ToInputValueKind(value);
+        if (kind == InputValueKind.None && value != 0)
+            throw new InvalidOperationException($"Unknown InputValueKind tag {value}.");
+        return kind;
+    }
+
     private static InputControlBindingKind ToInputControlBindingKind(byte value)
     {
         return value switch
@@ -290,32 +343,56 @@ public static class Input
         };
     }
 
+    private static InputControlBindingKind ToInputControlBindingKindStrict(byte value)
+    {
+        var kind = ToInputControlBindingKind(value);
+        if (kind == InputControlBindingKind.None && value != 0)
+            throw new InvalidOperationException($"Unknown InputControlBindingKind tag {value}.");
+        return kind;
+    }
+
     private static unsafe string ReadDeviceString(uint deviceId, Func<uint, IntPtr, int, int> read)
     {
         int length = read(deviceId, IntPtr.Zero, 0);
-        if (length <= 0)
+        if (length < 0)
+            throw new InvalidOperationException("Input device string read failed.");
+        if (length == 0)
             return string.Empty;
 
         byte[] buffer = new byte[length];
         fixed (byte* ptr = buffer)
         {
-            read(deviceId, (IntPtr)ptr, buffer.Length);
+            int required = read(deviceId, (IntPtr)ptr, buffer.Length);
+            if (required != buffer.Length)
+                throw new InvalidOperationException("Input device string read failed.");
         }
-        return Encoding.UTF8.GetString(buffer);
+        return InputGuards.StrictUtf8.GetString(buffer);
     }
 
     private static unsafe string ReadDeviceControlString(uint deviceId, int controlIndex)
     {
         int length = NativeMethods.acacia_input_device_control_name(deviceId, controlIndex, IntPtr.Zero, 0);
-        if (length <= 0)
+        if (length < 0)
+            throw new InvalidOperationException("Input device control name read failed.");
+        if (length == 0)
             return string.Empty;
 
         byte[] buffer = new byte[length];
         fixed (byte* ptr = buffer)
         {
-            NativeMethods.acacia_input_device_control_name(deviceId, controlIndex, (IntPtr)ptr, buffer.Length);
+            int required = NativeMethods.acacia_input_device_control_name(deviceId, controlIndex, (IntPtr)ptr, buffer.Length);
+            if (required != buffer.Length)
+                throw new InvalidOperationException("Input device control name read failed.");
         }
-        return Encoding.UTF8.GetString(buffer);
+        return InputGuards.StrictUtf8.GetString(buffer);
+    }
+
+    private static void ValidateContextOptions(InputContextOptions options)
+    {
+        InputGuards.RequireName(options.Name, nameof(options));
+        ArgumentNullException.ThrowIfNull(options.Maps);
+        foreach (var map in options.Maps)
+            InputGuards.RequireContextMapName(map.Name, nameof(options));
     }
 
     private static void ValidateActionType(
@@ -327,7 +404,14 @@ public static class Input
         ulong actualTypeId,
         ulong actualSchemaHash)
     {
-        if (expectedKind == InputValueKind.None || actualKind == InputValueKind.None || expectedKind == actualKind)
+        if (expectedKind == InputValueKind.None)
+            return;
+
+        if (actualKind == InputValueKind.None)
+            throw new InvalidOperationException(
+                $"Input action '{path}' has no declared value kind, but managed code requested {expectedKind}.");
+
+        if (expectedKind == actualKind)
         {
             if (expectedKind == InputValueKind.Custom &&
                 expectedTypeId != 0UL &&
