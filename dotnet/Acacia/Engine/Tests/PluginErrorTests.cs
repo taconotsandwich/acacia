@@ -76,7 +76,7 @@ public class PluginErrorTests
     }
 
     [Fact]
-    public void GetLastError_StaticMainRegistrationWithoutErrorExport_ReturnsNull()
+    public void GetLastError_StaticMainRegistrationWithoutRecordedError_ReturnsNull()
     {
         const string StaticPluginName = "static_plugin_without_error_export";
 

@@ -3097,10 +3097,16 @@ namespace Acacia.SourceGenerator
                     return "acacia.render.MeshFilter3D";
                 case "MeshRenderer3D":
                     return "acacia.render.MeshRenderer3D";
+                case "SkinnedMeshRenderer3D":
+                    return "acacia.render.SkinnedMeshRenderer3D";
                 case "BillboardRenderer3D":
                     return "acacia.render.BillboardRenderer3D";
                 case "ParticleSystem3D":
-                    return "acacia.render.ParticleSystem3D";
+                case "ParticleEmitter":
+                    return "acacia.vfx.ParticleEmitter";
+                case "ParticleSystem2D":
+                case "ParticleEmitter2D":
+                    return "acacia.vfx.ParticleEmitter2D";
                 case "DirectionalLight3D":
                     return "acacia.render.DirectionalLight3D";
                 case "PointLight3D":
@@ -3113,12 +3119,24 @@ namespace Acacia.SourceGenerator
                     return "acacia.line.TrailRenderer3D";
                 case "Animator3D":
                     return "acacia.animation.Animator3D";
+                case "Camera2D":
+                    return "acacia.sprite.Camera2D";
+                case "SpriteRenderer":
                 case "SpriteRenderer2D":
                     return "acacia.sprite.SpriteRenderer2D";
                 case "Animator2D":
                     return "acacia.sprite.Animator2D";
+                case "Tilemap":
+                    return "acacia.tilemap.Tilemap";
                 case "Cloth3D":
                     return "acacia.cloth.Cloth3D";
+                case "BoxCollider3D":
+                case "SphereCollider3D":
+                case "CapsuleCollider3D":
+                case "CylinderCollider3D":
+                case "ConeCollider3D":
+                case "MeshCollider3D":
+                case "HeightfieldCollider3D":
                 case "Collider3D":
                     return "acacia.physics.Collider3D";
                 case "ColliderProps":
@@ -3127,6 +3145,29 @@ namespace Acacia.SourceGenerator
                     return "acacia.physics.Rigidbody3D";
                 case "CharacterController3D":
                     return "acacia.physics.CharacterController3D";
+                case "Rigidbody2D":
+                    return "acacia.physics2d.Rigidbody2D";
+                case "CircleCollider2D":
+                case "BoxCollider2D":
+                case "CapsuleCollider2D":
+                case "PolygonCollider2D":
+                case "EdgeCollider2D":
+                case "Collider2D":
+                    return "acacia.physics2d.Collider2D";
+                case "ColliderProps2D":
+                    return "acacia.physics2d.ColliderProps2D";
+                case "CharacterController2D":
+                    return "acacia.physics2d.CharacterController2D";
+                case "Layers2D":
+                    return "acacia.physics2d.Layers2D";
+                case "PointLight2D":
+                    return "acacia.light2d.PointLight2D";
+                case "DirectionalLight2D":
+                    return "acacia.light2d.DirectionalLight2D";
+                case "AmbientLight2D":
+                    return "acacia.light2d.AmbientLight2D";
+                case "ShadowCaster2D":
+                    return "acacia.light2d.ShadowCaster2D";
                 case "AudioSource3D":
                     return "acacia.audio.AudioSource3D";
                 case "AudioListener3D":
@@ -3137,6 +3178,15 @@ namespace Acacia.SourceGenerator
                     return "acacia.audio.AudioListener2D";
                 case "UICanvas":
                     return "acacia.ui.Canvas";
+                case "NavMeshAgent3D":
+                case "NavMeshAgent":
+                    return "acacia.navigation.NavMeshAgent";
+                case "NavMeshSurface3D":
+                case "NavMeshSurface":
+                    return "acacia.navigation.NavMeshSurface";
+                case "NavMeshObstacle3D":
+                case "NavMeshObstacle":
+                    return "acacia.navigation.NavMeshObstacle";
                 default:
                     if (name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal))
                         return name;

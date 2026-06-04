@@ -14,7 +14,8 @@ public sealed class NavMeshAgent3D : Component3D
     internal NavMeshAgent3D(EntityRef entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        if (entity.Inner.Bits != 0)
+            Transform3D = Transform3D.For(entity.Inner);
     }
 
     // -- Configuration (cached on the managed side; written through scene

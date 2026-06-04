@@ -330,6 +330,63 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_RequireComponent_UsesNativeDescriptorKeysForRenamedWrappers()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [RequireComponent(typeof(ParticleSystem3D))]
+                [RequireComponent(typeof(NavMeshAgent3D))]
+                [RequireComponent(typeof(NavMeshSurface3D))]
+                [RequireComponent(typeof(NavMeshObstacle3D))]
+                [RequireComponent(typeof(BoxCollider3D))]
+                [RequireComponent(typeof(CircleCollider2D))]
+                [RequireComponent(typeof(SkinnedMeshRenderer3D))]
+                public sealed partial class RequiresNativeWrappers : AcaciaScript
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRequireComponentTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+
+        Assert.Contains("acacia.vfx.ParticleEmitter", source);
+        Assert.Contains("acacia.navigation.NavMeshAgent", source);
+        Assert.Contains("acacia.navigation.NavMeshSurface", source);
+        Assert.Contains("acacia.navigation.NavMeshObstacle", source);
+        Assert.Contains("acacia.physics.Collider3D", source);
+        Assert.Contains("acacia.physics2d.Collider2D", source);
+        Assert.Contains("acacia.render.SkinnedMeshRenderer3D", source);
+        Assert.DoesNotContain("acacia.render.ParticleSystem3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshAgent3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshObstacle3D", source);
+        Assert.DoesNotContain("acacia.component.BoxCollider3D", source);
+        Assert.DoesNotContain("acacia.component.CircleCollider2D", source);
+        Assert.DoesNotContain("acacia.component.SkinnedMeshRenderer3D", source);
+    }
+
+    [Fact]
     public void PersistenceGenerator_EmitsDirectCodecsWithoutRuntimeReflection()
     {
         const string userCode = """

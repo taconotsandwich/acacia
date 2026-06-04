@@ -12,7 +12,8 @@ public sealed class NavMeshSurface3D : Component3D
     internal NavMeshSurface3D(EntityRef entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        if (entity.Inner.Bits != 0)
+            Transform3D = Transform3D.For(entity.Inner);
     }
 
     /// <summary>
