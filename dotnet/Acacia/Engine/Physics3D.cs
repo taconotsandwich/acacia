@@ -23,6 +23,7 @@ public static class Physics3D
         }
         set
         {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
             ProjectSettings.Get<Physics3DSettings>().gravity = value;
             NativeMethods.acacia_physics_set_gravity(ToVec3(value));
         }
@@ -42,14 +43,18 @@ public static class Physics3D
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default)
     {
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         var ffiOrigin = ToVec3(origin);
         var ffiDir = ToVec3(direction);
         FfiRaycastHit ffiHit;
         byte result = NativeMethods.acacia_physics_raycast(
             ffiOrigin,
             ffiDir,
-            NormalizeMaxDistance(maxDistance),
-            ToFfiQuery(query),
+            nativeMaxDistance,
+            nativeQuery,
             (IntPtr)(&ffiHit));
         if (result != 0)
         {
@@ -76,6 +81,8 @@ public static class Physics3D
         FfiRaycastHit[] ffiHits;
         int count;
 
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         var ffiOrigin = ToVec3(origin);
         var ffiDir = ToVec3(direction);
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
@@ -126,12 +133,15 @@ public static class Physics3D
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default)
     {
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         if (hits.IsEmpty)
             return 0;
 
         var ffiOrigin = ToVec3(origin);
         var ffiDir = ToVec3(direction);
-        FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         Span<FfiRaycastHit> ffiHits = hits.Length <= 64
             ? stackalloc FfiRaycastHit[hits.Length]
             : new FfiRaycastHit[hits.Length];
@@ -142,7 +152,7 @@ public static class Physics3D
             count = NativeMethods.acacia_physics_raycast_all(
                 ffiOrigin,
                 ffiDir,
-                NormalizeMaxDistance(maxDistance),
+                nativeMaxDistance,
                 nativeQuery,
                 (IntPtr)ptr,
                 ffiHits.Length);
@@ -173,14 +183,20 @@ public static class Physics3D
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default)
     {
+        pointA = PhysicsGuards.RequireFinite(pointA, nameof(pointA));
+        pointB = PhysicsGuards.RequireFinite(pointB, nameof(pointB));
+        radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         FfiRaycastHit ffiHit = default;
         byte result = NativeMethods.acacia_physics_capsulecast(
             ToVec3(pointA),
             ToVec3(pointB),
             radius,
             ToVec3(direction),
-            NormalizeMaxDistance(maxDistance),
-            ToFfiQuery(query),
+            nativeMaxDistance,
+            nativeQuery,
             (IntPtr)(&ffiHit));
 
         if (result != 0)
@@ -304,6 +320,14 @@ public static class Physics3D
         PhysicsQuery3D query,
         ShapeCastKind kind)
     {
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        if (kind == ShapeCastKind.Sphere)
+            radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
+        else
+            size = PhysicsGuards.RequirePositive(size, nameof(size));
+
         var ffiOrigin = ToVec3(origin);
         var ffiDir = ToVec3(direction);
         FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
@@ -314,7 +338,7 @@ public static class Physics3D
                 ffiOrigin,
                 radius,
                 ffiDir,
-                NormalizeMaxDistance(maxDistance),
+                nativeMaxDistance,
                 nativeQuery,
                 (IntPtr)(&ffiHit)),
             ShapeCastKind.Box => NativeMethods.acacia_physics_boxcast(
@@ -322,7 +346,7 @@ public static class Physics3D
                 ToVec3(size),
                 ToQuat(rotation),
                 ffiDir,
-                NormalizeMaxDistance(maxDistance),
+                nativeMaxDistance,
                 nativeQuery,
                 (IntPtr)(&ffiHit)),
             _ => 0,
@@ -338,20 +362,25 @@ public static class Physics3D
     }
 
     private static float NormalizeMaxDistance(float maxDistance) =>
-        float.IsPositiveInfinity(maxDistance) ? float.MaxValue : maxDistance;
+        PhysicsGuards.NormalizeMaxDistance(maxDistance, nameof(maxDistance));
 
-    private static Vec3 ToVec3(Vector3 value) => new()
+    private static Vec3 ToVec3(Vector3 value)
     {
-        X = value.X,
-        Y = value.Y,
-        Z = value.Z,
-    };
+        value = PhysicsGuards.RequireFinite(value, nameof(value));
+        return new Vec3
+        {
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
+    }
 
     private static Quat ToQuat(Quaternion value)
     {
         if (value == default)
             value = Quaternion.Identity;
 
+        value = PhysicsGuards.RequireFinite(value, nameof(value));
         return new Quat
         {
             X = value.X,
@@ -361,15 +390,19 @@ public static class Physics3D
         };
     }
 
-    private static FfiPhysicsQuery ToFfiQuery(PhysicsQuery3D query) => new()
+    private static FfiPhysicsQuery ToFfiQuery(PhysicsQuery3D query)
     {
-        LayerMask = query.LayerMaskValue,
-        TriggerMode = (byte)query.Triggers,
-        HitBackfaces = query.HitBackfaces ? (byte)1 : (byte)0,
-        HasIgnore = query.Ignore != null ? (byte)1 : (byte)0,
-        Reserved = 0,
-        IgnoreEntity = query.Ignore?.Inner.Bits ?? 0,
-    };
+        QueryTriggerMode triggerMode = PhysicsGuards.RequireQueryTriggerMode(query.Triggers, nameof(query.Triggers));
+        return new FfiPhysicsQuery
+        {
+            LayerMask = query.LayerMaskValue,
+            TriggerMode = (byte)triggerMode,
+            HitBackfaces = query.HitBackfaces ? (byte)1 : (byte)0,
+            HasIgnore = query.Ignore != null ? (byte)1 : (byte)0,
+            Reserved = 0,
+            IgnoreEntity = query.Ignore?.Inner.Bits ?? 0,
+        };
+    }
 
     private static PhysicsHit3D ToPhysicsHit(FfiRaycastHit hit) =>
         new(
@@ -380,6 +413,8 @@ public static class Physics3D
 
     private static unsafe Entity[] RawOverlapSphere(Vector3 center, float radius, FfiPhysicsQuery query, int capacity)
     {
+        center = PhysicsGuards.RequireFinite(center, nameof(center));
+        radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
         if (capacity <= 0)
             return Array.Empty<Entity>();
 
@@ -408,6 +443,9 @@ public static class Physics3D
         FfiPhysicsQuery query,
         int capacity)
     {
+        pointA = PhysicsGuards.RequireFinite(pointA, nameof(pointA));
+        pointB = PhysicsGuards.RequireFinite(pointB, nameof(pointB));
+        radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
         if (capacity <= 0)
             return Array.Empty<Entity>();
 
@@ -438,6 +476,8 @@ public static class Physics3D
         FfiPhysicsQuery query,
         int capacity)
     {
+        center = PhysicsGuards.RequireFinite(center, nameof(center));
+        halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
         if (capacity <= 0)
             return Array.Empty<Entity>();
 

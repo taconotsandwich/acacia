@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
+use acacia_api_desc::DescriptorKey;
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
 use acacia_ecs::transform2d::LocalTransform2D;
@@ -19,9 +20,7 @@ use crate::file::{
     NodeFile, Transform2DData, Transform3DData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource};
-use crate::registry::{
-    default_descriptor_key_for_component, NodeComponentDescriptor, NodeComponentRegistry,
-};
+use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
@@ -330,11 +329,16 @@ fn deserialize_node_components(
             .parse::<acacia_api_desc::DescriptorId>()
             .is_err()
         {
-            let descriptor_key = default_descriptor_key_for_component(component_name);
-            if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
-                (descriptor.deserialize_fn)(world, entity, value)?;
-                continue;
+            if component_name.contains('.') {
+                if let Ok(descriptor_key) = DescriptorKey::new(component_name.clone()) {
+                    if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
+                        (descriptor.deserialize_fn)(world, entity, value)?;
+                        continue;
+                    }
+                }
             }
+
+            return Err(NodeError::UnknownComponent(component_name.clone()));
         }
 
         // Stable descriptor-id path: the key must parse as a `DescriptorId`
@@ -937,7 +941,9 @@ mod tests {
     use super::*;
     use crate::registry::NodeComponentRegistry;
     use crate::save::{save_node, to_toml_string};
-    use acacia_api_desc::{FieldDescriptor, FieldType};
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDescriptor, FieldDescriptor, FieldType,
+    };
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
     use acacia_ecs::World;
@@ -980,6 +986,78 @@ mod tests {
             vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
         );
         registry
+    }
+
+    #[test]
+    fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
+        let mut registry = NodeComponentRegistry::new();
+        let descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.node.Speed").expect("valid descriptor key"),
+            "Speed",
+            "Speed",
+            ComponentCategory::Custom("node".to_string()),
+            ComponentClassification::authoring(),
+        );
+        registry.register_with_component_descriptor::<Speed>("Speed", descriptor);
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Descriptor Key"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components."acacia.node.Speed"]
+value = 2.5
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str).expect("descriptor key loads");
+        let entity = result.all_entities[0];
+        assert_eq!(
+            *world.get_component::<Speed>(entity).expect("Speed loaded"),
+            Speed { value: 2.5 },
+        );
+    }
+
+    #[test]
+    fn unregistered_short_component_alias_is_rejected() {
+        let registry = setup_registry();
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Alias Rejection"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.SpeedAlias]
+value = 2.5
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::UnknownComponent(component)) if component == "SpeedAlias"
+        ));
+        assert_eq!(world.alive_count(), 0);
     }
 
     #[test]
@@ -1488,7 +1566,13 @@ scale = [1.0, 1.0, 1.0]
     #[test]
     fn malformed_descriptor_envelope_errors() {
         let registry = setup_registry();
-        let toml_str = r#"
+        let descriptor_id = registry
+            .get_by_name("Speed")
+            .expect("Speed descriptor registered")
+            .component_descriptor
+            .id;
+        let toml_str = format!(
+            r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Malformed Descriptor Test"
@@ -1504,23 +1588,23 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components."not-a-uuid"]
-
-[node.components."not-a-uuid".fields]
-"#;
+[node.components."{descriptor_id}"]
+fields = 1
+"#
+        );
 
         let mut world = setup_world();
-        let result = load_node(&mut world, &registry, toml_str);
+        let result = load_node(&mut world, &registry, &toml_str);
 
         assert!(matches!(
             result,
-            Err(NodeError::ComponentDeserialize { component, .. }) if component == "not-a-uuid"
+            Err(NodeError::ComponentDeserialize { component, .. }) if component == descriptor_id.to_string()
         ));
         assert_eq!(world.alive_count(), 0);
     }
 
     #[test]
-    fn legacy_component_alias_uses_friendly_fields() {
+    fn legacy_component_alias_is_rejected() {
         let mut registry = NodeComponentRegistry::new();
         registry.register_with_fields::<Speed>(
             "SpriteRenderer2D",
@@ -1552,10 +1636,12 @@ scale = [1.0, 1.0, 1.0]
 value = 3.5
 "#;
 
-        let result = load_node(&mut world, &registry, toml_str).unwrap();
-        let entity = result.all_entities[0];
-        let speed = world.get_component::<Speed>(entity).unwrap();
-        assert_eq!(speed.value, 3.5);
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::UnknownComponent(component)) if component == "SpriteRenderer"
+        ));
+        assert_eq!(world.alive_count(), 0);
     }
 
     #[test]

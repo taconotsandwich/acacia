@@ -168,11 +168,38 @@ pub struct FfiRaycastHit2D {
 // Conversions
 // ---------------------------------------------------------------------------
 
-fn body_type_from_u8(value: u8) -> BodyType {
+fn invalid_ffi<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value < 0.0 {
+        return invalid_ffi(&format!("{name} must be finite and non-negative"));
+    }
+    Ok(value)
+}
+
+fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value <= 0.0 {
+        return invalid_ffi(&format!("{name} must be finite and greater than zero"));
+    }
+    Ok(value)
+}
+
+fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() {
+        return invalid_ffi(&format!("{name} must be finite"));
+    }
+    Ok(value)
+}
+
+fn body_type_from_u8(value: u8) -> Result<BodyType, StatusCode> {
     match value {
-        1 => BodyType::Kinematic,
-        2 => BodyType::Static,
-        _ => BodyType::Dynamic,
+        0 => Ok(BodyType::Dynamic),
+        1 => Ok(BodyType::Kinematic),
+        2 => Ok(BodyType::Static),
+        _ => invalid_ffi("invalid BodyType2D"),
     }
 }
 
@@ -184,10 +211,11 @@ fn body_type_to_u8(value: BodyType) -> u8 {
     }
 }
 
-fn interpolation_from_u8(value: u8) -> Interpolation2D {
+fn interpolation_from_u8(value: u8) -> Result<Interpolation2D, StatusCode> {
     match value {
-        1 => Interpolation2D::Interpolate,
-        _ => Interpolation2D::None,
+        INTERPOLATION_2D_NONE => Ok(Interpolation2D::None),
+        INTERPOLATION_2D_INTERPOLATE => Ok(Interpolation2D::Interpolate),
+        _ => invalid_ffi("invalid Interpolation2D"),
     }
 }
 
@@ -204,6 +232,30 @@ pub fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
 
 pub fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
+}
+
+fn vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
+    if !value.x.is_finite() || !value.y.is_finite() {
+        return invalid_ffi(&format!("{name} must contain only finite values"));
+    }
+    Ok(Vec2::new(value.x, value.y))
+}
+
+fn nonzero_vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
+    let value = vec2_from_ffi_checked(value, name)?;
+    let length_squared = value.length_squared();
+    if !length_squared.is_finite() || length_squared <= 0.0 {
+        return invalid_ffi(&format!("{name} must not be the zero vector"));
+    }
+    Ok(value)
+}
+
+fn require_positive_vec2(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
+    let value = vec2_from_ffi_checked(value, name)?;
+    if value.x <= 0.0 || value.y <= 0.0 {
+        return invalid_ffi(&format!("{name} components must be greater than zero"));
+    }
+    Ok(value)
 }
 
 pub fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
@@ -229,23 +281,26 @@ pub fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
     }
 }
 
-pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Rigidbody2D {
-    Rigidbody2D {
-        body_type: body_type_from_u8(ffi.body_type),
-        gravity_scale: ffi.gravity_scale,
-        linear_damping: ffi.linear_damping,
-        angular_damping: ffi.angular_damping,
+pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode> {
+    Ok(Rigidbody2D {
+        body_type: body_type_from_u8(ffi.body_type)?,
+        gravity_scale: require_non_negative(ffi.gravity_scale, "2D rigidbody gravity scale")?,
+        linear_damping: require_non_negative(ffi.linear_damping, "2D rigidbody linear damping")?,
+        angular_damping: require_non_negative(ffi.angular_damping, "2D rigidbody angular damping")?,
         freeze_rotation: ffi.freeze_rotation != 0,
         freeze_position: glam::BVec2::new(ffi.freeze_position.x != 0, ffi.freeze_position.y != 0),
         ccd_enabled: ffi.ccd_enabled != 0,
         mass_override: if ffi.has_mass_override != 0 {
-            Some(ffi.mass_override)
+            Some(require_positive(
+                ffi.mass_override,
+                "2D rigidbody mass override",
+            )?)
         } else {
             None
         },
         world: World2DId(ffi.world_id),
-        interpolation: interpolation_from_u8(ffi.interpolation),
-    }
+        interpolation: interpolation_from_u8(ffi.interpolation)?,
+    })
 }
 
 fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
@@ -300,36 +355,37 @@ fn decode_vec2_list(bytes: &[u8]) -> Vec<Vec2> {
         .collect()
 }
 
-fn query_from_ffi(world: &World, query: FfiPhysicsQuery2D) -> PhysicsQuery2D {
+fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode> {
+    match value {
+        0 => Ok(QueryTriggerMode2D::UseGlobal),
+        1 => Ok(QueryTriggerMode2D::Ignore),
+        2 => Ok(QueryTriggerMode2D::Collide),
+        3 => invalid_ffi("QueryTriggerMode.Only is not supported by 2D physics queries"),
+        _ => invalid_ffi("invalid QueryTriggerMode2D"),
+    }
+}
+
+fn validate_query_2d(query: FfiPhysicsQuery2D) -> Result<(), StatusCode> {
+    trigger_mode_2d_from_ffi(query.trigger_mode).map(|_| ())
+}
+
+fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2D) -> Result<PhysicsQuery2D, StatusCode> {
     let layers = if query.layer_mask == u32::MAX {
         None
     } else {
         Some(query.layer_mask)
     };
-    let queries_hit_triggers = world
-        .get_resource::<Physics2DConfig>()
-        .is_some_and(|_| true);
-    let trigger_mode = match query.trigger_mode {
-        1 => QueryTriggerMode2D::Ignore,
-        2 => QueryTriggerMode2D::Collide,
-        _ => {
-            if queries_hit_triggers {
-                QueryTriggerMode2D::Collide
-            } else {
-                QueryTriggerMode2D::Ignore
-            }
-        }
-    };
+    let trigger_mode = trigger_mode_2d_from_ffi(query.trigger_mode)?;
     let ignore = if query.has_ignore != 0 {
         Some(Entity::from(FfiEntity(query.ignore_entity)))
     } else {
         None
     };
-    PhysicsQuery2D {
+    Ok(PhysicsQuery2D {
         layers,
         trigger_mode,
         ignore,
-    }
+    })
 }
 
 fn write_hit(out_hit: *mut FfiRaycastHit2D, hit: PhysicsHit2D) {
@@ -1459,7 +1515,10 @@ pub unsafe extern "C" fn acacia_physics_2d_set_gravity(
         return StatusCode::InvalidArgument;
     }
     let g = unsafe { *gravity };
-    let new_gravity = vec2_from_ffi(g);
+    let new_gravity = match vec2_from_ffi_checked(g, "2D gravity") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     match with_world_mut(|world| {
         if world_id == 0 {
             if let Some(cfg) = world.get_resource_mut::<Physics2DConfig>() {
@@ -1519,9 +1578,27 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast(
     if out_hit.is_null() {
         return FfiBool::FALSE;
     }
+    let origin = match vec2_from_ffi_checked(origin, "ray origin") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let direction = match nonzero_vec2_from_ffi_checked(direction, "ray direction") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if validate_query_2d(query).is_err() {
+        return FfiBool::FALSE;
+    }
     let result = with_physics_world(world_id, |world, pw| {
-        let q = query_from_ffi(world, query);
-        pw.raycast(vec2_from_ffi(origin), vec2_from_ffi(direction), max_dist, q)
+        let q = match query_from_ffi(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
+        pw.raycast(origin, direction, max_dist, q)
     });
     if let Some(Some(hit)) = result {
         write_hit(out_hit, hit);
@@ -1546,12 +1623,30 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
     out_buf: *mut FfiRaycastHit2D,
     buf_len: i32,
 ) -> i32 {
+    let origin = match vec2_from_ffi_checked(origin, "ray origin") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let direction = match nonzero_vec2_from_ffi_checked(direction, "ray direction") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query_2d(query).is_err() {
+        return 0;
+    }
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
-        let q = query_from_ffi(world, query);
-        pw.raycast_all(vec2_from_ffi(origin), vec2_from_ffi(direction), max_dist, q)
+        let q = match query_from_ffi(world, query) {
+            Ok(value) => value,
+            Err(_) => return Vec::new(),
+        };
+        pw.raycast_all(origin, direction, max_dist, q)
     });
     match hits {
         Some(hits) => copy_hits_to_buf(hits, out_buf, buf_len),
@@ -1578,13 +1673,39 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
     if out_hit.is_null() {
         return FfiBool::FALSE;
     }
+    let origin = match vec2_from_ffi_checked(origin, "circlecast origin") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if !angle.is_finite() {
+        set_last_error("circlecast angle must be finite");
+        return FfiBool::FALSE;
+    }
+    let radius = match require_positive(radius, "circlecast radius") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let direction = match nonzero_vec2_from_ffi_checked(direction, "circlecast direction") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if validate_query_2d(query).is_err() {
+        return FfiBool::FALSE;
+    }
     let result = with_physics_world(world_id, |world, pw| {
-        let q = query_from_ffi(world, query);
+        let q = match query_from_ffi(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
         pw.shapecast(
             QueryShape2D::Circle { radius },
-            vec2_from_ffi(origin),
+            origin,
             angle,
-            vec2_from_ffi(direction),
+            direction,
             max_dist,
             q,
         )
@@ -1616,15 +1737,39 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
     if out_hit.is_null() {
         return FfiBool::FALSE;
     }
+    let origin = match vec2_from_ffi_checked(origin, "boxcast origin") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if !angle.is_finite() {
+        set_last_error("boxcast angle must be finite");
+        return FfiBool::FALSE;
+    }
+    let half_extents = match require_positive_vec2(half_extents, "boxcast half extents") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let direction = match nonzero_vec2_from_ffi_checked(direction, "boxcast direction") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if validate_query_2d(query).is_err() {
+        return FfiBool::FALSE;
+    }
     let result = with_physics_world(world_id, |world, pw| {
-        let q = query_from_ffi(world, query);
+        let q = match query_from_ffi(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
         pw.shapecast(
-            QueryShape2D::Box {
-                half_extents: vec2_from_ffi(half_extents),
-            },
-            vec2_from_ffi(origin),
+            QueryShape2D::Box { half_extents },
+            origin,
             angle,
-            vec2_from_ffi(direction),
+            direction,
             max_dist,
             q,
         )
@@ -1651,12 +1796,26 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
+    let center = match vec2_from_ffi_checked(center, "circle center") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let radius = match require_positive(radius, "circle radius") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query_2d(query).is_err() {
+        return 0;
+    }
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
-        let q = query_from_ffi(world, query);
-        pw.overlap_circle(vec2_from_ffi(center), radius, q)
+        let q = match query_from_ffi(world, query) {
+            Ok(value) => value,
+            Err(_) => return Vec::new(),
+        };
+        pw.overlap_circle(center, radius, q)
     });
     match hits {
         Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
@@ -1679,12 +1838,30 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
+    let center = match vec2_from_ffi_checked(center, "box center") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if !angle.is_finite() {
+        set_last_error("box angle must be finite");
+        return 0;
+    }
+    let half_extents = match require_positive_vec2(half_extents, "box half extents") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query_2d(query).is_err() {
+        return 0;
+    }
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
-        let q = query_from_ffi(world, query);
-        pw.overlap_box(vec2_from_ffi(center), vec2_from_ffi(half_extents), angle, q)
+        let q = match query_from_ffi(world, query) {
+            Ok(value) => value,
+            Err(_) => return Vec::new(),
+        };
+        pw.overlap_box(center, half_extents, angle, q)
     });
     match hits {
         Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
@@ -1705,12 +1882,22 @@ pub unsafe extern "C" fn acacia_physics_2d_point_inside(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
+    let point = match vec2_from_ffi_checked(point, "point") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query_2d(query).is_err() {
+        return 0;
+    }
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
     let hits = with_physics_world(world_id, |world, pw| {
-        let q = query_from_ffi(world, query);
-        pw.point_inside(vec2_from_ffi(point), q)
+        let q = match query_from_ffi(world, query) {
+            Ok(value) => value,
+            Err(_) => return Vec::new(),
+        };
+        pw.point_inside(point, q)
     });
     match hits {
         Some(hits) => copy_overlap_entities_to_buf(hits, out_buf, buf_len),
@@ -1829,55 +2016,77 @@ fn joint_to_ffi(joint: &Joint2D) -> FfiJoint2D {
     ffi
 }
 
-fn ffi_to_joint(ffi: FfiJoint2D) -> Joint2D {
+fn optional_break_threshold(value: f32, name: &str) -> Result<Option<f32>, StatusCode> {
+    if value >= f32::MAX {
+        Ok(None)
+    } else {
+        Ok(Some(require_positive(value, name)?))
+    }
+}
+
+fn motor_from_ffi(ffi: FfiJoint2D) -> Result<Option<JointMotor2D>, StatusCode> {
+    if ffi.has_motor == 0 {
+        return Ok(None);
+    }
+    Ok(Some(JointMotor2D {
+        stiffness: require_non_negative(ffi.stiffness, "2D joint motor stiffness")?,
+        damping: require_non_negative(ffi.damping, "2D joint motor damping")?,
+        max_force: require_positive(ffi.max_force, "2D joint motor max force")?,
+        ..Default::default()
+    }))
+}
+
+fn limits_from_ffi(ffi: FfiJoint2D) -> Result<Option<(f32, f32)>, StatusCode> {
+    if ffi.has_limits == 0 {
+        return Ok(None);
+    }
+    let min = require_finite(ffi.min_limit, "2D joint min limit")?;
+    let max = require_finite(ffi.max_limit, "2D joint max limit")?;
+    if min > max {
+        return invalid_ffi("2D joint min limit must not exceed max limit");
+    }
+    Ok(Some((min, max)))
+}
+
+fn ffi_to_joint(ffi: FfiJoint2D) -> Result<Joint2D, StatusCode> {
+    let anchor_a = Vec2::new(
+        require_finite(ffi.anchor_a_x, "2D joint anchor A x")?,
+        require_finite(ffi.anchor_a_y, "2D joint anchor A y")?,
+    );
+    let anchor_b = Vec2::new(
+        require_finite(ffi.anchor_b_x, "2D joint anchor B x")?,
+        require_finite(ffi.anchor_b_y, "2D joint anchor B y")?,
+    );
+
     let joint_type = match ffi.joint_type {
+        JOINT_TYPE_2D_FIXED => JointType2D::Fixed,
         JOINT_TYPE_2D_REVOLUTE => JointType2D::Revolute {
-            limits: if ffi.has_limits != 0 {
-                Some((ffi.min_limit, ffi.max_limit))
-            } else {
-                None
-            },
-            motor: if ffi.has_motor != 0 {
-                Some(JointMotor2D {
-                    stiffness: ffi.stiffness,
-                    damping: ffi.damping,
-                    max_force: ffi.max_force,
-                    ..Default::default()
-                })
-            } else {
-                None
-            },
+            limits: limits_from_ffi(ffi)?,
+            motor: motor_from_ffi(ffi)?,
         },
         JOINT_TYPE_2D_PRISMATIC => JointType2D::Prismatic {
-            axis: Vec2::new(ffi.axis_x, ffi.axis_y),
-            limits: if ffi.has_limits != 0 {
-                Some((ffi.min_limit, ffi.max_limit))
-            } else {
-                None
-            },
-            motor: if ffi.has_motor != 0 {
-                Some(JointMotor2D {
-                    stiffness: ffi.stiffness,
-                    damping: ffi.damping,
-                    max_force: ffi.max_force,
-                    ..Default::default()
-                })
-            } else {
-                None
-            },
+            axis: nonzero_vec2_from_ffi_checked(
+                FfiVec2 {
+                    x: ffi.axis_x,
+                    y: ffi.axis_y,
+                },
+                "2D joint prismatic axis",
+            )?,
+            limits: limits_from_ffi(ffi)?,
+            motor: motor_from_ffi(ffi)?,
         },
         JOINT_TYPE_2D_DISTANCE => JointType2D::Distance {
-            max_distance: ffi.max_limit,
+            max_distance: require_positive(ffi.max_limit, "2D distance joint max distance")?,
         },
         JOINT_TYPE_2D_SPRING => JointType2D::Spring {
-            rest_length: ffi.min_limit,
-            stiffness: ffi.stiffness,
-            damping: ffi.damping,
+            rest_length: require_positive(ffi.min_limit, "2D spring joint rest length")?,
+            stiffness: require_non_negative(ffi.stiffness, "2D spring joint stiffness")?,
+            damping: require_non_negative(ffi.damping, "2D spring joint damping")?,
         },
-        _ => JointType2D::Fixed,
+        _ => return invalid_ffi("invalid JointType2D"),
     };
 
-    Joint2D {
+    Ok(Joint2D {
         // body_a is the joint-owning entity in C# usage; the script-side
         // model is "the entity owning the Joint component is body_a, and
         // ConnectedBody (body_b) is what's exposed in the FFI struct". The
@@ -1886,21 +2095,13 @@ fn ffi_to_joint(ffi: FfiJoint2D) -> Joint2D {
         body_a: Entity::from(FfiEntity(0)),
         body_b: Entity::from(FfiEntity(ffi.connected_entity)),
         joint_type,
-        anchor_a: Vec2::new(ffi.anchor_a_x, ffi.anchor_a_y),
-        anchor_b: Vec2::new(ffi.anchor_b_x, ffi.anchor_b_y),
-        break_force: if ffi.break_force >= f32::MAX {
-            None
-        } else {
-            Some(ffi.break_force)
-        },
-        break_torque: if ffi.break_torque >= f32::MAX {
-            None
-        } else {
-            Some(ffi.break_torque)
-        },
+        anchor_a,
+        anchor_b,
+        break_force: optional_break_threshold(ffi.break_force, "2D joint break force")?,
+        break_torque: optional_break_threshold(ffi.break_torque, "2D joint break torque")?,
         enable_collision: ffi.enable_collision != 0,
         broken: false,
-    }
+    })
 }
 
 /// Read the entity's `Joint2D` into `out`.
@@ -1964,6 +2165,10 @@ pub unsafe extern "C" fn acacia_joint_2d_set(
         return StatusCode::InvalidArgument;
     }
     let ffi = unsafe { *data };
+    let joint_template = match ffi_to_joint(ffi) {
+        Ok(joint) => joint,
+        Err(status) => return status,
+    };
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);
@@ -1974,7 +2179,7 @@ pub unsafe extern "C" fn acacia_joint_2d_set(
             script_commands::overlay_record_value(e, JOINT_2D_KEY, ffi);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    let mut new_joint = ffi_to_joint(ffi);
+                    let mut new_joint = joint_template.clone();
                     new_joint.body_a = world
                         .get_component::<Joint2D>(e)
                         .map(|prev| prev.body_a)
@@ -1997,7 +2202,7 @@ pub unsafe extern "C" fn acacia_joint_2d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let mut new_joint = ffi_to_joint(ffi);
+        let mut new_joint = joint_template;
         // Preserve body_a from the existing component, falling back to the
         // joint entity itself (matches the script-side model).
         new_joint.body_a = world
@@ -2399,6 +2604,29 @@ mod tests {
         clear_world_commands();
     }
 
+    fn query_2d() -> FfiPhysicsQuery2D {
+        FfiPhysicsQuery2D {
+            layer_mask: u32::MAX,
+            trigger_mode: 0,
+            has_ignore: 0,
+            reserved0: 0,
+            reserved1: 0,
+            ignore_entity: 0,
+        }
+    }
+
+    fn last_error() -> String {
+        let mut buf = vec![0u8; 256];
+        let len = unsafe {
+            acacia_scripting_core::error_buffer::acacia_get_last_error(
+                buf.as_mut_ptr(),
+                buf.len() as i32,
+            )
+        };
+        assert!(len > 0);
+        String::from_utf8(buf[..len as usize - 1].to_vec()).unwrap()
+    }
+
     #[test]
     fn ffi_rigidbody_2d_layout() {
         assert_eq!(std::mem::size_of::<FfiRigidbody2D>(), 28);
@@ -2437,18 +2665,65 @@ mod tests {
 
     #[test]
     fn raycast_null_out_returns_false() {
-        let q = FfiPhysicsQuery2D {
-            layer_mask: u32::MAX,
-            trigger_mode: 0,
-            has_ignore: 0,
-            reserved0: 0,
-            reserved1: 0,
-            ignore_entity: 0,
-        };
         let zero = FfiVec2 { x: 0.0, y: 0.0 };
-        let result =
-            unsafe { acacia_physics_2d_raycast(0, zero, zero, 1.0, q, std::ptr::null_mut()) };
+        let result = unsafe {
+            acacia_physics_2d_raycast(0, zero, zero, 1.0, query_2d(), std::ptr::null_mut())
+        };
         assert_eq!(result, FfiBool::FALSE);
+    }
+
+    #[test]
+    fn invalid_query_2d_values_set_last_error_and_return_empty() {
+        let zero = FfiVec2 { x: 0.0, y: 0.0 };
+        let dir = FfiVec2 { x: 1.0, y: 0.0 };
+        let mut hit = FfiRaycastHit2D {
+            point: zero,
+            normal: zero,
+            distance: 0.0,
+            _padding: 0,
+            entity: 0,
+        };
+
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let mut invalid_query = query_2d();
+        invalid_query.trigger_mode = 255;
+        let result =
+            unsafe { acacia_physics_2d_raycast(0, zero, dir, 1.0, invalid_query, &mut hit) };
+        assert_eq!(result, FfiBool::FALSE);
+        assert!(last_error().contains("invalid QueryTriggerMode2D"));
+
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        invalid_query = query_2d();
+        invalid_query.trigger_mode = 3;
+        let result =
+            unsafe { acacia_physics_2d_raycast(0, zero, dir, 1.0, invalid_query, &mut hit) };
+        assert_eq!(result, FfiBool::FALSE);
+        assert!(last_error().contains("not supported"));
+
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let result = unsafe {
+            acacia_physics_2d_shapecast_circle(0, zero, 0.0, 0.0, dir, 1.0, query_2d(), &mut hit)
+        };
+        assert_eq!(result, FfiBool::FALSE);
+        assert!(last_error().contains("circlecast radius"));
+
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let count = unsafe {
+            acacia_physics_2d_overlap_box(
+                0,
+                zero,
+                0.0,
+                FfiVec2 {
+                    x: 1.0,
+                    y: f32::NAN,
+                },
+                query_2d(),
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        assert_eq!(count, 0);
+        assert!(last_error().contains("box half extents"));
     }
 
     #[test]
@@ -2774,5 +3049,45 @@ mod tests {
 
         reset_dispatch_state();
         clear_world_ptr();
+    }
+
+    #[test]
+    fn joint_2d_set_rejects_invalid_ffi_values_before_world_lookup() {
+        clear_world_ptr();
+        let entity = FfiEntity(1);
+        let mut joint = FfiJoint2D {
+            connected_entity: 0,
+            joint_type: JOINT_TYPE_2D_DISTANCE,
+            anchor_a_x: 0.0,
+            anchor_a_y: 0.0,
+            anchor_b_x: 0.0,
+            anchor_b_y: 0.0,
+            axis_x: 1.0,
+            axis_y: 0.0,
+            min_limit: 0.0,
+            max_limit: 7.0,
+            stiffness: 0.0,
+            damping: 0.0,
+            max_force: f32::MAX,
+            break_force: f32::MAX,
+            break_torque: f32::MAX,
+            enable_collision: 0,
+            has_limits: 0,
+            has_motor: 0,
+        };
+
+        joint.joint_type = 255;
+        assert_eq!(
+            unsafe { acacia_joint_2d_set(entity, &joint) },
+            StatusCode::InvalidArgument
+        );
+
+        joint.joint_type = JOINT_TYPE_2D_PRISMATIC;
+        joint.axis_x = 0.0;
+        joint.axis_y = 0.0;
+        assert_eq!(
+            unsafe { acacia_joint_2d_set(entity, &joint) },
+            StatusCode::InvalidArgument
+        );
     }
 }

@@ -98,6 +98,8 @@ public sealed class TerrainData
             throw new ArgumentException("height_range must be finite");
         if (minHeight >= maxHeight)
             throw new ArgumentException("height_range min must be strictly less than max");
+        if (minHeight == float.MinValue)
+            throw new ArgumentException("height_range min must not equal the terrain missing-height sentinel");
         if (heightmapResolution <= 0)
             throw new ArgumentException("heightmap_resolution must be positive");
         if (!IsPowerOfTwoPlusOne(heightmapResolution))
@@ -139,6 +141,8 @@ public sealed class TerrainData
             throw new ArgumentException("TerrainData height range must be finite.");
         if (MinHeight >= MaxHeight)
             throw new ArgumentException("TerrainData MinHeight must be strictly less than MaxHeight.");
+        if (MinHeight == float.MinValue)
+            throw new ArgumentException("TerrainData MinHeight must not equal the terrain missing-height sentinel.");
         if (HeightmapResolution <= 0 || !IsPowerOfTwoPlusOne(HeightmapResolution))
             throw new ArgumentException("TerrainData HeightmapResolution must be a power of two plus one.");
         if (SplatmapResolution <= 0)

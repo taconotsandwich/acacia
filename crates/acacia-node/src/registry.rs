@@ -536,7 +536,6 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "TrailRenderer3D" => "acacia.line.TrailRenderer3D".to_string(),
         "Animator3D" => "acacia.animation.Animator3D".to_string(),
         "Camera2D" => "acacia.sprite.Camera2D".to_string(),
-        "SpriteRenderer" => "acacia.sprite.SpriteRenderer2D".to_string(),
         "SpriteRenderer2D" => "acacia.sprite.SpriteRenderer2D".to_string(),
         "Animator2D" => "acacia.sprite.Animator2D".to_string(),
         "Tilemap" => "acacia.tilemap.Tilemap".to_string(),

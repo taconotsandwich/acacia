@@ -20,11 +20,38 @@ use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
 use acacia_physics2d::ffi::{
-    rigidbody_from_ffi, rigidbody_to_ffi, vec2_from_ffi, vec2_to_ffi, FfiBVec2, FfiRigidbody2D,
-    FORCE_MODE_2D_IMPULSE,
+    rigidbody_from_ffi, rigidbody_to_ffi, vec2_to_ffi, FfiBVec2, FfiRigidbody2D,
+    FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE,
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{ForceMode2D, Rigidbody2D, World2DId};
+
+fn invalid_rigidbody2d<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<glam::Vec2, StatusCode> {
+    if !value.x.is_finite() || !value.y.is_finite() {
+        return invalid_rigidbody2d(&format!("{name} must contain only finite values"));
+    }
+    Ok(glam::Vec2::new(value.x, value.y))
+}
+
+fn finite_scalar(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() {
+        return invalid_rigidbody2d(&format!("{name} must be finite"));
+    }
+    Ok(value)
+}
+
+fn force_mode_from_ffi(mode: u8) -> Result<ForceMode2D, StatusCode> {
+    match mode {
+        FORCE_MODE_2D_FORCE => Ok(ForceMode2D::Force),
+        FORCE_MODE_2D_IMPULSE => Ok(ForceMode2D::Impulse),
+        _ => invalid_rigidbody2d("invalid ForceMode2D"),
+    }
+}
 
 /// Convert an `FfiRigidbody2D` into the primitive overlay record stored in
 /// `acacia-scripting-core` (which is kept free of `acacia-physics2d` types).
@@ -146,6 +173,10 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set(
         return StatusCode::InvalidArgument;
     }
     let ffi = unsafe { *data };
+    let new_rb = match rigidbody_from_ffi(ffi) {
+        Ok(rb) => rb,
+        Err(status) => return status,
+    };
     // Deferred dispatch: record the whole-component write into the per-script
     // read-through overlay and enqueue it for the phase-boundary flush, leaving
     // the live world untouched (mirrors the 3D `acacia_rigidbody3d_set`).
@@ -167,7 +198,6 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let new_rb = rigidbody_from_ffi(ffi);
         // Match 3D behavior: if the body is being moved between worlds (or its
         // body_type changes such that rapier needs to rebuild), drop the live
         // rapier body so sync rebuilds it cleanly on the next step.
@@ -249,9 +279,13 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
         return StatusCode::InvalidArgument;
     }
     let f = unsafe { *force };
-    let mode = match mode {
-        FORCE_MODE_2D_IMPULSE => ForceMode2D::Impulse,
-        _ => ForceMode2D::Force,
+    let f_vec = match vec2_from_ffi_checked(f, "force") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let mode = match force_mode_from_ffi(mode) {
+        Ok(value) => value,
+        Err(status) => return status,
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
@@ -264,7 +298,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
         return StatusCode::Ok;
     }
     push_force_entry(Entity::from(entity), |buf| {
-        buf.add(Entity::from(entity), vec2_from_ffi(f), mode);
+        buf.add(Entity::from(entity), f_vec, mode);
     })
 }
 
@@ -283,6 +317,10 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
         return StatusCode::InvalidArgument;
     }
     let i = unsafe { *impulse };
+    let i_vec = match vec2_from_ffi_checked(i, "impulse") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::ApplyForce2D {
@@ -294,13 +332,17 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
         return StatusCode::Ok;
     }
     push_force_entry(Entity::from(entity), |buf| {
-        buf.add_impulse(Entity::from(entity), vec2_from_ffi(i));
+        buf.add_impulse(Entity::from(entity), i_vec);
     })
 }
 
 /// Queue a continuous torque (scalar in 2D).
 #[no_mangle]
 pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
+    let torque = match finite_scalar(torque, "torque") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::ApplyTorque2D {
@@ -321,6 +363,10 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
     entity: FfiEntity,
     impulse: f32,
 ) -> StatusCode {
+    let impulse = match finite_scalar(impulse, "torque impulse") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::ApplyTorqueImpulse2D {
@@ -402,6 +448,10 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
         return StatusCode::InvalidArgument;
     }
     let v = unsafe { *velocity };
+    let v_vec = match vec2_from_ffi_checked(v, "linear velocity") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetLinearVelocity2D {
@@ -430,7 +480,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
             set_last_error("entity has no 2D physics body");
             return StatusCode::ComponentNotFound;
         }
-        pw.set_linear_velocity(e, vec2_from_ffi(v));
+        pw.set_linear_velocity(e, v_vec);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -495,6 +545,10 @@ pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
     entity: FfiEntity,
     velocity: f32,
 ) -> StatusCode {
+    let velocity = match finite_scalar(velocity, "angular velocity") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetAngularVelocity2D {
@@ -636,6 +690,43 @@ mod tests {
     }
 
     #[test]
+    fn rigidbody_2d_set_rejects_invalid_ffi_values() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
+
+        let mut rb = rb_2d(1.0);
+        rb.body_type = 255;
+        assert_eq!(
+            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            StatusCode::InvalidArgument
+        );
+
+        rb = rb_2d(1.0);
+        rb.interpolation = 255;
+        assert_eq!(
+            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            StatusCode::InvalidArgument
+        );
+
+        rb = rb_2d(f32::NAN);
+        assert_eq!(
+            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            StatusCode::InvalidArgument
+        );
+
+        rb = rb_2d(1.0);
+        rb.has_mass_override = 1;
+        rb.mass_override = 0.0;
+        assert_eq!(
+            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            StatusCode::InvalidArgument
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn apply_force_buffer_round_trip() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -650,6 +741,38 @@ mod tests {
         assert_eq!(buf.len(), 1);
 
         clear_world_ptr();
+    }
+
+    #[test]
+    fn rigidbody_2d_operations_reject_invalid_values_before_world_lookup() {
+        clear_world_ptr();
+        let entity = FfiEntity(1);
+        let invalid_vec = FfiVec2 {
+            x: f32::NAN,
+            y: 0.0,
+        };
+        let valid_vec = FfiVec2 { x: 1.0, y: 0.0 };
+
+        assert_eq!(
+            unsafe { acacia_rigidbody2d_apply_force(entity, &invalid_vec, FORCE_MODE_2D_FORCE) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_rigidbody2d_apply_force(entity, &valid_vec, 255) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_rigidbody2d_set_linear_velocity(entity, &invalid_vec) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_rigidbody2d_apply_torque(entity, f32::NAN),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_rigidbody2d_set_angular_velocity(entity, f32::INFINITY),
+            StatusCode::InvalidArgument
+        );
     }
 
     // -------------------------------------------------------------------
@@ -706,7 +829,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = Entity::from(entity);
-        world.add_component(e, rigidbody_from_ffi(rb_2d(1.0)));
+        world.add_component(e, rigidbody_from_ffi(rb_2d(1.0)).unwrap());
 
         enter_deferred();
         begin_script_overlay();
@@ -740,7 +863,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = Entity::from(entity);
-        world.add_component(e, rigidbody_from_ffi(rb_2d(1.0)));
+        world.add_component(e, rigidbody_from_ffi(rb_2d(1.0)).unwrap());
 
         enter_deferred();
 
@@ -779,7 +902,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = Entity::from(entity);
-        world.add_component(e, rigidbody_from_ffi(rb_2d(1.0)));
+        world.add_component(e, rigidbody_from_ffi(rb_2d(1.0)).unwrap());
 
         enter_deferred();
 

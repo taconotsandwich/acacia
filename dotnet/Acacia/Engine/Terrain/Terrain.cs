@@ -300,70 +300,141 @@ public sealed class Terrain
     /// <summary>
     /// Sample the terrain height at a world-space XZ position
     /// (the Y component is ignored). Returns the bilinear-interpolated
-    /// height in metres, or <see cref="float.MinValue"/> if the
-    /// position is outside the terrain bounds, on a hole vertex, or
-    /// on a tile that has not been streamed in yet (matches the
-    /// Rapier heightfield sentinel).
+    /// height in metres.
+    ///
+    /// Throws when the position is outside terrain bounds, on a hole
+    /// vertex, or on a tile that has not been streamed in yet. Use
+    /// <see cref="TrySampleHeight"/> for the non-throwing probe.
     /// </summary>
     public float SampleHeight(Vector3 worldPosition)
     {
+        if (!TrySampleHeight(worldPosition, out float height))
+            throw new InvalidOperationException("Terrain.SampleHeight failed: no terrain height at the requested position.");
+        return height;
+    }
+
+    /// <summary>
+    /// Try to sample the terrain height at a world-space XZ position.
+    /// Returns <c>false</c> for out-of-bounds positions, hole vertices,
+    /// or not-yet-streamed tiles.
+    /// </summary>
+    public bool TrySampleHeight(Vector3 worldPosition, out float height)
+    {
         ValidateQueryPosition(worldPosition);
         EnsureAttached();
-        return NativeMethods.acacia_terrain_sample_height(
-            Entity.Inner, worldPosition.X, worldPosition.Z);
+        height = 0.0f;
+        float sampled = 0.0f;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_try_sample_height(
+                Entity.Inner, worldPosition.X, worldPosition.Z, (nint)(&sampled));
+        }
+        if (status == StatusCode.Ok)
+        {
+            height = sampled;
+            return true;
+        }
+        if (status == StatusCode.InvalidArgument)
+            return false;
+        throw new InvalidOperationException(NativeErrors.Describe("Terrain.TrySampleHeight failed", status));
     }
 
     /// <summary>
     /// Sample the terrain surface normal at a world-space XZ
-    /// position. Returns the interpolated normal vector
-    /// (<see cref="Vector3.UnitY"/> on holes or out-of-bounds).
+    /// position. Use <see cref="TrySampleNormal"/> for the
+    /// non-throwing probe.
     /// </summary>
-    public unsafe Vector3 SampleNormal(Vector3 worldPosition)
+    public Vector3 SampleNormal(Vector3 worldPosition)
     {
-        ValidateQueryPosition(worldPosition);
-        EnsureAttached();
+        if (!TrySampleNormal(worldPosition, out Vector3 normal))
+            throw new InvalidOperationException("Terrain.SampleNormal failed: no terrain height at the requested position.");
+        return normal;
+    }
+
+    /// <summary>
+    /// Try to sample the terrain surface normal at a world-space XZ
+    /// position. Returns <c>false</c> when there is no terrain height
+    /// at that position.
+    /// </summary>
+    public bool TrySampleNormal(Vector3 worldPosition, out Vector3 normal)
+    {
+        if (!TrySampleHeight(worldPosition, out _))
+        {
+            normal = default;
+            return false;
+        }
         float nx = 0.0f, ny = 1.0f, nz = 0.0f;
-        StatusCode status = NativeMethods.acacia_terrain_sample_normal(
-            Entity.Inner, worldPosition.X, worldPosition.Z,
-            (nint)(&nx), (nint)(&ny), (nint)(&nz));
-        ThrowIfTerrainFailed(status, nameof(SampleNormal));
-        return new Vector3(nx, ny, nz);
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_sample_normal(
+                Entity.Inner, worldPosition.X, worldPosition.Z,
+                (nint)(&nx), (nint)(&ny), (nint)(&nz));
+        }
+        ThrowIfTerrainFailed(status, nameof(TrySampleNormal));
+        normal = new Vector3(nx, ny, nz);
+        return true;
     }
 
     /// <summary>
     /// Sample splatmap weights at a world-space XZ position.
     /// Returns an array of per-layer weights in `[0, 1]` with length
     /// equal to <see cref="LayerCount"/>. Returns an empty array
-    /// when the terrain has no layers.
+    /// when the terrain has no layers. Use <see cref="TrySampleSplat"/>
+    /// for the non-throwing probe.
     /// </summary>
-    public unsafe float[] SampleSplat(Vector3 worldPosition)
+    public float[] SampleSplat(Vector3 worldPosition)
     {
-        ValidateQueryPosition(worldPosition);
-        EnsureAttached();
+        if (!TrySampleSplat(worldPosition, out float[] weights))
+            throw new InvalidOperationException("Terrain.SampleSplat failed: no terrain height at the requested position.");
+        return weights;
+    }
+
+    /// <summary>
+    /// Try to sample splatmap weights at a world-space XZ position.
+    /// Returns <c>false</c> when there is no terrain height at that
+    /// position.
+    /// </summary>
+    public bool TrySampleSplat(Vector3 worldPosition, out float[] weights)
+    {
+        if (!TrySampleHeight(worldPosition, out _))
+        {
+            weights = Array.Empty<float>();
+            return false;
+        }
         // Probe to learn how many layers actually exist on the
         // running terrain entity — the cached LayerCount may be
         // stale during streaming, and querying the FFI is the
         // authoritative source.
-        int count = NativeMethods.acacia_terrain_sample_splat(
-            Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
+        int count;
+        unsafe
+        {
+            count = NativeMethods.acacia_terrain_sample_splat(
+                Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
+        }
         if (count < 0)
-            throw new InvalidOperationException("Terrain.SampleSplat failed.");
+            throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
         if (count == 0)
         {
-            return Array.Empty<float>();
+            weights = Array.Empty<float>();
+            return true;
         }
-        var weights = new float[count];
-        fixed (float* ptr = weights)
+        weights = new float[count];
+        unsafe
         {
-            int written = NativeMethods.acacia_terrain_sample_splat(
-                Entity.Inner, worldPosition.X, worldPosition.Z,
-                (nint)ptr, count);
-            if (written < 0)
-                throw new InvalidOperationException("Terrain.SampleSplat failed.");
-            if (written != count)
-                throw new InvalidOperationException($"Terrain.SampleSplat wrote {written} weights, expected {count}.");
+            fixed (float* ptr = weights)
+            {
+                int written = NativeMethods.acacia_terrain_sample_splat(
+                    Entity.Inner, worldPosition.X, worldPosition.Z,
+                    (nint)ptr, count);
+                if (written < 0)
+                    throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+                if (written != count)
+                    throw new InvalidOperationException($"Terrain.TrySampleSplat wrote {written} weights, expected {count}.");
+            }
         }
-        return weights;
+        return true;
     }
 
     /// <summary>

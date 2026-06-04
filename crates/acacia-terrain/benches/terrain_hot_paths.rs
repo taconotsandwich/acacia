@@ -18,8 +18,8 @@
 
 use acacia_terrain::tile_loader::{decode_tile, encode_tile};
 use acacia_terrain::{
-    compute_clipmap_state, sample_height_bilinear, sample_height_with_holes,
-    sample_terrain_height_world_xz, HeightmapFormat, HoleMask, TerrainTileData, TileSampleData,
+    compute_clipmap_state, sample_height_bilinear, try_sample_height_with_holes,
+    try_sample_terrain_height_world_xz, HeightmapFormat, HoleMask, TerrainTileData, TileSampleData,
 };
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use glam::{UVec2, Vec2};
@@ -54,32 +54,33 @@ fn bench_sample_height_bilinear(c: &mut Criterion) {
     });
 }
 
-fn bench_sample_height_with_holes(c: &mut Criterion) {
+fn bench_try_sample_height_with_holes(c: &mut Criterion) {
     let resolution = 1025;
     let heightmap = build_heightmap(resolution);
     let mask = HoleMask::new(resolution);
-    c.bench_function("sample_height_with_holes/1025_no_holes", |b| {
+    c.bench_function("try_sample_height_with_holes/1025_no_holes", |b| {
         b.iter(|| {
-            let value = sample_height_with_holes(
+            let value = try_sample_height_with_holes(
                 black_box(&heightmap),
                 HeightmapFormat::R16Unorm,
                 resolution,
                 (0.0, 100.0),
                 (0.3, 0.7),
                 Some(&mask),
-            );
+            )
+            .unwrap();
             black_box(value)
         })
     });
 }
 
-fn bench_sample_terrain_height_world_xz(c: &mut Criterion) {
+fn bench_try_sample_terrain_height_world_xz(c: &mut Criterion) {
     let resolution = 513;
     let heightmap = build_heightmap(resolution);
     let mask = HoleMask::new(resolution);
-    c.bench_function("sample_terrain_height_world_xz/513_single_tile", |b| {
+    c.bench_function("try_sample_terrain_height_world_xz/513_single_tile", |b| {
         b.iter(|| {
-            let value = sample_terrain_height_world_xz(
+            let value = try_sample_terrain_height_world_xz(
                 UVec2::new(1, 1),
                 256.0,
                 (0.0, 100.0),
@@ -92,7 +93,8 @@ fn bench_sample_terrain_height_world_xz(c: &mut Criterion) {
                         resolution,
                     })
                 },
-            );
+            )
+            .unwrap();
             black_box(value)
         })
     });
@@ -140,8 +142,8 @@ fn bench_encode_decode_tile(c: &mut Criterion) {
 criterion_group!(
     benches,
     bench_sample_height_bilinear,
-    bench_sample_height_with_holes,
-    bench_sample_terrain_height_world_xz,
+    bench_try_sample_height_with_holes,
+    bench_try_sample_terrain_height_world_xz,
     bench_compute_clipmap_state,
     bench_encode_decode_tile,
 );

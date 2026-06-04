@@ -90,7 +90,7 @@ pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u
 /// any vertex at this value as non-collidable, matching the spec's
 /// §7 "Collision Resolution" guidance ("hole vertices are set to a
 /// sentinel height in the Rapier `HeightField`").
-pub const HOLE_SENTINEL_HEIGHT: f32 = f32::MIN;
+pub(crate) const HOLE_SENTINEL_HEIGHT: f32 = f32::MIN;
 
 /// Marker placed on a tile entity once its physics collider is live.
 ///

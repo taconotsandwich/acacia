@@ -3,6 +3,67 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::{FfiLight, FfiLightType, StatusCode};
 
+fn invalid_light<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn require_unit(value: f32, name: &str) -> Result<(), StatusCode> {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+        return invalid_light(&format!("{name} must be finite and in [0, 1]"));
+    }
+    Ok(())
+}
+
+fn require_non_negative(value: f32, name: &str) -> Result<(), StatusCode> {
+    if !value.is_finite() || value < 0.0 {
+        return invalid_light(&format!("{name} must be finite and non-negative"));
+    }
+    Ok(())
+}
+
+fn require_positive(value: f32, name: &str) -> Result<(), StatusCode> {
+    if !value.is_finite() || value <= 0.0 {
+        return invalid_light(&format!("{name} must be finite and greater than zero"));
+    }
+    Ok(())
+}
+
+fn require_spot_angle(value: f32, name: &str) -> Result<(), StatusCode> {
+    if !value.is_finite() || value < 0.0 || value > std::f32::consts::PI {
+        return invalid_light(&format!(
+            "{name} must be finite and between 0 and PI radians"
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
+    match data.light_type {
+        FfiLightType::DIRECTIONAL | FfiLightType::POINT | FfiLightType::SPOT => {}
+        _ => return invalid_light("invalid LightType"),
+    }
+
+    require_unit(data.color_r, "light color red")?;
+    require_unit(data.color_g, "light color green")?;
+    require_unit(data.color_b, "light color blue")?;
+    require_non_negative(data.intensity, "light intensity")?;
+
+    if data.light_type == FfiLightType::POINT || data.light_type == FfiLightType::SPOT {
+        require_positive(data.range, "light range")?;
+    }
+
+    if data.light_type == FfiLightType::SPOT {
+        require_spot_angle(data.inner_angle, "spot light inner angle")?;
+        require_spot_angle(data.outer_angle, "spot light outer angle")?;
+        if data.inner_angle > data.outer_angle {
+            return invalid_light("spot light inner angle must not exceed outer angle");
+        }
+    }
+
+    Ok(())
+}
+
 /// Try to read whichever light component the entity has into an FfiLight.
 fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<FfiLight> {
     if let Some(dl) = world.get_component::<acacia_render::DirectionalLight>(entity) {
@@ -75,7 +136,7 @@ pub(crate) fn write_light(
                 enabled,
             },
         );
-    } else {
+    } else if data.light_type == FfiLightType::SPOT {
         world.add_component(
             entity,
             acacia_render::SpotLight {
@@ -145,6 +206,9 @@ pub unsafe extern "C" fn acacia_light_set(entity: FfiEntity, data: *const FfiLig
     }
 
     let ffi_light = unsafe { *data };
+    if let Err(status) = validate_light(&ffi_light) {
+        return status;
+    }
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
@@ -318,6 +382,70 @@ mod tests {
         assert_eq!(out.inner_angle, 0.2);
         assert_eq!(out.outer_angle, 0.5);
         assert_eq!(out.range, 15.0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn light_set_rejects_invalid_ffi_values() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut light = FfiLight {
+            light_type: FfiLightType::POINT,
+            color_r: 1.0,
+            color_g: 0.5,
+            color_b: 0.0,
+            intensity: 800.0,
+            range: 25.0,
+            inner_angle: 0.0,
+            outer_angle: 0.0,
+            enabled: 1,
+        };
+
+        light.light_type = FfiLightType(255);
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            StatusCode::InvalidArgument
+        );
+
+        light.light_type = FfiLightType::POINT;
+        light.color_r = f32::NAN;
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            StatusCode::InvalidArgument
+        );
+
+        light.color_r = 1.0;
+        light.intensity = -1.0;
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            StatusCode::InvalidArgument
+        );
+
+        light.intensity = 800.0;
+        light.range = 0.0;
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            StatusCode::InvalidArgument
+        );
+
+        light.light_type = FfiLightType::SPOT;
+        light.range = 25.0;
+        light.inner_angle = 0.8;
+        light.outer_angle = 0.5;
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            StatusCode::InvalidArgument
+        );
+
+        light.inner_angle = 0.2;
+        light.outer_angle = std::f32::consts::PI + 0.1;
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }

@@ -133,8 +133,8 @@ impl BrushGizmo {
     ///
     /// `terrain` + `terrain_data` are read for `grid_size`,
     /// `tile_world_size`, `world_origin_xz`, and `height_range`. The
-    /// `tile_lookup` closure mirrors the one
-    /// [`sample_terrain_height_world_xz`] expects — return the
+    /// `tile_lookup` closure mirrors the internal terrain sampler's
+    /// tile lookup shape — return the
     /// [`TileSampleData`] for the requested tile or `None` if the tile
     /// is not currently streamed in. (A `None` return draws the
     /// segment endpoint at the brush centre's Y, so the ring stays
@@ -275,7 +275,6 @@ where
     fn sample_height_or(&mut self, world_xz: Vec2, fallback_y: f32) -> f32 {
         // The terrain's `world_origin_xz` offsets the grid from the
         // world origin; convert to terrain-local before sampling.
-        // Mirrors the C# FFI's `acacia_terrain_sample_height` glue.
         let local_x = world_xz.x - self.terrain.world_origin_xz.x;
         let local_z = world_xz.y - self.terrain.world_origin_xz.y;
         let sample = sample_terrain_height_world_xz(

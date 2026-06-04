@@ -35,7 +35,7 @@ public abstract partial class Collider2D : Component2D
     public Vector2 Offset
     {
         get { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); return new Vector2(data.Offset.X, data.Offset.Y); } }
-        set { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.Offset = new Vec2 { X = value.X, Y = value.Y }; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireFinite(value, nameof(value)); unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.Offset = new Vec2 { X = value.X, Y = value.Y }; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Volumetric density used to derive mass when no explicit override is set.</summary>
@@ -43,7 +43,7 @@ public abstract partial class Collider2D : Component2D
     public float Density
     {
         get { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); return data.Density; } }
-        set { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.Density = value; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequirePositive(value, nameof(value)); unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.Density = value; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Contact-skin radius applied to the collider for stable contact.</summary>
@@ -51,7 +51,7 @@ public abstract partial class Collider2D : Component2D
     public float ContactSkin
     {
         get { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); return data.ContactSkin; } }
-        set { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.ContactSkin = value; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.ContactSkin = value; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Whether this collider is a (non-blocking) trigger / sensor.</summary>
@@ -83,6 +83,7 @@ public sealed partial class CircleCollider2D : Collider2D
         }
         set
         {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 var data = new FfiCircleCollider2D { Radius = value };
@@ -112,6 +113,7 @@ public sealed partial class BoxCollider2D : Collider2D
         }
         set
         {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 var data = new FfiBoxCollider2D { HalfExtents = new Vec2 { X = value.X, Y = value.Y } };
@@ -124,7 +126,7 @@ public sealed partial class BoxCollider2D : Collider2D
     public Vector2 Size
     {
         get => HalfExtents * 2f;
-        set => HalfExtents = value * 0.5f;
+        set => HalfExtents = PhysicsGuards.RequirePositive(value, nameof(value)) * 0.5f;
     }
 }
 
@@ -149,6 +151,7 @@ public sealed partial class CapsuleCollider2D : Collider2D
         }
         set
         {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiCapsuleCollider2D data;
@@ -175,6 +178,7 @@ public sealed partial class CapsuleCollider2D : Collider2D
         }
         set
         {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 FfiCapsuleCollider2D data;
@@ -243,6 +247,7 @@ public sealed partial class PolygonCollider2D : Collider2D
         var floats = new float[vertices.Length * 2];
         for (int i = 0; i < vertices.Length; i++)
         {
+            RuntimeReferenceGuards.RequireFinite(vertices[i], $"{nameof(vertices)}[{i}]");
             floats[i * 2] = vertices[i].X;
             floats[i * 2 + 1] = vertices[i].Y;
         }
@@ -273,6 +278,7 @@ public sealed partial class EdgeCollider2D : Collider2D
         }
         set
         {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
             unsafe
             {
                 FfiEdgeCollider2D data;
@@ -298,6 +304,7 @@ public sealed partial class EdgeCollider2D : Collider2D
         }
         set
         {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
             unsafe
             {
                 FfiEdgeCollider2D data;

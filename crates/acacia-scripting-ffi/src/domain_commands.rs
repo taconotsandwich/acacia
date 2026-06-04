@@ -265,8 +265,9 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
         match cmd {
             DomainCommand::SetCamera3D { entity, data } => {
                 if world.is_alive(entity) {
-                    let cam: acacia_render::Camera3D = data.into();
-                    world.add_component(entity, cam);
+                    if let Ok(cam) = crate::ffi::camera::camera_from_ffi(data) {
+                        world.add_component(entity, cam);
+                    }
                 }
             }
             DomainCommand::SetCameraOverlayStack { entity, overlays } => {
@@ -291,12 +292,16 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             }
             DomainCommand::SetLight { entity, data } => {
                 if world.is_alive(entity) {
-                    crate::ffi::light::write_light(world, entity, &data);
+                    if crate::ffi::light::validate_light(&data).is_ok() {
+                        crate::ffi::light::write_light(world, entity, &data);
+                    }
                 }
             }
             DomainCommand::SetLight2D { entity, data } => {
                 if world.is_alive(entity) {
-                    crate::ffi::light2d::write_light2d(world, entity, &data);
+                    if crate::ffi::light2d::validate_light2d(&data).is_ok() {
+                        crate::ffi::light2d::write_light2d(world, entity, &data);
+                    }
                 }
             }
             DomainCommand::SetShadowCaster2D { entity, shape } => {
@@ -393,13 +398,14 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             }
             DomainCommand::SetRigidbody3D { entity, data } => {
                 if world.is_alive(entity) {
+                    let Ok(rb) = crate::conversions::rigidbody_from_ffi(data) else {
+                        continue;
+                    };
                     if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
                         if pw.lookup_body(entity).is_some() {
                             pw.remove_body(entity);
                         }
                     }
-                    let rb: acacia_physics::Rigidbody3D =
-                        crate::conversions::rigidbody_from_ffi(data);
                     world.add_component(entity, rb);
                 }
             }
@@ -487,9 +493,11 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
             // --- 2D rigidbody ---
             DomainCommand::SetRigidbody2D { entity, data } => {
                 if world.is_alive(entity) {
-                    let new_rb = acacia_physics2d::ffi::rigidbody_from_ffi(
+                    let Ok(new_rb) = acacia_physics2d::ffi::rigidbody_from_ffi(
                         crate::ffi::rigidbody_2d::rigidbody_from_overlay(data),
-                    );
+                    ) else {
+                        continue;
+                    };
                     // Mirror the immediate path: if the body moved between
                     // worlds or changed body_type such that rapier must
                     // rebuild, drop the live rapier body so sync rebuilds it

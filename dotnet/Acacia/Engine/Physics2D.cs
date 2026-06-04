@@ -79,6 +79,7 @@ public static class Physics2D
     /// <summary>Set the gravity vector for the given world id.</summary>
     public static unsafe void SetGravity(uint worldId, Vector2 gravity)
     {
+        gravity = PhysicsGuards.RequireFinite(gravity, nameof(gravity));
         var v = new Vec2 { X = gravity.X, Y = gravity.Y };
         NativeMethods.acacia_physics_2d_set_gravity(worldId, (nint)(&v));
     }
@@ -103,13 +104,17 @@ public static class Physics2D
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery2D query = default)
     {
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         FfiRaycastHit2D ffiHit;
         byte result = NativeMethods.acacia_physics_2d_raycast(
             worldId,
             ToVec2(origin),
             ToVec2(direction),
-            NormalizeMaxDistance(maxDistance),
-            ToFfiQuery(query),
+            nativeMaxDistance,
+            nativeQuery,
             (nint)(&ffiHit));
         if (result != 0)
         {
@@ -139,6 +144,8 @@ public static class Physics2D
         int capacity = 16;
         FfiRaycastHit2D[] ffiHits;
         int count;
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         var ffiOrigin = ToVec2(origin);
         var ffiDir = ToVec2(direction);
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
@@ -192,12 +199,15 @@ public static class Physics2D
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery2D query = default)
     {
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         if (hits.IsEmpty)
             return 0;
 
         var ffiOrigin = ToVec2(origin);
         var ffiDir = ToVec2(direction);
-        FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         Span<FfiRaycastHit2D> ffiHits = hits.Length <= 64
             ? stackalloc FfiRaycastHit2D[hits.Length]
             : new FfiRaycastHit2D[hits.Length];
@@ -207,11 +217,11 @@ public static class Physics2D
         {
             count = NativeMethods.acacia_physics_2d_raycast_all(
                 worldId,
-                ffiOrigin,
-                ffiDir,
-                NormalizeMaxDistance(maxDistance),
-                nativeQuery,
-                (nint)ptr,
+                    ffiOrigin,
+                    ffiDir,
+                    nativeMaxDistance,
+                    nativeQuery,
+                    (nint)ptr,
                 ffiHits.Length);
         }
 
@@ -245,6 +255,12 @@ public static class Physics2D
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery2D query = default)
     {
+        origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
+        angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
+        radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         FfiRaycastHit2D ffiHit = default;
         byte result = NativeMethods.acacia_physics_2d_shapecast_circle(
             worldId,
@@ -252,8 +268,8 @@ public static class Physics2D
             angle,
             radius,
             ToVec2(direction),
-            NormalizeMaxDistance(maxDistance),
-            ToFfiQuery(query),
+            nativeMaxDistance,
+            nativeQuery,
             (nint)(&ffiHit));
         if (result != 0)
         {
@@ -286,6 +302,12 @@ public static class Physics2D
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery2D query = default)
     {
+        center = PhysicsGuards.RequireFinite(center, nameof(center));
+        angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
+        halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         FfiRaycastHit2D ffiHit = default;
         byte result = NativeMethods.acacia_physics_2d_shapecast_box(
             worldId,
@@ -293,8 +315,8 @@ public static class Physics2D
             angle,
             ToVec2(halfExtents),
             ToVec2(direction),
-            NormalizeMaxDistance(maxDistance),
-            ToFfiQuery(query),
+            nativeMaxDistance,
+            nativeQuery,
             (nint)(&ffiHit));
         if (result != 0)
         {
@@ -440,6 +462,8 @@ public static class Physics2D
         FfiPhysicsQuery2D query,
         int capacity)
     {
+        center = PhysicsGuards.RequireFinite(center, nameof(center));
+        radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
         if (capacity <= 0)
             return Array.Empty<Entity>();
 
@@ -469,6 +493,9 @@ public static class Physics2D
         FfiPhysicsQuery2D query,
         int capacity)
     {
+        center = PhysicsGuards.RequireFinite(center, nameof(center));
+        halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
+        angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
         if (capacity <= 0)
             return Array.Empty<Entity>();
 
@@ -498,6 +525,7 @@ public static class Physics2D
         FfiPhysicsQuery2D query,
         int capacity)
     {
+        point = PhysicsGuards.RequireFinite(point, nameof(point));
         if (capacity <= 0)
             return Array.Empty<Entity>();
 
@@ -548,17 +576,25 @@ public static class Physics2D
         return written;
     }
 
-    private static FfiPhysicsQuery2D ToFfiQuery(PhysicsQuery2D query) => new()
+    private static FfiPhysicsQuery2D ToFfiQuery(PhysicsQuery2D query)
     {
-        LayerMask = query.LayerMaskValue,
-        TriggerMode = (byte)query.Triggers,
-        HasIgnore = query.Ignore != null ? (byte)1 : (byte)0,
-        Reserved0 = 0,
-        Reserved1 = 0,
-        IgnoreEntity = query.Ignore?.Inner.Bits ?? 0,
-    };
+        QueryTriggerMode triggerMode = PhysicsGuards.RequireQueryTriggerMode2D(query.Triggers, nameof(query.Triggers));
+        return new FfiPhysicsQuery2D
+        {
+            LayerMask = query.LayerMaskValue,
+            TriggerMode = (byte)triggerMode,
+            HasIgnore = query.Ignore != null ? (byte)1 : (byte)0,
+            Reserved0 = 0,
+            Reserved1 = 0,
+            IgnoreEntity = query.Ignore?.Inner.Bits ?? 0,
+        };
+    }
 
-    private static Vec2 ToVec2(Vector2 value) => new() { X = value.X, Y = value.Y };
+    private static Vec2 ToVec2(Vector2 value)
+    {
+        value = PhysicsGuards.RequireFinite(value, nameof(value));
+        return new Vec2 { X = value.X, Y = value.Y };
+    }
 
     private static PhysicsHit2D ToPhysicsHit(FfiRaycastHit2D hit) =>
         new(
@@ -568,7 +604,7 @@ public static class Physics2D
             new EntityRef(new Entity { Bits = hit.Entity }));
 
     private static float NormalizeMaxDistance(float maxDistance) =>
-        float.IsPositiveInfinity(maxDistance) ? float.MaxValue : maxDistance;
+        PhysicsGuards.NormalizeMaxDistance(maxDistance, nameof(maxDistance));
 
     private static int ClampNativeCount(int count, int capacity) =>
         Math.Clamp(count, 0, capacity);

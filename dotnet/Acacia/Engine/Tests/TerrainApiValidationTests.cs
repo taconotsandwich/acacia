@@ -106,14 +106,51 @@ public class TerrainApiValidationTests
     }
 
     [Fact]
+    public void TerrainData_RejectsMissingHeightSentinelRange()
+    {
+        Assert.Throws<ArgumentException>(
+            () => TerrainData.LoadedFromHeader(
+                1,
+                1,
+                64f,
+                float.MinValue,
+                10f,
+                513,
+                513,
+                HeightmapFormat.R16Unorm));
+
+        var terrain = new TerrainComponent();
+        var data = new TerrainData
+        {
+            GridWidth = 1,
+            GridHeight = 1,
+            TileWorldSize = 64f,
+            MinHeight = float.MinValue,
+            MaxHeight = 10f,
+            HeightmapResolution = 513,
+            SplatmapResolution = 513,
+            HeightmapFormat = HeightmapFormat.R16Unorm,
+        };
+        Assert.Throws<ArgumentException>(() => terrain.TerrainData = data);
+    }
+
+    [Fact]
     public void TerrainQueriesRejectInvalidInputsBeforeFfi()
     {
         var terrain = new TerrainComponent();
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => terrain.SampleHeight(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => terrain.TrySampleHeight(new Vector3(float.NaN, 0f, 0f), out _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => terrain.TrySampleNormal(new Vector3(float.NaN, 0f, 0f), out _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => terrain.TrySampleSplat(new Vector3(float.NaN, 0f, 0f), out _));
         Assert.Throws<InvalidEntityException>(
             () => terrain.SampleHeight(Vector3.Zero));
+        Assert.Throws<InvalidEntityException>(
+            () => terrain.TrySampleHeight(Vector3.Zero, out _));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => terrain.Raycast(Vector3.Zero, Vector3.Zero, 1f, out _, out _));
         Assert.Throws<ArgumentOutOfRangeException>(

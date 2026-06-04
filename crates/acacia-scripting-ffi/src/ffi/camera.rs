@@ -77,10 +77,32 @@ fn render_type_to_ffi(render_type: acacia_render::CameraRenderType) -> FfiCamera
     }
 }
 
-fn render_type_from_ffi(render_type: FfiCameraRenderType) -> acacia_render::CameraRenderType {
+fn invalid_camera<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value <= 0.0 {
+        return invalid_camera(&format!("{name} must be finite and greater than zero"));
+    }
+    Ok(value)
+}
+
+fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+        return invalid_camera(&format!("{name} must be finite and in [0, 1]"));
+    }
+    Ok(value)
+}
+
+fn render_type_from_ffi(
+    render_type: FfiCameraRenderType,
+) -> Result<acacia_render::CameraRenderType, StatusCode> {
     match render_type {
-        FfiCameraRenderType::OVERLAY => acacia_render::CameraRenderType::Overlay,
-        _ => acacia_render::CameraRenderType::Base,
+        FfiCameraRenderType::BASE => Ok(acacia_render::CameraRenderType::Base),
+        FfiCameraRenderType::OVERLAY => Ok(acacia_render::CameraRenderType::Overlay),
+        _ => invalid_camera("invalid CameraRenderType"),
     }
 }
 
@@ -93,12 +115,25 @@ fn clear_mode_to_ffi(mode: acacia_render::CameraClearMode) -> FfiCameraClearMode
     }
 }
 
-fn clear_mode_from_ffi(mode: FfiCameraClearMode) -> acacia_render::CameraClearMode {
+fn clear_mode_from_ffi(
+    mode: FfiCameraClearMode,
+) -> Result<acacia_render::CameraClearMode, StatusCode> {
     match mode {
-        FfiCameraClearMode::SOLID_COLOR => acacia_render::CameraClearMode::SolidColor,
-        FfiCameraClearMode::DEPTH_ONLY => acacia_render::CameraClearMode::DepthOnly,
-        FfiCameraClearMode::DONT_CLEAR => acacia_render::CameraClearMode::DontClear,
-        _ => acacia_render::CameraClearMode::Skybox,
+        FfiCameraClearMode::SKYBOX => Ok(acacia_render::CameraClearMode::Skybox),
+        FfiCameraClearMode::SOLID_COLOR => Ok(acacia_render::CameraClearMode::SolidColor),
+        FfiCameraClearMode::DEPTH_ONLY => Ok(acacia_render::CameraClearMode::DepthOnly),
+        FfiCameraClearMode::DONT_CLEAR => Ok(acacia_render::CameraClearMode::DontClear),
+        _ => invalid_camera("invalid CameraClearMode"),
+    }
+}
+
+fn projection_type_from_ffi(
+    projection_type: FfiProjectionType,
+) -> Result<FfiProjectionType, StatusCode> {
+    match projection_type {
+        FfiProjectionType::PERSPECTIVE => Ok(FfiProjectionType::PERSPECTIVE),
+        FfiProjectionType::ORTHOGRAPHIC => Ok(FfiProjectionType::ORTHOGRAPHIC),
+        _ => invalid_camera("invalid ProjectionType"),
     }
 }
 
@@ -172,60 +207,76 @@ impl From<acacia_render::Camera3D> for FfiCamera3D {
     }
 }
 
-impl From<FfiCamera3D> for acacia_render::Camera3D {
-    fn from(ffi: FfiCamera3D) -> Self {
-        let aspect = if ffi.aspect.is_finite() && ffi.aspect > 1e-6 {
-            ffi.aspect
-        } else {
-            16.0 / 9.0
-        };
-        let projection = if ffi.projection_type == FfiProjectionType::ORTHOGRAPHIC {
-            let height = if ffi.orthographic_size.is_finite() && ffi.orthographic_size > 1e-6 {
-                ffi.orthographic_size
-            } else {
-                20.0
-            };
-            let width = height * aspect;
-            acacia_render::Projection::Orthographic {
-                left: -width * 0.5,
-                right: width * 0.5,
-                bottom: -height * 0.5,
-                top: height * 0.5,
-                near: ffi.near,
-                far: ffi.far,
-            }
-        } else {
-            let fov_y = if ffi.fov > 1e-6 { ffi.fov } else { DEFAULT_FOV };
-            acacia_render::Projection::Perspective {
-                fov_y,
-                aspect,
-                near: ffi.near,
-                far: ffi.far,
-            }
-        };
-        acacia_render::Camera3D {
-            projection,
-            priority: ffi.priority,
-            enabled: ffi.enabled != 0,
-            clear_mode: clear_mode_from_ffi(ffi.clear_mode),
-            render_type: render_type_from_ffi(ffi.render_type),
-            clear_color: [
-                ffi.clear_color_r,
-                ffi.clear_color_g,
-                ffi.clear_color_b,
-                ffi.clear_color_a,
-            ],
-            viewport: acacia_render::CameraViewport {
-                x: ffi.viewport_x,
-                y: ffi.viewport_y,
-                width: ffi.viewport_width,
-                height: ffi.viewport_height,
-            }
-            .sanitized(),
-            culling_mask: ffi.culling_mask,
-            target_texture: ffi.target_texture,
-        }
+pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render::Camera3D, StatusCode> {
+    let projection_type = projection_type_from_ffi(ffi.projection_type)?;
+    let clear_mode = clear_mode_from_ffi(ffi.clear_mode)?;
+    let render_type = render_type_from_ffi(ffi.render_type)?;
+
+    let aspect = require_positive(ffi.aspect, "camera aspect")?;
+    let near = require_positive(ffi.near, "camera near plane")?;
+    let far = require_positive(ffi.far, "camera far plane")?;
+    if far <= near {
+        return invalid_camera("camera far plane must be greater than near plane");
     }
+
+    let projection = if projection_type == FfiProjectionType::ORTHOGRAPHIC {
+        let height = require_positive(ffi.orthographic_size, "camera orthographic size")?;
+        let width = height * aspect;
+        acacia_render::Projection::Orthographic {
+            left: -width * 0.5,
+            right: width * 0.5,
+            bottom: -height * 0.5,
+            top: height * 0.5,
+            near,
+            far,
+        }
+    } else {
+        let fov_y = require_positive(ffi.fov, "camera field of view")?;
+        if fov_y >= std::f32::consts::PI {
+            return invalid_camera("camera field of view must be less than PI radians");
+        }
+        acacia_render::Projection::Perspective {
+            fov_y,
+            aspect,
+            near,
+            far,
+        }
+    };
+
+    let clear_color = [
+        require_unit(ffi.clear_color_r, "camera clear color red")?,
+        require_unit(ffi.clear_color_g, "camera clear color green")?,
+        require_unit(ffi.clear_color_b, "camera clear color blue")?,
+        require_unit(ffi.clear_color_a, "camera clear color alpha")?,
+    ];
+
+    let viewport_x = require_unit(ffi.viewport_x, "camera viewport x")?;
+    let viewport_y = require_unit(ffi.viewport_y, "camera viewport y")?;
+    let viewport_width = require_positive(ffi.viewport_width, "camera viewport width")?;
+    let viewport_height = require_positive(ffi.viewport_height, "camera viewport height")?;
+    if viewport_x + viewport_width > 1.0 {
+        return invalid_camera("camera viewport x plus width must be <= 1");
+    }
+    if viewport_y + viewport_height > 1.0 {
+        return invalid_camera("camera viewport y plus height must be <= 1");
+    }
+
+    Ok(acacia_render::Camera3D {
+        projection,
+        priority: ffi.priority,
+        enabled: ffi.enabled != 0,
+        clear_mode,
+        render_type,
+        clear_color,
+        viewport: acacia_render::CameraViewport {
+            x: viewport_x,
+            y: viewport_y,
+            width: viewport_width,
+            height: viewport_height,
+        },
+        culling_mask: ffi.culling_mask,
+        target_texture: ffi.target_texture,
+    })
 }
 
 /// Lower an `FfiCamera3D` into the core read-through overlay representation.
@@ -348,8 +399,13 @@ pub unsafe extern "C" fn acacia_camera3d_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_cam = unsafe { *data };
+    let cam = match camera_from_ffi(ffi_cam) {
+        Ok(cam) => cam,
+        Err(status) => return status,
+    };
+
     if acacia_scripting_core::script_commands::is_deferred() {
-        let ffi_cam = unsafe { *data };
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_camera(
             e,
@@ -370,8 +426,6 @@ pub unsafe extern "C" fn acacia_camera3d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi_cam = unsafe { *data };
-        let cam: acacia_render::Camera3D = ffi_cam.into();
         world.add_component(e, cam);
         StatusCode::Ok
     }) {
@@ -1019,6 +1073,65 @@ mod tests {
     }
 
     #[test]
+    fn camera_set_rejects_invalid_ffi_values() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut cam = FfiCamera3D::default();
+        cam.projection_type = FfiProjectionType(255);
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.clear_mode = FfiCameraClearMode(255);
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.render_type = FfiCameraRenderType(255);
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.aspect = 0.0;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.far = cam.near;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.clear_color_a = f32::NAN;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.viewport_x = 0.75;
+        cam.viewport_width = 0.5;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn camera_get_no_component() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -1364,7 +1477,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, acacia_render::Camera3D::from(perspective_camera(0.5, 1)));
+        world.add_component(e, camera_from_ffi(perspective_camera(0.5, 1)).unwrap());
 
         enter_deferred();
         begin_script_overlay();
@@ -1399,7 +1512,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, acacia_render::Camera3D::from(perspective_camera(0.7, 9)));
+        world.add_component(e, camera_from_ffi(perspective_camera(0.7, 9)).unwrap());
 
         enter_deferred();
         begin_script_overlay();
@@ -1427,7 +1540,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, acacia_render::Camera3D::from(perspective_camera(0.5, 1)));
+        world.add_component(e, camera_from_ffi(perspective_camera(0.5, 1)).unwrap());
 
         enter_deferred();
 
@@ -1463,7 +1576,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, acacia_render::Camera3D::from(perspective_camera(0.5, 1)));
+        world.add_component(e, camera_from_ffi(perspective_camera(0.5, 1)).unwrap());
 
         enter_deferred();
 

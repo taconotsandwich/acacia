@@ -16,6 +16,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.GravityScale = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -29,6 +30,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.LinearDamping = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -42,6 +44,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.AngularDamping = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -54,12 +57,22 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
+            float? checkedMassOverride = value is { } massOverride
+                ? PhysicsGuards.RequirePositive(massOverride, nameof(value))
+                : null;
             unsafe
             {
                 FfiRigidbody3D data;
                 NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
-                if (value == null) { data.HasMassOverride = 0; }
-                else { data.HasMassOverride = 1; data.MassOverride = value.Value; }
+                if (checkedMassOverride is { } mass)
+                {
+                    data.HasMassOverride = 1;
+                    data.MassOverride = mass;
+                }
+                else
+                {
+                    data.HasMassOverride = 0;
+                }
                 NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
             }
         }
@@ -97,6 +110,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
+            value = PhysicsGuards.RequireBodyType(value, nameof(value));
             unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
         }
     }
@@ -117,6 +131,7 @@ public sealed partial class Rigidbody3D : Component3D
     /// <summary>Apply a continuous force to the rigidbody.</summary>
     public void AddForce(System.Numerics.Vector3 force)
     {
+        force = PhysicsGuards.RequireFinite(force, nameof(force));
         unsafe
         {
             var _force = new Vec3 { X = force.X, Y = force.Y, Z = force.Z };
@@ -127,6 +142,7 @@ public sealed partial class Rigidbody3D : Component3D
     /// <summary>Apply an instant impulse to the rigidbody.</summary>
     public void AddImpulse(System.Numerics.Vector3 impulse)
     {
+        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
         unsafe
         {
             var _impulse = new Vec3 { X = impulse.X, Y = impulse.Y, Z = impulse.Z };
@@ -137,6 +153,7 @@ public sealed partial class Rigidbody3D : Component3D
     /// <summary>Apply a continuous torque to the rigidbody.</summary>
     public void AddTorque(System.Numerics.Vector3 torque)
     {
+        torque = PhysicsGuards.RequireFinite(torque, nameof(torque));
         unsafe
         {
             var _torque = new Vec3 { X = torque.X, Y = torque.Y, Z = torque.Z };
@@ -147,6 +164,7 @@ public sealed partial class Rigidbody3D : Component3D
     /// <summary>Apply an instant torque impulse to the rigidbody.</summary>
     public void AddTorqueImpulse(System.Numerics.Vector3 impulse)
     {
+        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
         unsafe
         {
             var _impulse = new Vec3 { X = impulse.X, Y = impulse.Y, Z = impulse.Z };
@@ -169,6 +187,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
             unsafe
             {
                 var _v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
@@ -192,6 +211,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
             unsafe
             {
                 var _v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
@@ -203,6 +223,7 @@ public sealed partial class Rigidbody3D : Component3D
     /// <summary>Move a kinematic rigidbody to a target position on the next physics step.</summary>
     public void MovePosition(System.Numerics.Vector3 target)
     {
+        target = PhysicsGuards.RequireFinite(target, nameof(target));
         unsafe
         {
             var _target = new Vec3 { X = target.X, Y = target.Y, Z = target.Z };
@@ -215,6 +236,7 @@ public sealed partial class Rigidbody3D : Component3D
     /// <summary>Rotate a kinematic rigidbody to a target rotation on the next physics step.</summary>
     public void MoveRotation(System.Numerics.Quaternion target)
     {
+        target = PhysicsGuards.RequireFinite(target, nameof(target));
         unsafe
         {
             var _target = new Quat { X = target.X, Y = target.Y, Z = target.Z, W = target.W };

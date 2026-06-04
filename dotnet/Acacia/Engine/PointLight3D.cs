@@ -22,35 +22,35 @@ public sealed class PointLight3D : Component3D
     public float ColorR
     {
         get { unsafe { return ReadData().ColorR; } }
-        set { unsafe { FfiLight data = ReadData(); data.ColorR = value; WriteData(data); } }
+        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.ColorR = value; WriteData(data); } }
     }
 
     /// <summary>Light color green channel (linear RGB, 0-1).</summary>
     public float ColorG
     {
         get { unsafe { return ReadData().ColorG; } }
-        set { unsafe { FfiLight data = ReadData(); data.ColorG = value; WriteData(data); } }
+        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.ColorG = value; WriteData(data); } }
     }
 
     /// <summary>Light color blue channel (linear RGB, 0-1).</summary>
     public float ColorB
     {
         get { unsafe { return ReadData().ColorB; } }
-        set { unsafe { FfiLight data = ReadData(); data.ColorB = value; WriteData(data); } }
+        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.ColorB = value; WriteData(data); } }
     }
 
     /// <summary>Luminous power in lumens.</summary>
     public float Intensity
     {
         get { unsafe { return ReadData().Intensity; } }
-        set { unsafe { FfiLight data = ReadData(); data.Intensity = value; WriteData(data); } }
+        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.Intensity = value; WriteData(data); } }
     }
 
     /// <summary>Attenuation cutoff distance.</summary>
     public float Range
     {
         get { unsafe { return ReadData().Range; } }
-        set { unsafe { FfiLight data = ReadData(); data.Range = value; WriteData(data); } }
+        set { value = RuntimeReferenceGuards.RequirePositive(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.Range = value; WriteData(data); } }
     }
 
     public override bool Enabled

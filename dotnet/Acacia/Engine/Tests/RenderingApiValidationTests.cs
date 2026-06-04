@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using Acacia.Engine.Lighting2D;
+
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -106,6 +108,35 @@ public class RenderingApiValidationTests
             () => camera.ClearMode = (CameraClearMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.RenderType = (CameraRenderType)255);
+    }
+
+    [Fact]
+    public void Light3D_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var directional = new DirectionalLight3D(TestEntity(11));
+        var point = new PointLight3D(TestEntity(12));
+        var spot = new SpotLight3D(TestEntity(13));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => directional.ColorR = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => directional.Intensity = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => point.Range = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spot.ColorB = 1.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spot.InnerAngle = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spot.OuterAngle = -0.01f);
+    }
+
+    [Fact]
+    public void Light2D_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var ambient = new AmbientLight2D(TestEntity(14));
+        var directional = new DirectionalLight2D(TestEntity(15));
+        var point = new PointLight2D(TestEntity(16));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ambient.ColorG = 2.0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ambient.Intensity = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => directional.DirectionX = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => point.Radius = -1.0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => point.Falloff = 0.0f);
     }
 
     [Fact]
