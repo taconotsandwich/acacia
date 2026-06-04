@@ -12,6 +12,18 @@ public sealed partial class Camera2D : Component2D
 {
     internal Camera2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
+    private unsafe FfiCamera2D ReadNativeCamera()
+    {
+        FfiCamera2D data;
+        ThrowIfFailed(NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data)), "failed to read Camera2D");
+        return data;
+    }
+
+    private unsafe void WriteNativeCamera(FfiCamera2D data)
+    {
+        ThrowIfFailed(NativeMethods.acacia_camera2d_set(Entity.Inner, (nint)(&data)), "failed to write Camera2D");
+    }
+
     /// <summary>Return the entity's native Camera2D wrapper, throwing if absent.</summary>
     public static Camera2D Of(EntityRef entity) =>
         ComponentRegistry.TryGet<Camera2D>(entity.Inner, out var camera)
@@ -28,8 +40,7 @@ public sealed partial class Camera2D : Component2D
         {
             unsafe
             {
-                FfiCamera2D data;
-                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
+                FfiCamera2D data = ReadNativeCamera();
                 return new Vector4(data.BackgroundColorR, data.BackgroundColorG, data.BackgroundColorB, data.BackgroundColorA);
             }
         }
@@ -37,13 +48,12 @@ public sealed partial class Camera2D : Component2D
         {
             unsafe
             {
-                FfiCamera2D data;
-                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
+                FfiCamera2D data = ReadNativeCamera();
                 data.BackgroundColorR = value.X;
                 data.BackgroundColorG = value.Y;
                 data.BackgroundColorB = value.Z;
                 data.BackgroundColorA = value.W;
-                NativeMethods.acacia_camera2d_set(Entity.Inner, (nint)(&data));
+                WriteNativeCamera(data);
             }
         }
     }
@@ -58,19 +68,16 @@ public sealed partial class Camera2D : Component2D
         {
             unsafe
             {
-                FfiCamera2D data;
-                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
-                return data.Zoom;
+                return ReadNativeCamera().Zoom;
             }
         }
         set
         {
             unsafe
             {
-                FfiCamera2D data;
-                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
+                FfiCamera2D data = ReadNativeCamera();
                 data.Zoom = value;
-                NativeMethods.acacia_camera2d_set(Entity.Inner, (nint)(&data));
+                WriteNativeCamera(data);
             }
         }
     }
@@ -82,19 +89,16 @@ public sealed partial class Camera2D : Component2D
         {
             unsafe
             {
-                FfiCamera2D data;
-                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
-                return data.Priority;
+                return ReadNativeCamera().Priority;
             }
         }
         set
         {
             unsafe
             {
-                FfiCamera2D data;
-                NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data));
+                FfiCamera2D data = ReadNativeCamera();
                 data.Priority = value;
-                NativeMethods.acacia_camera2d_set(Entity.Inner, (nint)(&data));
+                WriteNativeCamera(data);
             }
         }
     }

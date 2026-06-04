@@ -30,7 +30,7 @@ public sealed class ShadowCaster2D : Component2D
         {
             nuint count = NativeMethodsLight2D.acacia_shadow_caster2d_get(
                 Entity.Inner, IntPtr.Zero, 0);
-            if (count == nuint.MaxValue) return 0;
+            ThrowIfNativeError(count, "Native ShadowCaster2D vertex count read failed");
             return (int)count;
         }
     }
@@ -44,7 +44,14 @@ public sealed class ShadowCaster2D : Component2D
     /// </summary>
     public int GetVertices(Span<Vector2> destination)
     {
-        if (destination.IsEmpty) return 0;
+        if (destination.IsEmpty)
+        {
+            nuint count = NativeMethodsLight2D.acacia_shadow_caster2d_get(
+                Entity.Inner, IntPtr.Zero, 0);
+            ThrowIfNativeError(count, "Native ShadowCaster2D vertex read failed");
+            return 0;
+        }
+
         unsafe
         {
             fixed (Vector2* ptr = destination)
@@ -53,7 +60,8 @@ public sealed class ShadowCaster2D : Component2D
                     Entity.Inner,
                     (nint)ptr,
                     (nuint)destination.Length);
-                return written == nuint.MaxValue ? 0 : (int)written;
+                ThrowIfNativeError(written, "Native ShadowCaster2D vertex read failed");
+                return (int)written;
             }
         }
     }
@@ -68,10 +76,10 @@ public sealed class ShadowCaster2D : Component2D
         {
             fixed (Vector2* ptr = vertices)
             {
-                NativeMethodsLight2D.acacia_shadow_caster2d_set(
+                ThrowIfFailed(NativeMethodsLight2D.acacia_shadow_caster2d_set(
                     Entity.Inner,
                     vertices.IsEmpty ? IntPtr.Zero : (nint)ptr,
-                    (nuint)vertices.Length);
+                    (nuint)vertices.Length));
             }
         }
     }
@@ -79,6 +87,18 @@ public sealed class ShadowCaster2D : Component2D
     /// <summary>Empty the polygon. Shadow casting is disabled until new vertices are set.</summary>
     public void Clear()
     {
-        NativeMethodsLight2D.acacia_shadow_caster2d_clear(Entity.Inner);
+        ThrowIfFailed(NativeMethodsLight2D.acacia_shadow_caster2d_clear(Entity.Inner));
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Native ShadowCaster2D call failed", status));
+    }
+
+    private static void ThrowIfNativeError(nuint value, string message)
+    {
+        if (value == nuint.MaxValue)
+            throw new InvalidOperationException(NativeErrors.Describe(message));
     }
 }

@@ -77,13 +77,13 @@ public sealed partial class Camera3D : Component3D
     private unsafe FfiCamera3D ReadNativeCamera()
     {
         var data = DefaultCameraData;
-        NativeMethods.acacia_camera3d_get(Entity.Inner, (nint)(&data));
+        ThrowIfFailed(NativeMethods.acacia_camera3d_get(Entity.Inner, (nint)(&data)), "failed to read Camera3D");
         return data;
     }
 
     private unsafe void WriteNativeCamera(FfiCamera3D data)
     {
-        NativeMethods.acacia_camera3d_set(Entity.Inner, (nint)(&data));
+        ThrowIfFailed(NativeMethods.acacia_camera3d_set(Entity.Inner, (nint)(&data)), "failed to write Camera3D");
     }
 
     public float Fov
@@ -285,7 +285,9 @@ public sealed partial class Camera3D : Component3D
     public uint CullingMask
     {
         get => NativeMethods.acacia_camera3d_get_culling_mask(Entity.Inner);
-        set => NativeMethods.acacia_camera3d_set_culling_mask(Entity.Inner, value);
+        set => ThrowIfFailed(
+            NativeMethods.acacia_camera3d_set_culling_mask(Entity.Inner, value),
+            "failed to set Camera3D culling mask");
     }
 
     /// <summary>RenderTexture target for this camera. Null renders to the frame target.</summary>
@@ -321,7 +323,7 @@ public sealed partial class Camera3D : Component3D
             unsafe
             {
                 Entity _v;
-                NativeMethods.acacia_camera3d_get_main((nint)(&_v));
+                ThrowIfFailed(NativeMethods.acacia_camera3d_get_main((nint)(&_v)), "failed to get main Camera3D");
                 return new EntityRef(_v);
             }
         }
@@ -334,7 +336,9 @@ public sealed partial class Camera3D : Component3D
         {
             var _worldPoint = new Vec3 { X = worldPoint.X, Y = worldPoint.Y, Z = worldPoint.Z };
             Vec3 _result;
-            NativeMethods.acacia_camera3d_world_to_screen(Entity.Inner, (nint)(&_worldPoint), viewportWidth, viewportHeight, (nint)(&_result));
+            ThrowIfFailed(
+                NativeMethods.acacia_camera3d_world_to_screen(Entity.Inner, (nint)(&_worldPoint), viewportWidth, viewportHeight, (nint)(&_result)),
+                "failed to project Camera3D world point");
             return new System.Numerics.Vector3(_result.X, _result.Y, _result.Z);
         }
     }
@@ -346,8 +350,16 @@ public sealed partial class Camera3D : Component3D
         {
             var _screenPoint = new Vec3 { X = screenPoint.X, Y = screenPoint.Y, Z = screenPoint.Z };
             Vec3 _result;
-            NativeMethods.acacia_camera3d_screen_to_world(Entity.Inner, (nint)(&_screenPoint), viewportWidth, viewportHeight, (nint)(&_result));
+            ThrowIfFailed(
+                NativeMethods.acacia_camera3d_screen_to_world(Entity.Inner, (nint)(&_screenPoint), viewportWidth, viewportHeight, (nint)(&_result)),
+                "failed to unproject Camera3D screen point");
             return new System.Numerics.Vector3(_result.X, _result.Y, _result.Z);
         }
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

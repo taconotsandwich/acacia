@@ -1,16 +1,13 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// A 2D particle emitter (the <c>acacia-vfx</c> <c>ParticleEmitter2D</c> component).
+/// A 2D particle emitter marker for the <c>acacia-vfx</c> <c>ParticleEmitter2D</c> component.
 /// </summary>
 /// <remarks>
-/// TODO(particles): this is a placeholder. The 2D emitter needs its own FFI
-/// surface (<c>acacia_particle_emitter_2d_*</c>) and a managed-component kind
-/// entry before it can be queried via <c>Entity.Get&lt;ParticleSystem2D&gt;()</c>
-/// or carry data. The full 2D API (spec section 13) mirrors
+/// The 2D emitter is queryable as a native component, but does not yet expose a
+/// dedicated FFI data surface (<c>acacia_particle_emitter_2d_*</c>). The full 2D API mirrors
 /// <see cref="ParticleSystem3D"/> with <c>Vector2</c> positions/velocities plus
-/// <c>SortLayer</c>/<c>SortOrder</c>. It is intentionally not wired in this
-/// commit, which exposes only the 3D <see cref="ParticleSystem3D"/>.
+/// <c>SortLayer</c>/<c>SortOrder</c>.
 /// </remarks>
 public sealed partial class ParticleSystem2D : Component2D
 {

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -28,6 +29,12 @@ public class ComponentDiscoveryTests
         public int PublicField = 42;
         [SerializeField] private int _serializedPrivate = 99;
         private int _plainPrivate = 0;
+    }
+
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    internal class HiddenEditorComponent : Component
+    {
+        public float PublicField = 1f;
     }
 #pragma warning restore CS0414
 
@@ -121,6 +128,13 @@ public class ComponentDiscoveryTests
         var info = FindType(nameof(InspectorTestComponent));
         Assert.NotNull(info);
         Assert.False(HasField(info, nameof(InspectorTestComponent.PropertyField)));
+    }
+
+    [Fact]
+    public void Discovery_Excludes_EditorBrowsableNever_Component()
+    {
+        Assert.Null(FindType(nameof(HiddenEditorComponent)));
+        Assert.Null(FindType(nameof(ParticleSystemRenderer3D)));
     }
 
     [Fact]

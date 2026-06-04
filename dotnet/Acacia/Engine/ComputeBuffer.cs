@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
@@ -44,13 +43,20 @@ public sealed class ComputeBuffer : IDisposable
             var status = NativeMethods.acacia_compute_buffer_create(
                 count, stride, (int)type, (nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException($"Failed to create ComputeBuffer: {status}");
+                throw new InvalidOperationException(NativeErrors.Describe("failed to create ComputeBuffer", status));
         }
         _handle = handle;
     }
 
     /// <summary>The native handle (for internal use).</summary>
-    internal ulong Handle => _handle;
+    internal ulong Handle
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _handle;
+        }
+    }
 
     /// <summary>Number of elements in the buffer.</summary>
     public int Count
@@ -59,7 +65,12 @@ public sealed class ComputeBuffer : IDisposable
         {
             ThrowIfDisposed();
             int count;
-            unsafe { NativeMethods.acacia_compute_buffer_get_count(_handle, (nint)(&count)); }
+            unsafe
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_buffer_get_count(_handle, (nint)(&count)),
+                    "failed to read ComputeBuffer count");
+            }
             return count;
         }
     }
@@ -71,7 +82,12 @@ public sealed class ComputeBuffer : IDisposable
         {
             ThrowIfDisposed();
             int stride;
-            unsafe { NativeMethods.acacia_compute_buffer_get_stride(_handle, (nint)(&stride)); }
+            unsafe
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_buffer_get_stride(_handle, (nint)(&stride)),
+                    "failed to read ComputeBuffer stride");
+            }
             return stride;
         }
     }
@@ -92,7 +108,7 @@ public sealed class ComputeBuffer : IDisposable
                 var status = NativeMethods.acacia_compute_buffer_set_data(
                     _handle, (nint)ptr, byteLen);
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException($"SetData failed: {status}");
+                    throw new InvalidOperationException(NativeErrors.Describe("failed to upload ComputeBuffer data", status));
             }
         }
     }
@@ -111,7 +127,7 @@ public sealed class ComputeBuffer : IDisposable
                 var status = NativeMethods.acacia_compute_buffer_get_data(
                     _handle, (nint)ptr, byteLen);
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException($"GetData failed: {status}");
+                    throw new InvalidOperationException(NativeErrors.Describe("failed to download ComputeBuffer data", status));
             }
         }
     }
@@ -140,5 +156,11 @@ public sealed class ComputeBuffer : IDisposable
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(ComputeBuffer));
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
@@ -20,7 +19,7 @@ public static class AsyncGPUReadback
             var status = NativeMethods.acacia_readback_request_buffer(
                 src.Handle, (nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException($"Failed to request readback: {status}");
+                throw new InvalidOperationException(NativeErrors.Describe("failed to request GPU readback", status));
         }
         return new GpuReadbackRequest(handle);
     }
@@ -45,12 +44,7 @@ public sealed class GpuReadbackRequest : IDisposable
         get
         {
             if (_released) return false;
-            byte status;
-            unsafe
-            {
-                NativeMethods.acacia_readback_poll(_handle, (nint)(&status));
-            }
-            return status == 1; // ReadbackStatus::Done
+            return PollStatus() == 1; // ReadbackStatus::Done
         }
     }
 
@@ -60,12 +54,7 @@ public sealed class GpuReadbackRequest : IDisposable
         get
         {
             if (_released) return false;
-            byte status;
-            unsafe
-            {
-                NativeMethods.acacia_readback_poll(_handle, (nint)(&status));
-            }
-            return status == 2; // ReadbackStatus::Error
+            return PollStatus() == 2; // ReadbackStatus::Error
         }
     }
 
@@ -99,7 +88,9 @@ public sealed class GpuReadbackRequest : IDisposable
             int byteLen = dest.Length * sizeof(T);
             fixed (T* ptr = dest)
             {
-                NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, byteLen);
+                ThrowIfFailed(
+                    NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, byteLen),
+                    "failed to read GPU readback data");
             }
         }
     }
@@ -123,5 +114,20 @@ public sealed class GpuReadbackRequest : IDisposable
     ~GpuReadbackRequest()
     {
         Release();
+    }
+
+    private unsafe byte PollStatus()
+    {
+        byte status;
+        ThrowIfFailed(
+            NativeMethods.acacia_readback_poll(_handle, (nint)(&status)),
+            "failed to poll GPU readback");
+        return status;
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

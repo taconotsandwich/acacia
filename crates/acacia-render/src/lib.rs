@@ -78,9 +78,9 @@ pub use lod::{
 pub use mesh_filter_serde::register_mesh_filter_descriptor;
 pub use mesh_renderer_serde::register_mesh_renderer_descriptor;
 pub use node_descriptors::{
-    register_billboard_renderer_descriptor, register_directional_light_descriptor,
-    register_point_light_descriptor, register_skinned_mesh_renderer_descriptor,
-    register_spot_light_descriptor,
+    register_billboard_renderer_descriptor, register_decal_descriptor,
+    register_directional_light_descriptor, register_point_light_descriptor,
+    register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::RenderPipeline;

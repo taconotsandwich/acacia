@@ -14,48 +14,54 @@ public sealed class TrailRenderer3D : Renderer3D
     /// <summary>Duration in seconds that each trail point persists. Default 5.0.</summary>
     public float Time
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_time(Entity.Inner, value);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_time(Entity.Inner, value));
     }
 
     /// <summary>Minimum world-space distance before a new point is recorded. Default 0.1.</summary>
     public float MinVertexDistance
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_min_vertex_distance(Entity.Inner, value);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_min_vertex_distance(Entity.Inner, value));
     }
 
     /// <summary>Width at the newest end of the trail. Default 1.0.</summary>
     public float StartWidth
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_start_width(Entity.Inner, value);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_start_width(Entity.Inner, value));
     }
 
     /// <summary>Width at the oldest (fading) end of the trail. Default 1.0.</summary>
     public float EndWidth
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_end_width(Entity.Inner, value);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_end_width(Entity.Inner, value));
     }
 
     /// <summary>Set the RGBA color at the newest end of the trail.</summary>
     public Color StartColor
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A));
     }
 
     /// <summary>Set the RGBA color at the oldest end of the trail.</summary>
     public Color EndColor
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A));
     }
 
     /// <summary>If true, destroy the entity when the trail fully fades and emission stops. Default false.</summary>
     public bool Autodestruct
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_autodestruct(Entity.Inner, value ? (byte)1 : (byte)0);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_autodestruct(Entity.Inner, value ? (byte)1 : (byte)0));
     }
 
     /// <summary>Whether new trail points are recorded. Default true.</summary>
     public bool Emitting
     {
-        set => NativeMethods.acacia_trail_renderer3d_set_emitting(Entity.Inner, value ? (byte)1 : (byte)0);
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_emitting(Entity.Inner, value ? (byte)1 : (byte)0));
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Native TrailRenderer3D call failed", status));
     }
 }

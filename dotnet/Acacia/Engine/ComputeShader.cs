@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Acacia.Engine;
@@ -28,7 +27,7 @@ public sealed class ComputeShader : IDisposable
                 var status = NativeMethods.acacia_compute_shader_load(
                     (nint)ptr, bytes.Length, (nint)(&handle));
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException($"Failed to load ComputeShader: {status}");
+                    throw new InvalidOperationException(NativeErrors.Describe("failed to load ComputeShader", status));
             }
         }
         return new ComputeShader(handle);
@@ -40,7 +39,14 @@ public sealed class ComputeShader : IDisposable
     }
 
     /// <summary>The native handle (for internal use).</summary>
-    internal ulong Handle => _handle;
+    internal ulong Handle
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _handle;
+        }
+    }
 
     /// <summary>
     /// Find a kernel index by entry point name.
@@ -73,8 +79,9 @@ public sealed class ComputeShader : IDisposable
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_float(
-                    _handle, (nint)ptr, bytes.Length, value);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_float(_handle, (nint)ptr, bytes.Length, value),
+                    "failed to set compute shader float parameter");
             }
         }
     }
@@ -88,8 +95,9 @@ public sealed class ComputeShader : IDisposable
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_int(
-                    _handle, (nint)ptr, bytes.Length, value);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_int(_handle, (nint)ptr, bytes.Length, value),
+                    "failed to set compute shader int parameter");
             }
         }
     }
@@ -103,8 +111,10 @@ public sealed class ComputeShader : IDisposable
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_vector(
-                    _handle, (nint)ptr, bytes.Length, value.X, value.Y, value.Z, value.W);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_vector(
+                        _handle, (nint)ptr, bytes.Length, value.X, value.Y, value.Z, value.W),
+                    "failed to set compute shader vector parameter");
             }
         }
     }
@@ -118,8 +128,10 @@ public sealed class ComputeShader : IDisposable
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_buffer(
-                    _handle, (nint)ptr, bytes.Length, buffer.Handle);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_buffer(
+                        _handle, (nint)ptr, bytes.Length, buffer.Handle),
+                    "failed to bind compute shader buffer");
             }
         }
     }
@@ -133,8 +145,10 @@ public sealed class ComputeShader : IDisposable
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_texture(
-                    _handle, (nint)ptr, bytes.Length, texture.Handle);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_texture(
+                        _handle, (nint)ptr, bytes.Length, texture.Handle),
+                    "failed to bind compute shader texture");
             }
         }
     }
@@ -149,8 +163,10 @@ public sealed class ComputeShader : IDisposable
     public void Dispatch(int kernelIndex, int threadGroupsX, int threadGroupsY, int threadGroupsZ)
     {
         ThrowIfDisposed();
-        NativeMethods.acacia_compute_shader_dispatch(
-            _handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ);
+        ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_dispatch(
+                _handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ),
+            "failed to dispatch compute shader");
     }
 
     /// <summary>Release the compute shader resources.</summary>
@@ -177,5 +193,11 @@ public sealed class ComputeShader : IDisposable
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(ComputeShader));
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

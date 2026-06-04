@@ -3101,6 +3101,8 @@ namespace Acacia.SourceGenerator
                     return "acacia.render.SkinnedMeshRenderer3D";
                 case "BillboardRenderer3D":
                     return "acacia.render.BillboardRenderer3D";
+                case "Decal3D":
+                    return "acacia.render.Decal3D";
                 case "ParticleSystem3D":
                 case "ParticleEmitter":
                     return "acacia.vfx.ParticleEmitter";
