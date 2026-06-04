@@ -1091,6 +1091,8 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         return Ok(output_dir);
     };
 
+    refresh_project_directory_build_props(&ctx.project_dir)?;
+
     if !ctx.profile.uses_nativeaot() {
         build_coreclr_project(
             &csproj,
@@ -1193,6 +1195,55 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     }
 
     Ok(output_dir)
+}
+
+fn refresh_project_directory_build_props(project_dir: &Path) -> Result<(), CliError> {
+    let paths = match crate::new_project::resolve_engine_paths() {
+        Some(paths) => paths,
+        None => {
+            ensure_engine_dll_for_scripts()?;
+            crate::new_project::resolve_engine_paths().ok_or_else(|| {
+                CliError::Other(
+                    "Acacia.Engine.dll not found; build dotnet/Acacia/Engine or set ACACIA_ENGINE_DIR"
+                        .to_string(),
+                )
+            })?
+        }
+    };
+    acacia_project::scaffold::generate_directory_build_props(project_dir, &paths)
+        .map_err(|err| CliError::Other(err.to_string()))
+}
+
+fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {
+    let csproj = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    if !csproj.exists() {
+        return Ok(());
+    }
+    let output = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(&csproj)
+        .arg("-c")
+        .arg("Debug")
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .output()
+        .map_err(|err| {
+            CliError::Other(format!(
+                "failed to invoke `dotnet build` for Acacia.Engine: {err}"
+            ))
+        })?;
+    if !output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(CliError::Other(format!(
+            "Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            stdout,
+            stderr,
+        )));
+    }
+    Ok(())
 }
 
 fn build_coreclr_project(
