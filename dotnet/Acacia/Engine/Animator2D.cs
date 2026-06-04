@@ -31,6 +31,8 @@ public sealed class Animator2D : Component2D
     /// </remarks>
     public unsafe void Play(AssetRef<AnimationClip2D> clip)
     {
+        if (clip.IsEmpty)
+            throw new ArgumentException("Animation clip reference must not be empty.", nameof(clip));
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, idBytes);
         StatusCode status = NativeMethods.acacia_animator2d_play(
@@ -52,8 +54,13 @@ public sealed class Animator2D : Component2D
     /// </summary>
     public float Speed
     {
-        set => ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(
-            Entity.Inner, value));
+        set
+        {
+            if (!float.IsFinite(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Speed must be finite.");
+            ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(
+                Entity.Inner, value));
+        }
     }
 
     /// <summary>
