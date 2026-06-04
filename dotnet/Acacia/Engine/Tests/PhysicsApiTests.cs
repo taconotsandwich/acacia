@@ -7,9 +7,9 @@ namespace Acacia.Engine.Tests;
 public class PhysicsApiTests
 {
     [Fact]
-    public void PhysicsQuery_Defaults_To_All_Layers_And_Global_Trigger_Mode()
+    public void PhysicsQuery3D_Defaults_To_All_Layers_And_Global_Trigger_Mode()
     {
-        var query = default(PhysicsQuery);
+        var query = default(PhysicsQuery3D);
 
         Assert.Null(query.Layers);
         Assert.Equal(uint.MaxValue, query.LayerMaskValue);
@@ -19,9 +19,9 @@ public class PhysicsApiTests
     }
 
     [Fact]
-    public void PhysicsQuery_Uses_Explicit_Layer_Mask_Value()
+    public void PhysicsQuery3D_Uses_Explicit_Layer_Mask_Value()
     {
-        var query = new PhysicsQuery(
+        var query = new PhysicsQuery3D(
             (LayerMask)0x0000_0004u,
             QueryTriggerMode.Only,
             HitBackfaces: true);
@@ -32,68 +32,75 @@ public class PhysicsApiTests
     }
 
     [Fact]
-    public void Physics_Raycast_Overloads_Expose_PhysicsQuery()
+    public void Physics3D_Raycast_Overloads_Expose_PhysicsQuery3D()
     {
         AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
             typeof(bool),
             typeof(Vector3),
             typeof(Vector3),
-            typeof(PhysicsHit).MakeByRefType(),
+            typeof(PhysicsHit3D).MakeByRefType(),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
 
         AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
             typeof(bool),
             typeof(Ray),
-            typeof(PhysicsHit).MakeByRefType(),
+            typeof(PhysicsHit3D).MakeByRefType(),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
 
         AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
             typeof(int),
             typeof(Vector3),
             typeof(Vector3),
-            typeof(Span<PhysicsHit>),
+            typeof(Span<PhysicsHit3D>),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
 
         AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
             typeof(int),
             typeof(Ray),
-            typeof(Span<PhysicsHit>),
+            typeof(Span<PhysicsHit3D>),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
     }
 
     [Fact]
-    public void Physics_Overlap_And_Check_Overloads_Expose_PhysicsQuery()
+    public void Physics3D_Overlap_And_Check_Overloads_Expose_PhysicsQuery3D()
     {
         AssertPublicStaticMethod(
-            nameof(Physics.OverlapSphere),
-            typeof(PhysicsOverlap[]),
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapSphere),
+            typeof(PhysicsOverlap3D[]),
             typeof(Vector3),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
 
         AssertPublicStaticMethod(
-            nameof(Physics.OverlapBox),
-            typeof(PhysicsOverlap[]),
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapBox),
+            typeof(PhysicsOverlap3D[]),
             typeof(Vector3),
             typeof(Vector3),
             typeof(Quaternion),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
 
         AssertPublicStaticMethod(
-            nameof(Physics.CheckCapsule),
+            typeof(Physics3D),
+            nameof(Physics3D.CheckCapsule),
             typeof(bool),
             typeof(Vector3),
             typeof(Vector3),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
     }
 
     [Fact]
@@ -110,9 +117,9 @@ public class PhysicsApiTests
         Assert.Equal(typeof(EventStream<TestEvent>), closed.ReturnType);
     }
 
-    private static void AssertPublicStaticMethod(string name, Type returnType, params Type[] parameterTypes)
+    private static void AssertPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
     {
-        var method = typeof(Physics)
+        var method = hostType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .SingleOrDefault(candidate =>
                 candidate.Name == name
@@ -123,4 +130,5 @@ public class PhysicsApiTests
 
         Assert.NotNull(method);
     }
+
 }

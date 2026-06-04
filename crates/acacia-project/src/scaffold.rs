@@ -220,7 +220,7 @@ base_color = [1.0, 1.0, 1.0, 1.0]
 alpha_mode = "opaque"
 "#;
 
-const DEFAULT_PHYSICS: &str = r#"type = "PhysicsSettings"
+const DEFAULT_PHYSICS: &str = r#"type = "Physics3DSettings"
 gravity = [0.0, -9.81, 0.0]
 fixed_timestep = 0.016666
 velocity_iterations = 4
@@ -1255,7 +1255,7 @@ mod tests {
         let physics =
             std::fs::read_to_string(project_path.join("ProjectSettings/physics.acaciadata"))
                 .unwrap();
-        assert!(physics.starts_with("type = \"PhysicsSettings\""));
+        assert!(physics.starts_with("type = \"Physics3DSettings\""));
 
         let layers =
             std::fs::read_to_string(project_path.join("ProjectSettings/layers.acaciadata"))

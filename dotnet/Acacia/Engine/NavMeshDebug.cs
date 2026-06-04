@@ -72,7 +72,7 @@ public readonly struct NavMeshStats
 
 /// <summary>
 /// Engine-side debug controls for the navigation overlay. Mirrors
-/// <c>Acacia.Engine.Physics.DebugDraw</c>. The editor framework is still
+/// <c>Acacia.Engine.Physics3D.DebugDraw</c>. The editor framework is still
 /// in flux -- this class lets the future editor wire the overlay through
 /// the same FFI surface that gameplay code uses.
 /// </summary>

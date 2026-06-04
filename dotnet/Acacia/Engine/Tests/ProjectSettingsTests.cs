@@ -8,7 +8,7 @@ public class ProjectSettingsTests
     public void Get_ReturnsDefaults_WhenNotLoaded()
     {
         DataBridge.ClearCache();
-        var physics = ProjectSettings.Get<PhysicsSettings>();
+        var physics = ProjectSettings.Get<Physics3DSettings>();
         Assert.Equal(AssetId.FromStableName("settings://physics"), physics.Id);
         Assert.Equal(0.016666f, physics.fixed_timestep, 5);
         Assert.Equal(4, physics.velocity_iterations);
@@ -37,9 +37,9 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void PhysicsSettings_DefaultValues()
+    public void Physics3DSettings_DefaultValues()
     {
-        var s = new PhysicsSettings();
+        var s = new Physics3DSettings();
         Assert.Equal(new System.Numerics.Vector3(0f, -9.81f, 0f), s.gravity);
         Assert.Equal(0.016666f, s.fixed_timestep, 5);
         Assert.Equal(4, s.velocity_iterations);
