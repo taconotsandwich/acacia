@@ -251,6 +251,28 @@ public class EventTests
     }
 
     [Fact]
+    public void ParticleDeathEvents_Dispatch_From_Native_Buffer()
+    {
+        ParticleEventDispatcher.DispatchNativeDeaths(stackalloc FfiParticleDeathEvent[]
+        {
+            new()
+            {
+                Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
+                Velocity = new Vec3 { X = 4f, Y = 5f, Z = 6f },
+                Lifetime = 0.25f,
+            },
+        });
+
+        Swap();
+
+        var events = Read<ParticleDeathEvent>();
+        Assert.Equal(1, events.Count);
+        Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
+        Assert.Equal(new System.Numerics.Vector3(4f, 5f, 6f), events[0].Velocity);
+        Assert.Equal(0.25f, events[0].Lifetime);
+    }
+
+    [Fact]
     public void Read_Stream_Is_Foreachable()
     {
         Send(new TestEvent { Value = 1 });

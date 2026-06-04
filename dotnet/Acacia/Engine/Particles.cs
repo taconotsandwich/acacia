@@ -56,10 +56,6 @@ public sealed class ParticleEffect : Asset
 }
 
 /// <summary>Emitted when a particle reaches the end of its lifetime and is removed.</summary>
-/// <remarks>
-/// Event delivery to managed scripts is not wired in this build; the type is
-/// defined to match the particle spec section 13 surface.
-/// </remarks>
 public readonly struct ParticleDeathEvent
 {
     /// <summary>World-space position of the particle at death.</summary>

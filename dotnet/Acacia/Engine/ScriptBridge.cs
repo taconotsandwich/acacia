@@ -303,6 +303,7 @@ public static class ScriptBridge
     public static void InvokeSwapEvents()
     {
         UI.DispatchEventsToEventBus();
+        ParticleEventDispatcher.DrainAndDispatch();
         Events.Swap();
         InputCallbackDispatcher.DrainAndDispatch();
         SchemeChangedDispatcher.DrainAndDispatch();
