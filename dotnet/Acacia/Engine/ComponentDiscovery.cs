@@ -82,29 +82,25 @@ public static class ComponentDiscovery
             try { types = assembly.GetTypes(); }
             catch { continue; }
 
-                foreach (var type in types)
-                {
-                    if (type.IsAbstract || type.IsGenericType)
-                        continue;
-                    if (IsHiddenFromEditorDiscovery(type))
-                        continue;
-                    if (!componentType.IsAssignableFrom(type) || type == componentType)
-                        continue;
-                    if (generatedTypeKeys.Contains(TypeKey(type.Namespace ?? "", type.Name)))
+            foreach (var type in types)
+            {
+                if (type.IsAbstract || type.IsGenericType)
+                    continue;
+                if (!componentType.IsAssignableFrom(type) || type == componentType)
+                    continue;
+                if (generatedTypeKeys.Contains(TypeKey(type.Namespace ?? "", type.Name)))
                     continue;
 
                 var info = BuildTypeInfo(type);
                 result.Add(info);
             }
 
-                foreach (var type in types)
-                {
-                    if (type.IsAbstract || type.IsGenericType)
-                        continue;
-                    if (IsHiddenFromEditorDiscovery(type))
-                        continue;
-                    if (!dataType.IsAssignableFrom(type) || type == dataType)
-                        continue;
+            foreach (var type in types)
+            {
+                if (type.IsAbstract || type.IsGenericType)
+                    continue;
+                if (!dataType.IsAssignableFrom(type) || type == dataType)
+                    continue;
                 // Guard: skip if also a Component subclass (shouldn't happen)
                 if (componentType.IsAssignableFrom(type))
                     continue;
@@ -115,13 +111,6 @@ public static class ComponentDiscovery
         }
 
         return result;
-    }
-
-    private static bool IsHiddenFromEditorDiscovery(Type type)
-    {
-        return type.GetCustomAttributes(typeof(EditorBrowsableAttribute), false)
-            .OfType<EditorBrowsableAttribute>()
-            .Any(attribute => attribute.State == EditorBrowsableState.Never);
     }
 
     internal static string DiscoverDescriptorManifestJson()

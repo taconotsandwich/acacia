@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -31,11 +30,6 @@ public class ComponentDiscoveryTests
         private int _plainPrivate = 0;
     }
 
-    [EditorBrowsable(EditorBrowsableState.Never)]
-    internal class HiddenEditorComponent : Component
-    {
-        public float PublicField = 1f;
-    }
 #pragma warning restore CS0414
 
     private static ComponentTypeInfo? FindType(string name)
@@ -131,10 +125,9 @@ public class ComponentDiscoveryTests
     }
 
     [Fact]
-    public void Discovery_Excludes_EditorBrowsableNever_Component()
+    public void Discovery_Includes_ParticleSystemRenderer3D()
     {
-        Assert.Null(FindType(nameof(HiddenEditorComponent)));
-        Assert.Null(FindType(nameof(ParticleSystemRenderer3D)));
+        Assert.NotNull(FindType(nameof(ParticleSystemRenderer3D)));
     }
 
     [Fact]
