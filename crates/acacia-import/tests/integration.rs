@@ -263,6 +263,49 @@ fn import_all_creates_registry_and_manifest() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
+#[test]
+fn copy_importer_imports_font_and_cursor_binary_assets() {
+    let asset_dir = make_temp_dir("assets");
+    let cache_dir = make_temp_dir("cache");
+
+    let files = [
+        ("empty.cur", b"cursor-bytes".as_slice()),
+        ("font.eot", b"eot-bytes".as_slice()),
+        ("font.otf", b"otf-bytes".as_slice()),
+        ("font.svg", b"<svg></svg>".as_slice()),
+        ("font.ttf", b"ttf-bytes".as_slice()),
+        ("font.woff", b"woff-bytes".as_slice()),
+        ("font.woff2", b"woff2-bytes".as_slice()),
+    ];
+
+    for (name, bytes) in files {
+        fs::write(asset_dir.join(name), bytes).expect("write binary source");
+    }
+
+    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    pipeline.register_importer(CopyImporter);
+
+    let imported = pipeline.import_all().expect("import font/cursor assets");
+    assert_eq!(imported.len(), files.len());
+
+    for (name, bytes) in files {
+        let entry = pipeline
+            .registry()
+            .lookup_by_path(name)
+            .unwrap_or_else(|| panic!("registry entry for {name}"));
+        assert_eq!(entry.type_name.as_deref(), Some("BinaryAsset"));
+
+        let cache_file = cache_dir.join("desktop").join(format!("{}.bin", entry.id));
+        assert_eq!(
+            fs::read(cache_file).unwrap_or_else(|_| panic!("read cache file for {name}")),
+            bytes
+        );
+    }
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
 /// Test 1: Re-importing the same content produces the same source hash (content-addressed
 /// identity). Because AssetIds are assigned by registry path on first import, a second
 /// import of an unchanged file must produce the same manifest source_hash.

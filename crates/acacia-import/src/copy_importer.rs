@@ -15,6 +15,15 @@ impl Importer for CopyImporter {
             "json",
             "toml",
             "yaml",
+            // Packaged web/native UI support files. They are copied verbatim
+            // and typed as BinaryAsset until a runtime loader claims them.
+            "cur",
+            "eot",
+            "otf",
+            "svg",
+            "ttf",
+            "woff",
+            "woff2",
             // Material assets and project settings all use the
             // `.acaciadata` TOML envelope with a `type = "..."` header.
             // See acacia_asset::acaciadata for the format.
