@@ -5,6 +5,13 @@ namespace Acacia.Engine;
 
 internal static class NavigationGuards
 {
+    internal static bool ReadBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException(NativeErrors.Describe($"{name} returned invalid boolean byte {value}."));
+        return value != 0;
+    }
+
     internal static void RequireFinite(Vector3 value, string name)
     {
         if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))

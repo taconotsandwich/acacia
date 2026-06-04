@@ -61,7 +61,7 @@ public static class Options
 
     public static void Reset<T>(string fieldName) where T : class, new()
     {
-        ArgumentException.ThrowIfNullOrEmpty(fieldName);
+        global::Acacia.Engine.RuntimeReferenceGuards.RequireName(fieldName, nameof(fieldName));
         var descriptor = PersistenceRegistry.GetOptions<T>();
 
         T instance;

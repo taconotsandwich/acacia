@@ -128,7 +128,13 @@ internal static class AudioGuards
         RequireBoolByte(data.IsPlaying, $"{name}.{nameof(FfiAudioSource.IsPlaying)}");
     }
 
-    private static void RequireBoolByte(byte value, string name)
+    internal static bool ReadBoolByte(byte value, string name)
+    {
+        RequireBoolByte(value, name);
+        return value != 0;
+    }
+
+    internal static void RequireBoolByte(byte value, string name)
     {
         if (value > 1)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be 0 or 1.");

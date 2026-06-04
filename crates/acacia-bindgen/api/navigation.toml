@@ -83,35 +83,35 @@ doc = "Release an async path handle without consuming its result."
 
 [[functions]]
 name = "acacia_nav_sample_position"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "world_pos", type = "Vec3" },
     { name = "max_distance", type = "f32" },
     { name = "agent_type_id", type = "u32" },
     { name = "out_hit", type = "*mut NavMeshHitFfi" },
 ]
-doc = "Find the nearest point on the navmesh within max_distance of world_pos."
+doc = "Find the nearest point on the navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_raycast"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "start", type = "Vec3" },
     { name = "end", type = "Vec3" },
     { name = "agent_type_id", type = "u32" },
     { name = "out_hit", type = "*mut NavMeshHitFfi" },
 ]
-doc = "Trace a ray across the navmesh surface. Returns true if the ray exited the mesh (hit), writing the exit point into out_hit."
+doc = "Trace a ray across the navmesh surface. Returns 1 if the ray exited the mesh, 0 if it did not, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_is_reachable"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "start", type = "Vec3" },
     { name = "goal", type = "Vec3" },
     { name = "agent_type_id", type = "u32" },
 ]
-doc = "Whether the goal polygon is reachable from the start polygon for the given agent type."
+doc = "Whether the goal polygon is reachable from the start polygon for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_set_area_cost"
@@ -134,12 +134,12 @@ doc = "Read the current traversal cost for the given navmesh area on the given a
 
 [[functions]]
 name = "acacia_nav_agent_set_destination"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
     { name = "target", type = "Vec3" },
 ]
-doc = "Set a new destination on the entity's NavMeshAgent. Returns true if the destination changed."
+doc = "Set a new destination on the entity's NavMeshAgent. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_reset_path"
@@ -177,54 +177,54 @@ doc = "Mark the active off-mesh link traversal complete on the entity's NavMeshA
 
 [[functions]]
 name = "acacia_nav_agent_get_velocity"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the current velocity of the entity's NavMeshAgent."
+doc = "Read the current velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_get_desired_velocity"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent."
+doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_has_path"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent currently has a computed path."
+doc = "Whether the entity's NavMeshAgent currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_path_pending"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent has an active destination but no computed path yet."
+doc = "Whether the entity's NavMeshAgent has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_is_on_off_mesh_link"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent is currently paused at an off-mesh link."
+doc = "Whether the entity's NavMeshAgent is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_get_current_off_mesh_link"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out_data", type = "*mut OffMeshLinkDataFfi" },
 ]
-doc = "Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns false when the agent has no active link. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes."
+doc = "Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes."
 
 [[functions]]
 name = "acacia_nav_agent_get_current_off_mesh_link_tag"
@@ -238,20 +238,20 @@ doc = "Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_t
 
 [[functions]]
 name = "acacia_nav_agent_has_reached"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent has reached its destination."
+doc = "Whether the entity's NavMeshAgent has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_get_destination"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the current destination of the entity's NavMeshAgent. Returns true if a destination is set."
+doc = "Read the current destination of the entity's NavMeshAgent. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_remaining_distance"
@@ -307,13 +307,13 @@ doc = "Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded
 
 [[functions]]
 name = "acacia_tiled_nav_unload_tile"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "handle", type = "u64" },
     { name = "x", type = "i32" },
     { name = "z", type = "i32" },
 ]
-doc = "Unload the tile at (x, z). Returns true when the tile was loaded and is now removed."
+doc = "Unload the tile at (x, z). Returns 1 when the tile was loaded and is now removed, 0 when absent, 255 for invalid handle."
 
 [[functions]]
 name = "acacia_tiled_nav_find_path"
@@ -332,20 +332,20 @@ doc = "Synchronously compute a path across the tiled navmesh. Follows the same r
 
 [[functions]]
 name = "acacia_nav_world_register_tiled"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "agent_type_id", type = "u32" },
     { name = "tiled_handle", type = "u64" },
 ]
-doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns false on invalid handle or missing world."
+doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world."
 
 [[functions]]
 name = "acacia_nav_world_unregister_tiled"
-returns = "bool"
+returns = "u8"
 params = [
     { name = "agent_type_id", type = "u32" },
 ]
-doc = "Unregister the tiled navmesh previously registered for `agent_type_id`. Returns true if an entry was removed."
+doc = "Unregister the tiled navmesh previously registered for `agent_type_id`. Returns 1 if an entry was removed, 0 if none was registered, 255 for invalid runtime state."
 
 # ---------------------------------------------------------------------------
 # Tile-aware bake pipeline (wrap-and-split). Bakes a full mesh via the

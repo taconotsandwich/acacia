@@ -56,14 +56,19 @@ public static class NavMesh
                     continue;
                 }
                 if (written < 0)
-                    return NavPath.Empty;
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"NavMesh.FindPath failed (rc={written})"));
                 if (count == 0)
                     return NavPath.Empty;
 
                 var waypoints = new Vector3[written];
                 for (int i = 0; i < written; i++)
                     waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
-                return new NavPath(waypoints, isComplete != 0, totalLength);
+                NavigationGuards.RequireNonNegative(totalLength, nameof(FindPath));
+                return new NavPath(
+                    waypoints,
+                    NavigationGuards.ReadBoolByte(isComplete, nameof(FindPath)),
+                    totalLength);
             }
             return NavPath.Empty;
         }
@@ -107,7 +112,9 @@ public static class NavMesh
                     tcs.TrySetCanceled(cancellationToken);
                     return true;
                 }
-                return NativeMethods.acacia_nav_path_handle_is_complete(handle) != 0;
+                return NavigationGuards.ReadBoolByte(
+                    NativeMethods.acacia_nav_path_handle_is_complete(handle),
+                    nameof(NativeMethods.acacia_nav_path_handle_is_complete));
             },
             entityBits: 0,
             ct: cancellationToken);
@@ -144,7 +151,7 @@ public static class NavMesh
                 maxDistance,
                 agent,
                 (IntPtr)(&ffiHit));
-            if (ok == 0)
+            if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav_sample_position)))
             {
                 result = default;
                 return false;
@@ -163,10 +170,12 @@ public static class NavMesh
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
-        return NativeMethods.acacia_nav_is_reachable(
-            ToVec3(start),
-            ToVec3(goal),
-            agent) != 0;
+        return NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_nav_is_reachable(
+                ToVec3(start),
+                ToVec3(goal),
+                agent),
+            nameof(NativeMethods.acacia_nav_is_reachable));
     }
 
     /// <summary>
@@ -187,7 +196,7 @@ public static class NavMesh
                 ToVec3(end),
                 agent,
                 (IntPtr)(&ffiHit));
-            if (didHit == 0)
+            if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav_raycast)))
             {
                 hit = default;
                 return false;
@@ -221,7 +230,9 @@ public static class NavMesh
     {
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         uint area = NavigationGuards.RequireAreaIndex(areaIndex, nameof(areaIndex));
-        return NativeMethods.acacia_nav_get_area_cost(agent, area);
+        float cost = NativeMethods.acacia_nav_get_area_cost(agent, area);
+        NavigationGuards.RequireAreaCost(cost, nameof(GetAreaCost));
+        return cost;
     }
 
     /// <summary>
@@ -298,7 +309,7 @@ public static class NavMesh
                 int x = 0;
                 int z = 0;
                 uint byteLen = 0;
-                bool ok;
+                byte ok;
                 unsafe
                 {
                     ok = NativeMethods.acacia_nav_bake_tiled_get_tile(
@@ -306,9 +317,9 @@ public static class NavMesh
                         i,
                         (IntPtr)(&x),
                         (IntPtr)(&z),
-                        (IntPtr)(&byteLen)) != 0;
+                        (IntPtr)(&byteLen));
                 }
-                if (!ok)
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav_bake_tiled_get_tile)))
                     throw new InvalidOperationException(
                         NativeErrors.Describe($"acacia_nav_bake_tiled_get_tile failed at index {i}"));
 
@@ -391,7 +402,7 @@ public static class NavMesh
                 int x = 0;
                 int z = 0;
                 uint byteLen = 0;
-                bool ok;
+                byte ok;
                 unsafe
                 {
                     ok = NativeMethods.acacia_nav_bake_tiled_get_tile(
@@ -399,9 +410,9 @@ public static class NavMesh
                         i,
                         (IntPtr)(&x),
                         (IntPtr)(&z),
-                        (IntPtr)(&byteLen)) != 0;
+                        (IntPtr)(&byteLen));
                 }
-                if (!ok)
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav_bake_tiled_get_tile)))
                     throw new InvalidOperationException(
                         NativeErrors.Describe($"acacia_nav_bake_tiled_get_tile failed at index {i}"));
 
@@ -484,14 +495,19 @@ public static class NavMesh
                 continue;
             }
             if (written < 0)
-                return NavPath.Empty;
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"NavMesh async path read failed (rc={written})"));
             if (count == 0)
                 return NavPath.Empty;
 
             var waypoints = new Vector3[written];
             for (int i = 0; i < written; i++)
                 waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
-            return new NavPath(waypoints, isComplete != 0, totalLength);
+            NavigationGuards.RequireNonNegative(totalLength, nameof(TakePathFromHandle));
+            return new NavPath(
+                waypoints,
+                NavigationGuards.ReadBoolByte(isComplete, nameof(TakePathFromHandle)),
+                totalLength);
         }
         return NavPath.Empty;
     }

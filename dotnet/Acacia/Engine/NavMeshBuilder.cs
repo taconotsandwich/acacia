@@ -90,7 +90,7 @@ public sealed class NavMeshBuilder : IDisposable
                     (IntPtr)iPtr,
                     (uint)indices.Length,
                     nativeAreaId);
-                if (ok == 0)
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(AddSurface)))
                     throw new InvalidOperationException(
                         NativeErrors.Describe("acacia_nav_builder_add_surface failed"));
             }
@@ -117,7 +117,7 @@ public sealed class NavMeshBuilder : IDisposable
             ToVec3(center),
             ToVec3(halfExtents),
             rotationY);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacleBox)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_obstacle_box failed"));
     }
@@ -142,7 +142,7 @@ public sealed class NavMeshBuilder : IDisposable
             ToVec3(baseCenter),
             height,
             radius);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacleCapsule)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_obstacle_capsule failed"));
     }
@@ -166,7 +166,7 @@ public sealed class NavMeshBuilder : IDisposable
             ToVec3(min),
             ToVec3(max),
             areaId);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddAreaModifier)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_area_modifier failed"));
     }
@@ -198,7 +198,7 @@ public sealed class NavMeshBuilder : IDisposable
             radius,
             bidirectional ? (byte)1 : (byte)0,
             areaId);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddOffMeshLink)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_off_mesh_link failed"));
     }
@@ -213,7 +213,7 @@ public sealed class NavMeshBuilder : IDisposable
     {
         ThrowIfDisposed();
         byte ok = NativeMethods.acacia_nav_builder_clear(_handle);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(Clear)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_clear failed"));
     }

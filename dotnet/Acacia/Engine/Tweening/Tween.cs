@@ -164,7 +164,12 @@ public static class Tween
         StatusCode status, uint index, uint generation, string message)
     {
         if (status == StatusCode.Ok)
-            return new TweenHandle(index, generation);
+        {
+            var handle = new TweenHandle(index, generation);
+            if (handle == TweenHandle.Invalid)
+                throw new InvalidOperationException($"{message}: native call returned the invalid handle sentinel with StatusCode.Ok.");
+            return handle;
+        }
         // PoolFull and EntityDead are recoverable: callers get an invalid
         // handle and continue. Other non-Ok codes are programmer bugs.
         if (status == StatusCode.PoolFull || status == StatusCode.EntityDead)

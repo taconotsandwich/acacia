@@ -24,6 +24,9 @@ internal static class EventBus<T> where T : struct
 
         public TargetedEvent(Node target, T value)
         {
+            ArgumentNullException.ThrowIfNull(target);
+            if (target.Inner.Bits == 0)
+                throw new InvalidEntityException(0, "Cannot send an event to an empty node target.");
             Target = null;
             TargetEntityBits = target.Inner.Bits;
             Value = value;

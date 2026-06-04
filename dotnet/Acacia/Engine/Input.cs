@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text;
-
 namespace Acacia.Engine;
 
 /// <summary>Provides the action-first input API used by generated action maps.</summary>
@@ -64,9 +62,9 @@ public static class Input
     public static InputContext PushContext(InputContextOptions options)
     {
         ValidateContextOptions(options);
-        byte[] nameBytes = Encoding.UTF8.GetBytes(options.Name);
+        byte[] nameBytes = InputGuards.StrictUtf8.GetBytes(options.Name);
         string mapsJoined = string.Join(",", options.Maps.Select(map => map.Name));
-        byte[] mapsBytes = Encoding.UTF8.GetBytes(mapsJoined);
+        byte[] mapsBytes = InputGuards.StrictUtf8.GetBytes(mapsJoined);
 
         unsafe
         {
@@ -90,7 +88,7 @@ public static class Input
     public static void SetScheme(ControlScheme scheme)
     {
         InputGuards.RequireName(scheme.Name, nameof(scheme));
-        byte[] bytes = Encoding.UTF8.GetBytes(scheme.Name);
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(scheme.Name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -156,7 +154,7 @@ public static class Input
     private static unsafe ulong FindAction(string path)
     {
         InputGuards.RequireActionPath(path, nameof(path));
-        byte[] bytes = Encoding.UTF8.GetBytes(path);
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(path);
         fixed (byte* ptr = bytes)
         {
             return NativeMethods.acacia_input_find_action((IntPtr)ptr, bytes.Length);
@@ -218,7 +216,7 @@ public static class Input
         ulong expectedCustomSchemaHash = 0UL)
     {
         InputGuards.RequireActionPath(path, nameof(path));
-        byte[] bytes = Encoding.UTF8.GetBytes(path);
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(path);
         ControlValue value;
         fixed (byte* ptr = bytes)
         {
@@ -273,7 +271,7 @@ public static class Input
         out byte[] payload)
     {
         payload = Array.Empty<byte>();
-        byte[] pathBytes = Encoding.UTF8.GetBytes(path);
+        byte[] pathBytes = InputGuards.StrictUtf8.GetBytes(path);
         fixed (byte* pathPtr = pathBytes)
         {
             int required = 0;

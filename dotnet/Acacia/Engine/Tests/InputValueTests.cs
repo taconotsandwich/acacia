@@ -74,6 +74,7 @@ public class InputValueTests
     [Fact]
     public void NativeValueType_RejectsUnknownOrSchemaLessCustomTag()
     {
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromNative(1, 2f, 0f));
         Assert.Throws<InvalidOperationException>(() => InputValue.FromNative(7, 0f, 0f));
         Assert.Throws<InvalidOperationException>(() => InputValue.FromNative(255, 0f, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromNative(
@@ -97,8 +98,11 @@ public class InputValueTests
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromVector2(new Vector2(float.PositiveInfinity, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromVector3(new Vector3(0f, float.NaN, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromQuaternion(new Quaternion(0f, 0f, 0f, float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromQuaternion(default));
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromPose(
             new InputPose(Vector3.Zero, new Quaternion(0f, 0f, float.NegativeInfinity, 1f))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromPose(
+            new InputPose(Vector3.Zero, default)));
     }
 
     [Fact]

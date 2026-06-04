@@ -14,6 +14,7 @@ namespace Acacia.Engine.Behavior;
 public sealed class GraphBuilder
 {
     private readonly List<RegionBuilder> _regions = new();
+    private readonly HashSet<string> _regionNames = new(StringComparer.Ordinal);
     private string? _rootRegion;
 
     /// <summary>Begins an FSM region.</summary>
@@ -25,6 +26,7 @@ public sealed class GraphBuilder
     {
         BehaviorGuards.RequireName(name, nameof(name));
         BehaviorGuards.RequireName(initial, nameof(initial));
+        AddRegionName(name);
         var builder = new FsmRegionBuilder(name, initial);
         _regions.Add(builder);
         if (root)
@@ -42,6 +44,7 @@ public sealed class GraphBuilder
     public BtRegionBuilder Bt(string name, bool root = false)
     {
         BehaviorGuards.RequireName(name, nameof(name));
+        AddRegionName(name);
         var builder = new BtRegionBuilder(name);
         _regions.Add(builder);
         if (root)
@@ -78,6 +81,12 @@ public sealed class GraphBuilder
         }
 
         _rootRegion = name;
+    }
+
+    private void AddRegionName(string name)
+    {
+        if (!_regionNames.Add(name))
+            throw new ArgumentException($"Region '{name}' is already declared.", nameof(name));
     }
 
     /// <summary>Base type for region builders.</summary>
@@ -119,6 +128,8 @@ public sealed class GraphBuilder
             LayerStatus? terminal = null)
         {
             BehaviorGuards.RequireName(name, nameof(name));
+            BehaviorGuards.RequireOptionalName(body, nameof(body));
+            BehaviorGuards.RequireLayerStatus(terminal, nameof(terminal));
             _states.Add(new StateDescriptor(name, onEnter, onUpdate, onExit, body, terminal));
             return this;
         }
@@ -140,6 +151,9 @@ public sealed class GraphBuilder
         {
             BehaviorGuards.RequireName(from, nameof(from));
             BehaviorGuards.RequireName(to, nameof(to));
+            BehaviorGuards.RequireDuration(delay, nameof(delay));
+            BehaviorGuards.RequireOptionalName(condition, nameof(condition));
+            BehaviorGuards.RequireOptionalName(guard, nameof(guard));
             _transitions.Add(new TransitionDescriptor(from, to, priority, delay, condition, guard));
             return this;
         }

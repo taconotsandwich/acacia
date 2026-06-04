@@ -971,28 +971,23 @@ public sealed class NetworkingIntegrationTests : IDisposable
     /// <summary>
     /// W8.5 fix A8: <see cref="NetworkIdentity.IsOwner"/> consults
     /// <see cref="Network.LocalClientId"/> on clients instead of always
-    /// returning false. With no active session the local id is
-    /// <see cref="ClientId.None"/>; server-owned (empty Owner) entities
-    /// still return false on the client and true on the server.
+    /// returning false. A missing native network runtime now fails fast
+    /// instead of being treated as <see cref="ClientId.None"/>.
     /// </summary>
     [Fact]
     public void W85_A8_NetworkIdentity_IsOwner_UsesLocalClientId()
     {
-        // No session active -> LocalClientId returns ClientId.None.
-        Assert.False(Network.LocalClientId.IsValid);
+        // No session active -> LocalClientId is unavailable, not a hidden
+        // ClientId.None fallback.
+        Assert.ThrowsAny<Exception>(() => Network.LocalClientId);
 
-        // Empty Owner + not-server context: IsOwner returns false.
+        // Empty Owner + missing runtime: IsOwner must not hide the missing
+        // local-client-id read as a false ownership result.
         var nid = new NetworkIdentity { Owner = ClientId.None, NetworkId = 0 };
-        Assert.False(nid.IsOwner);
+        Assert.ThrowsAny<Exception>(() => nid.IsOwner);
 
-        // Owner equals (hypothetical) local id: would return true on a
-        // client. We cannot easily fake LocalClientId from a unit test
-        // because it reads the FFI, but we can at least exercise the
-        // managed branch via reflection-free path: when Owner == None
-        // and the local id is ClientId.None and we are not the server,
-        // IsOwner must return false (no false positive).
         var nid2 = new NetworkIdentity { Owner = new ClientId(99), NetworkId = 1 };
-        Assert.False(nid2.IsOwner);
+        Assert.ThrowsAny<Exception>(() => nid2.IsOwner);
     }
 
     // -----------------------------------------------------------------------
@@ -1013,25 +1008,13 @@ public sealed class NetworkingIntegrationTests : IDisposable
     /// the looser invariant and document the limitation here.</para>
     /// </summary>
     [Fact]
-    public void LocalClientId_CachedAcrossCalls_OnlyOneFfiCall()
+    public void LocalClientId_NoRuntime_ThrowsInsteadOfFallback()
     {
-        // Fresh default session: no active server/client, FFI returns
-        // ClientId.None (managed-only fallback when the world pointer is
-        // missing).
+        // Fresh default session: no active server/client and no network world
+        // must fail fast instead of fabricating ClientId.None.
         SessionManager.ResetDefault(null);
 
-        ClientId first = Network.LocalClientId;
-        for (int i = 0; i < 100; i++)
-        {
-            ClientId observed = Network.LocalClientId;
-            Assert.Equal(first, observed);
-        }
-        // The very first read populates the cache (or proves the fallback
-        // returns None without throwing). Subsequent reads must observe
-        // the same value -- a smoke-level invariant that catches "cache
-        // returns wrong stale id" and "every read throws" regressions
-        // without needing to count FFI calls.
-        Assert.Equal(ClientId.None, first);
+        Assert.ThrowsAny<Exception>(() => Network.LocalClientId);
     }
 
     /// <summary>

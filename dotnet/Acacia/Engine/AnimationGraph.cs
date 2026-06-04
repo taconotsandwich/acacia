@@ -1179,7 +1179,7 @@ internal static class AnimationGraphBinary
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
         writer.Write(Version);
@@ -1694,7 +1694,7 @@ internal static class AnimationGraphBinary
     private static void WriteString(BinaryWriter writer, string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
-        var bytes = Encoding.UTF8.GetBytes(value);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
         writer.Write((uint)bytes.Length);
         writer.Write(bytes);
     }

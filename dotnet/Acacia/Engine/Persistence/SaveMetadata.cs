@@ -9,14 +9,24 @@ public sealed class SaveMetadata : Dictionary<string, string>
 
     internal IReadOnlyDictionary<string, string> ToNativeDictionary()
     {
-        var metadata = new Dictionary<string, string>(this, StringComparer.Ordinal);
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in this)
+        {
+            RuntimeReferenceGuards.RequireName(pair.Key, nameof(pair.Key));
+            ArgumentNullException.ThrowIfNull(pair.Value);
+            metadata[pair.Key] = pair.Value;
+        }
         if (PlaytimeSeconds.HasValue)
         {
+            RuntimeReferenceGuards.RequireNonNegative(PlaytimeSeconds.Value, nameof(PlaytimeSeconds));
             metadata["playtime_seconds"] = PlaytimeSeconds.Value.ToString(
                 CultureInfo.InvariantCulture);
         }
-        if (!string.IsNullOrEmpty(ThumbnailPath))
+        if (ThumbnailPath is not null)
+        {
+            RuntimeReferenceGuards.RequireName(ThumbnailPath, nameof(ThumbnailPath));
             metadata["thumbnail_path"] = ThumbnailPath;
+        }
         return metadata;
     }
 }

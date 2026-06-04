@@ -6,8 +6,7 @@ public static class PersistenceCodec
 {
     public static string StorageName(string name)
     {
-        if (string.IsNullOrEmpty(name))
-            return name;
+        RuntimeReferenceGuards.RequireName(name, nameof(name));
 
         var builder = new StringBuilder(name.Length + 4);
         for (int i = 0; i < name.Length; i++)
@@ -30,14 +29,17 @@ public static class PersistenceCodec
 
     public static byte[] EncodeFieldMap(IReadOnlyDictionary<string, FieldPayload> fields)
     {
+        ArgumentNullException.ThrowIfNull(fields);
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
         var entries = fields.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();
 
         writer.Write((uint)entries.Length);
         foreach (var pair in entries)
         {
-            byte[] nameBytes = Encoding.UTF8.GetBytes(pair.Key);
+            RequireStorageName(pair.Key);
+            ValidatePayload(pair.Value);
+            byte[] nameBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(pair.Key);
             if (nameBytes.Length > ushort.MaxValue)
                 throw new NotSupportedException($"Save field name '{pair.Key}' is too long.");
 
@@ -55,20 +57,29 @@ public static class PersistenceCodec
     public static Dictionary<string, FieldPayload> DecodeFieldMap(ReadOnlySpan<byte> bytes)
     {
         using var stream = new MemoryStream(bytes.ToArray());
-        using var reader = new BinaryReader(stream, Encoding.UTF8);
+        using var reader = new BinaryReader(stream, RuntimeReferenceGuards.StrictUtf8);
 
         try
         {
             uint count = reader.ReadUInt32();
-            var fields = new Dictionary<string, FieldPayload>((int)count, StringComparer.Ordinal);
+            var fields = new Dictionary<string, FieldPayload>(
+                ToIntLength(count, "field count"),
+                StringComparer.Ordinal);
             for (uint i = 0; i < count; i++)
             {
                 ushort nameLen = reader.ReadUInt16();
-                string name = Encoding.UTF8.GetString(ReadExactBytes(reader, nameLen, "field name"));
+                string name = RuntimeReferenceGuards.StrictUtf8.GetString(
+                    ReadExactBytes(reader, nameLen, "field name"));
+                RequireStorageName(name);
                 var fieldType = (PersistenceFieldType)reader.ReadByte();
+                EnsureDefinedFieldType(fieldType);
                 uint payloadLen = reader.ReadUInt32();
-                byte[] payload = ReadExactBytes(reader, checked((int)payloadLen), "field payload");
-                fields[name] = new FieldPayload(fieldType, payload);
+                byte[] payload = ReadExactBytes(
+                    reader,
+                    ToIntLength(payloadLen, "field payload length"),
+                    "field payload");
+                if (!fields.TryAdd(name, new FieldPayload(fieldType, payload)))
+                    throw new InvalidDataException($"Save field buffer contains duplicate field '{name}'.");
             }
 
             if (reader.BaseStream.Position != reader.BaseStream.Length)
@@ -111,26 +122,29 @@ public static class PersistenceCodec
     {
         return new FieldPayload(
             PersistenceFieldType.String,
-            Encoding.UTF8.GetBytes(value ?? string.Empty));
+            RuntimeReferenceGuards.StrictUtf8.GetBytes(value ?? string.Empty));
     }
 
     public static FieldPayload EncodeEnum(string value)
     {
-        return new FieldPayload(PersistenceFieldType.Enum, Encoding.UTF8.GetBytes(value));
+        RuntimeReferenceGuards.RequireName(value, nameof(value));
+        return new FieldPayload(PersistenceFieldType.Enum, RuntimeReferenceGuards.StrictUtf8.GetBytes(value));
     }
 
     public static FieldPayload EncodeObject(byte[] encodedObject)
     {
+        ArgumentNullException.ThrowIfNull(encodedObject);
         return new FieldPayload(PersistenceFieldType.Object, encodedObject);
     }
 
     public static FieldPayload EncodeArray(IReadOnlyList<FieldPayload> values)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
         writer.Write((uint)values.Count);
         foreach (var value in values)
         {
+            ValidatePayload(value);
             writer.Write((byte)value.Type);
             writer.Write((uint)value.Payload.Length);
             writer.Write(value.Payload);
@@ -163,6 +177,8 @@ public static class PersistenceCodec
         EnsureFieldType(field, PersistenceFieldType.Bool, "bool");
         if (field.Payload.Length != 1)
             throw new InvalidDataException("Boolean field payload must be exactly 1 byte.");
+        if (field.Payload[0] > 1)
+            throw new InvalidDataException($"Boolean field payload must be 0 or 1, got {field.Payload[0]}.");
         return field.Payload[0] != 0;
     }
 
@@ -193,13 +209,15 @@ public static class PersistenceCodec
     public static string DecodeString(FieldPayload field)
     {
         EnsureFieldType(field, PersistenceFieldType.String, "string");
-        return Encoding.UTF8.GetString(field.Payload);
+        return RuntimeReferenceGuards.StrictUtf8.GetString(field.Payload);
     }
 
     public static string DecodeEnum(FieldPayload field)
     {
         EnsureFieldType(field, PersistenceFieldType.Enum, "enum");
-        return Encoding.UTF8.GetString(field.Payload);
+        string value = RuntimeReferenceGuards.StrictUtf8.GetString(field.Payload);
+        RuntimeReferenceGuards.RequireName(value, "enum");
+        return value;
     }
 
     public static byte[] DecodeObject(FieldPayload field)
@@ -212,7 +230,7 @@ public static class PersistenceCodec
     {
         EnsureFieldType(field, PersistenceFieldType.Array, "array");
         using var stream = new MemoryStream(field.Payload);
-        using var reader = new BinaryReader(stream, Encoding.UTF8);
+        using var reader = new BinaryReader(stream, RuntimeReferenceGuards.StrictUtf8);
 
         uint count;
         try
@@ -224,16 +242,17 @@ public static class PersistenceCodec
             throw new InvalidDataException("Save array payload ended unexpectedly.", ex);
         }
 
-        var values = new List<FieldPayload>(checked((int)count));
+        var values = new List<FieldPayload>(ToIntLength(count, "array item count"));
         for (uint i = 0; i < count; i++)
         {
             try
             {
                 var fieldType = (PersistenceFieldType)reader.ReadByte();
+                EnsureDefinedFieldType(fieldType);
                 uint payloadLen = reader.ReadUInt32();
                 byte[] itemPayload = ReadExactBytes(
                     reader,
-                    checked((int)payloadLen),
+                    ToIntLength(payloadLen, "array item payload length"),
                     "array item payload");
                 values.Add(new FieldPayload(fieldType, itemPayload));
             }
@@ -251,6 +270,8 @@ public static class PersistenceCodec
 
     private static byte[] ReadFixed(byte[] payload, int length, string label)
     {
+        if (payload is null)
+            throw new InvalidDataException($"{label} field payload must not be null.");
         if (payload.Length != length)
             throw new InvalidDataException($"{label} field payload must be exactly {length} bytes.");
         return payload;
@@ -272,11 +293,41 @@ public static class PersistenceCodec
         PersistenceFieldType expectedType,
         string targetType)
     {
+        EnsureDefinedFieldType(field.Type);
+        if (field.Payload is null)
+            throw new InvalidDataException("Field payload must not be null.");
         if (field.Type != expectedType)
         {
             throw new InvalidDataException(
                 $"Field encoded as {field.Type} cannot be decoded as '{targetType}'.");
         }
+    }
+
+    private static void ValidatePayload(FieldPayload field)
+    {
+        EnsureDefinedFieldType(field.Type);
+        if (field.Payload is null)
+            throw new InvalidDataException("Field payload must not be null.");
+    }
+
+    private static void EnsureDefinedFieldType(PersistenceFieldType fieldType)
+    {
+        if (!Enum.IsDefined(fieldType))
+            throw new InvalidDataException($"Invalid persistence field type byte {(byte)fieldType}.");
+    }
+
+    private static void RequireStorageName(string value)
+    {
+        RuntimeReferenceGuards.RequireName(value, "field name");
+        if (value.AsSpan().IndexOfAny('\0', '/', '\\') >= 0)
+            throw new ArgumentException("Save field names must not contain path separators or null characters.", nameof(value));
+    }
+
+    private static int ToIntLength(uint length, string label)
+    {
+        if (length > int.MaxValue)
+            throw new InvalidDataException($"Save {label} exceeds supported length.");
+        return (int)length;
     }
 
     public readonly record struct FieldPayload(PersistenceFieldType Type, byte[] Payload);

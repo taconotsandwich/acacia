@@ -183,7 +183,7 @@ public static class Audio
     /// <summary>Pause or resume the global audio clock.</summary>
     public static bool Paused
     {
-        get => NativeMethods.acacia_audio_get_paused() != 0;
+        get => AudioGuards.ReadBoolByte(NativeMethods.acacia_audio_get_paused(), nameof(Paused));
         set
         {
             StatusCode status = NativeMethods.acacia_audio_set_paused(value ? (byte)1 : (byte)0);

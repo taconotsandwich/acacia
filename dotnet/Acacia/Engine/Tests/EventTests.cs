@@ -207,6 +207,15 @@ public class EventTests
     }
 
     [Fact]
+    public void SendTo_Node_RejectsEmptyInternalTarget()
+    {
+        var targetNode = new Node(default);
+
+        Assert.Throws<InvalidEntityException>(() =>
+            EventBus_TestEvent.SendTo(targetNode, new TestEvent { Value = 11 }));
+    }
+
+    [Fact]
     public void Read_Copies_To_Caller_Buffer()
     {
         Send(new TestEvent { Value = 1 });

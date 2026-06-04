@@ -48,12 +48,13 @@ public struct CameraState
     /// gimbal artifacts, and the scalar fields (FOV, clip planes, Dutch) are linearly
     /// interpolated. At <paramref name="t"/> = 0 the result equals
     /// <paramref name="a"/>; at <paramref name="t"/> = 1 it equals <paramref name="b"/>.
+    /// Values outside [0, 1] are accepted so easing curves can overshoot.
     /// </summary>
     public static CameraState Lerp(in CameraState a, in CameraState b, float t)
     {
         CinemachineGuards.RequireCameraState(a, nameof(a));
         CinemachineGuards.RequireCameraState(b, nameof(b));
-        RuntimeReferenceGuards.RequireFinite(t, nameof(t));
+        CinemachineGuards.RequireInterpolationParameter(t, nameof(t));
 
         return new CameraState
         {

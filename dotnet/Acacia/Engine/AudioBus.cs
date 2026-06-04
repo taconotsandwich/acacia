@@ -36,7 +36,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Whether this bus is muted.</summary>
     public bool Muted
     {
-        get => NativeMethods.acacia_audio_mixer_get_bus_muted(Id.Value) != 0;
+        get => AudioGuards.ReadBoolByte(NativeMethods.acacia_audio_mixer_get_bus_muted(Id.Value), nameof(Muted));
         set
         {
             StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_muted(Id.Value, value ? (byte)1 : (byte)0);
@@ -48,7 +48,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Whether playback routed through this bus is paused.</summary>
     public bool Paused
     {
-        get => NativeMethods.acacia_audio_mixer_get_bus_paused(Id.Value) != 0;
+        get => AudioGuards.ReadBoolByte(NativeMethods.acacia_audio_mixer_get_bus_paused(Id.Value), nameof(Paused));
         set
         {
             StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_paused(Id.Value, value ? (byte)1 : (byte)0);

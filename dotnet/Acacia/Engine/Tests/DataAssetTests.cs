@@ -67,6 +67,18 @@ public class DataAssetTests
         Assert.Equal(3, instance.Level);
         Assert.Equal("Sword", instance.Name);
     }
+
+    [Fact]
+    public void TomlReader_RejectsMalformedRuntimeDataShapes()
+    {
+        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\ntype = \"B\""));
+        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nDamage = 1\nDamage = 2"));
+        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\" extra"));
+        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalues = [1,,2]"));
+        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalue = NaN"));
+        Assert.Throws<FormatException>(() => TomlReader.ToVector3(new List<object> { 1L, 2L }));
+        Assert.Throws<FormatException>(() => TomlReader.ToStringArray(new List<object> { 1L }));
+    }
 }
 
 // Test-only concrete AcaciaData subclass (not source-generated in test project context)

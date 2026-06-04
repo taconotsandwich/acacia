@@ -19,7 +19,6 @@
 
 using System;
 using System.Buffers.Binary;
-using System.Text;
 
 namespace Acacia.Engine
 {
@@ -133,10 +132,10 @@ namespace Acacia.Engine
         public void WriteString(string value)
         {
             ArgumentNullException.ThrowIfNull(value);
-            int byteCount = Encoding.UTF8.GetByteCount(value);
+            int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(value);
             WriteU64((ulong)byteCount);
             EnsureCapacity(byteCount);
-            Encoding.UTF8.GetBytes(value, 0, value.Length, _buffer, _position);
+            RuntimeReferenceGuards.StrictUtf8.GetBytes(value, 0, value.Length, _buffer, _position);
             _position += byteCount;
         }
 
@@ -294,7 +293,7 @@ namespace Acacia.Engine
                     "BincodeReader: string length overflows int: " + length);
             int byteLen = (int)length;
             RequireRemaining(byteLen);
-            string value = Encoding.UTF8.GetString(_buffer.Slice(_position, byteLen));
+            string value = RuntimeReferenceGuards.StrictUtf8.GetString(_buffer.Slice(_position, byteLen));
             _position += byteLen;
             return value;
         }

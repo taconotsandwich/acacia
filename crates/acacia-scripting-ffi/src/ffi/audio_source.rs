@@ -267,15 +267,26 @@ fn audio_source_clear_sound<D: AudioSourceFfiDomain>(entity: FfiEntity) -> Statu
 }
 
 fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity) -> u8 {
-    with_world(|world| {
+    match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        world
-            .get_component::<D::Component>(e)
-            .and_then(|component| component.settings().sound.as_ref())
-            .map(|_| 1u8)
-            .unwrap_or(0)
-    })
-    .unwrap_or(0)
+        world.get_component::<D::Component>(e).map(|component| {
+            if component.settings().sound.is_some() {
+                1u8
+            } else {
+                0u8
+            }
+        })
+    }) {
+        Some(Some(has_sound)) => has_sound,
+        Some(None) => {
+            set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
+            255
+        }
+        None => {
+            set_last_error("no world pointer set");
+            255
+        }
+    }
 }
 
 fn send_to_all_source_voices<D: AudioSourceFfiDomain>(

@@ -63,8 +63,8 @@ internal static class CinemachineGuards
     internal static float RequireDeltaTime(float value, string name) =>
         RuntimeReferenceGuards.RequireNonNegative(value, name);
 
-    internal static float RequireNormalizedParameter(float value, string name) =>
-        RuntimeReferenceGuards.RequireUnitInterval(value, name);
+    internal static float RequireInterpolationParameter(float value, string name) =>
+        RuntimeReferenceGuards.RequireFinite(value, name);
 
     internal static void RequireEase(Ease ease, string name) =>
         EnumGuards.ThrowIfUndefined(ease, name);

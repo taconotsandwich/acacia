@@ -47,6 +47,14 @@ public class BehaviorApiValidationTests
     public void GraphBuilderAndBtDsl_RejectMalformedValues()
     {
         Assert.Throws<ArgumentException>(() => new GraphBuilder().Fsm(" ", "Idle"));
+        Assert.Throws<ArgumentException>(() =>
+        {
+            var builder = new GraphBuilder();
+            builder.Fsm("Root", "Idle");
+            builder.Bt("Root");
+        });
+        Assert.Throws<ArgumentException>(() => new GraphBuilder().Fsm("Root", "Idle").State("Idle", body: " "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GraphBuilder().Fsm("Root", "Idle").Transition("Idle", "Run", delay: float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => Wait(float.PositiveInfinity));
         Assert.Throws<ArgumentOutOfRangeException>(() => Parallel((ParallelPolicy)99, Wait(0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Guard("Ready", Wait(0f), (AbortPolicy)99));

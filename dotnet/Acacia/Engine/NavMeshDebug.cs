@@ -92,7 +92,9 @@ public static class NavMeshDebug
         get => _enabled;
         set
         {
-            NativeMethods.acacia_nav_debug_set_enabled(value ? (byte)1 : (byte)0);
+            ThrowIfFailed(
+                NativeMethods.acacia_nav_debug_set_enabled(value ? (byte)1 : (byte)0),
+                "Navigation debug enabled change failed");
             _enabled = value;
         }
     }
@@ -106,16 +108,21 @@ public static class NavMeshDebug
     {
         get
         {
-            uint bits = NativeMethods.acacia_nav_debug_get_flags();
-            if (bits != 0)
+            unsafe
             {
+                uint bits;
+                ThrowIfFailed(
+                    NativeMethods.acacia_nav_debug_get_flags((IntPtr)(&bits)),
+                    "Navigation debug flags read failed");
                 _flags = (NavDebugFlags)bits;
             }
             return _flags;
         }
         set
         {
-            NativeMethods.acacia_nav_debug_set_flags((uint)value);
+            ThrowIfFailed(
+                NativeMethods.acacia_nav_debug_set_flags((uint)value),
+                "Navigation debug flags change failed");
             _flags = value;
         }
     }
@@ -128,16 +135,25 @@ public static class NavMeshDebug
     {
         get
         {
-            float native = NativeMethods.acacia_nav_debug_get_overlay_alpha();
-            if (native > 0f)
+            unsafe
             {
+                float native;
+                ThrowIfFailed(
+                    NativeMethods.acacia_nav_debug_get_overlay_alpha((IntPtr)(&native)),
+                    "Navigation debug overlay alpha read failed");
+                NavigationGuards.RequireFinite(native, nameof(OverlayAlpha));
+                if (native is < 0f or > 1f)
+                    throw new InvalidOperationException("Navigation debug overlay alpha must be between 0 and 1.");
                 _overlayAlpha = native;
             }
             return _overlayAlpha;
         }
         set
         {
-            NativeMethods.acacia_nav_debug_set_overlay_alpha(value);
+            NavigationGuards.RequireFinite(value, nameof(value));
+            ThrowIfFailed(
+                NativeMethods.acacia_nav_debug_set_overlay_alpha(value),
+                "Navigation debug overlay alpha change failed");
             _overlayAlpha = Math.Clamp(value, 0f, 1f);
         }
     }
@@ -166,11 +182,16 @@ public static class NavMeshDebug
                     }
                     if (written < 0)
                     {
+                        if (written is NavigationErrorCodes.InvalidArg or NavigationErrorCodes.NoWorld)
+                            throw new InvalidOperationException(
+                                NativeErrors.Describe($"acacia_nav_debug_loaded_agent_types failed (rc={written})"));
+
                         // Negated total -- grow and retry.
                         uint required = (uint)(-written);
                         if (required <= capacity)
                         {
-                            return Array.Empty<int>();
+                            throw new InvalidOperationException(
+                                NativeErrors.Describe($"acacia_nav_debug_loaded_agent_types failed (rc={written})"));
                         }
                         capacity = required;
                         continue;
@@ -204,7 +225,7 @@ public static class NavMeshDebug
             byte ok = NativeMethods.acacia_nav_debug_get_stats(
                 (uint)agentTypeId,
                 (IntPtr)(&stats));
-            if (ok == 0)
+            if (!NavigationGuards.ReadBoolByte(ok, nameof(GetStats)))
             {
                 return null;
             }
@@ -216,5 +237,11 @@ public static class NavMeshDebug
                 new Vector3(stats.BoundsMin.X, stats.BoundsMin.Y, stats.BoundsMin.Z),
                 new Vector3(stats.BoundsMax.X, stats.BoundsMax.Y, stats.BoundsMax.Z));
         }
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

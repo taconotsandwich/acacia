@@ -90,7 +90,9 @@ public sealed class TiledNavMesh : IDisposable
     public bool UnloadTile(int x, int z)
     {
         ThrowIfDisposed();
-        return NativeMethods.acacia_tiled_nav_unload_tile(_handle, x, z) != 0;
+        return NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_tiled_nav_unload_tile(_handle, x, z),
+            nameof(UnloadTile));
     }
 
     /// <summary>
@@ -139,8 +141,8 @@ public sealed class TiledNavMesh : IDisposable
                 }
                 if (written < 0)
                 {
-                    path = NavPath.Empty;
-                    return false;
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"acacia_tiled_nav_find_path failed (rc={written})"));
                 }
                 if (count == 0)
                 {
@@ -151,11 +153,14 @@ public sealed class TiledNavMesh : IDisposable
                 var waypoints = new Vector3[written];
                 for (int i = 0; i < written; i++)
                     waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
-                path = new NavPath(waypoints, isComplete != 0, totalLength);
+                NavigationGuards.RequireNonNegative(totalLength, nameof(TryFindPath));
+                path = new NavPath(
+                    waypoints,
+                    NavigationGuards.ReadBoolByte(isComplete, nameof(TryFindPath)),
+                    totalLength);
                 return true;
             }
-            path = NavPath.Empty;
-            return false;
+            throw new InvalidOperationException("Tiled nav path capacity exceeded uint range.");
         }
     }
 
@@ -182,7 +187,9 @@ public sealed class TiledNavMesh : IDisposable
     public bool RegisterAsAgentMesh(uint agentTypeId)
     {
         ThrowIfDisposed();
-        return NativeMethods.acacia_nav_world_register_tiled(agentTypeId, _handle) != 0;
+        return NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_nav_world_register_tiled(agentTypeId, _handle),
+            nameof(RegisterAsAgentMesh));
     }
 
     /// <summary>
@@ -193,7 +200,9 @@ public sealed class TiledNavMesh : IDisposable
     /// </summary>
     public static bool UnregisterAgentMesh(uint agentTypeId)
     {
-        return NativeMethods.acacia_nav_world_unregister_tiled(agentTypeId) != 0;
+        return NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_nav_world_unregister_tiled(agentTypeId),
+            nameof(UnregisterAgentMesh));
     }
 
     /// <summary>
@@ -223,7 +232,7 @@ public sealed class TiledNavMesh : IDisposable
             anchor.Z,
             radius,
             (uint)maxTiles);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(SetStreamingPolicy)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_tiled_nav_set_streaming_policy failed"));
     }
@@ -273,7 +282,7 @@ public sealed class TiledNavMesh : IDisposable
             retryPolicy.InitialBackoffMs,
             retryPolicy.BackoffMultiplier,
             retryPolicy.MaxBackoffMs);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(SetStreamingPolicy)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_tiled_nav_set_streaming_policy_with_retry failed"));
     }
@@ -317,7 +326,7 @@ public sealed class TiledNavMesh : IDisposable
                 byte ok = NativeMethods.acacia_tiled_nav_set_filesystem_source(
                     _handle,
                     (IntPtr)ptr);
-                if (ok == 0)
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(SetFilesystemSource)))
                     throw new InvalidOperationException(
                         NativeErrors.Describe(
                             "acacia_tiled_nav_set_filesystem_source failed"));
@@ -353,7 +362,7 @@ public sealed class TiledNavMesh : IDisposable
                 (IntPtr)(&failed),
                 (IntPtr)(&excessInRange));
         }
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(TickStreaming)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_tiled_nav_tick_streaming failed"));
         return new StreamingTickResult(loaded, unloaded, pending, failed, excessInRange);
@@ -407,6 +416,7 @@ public sealed class TiledNavMesh : IDisposable
 internal static class NavigationErrorCodes
 {
     internal const int InvalidArg = -2;
+    internal const int NoWorld = -3;
     internal const int InvalidHandle = -4;
 }
 

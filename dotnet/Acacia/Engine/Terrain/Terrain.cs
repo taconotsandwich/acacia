@@ -290,9 +290,11 @@ public sealed class Terrain
     /// </exception>
     public TerrainData GetTerrainDataOrThrow()
     {
-        return _terrainData
+        TerrainData data = _terrainData
             ?? throw new InvalidOperationException(
                 "Terrain.TerrainData has not been assigned");
+        data.Validate();
+        return data;
     }
 
     // --- Queries (FFI-backed) -------------------------------------------
@@ -322,6 +324,7 @@ public sealed class Terrain
     {
         ValidateQueryPosition(worldPosition);
         EnsureAttached();
+        TerrainData data = GetTerrainDataOrThrow();
         height = 0.0f;
         float sampled = 0.0f;
         StatusCode status;
@@ -332,7 +335,7 @@ public sealed class Terrain
         }
         if (status == StatusCode.Ok)
         {
-            height = sampled;
+            height = RequireTerrainHeight(sampled, data, nameof(TrySampleHeight));
             return true;
         }
         if (status == StatusCode.InvalidArgument)
@@ -374,6 +377,7 @@ public sealed class Terrain
         }
         ThrowIfTerrainFailed(status, nameof(TrySampleNormal));
         normal = new Vector3(nx, ny, nz);
+        RequireTerrainNormal(normal, nameof(TrySampleNormal));
         return true;
     }
 
@@ -415,6 +419,8 @@ public sealed class Terrain
         }
         if (count < 0)
             throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+        if (count > MaxLayers)
+            throw new InvalidOperationException($"Terrain.TrySampleSplat returned {count} weights, exceeds maximum of {MaxLayers}.");
         if (count == 0)
         {
             weights = Array.Empty<float>();
@@ -434,6 +440,7 @@ public sealed class Terrain
                     throw new InvalidOperationException($"Terrain.TrySampleSplat wrote {written} weights, expected {count}.");
             }
         }
+        ValidateSplatWeights(weights);
         return true;
     }
 
@@ -491,20 +498,53 @@ public sealed class Terrain
             (nint)(&hx), (nint)(&hy), (nint)(&hz),
             (nint)(&nx), (nint)(&ny), (nint)(&nz),
             (nint)(&dist));
+        if (result == 0)
+        {
+            hitPoint = default;
+            hitNormal = default;
+            return false;
+        }
+        if (result != 1)
+            throw new InvalidOperationException("Terrain.Raycast failed.");
+
         hitPoint = new Vector3(hx, hy, hz);
         hitNormal = new Vector3(nx, ny, nz);
-        return result switch
-        {
-            0 => false,
-            1 => true,
-            _ => throw new InvalidOperationException("Terrain.Raycast failed."),
-        };
+        RuntimeReferenceGuards.RequireFinite(hitPoint, nameof(hitPoint));
+        RequireTerrainNormal(hitNormal, nameof(hitNormal));
+        RequireTerrainHeight(hitPoint.Y, data, nameof(hitPoint));
+        RuntimeReferenceGuards.RequireNonNegative(dist, nameof(dist));
+        if (dist > maxDistance)
+            throw new InvalidOperationException("Terrain.Raycast returned a hit beyond maxDistance.");
+        return true;
     }
 
     internal void EnsureAttached() => EntityGuards.EnsureAlive(Entity.Inner);
 
     private static void ValidateQueryPosition(Vector3 worldPosition) =>
         RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
+
+    private static float RequireTerrainHeight(float height, TerrainData data, string name)
+    {
+        RuntimeReferenceGuards.RequireFinite(height, name);
+        if (height < data.MinHeight || height > data.MaxHeight)
+            throw new InvalidOperationException($"{name} returned height outside TerrainData height range.");
+        return height;
+    }
+
+    private static void RequireTerrainNormal(Vector3 normal, string name)
+    {
+        RuntimeReferenceGuards.RequireNonZero(normal, name);
+    }
+
+    private static void ValidateSplatWeights(float[] weights)
+    {
+        for (int i = 0; i < weights.Length; i++)
+        {
+            float weight = weights[i];
+            if (!float.IsFinite(weight) || weight < 0.0f || weight > 1.0f)
+                throw new InvalidOperationException($"Terrain.TrySampleSplat returned invalid weight at index {i}.");
+        }
+    }
 
     private static void ThrowIfTerrainFailed(StatusCode status, string method)
     {

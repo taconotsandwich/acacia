@@ -91,6 +91,17 @@ public class CameraStateTests
     }
 
     [Fact]
+    public void Lerp_AllowsFiniteOvershootProgress()
+    {
+        var a = SampleA();
+        var b = SampleB();
+        var r = CameraState.Lerp(a, b, 1.01f);
+
+        Assert.True(r.Position.X > b.Position.X);
+        Assert.True(r.FieldOfView > b.FieldOfView);
+    }
+
+    [Fact]
     public void Default_HasIdentityRotationAndSaneClips()
     {
         var d = CameraState.Default;

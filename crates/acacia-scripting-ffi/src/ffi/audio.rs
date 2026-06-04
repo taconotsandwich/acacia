@@ -30,6 +30,7 @@ const PLAY_OPT_FADE_IN: u32 = 1 << 7;
 const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
 const AUDIO_LISTENER3D_VOLUME_KEY: &str = "acacia.audio_listener3d.volume";
 const AUDIO_LISTENER2D_VOLUME_KEY: &str = "acacia.audio_listener2d.volume";
+const FFI_ERROR_BOOL: u8 = 255;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StreamingDecodeMode {
@@ -545,14 +546,26 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
 /// Get the master volume (0.0 to 1.0).
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
-    read_resource_optional::<AudioMixerState, _>(|mixer| mixer.master_volume)
-        .flatten()
-        .unwrap_or(1.0)
+    match read_resource_optional::<AudioMixerState, _>(|mixer| mixer.master_volume) {
+        Some(Some(volume)) => volume,
+        Some(None) => {
+            set_last_error("AudioMixerState resource not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    }
 }
 
 /// Set the master volume.
 #[no_mangle]
 pub extern "C" fn acacia_audio_set_master_volume(volume: f32) -> StatusCode {
+    if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
+        set_last_error("master volume must be finite and in the range 0..=1");
+        return StatusCode::InvalidArgument;
+    }
     match with_world_mut(|world| {
         let state = world.resource_mut::<AudioState>();
         if state
@@ -577,14 +590,26 @@ pub extern "C" fn acacia_audio_set_master_volume(volume: f32) -> StatusCode {
 /// Check if the audio DSP clock is paused.
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_paused() -> u8 {
-    read_resource_optional::<DspClock, _>(|clock| if clock.is_paused() { 1u8 } else { 0u8 })
-        .flatten()
-        .unwrap_or(0)
+    match read_resource_optional::<DspClock, _>(|clock| if clock.is_paused() { 1u8 } else { 0u8 }) {
+        Some(Some(paused)) => paused,
+        Some(None) => {
+            set_last_error("DspClock resource not found");
+            FFI_ERROR_BOOL
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR_BOOL
+        }
+    }
 }
 
 /// Pause or resume the audio DSP clock.
 #[no_mangle]
 pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
+    if paused > 1 {
+        set_last_error("paused must be 0 or 1");
+        return StatusCode::InvalidArgument;
+    }
     match with_world_mut(|world| {
         let is_paused = paused != 0;
         let state = world.resource_mut::<AudioState>();
@@ -610,14 +635,26 @@ pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
 /// Get the speed of sound in m/s.
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
-    read_resource_optional::<AudioConfig, _>(|config| config.speed_of_sound)
-        .flatten()
-        .unwrap_or(343.0)
+    match read_resource_optional::<AudioConfig, _>(|config| config.speed_of_sound) {
+        Some(Some(speed)) => speed,
+        Some(None) => {
+            set_last_error("AudioConfig resource not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    }
 }
 
 /// Set the speed of sound.
 #[no_mangle]
 pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
+    if !speed.is_finite() || speed <= 0.0 {
+        set_last_error("speed of sound must be positive and finite");
+        return StatusCode::InvalidArgument;
+    }
     match with_world_mut(|world| {
         world.resource_mut::<AudioConfig>().speed_of_sound = speed;
         StatusCode::Ok
@@ -633,9 +670,17 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
 /// Get the current DSP time in seconds.
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
-    read_resource_optional::<DspClock, _>(DspClock::current_seconds)
-        .flatten()
-        .unwrap_or(0.0)
+    match read_resource_optional::<DspClock, _>(DspClock::current_seconds) {
+        Some(Some(time)) => time,
+        Some(None) => {
+            set_last_error("DspClock resource not found");
+            f64::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f64::NAN
+        }
+    }
 }
 
 fn audio_listener_get_volume<T>(entity: FfiEntity, overlay_key: &'static str) -> f32
@@ -647,12 +692,18 @@ where
         if let Some(volume) = script_commands::overlay_get_value(e, overlay_key) {
             return volume;
         }
-        world
-            .get_component::<T>(e)
-            .map(AudioListenerVolume::volume)
-            .unwrap_or(1.0)
+        match world.get_component::<T>(e) {
+            Some(listener) => listener.volume(),
+            None => {
+                set_last_error("entity does not have audio listener component");
+                f32::NAN
+            }
+        }
     })
-    .unwrap_or(1.0)
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        f32::NAN
+    })
 }
 
 fn audio_listener_set_volume<T>(
@@ -664,6 +715,10 @@ fn audio_listener_set_volume<T>(
 where
     T: acacia_ecs::Component + AudioListenerVolume,
 {
+    if !volume.is_finite() || volume < 0.0 {
+        set_last_error("listener volume must be non-negative and finite");
+        return StatusCode::InvalidArgument;
+    }
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -1095,12 +1150,12 @@ mod tests {
     }
 
     #[test]
-    fn no_world_returns_defaults() {
+    fn no_world_getters_return_error_sentinels() {
         clear_world_ptr();
-        assert_eq!(acacia_audio_get_master_volume(), 1.0);
-        assert_eq!(acacia_audio_get_paused(), 0);
-        assert!((acacia_audio_get_speed_of_sound() - 343.0).abs() < 1e-6);
-        assert_eq!(acacia_audio_get_dsp_time(), 0.0);
+        assert!(acacia_audio_get_master_volume().is_nan());
+        assert_eq!(acacia_audio_get_paused(), FFI_ERROR_BOOL);
+        assert!(acacia_audio_get_speed_of_sound().is_nan());
+        assert!(acacia_audio_get_dsp_time().is_nan());
     }
 
     #[test]
@@ -1134,12 +1189,12 @@ mod tests {
     }
 
     #[test]
-    fn listener_get_volume_no_component_returns_default() {
+    fn listener_get_volume_no_component_returns_nan() {
         let (mut world, _rx) = setup_world();
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-        assert!((acacia_audio_listener3d_get_volume(entity) - 1.0).abs() < f32::EPSILON);
+        assert!(acacia_audio_listener3d_get_volume(entity).is_nan());
         clear_world_ptr();
     }
 

@@ -3,10 +3,28 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 
+const FFI_ERROR_BOOL: u8 = 255;
+
 /// Set the volume of a bus.
 #[no_mangle]
 pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32) -> StatusCode {
+    if !volume.is_finite() || volume < 0.0 {
+        set_last_error("bus volume must be non-negative and finite");
+        return StatusCode::InvalidArgument;
+    }
     match with_world_mut(|world| {
+        let Some(mixer_view) = world.get_resource::<AudioMixerState>() else {
+            set_last_error("AudioMixerState resource not found");
+            return StatusCode::InternalError;
+        };
+        if mixer_view.buses.iter().all(|bus| bus.id != BusId(bus_id)) {
+            set_last_error("audio mixer bus not found");
+            return StatusCode::InvalidArgument;
+        }
+        if world.get_resource::<AudioState>().is_none() {
+            set_last_error("AudioState resource not found");
+            return StatusCode::InternalError;
+        }
         let state = world.resource_mut::<AudioState>();
         if state
             .command_tx
@@ -21,9 +39,11 @@ pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32) ->
             return StatusCode::InternalError;
         }
         let mixer = world.resource_mut::<AudioMixerState>();
-        if let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) {
-            bus.volume = volume;
-        }
+        let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) else {
+            set_last_error("audio mixer bus not found");
+            return StatusCode::InvalidArgument;
+        };
+        bus.volume = volume;
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -37,23 +57,50 @@ pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32) ->
 /// Get the volume of a bus.
 #[no_mangle]
 pub extern "C" fn acacia_audio_mixer_get_bus_volume(bus_id: u32) -> f32 {
-    read_resource_optional::<AudioMixerState, _>(|mixer| {
+    match read_resource_optional::<AudioMixerState, _>(|mixer| {
         mixer
             .buses
             .iter()
             .find(|b| b.id == BusId(bus_id))
             .map(|b| b.volume)
-            .unwrap_or(0.0)
-    })
-    .flatten()
-    .unwrap_or(0.0)
+    }) {
+        Some(Some(Some(volume))) => volume,
+        Some(Some(None)) => {
+            set_last_error("audio mixer bus not found");
+            f32::NAN
+        }
+        Some(None) => {
+            set_last_error("AudioMixerState resource not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    }
 }
 
 /// Mute or unmute a bus.
 #[no_mangle]
 pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> StatusCode {
+    if muted > 1 {
+        set_last_error("muted must be 0 or 1");
+        return StatusCode::InvalidArgument;
+    }
     match with_world_mut(|world| {
         let is_muted = muted != 0;
+        let Some(mixer_view) = world.get_resource::<AudioMixerState>() else {
+            set_last_error("AudioMixerState resource not found");
+            return StatusCode::InternalError;
+        };
+        if mixer_view.buses.iter().all(|bus| bus.id != BusId(bus_id)) {
+            set_last_error("audio mixer bus not found");
+            return StatusCode::InvalidArgument;
+        }
+        if world.get_resource::<AudioState>().is_none() {
+            set_last_error("AudioState resource not found");
+            return StatusCode::InternalError;
+        }
         let state = world.resource_mut::<AudioState>();
         if state
             .command_tx
@@ -67,9 +114,11 @@ pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> St
             return StatusCode::InternalError;
         }
         let mixer = world.resource_mut::<AudioMixerState>();
-        if let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) {
-            bus.muted = is_muted;
-        }
+        let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) else {
+            set_last_error("audio mixer bus not found");
+            return StatusCode::InvalidArgument;
+        };
+        bus.muted = is_muted;
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -83,23 +132,50 @@ pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> St
 /// Check if a bus is muted.
 #[no_mangle]
 pub extern "C" fn acacia_audio_mixer_get_bus_muted(bus_id: u32) -> u8 {
-    read_resource_optional::<AudioMixerState, _>(|mixer| {
+    match read_resource_optional::<AudioMixerState, _>(|mixer| {
         mixer
             .buses
             .iter()
             .find(|b| b.id == BusId(bus_id))
             .map(|b| if b.muted { 1u8 } else { 0u8 })
-            .unwrap_or(0)
-    })
-    .flatten()
-    .unwrap_or(0)
+    }) {
+        Some(Some(Some(muted))) => muted,
+        Some(Some(None)) => {
+            set_last_error("audio mixer bus not found");
+            FFI_ERROR_BOOL
+        }
+        Some(None) => {
+            set_last_error("AudioMixerState resource not found");
+            FFI_ERROR_BOOL
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR_BOOL
+        }
+    }
 }
 
 /// Pause or resume a bus.
 #[no_mangle]
 pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> StatusCode {
+    if paused > 1 {
+        set_last_error("paused must be 0 or 1");
+        return StatusCode::InvalidArgument;
+    }
     match with_world_mut(|world| {
         let is_paused = paused != 0;
+        let Some(mixer_view) = world.get_resource::<AudioMixerState>() else {
+            set_last_error("AudioMixerState resource not found");
+            return StatusCode::InternalError;
+        };
+        if mixer_view.buses.iter().all(|bus| bus.id != BusId(bus_id)) {
+            set_last_error("audio mixer bus not found");
+            return StatusCode::InvalidArgument;
+        }
+        if world.get_resource::<AudioState>().is_none() {
+            set_last_error("AudioState resource not found");
+            return StatusCode::InternalError;
+        }
         let state = world.resource_mut::<AudioState>();
         if state
             .command_tx
@@ -113,9 +189,11 @@ pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> 
             return StatusCode::InternalError;
         }
         let mixer = world.resource_mut::<AudioMixerState>();
-        if let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) {
-            bus.paused = is_paused;
-        }
+        let Some(bus) = mixer.find_bus_mut(BusId(bus_id)) else {
+            set_last_error("audio mixer bus not found");
+            return StatusCode::InvalidArgument;
+        };
+        bus.paused = is_paused;
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -129,16 +207,27 @@ pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> 
 /// Check whether a bus is paused.
 #[no_mangle]
 pub extern "C" fn acacia_audio_mixer_get_bus_paused(bus_id: u32) -> u8 {
-    read_resource_optional::<AudioMixerState, _>(|mixer| {
+    match read_resource_optional::<AudioMixerState, _>(|mixer| {
         mixer
             .buses
             .iter()
             .find(|b| b.id == BusId(bus_id))
             .map(|b| if b.paused { 1u8 } else { 0u8 })
-            .unwrap_or(0)
-    })
-    .flatten()
-    .unwrap_or(0)
+    }) {
+        Some(Some(Some(paused))) => paused,
+        Some(Some(None)) => {
+            set_last_error("audio mixer bus not found");
+            FFI_ERROR_BOOL
+        }
+        Some(None) => {
+            set_last_error("AudioMixerState resource not found");
+            FFI_ERROR_BOOL
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR_BOOL
+        }
+    }
 }
 
 #[cfg(test)]
@@ -184,10 +273,10 @@ mod tests {
     }
 
     #[test]
-    fn no_world_bus_volume_defaults() {
+    fn no_world_bus_getters_return_error_sentinels() {
         clear_world_ptr();
-        assert_eq!(acacia_audio_mixer_get_bus_volume(0), 0.0);
-        assert_eq!(acacia_audio_mixer_get_bus_muted(0), 0);
+        assert!(acacia_audio_mixer_get_bus_volume(0).is_nan());
+        assert_eq!(acacia_audio_mixer_get_bus_muted(0), FFI_ERROR_BOOL);
     }
 
     #[test]

@@ -30,13 +30,14 @@ public struct CameraState2D
 
     /// <summary>
     /// Interpolates between two 2D camera states. Rotation uses shortest-arc
-    /// interpolation in radians.
+    /// interpolation in radians. Values outside [0, 1] are accepted so easing
+    /// curves can overshoot.
     /// </summary>
     public static CameraState2D Lerp(in CameraState2D a, in CameraState2D b, float t)
     {
         CinemachineGuards.RequireCameraState2D(a, nameof(a));
         CinemachineGuards.RequireCameraState2D(b, nameof(b));
-        RuntimeReferenceGuards.RequireFinite(t, nameof(t));
+        CinemachineGuards.RequireInterpolationParameter(t, nameof(t));
 
         return new CameraState2D
         {

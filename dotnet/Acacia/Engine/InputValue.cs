@@ -104,7 +104,7 @@ public readonly struct InputValue
     {
         return valueType switch
         {
-            1 => FromButton(f0 != 0f),
+            1 => FromButton(ReadNativeButtonFloat(f0)),
             2 => FromAxis(f0),
             3 => FromVector2(new Vector2(f0, f1)),
             4 => FromVector3(new Vector3(f0, f1, f2)),
@@ -314,5 +314,11 @@ public readonly struct InputValue
     {
         InputGuards.RequireCustomSchema(typeId, schemaHash, nameof(InputValue));
         return new(InputValueKind.Custom, 0f, 0f, 0f, 0f, 0f, 0f, 0f, typeId, schemaHash, data.ToArray(), isActuated);
+    }
+
+    private static bool ReadNativeButtonFloat(float value)
+    {
+        InputGuards.RequireButtonFloat(value, nameof(value));
+        return value != 0f;
     }
 }

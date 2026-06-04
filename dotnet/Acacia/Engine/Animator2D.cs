@@ -74,7 +74,7 @@ public sealed class Animator2D : Component2D
             StatusCode status = NativeMethods.acacia_animator2d_just_finished(
                 Entity.Inner, (IntPtr)(&finished));
             ThrowIfFailed(status);
-            return finished != 0;
+            return ReadBoolByte(finished, nameof(JustFinished));
         }
     }
 
@@ -90,8 +90,17 @@ public sealed class Animator2D : Component2D
             StatusCode status = NativeMethods.acacia_animator2d_current_frame(
                 Entity.Inner, (IntPtr)(&frame));
             ThrowIfFailed(status);
+            if (frame < -1)
+                throw new InvalidOperationException($"Animator2D current frame returned invalid index {frame}.");
             return frame;
         }
+    }
+
+    private static bool ReadBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");
+        return value != 0;
     }
 
     private static void ThrowIfFailed(StatusCode status)

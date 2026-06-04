@@ -1998,7 +1998,7 @@ internal static partial class NativeMethods
 
     /// <summary>Read which navigation debug visualization layers are currently active.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_nav_debug_get_flags();
+    internal static extern StatusCode acacia_nav_debug_get_flags(IntPtr out_flags);
 
     /// <summary>Set the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2006,7 +2006,7 @@ internal static partial class NativeMethods
 
     /// <summary>Read the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern float acacia_nav_debug_get_overlay_alpha();
+    internal static extern StatusCode acacia_nav_debug_get_overlay_alpha(IntPtr out_alpha);
 
     /// <summary>Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

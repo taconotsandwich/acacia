@@ -66,6 +66,7 @@ public sealed class NetSession : IDisposable
     // entries via `OnMessage<T>` at startup; subscribers fire in registration
     // order each tick.
     private readonly Dictionary<ulong, RawInbox> _inboxes = new();
+    private readonly HashSet<ulong> _registeredSendTypes = new();
 
     /// <summary>Raised once per accepted remote peer.</summary>
     public event Action<ClientId>? ClientConnected;
@@ -321,24 +322,10 @@ public sealed class NetSession : IDisposable
                 if (snapshot >= 0) return new ClientId((ulong)snapshot);
 
                 ulong raw = 0;
-                try
+                unsafe
                 {
-                    unsafe
-                    {
-                        uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
-                        if (status != 0)
-                        {
-                            // Managed-only host or no active network world.
-                            // Do NOT cache this result; the next call after a
-                            // session boot must re-probe the native state.
-                            NetStatus.ConsumeAndIgnoreLastError();
-                            return ClientId.None;
-                        }
-                    }
-                }
-                catch (DllNotFoundException)
-                {
-                    return ClientId.None;
+                    uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
+                    NetStatus.ThrowIfError(status, "acacia_net_local_client_id");
                 }
                 Interlocked.Exchange(ref _cachedLocalClientId, (long)raw);
                 return new ClientId(raw);
@@ -377,9 +364,11 @@ public sealed class NetSession : IDisposable
             switch (target)
             {
                 case SendTarget.Server:
+                    EnsureSendRegistered(typeId, channel);
                     SendBytesToServer(typeId, channel, buffer, written);
                     break;
                 case SendTarget.All:
+                    EnsureSendRegistered(typeId, channel);
                     BroadcastBytes(typeId, channel, buffer, written);
                     break;
                 case SendTarget.AllExceptOwner:
@@ -410,6 +399,7 @@ public sealed class NetSession : IDisposable
     {
         ThrowIfDisposed();
         ulong typeId = NetTypeRegistry.GetTypeId<T>();
+        EnsureSendRegistered(typeId, channel);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(NetTypeRegistry.EncodeBufferHint<T>());
         try
         {
@@ -433,6 +423,7 @@ public sealed class NetSession : IDisposable
     {
         ThrowIfDisposed();
         ulong typeId = NetTypeRegistry.GetTypeId<T>();
+        EnsureSendRegistered(typeId, channel);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(NetTypeRegistry.EncodeBufferHint<T>());
         try
         {
@@ -700,6 +691,26 @@ public sealed class NetSession : IDisposable
                     len);
                 NetStatus.ThrowIfError(status, "acacia_net_broadcast_bytes");
             }
+        }
+    }
+
+    private void EnsureSendRegistered(ulong typeId, ChannelKind channel)
+    {
+        lock (_registeredSendTypes)
+        {
+            if (_registeredSendTypes.Contains(typeId))
+                return;
+
+            uint status = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
+            if (status == (uint)NetError.Conflict)
+            {
+                NetStatus.ConsumeAndIgnoreLastError();
+                _registeredSendTypes.Add(typeId);
+                return;
+            }
+
+            NetStatus.ThrowIfError(status, "acacia_net_register_send");
+            _registeredSendTypes.Add(typeId);
         }
     }
 
@@ -1248,29 +1259,9 @@ public static class NetTypeRegistry
         }
         PerType<T>.Entry = entry;
 
-        // Mirror the registration on the Rust side so the inbox materialises
-        // and the type id <-> channel binding is recorded.
-        //
-        // W8.5 fix A1: this path now runs from a generator-emitted module
-        // initializer in *every* consuming assembly — including bare
-        // `dotnet test` hosts where the native `acacia_net` cdylib is not
-        // resolvable. Swallow the loader exceptions so module-initialization
-        // does not break the entire assembly's type system.
-        try
-        {
-            uint sendStatus = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
-            // Idempotent on the Rust side; only fail loudly for non-Conflict.
-            if (sendStatus != 0 && sendStatus != (uint)NetError.Conflict)
-            {
-                NetStatus.ConsumeAndIgnoreLastError();
-            }
-        }
-        catch (DllNotFoundException)
-        {
-            // No native library available (typical for `dotnet test` hosts);
-            // the managed registration still succeeded so OnMessage<T> /
-            // Send<T> can fail-soft with a clear message later.
-        }
+        // Native send registration requires an active runtime/world pointer,
+        // so it is performed by NetSession at send time rather than from this
+        // generator-driven module initializer path.
     }
 
     public static ulong GetTypeId<T>() where T : struct, INetMessage

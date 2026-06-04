@@ -59,4 +59,13 @@ public class CameraState2DTests
 
         Assert.Equal(MathF.PI, MathF.Abs(r.Rotation), 4);
     }
+
+    [Fact]
+    public void Lerp_AllowsFiniteOvershootProgress()
+    {
+        var r = CameraState2D.Lerp(SampleA(), SampleB(), 1.01f);
+
+        Assert.True(r.Position.X > SampleB().Position.X);
+        Assert.True(r.Zoom > SampleB().Zoom);
+    }
 }

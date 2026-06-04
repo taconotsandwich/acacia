@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -298,7 +297,7 @@ public readonly struct InputControl
 
     private static unsafe bool ReadKeyboard(string control, Func<IntPtr, int, byte> query)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(control);
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(control);
         fixed (byte* ptr = bytes)
         {
             byte value = query((IntPtr)ptr, bytes.Length);
@@ -309,7 +308,7 @@ public readonly struct InputControl
 
     private static unsafe bool ReadMouse(string control, Func<IntPtr, int, byte> query)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(control);
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(control);
         fixed (byte* ptr = bytes)
         {
             byte value = query((IntPtr)ptr, bytes.Length);
@@ -320,7 +319,7 @@ public readonly struct InputControl
 
     private static unsafe bool ReadGamepadButton(int index, string control, Func<int, IntPtr, int, byte> query)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(control);
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(control);
         fixed (byte* ptr = bytes)
         {
             byte value = query(index, (IntPtr)ptr, bytes.Length);
@@ -331,7 +330,7 @@ public readonly struct InputControl
 
     private static unsafe float ReadGamepadAxis(int index, string control)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(control);
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(control);
         fixed (byte* ptr = bytes)
         {
             float value = NativeMethods.acacia_input_gamepad_axis(index, (IntPtr)ptr, bytes.Length);

@@ -225,7 +225,7 @@ internal static class BehaviorGraphBinary
         BehaviorGraphShapeValidator.Validate(descriptor);
 
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, BehaviorGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
         writer.Write(Version);
@@ -249,7 +249,7 @@ internal static class BehaviorGraphBinary
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
-            using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+            using var reader = new BinaryReader(stream, BehaviorGuards.StrictUtf8, leaveOpen: true);
 
             Span<byte> magic = stackalloc byte[Magic.Length];
             var read = reader.Read(magic);

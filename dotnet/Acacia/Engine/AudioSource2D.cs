@@ -10,7 +10,9 @@ public sealed class AudioSource2D : Component2D
     }
 
     /// <summary>Whether this component has a default sound assigned.</summary>
-    public bool HasSound => NativeMethods.acacia_audio_source2d_has_sound(Entity.Inner) != 0;
+    public bool HasSound => AudioGuards.ReadBoolByte(
+        NativeMethods.acacia_audio_source2d_has_sound(Entity.Inner),
+        nameof(HasSound));
 
     /// <summary>Default bus route for sounds played by this component.</summary>
     public AudioBusId Bus

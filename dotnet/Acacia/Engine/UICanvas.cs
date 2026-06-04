@@ -97,7 +97,9 @@ public sealed class UICanvas : Component
         get
         {
             var data = ReadData();
-            return (RenderMode)data.RenderMode;
+            var mode = (RenderMode)data.RenderMode;
+            EnumGuards.ThrowIfUndefined(mode, nameof(Mode));
+            return mode;
         }
         set
         {
@@ -135,9 +137,11 @@ public sealed class UICanvas : Component
         get
         {
             var data = ReadData();
-            return data.TargetCamera == 0
-                ? null
-                : new EntityRef(new Entity { Bits = data.TargetCamera });
+            if (data.TargetCamera == 0)
+                return null;
+            var entity = new Entity { Bits = data.TargetCamera };
+            EntityGuards.EnsureAlive(entity);
+            return new EntityRef(entity);
         }
         set
         {
@@ -188,7 +192,7 @@ public sealed class UICanvas : Component
     /// <summary>Whether world-space UI participates in depth testing.</summary>
     public bool DepthTest
     {
-        get => ReadData().DepthTest != 0;
+        get => ReadBoolByte(ReadData().DepthTest, nameof(DepthTest));
         set
         {
             var data = ReadData();
@@ -200,7 +204,7 @@ public sealed class UICanvas : Component
     /// <summary>Whether world-space UI should face the active camera.</summary>
     public bool FaceCamera
     {
-        get => ReadData().FaceCamera != 0;
+        get => ReadBoolByte(ReadData().FaceCamera, nameof(FaceCamera));
         set
         {
             var data = ReadData();
@@ -216,15 +220,46 @@ public sealed class UICanvas : Component
         ThrowIfFailed(
             NativeMethods.acacia_ui_canvas_get(Entity.Inner, (nint)(&data)),
             "Failed to read UICanvas");
+        ValidateData(data);
         return data;
     }
 
     private unsafe void WriteData(FfiUiCanvas data)
     {
         EntityGuards.EnsureAlive(Entity.Inner);
+        ValidateData(data);
         ThrowIfFailed(
             NativeMethods.acacia_ui_canvas_set(Entity.Inner, (nint)(&data)),
             "Failed to write UICanvas");
+    }
+
+    private static void ValidateData(FfiUiCanvas data)
+    {
+        var mode = (RenderMode)data.RenderMode;
+        EnumGuards.ThrowIfUndefined(mode, nameof(FfiUiCanvas.RenderMode));
+        unsafe
+        {
+            if (UuidConvert.FromBigEndian(data.DocumentId) == Guid.Empty)
+                throw new InvalidOperationException("UICanvas document id must not be empty.");
+        }
+        if (!float.IsFinite(data.PixelsPerUnit) || data.PixelsPerUnit <= 0f)
+            throw new InvalidOperationException("UICanvas pixels-per-unit must be finite and greater than zero.");
+        if (!float.IsFinite(data.WorldSizeX) ||
+            !float.IsFinite(data.WorldSizeY) ||
+            data.WorldSizeX <= 0f ||
+            data.WorldSizeY <= 0f)
+        {
+            throw new InvalidOperationException("UICanvas world size must be finite and greater than zero.");
+        }
+        _ = ReadBoolByte(data.DepthTest, nameof(FfiUiCanvas.DepthTest));
+        _ = ReadBoolByte(data.FaceCamera, nameof(FfiUiCanvas.FaceCamera));
+    }
+
+    private static bool ReadBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{name} must be 0 or 1.");
+        return value != 0;
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

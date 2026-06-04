@@ -47,6 +47,7 @@ public static class Events
 
     internal static void Track(AcaciaScript script)
     {
+        ArgumentNullException.ThrowIfNull(script);
         lock (_gate)
         {
             _scripts.Add(new WeakReference<AcaciaScript>(script));

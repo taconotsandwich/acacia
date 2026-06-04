@@ -2,7 +2,6 @@
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -97,7 +96,7 @@ public sealed partial class Animator3D : Component3D
 
     private void SetFloatByName(string name, float value)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -111,7 +110,7 @@ public sealed partial class Animator3D : Component3D
 
     private void SetBoolByName(string name, bool value)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -125,7 +124,7 @@ public sealed partial class Animator3D : Component3D
 
     private void SetIntByName(string name, int value)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -139,7 +138,7 @@ public sealed partial class Animator3D : Component3D
 
     private void SetTriggerByName(string name)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -153,7 +152,7 @@ public sealed partial class Animator3D : Component3D
 
     private void SetVector3ByName(string name, Vector3 value)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             var v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
@@ -168,7 +167,7 @@ public sealed partial class Animator3D : Component3D
 
     private float GetFloatByName(string name)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             float result;
@@ -178,13 +177,14 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_get_float(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation float parameter read failed");
             }
+            RequireFinite(result, nameof(GetFloatByName));
             return result;
         }
     }
 
     private bool GetBoolByName(string name)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             byte result;
@@ -194,13 +194,13 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_get_bool(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation bool parameter read failed");
             }
-            return result != 0;
+            return ReadBoolByte(result, nameof(GetBoolByName));
         }
     }
 
     private int GetIntByName(string name)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             int result;
@@ -216,7 +216,7 @@ public sealed partial class Animator3D : Component3D
 
     private Vector3 GetVector3ByName(string name)
     {
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             Vec3 result;
@@ -226,7 +226,9 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_get_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation vector parameter read failed");
             }
-            return new Vector3(result.X, result.Y, result.Z);
+            var value = new Vector3(result.X, result.Y, result.Z);
+            RequireFinite(value, nameof(GetVector3ByName));
+            return value;
         }
     }
 
@@ -244,6 +246,7 @@ public sealed partial class Animator3D : Component3D
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_get_speed(Entity.Inner, (nint)(&result)),
                     "Animation speed read failed");
+                RequireFinite(result, nameof(Speed));
                 return result;
             }
         }
@@ -266,7 +269,7 @@ public sealed partial class Animator3D : Component3D
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_get_enabled(Entity.Inner, (nint)(&result)),
                     "Animation enabled read failed");
-                return result != 0;
+                return ReadBoolByte(result, nameof(Enabled));
             }
         }
         set => ThrowIfFailed(
@@ -284,7 +287,9 @@ public sealed partial class Animator3D : Component3D
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_get_root_motion_mode(Entity.Inner, (nint)(&result)),
                     "Root motion mode read failed");
-                return (RootMotionMode)result;
+                var mode = (RootMotionMode)result;
+                EnumGuards.ThrowIfUndefined(mode, nameof(RootMotionMode));
+                return mode;
             }
         }
         set
@@ -311,7 +316,9 @@ public sealed partial class Animator3D : Component3D
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_get_root_motion_delta(Entity.Inner, (nint)(&delta)),
                     "Root motion delta read failed");
-                return new Vector3(delta.TranslationX, delta.TranslationY, delta.TranslationZ);
+                var value = new Vector3(delta.TranslationX, delta.TranslationY, delta.TranslationZ);
+                RequireFinite(value, nameof(DeltaPosition));
+                return value;
             }
         }
     }
@@ -327,7 +334,9 @@ public sealed partial class Animator3D : Component3D
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_get_root_motion_delta(Entity.Inner, (nint)(&delta)),
                     "Root motion delta read failed");
-                return new Quaternion(delta.RotationX, delta.RotationY, delta.RotationZ, delta.RotationW);
+                var value = new Quaternion(delta.RotationX, delta.RotationY, delta.RotationZ, delta.RotationW);
+                RuntimeReferenceGuards.RequireFinite(value, nameof(DeltaRotation));
+                return value;
             }
         }
     }
@@ -340,7 +349,7 @@ public sealed partial class Animator3D : Component3D
     public bool IsTagActive(AnimationTag tag)
     {
         RequireName(tag.Name, nameof(tag));
-        var bytes = Encoding.UTF8.GetBytes(tag.Name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(tag.Name);
         unsafe
         {
             byte result;
@@ -350,7 +359,7 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_is_tag_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation tag query failed");
             }
-            return result != 0;
+            return ReadBoolByte(result, nameof(IsTagActive));
         }
     }
 
@@ -378,7 +387,10 @@ public sealed partial class Animator3D : Component3D
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_montage(Entity.Inner, handle, speed, (nint)(&result)),
                 "Montage play failed");
-            return new MontageHandle(result.Id);
+            var montageHandle = new MontageHandle(result.Id);
+            if (!montageHandle.IsValid)
+                throw new InvalidOperationException("Montage play returned an invalid handle.");
+            return montageHandle;
         }
     }
 
@@ -396,7 +408,7 @@ public sealed partial class Animator3D : Component3D
     public bool IsMontageActive(AnimationSlot slot)
     {
         RequireSlot(slot, nameof(slot));
-        var bytes = Encoding.UTF8.GetBytes(slot.Name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(slot.Name);
         unsafe
         {
             byte result;
@@ -406,7 +418,7 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_is_montage_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Montage active query failed");
             }
-            return result != 0;
+            return ReadBoolByte(result, nameof(IsMontageActive));
         }
     }
 
@@ -416,7 +428,7 @@ public sealed partial class Animator3D : Component3D
         RequireHandle(handle, nameof(handle));
         RequireName(section.Name, nameof(section));
         var ffi = new FfiMontageHandle { Id = handle._id };
-        var bytes = Encoding.UTF8.GetBytes(section.Name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(section.Name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -443,6 +455,8 @@ public sealed partial class Animator3D : Component3D
                 ThrowIfFailed(
                     NativeMethods.acacia_skeleton_bone_count(Entity.Inner, (nint)(&result)),
                     "Skeleton bone count read failed");
+                if (result > int.MaxValue)
+                    throw new InvalidOperationException($"Skeleton bone count {result} exceeds Int32 range.");
                 return (int)result;
             }
         }
@@ -452,7 +466,7 @@ public sealed partial class Animator3D : Component3D
     public int GetBoneIndex(string name)
     {
         RequireName(name, nameof(name));
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             int result;
@@ -462,6 +476,8 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_skeleton_get_bone_index(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Skeleton bone index read failed");
             }
+            if (result < -1)
+                throw new InvalidOperationException($"Skeleton bone index returned invalid value {result}.");
             return result;
         }
     }
@@ -500,6 +516,13 @@ public sealed partial class Animator3D : Component3D
     {
         if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))
             throw new ArgumentOutOfRangeException(argumentName, value, "Vector components must be finite.");
+    }
+
+    private static bool ReadBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");
+        return value != 0;
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

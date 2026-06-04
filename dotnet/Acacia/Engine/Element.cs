@@ -149,7 +149,7 @@ public sealed class Element
                         Handle, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Failed to read UI element class");
             }
-            return result != 0;
+            return ReadBoolByte(result, nameof(HasClass));
         }
     }
 
@@ -163,6 +163,13 @@ public sealed class Element
                 "Failed to read UI element state");
             return (state & flag) != 0;
         }
+    }
+
+    private static bool ReadBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");
+        return value != 0;
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

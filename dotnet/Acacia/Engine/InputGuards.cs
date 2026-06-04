@@ -61,6 +61,17 @@ internal static class InputGuards
         {
             throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite components.");
         }
+
+        float lengthSquared = value.X * value.X + value.Y * value.Y + value.Z * value.Z + value.W * value.W;
+        if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must not be the zero quaternion.");
+    }
+
+    internal static void RequireButtonFloat(float value, string name)
+    {
+        RequireFinite(value, name);
+        if (value is not (0f or 1f))
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be 0 or 1 for a button value.");
     }
 
     internal static void RequireFinite(InputPose value, string name)

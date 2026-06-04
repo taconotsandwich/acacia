@@ -72,8 +72,6 @@ public static class Debug
         LogInternal(1, message, category, "", 0, 0);
     }
 
-    private static bool _nativeAvailable = true;
-
     private static unsafe void LogInternal(
         byte level, string message, string category,
         string file, uint line, ulong contextEntity)
@@ -82,34 +80,20 @@ public static class Debug
         message ??= string.Empty;
         file ??= string.Empty;
 
-        if (!_nativeAvailable)
+        byte[] msgBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(message);
+        byte[] catBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(category);
+        byte[] fileBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(file);
+        fixed (byte* msgPtr = msgBytes)
+        fixed (byte* catPtr = catBytes)
+        fixed (byte* filePtr = fileBytes)
         {
-            Console.Error.WriteLine($"[{category}] {message}");
-            return;
-        }
-
-        try
-        {
-            byte[] msgBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(message);
-            byte[] catBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(category);
-            byte[] fileBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(file);
-            fixed (byte* msgPtr = msgBytes)
-            fixed (byte* catPtr = catBytes)
-            fixed (byte* filePtr = fileBytes)
-            {
-                NativeMethods.acacia_debug_log(
-                    level,
-                    (IntPtr)msgPtr, msgBytes.Length,
-                    (IntPtr)catPtr, catBytes.Length,
-                    (IntPtr)filePtr, fileBytes.Length,
-                    line,
-                    contextEntity);
-            }
-        }
-        catch (DllNotFoundException)
-        {
-            _nativeAvailable = false;
-            Console.Error.WriteLine($"[{category}] {message}");
+            NativeMethods.acacia_debug_log(
+                level,
+                (IntPtr)msgPtr, msgBytes.Length,
+                (IntPtr)catPtr, catBytes.Length,
+                (IntPtr)filePtr, fileBytes.Length,
+                line,
+                contextEntity);
         }
     }
 
